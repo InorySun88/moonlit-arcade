@@ -347,28 +347,36 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     }
   }
   const backdrop=()=>picture('.chapel',post.id===0?'chapel':trip.map.curtain.outer.open?'gate-open':'gate')
-  // Both faces of the first shared shot, out of sight until then.
+  // The first shared shot, out of sight until then.
   function firstPair(){
     backdrop()
     picture('.yinling','yinling-pain')
     picture('.fujino','welcome')
   }
-  // Opened while the world still loads: the next page's pictures are on their way before it is turned.
-  let coming=new Map()
+  // Opened while the world still loads: the next page's pictures follow as soon as this page has its own.
+  let coming=new Map(),wanted=[]
   function ahead(i,section){
     if(!urgent)return
+    wanted=[]
+    if(section==='opening'&&i===1)wanted.push(firstPair) // three at once, so two pages ahead
     const last=section==='opening'&&i+1===story.length,page=section==='lesson'?guide[i+1]:!last&&story[i+1],lesson=last?guide[0]:section==='lesson'&&page
-    const look=lesson?lesson[2]:page?.[1],ids=!look?[]:look==='pain'?['yinling-pain']:lesson||look==='rescue'||look==='carry'?[look]:['yinling',look]
+    const look=lesson?lesson[2]:page?.[1],ids=!look||look==='pain'?[]:lesson||look==='rescue'||look==='carry'?[look]:['yinling',look]
     const files=ids.map(id=>art+id+'.webp')
     if(lesson)for(const [,src] of lesson[3].matchAll(/<img[^>]* src="([^"]+)"/g))files.push(src)
-    for(const src of files)if(!coming.has(src)){
+    for(const src of files)if(!coming.has(src))wanted.push(()=>{
       const el=document.createElement('img')
       coming.set(src,el)
       el.fetchPriority='high'
       el.src=src
-    }
+    })
+    unfinished()
   }
-  const unfinished=()=>[...dialog.querySelectorAll('.storyArt img'),...coming.values()].some(el=>el.complete===false)
+  // How many pictures are still on their way, the next page's included.
+  function unfinished(){
+    const left=()=>[...dialog.querySelectorAll('.storyArt img'),...coming.values()].filter(el=>el.complete===false).length
+    if(wanted.length&&!left())for(const ask of wanted.splice(0))ask()
+    return left()
+  }
   // The player is waiting for the world now, so unfinished pictures give way. A later page asks again,
   // and a cancelled wait stays on this page, so it asks for them itself.
   function held(wait,resume){
@@ -377,6 +385,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       for(const [el,id] of paused){el.dataset.pose=id;el.src=art+id+'.webp'}
       ahead(index,screen)
     }))return false
+    wanted=[]
     for(const [src,el] of coming)if(!el.complete){
       el.removeAttribute('src')
       coming.delete(src)
@@ -417,8 +426,8 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(!teaching)picture('.yinling',look==='pain'?'yinling-pain':'yinling')
       picture('.fujino',look==='pain'?'welcome':look)
       if(!teaching&&look==='guide')picture('.carry','carry')
+      if(urgent)backdrop()
     }
-    if(first&&dialog.open)i===1&&screen==='opening'?firstPair():backdrop()
     ahead(i,screen)
     if(teaching){
       q('.lesson').dataset.topic=topic
@@ -520,7 +529,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     if(fromParty&&!trip.canPartyTalk)return false
     first=trip.awakening
     urgent=early
-    coming.clear()
+    coming.clear();wanted=[]
     post=fromParty?null:fujinoPost(trip.map,trip.state)
     if(!fromParty&&!post)return false
     release()

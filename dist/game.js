@@ -409,10 +409,13 @@ async function boot(){
   let guideArrives=null,leaving=false
   function openEarly(){
     const opened=performance.now(),sheets=art
+    // Several connections share the line. A single one sends the pictures first.
+    const shared=/^http\/1/.test(performance.getEntriesByType('navigation')[0]?.nextHopProtocol)
     let landed,busy=0,seen=opened,guide
     const watch=setInterval(()=>{
-      const now=performance.now()
-      if(conversation.unfinished())busy+=now-seen
+      if(!story.open)return clearInterval(watch)
+      const now=performance.now(),pictures=conversation.unfinished()
+      if(pictures&&!landed)busy+=(now-seen)*(shared?pictures/(pictures+late.loading):1)
       seen=now
       late.go()
     },50)
@@ -423,7 +426,6 @@ async function boot(){
       guide=guideNPC.arrive()
     }
     const arrived=sheets.then(()=>{landed=performance.now();late.last();startWalk();return guide})
-    sheets.finally(()=>clearInterval(watch)).catch(()=>{})
     guideArrives=()=>{
       const read=performance.now()-opened
       return sheets.then(()=>Promise.race([arrived,new Promise(done=>setTimeout(done,landed+read-busy-performance.now()))]))

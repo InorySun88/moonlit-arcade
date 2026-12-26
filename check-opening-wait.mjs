@@ -10,14 +10,14 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
 // A new player may open the opening before the title's late sheets arrive. It must keep its page,
 // give the world the download when the player wants to leave, and never leave before the wait ends.
 {
-  const pictures=['.chapel','.rescue','.carry','.yinling','.fujino'],fields=new Map()
+  const pictures=['.chapel','.rescue','.carry','.yinling','.fujino'],fields=new Map();let arrived=false
   const get=k=>{
-    if(!fields.has(k))fields.set(k,{dataset:{},textContent:'',style:{},children:[],complete:!pictures.includes(k),focus(){},setAttribute(){},
+    if(!fields.has(k))fields.set(k,{dataset:{},textContent:'',style:{},children:[],get complete(){return arrived||!pictures.includes(k)||!this.src},focus(){},setAttribute(){},
       removeAttribute(n){delete this[n]},replaceChildren(){},querySelector:s=>get(k+' '+s)})
     return fields.get(k)
   }
   const dialog={dataset:{},open:false,showModal(){this.open=true},close(){this.open=false},querySelector:get,querySelectorAll:()=>pictures.map(get)}
-  const made=[],asked=new Set(),img=()=>{const el={setAttribute(){},removeAttribute(){this.at=''},complete:false,set src(v){asked.add(this.at=v)},get src(){return this.at}};made.push(el);return el}
+  const made=[],asked=new Set(),img=()=>{const el={setAttribute(){},removeAttribute(){this.at=''},get complete(){return arrived},set src(v){asked.add(this.at=v)},get src(){return this.at}};made.push(el);return el}
   const {document:page}=globalThis;globalThis.document={createElement:tag=>tag==='img'?img():{setAttribute(){}}}
   const j=createJourney(world,buildMap(layout),{getItem:()=>null,setItem(){},removeItem(){}},221,'all-cards');let sheets=true,guide=true,resume,cancel,taken=0
   const wait=on=>(next,cancelled)=>on()&&(resume=next,cancel=cancelled,true)
@@ -25,13 +25,15 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     waitForArt:wait(()=>sheets),waitForGuide:wait(()=>guide)})
   try{
     talk(false,true);assert(dialog.open);assert.equal(get('.rescue').fetchPriority,'high');assert(!get('.fujino').src,'one picture on the first page')
-    assert.deepEqual([...asked],['./art/awakening/rescue.webp']);assert(talk.unfinished())
-    get('.advance').onclick();const line=get('.storyText p').textContent
+    assert.equal(talk.unfinished(),1);assert.equal(asked.size,0,'this page has its picture first')
+    arrived=true;talk.unfinished();assert.equal(asked.size,1);arrived=false
+    get('.advance').onclick();arrived=true;talk.unfinished();assert(get('.chapel').src&&get('.fujino').src,'the first shared shot, two pages ahead');arrived=false;const line=get('.storyText p').textContent
     talk();assert.equal(get('.storyText p').textContent,line,'arriving sheets must not restart the opening')
     get('.skip').onclick();assert(dialog.open);assert.equal(taken,0);assert(!get('.rescue').src&&made.every(el=>!el.src),'unfinished pictures yield to the world')
-    cancel();assert(get('.rescue').src&&get('.chapel').src&&made.some(el=>el.src),'a cancelled wait asks for them again')
+    cancel();assert(get('.rescue').src&&get('.chapel').src&&get('.fujino').src,'a cancelled wait asks for them again')
     for(let i=0;;i++){
       assert(i<20)
+      arrived=true;talk.unfinished()
       const before=new Set([...asked,...pictures.map(k=>get(k).src)]);get('.advance').onclick()
       if(resume.name.includes('advance'))break
       const shot=dialog.dataset.shot
@@ -76,7 +78,7 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
   const source=read('game.js')
   const from=source.indexOf('  let guideArrives=null'),to=source.indexOf('  function startWalk(){',from);assert(from>0&&to>from)
   const stage=given=>{
-    const all={art:null,late:{go(){}},behind:{},performance:{now:()=>0},setTimeout(){},setInterval(){},clearInterval(){},guideNPC:{arrive(){}},startWalk(){},
+    const all={art:null,late:{go(){}},behind:{},performance:{now:()=>0,getEntriesByType:()=>[]},setTimeout(){},setInterval(){},clearInterval(){},guideNPC:{arrive(){}},startWalk(){},story:{open:true},
       conversation:Object.assign(()=>{},{unfinished:()=>false}),regionLoading:{},...given}
     return new Function(...Object.keys(all),source.slice(from,to)+';return [openEarly,waitForGuide]')(...Object.values(all))
   }
@@ -84,9 +86,9 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
   for(const [read,busy,model,expected] of [[20,0,400,20],[20,20,400,0],[200,50,400,150],[200,50,60,60],[200,0,0,0],[200,0,1e9,200]]){
     let land,now=0;const timers=[],turn=()=>new Promise(setImmediate);let tick
     const clock=async t=>{while(now<t){now++;if(now%5===0)tick?.()};for(const x of timers.filter(x=>x.at<=t))x.go();await turn()}
-    const later=(go,ms)=>timers.push({at:now+ms,go}),art=new Promise(r=>land=r),behind={},talk=Object.assign(()=>{},{unfinished:()=>now<=busy})
-    const [openEarly,waitForGuide]=stage({art,behind,performance:{now:()=>now},setTimeout:later,guideNPC:{arrive:()=>new Promise(r=>later(r,model))},conversation:talk,
-      late:{go(){}},regionLoading:{wait:(p,go)=>p.then(go)},setInterval:f=>{tick=f},clearInterval:()=>{tick=null}})
+    const later=(go,ms)=>timers.push({at:now+ms,go}),art=new Promise(r=>land=r),behind={},talk=Object.assign(()=>{},{unfinished:()=>+(now<=busy)})
+    const [openEarly,waitForGuide]=stage({art,behind,performance:{now:()=>now,getEntriesByType:()=>[{nextHopProtocol:'h2'}]},setTimeout:later,guideNPC:{arrive:()=>new Promise(r=>later(r,model))},conversation:talk,
+      late:{go(){}},regionLoading:{wait:(p,go)=>p.then(go)},setInterval:f=>{tick=f}})
     let left=null;openEarly();await clock(read);assert(waitForGuide(()=>left=now))
     await clock(300);assert.equal(left,null);land();await turn();await turn()
     for(let t=300;left===null&&t<900;t+=5)await clock(t)

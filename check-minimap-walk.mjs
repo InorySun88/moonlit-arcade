@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {buildMap,span} from './dist/area.js'
-import {minimap,floorAt} from './dist/atlas.js'
+import {minimap,floorAt,atlas} from './dist/atlas.js'
 import {buildCastle} from './dist/castle.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
@@ -100,3 +100,56 @@ for(const g of gates){
 }
 assert(repainted>5,'closed gates must show: '+repainted)
 console.log('Minimap: '+cells+' cells on foot match a new map; no floor samples when crossing.')
+
+// The map opens before its closed room list is filled. The rooms follow in short steps on their
+// own, or at once for touch, mouse, keyboard and a layout as wide as the longest name.
+{
+  const node=()=>{
+    const own={},list=[],anything=new Proxy(()=>anything,{get:(o,k)=>k===Symbol.toPrimitive?()=>0:k===Symbol.iterator?()=>[].values():anything})
+    return new Proxy(list,{
+      get:(o,k)=>k in own?own[k]:k==='length'||k===Symbol.iterator||typeof k==='string'&&+k>=0?o[k]:
+        k==='add'||k==='append'?(...a)=>{o.push(...a)}:k==='replaceChildren'?(...a)=>{o.splice(0,Infinity,...a)}:
+        k==='querySelector'?()=>null:k==='querySelectorAll'?()=>[]:k==='children'?o:anything,
+      set:(o,k,v)=>{own[k]=v;return true}
+    })
+  }
+  let nodes,position,reached,painted
+  const later=globalThis.setTimeout
+  globalThis.setTimeout=step=>step()
+  globalThis.requestAnimationFrame=step=>painted.push(step)
+  globalThis.Option=function(text,value){this.text=text;this.value=value}
+  globalThis.innerHeight=390
+  globalThis.getComputedStyle=()=>({position})
+  const open=()=>{
+    nodes={};painted=[]
+    globalThis.document={getElementById:id=>nodes[id]??=node(),createElement:node,get activeElement(){return reached&&nodes.roomPicker}}
+    atlas({trip:journey,map:area,currentRoom:0,currentFloor:1,txt:(en,zh)=>zh,preview:()=>false},()=>{})
+    return nodes.roomPicker
+  }
+  const full=picker=>{
+    assert.equal(picker.length,area.zones.size+1)
+    assert.deepEqual(Array.from(picker).slice(1).map(o=>+o.value),[...area.zones.keys()])
+  }
+  position='static'
+  for(const way of ['onpointerdown','onfocus']){
+    const picker=open()
+    assert.equal(picker.length,1,'The closed room list is filled before the map is painted')
+    picker[way]();full(picker)
+    picker[way]();full(picker)
+  }
+  const unreached=open()
+  for(let n=1;painted.length;){
+    painted.shift()()
+    assert(unreached.length-n<=260,'Too many rooms in one step: '+(unreached.length-n))
+    n=unreached.length
+  }
+  full(unreached)
+  const halfway=open()
+  painted.shift()();halfway.onfocus();full(halfway)
+  while(painted.length)painted.shift()()
+  full(halfway)
+  reached=true;full(open());reached=false
+  position='absolute';full(open())
+  globalThis.setTimeout=later
+  for(const k of ['document','Option','innerHeight','getComputedStyle','requestAnimationFrame'])delete globalThis[k]
+}

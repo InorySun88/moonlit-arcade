@@ -362,6 +362,9 @@ function sheet(z){
   if(d===6&&z.level!==1)return z.level<1?12:13
   return d
 }
+const afterPaint=next=>requestAnimationFrame(()=>setTimeout(next))
+let fitPicker
+globalThis.addEventListener?.('resize',()=>{if($('chart').open)fitPicker()})
 export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin,initialRegion},reveal){
   const nav=$('regions'),container=$('rooms'),picker=$('roomPicker'),places=$('landmarks'),floors=$('floors'),routes=$('routes')
   const visited=trip.state.visited,active=map.area.id
@@ -451,6 +454,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
           previous=state
         }
         survey.hidden=false
+        fitPicker()
         $('chart').scrollTop=0
         back.focus({preventScroll:true})
       })
@@ -631,10 +635,23 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     // Wall and avenue sheets show one floor at a time: draw a room when its
     // floor is first shown. The journey cannot change while the map is open.
     const drawnRooms=[]
-    for(const [i,z] of all.entries()){
-      picker.add(new Option(labelOf(z,i),String(z.id)))
-      if(area.survey)draw(z,i)
+    if(area.survey)for(const [i,z] of all.entries())draw(z,i)
+    // Hundreds of names for a closed list: show the map first, then add them in short
+    // steps. Whoever reaches the list sooner, or a layout that takes its width from the
+    // longest name, gets the rest at once.
+    const nameRooms=(count=all.length)=>{
+      const from=picker.length-1
+      picker.append(...all.slice(from,from+count).map((z,k)=>new Option(labelOf(z,from+k),String(z.id))))
     }
+    const nameRest=picker.onpointerdown=picker.onfocus=()=>nameRooms()
+    const nameSome=()=>{
+      if(picker.onfocus!==nameRest||picker.length>all.length||!$('chart').open)return
+      nameRooms(260)
+      afterPaint(nameSome)
+    }
+    afterPaint(nameSome)
+    fitPicker=()=>{if(picker.length<=all.length&&getComputedStyle(picker).position==='absolute')nameRest()}
+    if(document.activeElement===picker)nameRest()
     let overview=true,deck=local?currentFloor:1
     const tower=document.createElement('button')
     function filter(level,room){
@@ -699,6 +716,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       else tower.removeAttribute('aria-current')
       // Reveal the finished map before measuring it, not the old map at open.
       if(reveal){reveal();reveal=null}
+      fitPicker()
       if(area.survey||area.avenuePlan||area.curtain){
         const active=floors.querySelector('[aria-pressed=true]')
         if(active)floors.scrollLeft=active.offsetLeft-floors.offsetLeft-floors.clientWidth/2

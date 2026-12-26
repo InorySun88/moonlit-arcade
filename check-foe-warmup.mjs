@@ -72,25 +72,31 @@ function clean({tex,images,gl},uploads=1){
   await s.warm()
   assert.equal(bitmaps.length,7)
 }
-// The game's own loop behind the opening dialog, on a hand-driven timer.
-const source=readFileSync(new URL('./dist/game.js',import.meta.url),'utf8'),from=source.indexOf('  function rehearseGuide(')
-const loop=source.slice(from,source.indexOf('\n  }\n',from)+4)
+// The game's own loop behind the opening dialog, on a hand-driven timer and clock.
+const source=readFileSync(new URL('./dist/game.js',import.meta.url),'utf8'),from=source.indexOf('  let readAt=0,sent=false')
+const loop=source.slice(from,source.indexOf('\n  }\n',source.indexOf('  function rehearseGuide(',from))+4),first=['brocade','jacquard','muses','anime','pearl']
 const settle=()=>new Promise(done=>setImmediate(done))
 function opening(s){
-  const o={open:true,hidden:false,lost:false,most:0,timer:null,uploads:[]}
-  const renderer={getContext:()=>({isContextLost:()=>o.lost}),initTexture(map){assert(!o.hidden&&!o.lost&&o.open);o.uploads.push(map);s.gl.bind(map)}}
-  new Function('setTimeout','running','story','document','renderer','guideNPC','pipeline3d','trackFoeSheets','tex',loop+'rehearseGuide(0)')(
-    fn=>{o.timer=fn},true,o,o,renderer,{dressed:false},{},trackFoeSheets,s.tex)
+  const o={open:true,hidden:false,lost:false,prefs:{open:false},pending:false,links:0,most:0,now:1000,timer:null,uploads:[],read(){}}
+  o.addEventListener=(type,fn)=>{if(type==='click')o.read=fn}
+  const renderer={getContext:()=>({isContextLost:()=>o.lost}),initTexture(map){
+    assert(o.open&&!o.hidden&&!o.lost&&!o.prefs.open&&!o.pending&&!o.links);o.uploads.push(map);s.gl.bind(map)}}
+  new Function('setTimeout','running','story','document','prefs','navigator','performance','renderer','guideNPC','pipeline3d','trackFoeSheets','tex',
+    loop+'turned();rehearseGuide(0)')((fn,wait)=>{o.timer=()=>{o.now+=wait;fn()}},true,o,o,o.prefs,{scheduling:{isInputPending:()=>o.pending}},
+    {now:()=>o.now},renderer,{dressed:true},{rehearse:()=>o.links>0&&!!o.links--},trackFoeSheets,s.tex)
   o.held=()=>bitmaps.filter(b=>!b.closed).length
   o.tick=async(n=1)=>{for(;n&&o.timer;n--){const fn=o.timer;o.timer=null;fn();await settle();o.most=Math.max(o.most,o.held())}}
+  // Turn a page, then rest for longer than the pause that one upload needs.
+  o.page=async(n=1)=>{for(;n;n--){o.read();await o.tick(12)}}
   return o
 }
 {
-  // Read to the end: one sheet at a time, all of them uploaded before the first enemy.
+  // Slow reading: one sheet for each pause, all five before the first enemy.
   const s=stage(),o=opening(s)
   assert.equal(trackFoeSheets(s.tex),s.warm,'the walk and the opening share one tracker')
-  await o.tick(40)
-  assert.deepEqual(o.uploads,order.map(name=>s.tex[name]));assert.equal(o.most,1,'decoded sheets piled up')
+  await o.tick(40);assert.equal(o.uploads.length,1,'one upload for each pause')
+  await o.page(8)
+  assert.deepEqual(o.uploads,first.map(name=>s.tex[name]));assert.equal(bitmaps.length,5);assert.equal(o.most,1,'decoded sheets piled up')
   // It must find its cloth tiled already, or it uploads both again.
   createFoe('court_ember',{...s.tex,hide:new T.Texture()})
   o.open=false;await o.tick();assert.equal(o.timer,null)
@@ -98,38 +104,47 @@ function opening(s){
   clean(s)
   s.gl.lose();clean(s,2)
 }
-for(const leave of ['open','hidden','lost']){
-  // Skipped, hidden or without a context during the first decode, and no frame drawn since.
+{
+  // Fast tapping, waiting input and a guide still being linked all come first.
   const s=stage(),o=opening(s)
+  for(let i=0;i<30;i++){o.read();await o.tick(4)}
+  o.pending=true;await o.tick(20);o.pending=false
+  o.links=70;await o.tick(70)
+  assert.equal(requests.length,0,'work during the reading')
+  o.open=false;await o.tick();await s.warm();clean(s)
+}
+for(const leave of ['skip','settings','hidden','lost']){
+  // Skipped, covered, hidden or without a context during the first decode, and no frame drawn since.
+  const s=stage(),o=opening(s),set=on=>{if(leave==='skip')o.open=!on;else if(leave==='settings')o.prefs.open=on;else o[leave]=on}
   let finish;decoding=()=>new Promise(done=>finish=done)
-  await o.tick()
-  o[leave]=leave!=='open'
+  await o.tick(8);assert.equal(requests.length,1)
+  set(true)
   await o.tick();decoding=()=>{};finish();await settle();await o.tick(20)
   assert.equal(requests.length,1,leave+': no new work');assert.equal(bitmaps.length,1);assert.equal(o.held(),0,leave+': pixels kept')
   assert.equal(o.uploads.length,0)
   // The scene takes over, or the page comes back.
-  if(leave==='open')await s.warm()
-  else{o[leave]=false;await o.tick(40);assert.equal(o.uploads.length,7);assert.equal(o.most,1)}
-  assert.equal(bitmaps.length,8)
+  if(leave==='skip'){await s.warm();assert.equal(bitmaps.length,8)}
+  else{
+    set(false);await o.page(8);assert.equal(o.uploads.length,5);assert.equal(o.most,1);assert.equal(bitmaps.length,6)
+    o.open=false;await o.tick();await s.warm()
+  }
   clean(s)
 }
-{
+for(const walked of [false,true]){
   // Skipped with a decoded sheet waiting: freed too, unless the walk has begun and will use it.
-  for(const walked of [false,true]){
-    const s=stage(),o=opening(s)
-    await o.tick();assert.equal(o.held(),1)
-    o.open=false
-    const walk=walked&&s.warm()
-    await o.tick();await walk
-    assert.equal(o.held(),walked?7:0);assert.equal(bitmaps.length,walked?7:1)
-    await s.warm();clean(s)
-  }
+  const s=stage(),o=opening(s)
+  await o.tick(7);assert.equal(o.held(),1);assert.equal(o.uploads.length,0)
+  o.open=false
+  const walk=walked&&s.warm()
+  await o.tick();await walk
+  if(!walked)assert.equal(o.held(),0)
+  await s.warm();assert.equal(bitmaps.length,walked?7:8);clean(s)
 }
 {
   // The cache fails during the opening only: the walk tries again.
   const s=stage(),o=opening(s)
   answer=()=>({ok:false})
-  await o.tick(40);assert.equal(requests.length,7,'each sheet is tried once');assert.equal(bitmaps.length,0)
+  await o.page(12);assert.equal(requests.length,5,'each sheet is tried once');assert.equal(bitmaps.length,0)
   answer=()=>({ok:true,blob:async()=>'file'});o.open=false;await o.tick()
   await s.warm();assert.equal(bitmaps.length,7)
   clean(s)

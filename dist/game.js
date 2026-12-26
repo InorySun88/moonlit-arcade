@@ -339,22 +339,28 @@ async function boot(){
     if(trip.awakening){
       guideNPC.prepare()
       conversation()
+      turned()
       return rehearseGuide(0)
     }
     resumeWalk()
   }
-  // Fujino and the first enemy are first seen in the frame after the opening closes. Get her model and
-  // the enemy's sheets ready behind it, a little at a time.
+  // Fujino and the first enemy are first seen in the frame after the opening closes. Get her model ready
+  // behind it, a little at a time, then the enemy's sheets: one for each pause in the reading.
+  let readAt=0,sent=false
+  const turned=()=>{readAt=performance.now();sent=false}
+  for(const type of ['pointerdown','keydown','click'])story.addEventListener(type,turned,true)
   function rehearseGuide(wait){
     setTimeout(()=>{
       const sheets=trackFoeSheets(tex)
       if(!running||!story.open)return sheets.drop()
-      if(document.hidden||renderer.getContext().isContextLost()){
+      if(document.hidden||prefs.open||renderer.getContext().isContextLost()){
         sheets.drop()
         return rehearseGuide(150)
       }
-      const busy=guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand),sheet=sheets.next()
-      if(sheet?.isTexture)renderer.initTexture(sheet)
+      const busy=guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand)
+      const quiet=guideNPC.dressed&&!busy&&!sent&&performance.now()-readAt>=900&&!navigator.scheduling?.isInputPending?.()
+      const sheet=quiet&&sheets.next()
+      if(sheet?.isTexture){renderer.initTexture(sheet);sent=true}
       rehearseGuide(busy||sheet?16:150)
     },wait)
   }

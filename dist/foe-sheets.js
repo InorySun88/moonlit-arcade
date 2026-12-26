@@ -2,6 +2,8 @@ import {RepeatWrapping} from './vendor/three.js'
 // Guards, bosses and battle opponents share these sheets; the arena adds the
 // sigil. The first of them would otherwise decode the lot inside one frame.
 const sheets=['sigil','pearl','jacquard','faces','anime','muses','brocade']
+// The five that the first enemy of a new game wears, the slowest to upload first.
+const opening=['brocade','jacquard','muses','anime','pearl']
 // Same cut-off as GLTFLoader: older engines ignore or misread the bitmap options.
 function decodesAhead(agent=globalThis.navigator?.userAgent||''){
   if(typeof createImageBitmap==='undefined')return false
@@ -73,6 +75,7 @@ export function trackFoeSheets(tex){
 function track(tex){
   if(!decodesAhead())return Object.assign(()=>{},{next(){},drop(){}})
   const pending=sheets.filter(name=>tex[name]).map(name=>watch(tex[name])),tried=new Set()
+  const first=opening.map(name=>pending.find(sheet=>sheet.map===tex[name])).filter(Boolean)
   let warming
   const warm=()=>warming??=(async()=>{
     for(const sheet of pending){
@@ -80,19 +83,19 @@ function track(tex){
       if(!sheet.waiting)sheet.settle()
     }
   })()
-  // A page that covers the scene can take the sheets one by one instead: next() is a decoded map to
-  // upload now, true while one is decoding, or undefined at the end. Nothing else decodes meanwhile.
+  // The opening takes the first enemy's sheets one by one instead: next() is a decoded map to upload
+  // now, true while one is decoding, or undefined at the end. Nothing else decodes meanwhile.
   function next(){
     const ready=pending.find(sheet=>sheet.waiting)?.map
     // createFoe tiles these two; doing so after the upload would send them again.
     if(ready&&(ready===tex.brocade||ready===tex.pearl))ready.wrapS=ready.wrapT=RepeatWrapping
     if(ready||pending.some(sheet=>sheet.busy))return ready||true
-    const sheet=pending.find(sheet=>!sheet.settled&&!tried.has(sheet))
+    const sheet=first.find(sheet=>!sheet.settled&&!tried.has(sheet))
     if(!sheet)return
     tried.add(sheet);sheet.warm()
     return true
   }
-  // That page is gone or hidden: free what it did not upload. The walk keeps its own.
+  // The opening is over, covered or hidden: free what it did not upload. The walk keeps its own.
   function drop(){
     if(warming)return
     tried.clear()

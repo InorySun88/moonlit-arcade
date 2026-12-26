@@ -30,9 +30,10 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     talk();assert.equal(get('.storyText p').textContent,line,'arriving sheets must not restart the opening')
     get('.skip').onclick();assert(dialog.open);assert.equal(taken,0);assert(!get('.rescue').src&&made.every(el=>!el.src),'unfinished pictures yield to the world')
     cancel();assert(get('.rescue').src&&get('.chapel').src&&made.some(el=>el.src),'a cancelled wait asks for them again')
-    for(let i=0;!resume.name.includes('advance');i++){
+    for(let i=0;;i++){
       assert(i<20)
       const before=new Set([...asked,...pictures.map(k=>get(k).src)]);get('.advance').onclick()
+      if(resume.name.includes('advance'))break
       const shot=dialog.dataset.shot
       for(const k of shot==='pair'?['.chapel','.yinling','.fujino']:['.'+shot])assert(before.has(get(k).src),'asked for a page ahead: '+get(k).src)
     }

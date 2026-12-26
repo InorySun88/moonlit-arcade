@@ -3,11 +3,22 @@ import {characterAssets,modelFile,packedLite,shippedFiles} from './dist/characte
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
+import {makotoRuntimePin,assertMakotoReleaseLayout,assertMakotoReleaseBytes} from './makoto-runtime-release.mjs'
 const check=process.argv.includes('--check'),dir=new URL('./dist/art/cast/',import.meta.url)
 if(!check)await mkdir(dir,{recursive:true})
 for(const id of Object.keys(characterAssets))for(const tier of ['lite','full']){
-  const source=new URL('./design/characters/'+id+'/'+(id==='yae'?'portrait':'blender')+'/'+modelFile(id,tier),import.meta.url)
-  const data=await readFile(source),plain=new URL(modelFile(id,tier),dir),names=shippedFiles(id,tier)
+  const file=modelFile(id,tier),plain=new URL(file,dir),names=shippedFiles(id,tier)
+  const released=makotoRuntimePin(id,tier)
+  if(released){
+    // The raw release is itself the only serving asset. Validate against the
+    // separately recorded approved hashes in both pack and check mode; never
+    // create a design copy, regenerate an unapproved model, or self-approve it.
+    assertMakotoReleaseLayout(released,file,names)
+    assertMakotoReleaseBytes(released,await readFile(plain))
+    continue
+  }
+  const source=new URL('./design/characters/'+id+'/'+(id==='yae'?'portrait':'blender')+'/'+file,import.meta.url)
+  const data=await readFile(source)
   assert.equal(data.toString('ascii',0,4),'glTF',id+' must be a real embedded GLB')
   // Browsers without DecompressionStream still load the plain export of a packed lite model.
   const keepPlain=tier==='lite'&&packedLite.includes(id)

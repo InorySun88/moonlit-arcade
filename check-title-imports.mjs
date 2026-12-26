@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
+import {regions} from './dist/regions.js'
 const dist=new URL('./dist/',import.meta.url).href
 const read=url=>readFileSync(new URL(url,dist),'utf8'),html=read('index.html')
 
@@ -132,9 +133,9 @@ function verifyTitle(page,readSource){
     ['duplicate',[...new Set(listed.filter((name,i)=>listed.indexOf(name)!==i))]]
   ].filter(([,names])=>names.length).map(([kind,names])=>kind+': '+names.join(', '))
   assert(!differences.length,'title modulepreload mismatch: '+differences.join('; '))
-  return listed.length
+  return {count:listed.length,eager,closure}
 }
-const count=verifyTitle(html,read)
+const {count,eager,closure}=verifyTitle(html,read)
 console.log(count+' title modules; complete static import graph, no duplicates or deferred painters.')
 
 // These run through the same graph check with the shipping title and only
@@ -164,7 +165,47 @@ for(const snippet of [
   `<script data-type='module' data-src='${probe}'></script>`,
   `<script type='text/javascript' type='module' src='${probe}'></script>`
 ]){
-  assert.equal(verifyTitle(withExtra(snippet),probeRead),count,snippet)
+  assert.equal(verifyTitle(withExtra(snippet),probeRead).count,count,snippet)
 }
 assert.throws(()=>verifyTitle(withExtra(`<script type='modul&#101;' src='${probe}'></script>`),probeRead),/spell title script type literally/)
 console.log('HTML module entry checks: six executable and eight inert variants; encoded types fail closed.')
+
+// Verify the exact non-title module graph the shipping district loader needs.
+// Dynamic roots (including Chapel's nested Avenue loader) are obtained from
+// readPainter itself, not copied assumptions. Temporary hints never execute it.
+const painterSource=read('district-painters.js'),painterURL=new URL('district-painters.js',dist).href
+async function checkPainters(zone,checkpoint,supported=true,brokenHint=false){
+  const roots=[],links=[]
+  const context=vm.createContext({URL,document:{createElement:tag=>{
+    assert.equal(tag,'link')
+    const link={relList:{supports:rel=>supported&&rel==='modulepreload'},remove(){
+      const i=links.indexOf(this);if(i>=0)links.splice(i,1)
+    }}
+    return link
+  },head:{append:link=>{
+    assert.equal(link.rel,'modulepreload')
+    if(brokenHint&&links.length)throw Error('optional hint unavailable')
+    links.push(link)
+  }}}})
+  const mask=new vm.SyntheticModule([],()=>{},{context})
+  await mask.link(()=>{});await mask.evaluate()
+  const module=new vm.SourceTextModule(painterSource,{context,identifier:painterURL,
+    initializeImportMeta:meta=>{meta.url=painterURL},
+    importModuleDynamically:async spec=>{roots.push(new URL(spec,painterURL).href.slice(dist.length));return mask}
+  })
+  await module.link(()=>{throw Error('unexpected eager painter import')});await module.evaluate()
+  const {preloadSavedPainters,readPainter}=module.namespace
+  const release=preloadSavedPainters(zone,checkpoint)
+  assert.deepEqual(roots,[],'preload hints must not evaluate painters')
+  const hinted=links.map(link=>{assert(link.href.startsWith(dist));return link.href.slice(dist.length)})
+  await Promise.all([zone,checkpoint].map(readPainter))
+  const expected=[...closure(roots)].filter(name=>!eager.has(name)).sort()
+  assert.deepEqual(hinted.sort(),supported&&!brokenHint?expected:[],'incorrect or duplicate saved painter hints: '+zone+'/'+checkpoint)
+  release();release()
+  assert.equal(links.length,0,'no retained hint nodes')
+  return {files:expected,roots}
+}
+for(const {id} of regions)await checkPainters(id,id)
+await checkPainters(9,3);await checkPainters(2,1);await checkPainters(0,undefined)
+await checkPainters(9,3,false);await checkPainters(9,3,true,true)
+console.log('All saved district hints match the real lazy loader roots/static graph; unsupported/failed hint and cleanup pass.')

@@ -52,7 +52,7 @@
 
 在 Chromium 横屏实景里，从[外城门](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-outer-gate.jpg)回到[军营北墙](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-west-turn.jpg)，操作王家工坊正门和外城门横闩。[门楼东端](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-battlements.jpg)跳落后到达 495，沿占星工坊楼梯到[窖口](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-star-cellar.jpg)。从里侧开 92 正门，在 26/4 砍树后能走到[裂谷中间](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-court-east.jpg)。
 
-两种模式都从军营地下穿过三处守关点，保留场景陈设和人物碰撞。绯月仍挡住王座中线。全卡档可沿边过去，闯关档在首次战胜绯月前不能经 56 或 534 进城。本页记录的是 #68 验收时允许提前打开 527 的版本。[北窖改造后](../03-scarlet-cellar/acceptance.md)，闯关档在 527 也须先有绯月首胜。种子 1005012 的完整收集档在首胜后通过了 56 和 534 两处入口。
+两种模式都从军营地下穿过三处守关点，保留场景陈设和人物碰撞。绯月仍挡住王座中线。全卡档可沿边过去。此处为 #68 历史验收：当时闯关首胜前不通 56 或 534，允许提前打开 527。现行闯关可经 534 入大道并从内侧开正门；从外墙首次推 56 和经 527 进北窖仍须首胜。[北窖改造后](../03-scarlet-cellar/acceptance.md)，闯关档在 527 也须先有绯月首胜。种子 1005012 的完整收集档在首胜后通过了 56 和 534 两处入口。
 
 ## 可重复的检查
 

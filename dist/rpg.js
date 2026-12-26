@@ -149,6 +149,30 @@ function saveProgress(state,live,patterns=[],lookup=new Map()){
   if(live)return {...state,roomExploration:{...log,cellarRevision,rooms}}
   return {...state,roomExploration:{...log,cellarRevision,rooms,patterns},checkpoint:saveProgress(state.checkpoint,saved,patterns,lookup)}
 }
+// A battle carries its own card, monster and equipment definitions, about 1.2 MB
+// that is saved again with every card played. Rules add or replace entries during a
+// fight but only edit one in place while starting or loading it, before any save.
+const bookText=new WeakMap()
+function writeBook(book){
+  let text=''
+  for(const id of Object.keys(book)){
+    const entry=book[id]
+    if(!entry||typeof entry!=='object')return JSON.stringify(book)
+    let row=bookText.get(entry)
+    if(row?.id!==id)bookText.set(entry,row={id,text:JSON.stringify(id)+':'+JSON.stringify(entry)})
+    text+=(text&&',')+row.text
+  }
+  return '{'+text+'}'
+}
+// The same bytes as JSON.stringify(data). Quotes inside saved text are escaped, so
+// only the three marks set here can match.
+function saveText(data){
+  const b=data.state?.battle,marks={}
+  if(!b)return JSON.stringify(data)
+  for(const key of ['cardData','monsterData','equipmentData'])if(b[key])marks[key]='@'
+  return JSON.stringify({...data,state:{...data.state,battle:{...b,...marks}}})
+    .replace(/"(cardData|monsterData|equipmentData)":"@"/g,(_,key)=>`"${key}":`+writeBook(b[key]))
+}
 export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
 export const enemyId=r=>r.type==='主Boss'?'lord_'+r.region:'secret_'+r.region+'_'+r.secretIndex
@@ -517,7 +541,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         return
       }
       if(already&&raw===null){storageError='存档已删除，请刷新后继续';suspend();return}
-      storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
+      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
       original=undefined
       already=true;storageError=''
       return true

@@ -42,6 +42,36 @@ quiet.slice(0,6).forEach((z,i)=>{go(z,i%3);same('after checkpoint '+z.id)})
 const here=s.roomExploration.rooms[s.zone+':'+s.node]
 here.last={kind:'retraced',position:here.position}
 run.save();same('changed in place')
+// A fight's card, monster and equipment definitions are kept as text between saves.
+// Play every weapon in both modes: each save must hold exactly what the rules hold now.
+globalThis.SoulGame=G // imported by another check, the rules loaded above are not the ones in play
+let fights=0
+for(const mode of ['all-cards','challenge'])for(const family of mode==='challenge'?['katana']:Object.keys(G.arsenal.mixed)){
+  let text=''
+  const memory={getItem:()=>text||null,setItem(k,v){text=v}}
+  const j=createJourney(world,buildMap(JSON.parse(input('area.json'))),memory,77,mode)
+  j.begin({newGame:true})
+  if(mode==='all-cards')assert(j.dispatch({type:'armWeapon',family}).ok,family)
+  const foes=['mob_0_0','mob_0_1'].map(id=>({id}))
+  assert(G.startBattle(j.state,{zone:0,node:0,fieldCell:1,type:'战斗',roaming:true,monsters:foes,waves:[foes]}).ok)
+  const b=j.state.battle,full=label=>{
+    fights++
+    for(const key of ['cardData','monsterData','equipmentData'])
+      assert(text.includes(`"${key}":`+JSON.stringify(b[key])),`${family} ${label}: ${key}`)
+    assert.equal(JSON.stringify(JSON.parse(text)),text,`${family} ${label}`)
+  }
+  assert(j.save());full('opening')
+  // Definitions that did not change are read once, and Continue finds the same fight.
+  const card=Object.values(b.cardData)[0],name=card.name
+  let again=0
+  Object.defineProperty(card,'name',{enumerable:true,configurable:true,get(){again++;return name}})
+  assert(j.save());assert.equal(again,0,'an unchanged card was written out again')
+  const next=createJourney(world,buildMap(JSON.parse(input('area.json'))),memory,5,mode),kept=JSON.parse(text).state.battle
+  assert(next.saved);next.begin()
+  for(const key of ['monsterData','equipmentData'])assert.deepEqual(JSON.parse(text).state.battle[key],kept[key],key)
+  for(let turn=0;turn<12&&j.state.battle===b;turn++)if(j.dispatch({type:'auto'}).ok&&j.state.battle===b)full('turn '+turn)
+}
+console.log(`Save packing: ${fights} saves in battle hold the current definitions.`)
 // Unoccupied rooms are read once, not on every step.
 go(quiet[0],0)
 const log=s.roomExploration.rooms,far=log['0:'+quiet[3].id],events=far.events

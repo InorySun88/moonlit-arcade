@@ -10,6 +10,7 @@ import {fieldFoeLevel} from './chapter-enemy-levels.js'
 import {patrolLane,patrolPose,touchingGuard,inGuardZone} from './field-patrol.js'
 import {cellar} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
+import {atNeedleWinch,atNeedleSeal,walkNeedleMark,inspectNeedleWinch,inspectNeedleSeal,needleGuide} from './foundry-plan.js'
 import {connectTower} from './avenue-plan.js'
 import {atWindSeal,walkWindMark,windGuide,inspectWindSeal} from './keep-plan.js'
 import {areaMap,span} from './area.js'
@@ -747,6 +748,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return
     }
     if(depthReason(s.zone,tile))return {ok:false,reason:depthLock}
+    const needleStep=map.foundry&&!transferred&&walkNeedleMark(s.roomExploration,location,tile)
     const sameRoom=location?.zone===tile.zone
     const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
     location=tile;armed=null;alertAt=null;closing=false
@@ -792,7 +794,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     const pending=X.pending(s,r)
     const grilleHint=!pending&&grilleDiscovery(tile,pos)
-    save(pos,yaw,!windStep&&quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
+    save(pos,yaw,!windStep&&!needleStep&&quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
     if(pending){
       if(!wakePost(r,pending))return fight()
       return {ok:true,fieldPost:tile,items:s.items.slice(start)}
@@ -1120,6 +1122,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(location?.rear&&!location.rear.open&&location===location.rear.trigger)return '抽开'+location.rear.bolt+'门闩'
     if(lockedExit())return '先击败外墙的绯月'
     const g=mechanism()
+    if(map.foundry&&atNeedleSeal(location))return '调查金针封纹'
+    if(map.foundry&&atNeedleWinch(location)&&!g&&s.roomExploration.clockNeedleStep===4)return '查看西侧配重'
     if(g&&map.survey&&!g.foot)return g.name
     if(g===wall.gate&&!map.curtain)return '抽掉内城大门横闩'
     if(raisedLift())return map.foundry||map.keep?'查看升降井':'放下'+(s.zone===7?'时计塔':'主塔')+'升降梯'
@@ -1202,6 +1206,18 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       save()
       return {ok:true,cut:true,event:{text:ladder.name+'已放下，可沿梯往返北窖。'}}
     }
+    if(map.foundry&&atNeedleSeal(location)){
+      const log=s.roomExploration,before=log.clockNeedleSeal,[en,text]=inspectNeedleSeal(log)
+      if(before!==log.clockNeedleSeal)save()
+      return {ok:true,event:{text,en}}
+    }
+    // In an old save the winch may already be open. Examining its crank on
+    // this walk counts once, without touching the old gate bit or any reward.
+    if(map.foundry&&!g&&inspectNeedleWinch(s.roomExploration,location)){
+      save()
+      const [en,text]=needleGuide(s.roomExploration,location.id)
+      return {ok:true,event:{en,text}}
+    }
     if(map.keep&&atWindSeal(location)){
       const already=s.roomExploration.keepWindSeal
       const [en,text]=inspectWindSeal(s.roomExploration)
@@ -1212,8 +1228,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       const {key,plan,devices}=map.survey
       g.open=true
       s.roomExploration[key]=(s.roomExploration[key]||0)|g.bit
+      if(map.foundry)inspectNeedleWinch(s.roomExploration,location)
       save()
-      return {ok:true,cut:true,event:{text:g===devices[plan.guard.device]?plan.guard.text:g.name+'，近路已通。'}}
+      const text=g===devices[plan.guard.device]?plan.guard.text:g.name+'，近路已通。'
+      // The required 06 winch has a bilingual label and feedback. Other
+      // machinery and the 05 Listening Tower keep their existing behavior.
+      const en=map.foundry&&atNeedleWinch(location)?'The western counterweight is raised. The shortcut is open.':undefined
+      return {ok:true,cut:true,event:en?{text,en}:{text}}
     }
     if(g&&map.chapel){
       return unbolt(g,g.foot?g.name+'已放下，可沿梯返回花窗高廊。':
@@ -1440,6 +1461,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
     get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
+    get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},
     get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node)},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,

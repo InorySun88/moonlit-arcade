@@ -7,12 +7,14 @@ import {buildMap} from './dist/area.js'
 import {fieldFoeLevel} from './dist/chapter-enemy-levels.js'
 const read=f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(read)
-const {createJourney,G}=await import('./dist/rpg.js')
+const {createJourney,saveSlot,G}=await import('./dist/rpg.js')
 const world=JSON.parse(read('rules/world-map.json')),map=buildMap(JSON.parse(read('area.json')))
 const point=t=>({x:t.x,z:t.z,y:t.h}),ok=r=>assert(r?.ok,r?.reason)
 const mem=()=>({d:new Map(),setItem(k,v){this.d.set(k,v)},getItem(k){return this.d.get(k)??null}})
 const open=(mode,seed=115,data=null)=>createJourney(world,map,data,seed,mode)
 const shot=s=>Array.from(s.battle.enemies,e=>[e.monsterId,e.level,e.maxhp,e.atk,e.def,e.rewardKind,e.kind])
+const encounters=s=>Array.from(s.logs).filter(line=>line.startsWith('⚔ 遭遇'))
+const encounterLine=e=>`⚔ 遭遇${e.name} Lv.${e.level}，${e.maxhp} HP。`
 function guard(j,id){
   const z=map.zones.get(id),t=z.bossTile||j.patrol(0,z)
   const p=point(t);j.enter(p,0);j.enter(p,0)
@@ -42,6 +44,7 @@ for(const mode of ['challenge','all-cards']){
     assert.equal(e.level,5);assert.deepEqual([e.maxhp,e.atk,e.def],[stats.maxhp,stats.atk,stats.def])
     assert(e.maxhp>G._internals.monsterStats(cfg,1,e.kind).maxhp);assert.equal(e.rewardKind,'elite')
     assert.equal(b.level,e.level)
+    assert.equal(encounters(j.state).length,1)
     const r=open(mode,127,data);r.begin();assert.deepEqual(shot(r.state),shot(j.state));assert.equal(r.state.rng,j.state.rng)
   }
   // Existing battles own a baked snapshot. Save/Continue a real enemy
@@ -56,8 +59,19 @@ for(const mode of ['challenge','all-cards']){
   ok(G.startBattle(pair.state,{zone:0,node:5,type:'战斗',fieldLevel:5,encounterIndex:1,waves:[]}))
   assert.deepEqual(Array.from(pair.state.battle.enemies,e=>[e.level,!!e.escort]),[[5,false],[5,true]])
   const first=open(mode);first.begin();first.enter(point(tile(1)),0);assert.equal(first.state.battle.level,1)
-  const lord=open(mode);lord.begin();lord.enter(point(tile(43)),0);ok(lord.interact())
-  assert.deepEqual([lord.state.battle.level,lord.state.battle.maxhp],[9,mode==='challenge'?2588:4529])
+  const crownStore=mem(),lord=open(mode,115,crownStore);lord.begin();lord.enter(point(tile(43)),0);ok(lord.interact())
+  const b=lord.state.battle,lead=b.enemies[0],want=mode==='challenge'?2588:4529
+  assert.deepEqual([b.level,b.maxhp,lead.level,lead.maxhp],[9,want,9,want])
+  const lines=[encounterLine(lead)]
+  assert.deepEqual(encounters(lord.state),lines)
+  // The field interaction writes a real campaign save. Continue must neither
+  // recompute the encounter message nor append another one to the journal.
+  const saved=JSON.parse(crownStore.getItem(saveSlot(mode))).state
+  assert.deepEqual(encounters(saved),lines)
+  assert.equal(saved.battle.enemies[0].maxhp,want)
+  const again=open(mode,115,crownStore);again.begin()
+  assert.deepEqual(encounters(again.state),lines)
+  assert.equal(again.state.battle.enemies[0].maxhp,want)
   const training=G.court.encounter(s,{zone:0,node:1,type:'战斗',practiceFamily:'katana',waves:[],monsters:[{id:'court_bull'}]})
   assert(!Object.hasOwn(training,'fieldLevel'))
   const later=G.court.encounter(s,{zone:1,node:7,depth:0,type:'战斗'});assert(!Object.hasOwn(later,'fieldLevel'))
@@ -73,4 +87,4 @@ for(let i=0;i<16;i++){
   assert.deepEqual(shot(resume.state),shot(j.state));assert.equal(resume.state.rng,j.state.rng)
 }
 assert.deepEqual([...seen].sort(),[4,5,6])
-console.log('Area01: true HP/ATK/DEF by field rank; guards 5, unchanged lesson 1 / strengthened lord 9, real late roaming 4/5/6, deterministic reload OK')
+console.log('Area01: true HP/ATK/DEF by field rank; guards 5, unchanged lesson 1 / strengthened lord 9, real late roaming 4/5/6, crown journal matches saved target in both modes, deterministic reload OK')

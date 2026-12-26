@@ -250,7 +250,7 @@ Object.defineProperty(T.Mesh.prototype,'customDepthMaterial',{
 export async function loadTextures(files,turn){
   const loader=new T.TextureLoader()
   const entries=await Promise.all(files.map(async file=>{
-    const done=await turn?.()
+    const done=turn&&await turn()
     const map=await loader.loadAsync('./textures/'+file+'.webp').finally(done)
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=4

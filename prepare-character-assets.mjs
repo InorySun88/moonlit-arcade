@@ -29,4 +29,4 @@ for(const id of Object.keys(characterAssets))for(const tier of ['lite','full']){
 const field=new URL('./dist/art/yinling/Yinling-Field.glb',import.meta.url),packedField=new URL(field.href+'.gz.1')
 if(!check)await writeFile(packedField,gzipSync(await readFile(field),{level:9}))
 assert((await readFile(field)).equals(gunzipSync(await readFile(packedField))),'Yinling-Field.glb.gz.1 is out of date')
-console.log('36 shipped model assets match their approved source bytes.')
+console.log(Object.keys(characterAssets).length*2+' shipped model assets match their approved source bytes.')

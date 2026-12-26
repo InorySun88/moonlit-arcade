@@ -24,14 +24,33 @@ const select=new EventTarget();select.value='1';bindModelQuality(select)
 const set=v=>{select.value=v;select.dispatchEvent(new Event('input'))}
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const until=async f=>{const end=Date.now()+30000;while(!f()){if(Date.now()>end)throw Error('timed out');await wait(20)}}
+// The standing tour drives facial expressions only. No steps or card motions.
+function checkSakuya(skin){
+  const faces=[],head=skin.scene.getObjectByName('Head')
+  skin.scene.traverse(o=>{if(o.morphTargetInfluences)faces.push(o)})
+  assert(skin.has('Idle')&&skin.has('Expressions')&&head&&faces.length)
+  const names=['Smile','Doubt','Stern','Rebuke','Surprise','Sorrow','Stillness']
+  for(const face of faces)assert.deepEqual(Object.keys(face.morphTargetDictionary),names)
+  for(let i=0;i<8;i++){
+    skin.sample('Expressions',i+.5)
+    for(const face of faces)assert.deepEqual(face.morphTargetInfluences,names.map((_,j)=>Number(i===j+1)))
+    if(i)assert(head.quaternion.angleTo(new T.Quaternion())>0,'Missing expression head pose '+i)
+  }
+  skin.sample('Idle',2.26)
+  for(const face of faces)assert.equal(face.morphTargetInfluences[6],1,'Idle blink')
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
   for(const [v,tier] of [['1','lite'],['0','lite'],['2','full']]){
     set(v);assert(await skin.start());assert.equal(skin.tier,tier);assert.equal(group.children.length,1)
     let n=0,bone;skin.scene.traverse(o=>{if(o.isSkinnedMesh)n+=o.geometry.index?.count??o.geometry.attributes.position.count;if(o.isBone&&!bone)bone=o})
-    assert(n>0&&bone);const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
-    skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+    assert(n>0&&bone)
+    if(id==='sakuya')checkSakuya(skin)
+    else{
+      const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
+      skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+    }
     if(v!=='0')size.push(n)
   }
   skin.stop();assert.equal(group.children.length,0);assert(size[1]>size[0],id);sizes[id]=size
@@ -78,6 +97,30 @@ assert(images>=100)
   }finally{globalThis.fetch=serve}
 }
 function synthetic(label){const scene=new T.Group();scene.name=label;return {scene,animations:[new T.AnimationClip('Idle',1,[])]}}
+// A late parse after switching back or leaving must never replace the current body.
+{
+  const host=new T.Group(),requests=[]
+  const actor=characterModel('sakuya',host,()=>{},()=>{},(_,tier,signal)=>new Promise((ok,bad)=>requests.push({tier,signal,ok,bad})))
+  set('2')
+  const first=actor.start(),full=synthetic('full')
+  requests[0].ok(full);assert(await first)
+  set('1');const failed=actor.refresh()
+  assert.deepEqual(host.children,[full.scene])
+  requests[1].bad(Error('503'));assert(!await failed)
+  assert.equal(actor.scene,full.scene)
+  const retry=actor.refresh()
+  set('0');assert.equal(requests.length,3)
+  set('2');assert(requests[2].signal.aborted)
+  set('1');const newer=actor.refresh()
+  requests[2].ok(synthetic('stale'));assert(!await retry)
+  assert.deepEqual(host.children,[full.scene])
+  requests[3].ok(synthetic('lite'));assert(await newer)
+  assert.equal(actor.tier,'lite');assert.equal(host.children.length,1)
+  set('2');const exit=actor.refresh()
+  actor.stop();assert(requests[4].signal.aborted)
+  requests[4].ok(synthetic('late'));assert(!await exit)
+  assert.equal(host.children.length,0)
+}
 const pending=[]
 set('1')
 const host=new T.Group(),skin=characterModel('sosuke',host,()=>{},()=>{},(_,level,signal)=>new Promise((ok,bad)=>pending.push({level,signal,ok,bad})))
@@ -315,4 +358,4 @@ let played=0,lent=0
   }
   globalThis.fetch=models
 }
-console.log('PASS: 18 real lightweight/full pairs; 36 GLTF parses, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')
+console.log('PASS: '+Object.keys(sizes).length+' real lightweight/full pairs, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')

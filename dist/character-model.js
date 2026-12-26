@@ -4,6 +4,8 @@ import {plainCopy,shippedFiles,tierFor,loadFieldModel} from './character-assets.
 
 let selected=null
 const listeners=new Set()
+// While the opening is being read, its pictures come before the models behind it.
+export const behind={}
 export function setModelQuality(value){
   const next=tierFor(value)
   if(next===selected)return
@@ -16,7 +18,8 @@ export function bindModelQuality(select){
 }
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
-  const required=plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
+  const required=id==='sakuya'?['Idle','Expressions']:
+    plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
   try{return await readFiles(files,signal,required)}
   catch(error){
     // A lost or damaged packed copy gets one try at the plain export, unless the actor has moved on.
@@ -27,7 +30,7 @@ export async function readCharacterModel(id,tier,signal){
 async function readFiles(paths,signal,required){
   const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
-    const res=await fetch(new URL(paths[i],base),{signal})
+    const res=await fetch(new URL(paths[i],base),{signal,...behind})
     if(!res.ok)throw Error(paths[i]+': '+res.status)
     return res
   }
@@ -231,7 +234,8 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(tier===next&&view){request?.abort();request=null;attempt=next;return true}
     attempt=next
     request?.abort();const controller=request=new AbortController()
-    if(tier==='full'&&next==='lite')clear() // never leave the heavy mesh resident in a lower preset
+    // Sakuya has no fallback rig. Keep her mounted until the replacement is decoded.
+    if(id!=='sakuya'&&tier==='full'&&next==='lite')clear()
     controller.done=(async()=>{
       try{
         let loaded=next,asset
@@ -261,7 +265,12 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         host.add(asset.scene);asset.scene.visible=shown;sample(...last);changed(shown)
         return true
       }catch(e){if(!controller.signal.aborted)console.warn('Character model '+id+' ('+next+'):',e);return false}
-      finally{if(request===controller)request=null}
+      finally{
+        if(request===controller){
+          request=null
+          if(id==='sakuya')attempt=tier // A failed selection can be requested again.
+        }
+      }
     })()
     return controller.done
   }
@@ -275,7 +284,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     },
     stop(){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear()},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
-    sample,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
+    refresh,sample,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }
 export const gaitClip=speed=>speed>2.6?'Run':speed>.08?'Walk':'Idle'

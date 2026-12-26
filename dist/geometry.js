@@ -179,9 +179,11 @@ function lattice(g){
     case 'TorusGeometry':return [q.tubularSegments,q.radialSegments]
   }
 }
+const patch=new T.Triangle(),edge=new T.Line3(),spot=new T.Vector3(),near=new T.Vector3()
 // Drop whole rows and columns that lie on the straight line between their neighbours.
-// Every removed vertex stays within `gap` (local units) of its line and within twice that of
-// the remaining surface. The survivors keep the normals, colours and texture coordinates of the full sculpture.
+// Every removed vertex stays within `gap` (local units) of its line, and every point of the
+// sculpture, inside its triangles too, within twice that of the result. The survivors keep the
+// normals, colours and texture coordinates of the full sculpture.
 // `pin` marks lines that a vertex shader moves on its own, `live` a surface that poses reshape.
 export function thin(g,gap,bend=.97,drift=.035){
   if(g.userData.live)return g
@@ -220,7 +222,7 @@ export function thin(g,gap,bend=.97,drift=.035){
     }
     return true
   }
-  function reduce(n,step,cross,others,keep,patch){
+  function reduce(n,step,cross,others,keep){
     // Never fold a closed section flat: a third of the way round is the longest span.
     let closed=true
     for(const o of others){
@@ -232,19 +234,106 @@ export function thin(g,gap,bend=.97,drift=.035){
       let b=a+1
       grow:while(b<n&&b-a<longest&&!keep?.(b)){
         for(let k=a+1;k<=b;k++)if(!flat(a,b+1,k,step,cross,others))break grow
-        if(patch&&!level(a,b+1,step,cross,others))break
+        if(!level(a,b+1,step,cross,others))break
         b++
       }
       out.push(a=b)
     }
     return out
   }
-  const all=n=>Array.from({length:n+1},(_,i)=>i)
-  const ys=reduce(rows,stride,1,all(cols),pin?.row),xs=reduce(cols,1,stride,ys,pin?.column,true)
-  if(ys.length>rows&&xs.length>cols)return g
-  // Rebuild the lattice with the winding of the original triangles.
+  // Which diagonal the sculpture cuts its squares along, and the winding of its triangles.
   const I=g.index.array,at=i=>[I[i]%stride,Math.floor(I[i]/stride)]
   const [a,b,c]=[at(0),at(1),at(2)],flip=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>0
+  const slant=[a,b,c].some(p=>[a,b,c].some(q=>q[0]===p[0]+1&&q[1]===p[1]+1))
+  // Lay the sculpture over the two flat triangles that replace the patch x0..x1, y0..y1. Both
+  // are flat between the points visited here (corners, and crossings of an edge with the new
+  // diagonal), and the distance to a triangle is convex, so no point in between can be further
+  // off. Returns the worst one beyond 2*gap.
+  function stray(x0,x1,y0,y1){
+    if(slant)[x0,x1]=[x1,x0]
+    const way=x1>x0?1:-1,m=abs(x1-x0),n=y1-y0,A=3*(y0*stride+x0),B=3*(y0*stride+x1),C=3*(y1*stride+x0),D=3*(y1*stride+x1)
+    function along(p,q,k){
+      const x=P[q]-P[p],y=P[q+1]-P[p+1],z=P[q+2]-P[p+2],l=x*x+y*y+z*z
+      return l>1e-14?max(0,min(1,((P[k]-P[p])*x+(P[k+1]-P[p+1])*y+(P[k+2]-P[p+2])*z)/l)):-1
+    }
+    // Where each corner of the sculpture belongs on the patch, across and down.
+    const U=new Float64Array((m+1)*(n+1)),W=new Float64Array(U.length),pick=(a,b,f)=>a<0?b<0?f:b:b<0?a:null
+    const across=[],down=[]
+    for(let i=0;i<=m;i++){const p=along(A,B,A+3*way*i),q=along(C,D,C+3*way*i),one=pick(p,q,i/m);across.push(one??p,one??q)}
+    for(let j=0;j<=n;j++){const o=3*stride*j,p=along(A,C,A+o),q=along(B,D,B+o),one=pick(p,q,j/n);down.push(one??p,one??q)}
+    for(let j=0,k=0;j<=n;j++)for(let i=0;i<=m;i++,k++){
+      const f=i/m,h=j/n
+      U[k]=across[2*i]+h*(across[2*i+1]-across[2*i]);W[k]=down[2*j]+f*(down[2*j+1]-down[2*j])
+    }
+    // Where an edge crosses, the new surface bends by at most half of this twist.
+    const wx=P[A]-P[B]-P[C]+P[D],wy=P[A+1]-P[B+1]-P[C+1]+P[D+1],wz=P[A+2]-P[B+2]-P[C+2]+P[D+2]
+    const room=2*sqrt(limit)-sqrt(wx*wx+wy*wy+wz*wz)/2
+    let far=0
+    for(let j=0;j<=n;j++)for(let i=0,k=A+3*stride*j,e=j*(m+1);i<=m;i++,k+=3*way,e++){
+      const low=U[e]+W[e]<=1,o=low?A:D,p=low?U[e]:1-W[e],q=low?W[e]:1-U[e],l=1-p-q
+      const dx=P[k]-l*P[o]-p*P[B]-q*P[C],dy=P[k+1]-l*P[o+1]-p*P[B+1]-q*P[C+1],dz=P[k+2]-l*P[o+2]-p*P[B+2]-q*P[C+2]
+      const d=dx*dx+dy*dy+dz*dz
+      if(d>far)far=d
+    }
+    if(room>0&&far<=room*room)return
+    let most=4.0001*limit,worst=null
+    function visit(x,y,z,s,t,i,j,crossing){
+      const o=s+t<=1?A:D,p=s+t<=1?s:1-t,q=s+t<=1?t:1-s,l=1-p-q
+      const dx=x-l*P[o]-p*P[B]-q*P[C],dy=y-l*P[o+1]-p*P[B+1]-q*P[C+1],dz=z-l*P[o+2]-p*P[B+2]-q*P[C+2]
+      let d=dx*dx+dy*dy+dz*dz
+      if(d<=most)return
+      // It may only have slid along the surface: ask for the nearest point instead.
+      spot.set(x,y,z);patch.b.fromArray(P,B);patch.c.fromArray(P,C)
+      if(crossing)edge.set(patch.b,patch.c).closestPointToPoint(spot,true,near)
+      else patch.a.fromArray(P,o),patch.closestPointToPoint(spot,near)
+      d=near.distanceToSquared(spot)
+      if(!(d<=most)){most=d>=0?d:Infinity;worst=[x0+way*i,y0+j]}
+    }
+    for(let j=0;j<=n;j++)for(let i=0;i<=m;i++){
+      const k=A+3*(way*i+stride*j),c=j*(m+1)+i,side=U[c]+W[c]-1
+      visit(P[k],P[k+1],P[k+2],U[c],W[c],i,j)
+      for(let e=0;e<3;e++){
+        // Along the row, along the column, and the sculpture's own diagonal.
+        const di=e===0?1:e===1?0:-1,dj=e?1:0
+        if(i+di>m||i+di<0||j+dj>n)continue
+        const r=c+di+dj*(m+1),far=U[r]+W[r]-1
+        if(side*far>=0)continue
+        const f=side/(side-far),q=k+3*(way*di+stride*dj)
+        visit(P[k]+f*(P[q]-P[k]),P[k+1]+f*(P[q+1]-P[k+1]),P[k+2]+f*(P[q+2]-P[k+2]),U[c]+f*(U[r]-U[c]),W[c]+f*(W[r]-W[c]),f<.5?i:i+di,f<.5?j:j+dj,true)
+      }
+    }
+    return worst&&{at:worst,off:most}
+  }
+  const all=n=>Array.from({length:n+1},(_,i)=>i)
+  const ys=reduce(rows,stride,1,all(cols),pin?.row),xs=reduce(cols,1,stride,ys,pin?.column)
+  // Put lines back until every patch holds. A patch of one square is the sculpture itself.
+  const good=new Set()
+  for(let again=true;again;){
+    again=false
+    const more=[new Set(),new Set()]
+    for(let j=1;j<ys.length;j++){
+      let worst=null
+      for(let i=1;i<xs.length;i++){
+        if(xs[i]-xs[i-1]===1&&ys[j]-ys[j-1]===1)continue
+        const key=((xs[i-1]*stride+xs[i])*(rows+1)+ys[j-1])*(rows+1)+ys[j]
+        if(good.has(key))continue
+        const bad=stray(xs[i-1],xs[i],ys[j-1],ys[j])
+        if(!bad)good.add(key)
+        else if(!(worst?.off>=bad.off))worst={...bad,x:[xs[i-1],xs[i]]}
+      }
+      if(!worst)continue
+      const [x,y]=worst.at,[left,right]=worst.x,top=ys[j-1],end=ys[j]
+      const column=x>left&&x<right,row=y>top&&y<end
+      // The line through the worst point, or the shorter of the two when both would do.
+      if(row!==column?row:end-top>1&&!(right-left>1&&ys.length<xs.length))more[1].add(min(max(y,top+1),end-1))
+      else more[0].add(min(max(x,left+1),right-1))
+      again=true
+    }
+    for(const x of more[0])xs.push(x)
+    for(const y of more[1])ys.push(y)
+    xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b)
+  }
+  if(ys.length>rows&&xs.length>cols)return g
   const w=xs.length,h=ys.length,out=new T.BufferGeometry()
   for(const [key,{array:src,itemSize:n}] of Object.entries(g.attributes)){
     const data=new src.constructor(w*h*n)
@@ -261,7 +350,8 @@ export function thin(g,gap,bend=.97,drift=.035){
   }
   for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){
     const i=y*w+x
-    face(i,i+1,i+w);face(i+w,i+1,i+w+1)
+    if(slant){face(i,i+1,i+w+1);face(i,i+w+1,i+w)}
+    else{face(i,i+1,i+w);face(i+w,i+1,i+w+1)}
   }
   if(!n)return g
   out.setIndex(new T.BufferAttribute(index.slice(0,n),1))

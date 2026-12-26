@@ -13,6 +13,7 @@ const read=f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,catalog,createJourney,X,saveSlot}=await import('./dist/rpg.js')
 const {deckLibrary}=await import('./dist/deck-editor.js')
+const {trainRankedCrown}=await import('./test-checkpoint-loss.mjs')
 const {showFriendship}=await import('./dist/friendship-dialog.js')
 const {covenants,status,collectSeals,registerCovenant}=await import('./dist/friendships.js')
 const def=covenants.fujino,world=JSON.parse(read('rules/world-map.json')),plan=JSON.parse(read('area.json'))
@@ -60,7 +61,10 @@ function beatScarlet(j,restAt){
   assert(j.dispatch({type:'weaponDeck',family:'katana',cards:deck}).ok)
   for(const uid of Object.values(s.equipment))while(j.dispatch({type:'upgrade',uid}).ok){}
   assert(j.interact().rest)
+  trainRankedCrown({j,home:restAt||fujinoPost(j.map,s),go:t=>visit(j,t)})
   visit(j,j.map.zones.get(43).bossTile);assert(j.interact().ok);assert(s.battle)
+  // 托管打绯月有输有赢（高热量交回合会被连打）。这里查的是胜利之后的誓约流程，所以固定随机数。
+  s.rng=1
   for(let i=0;s.battle&&i<150;i++)assert(j.dispatch({type:'auto'}).ok)
   assert.equal(j.receipt?.outcome,'win','Actual Scarlet Moon victory required');j.leave();assert(s.chapterOneCleared)
 }
@@ -240,7 +244,8 @@ for(const mode of ['challenge','all-cards']){
   const unique=s.items.filter(g=>g.templateId===signature);assert.equal(unique.length,1);assert.equal(unique[0].covenantGift,'fujino')
   assert(!j.offer('fujino',20).ok);const end=sig(s);s=(j=reload(mode,db)).state
   assert.equal(sig(s),end);assert.equal(status(s,'fujino').rank,20);assert(!j.offer('fujino',19).ok)
-  const play=structuredClone(s)
+  // 固定发牌，别让前面自动战斗用掉多少随机数决定起手牌。
+  const play=structuredClone(s);play.rng=1
   assert(G.startBattle(play,{zone:0,node:1,type:'战斗',monsters:[{id:'court_ember'}]}).ok)
   assert.equal(play.battle.arm,'greatsword')
   // An index from an earlier hand is a normal rejected action, not a fault.

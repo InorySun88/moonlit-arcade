@@ -109,6 +109,7 @@ function unlock(s){
   const red=s.souls.red
   if(!chapter.active(s)&&s.lv>=5&&!red[resetId]){
     red[resetId]=1
+    ;(s.newCards??=[]).push(resetId)
     G.log(s,'Lv.5 · 解锁「轮回换武」，可编入任意武器牌组。')
   }
 }

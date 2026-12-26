@@ -60,6 +60,24 @@ try{
   const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
   for(const shown of [false,true,false]){prop.visible=shown;pipe.render(0,0,0,1,false)}
   assert.deepEqual(counts,[3,3,3],'the visible point light count changed between frames')
+  {
+    const pack=new T.Group(),guests=Array.from({length:5},(_,i)=>new T.PointLight(0xff7711,.11+i*.027,.32+i*.1,1.79))
+    pack.add(...guests)
+    const waveScene=new T.Scene(),cam=new T.PerspectiveCamera(),lights=lighting(waveScene,{})
+    waveScene.add(new T.PointLight(),new T.PointLight(),new T.PointLight(),pack)
+    const snapshots=[]
+    const draw={...renderer,render(s,c){if(s!==waveScene||c!==cam)return;let total=0,real=[]
+      s.traverseVisible(o=>{if(o.isPointLight){total++;if(guests.includes(o))real.push([o.id,o.intensity,o.distance])}})
+      snapshots.push({total,real})}}
+    const wave=pipeline(draw,waveScene,cam,lights),ordinary=waveScene.children.map(o=>o.id)
+    for(const [enabled,n,expect] of [[false,0,3],[true,2,6],[true,1,6],[true,0,6],[true,2,6],[true,3,6],[true,5,8],[false,1,4],[false,0,3]]){
+      lights.waveLanterns=enabled;guests.forEach((l,i)=>{l.visible=i<n;l.intensity+=.013})
+      const expected=guests.slice(0,n).map(l=>[l.id,l.intensity,l.distance])
+      wave.render(0,0,0,1,false)
+      assert.deepEqual(snapshots.at(-1),{total:expect,real:expected},'never drop/reorder/freeze a real light, even above the reserve')
+    }
+    assert.deepEqual(waveScene.children.map(o=>o.id),ordinary,'extra slots survived the encounter')
+  }
   // three.js deletes a program with its last material. Each enemy program gets one extra use, once,
   // so releasing the enemy keeps it linked; every other program keeps its normal lifetime.
   const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),foe=createFoe('court_moth',tex),keys=new Set()

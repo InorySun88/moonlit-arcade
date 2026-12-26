@@ -4,6 +4,8 @@ import {plainCopy,shippedFiles,tierFor,loadFieldModel} from './character-assets.
 
 let selected=null
 const listeners=new Set()
+// While the opening is being read, its pictures come before the models behind it.
+export const behind={}
 export function setModelQuality(value){
   const next=tierFor(value)
   if(next===selected)return
@@ -28,7 +30,7 @@ export async function readCharacterModel(id,tier,signal){
 async function readFiles(paths,signal,required){
   const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
-    const res=await fetch(new URL(paths[i],base),{signal})
+    const res=await fetch(new URL(paths[i],base),{signal,...behind})
     if(!res.ok)throw Error(paths[i]+': '+res.status)
     return res
   }

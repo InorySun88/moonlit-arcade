@@ -113,6 +113,8 @@ try{
     broken=true;assert.throws(()=>pipe.prepare(guide),/broken draw/);untouched()
     broken=false;restore();run(5);assert.equal(draws.length,5);compiled.length=draws.length=2;uploads.length=1
     pipe.resize(0);run(5);assert.deepEqual(draws.slice(2),[[dress,false],[boots,false]]);assert.equal(pipe.rehearse(guide),false)
+    // three.js replaces its properties with a restored context, and every program and texture is gone.
+    renderer.properties={...renderer.properties};run(5);assert.equal(compiled.length,6);assert.equal(uploads.length,3);assert.equal(draws.length,6);assert.equal(pipe.rehearse(guide),false)
   }
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)

@@ -8,7 +8,7 @@ import {breachBlast,blastLight} from './breach-blast.js'
 // the off-camera volley or block the player while its group is empty.
 export function juzo(layer,wall){
   const post=wall.trigger
-  let mixer,clips,active,head,lookTime=0,nod=0,blast,body,shown=false,leaving=0,exitDone
+  let mixer,clips,active,head,lookTime=0,nod=0,blast,body,shown=false,leaving=0,exitDone,exitProgress
   let primed=false,waited=0,staged=false
   const loader=resident(layer,'juzo',(model,rig)=>{
     if(!model.getObjectByProperty('isMesh',true)||
@@ -31,13 +31,14 @@ export function juzo(layer,wall){
     if(active!==clips[1]||t<.04){active?.stop();active=clips[1].reset().play()}
     mixer.setTime(t)
   }
-  function afterDeparture(done){
+  function afterDeparture(done,signal,progress){
     if(!shown||!mixer){done(false);return}
-    exitDone=done
+    exitDone=done;exitProgress=progress
+    signal?.addEventListener('abort',()=>{if(exitDone===done){exitDone=null;finishDeparture()}},{once:true})
   }
   function finishDeparture(played=false){
     body=null;shown=stand.visible=false
-    const done=exitDone;exitDone=null;done?.(played)
+    const done=exitDone;exitDone=exitProgress=null;done?.(played)
   }
   // Could any of him be in view from the player or the camera, whichever way they turn? Within 20 m
   // always; farther away thin lines above the furniture, to both sides of him as well. Without a map
@@ -67,7 +68,9 @@ export function juzo(layer,wall){
       }
       draw(true)
       const x0=post.x-1.28,z0=post.z-.74,dx=wall.edge.x-x0,dz=wall.edge.z-1.1-z0,dist=Math.hypot(dx,dz)
+      const before=leaving
       leaving=Math.min(dist,leaving+Math.min(dt,.12)*3)
+      if(leaving>before)exitProgress?.(leaving)
       if(leaving>=dist){finishDeparture(true);return}
       // Matching skeleton but no baked run: use the shared gait, never a
       // different character or a sliding unanimated model.

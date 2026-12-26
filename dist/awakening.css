@@ -129,7 +129,7 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 /* Keep her raised wrist in front of Juzo's bow without moving either portrait. */
 #awakening[data-shot=post] [data-pose=yinling-pain]{z-index:1}
 .storyArt .postSpeaker[data-loading]{visibility:hidden}
-body:has(#awakening[open]:is([data-shot=votive],[data-shot=post],[data-shot=grille])) :is(#top,#journey,#minimap,#wallGuide,#talkFujino,#touch,#quick,#toast,footer){visibility:hidden}
+body:has(#awakening[open]:is([data-shot=votive],[data-shot=post],[data-shot=grille],[data-scene-action])) :is(#top,#journey,#minimap,#wallGuide,#talkFujino,#touch,#quick,#toast,#openingFoe,footer){visibility:hidden}
 :is([data-shot=votive],[data-shot=post],[data-shot=grille]) .storyBox::before{background:linear-gradient(transparent,#080c1bf0 25%,#070d1b 85%)}
 [data-shot=join] .storyArt .fujino{animation:companion-join 1.35s ease-in-out both}
 @keyframes companion-join{0%{left:53%;opacity:1}70%{left:23%;opacity:1}100%{left:21%;opacity:0}}
@@ -277,3 +277,9 @@ body:has(#awakening[open]:is([data-shot=votive],[data-shot=post],[data-shot=gril
 #allyTurn small,#allyTurn span{font:500 clamp(10px,1.9dvh,14px) var(--body);color:#ead5ae}
 #allyTurn b{font:600 clamp(16px,3.5dvh,27px) var(--display)}
 #battle.allyTurn :is(#hand,#leftDock,#tipLine,#skip,#comboGuide,#turnEnd,#arenaTools,#skill.assist){visibility:hidden}
+
+/* Keep the modal/input lock, but show the real canvas alone until the actor
+   finishes. Hide the dialogue from the accessibility tree as well. */
+#awakening[data-scene-action],#awakening[data-scene-action]::backdrop{background:transparent}
+#awakening[data-scene-action]>:not(.sceneTop),#awakening[data-scene-action] .sceneName{display:none}
+#awakening[data-scene-action] .sceneTop{background:none;border:0;justify-content:flex-end}

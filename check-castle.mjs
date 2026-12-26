@@ -53,7 +53,7 @@ function walkRooms(map){
     for(const [dx,dz] of [[span,0],[-span,0],[0,span],[0,-span]]){
       const portal=map.curtain&&map.arches.find(e=>e.cell===t&&dx*e.nx+dz*e.nz===span||e.other===t&&dx*e.nx+dz*e.nz===-span)
       const dest=portal?(portal.cell===t?portal.other:portal.cell):map.at(t.x+dx,t.z+dz,t.h)
-      if(!dest)continue
+      if(!dest||t.partition?.has(dest))continue
       if(dest.id!==t.id&&!map.curtain?.seals.some(g=>g.open&&(g.trigger===t&&g.back===dest||g.back===t&&g.trigger===dest))&&!map.arches.some(({cell:a,other:b,promenade,gate})=>{
         const matches=(u,v)=>u===v||promenade&&u.id===v.id
         return (!gate||gate.open)&&(matches(a,t)&&matches(b,dest)||matches(a,dest)&&matches(b,t))
@@ -277,7 +277,21 @@ function explore(map,kit){
       gates.forEach((gate,i)=>gate.open=!!(mask&(1<<i)))
       const tree=wallDirections(map,boss),p=point(map.zones.get(0).cells[0])
       let t=map.at(p.x,p.z,p.y)
-      if(w)assert.equal(tree.get(t).steps,[112,112,112,110,112,54,40,40][mask])
+      if(w){
+        // The first five gate configurations still take the irreversible roof drop.
+        // Pin each leg independently: changes to the western ascent must not
+        // hide a shortcut on the eastern descent, and the tree bypass is unchanged.
+        const trail=[]
+        for(let c=t;c;c=tree.get(c)?.to)trail.push(c)
+        if(mask<5){
+          assert.equal(trail.indexOf(w.jump.to),162,'approach to the Observatory')
+          assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),147,'first four-floor descent')
+          assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),7,'front gate to the lord')
+        }else{
+          assert(!trail.includes(w.jump.to)&&!trail.includes(w.clock.trigger))
+          assert.equal(tree.get(t).steps,[54,40,40][mask-5],'fallen-tree shortcut')
+        }
+      }
       const limit=Math.ceil((tree.get(t).steps+1)*span/.11)
       for(let i=0;t!==boss&&i<limit;i++){
         const {to}=tree.get(t),aim=w?wallAim(p,t,to):to,dx=aim.x-p.x,dz=aim.z-p.z,k=.11/Math.hypot(dx,dz)
@@ -580,7 +594,7 @@ function checkSurvey(newRun,id,rest,guard){
 
 export function checkCastle(newRun,world,slot,G){
   const trip=newRun(16,null),kit=solidKit(JSON.parse(fs.readFileSync('dist/sculta.json')))
-  let doors=0,rooms=0,tiles=0,links=0,stops=0
+  let doors=0,rooms=0,tiles=0,links=0,stops=0,royalDoors=0
   for(const z of districtOrder){
     const map=trip.area(z.id)
     assert.equal(map.lift.stops.length,0)
@@ -607,6 +621,10 @@ export function checkCastle(newRun,world,slot,G){
       }
       links++
     }
+    if(!z.id){
+      royalDoors=map.arches.filter(e=>[e.cell,e.other].every(t=>t.id>=750&&t.id<870)).length
+      assert.equal(royalDoors,141)
+    }
     doors+=map.arches.length;tiles+=map.tiles.size;rooms+=map.zones.size;stops+=map.lift.stops.length
     if(!z.id)continue
     const posts=[...map.zones.values()].map(room=>trip.patrol(z.id,room)).filter(Boolean)
@@ -628,7 +646,10 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,test.sentryId(p))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===G.areaTier(z.id)))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[2142,105835,2936,38,0])
+  const insideObservatory=t=>t.id>=870&&t.id<990
+  const eastArches=trip.area(0).arches.filter(e=>insideObservatory(e.cell)&&insideObservatory(e.other)).length
+  assert.equal(eastArches,145) // Five physical doorways above the original 140.
+  assert.deepEqual([rooms,tiles,doors-eastArches-royalDoors,links,stops],[2142,105835,2936-140-152,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){

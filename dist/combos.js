@@ -22,34 +22,43 @@ const enemy=b=>b.enemies[b.enemyIndex]
 const floating=e=>e.hp>0&&e.airborne
 export const inCombo=b=>!!(b?.comboHits||b?.enemies.some(floating))
 export const available=b=>b.heat-b.heatUsed
-// 玩家回合内跨过 90% 开盾：这一手照常打完，紫盾再留一整个回合，此时交回合不会释放蓄力。
+// 玩家回合内跨过任何一条转阶线开盾：这一手照常打完，紫盾再留一整个回合，此时交回合不会释放蓄力。
 export const chargeHeld=G.chargeHeld=b=>!!(b.shieldCarry&&b.shieldTurn===b.turn&&b.enemies.some(e=>e.hp>0&&e.violet))
-export function pendingCharge(s,heat=s.battle.heat){
-  const b=s.battle
-  if(chargeHeld(b))return 0
+export const pendingAnswer=b=>b.enemies.some(e=>G.willAnswer(b,e))
+// 结束回合时首领会打出的伤害：刚开盾是抢攻，紫盾到期是蓄力连段。
+export function pendingCharge(s,heat=s.battle.heat,target=null){
+  const b=s.battle,charging=chargeHeld(b)?[]:b.enemies.filter(e=>e.hp>0&&e.violet)
   // Use the same whole-guard priority and enemy order as shield settlement,
   // but advance local cursors only; the preview cannot spend buffs or RNG.
   const guards={summon:b.summon,isshin:b.isshin||(!b.summon&&b.awaitingCounter),wingGuard:b.wingGuard,
     physicalBlocks:b.physicalBlocks,phantomEvades:b.phantomEvades,evades:b.evades}
-  let bookEvades=b.summon?0:b.bookEvades||0,sum=0
-  for(const e of b.enemies)if(e.hp>0&&e.violet){
-    const whole=G.katana.wholeGuard(guards,e.stage.element)
+  let bookEvades=b.summon?0:b.bookEvades||0,sum=0,own=0,stolen=false
+  const whole=element=>{
+    const guard=G.katana.wholeGuard(guards,element)
     // A successful whole-attack riposte returns control before any later boss acts.
-    if(whole==='isshin'||whole==='wingGuard'){
-      const stance=guards[whole]
-      if(!stance.reacted&&(stance.card.move.sword!=='bastion'||b.block>sum))break
+    if(guard==='isshin'||guard==='wingGuard'){
+      const stance=guards[guard]
+      if(!stance.reacted&&(stance.card.move.sword!=='bastion'||b.block>sum)){stolen=true;return true}
     }
-    if(whole==='isshin'){
+    if(guard==='isshin'){
       guards.isshin=null
       if(!guards.summon)guards.wingGuard=null
-    }else if(whole==='wingGuard')guards.wingGuard=null
-    else if(whole)guards[whole]--
-    else if(guards.summon||!guards.isshin?.book){
-      const skip=Math.min(bookEvades,e.stage.hits)
-      bookEvades-=skip;sum+=G.chargeThreat(s,e,heat,skip)
-    }
+    }else if(guard==='wingGuard')guards.wingGuard=null
+    else if(guard)guards[guard]--
+    return !!guard
   }
-  return sum
+  // 到期的蓄力先放，抢攻随后，与结算顺序一致。
+  for(const [e,answer] of [...charging.map(e=>[e]),...b.enemies.filter(e=>G.willAnswer(b,e)).map(e=>[e,true])]){
+    if(whole((answer?G.answerSkill(s,e):e.stage).element)){if(stolen)break;continue}
+    if(!guards.summon&&guards.isshin?.book)continue
+    const skip=Math.min(bookEvades,(answer?G.answerSkill(s,e).hits||1:e.stage.hits)+(guards.summon||!heat?0:1))
+    bookEvades-=skip
+    const damage=G.setThreat(s,e,answer,heat,skip)
+    sum+=damage
+    if(e===target)own+=damage
+  }
+  // A selected enemy still shares the guard/interrupt order with all earlier enemies.
+  return target?own:sum
 }
 export const useBonus=(m,used)=>Math.min(10,Math.floor(used/10))*(m.finish?8:m.gate||m.drain?4:0)
 const has=(s,key)=>s.graySlots.includes(key)&&s.souls.gray[key]>0

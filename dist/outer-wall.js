@@ -2,6 +2,7 @@ import * as T from './vendor/three.js'
 import {PI,V,join,fade,clamp} from './geometry.js'
 import {outerGate,front} from './outer-gate.js'
 import {moving,place} from './outer-east.js'
+import {observatoryGrilles} from './observatory-grilles.js'
 import {wallFittings} from './outer-fittings.js'
 import {armsReserve} from './outer-arms.js'
 import {buildWineVault} from './outer-cellar.js'
@@ -27,7 +28,7 @@ export function buildOuterWall(parts){
   buildClock(parts)
   armsReserve(parts)
   buildVotives(parts)
-  const actions=[outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
+  const actions=[observatoryGrilles(parts),outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
     hardware(parts,winch,winch.exit),hardware(parts,winch,winch.west),...layout.curtain.devices
     .filter(g=>g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach).map(g=>hardware(parts,g))].filter(Boolean)
   return (dt,pos)=>{for(const tick of actions)tick(dt,pos)}
@@ -238,8 +239,12 @@ function stonework(parts){
       if(over)for(const a of sides)box(x+a*nz*2.85,top+.15,z+a*nx*2.85,1.93,.3,.78,m.stone,ash,r,130)
       for(const y of over?[base+.19]:[base+.19,top-.26])box(x,y,z,7.62,.4,.94,m.trim,slate,r,69)
       const tall=t=>over?Math.min(1,(top-t.h)/8.84):1
-      dress(cell,nx,nz,r,tall(cell),e.late)
-      if(other)dress(other,-nx,-nz,r+PI,tall(other),e.late)
+      // The new West Wing dividers have a narrow bay on one side; keep it
+      // free of fittings. Keep the existing lower stair guards and their trim.
+      if(!e.block?.late||e.late){
+        dress(cell,nx,nz,r,tall(cell),e.late)
+        if(other)dress(other,-nx,-nz,r+PI,tall(other),e.late)
+      }
       continue
     }
     const wall=cell.id>=488,west=cell.x<0

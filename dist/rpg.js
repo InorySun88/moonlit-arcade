@@ -5,13 +5,15 @@ import {fujinoCard} from './fujino-assist.js'
 export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
 import {active as chapterOne,blocksZone,locked as chapterLocked,claim as chapterChest} from './chapter-one.js'
-import {riskBand,advanceRisk} from './encounter-risk.js'
+import {riskBand,advanceRisk,prepareWorkshopPacing,workshopRiskMetres} from './encounter-risk.js'
+import {fieldFoeLevel} from './chapter-enemy-levels.js'
 import {patrolLane,patrolPose,touchingGuard,inGuardZone} from './field-patrol.js'
 import {cellar} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
 import {connectTower} from './avenue-plan.js'
 import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
+import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
@@ -311,6 +313,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const curtain=state.roomExploration?.outerWall||0
     for(const g of [...wall.devices,...wall.mirrors])
       g.open=g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
+    syncObservatory(wall,state)
     for(const a of maps)if(a?.survey)restoreSurvey(a,state)
     const mask=state.roomExploration?.avenueGates||0
     for(const g of avenue.devices)g.open=!!(mask&g.bit)
@@ -365,6 +368,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
           at.roomExploration?.cellarRevision!==cellarRevision||!at.roomExploration.rooms||!Array.isArray(at.items))){
         incompatible=true
         return false
+      }
+      for(const [at,pose] of [[state.checkpoint,data.checkpoint],[state,data.place]]){
+        // Never infer progress from a bad saved location. Limit compatibility
+        // strictly to a prior pose in one of the newly gated, flat doorways.
+        if(at.zone===0&&at.node>=870&&at.node<990){
+          syncObservatory(wall,at)
+          retainObservatoryPassage(wall,at,pose)
+        }
       }
       if(!valid(data.checkpoint,state.checkpoint,true)||!valid(data.place,state))throw Error('存档地点无效')
       const saved=state.checkpoint.roomExploration?.rooms
@@ -669,7 +680,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(node===4&&!a.vintage.devices[0].open||node===14&&!a.vintage.pressure.open)
         monsters.push({id:post(3),escort:true})
     }
+    const fieldLevel=zone===0?fieldFoeLevel(tile,{opening:worldEventId===openingEnemy,hidden:r.type==='隐藏Boss',
+      lord:r.type==='主Boss'&&node===43,champion:tile===tile.zone.bossTile&&!!tile.zone.champion&&
+        (!worldEventId||worldEventId==='wall_guard_'+node)}):undefined
     return {zone,node,fieldCell:cell,monsters,worldEventId,type:worldEventId?'战斗':r.type,
+      ...(fieldLevel===undefined?{}:{fieldLevel}),
       depth:r.depth,secretIndex:r.secretIndex,
       encounterIndex:r.encounterIndex??zones[zone].nodes.slice(0,node).filter(n=>n&&['战斗','精英'].includes(n.type)).length}
   }
@@ -730,11 +745,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const sameRoom=location?.zone===tile.zone
     location=tile;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
-    const r=room(tile.id)
-    s.node=tile.id;s.visited[s.zone+':'+tile.id]=true
+    const r=room(tile.id),key=s.zone+':'+tile.id
+    const freshWorkshop=tile.zone.workshopPace&&!s.visited[key]
+    s.node=tile.id;s.visited[key]=true
     if(map.vintage&&tile.id===126)map.vintage.home.open=true
+    if(map===entry&&!sameRoom&&wall.observatory.some(c=>c.finish===tile.id||c.below===tile.id))syncObservatory(wall,s)
     s.safe=safeSpot(map,tile,r)
     const p=record()
+    if(tile.zone.workshopPace)prepareWorkshopPacing(s,tile,p,freshWorkshop)
     p.rules.encounterChance=0 // ordinary battles come from walking, not inspection
     const legacy=p.events[tile.cell]
     if(legacy?.status==='pending'&&legacy.kind==='encounter'&&!fixedPending(r,legacy)){
@@ -786,6 +804,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const next=area(id),target=next.at(pos.x,pos.z,pos.y??pos.h)
     if(!target)return '落点不可达'
     if(depthReason(id,target))return depthLock
+    // Discovering the water aisle does not discover the stair across its
+    // screen. Earlier v7 climbs keep their upper-floor visit and their returns.
+    if(!id&&(target.id===765||target.id===773)&&target.v===41&&!s.visited['0:799']&&
+      !s.roomExploration.rooms['0:'+target.id]?.visited[target.cell])return '初访楼梯廊请沿工坊环路步行'
     if(target.log&&!target.log.open)return '先从占星工坊一侧放倒老树'
     if(target.zone?.champion&&!clearedBoss(target)&&!s.roomExploration.rooms['0:'+target.id]?.visited[target.cell])
       return '先步行挑战守关首领'
@@ -887,15 +909,16 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function walkRisk(pos,yaw,metres){
     if(!metres||!fieldEligible()||map.at(pos.x,pos.z,pos.y)!==location)return
     const log=s.roomExploration,before=riskBand(log.fieldRisk)
-    if(advanceRisk(log,metres,()=>G.rng(s))){
+    if(advanceRisk(log,location.workshopPace?workshopRiskMetres(s,location,metres):metres,()=>G.rng(s))){
       const pool=roamingPool(map)
       if(!pool.length)return
-      const priorRng=s.rng,post=pool[Math.floor(G.rng(s)*pool.length)]
+      const priorRng=s.rng,roll=G.rng(s)*pool.length,index=Math.floor(roll),post=pool[index]
       const {monsters}=G.court.encounter(s,{...post,waves:[]})
       // The sampled team brings its escorts/XP/drop rules, never its room
       // receipt, waves or event. Credit the battle to the actual walking point.
       const ctx={zone:s.zone,node:s.node,depth:current().depth,type:'战斗',roaming:true,waves:[],
-        encounterIndex:post.encounterIndex,monsters}
+        encounterIndex:post.encounterIndex,monsters,
+        ...(s.zone===0?{fieldLevel:fieldFoeLevel(location,{roamingRoll:roll-index})}:{})}
       const result=G.startBattle(s,ctx)
       if(result.ok){
         delete log.fieldRisk

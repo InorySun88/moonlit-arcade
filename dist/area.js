@@ -8,9 +8,9 @@ import {regions,roomLabel,floorOf} from './regions.js'
 import {vaultPlan} from './outer-vault-plan.js'
 import {belfries,innerShift} from './outer-belfries.js'
 import {plan as west} from './ward-west.js'
-import {plan as crown} from './ward-crown.js'
+import {plan as crown,royalBay,newRoyalDoor,markRoyalAscent} from './ward-crown.js'
 import {plan as clock} from './ward-clock.js'
-import {installCurtain} from './outer-wall-plan.js'
+import {installCurtain,registerRoyalGuide} from './outer-wall-plan.js'
 
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
@@ -99,11 +99,12 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     const {id,u,v,x,z,h}=cell
     for(let i=0;i<4;i++){
       const [du,dv]=dirs[i],other=beside(cell,i)
-      if(other&&(other.id===id||i>=2))continue
+      const bay=!region&&royalBay(cell,other)
+      if(other&&(other.id===id&&bay!=='screen'||i>=2))continue
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
       const broadStair=region===1&&i===0&&abs(x)<8&&u>=33&&u<40
       const offset=other&&offsets.get(pair(id,other.id))
-      const portal=other&&(offset==null||offset===(nx?u:v-46))&&links.has(pair(id,other.id))&&
+      const portal=bay==='portal'||other&&(offset==null||offset===(nx?u:v-46))&&links.has(pair(id,other.id))&&
         (broadStair||!found.has(pair(id,other.id)))
       const edge={x:cx,z:cz,h:max(h,other?.h??h),base:min(h,other?.h??h),nx,nz,angle:-i*Math.PI/2,cell,other}
       const before=blocks.length
@@ -121,7 +122,11 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       if(portal){
         found.add(pair(id,other.id))
         arches.push(edge)
-        for(const s of [-1,1])block(cx+s*nz*2.985,cz+s*nx*2.985,nx?.54:broadStair?.45:.86,nx?.86:.54)
+        const refit=!region&&(bay==='portal'||newRoyalDoor(min(id,other.id),max(id,other.id)))
+        for(const s of [-1,1]){
+          const jamb=block(cx+s*nz*2.985,cz+s*nx*2.985,nx?.54:broadStair?.45:.86,nx?.86:.54)
+          if(refit)jamb.late=true
+        }
         if(edge.h>edge.base+.01){
           const slope=h<other.h?1:-1
           const height=edge.h-edge.base,large=height>2
@@ -156,6 +161,10 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
         }else{
           const b=block(cx,cz,nx?.39:half,nx?half:.39,edge.open?1.15:12)
           if(region<=1)edge.block=b
+          if(bay==='screen'){
+            ;(cell.partition??=new Set()).add(other);(other.partition??=new Set()).add(cell)
+            b.late=true // a v7 save in the new partition may walk out, never in
+          }
           if(cell.overpass||cell.above)b.layer=h
         }
       }
@@ -265,7 +274,8 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])
   const u=min(...us),v=min(...vs),w=max(...rooms.map(r=>r[2]+r[4]))-u,d=max(...rooms.map(r=>r[3]+r[5]))-v
-  return {area,lift,curtain,avenuePlan,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
+  if(curtain)curtain.observatoryMap={curtain,at,zones,arches}
+  return registerRoyalGuide({area,lift,curtain,avenuePlan,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index})
 }
 
 // Build an area from the same room masks and connections used by the event engine.
@@ -312,6 +322,7 @@ export function areaMap(compiled,id,entry,north,chapel){
       zone.focus={x:anchor.x,z:anchor.z}
     }
   }
+  if(id===0)markRoyalAscent(map.zones)
   // Leave the room centre for its scripted encounter, vault or rest point.
   if(spec&&!map.keep)for(const g of map.survey.devices){
     const r=compiled[id].nodes[g.id]

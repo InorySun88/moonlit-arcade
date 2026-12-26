@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {V,PI,clamp,fade,sin} from './geometry.js'
-import {characterModel,assistClip} from './character-model.js'
+import {characterModel,assistClip,behind} from './character-model.js'
 import {contact} from './magic.js'
 import {arcAt,footwork,gesture} from './strikes.js'
 import {weaponArms} from './yinling.js'
@@ -33,7 +33,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
   }
   async function load(signal){
     try{
-      const r=await fetch('./art/awakening/'+id+'.bin',{signal})
+      const r=await fetch('./art/awakening/'+id+'.bin',{signal,...behind})
       if(signal.aborted)return
       if(!r.ok)throw Error(r.status)
       const json=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
@@ -80,13 +80,13 @@ export function fujino(layer,button){
       o.frustumCulled=on
     }
   }
-  let mixer,head,turn=0,site,fighter,skin
+  let mixer,head,turn=0,site,fighter,skin,dressing
   const loader=resident(layer,'fujino',(model,rig)=>{
     if(!model.animations.length||!['head','pelvis','Lionheart','right arm','left arm','right elbow','left elbow','right hand','left hand'].every(k=>model.getObjectByName(k)))throw Error('藤乃助战骨架不完整')
     head=model.getObjectByName('head')
     mixer=rig
     skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})})
-    skin.start()
+    dressing=skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
@@ -156,7 +156,9 @@ export function fujino(layer,button){
     const take=clip.drawSword?'Draw':clip.kind==='vanish'?'Recover':clip.hits?.length?assistClip(clip.move):'Guard'
     skin?.sample(take,clock,Math.min(1,at/(clip.span-arrival)))
   }
-  return {stand,prepare,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene}}
+  // Her final model, or the first one if that is all there is.
+  const arrive=async()=>{await prepare();await dressing}
+  return {stand,prepare,arrive,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene}}
 }
 
 // Sample Yinling's pose before the duel poses her own body, just like a mirror

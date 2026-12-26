@@ -39,6 +39,10 @@ function check(mode){
   let j=create()
   if(mode==='challenge')assert(j.saved&&j.state.bosses['0:43']&&j.state.chapterOneCleared,'supply a real post-fox save')
   enterCity(j)
+  // This independent regression exercises the PRE-FEATURE upper-lift route.
+  // Its setup is a legacy-authorized tower fixture, not the new chapter-two
+  // mainline. The new south-entry + dual-seal route is separately exercised.
+  j.state.roomExploration.chapterTwoSealRoute.legacyTowerMask=1
   // Existing upper lift, operated at its top: no forced unlock of the front,
   // cellar, chapel or mirror. Getting into the tower isn't the new mechanic.
   const top=j.area(8).ports.find(p=>p.to===10),bottom=j.area(10).ports.find(p=>p.to===8)

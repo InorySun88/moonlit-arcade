@@ -88,18 +88,18 @@ for(const id of ['sosuke','yayoi','yae','akari','tsubaki']){
   }
 }
 // The standing tour mounts directly without a practice actor or gait.
-{
+for(const id of ['sakuya','makoto']){
   setModelQuality('1')
-  const model=characterModel('sakuya',hero.root)
+  const model=characterModel(id,hero.root)
   assert(await model.start())
   for(const [from,quality,to] of [['lite','2','full'],['full','1','lite']]){
-    const previous=watch(hero,'sakuya',from)
-    setModelQuality(quality);await arrive(hero,'sakuya',to)
-    await released('sakuya '+from+', replaced by '+to,previous)
+    const previous=watch(hero,id,from)
+    setModelQuality(quality);await arrive(hero,id,to)
+    await released(id+' '+from+', replaced by '+to,previous)
   }
-  const last=watch(hero,'sakuya','lite')
+  const last=watch(hero,id,'lite')
   model.stop()
-  await released('sakuya, exit',last)
+  await released(id+', exit',last)
 }
 globalThis.fetch=native.fetch;globalThis.createImageBitmap=native.bitmap;T.ObjectLoader.prototype.parseImagesAsync=native.images
 assert(!faults.length,'A model outlives its visit:\n'+faults.join('\n'))

@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {boundSkin,joinSkins} from './skin-bounds.js'
-import {plainCopy,shippedFiles,tierFor,loadFieldModel} from './character-assets.js'
+import {plainCopy,shippedFiles,tierFor,loadFieldModel,standingGuests} from './character-assets.js'
 
 let selected=null
 const listeners=new Set()
@@ -18,7 +18,7 @@ export function bindModelQuality(select){
 }
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
-  const required=id==='sakuya'?['Idle','Expressions']:
+  const required=Object.hasOwn(standingGuests,id)?standingGuests[id].clips:
     plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
   try{return await readFiles(files,signal,required)}
   catch(error){
@@ -103,6 +103,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
   let settle=null // between two clips of a card battle
   const turned=new T.Quaternion(),boots=new WeakMap()
+  const standing=Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
@@ -234,8 +235,8 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(tier===next&&view){request?.abort();request=null;attempt=next;return true}
     attempt=next
     request?.abort();const controller=request=new AbortController()
-    // Sakuya has no fallback rig. Keep her mounted until the replacement is decoded.
-    if(id!=='sakuya'&&tier==='full'&&next==='lite')clear()
+    // Standing guests have no fallback rig. Keep the current face until the replacement is decoded.
+    if(!standing&&tier==='full'&&next==='lite')clear()
     controller.done=(async()=>{
       try{
         let loaded=next,asset
@@ -268,7 +269,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
       finally{
         if(request===controller){
           request=null
-          if(id==='sakuya')attempt=tier // A failed selection can be requested again.
+          if(standing)attempt=tier // A failed selection can be requested again.
         }
       }
     })()

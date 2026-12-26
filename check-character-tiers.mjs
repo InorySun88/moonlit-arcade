@@ -39,6 +39,26 @@ function checkSakuya(skin){
   skin.sample('Idle',2.26)
   for(const face of faces)assert.equal(face.morphTargetInfluences[6],1,'Idle blink')
 }
+// The standing tour drives facial expressions only. No steps or card motions.
+function checkMakoto(skin){
+  const face=skin.scene.getObjectByProperty('isSkinnedMesh',true),limbs=[]
+  skin.scene.traverse(o=>{if(o.isBone&&/^(Hand|Foot)[LR]$/.test(o.name))limbs.push(o)})
+  assert.equal(limbs.length,4)
+  const pose=()=>{skin.scene.updateMatrixWorld(true);return limbs.map(o=>o.matrixWorld.toArray())}
+  const still=pose()
+  for(let i=1;i<=8;i++){
+    const clip='E0'+i
+    assert(skin.has(clip));skin.sample(clip,0)
+    assert.deepEqual(face.morphTargetInfluences,Array.from({length:8},(_,j)=>Number(i>1&&j===i-1)),clip)
+    assert.deepEqual(pose(),still,clip+' changed the stance')
+  }
+  skin.sample('Blink',.12);assert.equal(face.morphTargetInfluences[face.morphTargetDictionary.Blink],1)
+  if(skin.tier==='lite')for(const name of ['10 • Broadcloth','16 • Silk']){
+    let map
+    skin.scene.traverse(o=>{if(o.material?.name===name)map=o.material.map})
+    assert(map?.isTexture,'Missing Lite texture: '+name)
+  }
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
@@ -47,6 +67,7 @@ for(const id of Object.keys(characterAssets)){
     let n=0,bone;skin.scene.traverse(o=>{if(o.isSkinnedMesh)n+=o.geometry.index?.count??o.geometry.attributes.position.count;if(o.isBone&&!bone)bone=o})
     assert(n>0&&bone)
     if(id==='sakuya')checkSakuya(skin)
+    else if(id==='makoto')checkMakoto(skin)
     else{
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
@@ -98,9 +119,9 @@ assert(images>=100)
 }
 function synthetic(label){const scene=new T.Group();scene.name=label;return {scene,animations:[new T.AnimationClip('Idle',1,[])]}}
 // A late parse after switching back or leaving must never replace the current body.
-{
+for(const id of ['sakuya','makoto']){
   const host=new T.Group(),requests=[]
-  const actor=characterModel('sakuya',host,()=>{},()=>{},(_,tier,signal)=>new Promise((ok,bad)=>requests.push({tier,signal,ok,bad})))
+  const actor=characterModel(id,host,()=>{},()=>{},(_,tier,signal)=>new Promise((ok,bad)=>requests.push({tier,signal,ok,bad})))
   set('2')
   const first=actor.start(),full=synthetic('full')
   requests[0].ok(full);assert(await first)

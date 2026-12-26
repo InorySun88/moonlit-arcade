@@ -1,4 +1,6 @@
 import {cuirass} from './armor.js'
+import {scarletSurface} from './hizuki-silk.js'
+import {scarletBody} from './hizuki-body.js'
 import {moonDress} from './fox.js'
 import {PI,tau,sin,cos,abs,min,max,exp,lerp,fade,sample,grid,rings,ellipsoid} from './geometry.js'
 import {rosette,seam} from './atelier.js'
@@ -142,6 +144,10 @@ export function vestments(c){
     const rise=(moon?.054:feminine?.049:.043)*exp(-sq((m-.459)/.41))-.018*exp(-sq(m/.102))
     const depth=z+(d+size)*f+round*fulness*rise+.006*waist*fr
     return [x,y-.006*fade(m,.51,1)*fade(y,.4,.43),depth]
+  }
+  if(c.scarlet){
+    scarletBody(c,scarletSurface)
+    return moonDress(c,scarletSurface)
   }
   // Skin remains continuous at the shoulder socket for overhead gestures.
   add(breast,skin,grid(92,78,(u,v)=>point((u-.5)*tau,lerp(dancer?-.04:.237,.542,v)),true))

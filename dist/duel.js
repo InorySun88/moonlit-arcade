@@ -703,6 +703,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     shadow.scale.set(1.81,.935,1)
     fx.clear();placeEnemies()
     const b=s().battle
+    lights.waveLanterns=!!b?.encounterContext?.fieldPostAmbush
     const lead=b?.enemies[b.enemyIndex]
     if(b&&(s().openingLesson||G.partyAssists.roster(s()).some(p=>p.id==='fujino')))warmGuide()
     if(G.partyAssists.pending(s()))prepareAssist('juzo')
@@ -714,6 +715,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(){
+    lights.waveLanterns=false
     arrivals.clear()
     watchedGuide=watchedPost=null;active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
     trip.actor?.sheathe?.()

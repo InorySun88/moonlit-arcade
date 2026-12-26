@@ -11,6 +11,7 @@ import {patrolLane,patrolPose,touchingGuard,inGuardZone} from './field-patrol.js
 import {cellar} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
 import {connectTower} from './avenue-plan.js'
+import {atWindSeal,walkWindMark,windGuide,inspectWindSeal} from './keep-plan.js'
 import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
 import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
@@ -733,7 +734,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return first
     }
   }
-  function enter(pos,yaw){
+  function enter(pos,yaw,transferred=false){
     const tile=map.at(pos.x,pos.z,pos.y??pos.h)
     if(!ready||!tile||s.battle||receipt||s.gameOver)return
     if(location===tile){
@@ -747,6 +748,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(depthReason(s.zone,tile))return {ok:false,reason:depthLock}
     const sameRoom=location?.zone===tile.zone
+    const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
     location=tile;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id),key=s.zone+':'+tile.id
@@ -790,7 +792,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     const pending=X.pending(s,r)
     const grilleHint=!pending&&grilleDiscovery(tile,pos)
-    save(pos,yaw,quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
+    save(pos,yaw,!windStep&&quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
     if(pending){
       if(!wakePost(r,pending))return fight()
       return {ok:true,fieldPost:tile,items:s.items.slice(start)}
@@ -868,7 +870,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       s.zone=id;s.node=0;s.safe=false
     }
     if(location===next.at(pos.x,pos.z,pos.y??pos.h))location=null
-    return enter(pos,yaw)
+    return enter(pos,yaw,true)
   }
   // Read-only view for both the scene and atlas. No RNG, no event creation.
   function patrol(id,z){
@@ -1127,6 +1129,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(ladder.open)return location===ladder.foot?'沿悬梯上行':'沿悬梯下行'
       return location===ladder.trigger?'放下'+ladder.name:'查看悬梯'
     }
+    if(map.keep&&atWindSeal(location))return '调查听风楼铜纹'
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
       if(g===wall.winch||g===wall.royal)return '扳动机关'
@@ -1198,6 +1201,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       s.roomExploration.cellar|=ladder.bit
       save()
       return {ok:true,cut:true,event:{text:ladder.name+'已放下，可沿梯往返北窖。'}}
+    }
+    if(map.keep&&atWindSeal(location)){
+      const already=s.roomExploration.keepWindSeal
+      const [en,text]=inspectWindSeal(s.roomExploration)
+      if(s.roomExploration.keepWindSeal!==already)save()
+      return {ok:true,event:{en,text}}
     }
     if(g&&map.survey?.plan){
       const {key,plan,devices}=map.survey
@@ -1367,7 +1376,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(G.partyAssists.pending(s)&&!['partyAssist','selectEnemy','loadCheckpoint'].includes(a.type))return {ok:false,reason:G.partyAssists.prompt}
     const b=s.battle,n=b?.events?.length||0,prev=before()
     const lesson=b?.worldEventId===openingEnemy&&s.openingLesson
-    if(lesson&&(lesson.phase==='guide'?!lessonAllows(s,a):lesson.phase!=='player'))
+    if(lesson&&(lesson.phase==='guide'?!lessonAllows(G,s,a):lesson.phase!=='player'))
       return {ok:false,reason:'请按当前战斗指引操作，或选择跳过教学。'}
     // The editor promises to save, not just to change the deck for this session.
     // Arsenal.edit replaces these two arrays; keep their original references until
@@ -1431,6 +1440,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
     get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
+    get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node)},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,

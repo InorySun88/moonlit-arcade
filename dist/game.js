@@ -13,7 +13,7 @@ import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {bindModelQuality,behind,characterModel} from './character-model.js'
-import {tierFor} from './character-assets.js'
+import {tierFor,standingGuests} from './character-assets.js'
 import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
@@ -51,9 +51,9 @@ const params=new URLSearchParams(location.search)
 bindModelQuality($('quality'))
 const requested=params.get('demo')
 // A standing appearance in the non-saving tour, outside the playable roster.
-const standing=requested==='sakuya'
+const standing=Object.hasOwn(standingGuests,requested)
 const demo=(standing||requested!=='yinling'&&Object.hasOwn(trainees,requested))?requested:null
-const guest=standing?{english:'Sakuya',name:'雨宫朔夜'}:trainees[demo]
+const guest=standing?standingGuests[demo]:trainees[demo]
 const mode=params.get('mode')==='challenge'?'challenge':'all-cards'
 let cn=!wantsEnglish(params)
 const txt=(en,zh)=>cn?zh:en
@@ -227,9 +227,10 @@ async function boot(){
   const tourFighter=demo&&!standing?await roster.load(demo):null
   const hero=(tourFighter||roster.resident()).avatar
   const standModel=standing?characterModel(demo,hero.root):null
-  let expression=1,faceStart=null
+  let expression=demo==='makoto'?5:1,faceStart=null
   // One second per expression. Play only the authored transition, then hold the pose.
   function poseFace(){
+    if(demo==='makoto')return standModel.sample('E0'+expression,0)
     if(faceStart===null)return standModel.sample('Idle',motion.checked?time:0)
     const u=motion.checked?min(1,(time-faceStart)/.24):1
     const previous=expression===1?7:expression-2
@@ -238,6 +239,7 @@ async function boot(){
   function faceLabel(){caption('demoFace',txt('Expression ','表情 ')+expression+'/8 · E')}
   if(standModel){
     hero.rig.visible=false
+    if(demo==='makoto')poseFace() // Remember his initial E05 while both tiers are still offscreen.
     if(!await standModel.start()){standModel.stop();throw Error('Standing model unavailable')}
     const picker=$('quality'),buttons=[$('demoRetry'),$('qualityRetry')]
     let latest
@@ -649,7 +651,7 @@ async function boot(){
     if(view==='free')return title()
     leaveLookout()
     entrance=null
-    if(tour?.standing){
+    if(tour?.standing&&demo==='sakuya'){
       portrait=figure||portrait==='close'?'figure':'close'
       yaw=-heading
       portraitDistance=portrait==='close'?.64:3.57
@@ -955,7 +957,7 @@ async function boot(){
       const liftView=(map.area.id<=1||map.survey)&&!portrait?.32*fade(dist,.68,1.57):0
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       if(tour?.actor&&portrait)pivot.y-=.092
-      if(tour?.standing&&portrait)pivot.y+=(touch?.068:.025)*(1-fade(dist,.9,2.6))
+      if(tour?.standing&&portrait)pivot.y+=demo==='makoto'?lerp(.15,.05,fade(dist,.95,2.6)):(touch?.068:.025)*(1-fade(dist,.9,2.6))
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
       // Let the broken deck, both lamps and the suspended bottle share
@@ -1264,7 +1266,7 @@ async function boot(){
     // The title and normal play use Field, including every combat view. The
     // close-up camera can request Portrait without delaying input or battle.
     hero.detail?.(!!portrait&&onFoot&&hero.root.visible&&hero.rig.visible,false)
-    if(standModel)poseFace()
+    if(standModel){if(demo==='sakuya')poseFace()}
     else if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
     tour?.actor?.walk(time,dt,walkSpeed)
     if(ride?.prayer)hero.pray(ride.t)

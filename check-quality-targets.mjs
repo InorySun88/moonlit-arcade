@@ -1,6 +1,7 @@
 // WebGL allocates render-target attachments on first bind and keeps them until a dispose event.
 // Drive the real pipeline with that lifetime model; no WebGL context is needed for this check.
 import assert from 'node:assert/strict'
+import './check-ground-reflection.mjs'
 import * as T from './dist/vendor/three.js'
 import {lighting,pipeline} from './dist/light.js'
 import {createFoe} from './dist/foes.js'

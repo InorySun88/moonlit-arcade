@@ -22,7 +22,7 @@ function follow(from,to,talked){
     const next=way.get(at).to;walked.add(at.id)
     if(next.id===at.id)continue
     for(const [i,txt] of [zh,en].entries()){
-      const line=wallGuide(w,at.id,true,talked,txt,true),label=at.id+' '+at.zone.en+' → '+next.id+': '+line
+      const line=wallGuide(w,at.id,true,talked,txt,true,at),label=at.id+' '+at.zone.en+' → '+next.id+': '+line
       assert(line,label)
       if(i)assert.doesNotMatch(line,/[\u3000-\u9fff]/,label)
       if(!landmark.has(at.id))assert.match(line,compass[heading(at,next)][i],label)

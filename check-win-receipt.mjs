@@ -79,7 +79,15 @@ for(const [tweak,part] of [[null,'本轮挑战 · 碎片 +7 '],[b=>{b.challengeS
 {
   const mode='challenge',key=saveSlot(mode),gear='corridor_stillwater_blade',next='link_random_hot'
   files.clear()
-  files.set(key,gunzipSync(fs.readFileSync(new URL('./design/qa/stillwater-before-scarlet-moon-v6.json.gz',import.meta.url))).toString())
+  const original=gunzipSync(fs.readFileSync(new URL('./design/qa/stillwater-before-scarlet-moon-v6.json.gz',import.meta.url))).toString()
+  const oldKey=key.replace('.v7','.v6')
+  files.set(oldKey,original);const rejected=open(mode)
+  assert(rejected.incompatible&&!rejected.saved);assert.equal(files.get(oldKey),original)
+  // Regression fixture only: adapt the already-earned boss and mastery state
+  // to the current test generation to exercise reward rules independently
+  // from story. Production code never upgrades this old save.
+  const snapshot=JSON.parse(original);for(const at of [snapshot.state,snapshot.state.checkpoint])at.storySaveVersion=13
+  files.set(key,JSON.stringify(snapshot))
   const resume=()=>{const j=open(mode);assert(j.saved&&!j.incompatible);j.begin();return j}
   const balance=s=>JSON.stringify([s.rng,s.gold,s.xp,s.lv,s.potions,s.materials,s.souls,s.fragments,s.items,s.equipmentMastery])
   const finish=j=>{

@@ -24,7 +24,7 @@ export function deckDraft(s,family){
   let cursor=0,base=history[0],kept
   function addReason(id){
     const c=cards[id],list=history[cursor]
-    if(!A.fits(id,family))return c?.mantle?families[c.family]+'限定':'不可编入'
+    if(!A.fits(id,family))return c?.mantle?'首胜魂卡在助战槽使用':'不可编入'
     if(G.chapterOne.cardAllowed(s,c)===false)return A.chapter.locked
     if(!s.souls.red[id])return s.campaignMode===A.chapter.mode?A.chapter.unavailable:c.mantle?'首胜'+G.forms.byBoss[c.mantle].lord+'解锁':'Lv.5 解锁'
     if(c.mantle&&list.some(k=>cards[k].mantle))return '只可编入 1 张魂卡'
@@ -166,8 +166,8 @@ function tile(id,area,index,fresh){
 function details(s,d,id){
   const c=cards[id],form=G.forms.byBoss[c.mantle],qty=count(d.list,id),owned=s.souls.red[id]||0
   const error=d.addReason(id),legacy=id.startsWith('monster_'),title=html(c.name)
-  const skills=form?'<details class="origin"><summary>化身专属牌 · '+form.deck.length+' 张</summary><p>'+html(form.rule)+'</p>'+
-    form.deck.map(k=>{const a=G.forms.skills[k];return '<p><b>'+html(a.name)+'</b>　'+html(cardRule(a).label)+'<br>'+html(description(a))+'</p>'}).join('')+'</details>':''
+  const p=form&&G.partyAssists.profiles[form.owner]
+  const skills=p?'<p>固定助战 · '+p.slots.map(slot=>html(G.partyAssists.face(slot.core).name)).join(' → ')+'</p>':''
   return '<div class="detailScroll scroll" style="'+tone(c)+'"><div class="deckArt"><img '+artSource(c)+' alt="">'+
     '<span>'+html(c.rarity)+'</span>'+action('unpin','取消固定','releaseCard')+'</div><div class="cardText"><div class="cardHeading">'+(crest(c)||html(c.school||role(c)))+
     '<small>'+html(role(c))+'</small></div><h3>'+title+'</h3>'+ruleLine(cardRule(c))+
@@ -316,7 +316,7 @@ export function createDeckEditor(trip,refresh,train,rules){
         step.title=why||'加入'+cards[id].name
         step.hidden=kind==='monster'
         el.draggable=!why
-        el.classList.toggle('locked',!s.souls.red[id]||kind==='soul'&&!A.fits(id,family))
+        el.classList.toggle('locked',!s.souls.red[id])
         el.classList.toggle('chosen',id===selected)
         const mark=el.querySelector('.included'),fresh=!n&&isNew(s,id)
         mark.textContent=n?'×'+n:fresh?'新':''

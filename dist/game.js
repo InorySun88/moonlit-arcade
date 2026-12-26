@@ -191,8 +191,11 @@ async function boot(){
   // a few at a time, the small ones first, and none while a page still lacks its picture. Over
   // HTTP/1.1 all of them together would hold every connection, and the picture would come last.
   const newcomer=trip.awakening&&!demo&&fieldModel&&!params.has('map')
-  if(newcomer)lateMaps.sort((a,b)=>b.startsWith('painting')-a.startsWith('painting'))
-  const line=[],late={loading:0,room:()=>newcomer?3:Infinity,last(){},
+  if(newcomer)lateMaps.sort((a,b)=>/^painting|view$/.test(b)-/^painting|view$/.test(a))
+  // Three small ones keep a slow line busy. A fast one (over 400 bytes a millisecond so far) would
+  // idle between them, so it gets the six a browser opens anyway.
+  const slow=newcomer&&performance.getEntriesByType('resource').reduce((sum,e)=>sum+e.encodedBodySize,0)<400*performance.now()
+  const line=[],late={loading:0,room:()=>newcomer?slow?3:6:Infinity,last(){},
     // Any other way out of the title.
     all(){late.room=()=>Infinity;late.go()},
     go(){

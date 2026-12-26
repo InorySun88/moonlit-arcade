@@ -107,7 +107,7 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
   assert(Object.values(parts).every(x=>x.length>200))
   const names=['sky','sigil','hide','brocade','faces','muses','jacquard','wing','painting0','painting1','painting2','painting3','triumph','westview','eastview','anime']
   const old=[...names.filter(n=>n!=='sky'&&n!=='wing'),'pearl'],settled=()=>new Promise(setImmediate)
-  async function title({awakening=true,demo=null,search='',model=true}={}){
+  async function title({awakening=true,demo=null,search='',model=true,rate=200}={}){
     const on=[],panel={active:false,wait(p,go){this.active=true;p.then(go,()=>{})}},opened=[]
     const all={titleMaps:['sky'],worldMaps:names,portraitMaps:['pearl'],demo,params:new URLSearchParams(search),mode:'all-cards',saveSlot:()=>0,createJourney:()=>({awakening,suspend(){}}),
       readYinling:async()=>model?{scene:{traverse(){}}}:null,json:async()=>({}),solidKit:()=>({}),lighting:()=>({surfaces:{}}),buildMap:()=>({area:{id:1},blocks:[],lift:{stops:[]}}),buildCastle:()=>({}),
@@ -115,7 +115,7 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
       loadTextures:async(files,turn)=>Object.fromEntries(await Promise.all(files.map(async n=>{
         if(!files.includes('sky')){const done=await turn?.();await new Promise((ok,bad)=>on.push({n,ok,bad})).finally(done)}
         return [n,{image:n}]}))),
-      regionLoading:panel,story:{open:false},view:'title',leaveTour(){},setView:v=>opened.push(v),graphics:{focus(){}},$:()=>({value:1}),hero:{root:{rotation:{}}},heading:0,freeArea:0,freeFov:0,
+      regionLoading:panel,story:{open:false},view:'title',leaveTour(){},setView:v=>opened.push(v),performance:{now:()=>1e4,getEntriesByType:()=>[{encodedBodySize:rate*1e4}]},graphics:{focus(){}},$:()=>({value:1}),hero:{root:{rotation:{}}},heading:0,freeArea:0,freeFov:0,
       ride:null,paused:()=>false,musicBox:{},prefs:{},release(){},caption(){},txt:x=>x,chart:{},drawMap:()=>opened.push('chart')}
     const boot=new Function(...Object.keys(all),'return (async()=>{'+parts.vm.replace(/await art\n/,'void art.catch(()=>{})\n')+parts.wait+parts.chart+';return {late,free,map:()=>open(chart),again:()=>waitForArt(()=>{}),lost:()=>art.failed}})()')
     const ways=await boot(...Object.values(all));await settled()
@@ -126,6 +126,7 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
   }
   {
     const t=await title();assert.deepEqual(t.asked(),['painting0','painting1','painting2'],'a new player still at the title')
+    assert.equal((await title({rate:800})).on.length,6,'as many as a browser opens, on a fast line')
     t.free();await settled();assert.equal(t.on.length,old.length,'free camera');assert(t.panel.active)
     for(const x of t.on)x.ok();await settled();await settled();assert.deepEqual(t.opened,['free'])
     const map=await title();map.map();await settled();assert.equal(map.on.length,old.length,'the atlas, before a district is chosen')
@@ -134,7 +135,7 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
   // The line of late sheets: three at a time, none while a picture is missing, Fujino beside the last one.
   {
     const cut=source.indexOf('  const newcomer='),end=source.indexOf('  let art=loadTextures(lateMaps',cut);assert(cut>0&&end>cut)
-    const {late,line}=new Function('trip','demo','fieldModel','params','lateMaps',source.slice(cut,end)+';return {late,line}')({awakening:true},null,{},new URLSearchParams,[]),going=[];let missing=true,guides=0
+    const {late,line}=new Function('trip','demo','fieldModel','params','lateMaps','performance',source.slice(cut,end)+';return {late,line}')({awakening:true},null,{},new URLSearchParams,[],{now:()=>1,getEntriesByType:()=>[]}),going=[];let missing=true,guides=0
     const ask=n=>{for(let i=0;i<n;i++)line.push(done=>going.push(done));late.go()}
     ask(12);assert.equal(going.length,3,'the title starts them')
     const behind={},regionLoading={active:false,wait(){this.active=true}},[openEarly,waitForGuide]=stage({art:new Promise(()=>{}),late,behind,regionLoading,

@@ -116,6 +116,39 @@ const boss=createFoe('court_tide',tex)
 await until(()=>boss.root.getObjectByName('Cast court_tide lite'))
 boss.pose(1,0,0,0,0,1);boss.pose(1.5,0,0,0,0,.5);boss.pose(2);boss.pose(2.4,1,0,0,0,0,0,'tide_strike',0,null,0,0,1,null,.35)
 set('2');await until(()=>boss.root.getObjectByName('Cast court_tide full'));boss.release()
+// The sculpted body has one joint per vertex and turns its normals by that joint. The exported
+// model blends several joints, above all in the hair: its normals must follow all of them.
+{
+  set('1')
+  const foe=createFoe('court_ember',tex),keys=new Set()
+  await until(()=>foe.root.getObjectByName('Cast court_ember lite'))
+  const normals=mat=>{
+    const s={uniforms:{},vertexShader:T.ShaderLib.standard.vertexShader,fragmentShader:T.ShaderLib.standard.fragmentShader}
+    mat.onBeforeCompile(s,{});assert(s.uniforms.ash,'the battle look is missing');keys.add(mat.customProgramCacheKey())
+    return s.vertexShader.replace(/[\s\S]*#include <skinbase_vertex>|#include <defaultnormal_vertex>[\s\S]*/g,'').trim()
+  }
+  let blended=0,far=0
+  foe.pose(1);foe.root.updateMatrixWorld(true)
+  foe.root.getObjectByName('Cast court_ember lite').traverse(o=>{
+    if(!o.isSkinnedMesh)return
+    for(const mat of [].concat(o.material))assert.equal(normals(mat),'#include <skinnormal_vertex>','an exported model must blend its normals')
+    // What the one-joint shortcut would do to this model, against the blend.
+    const {normal,skinIndex,skinWeight}=o.geometry.attributes,n=new T.Vector3(),m=new T.Matrix4(),one=new T.Vector3(),all=new T.Vector3()
+    const joint=j=>m.multiplyMatrices(o.skeleton.bones[j].matrixWorld,o.skeleton.boneInverses[j])
+    for(let i=0;i<normal.count;i++){
+      const w=[0,1,2,3].map(k=>skinWeight.getComponent(i,k))
+      if(w.filter(x=>x>0).length<2)continue
+      blended++;n.fromBufferAttribute(normal,i);all.set(0,0,0)
+      for(let k=0;k<4;k++)if(w[k])all.addScaledVector(one.copy(n).transformDirection(joint(skinIndex.getComponent(i,k))),w[k])
+      far=Math.max(far,one.copy(n).transformDirection(joint(skinIndex.getX(i))).angleTo(all))
+    }
+  })
+  assert(blended>4000&&far>.4,'the sample no longer blends joints: '+blended+' '+far)
+  const shells=foe.root.getObjectByName('shell').children
+  assert(shells.length&&shells.every(o=>normals(o.material).includes('jointX')),'the sculpted body lost its own normals')
+  assert(shells.every(o=>o.geometry.attributes.skinWeight.array.every((w,i)=>w===(i%4?0:255))),'one joint per vertex')
+  foe.release();set('2')
+}
 const hero={root:new T.Group(),rig:new T.Group()},roster=practiceRoster(()=>hero)
 for (const id of ['sosuke','yayoi','yae']){
   const result=await roster.load(id);result.actor.show();assert(hero.root.getObjectByName('Cast '+id+' full'))

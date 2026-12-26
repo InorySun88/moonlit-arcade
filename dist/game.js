@@ -1,4 +1,5 @@
 import * as T from './vendor/three.js'
+import {castWithin} from './foe-rig.js'
 import {bindFullscreen} from './fullscreen.js'
 import {phone,phoneRotation} from './phone-rotation.js'
 import {wantsEnglish,rememberLanguage,campaignQuery} from './language.js'
@@ -255,6 +256,7 @@ async function boot(){
   key.shadow.mapSize.set(1024,1024)
   Object.assign(key.shadow.camera,{left:-1.16,right:1.16,top:1.16,bottom:-1.16,near:.1,far:5})
   key.shadow.camera.updateProjectionMatrix()
+  castWithin(key.shadow.getFrustum())
   const rim=new T.DirectionalLight(0xa8dfff,2.1)
   const fill=new T.DirectionalLight(0x9ebfea,.77)
   const lamp=new T.PointLight(0xffb16a,0,4,2)

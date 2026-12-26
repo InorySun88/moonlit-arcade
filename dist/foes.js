@@ -16,6 +16,7 @@ import {briarWitch} from './briar.js'
 import {armor,hipPlate} from './armor.js'
 import {characterAssets} from './character-assets.js'
 import {characterModel,modelLevel} from './character-model.js'
+import {fuse,skinNormals} from './foe-rig.js'
 import {landingFor,knockdown} from './knockdown.js'
 
 const sides=[-1,1],clothRotation=new T.Quaternion()
@@ -820,21 +821,26 @@ export function createFoe(id,tex){
   else if(crow||moth)avian()
   else if(gargoyle||wolf)beast()
   else lady()
-  const materials=new Set(),geometries=[]
+  const materials=new Set(),geometries=[],entries=[]
   for(const [part,set] of batches)for(const [mat,geos] of set){
     let scale=1
     for(let o=part;o!==root;o=o.parent)scale*=max(abs(o.scale.x),abs(o.scale.y),abs(o.scale.z))
     const g=join(geos.map(g=>thin(g,fine/scale))),mesh=new T.Mesh(g,mat)
     mesh.layers.enable(2);mesh.castShadow=!mat.isMeshBasicMaterial;mesh.receiveShadow=true
-    part.add(mesh);materials.add(mat);geometries.push(g)
+    part.add(mesh);materials.add(mat);entries.push({part,mesh})
   }
+  const shell=fuse(root,entries,[...materials])
+  geometries.push(...shell.geometries,...entries.map(e=>e.mesh.geometry))
+  entries.length=0
   // Merged inputs can be collected now; live singleton outputs are held by the meshes.
   batches.clear()
-  function battleMaterial(mat){
+  // `rigid`: every vertex follows one joint. Exported models blend several and keep the stock normals.
+  function battleMaterial(mat,rigid){
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()
-    mat.customProgramCacheKey=()=>key+'-wraith'
+    mat.customProgramCacheKey=()=>key+(rigid?'-rigid-wraith':'-wraith')
     mat.onBeforeCompile=(s,r)=>{
       compile.call(mat,s,r)
+      if(rigid)s.vertexShader=skinNormals(s.vertexShader)
       s.uniforms.wound=pulse;s.uniforms.ash=ash;s.uniforms.temper=temper
       s.fragmentShader='uniform float wound,ash,temper;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
         if(ash>0.){
@@ -849,14 +855,14 @@ export function createFoe(id,tex){
         #include <opaque_fragment>`)
     }
   }
-  for(const mat of materials)battleMaterial(mat)
+  for(const mat of materials)battleMaterial(mat,true)
   // The CPU opponent continues to own hit targets, aim, stage logic and physics.
   // The GLB is a sibling, in the same metre-scale frame as the procedural body.
   const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{
-    torso.visible=!on
+    torso.visible=shell.layer.visible=!on
     // Hidden buffers would stay on the GPU. They upload again if the model is ever withdrawn.
     if(on)for(const g of geometries)g.dispose()
-  },battleMaterial):null
+  },mat=>battleMaterial(mat,false)):null
   skin?.start()
   let previousLow=0,standingUp=false
   function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null,progress=null){
@@ -902,7 +908,7 @@ export function createFoe(id,tex){
     }
   }
   function release(){
-    skin?.stop()
+    skin?.stop();shell.rig.dispose()
     for(const g of geometries)g.dispose()
     for(const mat of materials)mat.dispose()
     root.removeFromParent()

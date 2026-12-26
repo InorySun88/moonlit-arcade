@@ -31,8 +31,9 @@ function project(source,light,dark){
   parts.delete(source)
   for(const [from,to] of parts)if(from.isSkinnedMesh){
     const skin=from.skeleton
-    if(!skins.has(skin))skins.set(skin,new T.Skeleton(skin.bones.map(b=>parts.get(b)),skin.boneInverses))
+    if(!skins.has(skin))skins.set(skin,new skin.constructor(skin.bones.map(b=>parts.get(b)||root),skin.boneInverses))
     to.skeleton=skins.get(skin)
+    if(from.spans)to.spans=from.spans.map(([joint,sphere])=>[parts.get(joint)||root,sphere])
   }
   function pose(){
     for(const [from,to] of parts){

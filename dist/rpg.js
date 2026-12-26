@@ -793,14 +793,23 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     return {ok:true,items:s.items.slice(start),mutter,grilleHint}
   }
-  const chapterBlocks=id=>blocksZone(s,id)
+  // An unopened front gate still requires the lord on its Outer Wall side.
+  // The postern is opened on foot in the cellar; once inside, the front bolt is a real shortcut.
+  const earlyAvenuePort=p=>map===entry&&p.to===1&&(p.cell===wall.postern.trigger||
+    p.cell===wall.gate.trigger&&wall.gate.open&&!!(s.roomExploration.outerWall&crossed))
+  const portLocked=p=>blocksZone(s,p.to)&&!earlyAvenuePort(p)||
+    chapterOne(s)&&p.high&&s.zone===1&&p.to===0
   function depthReason(id,target){
     const wing=target?.zone?.tideWing
     return !id&&wing&&!wall.depthSeal.open&&(s.zone!==0||entry.zones.get(s.node)?.tideWing!==wing)?depthLock:''
   }
   function travelReason(id,pos){
     if(!zones[id])return '当前无法移动'
-    if(chapterBlocks(id))return chapterLocked
+    const blocked=blocksZone(s,id)
+    if(blocked&&!(id===1&&s.zone===0))return chapterLocked
+    // Even a visited target cannot stand in for stepping through the paired door.
+    const p=passage()
+    if(blocked&&!(p&&earlyAvenuePort(p)))return chapterLocked
     const next=area(id),target=next.at(pos.x,pos.z,pos.y??pos.h)
     if(!target)return '落点不可达'
     if(depthReason(id,target))return depthLock
@@ -811,8 +820,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(target.log&&!target.log.open)return '先从占星工坊一侧放倒老树'
     if(target.zone?.champion&&!clearedBoss(target)&&!s.roomExploration.rooms['0:'+target.id]?.visited[target.cell])
       return '先步行挑战守关首领'
-    const p=passage()
     if(p?.to===id&&(p.end?p.end===target:next.ports.some(q=>q.to===s.zone&&q.cell===target&&q.room===p.dest)))return ''
+    if(blocked)return chapterLocked
+    if(chapterOne(s)&&s.zone===1&&id===0)return '请步行穿过已开启的门'
     // A tower preview belongs to its host district. Neither that visit nor a
     // lowered rope can stand in for reaching the Keep / Clock Tower proper.
     const from=map.zones.get(s.node)?.outpost,to=target.zone?.outpost
@@ -834,7 +844,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(id!==s.zone)return '请步行到沉闸或逆潮闸通行'
       return s.roomExploration.rooms[id+':'+target.id]?.visited[target.cell]?'':'初访北窖请沿箭头步行'
     }
-    if(inside&&wall.gate.open)return ''
+    if(inside&&wall.gate.open&&!chapterOne(s))return ''
     if(id===s.zone)return target.tower||s.visited[id+':'+target.id]?'':'初访请步行，地图只能返回已到过的房间'
     if(inside&&!wall.gate.open)return '在大道南门抽掉内闩，或原路走鹰门桥下'
     if(wall.gate.open||wall.postern.open)return '请步行穿过已开启的门'
@@ -936,7 +946,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const tower=between(10,8)?8:between(11,7)?7:0
     if(tower&&!(s.roomExploration.towerLifts&1<<tower))return tower
   }
-  const lockedExit=()=>map.ports.some(p=>p.cell===location&&chapterBlocks(p.to))
+  const lockedExit=()=>map.ports.some(p=>p.cell===location&&portLocked(p))
   const atVotive=()=>s.safe&&!!location&&(map.avenuePlan||map.chapel||map.vintage?location===location.zone.shrine:map.curtain&&location===location.zone.cells[0])
   // Only the real statue interaction calls this. The first recorded site is
   // the crystal receipt; both it and the old three-site counter survive NG+.
@@ -986,7 +996,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return {to,end,name:end.zone.name,en:end.zone.en,yaw:atTower?Math.PI:0}
     }
     const p=map.ports.find(p=>p.cell===location)
-    if(!p||raisedLift()||chapterBlocks(p.to))return
+    if(!p||raisedLift()||portLocked(p))return
     if(map.vintage||p.to===cellar){
       const door=(map.vintage?p.to:s.zone)===0?wall.sluice:north.vintage.tide
       return door.open&&location===p.cell?p:undefined

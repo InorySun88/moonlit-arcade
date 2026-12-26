@@ -457,6 +457,49 @@ function checkOpeningNames(j){
     }
   }finally{if(prev===undefined)delete globalThis.document;else globalThis.document=prev}
 }
+// Branch a real, pre-fox travel save, so winning here cannot change the
+// path the rest of this campaign test is checking.
+function checkRavenWarlord(mode,key,raw){
+  const saves=new Map([[key,raw]]),storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
+  const load=()=>createJourney(world,buildMap(layout),storage,221,mode)
+  let j=load()
+  assert(j.saved)
+  const start=j.begin(),m=j.map
+  assert.equal(j.state.zone,1)
+  const walk=walkFrom(j,start)
+  walk.reach(m.zones.get(9).cells.find(t=>t.cell===4))
+  assert(j.interact().rest)
+  const target=m.zones.get(45).bossTile
+  assert.equal(target.cell,5)
+  walk.reach(target)
+  const fox=s=>[!!s.bosses['0:43'],!!s.chapterOneCleared,!!s.demoComplete,
+    !!s.regionMarks.key_moon,s.relics.includes('月影钥匙'),s.bossCopies.boss_lord_0||0,
+    s.bestiary.lord_0?.kills||0,s.fragments.lord_0||0]
+  const untouched=[false,false,false,false,false,0,0,0]
+  assert.deepEqual(fox(j.state),untouched)
+  assert(!j.state.cleared['1:45']);assert(!j.state.relics.includes('深渊刻印'))
+  assert.equal(j.bossReason(),'')
+  assert(j.interact().ok)
+  assert.equal(j.state.battle.monsterId,'secret_1_0')
+  assert(!j.state.cleared['1:45'],'starting is not winning')
+  const weapons=[...j.state.weaponTypesOwned],abilities={...j.state.explorationAbilities}
+  for(let n=0;j.state.battle&&n<180;n++)assert(j.dispatch({type:'auto'}).ok)
+  assert.equal(j.receipt?.outcome,'win')
+  const after=s=>{
+    assert(s.cleared['1:45']);assert.deepEqual(fox(s),untouched)
+    assert.equal(s.relics.filter(x=>x==='深渊刻印').length,1)
+    assert.equal(s.bossCopies.boss_secret_1_0,1)
+    assert.deepEqual([...s.weaponTypesOwned],weapons);assert.deepEqual({...s.explorationAbilities},abilities)
+  }
+  after(j.state)
+  const place=j.leave();j.enter(place,0);j.save(place,0);j.suspend()
+  j=load();assert(j.saved);j.enter(j.begin(),0);after(j.state)
+  assert(!j.interact().ok,'existing boss respawn timer survives Continue');after(j.state)
+  // The same first-secret archetype still requires its Moon Key elsewhere.
+  const choir=G.world.get().zones[2].rooms.find(r=>r.type==='隐藏Boss'&&r.secretIndex===0&&r.legacyGate!==false)
+  assert(choir);assert.equal(G.world.legacyGate(j.state,2,choir),'需要月影钥匙')
+  j.suspend()
+}
 function checkRoute(mode){
   const saved=new Map(),key=saveSlot(mode),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
   const load=()=>createJourney(world,buildMap(layout),storage,221,mode)
@@ -492,6 +535,7 @@ function checkRoute(mode){
   const door=map.ports.find(p=>p.cell===w.postern.trigger)
   cross(door,entry)
   assert.equal(s.node,68);assert(s.roomExploration.outerWall&crossed)
+  if(mode==='challenge')checkRavenWarlord(mode,key,saved.get(key))
   // Under the bridge, the freight stairs reach Bridle Court; its southern
   // exit leads through Washing Spring and Eagle Passage without a shield gate.
   const bridle=a.zones.get(70).center,rider=a.zones.get(44).center
@@ -517,7 +561,9 @@ function checkRoute(mode){
   assert(s.metrics.kills>kills,'legitimate Avenue encounters remain playable before the fox victory')
   assert(j.interact().ok&&w.gate.open)
   const outside=map.ports.find(p=>p.cell===w.gate.trigger)
-  cross(front,outside);cross(outside,front);cross(front,outside)
+  cross(front,outside);cross(outside,front)
+  if(mode==='all-cards')checkRavenWarlord(mode,key,saved.get(key))
+  cross(front,outside)
   assert(!s.bosses['0:43']&&!s.chapterOneCleared&&!s.bossCopies.boss_lord_0&&!s.bestiary.lord_0?.kills&&
     !s.regionMarks.key_moon&&!s.relics.includes('月影钥匙'),'no fox victory, key, card or chapter clear')
   if(mode==='challenge')assert(!G.arsenal.arm(s,'daggers').ok,'bypass is not a weapon unlock')

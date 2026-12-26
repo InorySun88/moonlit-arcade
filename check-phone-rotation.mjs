@@ -103,7 +103,7 @@ try{
       const response=await r.fetch(),entry='  bindInput()\n  requestAnimationFrame(animate)'
       let source=await response.text()
       if(cpu){
-        const target="new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,preserveDrawingBuffer:true})"
+        const target="new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,depth:false,preserveDrawingBuffer:true})"
         assert.equal(source.split(target).length,2)
         source=source.replace(target,`({domElement:graphics,shadowMap:{},extensions:{has:()=>false},
           setPixelRatio(r){this.r=r},setSize(w,h){graphics.width=w*this.r;graphics.height=h*this.r},

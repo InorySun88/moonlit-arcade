@@ -1,4 +1,5 @@
 import * as T from './vendor/three.js'
+import {dryShader,groundReceiverTest,mirrorFadeEnd,registerDepthSortedDust} from './ground-reflection.js'
 import {V,random} from './geometry.js'
 
 const noise=`
@@ -284,7 +285,7 @@ void main(){
   #ifdef FLOOR
     vec4 screen=mirrorMatrix*vec4(P,1.);
     vec2 st=screen.xy/screen.w*.5+.5;
-    float mirrorAmount=wet*(1.-smoothstep(.06,.68,abs(P.y-plane)))*smoothstep(0.,.065,min(min(st.x,st.y),min(1.-st.x,1.-st.y)));
+    float mirrorAmount=wet*(1.-smoothstep(.06,${mirrorFadeEnd},abs(P.y-plane)))*smoothstep(0.,.065,min(min(st.x,st.y),min(1.-st.x,1.-st.y)));
     if(mirrorAmount>0.){
       st+=n.xz*vec2(.042,.133)/(1.+dist*.154);
       vec3 reflection=texture2D(mirror,st).rgb;
@@ -362,7 +363,8 @@ export function lighting(scene,tex){
     const defines={}
     for(const key of flags.split(' '))defines[key]=1
     if(map)defines.TEXTURED=1
-    return new T.ShaderMaterial({defines,uniforms:{...U,pattern:{value:map||null}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+    const m=new T.ShaderMaterial({defines,uniforms:{...U,pattern:{value:map||null}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+    return defines.FLOOR||defines.SEAL?m:dryShader(m)
   }
   const surfaces={
     enamel:Object.assign(make('JOINERY'),{vertexColors:true}),
@@ -422,6 +424,7 @@ export function lighting(scene,tex){
       gl_FragColor=vec4(bg,1.);
     }`
   }))
+  dryShader(sky.material)
   sky.frustumCulled=false;sky.renderOrder=-10
   scene.add(sky)
   return {U,surfaces,sky}
@@ -468,17 +471,18 @@ function depthLimitDust(points){
     index.clearUpdateRanges()
     if(written){index.addUpdateRange(0,written);index.needsUpdate=true}
   }
+  registerDepthSortedDust(points)
 }
 
 // The light around each wick, airborne dust and scattered window light
 // write no depth, so the same geometry can be drawn into the floor mirror.
 export function atmosphere(scene,map,world,U,fieldAirMaterials={}){
   const rand=random(118)
-  const material=(vertexShader,fragmentShader)=>new T.ShaderMaterial({
+  const material=(vertexShader,fragmentShader)=>dryShader(new T.ShaderMaterial({
     uniforms:{time:U.time,limit:U.limit,pixels:U.pixels},
     vertexShader,fragmentShader,depthWrite:false,transparent:true,blending:T.AdditiveBlending,
     side:T.DoubleSide,forceSinglePass:true
-  })
+  }))
   function install(mesh){
     mesh.frustumCulled=false
     mesh.layers.enable(2)
@@ -614,13 +618,14 @@ export function atmosphere(scene,map,world,U,fieldAirMaterials={}){
 
 // Render the mirrored scene only for the landing under the camera. The last pass
 // grades in linear space, with a depth-aware circle of confusion for portraits.
-export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
+export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHook=T.Object3D.prototype.onBeforeRender){
   // Sun, wet floor and colour all use the same pose and district transforms.
   scene.matrixWorldAutoUpdate=false
   const {U,sky}=lights,halfFloat=renderer.extensions.has('EXT_color_buffer_float')
   const colorType=halfFloat?T.HalfFloatType:T.UnsignedByteType
   const color=new T.WebGLRenderTarget(1,1,{type:colorType,depthTexture:new T.DepthTexture(1,1)})
   const mirror=new T.WebGLRenderTarget(1,1,{type:colorType})
+  const emptyGround=groundReceiverTest(lights,vertex,fragment,mirror.texture,groundHook)
   const sun=new T.OrthographicCamera(-13,13,13,-13,.1,74), reflected=new T.PerspectiveCamera()
   // The world shadow pass only samples depth; keep its unused color attachment single-channel.
   const shadow=new T.WebGLRenderTarget(1,1,{format:T.RedFormat,depthTexture:new T.DepthTexture(1,1)})
@@ -819,7 +824,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
     shadow.setSize(U.shadowSize.value,U.shadowSize.value)
     lastLight.x=-1000
   }
-  function render(t,plane,focus,exposure,reflections,transition=0,rift=null){
+  function render(t,plane,focus,exposure,reflections,transition=0,rift=null,ordinaryWalk=null){
     if(rift)settings.rift.value.copy(rift)
     else settings.rift.value.w=0
     settings.transition.value=transition
@@ -851,7 +856,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
       scene.overrideMaterial=null
     }
     U.depthMap.value=shadow.depthTexture
-    if(U.wet.value&&camera.position.y>plane+.05){
+    if(U.wet.value&&camera.position.y>plane+.05&&!emptyGround(scene,camera,plane,ordinaryWalk)){
       reflected.position.copy(camera.position)
       reflected.position.y=2*plane-camera.position.y
       reflected.up.set(0,-1,0)

@@ -234,7 +234,7 @@ async function boot(){
   hero.root.traverse(o=>o.layers.enable(2))
   // The renderer has updated bone matrices before building the mirror list.
   let clipMirror,mirrorRevision
-  scene.onBeforeRender=(renderer,scene,view)=>{
+  const updateHeroMirror=scene.onBeforeRender=(renderer,scene,view)=>{
     if(view.layers.mask!==4||!hero.root.visible)return
     if(map.vintage){
       if(mirrorRevision!==hero.modelRevision){clipMirror?.(null);clipMirror=null;mirrorRevision=hero.modelRevision}
@@ -262,7 +262,7 @@ async function boot(){
   scene.add(nearby)
   scene.add(ambient,key,rim,fill,lamp,key.target,rim.target,fill.target)
   const pipeline3d=pipeline(renderer,scene,camera,lights,(sun,draw)=>
-    world.renderMasonrySun?world.renderMasonrySun(sun,draw):draw())
+    world.renderMasonrySun?world.renderMasonrySun(sun,draw):draw(),updateHeroMirror)
   load.value=81
   const audio=ambience($('bgm'))
   const musicBox=$('musicBox'),music=bindMusicBox(txt,storage)
@@ -296,7 +296,7 @@ async function boot(){
   let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC})
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner})
   let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave')
   const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
@@ -556,7 +556,7 @@ async function boot(){
     const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
-    const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk&&knowsJuzo(trip.state)?txt('Juzo','重藏'):
+    const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk&&knowsJuzo(trip.state)&&!trip.state.worldState?.flags?.field_post_juzo_departed?txt('Juzo','重藏'):
       trail.target===map.curtain?.winch.exit.other?txt('Barracks Gate','军营正门'):
       trail.target===map.curtain?.outer.back&&trail.auto?txt('Fujino','藤乃'):txt(z.en,z.name)
     const tag=goal+' · '+Math.round(metres)+' m'
@@ -947,6 +947,8 @@ async function boot(){
     world.update(camera.position,0,camera,at.y)
     pipeline3d.render(time,at.y,0,2**Number($('ev').value),reflection.checked)
   }
+  // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
+  const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
     if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
@@ -1013,7 +1015,7 @@ async function boot(){
         const line=volleyCaption(volley,map.curtain.breach.open,txt)
         if($('ballistaCue').textContent!==line)caption('ballistaCue',line)
       }
-      gunner.frame(camera,volley,story.hasAttribute('data-wide'),postParty)
+      gunner.frame(camera,volley,story.hasAttribute('data-wide'),postParty,atPost()&&story.dataset.postCue)
       hero.root.visible=false
     }
     guide()
@@ -1035,7 +1037,8 @@ async function boot(){
     }
     audio.water(water)
     const barracks=!demo&&!tour?.actor&&map===origin&&view!=='title'&&!duel.active&&!vista
-    gunner.update(barracks,player,dt,volley,postParty,postParty&&story.hasAttribute('data-post-scan'),motion.checked,pipeline3d.rehearse)
+    gunner.update(barracks,player,dt,volley,postParty,postParty&&story.hasAttribute('data-post-scan'),motion.checked,
+      !!trip.state.worldState?.flags?.field_post_juzo_departed,atPost()&&story.dataset.postCue==='depart',pipeline3d.rehearse)
     const post=staged&&(postParty||trip.state.roomExploration.gateTalk)?map.curtain.breach.trigger:
       barracks&&!ride?fujinoPost(map,trip.state):null
     guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt)
@@ -1115,7 +1118,7 @@ async function boot(){
       nearby.intensity=.23+1.51*blessing(player,ride.t)
     }
     const focus=view==='title'||(portrait&&onFoot)?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
-    pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked)
+    pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked,0,null,ordinaryGroundWalk)
   }
   function animate(now){
     if(!running)return
@@ -1217,7 +1220,9 @@ async function boot(){
     }
     function endBarracks(scene){
       if(scene==='gate')trip.finishBarracks('gate')
-      if(scene==='after')trip.finishBarracks('after')
+      if(scene==='recovery'&&trip.finishBarracks(scene))return conversation.barracks('token')
+      if(scene==='token')trip.finishBarracks(scene)
+      if(scene==='after'&&trip.finishBarracks('after')&&trip.state.battle)return play.begin()
       if(!ride&&(scene==='breach'&&trip.finishBarracks('volley')||scene==='volley'&&trip.barracksTalk==='volley')){
         leaveLookout()
         portrait=false;entrance=null
@@ -1226,14 +1231,15 @@ async function boot(){
       }
       play.fieldUI()
     }
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks})
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,postExit:gunner.afterDeparture})
     talk.onclick=()=>{
-      if(view!=='walk'||tour||talk.hidden||paused())return
+      if(view!=='walk'||tour||talk.hidden||paused()||!fujinoPost(map,trip.state))return
       if(trip.barracksTalk==='gate')conversation.barracks('gate')
       else conversation()
     }
-    story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    story.onclose=()=>{wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
+    play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,
+      partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.

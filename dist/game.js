@@ -191,7 +191,7 @@ async function boot(){
   // a few at a time, the small ones first, and none while a page still lacks its picture. Over
   // HTTP/1.1 all of them together would hold every connection, and the picture would come last.
   const newcomer=trip.awakening&&!demo&&fieldModel&&!params.has('map')
-  if(newcomer)lateMaps.sort((a,b)=>/^painting|view$/.test(b)-/^painting|view$/.test(a))
+  if(newcomer)lateMaps.sort((a,b)=>b.startsWith('painting')-a.startsWith('painting'))
   // Three small ones keep a slow line busy. A fast one (over 400 bytes a millisecond so far) would
   // idle between them, so it gets the six a browser opens anyway.
   const slow=newcomer&&performance.getEntriesByType('resource').reduce((sum,e)=>sum+e.encodedBodySize,0)<400*performance.now()
@@ -417,7 +417,8 @@ async function boot(){
     },50)
     late.room=()=>regionLoading.active?6:conversation.unfinished()?0:3
     late.last=()=>{
-      if(guide)return
+      // On a shared line she would slow the last sheets, and the player already waits for those.
+      if(guide||shared&&leaving&&!landed)return
       // Behind the last sheet too, or one connection would send her first and hold up the walk.
       behind.priority='low'
       guide=guideNPC.arrive()

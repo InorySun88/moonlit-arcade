@@ -147,6 +147,8 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     going[10]();assert.equal(guides,1,'beside the last sheet');going[11]();assert.equal(guides,1)
     waitForGuide(()=>{});assert(!('priority' in behind),'nobody is reading now')
     late.last=()=>{};openEarly();regionLoading.active=false;waitForGuide(()=>{});late.last();assert.equal(guides,2,'still behind the last sheet');assert(!('priority' in behind))
+    const alone=stage({art:new Promise(()=>{}),late,behind,performance:{now:()=>0,getEntriesByType:()=>[{nextHopProtocol:'http/1.1'}]},regionLoading:{wait(){}},guideNPC:{arrive(){guides++;return Promise.resolve()}}})
+    alone[0]();guides=0;alone[1](()=>{});late.last();assert.equal(guides,0,'over HTTP/1.1 the last sheets keep the line to themselves for a player who waits')
   }
 }
 console.log('PASS: the opening is readable while the late sheets arrive, and leaving it waits no longer than before.')

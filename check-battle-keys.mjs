@@ -50,6 +50,7 @@ try{
     return {s,duel,button,left:()=>left,wait:ms=>{now+=ms},turn:()=>s.battle.turn,auto:()=>byId('arenaTools').querySelector('[data-act=auto]').textContent==='停止托管',
       said:()=>byId('combatMessage').hidden?'':byId('combatMessage').textContent,
       focus(target,byKeyboard){target.matches=sel=>byKeyboard&&(target.id!=='turnEnd'||!sel.includes(':not(#turnEnd)'));for(const f of byId('battle').heard.focusin||[])f({target})},
+      point(target){for(const g of byId('battle').heard.pointerdown||[])g({target})},
       press:(code,target=element(),repeat=false,lag=0)=>play.key({code,target,repeat,timeStamp:now-lag}),
       strike(){const i=s.battle.hand.findIndex((id,i)=>G.definition(s,id).move?.power&&!G.cardReason(s,i));assert(i>=0,'no attack in hand');play.key({code:'Digit'+(i+1),target:element()})}}
   }
@@ -89,6 +90,11 @@ try{
   f=fight();f.duel.finish();f.wait(900);const deck=f.button('draw')
   f.focus(deck,true);assert.equal(f.press('Space',deck),false,'left to the browser, which presses the button');assert.equal(f.turn(),1)
   f.focus(deck,false);f.press('Space',deck);assert.equal(f.turn(),2)
+  // Clicking the button that Tab already reached moves no focus, so no second focusin arrives.
+  f=fight();f.duel.finish();f.wait(900);const auto=f.button('auto')
+  f.focus(auto,true);f.point(auto)
+  assert.notEqual(f.press('Space',auto),false,'the clicked button must not be pressed again');assert.equal(f.turn(),2);assert(!f.auto())
+  f.duel.finish();f.wait(900);f.focus(auto,true);assert.equal(f.press('Space',auto),false,'Tab counts again after the click')
 
   // The result stays up through the burst that skipped the last blow, won or lost.
   for(const lose of [false,true]){

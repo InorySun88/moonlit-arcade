@@ -1448,6 +1448,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(target>=0&&(!trip.style||s.battle.enemies.length>1))command('target '+target)
   }
   // 鼠标点过的按钮也留着焦点，但那时空格仍是结束回合；只认用 Tab 走到的按钮。
+  // 再点一次已有焦点的按钮不会触发 focusin，所以按下指针时也要清掉。
+  hud.addEventListener('pointerdown',()=>{tabbed=null},true)
   hud.addEventListener('focusin',e=>{tabbed=e.target.matches('button:not(#turnEnd):focus-visible')?e.target:null})
   function key(e){
     const k=e.code

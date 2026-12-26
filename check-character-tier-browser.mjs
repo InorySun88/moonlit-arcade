@@ -12,7 +12,7 @@ const server=createServer((req,res)=>{
   if(!f.startsWith(dist+sep)||!fs.existsSync(f)){res.writeHead(404).end();return}
   res.setHeader('Content-Type',mime[extname(f)]||'application/octet-stream')
   if(p==='/game.js'){
-    let s=fs.readFileSync(f,'utf8').replace('Object.assign(world,buildCastle(layer,map,kit,lights))','Object.assign(world,{stages:[172,268],update(){}})').replace('atmosphere(layer,map,world,U)','void 0')
+    let s=fs.readFileSync(f,'utf8').replace('Object.assign(world,buildCastle(layer,map,kit,lights))','Object.assign(world,{stages:[172,268],flames:[],beamSites:[],update(){}})')
     s=s.replace('const scene=new T.Scene()','const scene=globalThis.tierScene=new T.Scene()')
     res.end(s);return
   }

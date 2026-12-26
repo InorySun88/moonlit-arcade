@@ -327,6 +327,14 @@ for(const {id,type,name,center} of a.zones.values()){
 assert.deepEqual(counts,{宝箱:10,祭坛:4,休息:5,战斗:16})
 const walker=newRun()
 enterCity(walker)
+// A fresh all-cards tour of the crypt does not bypass the lower-tower gates.
+const lower=a.ports.find(p=>p.to===10||p.to===11)
+assert(lower&&walker.travel(12,pos(lower.cell),0).ok)
+const lowerBack=walker.area(lower.to).ports.find(p=>p.room===lower.dest&&p.to===12)
+assert(lowerBack&&!walker.passage()&&!walker.travel(lower.to,pos(lowerBack.cell),0,'paired').ok)
+// The original bidirectional geometry fixture represents an old save already
+// legitimately admitted to the lower towers, not the newly locked story route.
+walker.state.roomExploration.chapterTwoSealRoute.legacyTowerMask=3
 for(const port of a.ports){
  const back=walker.area(port.to).ports.find(p=>p.to===12&&p.room===port.dest)
  for(const [area,p,to] of [[12,port,port.to],[port.to,back,12],[12,port,port.to]]){

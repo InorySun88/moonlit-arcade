@@ -348,7 +348,7 @@ export function createSatchel(trip,refresh,train){
     menu.classList.toggle('editing',editing)
     const old=menu.querySelector('.scroll'),y=old?.scrollTop||0
     if(rows)old.replaceChildren() // detached rows must not retain the outgoing dialog subtree
-    const tabs=s.battle?'':Object.entries(list).map(([k,v])=>action('tab '+k,v,k===tab?'picked':'')).join('')
+    const tabs=s.battle?'':Object.entries(list).map(([k,v])=>action('tab '+k,v+(k==='deck'&&!editing&&editDeck.hasNew()?' <small>新</small>':''),k===tab?'picked':'')).join('')
     menu.innerHTML='<div class="strip tabs"><span>'+(s.battle?'牌库':'银绫')+'</span>'+tabs+action('close','关闭 ×','exit')+'</div>'+
       (editing?'<div id="deckEditor"></div>':(s.battle?reserve():wallet()+(tab==='bag'?locker():tab==='journal'?journal():gear(rows)))+'<div role="status" id="feedback"></div>')
     if(editing)return editDeck(menu.querySelector('#deckEditor'))
@@ -448,13 +448,17 @@ export function createSatchel(trip,refresh,train){
   }
   function finishVisit(){
     forgetRows()
+    editDeck.finishVisit()
     if(!seen.size)return
     // Clear the checkpoint copies too, but leave gear found after this visit alone.
     for(const items of [s.items,s.checkpoint?.items||[]])for(const g of items)if(seen.has(g.uid))delete g.fresh
     seen.clear()
   }
-  // A native close event can arrive after B has already reopened the dialog.
-  menu.addEventListener('close',()=>{if(!menu.open)finishVisit()})
+  // A native close event can arrive after B has already reopened the dialog, or not before
+  // the page is left. Capturing runs ahead of the listener that writes the last save.
+  const settle=()=>{if(!menu.open)finishVisit()}
+  menu.addEventListener('close',settle)
+  globalThis.addEventListener?.('pagehide',settle,true)
   return function open(name='gear'){
     if(name==='unsaved')return void(unsaved()&&quit())
     if(menu.open)return

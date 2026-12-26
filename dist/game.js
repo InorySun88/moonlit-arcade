@@ -1152,9 +1152,12 @@ async function boot(){
     const elapsed=last===null?1/60:Math.max(0,(now-last)*.001)
     last=now
     if(!moving()&&!turning())return park()
+    // Fit a new window size before drawing it, so the observer below has nothing left to draw again.
+    if(resized&&!document.hidden){resized=false;pipeline3d.resize()}
     if(!document.hidden)moving()?draw(Math.min(elapsed,.07),elapsed):lookAtAltar()
     requestAnimationFrame(animate)
   }
+  let resized=false
   const moving=()=>!paused()||atPost()&&!phoneRotation.open
   const turning=()=>!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null
   function park(){
@@ -1814,12 +1817,14 @@ async function boot(){
   $('restart').onclick=()=>{prefs.close();title()}
   // Even a zero-time frame enters the spawn tile and saves after the handover.
   const resize=()=>{
-    pipeline3d.resize()
+    resized=false
+    if(!pipeline3d.resize())return
     if(story.open&&story.dataset.shot==='votive')lookAtAltar() // resizing clears the otherwise paused canvas
     else if(!covered())draw(0)
   }
   if(window.ResizeObserver)new ResizeObserver(resize).observe(graphics)
   else window.addEventListener('resize',resize)
+  window.addEventListener('resize',()=>resized=true)
   bindInput()
   requestAnimationFrame(animate)
 }

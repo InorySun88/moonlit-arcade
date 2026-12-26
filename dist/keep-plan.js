@@ -179,3 +179,51 @@ export const sealed=new Set([
   [7,9],[1,7],[4,7],[3,7],[13,14],[14,54],[14,45],
   [0,59],[3,59],[1,59],[6,59],[5,59],[60,65],[61,65],[64,65],[50,63]
 ].map(([i,j])=>i*256+j))
+
+// The Listening Tower walk is a separate exploration record. It neither
+// spends keys nor opens a portal. Looking at the atlas or loading a save
+// cannot substitute for a step through one of the actual linked doorways.
+export const windMarks=[[16,38],[19,44],[20,25]]
+const atWind=(tile,[r,c])=>tile?.id===r&&tile.cell===c
+export const atWindSeal=tile=>atWind(tile,windMarks[2])
+const outerWalk=[
+  (_,to)=>atWind(to,windMarks[0]),
+  (from,to)=>from.id===16&&to.id===17,
+  (from,to)=>from.id===17&&to.id===18,
+  (from,to)=>from.id===18&&to.id===19,
+  (_,to)=>atWind(to,windMarks[1]),
+  (from,to)=>from.id===19&&to.id===20,
+  (_,to)=>atWindSeal(to)
+]
+export function walkWindMark(log,from,to){
+  if(!from||log.keepWindSeal)return false
+  const stage=log.keepWindStep??0
+  if(!outerWalk[stage]?.(from,to)||!from.links?.some(l=>l.to===to&&l.gate?.open!==false))return false
+  log.keepWindStep=stage+1
+  return true
+}
+const notes=[
+  ['From Windshear Terrace, follow the outer wall to the first brass mark in the Broken Buttress.','由风剪台沿外缘，到碎甲扶壁寻找第一道铜纹。'],
+  ['Follow the parapet from the Broken Buttress to the Royal Banner Lookout.','沿碎甲扶壁外缘，走向王旗瞭台。'],
+  ['Follow the Royal Banner Lookout out across the Rubble Eaves.','从王旗瞭台沿外圈进入碎石檐。'],
+  ['Stay on the outer walk from the Rubble Eaves into the Broken Blade Gallery.','从碎石檐继续绕行，进入断刃斜廊。'],
+  ['Find the second brass mark in the Broken Blade Gallery.','在断刃斜廊寻找第二道铜纹。'],
+  ['Follow the Broken Blade Gallery back into the Listening Tower.','循断刃斜廊折返，进入听风楼。'],
+  ['Step on the brass mark beside the Listening Tower altar.','踏上听风楼祭坛旁的铜纹。'],
+  ['Inspect the brass mark next to the altar.','调查祭坛旁的铜纹。']
+]
+const approachRooms=new Set([0,9,10,15,16,17,18,19,20,21])
+const approach=['Take the west stair past the winch room to Windshear Terrace.','沿西阶穿过绞盘房，上行至风剪台。']
+const cleared=['The Lower Keep seal is released. Return by the high mirror or the west stair.','主塔下层封印已解除；可经高处归镜或原路西阶返回。']
+export function windGuide(log,room){
+  if(!approachRooms.has(room))return
+  if(log.keepWindSeal)return room===20||room===21?cleared:undefined
+  const step=log.keepWindStep??0
+  return !step&&(room===0||room===9||room===10)?approach:notes[step]
+}
+export function inspectWindSeal(log){
+  if(log.keepWindSeal)return cleared
+  if(log.keepWindStep!==outerWalk.length)return notes[log.keepWindStep??0]||notes[0]
+  log.keepWindSeal=true
+  return cleared
+}

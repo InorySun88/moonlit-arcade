@@ -514,12 +514,21 @@ if(group==='entry-pose'){
   const [T,{createYinling},{fujino},{cues}]=await Promise.all(['./dist/vendor/three.js','./dist/yinling.js','./dist/fujino.js','./dist/duel.js'].map(f=>import(f)))
   const d=JSON.parse(gunzipSync(fs.readFileSync(new URL('./dist/art/awakening/fujino.bin',import.meta.url))))
   delete d.images;delete d.textures;for(const m of d.materials)for(const k in m)if(/map$/i.test(k))delete m[k]
-  const file=gzipSync(JSON.stringify(d));globalThis.fetch=async url=>{assert.equal(url,'./art/awakening/fujino.bin');return new Response(file)}
+  const file=gzipSync(JSON.stringify(d)),requests=[]
+  globalThis.fetch=url=>{assert.equal(url,'./art/awakening/fujino.bin');return new Promise(done=>requests.push(done))}
   const j=make(memory(),'all-cards',221),b=approach(j)
   j.lessonAdvance('hp');while(j.state.openingLesson.step==='card'){const l=j.state.openingLesson;assert(j.dispatch({type:'play',index:b.hand.indexOf(l.uid),...(l.discard?{choice:[l.discard]}:{})}).ok)}
   assert(j.lessonAdvance('ward'));assert(j.dispatch({type:'endTurn'}).ok);j.introduceAssist()
   const move=j.assistBeat(0),clip=cues(move.events,{type:'assist'})[0];assert(clip.entry>0);assert.equal(move.before,move.hp)
-  const layer=new T.Group(),button={hidden:true},actor=fujino(layer,button);await actor.prepare();assert(actor.ready)
+  const layer=new T.Group(),button={hidden:true},actor=fujino(layer,button)
+  const cold=actor.prepare();assert.equal(actor.prepare(),cold);assert.equal(actor.loadState,'loading');assert(!actor.ready)
+  requests.shift()(new Response(null,{status:503}));await cold
+  assert.equal(actor.loadState,'failed');assert.equal(actor.prepare(),cold);assert.equal(requests.length,0)
+  const stale=actor.prepare(true);assert.equal(actor.loadState,'loading')
+  layer.clear();assert.equal(actor.loadState,'idle') // previous scene's late response must not ready this scene
+  const fresh=actor.prepare();requests.shift()(new Response(file));await stale;assert.equal(actor.loadState,'loading')
+  requests.shift()(new Response(file));await fresh;assert(actor.ready);assert.equal(actor.loadState,'ready')
+  console.log('Fujino: cold requests coalesced, failed attempt retained until retry, stale completion ignored.')
   const hero=createYinling(),target=new T.Vector3(2.05,0,0),stand=layer.children[0],model=stand.children[0],thigh=model.getObjectByName('right thigh'),sword=model.getObjectByName('Lionheart')
   const sample=t=>{actor.assist(hero,target,1.5,clip,t,t);stand.updateMatrixWorld(true);return {t,pos:stand.position.toArray(),foot:thigh.quaternion.toArray(),world:sword.getWorldPosition(new T.Vector3()).toArray()}}
   const samples=[];for(let i=0;i<=32;i++)samples.push(sample(i/32*clip.entry));samples.push(sample(clip.entry+.1))

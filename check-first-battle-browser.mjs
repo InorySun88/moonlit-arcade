@@ -250,9 +250,11 @@ try{
   const checkPage=async (i,earned=false)=>{
     const [who,zh,en]=altarScript[i]
     assert.equal(await p.locator('#sceneTitle').innerText(),altarTitle[touch?0:1])
-    const name=who==='prayer'?(touch?'提示':'Hint'):who==='join'?(touch?'队伍':'Party'):altarVoices[who][touch?0:1]
-    assert.equal((await p.locator('#awakening .who strong').innerText()).trim(),name)
-    const notice=p.locator('#awakening .who span')
+    const kind=who==='prayer'?(touch?'提示':'Hint'):who==='join'?(touch?'队伍':'Party'):''
+    const name=kind?'':altarVoices[who][touch?0:1]
+    assert.equal((await p.locator('#awakening .who').textContent()).trim(),name)
+    assert.equal(await p.locator('#awakening .storyKind').textContent(),kind)
+    const notice=p.locator('#awakening .storyNotice')
     assert.equal(await notice.innerText(),earned?(touch?'魂晶 +2':'Soul Crystals +2'):'')
     if(earned)assert(await notice.isVisible())
     assert.equal(await p.locator('#awakening .storyText p').innerText(),who==='join'?(touch?'藤乃加入队伍。':'Fujino joins the party.'):touch?zh:en)

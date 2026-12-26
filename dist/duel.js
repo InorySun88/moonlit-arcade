@@ -19,6 +19,11 @@ const spell=/cc003|cc005|cc010|cc007|ch3007|lord|secret|court_(ember|thread|tide
 const blue=0x80e5ff,gold=0xffc365,red=0xff244b,violet=0xb278ff
 const heroPoint=V(0,0,2.13)
 const weaponColors={daggers:0xff638c,greatsword:0xffd78a,hammer:0xff7b3a,spear:0x69ffdc,bow:0x89dfff,whip:0xff5688,special:0xc3a0ff}
+// A disposable practice journey cannot call a party assist. Keep its hidden
+// model cold; the actual campaign battle retains the normal prewarm/retry.
+export function shouldWarmGuide(s,campaignBattle){
+  return campaignBattle&&!!s.battle&&(!!s.openingLesson||G.partyAssists.roster(s).some(p=>p.id==='fujino'))
+}
 export function skillTint(id,style=catalog.cards[id]?.move?.school,family=catalog.arsenal.styles[style]?.family||catalog.cards[id]?.link?.family){
   const soul=G.forms.skills[id]?.aspect||catalog.cards[id]?.mantle
   if(soul)return G.forms.byBoss[soul].tone
@@ -706,7 +711,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const b=s().battle
     lights.waveLanterns=!!b?.encounterContext?.fieldPostAmbush
     const lead=b?.enemies[b.enemyIndex]
-    if(b&&(s().openingLesson||G.partyAssists.roster(s()).some(p=>p.id==='fujino')))warmGuide()
+    if(shouldWarmGuide(s(),trip===campaign))warmGuide()
     if(G.partyAssists.pending(s()))prepareAssist('juzo')
     fieldBoss=!trip.style&&!!catalog.monsters[lead?.monsterId]?.fieldBoss
     queue=outcome?[]:[{kind:'intro',name:b.name,span:1.097,source:lord||fieldBoss?lead.instanceId:null,

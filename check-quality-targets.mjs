@@ -11,11 +11,12 @@ try{
   Object.defineProperty(globalThis,'devicePixelRatio',{value:1,configurable:true})
   for(const halfFloat of [true,false]){
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(),canvas={clientWidth:320,clientHeight:180}
-    let color,allocated,disposals=0,ratio=0
+    let color,allocated,disposals=0,ratio=0,clears=0
     const renderer={domElement:canvas,extensions:{has:()=>halfFloat},shadowMap:{},
-      setPixelRatio:r=>{ratio=r},setSize(){},
+      setPixelRatio:r=>{ratio=r},setSize(){clears++},
       getDrawingBufferSize:v=>v.set(Math.floor(canvas.clientWidth*ratio),Math.floor(canvas.clientHeight*ratio)),
       setRenderTarget(t){
+        this.target=t
         if(!t?.depthTexture||t.texture.format!==T.RGBAFormat)return
         if(!color){
           color=t;t.addEventListener('dispose',()=>{allocated=undefined;disposals++})
@@ -24,7 +25,8 @@ try{
         allocated??=t.samples
         assert.equal(allocated,t.samples,'colour target reused attachments built for a different MSAA count')
       },
-      render(){}}
+      // The canvas has no depth buffer (see game.js): only the flat colour pass may be drawn on it.
+      render(s){if(!this.target)assert(s!==scene&&s.children.length===1&&s.children[0].material.uniforms.image,'the scene was drawn on the canvas')}}
     const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
     function frame(q,w,h,expectedDisposals){
       const old=disposals
@@ -36,6 +38,10 @@ try{
     frame(1,330,180,+halfFloat);frame(2,330,180,+halfFloat);frame(2,330,180,0)
     frame(0,330,180,+halfFloat);frame(1,330,180,+halfFloat)
     frame(0,180,330,1);frame(1,330,180,1) // resolution and sample count change together
+    // Setting even the same size clears the canvas: only a real change may, and it must say so.
+    const cleared=clears
+    assert.equal(pipe.resize(),false);assert.equal(clears,cleared)
+    canvas.clientHeight=181;assert.equal(pipe.resize(),true);assert.equal(clears,cleared+1)
     // The post pass reads depth only for blur and the victory cut; every such frame must resolve it.
     for(const [focus,rift,resolved] of [[0,null,false],[2,null,true],[0,new T.Vector4(.5,.5,0,-1),true],[0,new T.Vector4(.5,.5,0,1),false]]){
       pipe.render(0,0,focus,1,false,0,rift)
@@ -54,6 +60,24 @@ try{
   const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
   for(const shown of [false,true,false]){prop.visible=shown;pipe.render(0,0,0,1,false)}
   assert.deepEqual(counts,[3,3,3],'the visible point light count changed between frames')
+  {
+    const pack=new T.Group(),guests=Array.from({length:5},(_,i)=>new T.PointLight(0xff7711,.11+i*.027,.32+i*.1,1.79))
+    pack.add(...guests)
+    const waveScene=new T.Scene(),cam=new T.PerspectiveCamera(),lights=lighting(waveScene,{})
+    waveScene.add(new T.PointLight(),new T.PointLight(),new T.PointLight(),pack)
+    const snapshots=[]
+    const draw={...renderer,render(s,c){if(s!==waveScene||c!==cam)return;let total=0,real=[]
+      s.traverseVisible(o=>{if(o.isPointLight){total++;if(guests.includes(o))real.push([o.id,o.intensity,o.distance])}})
+      snapshots.push({total,real})}}
+    const wave=pipeline(draw,waveScene,cam,lights),ordinary=waveScene.children.map(o=>o.id)
+    for(const [enabled,n,expect] of [[false,0,3],[true,2,6],[true,1,6],[true,0,6],[true,2,6],[true,3,6],[true,5,8],[false,1,4],[false,0,3]]){
+      lights.waveLanterns=enabled;guests.forEach((l,i)=>{l.visible=i<n;l.intensity+=.013})
+      const expected=guests.slice(0,n).map(l=>[l.id,l.intensity,l.distance])
+      wave.render(0,0,0,1,false)
+      assert.deepEqual(snapshots.at(-1),{total:expect,real:expected},'never drop/reorder/freeze a real light, even above the reserve')
+    }
+    assert.deepEqual(waveScene.children.map(o=>o.id),ordinary,'extra slots survived the encounter')
+  }
   // three.js deletes a program with its last material. Each enemy program gets one extra use, once,
   // so releasing the enemy keeps it linked; every other program keeps its normal lifetime.
   const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),foe=createFoe('court_moth',tex),keys=new Set()
@@ -97,6 +121,8 @@ try{
     ready.add(dress.material);ready.add(boots.material);run(2)
     assert.deepEqual(draws,[[dress,true],[boots,true]]);assert.equal(pipe.rehearse(guide),false)
     pipe.resize(0);run(5);assert.deepEqual(draws.slice(2),[[dress,false],[boots,false]]);assert.equal(pipe.rehearse(guide),false)
+    // three.js replaces its properties with a restored context, and every program and texture is gone.
+    renderer.properties={...renderer.properties};run(5);assert.equal(compiled.length,6);assert.equal(uploads.length,3);assert.equal(draws.length,6);assert.equal(pipe.rehearse(guide),false)
   }
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)

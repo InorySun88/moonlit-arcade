@@ -186,7 +186,9 @@ export function upperGalleries(world,entry,north,chapel){
     const center=Math.floor(width/2)*height+Math.floor(height/2)+1
     const endCell=type==='战斗'&&![69,119,169,203,273,305].includes(id)?undefined:center
     return {id,name:avenue.name+' · '+name,x,y,width,height,type,role:type==='楼梯'?'stair':'hall',
-      secretIndex:original?.secretIndex??-1,legacyGate:original?.legacyGate,
+      // The Raven-Banner Warlord is on the Avenue's main route, even if the
+      // player entered before defeating Scarlet Moon. Keep his secret-boss loot.
+      secretIndex:original?.secretIndex??-1,legacyGate:id===45?false:original?.legacyGate,
       upper:[63,129,301,333].includes(id)?h:undefined,endCell,
       cells,events,routes:[],terrain:{},internalPlatforms:[],nextCellId:cells.length+1,
       defaultEvents:!events.length&&['战斗','精英','宝箱','祭坛','事件'].includes(type)}

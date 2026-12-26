@@ -5,6 +5,7 @@
   background:radial-gradient(ellipse at 0 0,#263447e8,transparent 52%),linear-gradient(116deg,#101a2afc,#070c17fa 64%,#121b29fc);
   --gap:clamp(7px,.8vw,14px);--frame:1px solid #dbc19746;--muted:#b5c3d4
 }
+#satchel .tabs small{display:inline;font:600 .76em var(--body);letter-spacing:0;color:#1a1220;background:#ffe0a0;border-radius:2px;padding:0 .3em;margin-left:.2em}
 #satchel.editing>.tabs{margin:0 0 .65em;padding-bottom:.56em}
 #deckEditor{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--gap)}
 #deckEditor :is(button,input,select){letter-spacing:0;font-size:1em;min-height:2.33em;line-height:1.25}
@@ -84,6 +85,7 @@
 .deckFace .price{top:1px;left:1px;color:#ffe1bd;background:#4a1422ed;border-right:1px solid #efab89a8;border-bottom:1px solid #efab89a8;padding:.08em .23em .1em .2em;border-bottom-right-radius:5px;letter-spacing:0}
 .deckFace .price.vent{background:#12505ced;color:#bdfcff;border-color:#80ded5ab}
 .deckFace .included:not(:empty){left:3px;top:1.86em;min-width:2em;padding:0 .21em;color:#fff3c9;background:#0d1024ed;border:1px solid #dfbe78b3;border-radius:2px}
+.deckFace .included.fresh{color:#1a1220;background:#ffe0a0;text-shadow:none}
 #deckEditor .deckTile .step{
   position:absolute;right:1px;top:1px;padding:0;font:600 clamp(18px,1.56vw,23px)/1 var(--body);color:#e4fffb;
   background:#113c41f2;border:1px solid #9ce2d6d9;border-radius:2px 2px 2px 8px;min-height:0;width:clamp(24px,1.98vw,32px);aspect-ratio:1

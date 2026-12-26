@@ -407,6 +407,9 @@ for(const mode of ['all-cards','challenge'])for(const cut of [false,true]){
   const mem=newMemory(),j=make(mem,mode)
   if(mode==='challenge')j.state.chapterOneCleared=true
   enterCity(j)
+  // This encounter-only fixture models a previously admitted chapel save;
+  // it tests the original sentry and cable, not the new chapter gate.
+  j.state.roomExploration.chapterTwoSealRoute.legacyChapel=true
   const m=j.area(2),zone=m.zones.get(50),post=j.patrol(2,zone)
   if(cut){
     const cable=m.survey.devices[0]

@@ -12,6 +12,7 @@ import {cellar} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
 import {atNeedleWinch,atNeedleSeal,walkNeedleMark,inspectNeedleWinch,inspectNeedleSeal,needleGuide} from './foundry-plan.js'
 import {connectTower} from './avenue-plan.js'
+import * as chapterTwo from './chapter-two-route.js'
 import {atWindSeal,walkWindMark,windGuide,inspectWindSeal} from './keep-plan.js'
 import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
@@ -233,6 +234,24 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   map.avenue.rampart=rim
   map.avenue.outerGate=wall.gate
   map.avenue.postern=wall.postern
+  // The compass reverse tree uses the same directed gates as collision.
+  map.avenue.routeBlocked=(from,to)=>!!chapterTwo.walkReason(s,cellKey(1,from),cellKey(1,to))
+  map.avenue.routeRevision=()=>chapterTwo.revision(s)
+  map.avenue.routeTarget=at=>chapterTwo.avenueTarget(s,area(1),at)
+  // Six visual bays: the whole broad 56→48 threshold and the three new
+  // shared-wall apertures. Route policy remains the collision authority, so
+  // the rear of the first ward permits a legitimate retreat.
+  const street=map.avenue
+  const routeBars=[]
+  for(const [a,c,b,d] of [[56,4,48,1],[56,5,48,2],[56,6,48,3],[48,9,49,1],[26,6,158,1],[158,7,40,3]]){
+    const from=street.zones.get(a).cells.find(t=>t.cell===c),to=street.zones.get(b).cells.find(t=>t.cell===d)
+    const edge=street.arches.find(e=>e.cell===from&&e.other===to||e.cell===to&&e.other===from)
+    const gate={from,to,x:(from.x+to.x)/2,z:(from.z+to.z)/2,h:from.h,width:a===56?7.6:4.51,
+      angle:from.x===to.x?0:Math.PI/2,get open(){return a===56&&s.zone===1&&s.node===48||!street.routeBlocked(from,to)}}
+    if(edge)edge.routeGate=gate
+    routeBars.push(gate)
+  }
+  street.routeBars=routeBars
   postGuards(map,zones[0].nodes,G.court)
   const room=(id,z=map.area.id)=>W.resolveRoom(zones[z]?.nodes[id])
   const current=()=>room(s.node), record=()=>X.record(s,current())
@@ -295,6 +314,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       Object.assign(s,start)
     }else s=start
     s.storySaveVersion=storyVersion
+    chapterTwo.install(s)
+    chapterTwo.registerBattleSite(s,()=>location)
     record()
     place=checkpoint={...birth}
     restoreGates(s)
@@ -420,6 +441,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       }
       if(state.roomExploration)delete state.roomExploration.patterns
       s=G.migrate(state)
+      for(const at of [s,s.checkpoint])chapterTwo.install(at,true)
+      chapterTwo.registerBattleSite(s,()=>location)
       restoreGates(s)
       map=area(s.zone)
       W.reconcile(s)
@@ -576,6 +599,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function bossReason(){
     const r=current()
     if(!isLord(r))return ''
+    if(s.zone===1&&r.id===44&&!chapterTwo.readyFor44(s))return '请先完成大道沿途的守关战，再挑战本区领主。'
     if(r.gateRelic&&!s.relics.includes(r.gateRelic))return '需要'+r.gateRelic+' · 击败绯月'
     const reason=W.legacyGate(s,s.zone,r,zones[s.zone].bossId)
     if(reason)return reason
@@ -635,6 +659,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function guardBoundary(x,z,from,onPrayerExit){
     // Only the player's walking resolver calls this. Stop at the last legal
     // point IN this post for one frame, never launch in the next room/deck.
+    const next=map.at(x,z,from.y),prior=map.at(from.x,from.z,from.y)
+    if(prior&&next&&prior!==next&&chapterTwo.walkReason(s,cellKey(s.zone,prior),cellKey(s.zone,next)))return true
     if(waitingPrayer()&&map===entry){
       const to=map.at(x,z,from.y)
       if(to&&to.id!==0&&to.id!==1){
@@ -752,6 +778,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return
     }
     if(depthReason(s.zone,tile))return {ok:false,reason:depthLock}
+    const previous=location
+    const walking=!!previous&&!transferred&&!previous.tower&&!tile.tower
+    const beforeKey=cellKey(s.zone,previous),afterKey=cellKey(s.zone,tile)
+    if(walking){const gate=chapterTwo.walkReason(s,beforeKey,afterKey);if(gate)return {ok:false,reason:gate}}
+    // Physical neighbour only. Atlas, lifts, Continue and camera tours never
+    // advance the route receipt. The open broad promenade also has three lanes.
+    const routeStep=walking&&s.zone===1&&Math.abs(previous.u-tile.u)+Math.abs(previous.v-tile.v)===1&&chapterTwo.walk(s,beforeKey,afterKey)
     const needleStep=map.foundry&&!transferred&&walkNeedleMark(s.roomExploration,location,tile)
     const sameRoom=location?.zone===tile.zone
     const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
@@ -798,7 +831,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     const pending=X.pending(s,r)
     const grilleHint=!pending&&grilleDiscovery(tile,pos)
-    save(pos,yaw,!windStep&&!needleStep&&quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
+    save(pos,yaw,!routeStep&&!windStep&&!needleStep&&quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
     if(pending){
       if(!wakePost(r,pending))return fight()
       return {ok:true,fieldPost:tile,items:s.items.slice(start)}
@@ -809,21 +842,53 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   // The postern is opened on foot in the cellar; once inside, the front bolt is a real shortcut.
   const earlyAvenuePort=p=>map===entry&&p.to===1&&(p.cell===wall.postern.trigger||
     p.cell===wall.gate.trigger&&wall.gate.open&&!!(s.roomExploration.outerWall&crossed))
-  const portLocked=p=>blocksZone(s,p.to)&&!earlyAvenuePort(p)||
+  const cellKey=(z,t)=>t&&!t.tower?z+':'+t.id+':'+t.cell:''
+  function passageEnd(p){
+    if(p.end)return p.end
+    return area(p.to).ports.find(q=>q.room===p.dest&&q.to===s.zone&&q.dest===p.room)?.cell
+  }
+  function routePass(p){
+    if(!p||!location)return null
+    const end=passageEnd(p)
+    if(!end)return null
+    const from=cellKey(s.zone,location),to=cellKey(p.to,end)
+    return {p,end,from,to,decision:chapterTwo.pair(s,from,to)}
+  }
+  // Potential actual doorway, even when its old latch is closed. Calling
+  // this never mutates a latch, grants a reward, or moves the player.
+  function chapterDoor(){
+    if(!location||location.tower)return null
+    if(location.mirror)return routePass(location.mirror)
+    const gate=location.bolt
+    if(gate?.base!=null){const inside=location===gate.trigger;return routePass({to:inside?2:gate.area,end:inside?gate.lock:gate.trigger})}
+    const post=location.returnMirror
+    if(post){area(post.area);return routePass({to:post.area,end:post.returnCell})}
+    const p=map.ports.find(p=>p.cell===location)
+    return p?routePass(p):null
+  }
+  const grant=p=>p?.decision==='south'||p?.decision==='chapel'
+  const denial=p=>p?.decision?.startsWith('deny')
+  const portLocked=p=>blocksZone(s,p.to)&&!earlyAvenuePort(p)&&!grant(routePass(p))||
     chapterOne(s)&&p.high&&s.zone===1&&p.to===0
   function depthReason(id,target){
     const wing=target?.zone?.tideWing
     return !id&&wing&&!wall.depthSeal.open&&(s.zone!==0||entry.zones.get(s.node)?.tideWing!==wing)?depthLock:''
   }
-  function travelReason(id,pos){
+  function travelReason(id,pos,method='atlas'){
     if(!zones[id])return '当前无法移动'
-    const blocked=blocksZone(s,id)
+    const p=passage(),next=area(id),target=next.at(pos.x,pos.z,pos.y??pos.h)
+    if(!target)return '落点不可达'
+    const exactDoor=p?.to===id&&passageEnd(p)===target
+    if(method!=='paired'&&exactDoor&&grant(routePass(p)))return '请从相连的门步行通行'
+    const crossing=method==='paired'&&exactDoor
+    const local=crossing&&routePass(p)
+    const visited=s.roomExploration.rooms?.[id+':'+target.id]?.visited?.[target.cell]
+    const currentLocal=id===s.zone&&visited&&location&&chapterTwo.localBattleAllowed(s,{zone:s.zone,node:s.node})
+    if(!crossing){const why=chapterTwo.mapReason(s,id,target.id,visited);if(why)return why}
+    const blocked=blocksZone(s,id)&&!grant(local)&&!currentLocal
     if(blocked&&!(id===1&&s.zone===0))return chapterLocked
     // Even a visited target cannot stand in for stepping through the paired door.
-    const p=passage()
     if(blocked&&!(p&&earlyAvenuePort(p)))return chapterLocked
-    const next=area(id),target=next.at(pos.x,pos.z,pos.y??pos.h)
-    if(!target)return '落点不可达'
     if(depthReason(id,target))return depthLock
     // Discovering the water aisle does not discover the stair across its
     // screen. Earlier v7 climbs keep their upper-floor visit and their returns.
@@ -832,7 +897,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(target.log&&!target.log.open)return '先从占星工坊一侧放倒老树'
     if(target.zone?.champion&&!clearedBoss(target)&&!s.roomExploration.rooms['0:'+target.id]?.visited[target.cell])
       return '先步行挑战守关首领'
-    if(p?.to===id&&(p.end?p.end===target:next.ports.some(q=>q.to===s.zone&&q.cell===target&&q.room===p.dest)))return ''
+    if(p?.to===id&&passageEnd(p)===target)return ''
     if(blocked)return chapterLocked
     if(chapterOne(s)&&s.zone===1&&id===0)return '请步行穿过已开启的门'
     // A tower preview belongs to its host district. Neither that visit nor a
@@ -862,11 +927,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(wall.gate.open||wall.postern.open)return '请步行穿过已开启的门'
     return '沿金线穿过绯月王座，到北面推开内城大门'
   }
-  function travel(id,pos,yaw){
+  function travel(id,pos,yaw,method='atlas'){
     if(!ready||s.battle||receipt||s.gameOver)return {ok:false,reason:'当前无法移动'}
-    const reason=travelReason(id,pos)
+    const reason=travelReason(id,pos,method)
     if(reason)return {ok:false,reason}
-    const next=area(id)
+    const next=area(id),p=method==='paired'?passage():null
+    const crossing=p?.to===id&&passageEnd(p)===next.at(pos.x,pos.z,pos.y??pos.h)?routePass(p):null
+    // The exact valid paired transfer is about to enter a physical cell.
+    // Mark it before enter() can start a fixed encounter at the threshold.
+    if(crossing)chapterTwo.cross(s,crossing.from,crossing.to)
     if(!s.zone&&id===1&&!passage()?.high){
       s.roomExploration.outerWall|=crossed
       north.vintage.crossing.open=true
@@ -995,6 +1064,16 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   function passage(){
     if(!location||location.tower||s.battle||receipt||s.gameOver||X.pending(s,current())||W.presentation(s))return
+    const door=chapterDoor()
+    if(denial(door))return
+    if(door?.decision==='south')return {...door.p,end:door.end,name:door.end.zone.name,en:door.end.zone.en||regions[door.p.to].en}
+    const p=oldPassage()
+    // Never display a usable high return when the actual travel gate would
+    // reject it. The southern physical return stays available independently.
+    if(p&&blocksZone(s,p.to)&&[2,10,11].includes(s.zone)&&!grant(routePass(p)))return
+    return p
+  }
+  function oldPassage(){
     // A save on the high landing may precede construction of the rear map.
     if(location===location.ladder?.trigger&&!location.mirror)area(location.ladder.area)
     if(location.mirror)return location.mirror.gate?.open===false?undefined:location.mirror
@@ -1129,6 +1208,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
     if(location?.drop)return '跳下城墙 · 占星工坊天台（单向）'
     if(location?.rear&&!location.rear.open&&location===location.rear.trigger)return '抽开'+location.rear.bolt+'门闩'
+    const route=chapterDoor()
+    if(route?.decision==='south')return ''
+    if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep))return route.decision==='deny-seals'?chapterTwo.sealText(s):'请先沿大道调查礼拜堂北扉。'
+    if(route?.decision==='chapel'&&passage())return ''
+    if(chapterOne(s)&&[10,11].includes(s.zone)&&location?.mirror?.to===1)return '可沿原路返回大道南门。'
     if(lockedExit())return '先击败外墙的绯月'
     const g=mechanism()
     if(map.foundry&&atNeedleSeal(location))return '调查金针封纹'
@@ -1182,6 +1266,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(talk)return {ok:true,talk}
     if(isLord(r)||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight()
     if(location?.drop)return {ok:true,drop:location.drop}
+    const route=chapterDoor()
+    if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep))return route.decision==='deny-seals'?{ok:true,event:{text:chapterTwo.sealText(s)+' · 请分别前往主塔与时计塔下层。',en:'Two seals guard the chapel. Visit the lower Keep and Clock Tower separately.'}}:{ok:false,reason:'请先沿大道调查礼拜堂北扉。'}
+    if(chapterOne(s)&&[10,11].includes(s.zone)&&location?.mirror?.to===1)return {ok:false,reason:'可沿原路返回大道南门。'}
     if(lockedExit())return {ok:false,reason:chapterLocked}
     const post=location?.bolt
     if(post&&!post.open){
@@ -1419,7 +1506,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     // Rules restore the character. Keep the 3D position and door state in
     // sync before the first autosave, even if the next action is a reload.
     if(a.type==='newCycle'||a.type==='loadCheckpoint'){
-      if(a.type==='newCycle')checkpoint={...birth}
+      if(a.type==='newCycle'){checkpoint={...birth};chapterTwo.install(s);chapterTwo.install(s.checkpoint)}
+      chapterTwo.registerBattleSite(s,()=>location)
       resumeCheckpoint()
       save()
       return {ok:true,events:[]}

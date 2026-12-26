@@ -22,6 +22,7 @@ const T=await load('vendor/three')
 const {createJourney,G,saveSlot}=await load('rpg'),{buildMap}=await load('area')
 const {solidKit}=await load('geometry'),{lighting}=await load('light'),{buildCastle}=await load('castle')
 const {fieldEvents}=await load('field'),{wallDirections}=await load('outer-wall-plan')
+const altar=existsSync(new URL('altar-story.js',dist))?await load('altar-story'):null
 const bladeRank=existsSync(new URL('friendships.js',dist))?
   1+(await load('friendships')).covenants.fujino.ranks.findIndex(r=>r.family==='greatsword'):0
 const world=JSON.parse(read('rules/world-map.json')),entry=JSON.parse(read('area.json'))
@@ -167,6 +168,23 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
   equip()
   if(challenge){
     reach(zone(1).cells[0])
+    if(altar&&s.altarPromise){
+      // Modern tutorial completion requires the actual dialogue, shrine
+      // prayer and companion join. An outstanding promise must not be
+      // bypassed to make a later party-gift test work.
+      while(s.altarPromise&&!j.waitingPrayer){
+        const page=altar.altarPages[altar.altarPageIndex(s.altarPromise.page)]
+        assert(page&&j.altarPage(page.step,1),'pre-prayer dialogue')
+      }
+      assert(j.waitingPrayer)
+      reach(zone(0).cells[0])
+      if(j.waitingPrayer)assert(j.interact().prayer,'real shrine prayer')
+      while(s.altarPromise){
+        const page=altar.altarPages[altar.altarPageIndex(s.altarPromise.page)]
+        assert(page&&j.altarPage(page.step,1),'post-prayer dialogue')
+      }
+      assert(s.worldState.flags.fujino_companion)
+    }
     for(const [id,n] of [[2,1],[2,2],[13,1],[12,1]]){
       reach(zone(id).cells.find(t=>t.cell===n))
       assert(j.interact().loot.items.length)
@@ -210,13 +228,35 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       // Bring the earned seals to Fujino before opening the greatsword vault.
       reach(j.map.curtain.tree.trigger);assert(j.interact().cut)
       reach(outer.back)
-      for(let rank=0;rank<bladeRank;rank++)assert(j.offer('fujino',rank).ok)
+      for(let rank=0;rank<bladeRank;rank++){
+        // Runtime NPC lifecycle moved a recruited Fujino to the party menu.
+        // Historical checkouts still use the original field conversation.
+        const offered=j.offer('fujino',rank,!!j.canPartyTalk)
+        assert(offered.ok,'Fujino rank '+rank+': '+offered.reason)
+      }
       reach(gate.trigger)
     }else walk(gate.trigger)
   }
   assert(j.interact().ok&&gate.open)
   distance.wall=metres
   through(1)
+  const route=s.roomExploration.chapterTwoSealRoute
+  if(route){
+    // This historical tour deliberately measures the old chapel's open
+    // passage/encounter geometry, even before the Avenue lord falls. The
+    // new route must not let a fresh player do that. Verify the real current
+    // guide and collision-graph rejection before isolating the old tour.
+    const here=j.map.at(p.x,p.z,p.y),target=j.map.routeTarget(here)
+    assert(!wallDirections(j.map,zone(44).center).has(here),'fresh trip may not bypass the new Avenue guards')
+    assert(target.id===45&&wallDirections(j.map,target).has(here),'first new guard remains a reachable guide target')
+    // This historical tour's compatibility fixture models an already
+    // admitted pre-feature save, with the old front gate actually opened
+    // and Scarlet Moon truly earned in Challenge. These test-only flags
+    // neither prove migration nor simulate a new-route completion: no
+    // new seal, guard victory, or lord flag is supplied.
+    assert(j.area(0).curtain.gate.open&&(!challenge||s.chapterOneCleared))
+    route.legacyChapel=true;route.legacyTowerMask=3
+  }
   const focus=zone(44).focus
   reach(zone(44).cells.find(t=>Math.hypot(t.x-focus.x,t.z-focus.z-7.6)<.01))
   assert(events.blocks(0,focus.z+.64,p),'living Avenue lord')

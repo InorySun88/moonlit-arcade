@@ -1007,8 +1007,7 @@ async function boot(){
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
     if(actorShot&&story.open){
-      const shot=actorShot,finished=shot.clip.tick(elapsed)
-      if(elapsed>0&&!finished)shot.progress()
+      const shot=actorShot,finished=shot.clip.tick(elapsed,shot.progress)
       world.update(camera.position,0,camera,player.y)
       pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
       if(finished)shot.done()
@@ -1195,7 +1194,7 @@ async function boot(){
     requestAnimationFrame(animate)
   }
   let resized=false
-  const moving=()=>!paused()||(atPost()||actorShot&&story.open)&&!phoneRotation.open
+  const moving=()=>!paused()||(atPost()||story.open&&story.dataset.shot==='actor')&&!phoneRotation.open
   const turning=()=>!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null
   function park(){
     // This already-queued frame drew nothing: the world stands still behind a

@@ -181,6 +181,18 @@ rotate(true);rotationPausesPost();rotate(false);drawsPost()
 document.hidden=true;el('document').events.visibilitychange();ticking(4,'document visibility also stops the post draw')
 document.hidden=false;el('document').events.visibilitychange();drawsPost()
 story.close();active()
+if(!baseline){
+  // A portrait page parks the GPU. A real actor interlude wakes the same loop
+  // without closing the modal; rotation and visibility still suppress rendering.
+  story.dataset.shot='pair';story.showModal();paused()
+  notedResume(()=>{story.dataset.shot='actor';changed(story,'data-shot')});firstStep(14)
+  active(4,'a live actor animates inside the open conversation')
+  rotate(true);paused();rotate(false);active()
+  document.hidden=true;el('document').events.visibilitychange();ticking()
+  document.hidden=false;el('document').events.visibilitychange();active()
+  story.dataset.shot='pair';changed(story,'data-shot');paused();story.close();active()
+  story.dataset.shot='post'
+}
 api.view('title');titlePrefs();settle()
 changed(story,'data-shot');loneSettings() // changing a closed story's contents must not wake anything
 if(!baseline)now+=8000

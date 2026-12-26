@@ -50,7 +50,7 @@ export function juzo(layer,wall){
       const x0=post.x-1.28,z0=post.z-.74,dx=wall.edge.x-x0,dz=wall.edge.z-1.1-z0,dist=Math.hypot(dx,dz)
       const before=leaving
       leaving=Math.min(dist,leaving+Math.min(dt,.12)*3)
-      if(leaving>before)exitProgress?.()
+      if(leaving>before)exitProgress?.(leaving)
       if(leaving>=dist){finishDeparture(true);return}
       // Matching skeleton but no baked run: use the shared gait, never a
       // different character or a sliding unanimated model.

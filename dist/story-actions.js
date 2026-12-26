@@ -26,11 +26,15 @@ export function storyActions(start,{enter=()=>{},exit=()=>{},delay=setTimeout,cl
       }
       // A broken driver or a lost WebGL frame must not strand the modal.
       // Healthy drivers signal their real completion; this is only a watchdog.
-      const progress=()=>{
-        if(run.step!==step||step.signal.aborted)return
-        clear(run.timer);run.timer=delay(finish,timeout)
+      // A running render loop is not proof that an actor is moving. Only the
+      // clip's own increasing playhead (or metres travelled) renews its lease.
+      let furthest=0
+      const arm=()=>{clear(run.timer);run.timer=delay(finish,timeout)}
+      const progress=value=>{
+        if(run.step!==step||step.signal.aborted||!Number.isFinite(value)||value<=furthest)return
+        furthest=value;arm()
       }
-      progress()
+      arm()
       try{if(start(steps[run.i++],finish,step.signal,progress)===false)finish()}
       catch(error){console.warn('Story action unavailable:',error);finish()}
     }

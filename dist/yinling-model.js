@@ -211,7 +211,7 @@ function modelView(asset,driver){
     let finished=false
     player.addEventListener('finished',()=>{finished=true})
     once.setLoop(T.LoopOnce,1);once.clampWhenFinished=true;once.play()
-    return {tick(dt){player.update(dt);return finished},stop(){player.stopAllAction();player.uncacheRoot(obj)}}
+    return {tick(dt,progress){player.update(dt);if(!finished)progress?.(once.time);return finished},stop(){player.stopAllAction();player.uncacheRoot(obj)}}
   }
   return {obj,head,gait,combat,first,fromSolver,bones,storyClip}
 }

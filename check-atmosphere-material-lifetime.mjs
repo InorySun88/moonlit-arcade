@@ -83,3 +83,9 @@ assert.equal(new T.Mesh(plain(),[mat,mat]).customDepthMaterial,undefined)
 const own=new T.MeshDepthMaterial(),custom=new T.Mesh(plain(),mat);custom.customDepthMaterial=own
 assert.equal(custom.customDepthMaterial,own);assert.notEqual(new T.Mesh(plain(),mat).customDepthMaterial,own)
 console.log('Shadow casters reuse one depth material per mesh kind; cutouts and explicit materials keep three.js behaviour.')
+
+// The first chests of the outer wall get their programs ready ahead as well.
+await import('./check-outer-chest-sight.mjs')
+// Also exercise a real lost/restored WebGL2 context on the hosted CI runner (Chrome is preinstalled).
+// Local opt-in: node check-outer-chest-restore-browser.mjs, optionally with CHROME_BIN set.
+if(process.env.GITHUB_ACTIONS==='true')await import('./check-outer-chest-restore-browser.mjs')

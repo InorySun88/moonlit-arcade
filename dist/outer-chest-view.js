@@ -10,9 +10,13 @@ export function outerChestViews(scene,box){
   const group=new T.Group()
   group.name='Outer wall closed caches';group.visible=false;scene.add(group)
   // Snapshot the closed lid once, before the interactive prop can move/open.
-  const parts=[]
+  const parts=[],props=[]
   box.updateMatrixWorld(true)
-  box.traverse(o=>{if(o.isMesh)parts.push([o.material,o.geometry,o.matrixWorld.clone()])})
+  box.traverse(o=>{
+    if(!o.isMesh)return
+    if(!props.some(p=>p.material===o.material))props.push(o)
+    parts.push([o.material,o.geometry,o.matrixWorld.clone()])
+  })
   function prepare(){
     const byMaterial=new Map()
     for(const [m,g,matrix] of parts){
@@ -25,6 +29,54 @@ export function outerChestViews(scene,box){
       mesh.layers.enable(2);mesh.count=0;group.add(mesh)
     }
     parts.length=0
+  }
+  // The first chest in sight must not stop the frame to link its shaders. Get the batches and the
+  // interactive prop ready beforehand, one small step at a time. This runs at the end of the scene's
+  // own colour pass, where the lights and the target are the ones the chests will be drawn with.
+  // Textures are left to the first real draw: an upload may wait for every link still pending.
+  function *ahead(renderer,camera){
+    if(!group.children.length){prepare();yield}
+    const meshes=[...group.children,...props],programs=new Set()
+    for(const o of meshes){
+      renderer.compile(o,camera,scene)
+      programs.add(renderer.properties.get(o.material).currentProgram)
+      yield
+    }
+    // A renderer can retire an individual variant (for example after a quality change).
+    // Skip destroyed handles; never keep polling a link that cannot make progress.
+    let pollsLeft=120
+    for(const p of programs){
+      while(p?.program&&!p.isReady()){
+        if(--pollsLeft===0)return
+        yield
+      }
+      if(p?.program){p.getUniforms();yield}
+    }
+  }
+  let warmed=false
+  function warm(){
+    warmed=true
+    let steps,registry,frame=0
+    // Three replaces its material/program registry on restore, even when getContext()
+    // returns the same JS object. Discard the old job: normal visible draws will rebuild
+    // what they need. No canvas listener retains an abandoned field or renderer.
+    function stop(){steps=registry=undefined;delete scene.onAfterRender}
+    scene.onAfterRender=(renderer,_scene,camera)=>{
+      if(camera.layers.mask!==1)return
+      // Without this extension a link can only be waited for, so preparing early would just move the
+      // long frame to players who may never see a chest. Leave everything to the first real draw.
+      if(!renderer.extensions.has('KHR_parallel_shader_compile')){stop();return}
+      if(steps&&registry!==renderer.properties){stop();return}
+      if(++frame%4)return
+      try{
+        if(renderer.getContext().isContextLost()){stop();return}
+        if(!steps){registry=renderer.properties;steps=ahead(renderer,camera)}
+        if(steps.next().done)stop()
+      }catch(error){
+        // Only optional preparation is guarded, never the regular scene draw.
+        stop();console.warn('Skipped outer chest shader preparation:',error)
+      }
+    }
   }
   const transform=new T.Object3D()
   let lastMap,lastTile,epoch,revision,x,z,candidates=[],shown=[],spots=new WeakMap(),doors=new WeakMap()
@@ -60,6 +112,7 @@ export function outerChestViews(scene,box){
   }
   function update(map,tile,player,trip){
     if(map.area.id!==0){if(lastTile)hide();return}
+    if(!warmed)warm()
     const changed=map!==lastMap||epoch!==map.curtain.revision
     if(changed){spots=new WeakMap();doors=new WeakMap();epoch=map.curtain.revision}
     if(changed||lastTile!==tile){

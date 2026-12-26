@@ -4,6 +4,7 @@ import {tracks} from './dist/music/tracks.js'
 import {songOrder} from './dist/music-box.js'
 import * as T from './dist/vendor/three.js'
 import {buildMap,span} from './dist/area.js'
+import {syncObservatory} from './dist/observatory-walk.js'
 import {cellarFloor} from './dist/cellar-floor.js'
 import {floorAt} from './dist/atlas.js'
 import {rise} from './dist/tower.js'
@@ -51,6 +52,17 @@ const castle=buildCastle(scene,area,kit,lighting(scene,{}))
 assert(area.zones.size>=510)
 const visited=new Set(),queue=[area.zones.get(0).cells[0]]
 for(const g of [...area.curtain.seals,area.curtain.winch,area.curtain.breach,...area.curtain.tideSeals])g.open=true
+// Universal traversal tests an opened castle. First check all 16 real
+// shutters block their former passages, then let the normal progress sync
+// open them before the same two-way traversal and continuity assertions.
+const returns=area.curtain.observatory.flatMap(c=>c.shutters)
+assert.equal(returns.length,16)
+for(const g of returns){
+  const {x,z,base}=g.edge
+  assert(!g.open&&!area.clear(x,z,.29,0,base),'locked '+g.key)
+}
+syncObservatory(area.curtain,{visited:{'0:92':true},roomExploration:{}})
+assert(returns.every(g=>g.open&&area.clear(g.edge.x,g.edge.z,.29,0,g.edge.base)))
 const edges=area.arches.concat(area.curtain.seals.map(g=>g.edge))
 let routes=0
 while(queue.length){

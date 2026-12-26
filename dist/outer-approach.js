@@ -103,6 +103,44 @@ export function buildApproach(parts){
   }
   // Fractured scarps span the courtyard. The log has its own walk surface.
   const north=tree.edge.z,south=north+3*7.6
+  // The fractured surface stones are separate dodecahedra: their gaps must
+  // show the body of this bank, not the distant landscape. Set the masonry
+  // back from their irregular faces and below the paving. Never add a walk
+  // surface to the gulf; the fallen tree remains the only crossing.
+  const rockBase=-32,lipTop=-.14,west=-20*2.42-3.62,east=6*2.42+3.62
+  for(const sign of sides){
+    const bank=sign===1?north:south
+    const bays=Math.ceil((east-west)/7.6),width=(east-west)/bays
+    for(let i=0;i<bays;i++)
+      box(west+(i+.5)*width,(rockBase+lipTop)/2,bank-sign*2.72,
+        width,lipTop-rockBase,4.8,m.stone,slate,0,178)
+  }
+  // Close the blind end under the workshop and return the far-side footing
+  // into solid ground. These sit below street level; the rim, the skyline and
+  // the eastern cellar remain open. No cap spans the gap between the banks.
+  box(west,(rockBase+lipTop)/2,(north+south)/2,3.8,lipTop-rockBase,
+    south-north+9.8,m.stone,slate,0,178)
+  const terraceStart=north-2.72-4.8/2
+  const terraceEnd=Math.min(...layout.zones.get(26).cells.map(t=>t.z))-7.6/2
+  box((west+east)/2,(rockBase+lipTop)/2,(terraceStart+terraceEnd)/2,
+    east-west,lipTop-rockBase,terraceStart-terraceEnd,m.stone,slate,0,178)
+  // Across the court, the exposed face of the west rampart ends just below
+  // street level. Back its foot from the Royal Rampart Walk to the western
+  // ladder; a recessed strip under the existing facade leaves the vault and
+  // the entire rift open. The exposed brickwork above grade stays unchanged.
+  const walk=layout.zones.get(488).cells,ladder=layout.zones.get(509).cells
+  const faceX=Math.max(...walk.map(t=>t.x))+7.6/2
+  const nearZ=Math.max(...walk.map(t=>t.z))+7.6/2,farZ=Math.min(...ladder.map(t=>t.z))-7.6/2
+  box(faceX-.55,-2.6,(nearZ+farZ)/2,.9,4.4,nearZ-farZ,m.stone,slate,0,296)
+  // The western end runs under the Royal Works. Its lowest occupied deck
+  // steps up toward the back; only support those existing upper-floor bays.
+  // Leave their cantilevered lips and the air above the roofs in silhouette.
+  for(const t of layout.tiles.values()){
+    if(t.id<750||t.id>=870||t.overpass||t.h<=0||
+       t.x>west||t.x<west-4*7.6||t.z<north||t.z>south)continue
+    const top=t.h-.34
+    box(t.x,(rockBase+top)/2,t.z,7.6,top-rockBase,7.6,m.stone,slate,0,186)
+  }
   for(const sign of sides){
     const bank=sign===1?north:south
     for(let i=-20;i<=6;i++){

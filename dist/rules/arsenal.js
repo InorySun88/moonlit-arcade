@@ -1,4 +1,4 @@
-import './incarnations.js'
+import './party-assists.js'
 import {dealFlags} from './katana-book.js'
 import './relics.js'
 import {hasShadowGauges} from './sun.js'
@@ -12,7 +12,7 @@ const R=G.deckRules
 const own=(o,k)=>Object.hasOwn(o,k)
 const keyFor=type=>keys.find(k=>catalog.arsenal.groups[k]?.[0]===type)||'katana'
 const equipped=s=>keyFor(s.items.find(g=>g.uid===s.equipment.weapon)?.weaponType)
-const fits=(id,k)=>cards[id]?.link?!cards[id].generatedOnly&&cards[id].link.family!==k:!!cards[id]?.move&&cards[id].family===k
+const fits=(id,k)=>cards[id]?.link?!cards[id].generatedOnly&&cards[id].link.family!==k:!!cards[id]?.move&&!cards[id].mantle&&cards[id].family===k
 const base=Object.keys(cards).filter(id=>cards[id].move&&!cards[id].mantle||cards[id].link&&!cards[id].generatedOnly||id.startsWith('monster_')&&cards[id].kind==='combat'&&!cards[id].designStatus&&!cards[id].summonOwner&&!G.targeting.pending(cards[id]))
 const resetId='link_reset'
 const deckKeys=k=>stylesOf(k).flatMap(key=>disciplines[key].cards)
@@ -79,9 +79,8 @@ export function legal(s,list,k=equipped(s)){
     if(typeof id!=='string'||!own(cards,id))return '无法识别的卡牌。'
     if(chapter.active(s)&&chapter.switchCard(cards[id]))return chapter.locked
     if(!chapter.cardAllowed(s,cards[id]))return G.friendships.cardLock(s,cards[id])||chapter.locked
-    if(!fits(id,k))return cards[id].link?'不能切换到当前武器。':cards[id].mantle?'限定'+families[cards[id].family]:'仅限同系招式、换武和限定魂卡。'
+    if(!fits(id,k))return cards[id].link?'不能切换到当前武器。':cards[id].mantle?'首胜魂卡在助战槽使用，不编入武器牌组。':'仅限同系招式与换武牌。'
   }
-  if(list.filter(id=>cards[id].mantle).length>1)return '每套牌组限一张首领魂卡。'
   return R.validateDeck(list,s.souls.red,cards,{max:30})[0]||''
 }
 function preset(s,k=equipped(s),list=s.loadouts[k]){
@@ -315,6 +314,35 @@ function migrateMirrorBook(b){
   b.clones=(b.clones||[]).slice(0,5).map(c=>({id:c.id,turn:b.turn}))
   delete b.mirrorLast;delete b.mirrorReward // A historical once-earned phantom guard may still be spent.
 }
+// Retire only the old mantle slots. Keep every unrelated card in order, and
+// replace the vacated slot only with a legal copy the player already owns.
+function migrateAssists(s){
+  const b=s.battle,sub={}
+  if(s.assistSchema===1&&!b?.morph)return
+  s.assistSchema=1
+  for(const [k,list] of Object.entries(s.loadouts||{})){
+    if(!Array.isArray(list)||!list.some(id=>cards[id]?.mantle))continue
+    const remaining=list.filter(id=>!cards[id]?.mantle)
+    const candidates=[...new Set([...remaining,...deckKeys(k),...Object.keys(s.souls.red)])]
+    const restored=list.flatMap(id=>{
+      if(!cards[id]?.mantle)return [id]
+      const available=candidates.find(x=>fits(x,k)&&chapter.cardAllowed(s,cards[x])&&
+        (s.souls.red[x]||0)>remaining.filter(v=>v===x).length&&R.deckCopyLimit(cards[x])>remaining.filter(v=>v===x).length)
+      if(!available)return [] // never mint a new copy to replace a legacy slot
+      remaining.push(available);sub[id]=available;return [available]
+    })
+    s.loadouts[k]=restored
+  }
+  if(!b)return
+  if(b.morph)G.forms.leave(b)
+  const body=b.summon?.frozen||b,piles=[body,...Object.values(b.piles||{})]
+  for(const [uid,d] of Object.entries(b.cardData||{})){
+    if(!d.mantle||!d.origin)continue // leave catalogue definitions and ownership alone
+    const next=sub[d.origin]
+    if(next)b.cardData[uid]={...cards[next],origin:next,id:uid}
+    else for(const p of piles)for(const z of ['hand','draw','discard','excluded','spent'])if(Array.isArray(p[z]))p[z]=p[z].filter(v=>v!==uid)
+  }
+}
 function migrate(s){
   if(!s)return
   restoreFriendships(s)
@@ -322,6 +350,7 @@ function migrate(s){
   // Old saves could bank shadows under other weapons. Never reset an active weapon on load.
   if(s.battle?.arm&&s.battle.sun!=null&&!hasShadowGauges(s.battle))clearShadowGauge(s.battle)
   G.forms.restore(s)
+  migrateAssists(s)
   const faceBattle=s.battle
   if(faceBattle?.mirrorFaces){
     const hand=faceBattle.summon?.frozen?.hand||faceBattle.hand||[]
@@ -547,11 +576,6 @@ function fill(s,opening=false,style){
     ensure(attack,2)
     ensure(change)
     ensure(aid)
-  }
-  const soul=G.forms.pending(s)
-  if(soul){
-    if(!G.forms.reason(b,soul))ensure(d=>d.mantle)
-    else if(b.heatUsed<20&&b.heat>b.heatUsed)ensure(d=>aid(d)&&!G.combos.reason(s,d))
   }
   if(style)ensure(d=>d.move?.school===style&&!d.move.finish&&(!shadow(d.move)||attack(d)))
   const mirrors=b.arm==='katana'&&b.clones?.length>0&&b.heat>=40

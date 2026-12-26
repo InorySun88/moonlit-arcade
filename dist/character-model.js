@@ -64,8 +64,78 @@ async function readFiles(paths,signal,required){
   if(signal.aborted)throw signal.reason
   return required?loadFieldModel(GLTFLoader,loader=>loader.parseAsync(data,base.href),required,[],signal):new GLTFLoader().parseAsync(data,base.href)
 }
-// Each actor has its own mutable mixer, meshes and skeleton. The HTTP cache can share immutable bytes.
+// Bishop's field body remains alive throughout its duel. A resident same-tier
+// neutral template may lend its immutable buffers to that second view; it is
+// not a cache after both views leave. All other loaders retain their old path.
+const bishopLive=new Map(),bishopLease=Symbol('Bishop active lease')
+function forkBishop(entry){
+  const nodes=new Map(),materials=new Map(),skins=new Map()
+  let released=false
+  entry.users++
+  function release(){
+    if(released)return
+    released=true
+    for(const material of materials.values())material.dispose()
+    for(const skin of skins.values())skin.dispose()
+    if(--entry.users===0){
+      bishopLive.delete(entry.tier)
+      discard(entry)
+    }
+  }
+  try{
+    // Preserve the loader's relative object/material creation order as well
+    // as the hierarchy. WebGLRenderer uses those ids to break draw-order ties
+    // for overlapping translucent surfaces.
+    const parts=[],surfaces=new Set()
+    entry.scene.traverse(node=>{
+      parts.push(node)
+      if(node.isMesh)for(const mat of [].concat(node.material))surfaces.add(mat)
+    })
+    for(const material of [...surfaces].sort((a,b)=>a.id-b.id))materials.set(material,material.clone())
+    for(const node of parts.slice().sort((a,b)=>a.id-b.id)){
+      const out=node.clone(false)
+      nodes.set(node,out)
+      if(node.isMesh)out.material=Array.isArray(node.material)?node.material.map(m=>materials.get(m)):materials.get(node.material)
+    }
+    for(const node of parts)for(const child of node.children)nodes.get(node).add(nodes.get(child))
+    const scene=nodes.get(entry.scene)
+    for(const [from,to] of nodes)if(from.isSkinnedMesh){
+      const skin=from.skeleton
+      if(!skins.has(skin)){
+        const bones=skin.bones.map(bone=>nodes.get(bone))
+        if(bones.some(b=>!b))throw Error('Bishop detached skeleton')
+        skins.set(skin,new T.Skeleton(bones,skin.boneInverses.map(m=>m.clone())))
+      }
+      to.skeleton=skins.get(skin)
+    }
+    // Mixers and clip/track wrappers are per-view. The approved keyframe
+    // time/value arrays are read-only in characterModel; keep their bytes.
+    const animations=entry.animations.map(c=>new T.AnimationClip(c.name,c.duration,c.tracks.map(k=>
+      Object.assign(Object.create(Object.getPrototypeOf(k)),k)),c.blendMode))
+    return {scene,animations,[bishopLease]:release}
+  }catch(error){release();throw error}
+}
+async function readActiveCharacter(id,tier,signal,read){
+  if(id!=='lord_2'||read!==readCharacterModel)return read(id,tier,signal)
+  if(signal.aborted)throw signal.reason
+  const resident=bishopLive.get(tier)
+  if(resident)return forkBishop(resident)
+  const asset=await read(id,tier,signal)
+  if(signal.aborted||!asset.scene||!asset.animations?.length)return asset
+  // Do not let the shorter-lived actor cancel another actor's pending request.
+  // If both finish, dispose the redundant decode and lease the completed one.
+  const winner=bishopLive.get(tier)
+  if(winner){discard(asset);return forkBishop(winner)}
+  try{joinSkins(asset.scene)}catch(error){discard(asset);throw error}
+  const entry={scene:asset.scene,animations:asset.animations,tier,users:0}
+  bishopLive.set(tier,entry)
+  return forkBishop(entry)
+}
+// Each actor has its own mutable mixer, meshes and skeleton. A Bishop lease
+// owns only its material/skeleton copies and releases the shared resources
+// when the last view retires.
 function discard(asset){
+  if(asset[bishopLease]){asset[bishopLease]();return}
   const owned=new Set(),images=new Set()
   asset.scene.traverse(o=>{
     if(o.geometry)owned.add(o.geometry)
@@ -245,21 +315,21 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     controller.done=(async()=>{
       try{
         let loaded=next,asset
-        try{asset=await read(id,next,controller.signal)}
+        try{asset=await readActiveCharacter(id,next,controller.signal,read)}
         catch(error){
           // An actor with no previous body can still enter the scene if just the full export is offline.
           if(controller.signal.aborted||next!=='full'||view)throw error
-          loaded='lite';asset=await read(id,loaded,controller.signal)
+          loaded='lite';asset=await readActiveCharacter(id,loaded,controller.signal,read)
         }
         if(controller.signal.aborted||next!==selected){discard(asset);return false}
         if(!asset.scene||!asset.animations?.length)throw Error('No scene/animations: '+id)
         clear()
         // The active actor needs the original scene and clips, not GLTFLoader's parser/binary caches.
-        view={scene:asset.scene,animations:asset.animations};tier=loaded;mixer=new T.AnimationMixer(asset.scene)
+        view={scene:asset.scene,animations:asset.animations,[bishopLease]:asset[bishopLease]};tier=loaded;mixer=new T.AnimationMixer(asset.scene)
         clips=new Map(asset.animations.map(c=>[c.name,c]))
         asset.scene.name='Cast '+id+' '+tier;asset.scene.userData.cast={id,tier}
         const enemy=/^(lord|court)_/.test(id)
-        if(enemy)joinSkins(asset.scene)
+        if(enemy&&!asset[bishopLease])joinSkins(asset.scene)
         const materials=new Set()
         asset.scene.traverse(o=>{if(o.isMesh){
           o.layers.enable(2);o.frustumCulled=false

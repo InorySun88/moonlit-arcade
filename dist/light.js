@@ -802,10 +802,14 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   }
   let quality=1
   function resize(q=quality){
-    if(q!==quality)rehearsed=new WeakMap()
-    quality=q
+    // False when the canvas already has this size: setting it again would clear the picture.
     const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight
     const ratio=Math.min([1,1.5,2][q],devicePixelRatio,Math.sqrt([1020000,2210000,3980000][q]/(w*h)))
+    const fit=[q,w,h,ratio].join()
+    if(fit===fitted)return false
+    fitted=fit
+    if(q!==quality)rehearsed=new WeakMap()
+    quality=q
     renderer.setPixelRatio(ratio)
     renderer.setSize(w,h,false); renderer.getDrawingBufferSize(res)
     camera.aspect=w/h;camera.updateProjectionMatrix()
@@ -819,7 +823,9 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     U.shadowSize.value=[768,1536,2048][q]
     shadow.setSize(U.shadowSize.value,U.shadowSize.value)
     lastLight.x=-1000
+    return true
   }
+  let fitted=''
   function render(t,plane,focus,exposure,reflections,transition=0,rift=null,ordinaryWalk=null){
     if(rift)settings.rift.value.copy(rift)
     else settings.rift.value.w=0

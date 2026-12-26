@@ -100,6 +100,15 @@ console.log(`${falls.size} bosses knocked down, ${seated+1} on their knees or hi
 // A new boss needs no pose of her own.
 const {landingFor}=await import('./dist/knockdown.js')
 assert.equal(landingFor('unknown',0).base,'side')
+// The skin behind the knees is reshaped in every pose. What bends must be what is drawn.
+for(const id of ['court_moth','lord_1','secret_1_0','court_ember']){
+  const boss=createFoe(id,tex),shown=new Map()
+  boss.pose(1)
+  boss.root.traverseVisible(o=>{if(o.isMesh)shown.set(o.geometry.attributes.position,o.geometry.attributes.position.array.slice())})
+  boss.pose(2,0,0,0,0,1)
+  assert([...shown].some(([a,before])=>a.array.some((x,i)=>x!==before[i])),id+' knees do not bend')
+  boss.release()
+}
 // Hair shades its own locks: the normals must equal those of three.js byte for byte, signed zeros included.
 const {dressHair}=await import('./dist/hair.js'),{random}=await import('./dist/geometry.js')
 const bytes=a=>Buffer.from(a.array.buffer,a.array.byteOffset,a.array.byteLength)

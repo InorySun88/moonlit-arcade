@@ -155,6 +155,8 @@ function boot(c,hip,knee,ankle,s){
     const side=fade(v,.25,.78),bump=.0028*max(0,cos(a))**3*sin(v*PI)**3
     return [lerp(w,x,side),y,lerp(d,z,side)+bump,u,v]
   },true)
+  // Every pose bends this surface in place, so it must stay as sculpted.
+  skinFold.userData.live=true
   add(joint,kneeMat,skinFold)
   const {position,normal}=skinFold.attributes,rest=position.array.slice(),norm=normal.array.slice()
   function bendKnee(){

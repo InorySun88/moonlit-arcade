@@ -21,9 +21,9 @@ function element(){
   Object.defineProperty(el,'lastElementChild',{get:()=>element()})
   return el
 }
-const kept={},leaving=[]
+const kept={},leaving=[],hidden=[]
 const globals={document:{},matchMedia:()=>({matches:true}),devicePixelRatio:1,innerWidth:667,
-  addEventListener:(type,f)=>type==='beforeunload'&&leaving.push(f)}
+  addEventListener:(type,f)=>({beforeunload:leaving,pagehide:hidden})[type]?.push(f)}
 for(const k in globals){kept[k]=Object.getOwnPropertyDescriptor(globalThis,k);Object.defineProperty(globalThis,k,{value:globals[k],configurable:true,writable:true})}
 const {createSatchel}=await import('./dist/satchel.js')
 const {deckDraft}=await import('./dist/deck-editor.js')
@@ -158,6 +158,7 @@ for(const mode of ['challenge','all-cards']){
   let trip=journey('challenge');trip.begin({newGame:true})
   let s=trip.state,ui
   // The browser delivers a close event later, possibly after J has reopened the page.
+  const leavePage=()=>hidden.at(-1)()
   const page=()=>{
     const menu=element(),late=[],add=menu.addEventListener;let open=false
     menu.addEventListener=(type,f)=>add(type,type==='close'?()=>late.push(f):f)
@@ -196,7 +197,11 @@ for(const mode of ['challenge','all-cards']){
   assert(G.grantCard(s,'katana_thunder',1).ok&&G.grantCard(s,'katana_combo',1).ok&&G.grantCard(s,'gray_archive',1).ok);settle()
   assert.deepEqual(s.newCards,['katana_thunder'],'another copy is not a new card')
   s.checkpoint=JSON.parse(JSON.stringify({...s,checkpoint:null}))
-  assert(G.loadCheckpoint(s).ok);ui.show('deck');assert.deepEqual(ui.marked,['katana_thunder']);ui.close();ui.late()
+  assert(G.loadCheckpoint(s).ok);ui.show('deck');assert.deepEqual(ui.marked,['katana_thunder'])
+  // Leaving the page right after closing the bag: the last save comes before the close event, or without one.
+  leavePage();assert.deepEqual([...s.newCards],['katana_thunder'],'the bag is still open');ui.close();leavePage();trip.save()
+  const left=JSON.parse(store.get(saveSlot('challenge'))).state
+  assert(!left.newCards&&!left.checkpoint.newCards,'a seen card came back as new after a reload');ui.late()
 
   // A weapon that brings its own deck marks only what the deck leaves out.
   s.chapterOneCleared=true;s.friendships.fujino={rank:5,found:{},version:2}
@@ -210,14 +215,13 @@ for(const mode of ['challenge','all-cards']){
   chest(50,7);ui.show('deck');trip.suspend();eraseSave(storage,'challenge');trip.afterErase(false);trip.begin({newGame:true})
   chest(50,7);ui.close();ui.late();assert.equal(s.newCards.length,4)
 
-  // All Cards owns every ordinary card already. Lv.5 and the lords still add some.
+  // All Cards owns every ordinary card already. Lv.5 still adds one; a lord's soul card goes to the assist gauge, not to a deck.
   store.clear();trip=journey('all-cards');trip.begin({newGame:true});s=trip.state
   chest(2,1);assert(!('newCards' in s))
-  s.lv=5;G.arsenal.unlock(s);assert.deepEqual(s.newCards,['link_reset'])
-  assert(G.grantCard(s,'soul_lord_1',1).ok);settle()
+  s.lv=5;G.arsenal.unlock(s);assert.deepEqual([...s.newCards],['link_reset'])
+  assert(G.grantCard(s,'soul_lord_1',1).ok);settle();assert.deepEqual([...s.newCards],['link_reset'])
   ui=page();ui.show('deck');assert.deepEqual(ui.marked,['link_reset'])
-  const slots=ui.slots;assert(/greatsword">[^<]*新卡/.test(slots));assert.equal(slots.split('新卡').length,2,'only the weapon that can use it')
-  ui.close();ui.late();assert.deepEqual(s.newCards,['soul_lord_1'],'a card for another weapon waits for its own page')
+  ui.close();ui.late();assert(!('newCards' in s))
 }
 for(const k in kept)if(kept[k])Object.defineProperty(globalThis,k,kept[k]);else delete globalThis[k]
 console.log('Deck draft: every way out asks first, only legal decks save, and practice, fights and defeats keep the right deck. New cards are marked until seen.')

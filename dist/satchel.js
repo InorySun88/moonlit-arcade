@@ -454,8 +454,11 @@ export function createSatchel(trip,refresh,train){
     for(const items of [s.items,s.checkpoint?.items||[]])for(const g of items)if(seen.has(g.uid))delete g.fresh
     seen.clear()
   }
-  // A native close event can arrive after B has already reopened the dialog.
-  menu.addEventListener('close',()=>{if(!menu.open)finishVisit()})
+  // A native close event can arrive after B has already reopened the dialog, or not before
+  // the page is left. Capturing runs ahead of the listener that writes the last save.
+  const settle=()=>{if(!menu.open)finishVisit()}
+  menu.addEventListener('close',settle)
+  globalThis.addEventListener?.('pagehide',settle,true)
   return function open(name='gear'){
     if(name==='unsaved')return void(unsaved()&&quit())
     if(menu.open)return

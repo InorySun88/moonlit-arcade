@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {PI,V,sin,cos,fade} from './geometry.js'
-import {createFoe} from './foes.js'
+import {createFoe,giantScale} from './foes.js'
 import {trackFoeSheets} from './foe-sheets.js'
 import {isLord,enemyId} from './rpg.js'
 import {prepare,settled} from './foe-casts.js'
@@ -87,9 +87,12 @@ export function fieldEvents(scene,trip,kit,tex){
   // before creating it; an opt-out also releases, but a map tour only hides it.
   function retireLesson(){
     if(!shownLesson||trip.lessonPost)return
-    lord?.release();lord=shownLesson=previous=awaited=null;gifts.visible=false
+    lord?.release();lord=figure=shownLesson=previous=awaited=null;gifts.visible=false
   }
-  let awaited=null,armed=null
+  // Who stands here by the rules, whether or not the body is ready to be drawn: {id,scale,present}.
+  let figure=null
+  // An enemy still being sculpted, and when the page stops waiting and does it itself.
+  let awaited=null,patience=0,armed=null
   // Lords and champions one door away, and whoever the player is about to meet.
   function lookAhead(tile){
     const ids=trip.expected?.()||[]
@@ -110,14 +113,15 @@ export function fieldEvents(scene,trip,kit,tex){
       outer.hide();gifts.visible=false
       previous=null
       if(lord)lord.root.visible=false
+      if(figure)figure.present=false
       return
     }
     warmSheets()
     outer.update(map,tile,player,trip)
     const room=trip.current()
     const post=trip.lessonPost,lesson=post&&(tile.id===0||tile===post)?post:null
-    if(tile!==previous||armed!==trip.guardPost){armed=trip.guardPost;lookAhead(tile)}
-    if(tile!==previous||lesson!==shownLesson||tile.zone.champion&&trip.guardPost===tile&&champion!==tile||awaited&&settled(awaited)){
+    const ahead=tile!==previous||armed!==trip.guardPost
+    if(tile!==previous||lesson!==shownLesson||tile.zone.champion&&trip.guardPost===tile&&champion!==tile||awaited&&(settled(awaited)||t>=patience)){
       previous=tile;shownLesson=lesson
       const isBoss=isLord(room)&&!trip.clearedBoss(tile)
       const loot=trip.prompt()==='开启宝箱'
@@ -126,30 +130,35 @@ export function fieldEvents(scene,trip,kit,tex){
       if(lord&&lord.id!==id){
         lord.release();lord=null
       }
-      awaited=null
-      if(id&&!lord){
-        // Appears a moment later when a worker is still busy, instead of holding up the walk.
+      if(!id)figure=awaited=null
+      else if(figure?.id!==id)figure={id,scale:giantScale(id),present:false}
+      if(id&&!lord&&awaited!==id){
+        // Drawn a moment later when a worker is still busy, instead of holding up the walk.
         prepare([id])
-        if(!settled(id))awaited=id
+        awaited=id;patience=t+5
       }
-      if(id&&!lord&&!awaited){
+      // The worker is done, has failed or takes too long: put the body on stage now.
+      if(id&&!lord&&(settled(id)||t>=patience)){
         lord=createFoe(id,tex)
         lord.id=id
         if(lord.lordScale)lord.root.scale.setScalar(lord.lordScale)
         scene.add(lord.root)
       }
-      if(isBoss&&lord){
+      if(lord)awaited=null
+      if(isBoss){
         const f=tile.zone.focus
-        if(lord.lordScale)placement.set(f.x+.43,tile.h,f.z+(map.area.id ? .64:2.87))
+        if(figure.scale)placement.set(f.x+.43,tile.h,f.z+(map.area.id ? .64:2.87))
         else placement.set(f.x+(map.area.id ? .33 : 1.28),tile.h,f.z+(map.area.id ? -1.62 : 2.68))
       }else if(champion){
         placement.set(champion.x,champion.h,champion.z)
       }
       opened=false;hideAt=0;revision=-1
     }
+    // After whoever stands here: the worker takes its orders one at a time.
+    if(ahead){armed=trip.guardPost;lookAhead(tile)}
     if(revision!==trip.revision||isLord(room)&&t>=checkTime){
       revision=trip.revision;checkTime=t+1
-      chest=!lord&&trip.prompt()==='开启宝箱'
+      chest=!figure&&trip.prompt()==='开启宝箱'
       reason=isLord(room)?trip.bossReason():''
       if(isLord(room)){
         const wait=document.querySelector('#journey .respawn')
@@ -167,16 +176,17 @@ export function fieldEvents(scene,trip,kit,tex){
       opened=false
     }
     const opening=hideAt?fade(t-hideAt,0,.54):0
-    const visible=lord?!reason:chest||hideAt&&t-hideAt<1.91
+    const visible=figure?!reason:chest||hideAt&&t-hideAt<1.91
     gifts.visible=!!visible
     if(lord)lord.root.visible=!!visible
+    if(figure)figure.present=!!visible
     if(!visible)return
     const guard=lesson?trip.guardPose(lesson):champion&&trip.guardPose(champion)
     if(guard)placement.set(guard.x,guard.y,guard.z)
     gifts.position.copy(placement)
     shade.position.set(0,.017,0)
-    shade.scale.set(lord?2.41:1.96,1.55,1).multiplyScalar(lord?.lordScale||1)
-    box.visible=token.visible=!!(!lord)
+    shade.scale.set(figure?2.41:1.96,1.55,1).multiplyScalar(figure?.scale||1)
+    box.visible=token.visible=!figure
     if(lord){
       lord.root.position.copy(placement)
       if(lord.style?.flying)lord.root.position.y+=.161+(guard?0:.063*sin(2*t))
@@ -186,7 +196,8 @@ export function fieldEvents(scene,trip,kit,tex){
       beam.position.set(0,1.11*scale,.47*scale)
       beam.color.setHex(lord.energy)
       beam.intensity=(.244+.141*sin(t*2.17))*scale
-    }else{
+    }else if(figure)beam.intensity=0
+    else{
       token.position.set(0,1.07+.051*sin(t*2.65)+.54*opening,0)
       token.rotation.y=t*1.61
       token.scale.setScalar(1-fade(opening,.64,1))
@@ -198,7 +209,7 @@ export function fieldEvents(scene,trip,kit,tex){
     if(lesson)return lord
   }
   // Allow old saves inside a new footprint to move outward. The footprint vanishes on defeat.
-  const giant=()=>lord?.lordScale&&lord.root.visible&&map===trip.map
+  const giant=()=>figure?.scale&&figure.present&&map===trip.map
   function blocks(x,z,from){
     if(!giant())return false
     const d=(x-placement.x)**2+(z-placement.z)**2
@@ -208,7 +219,7 @@ export function fieldEvents(scene,trip,kit,tex){
     if(!giant())return 0
     const x=placement.x-player.x,z=placement.z-player.z,d=Math.hypot(x,z)
     const facing=(x*sin(yaw)-z*cos(yaw))/Math.max(.01,d)
-    const gaze=Math.atan2(lord.lordScale*1.62-1.36,d+radius)
+    const gaze=Math.atan2(figure.scale*1.62-1.36,d+radius)
     return fade(facing,.58,.94)*Math.max(0,.068+gaze-fov*PI/720)
   }
   gifts.visible=false

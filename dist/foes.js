@@ -17,7 +17,7 @@ import {armor,hipPlate} from './armor.js'
 import {characterAssets} from './character-assets.js'
 import {characterModel,modelLevel} from './character-model.js'
 import {weld,hang,skinNormals} from './foe-rig.js'
-import {castKey,borrow,store,giveBack} from './foe-casts.js'
+import {castKey,borrow,store,giveBack,cover,uncover} from './foe-casts.js'
 import {landingFor,knockdown} from './knockdown.js'
 
 const sides=[-1,1],clothRotation=new T.Quaternion()
@@ -64,6 +64,8 @@ function sweep(points,n=10,steps=points.length*4,depth=1,repeat=1){
     return [...p.toArray(),u,v*repeat]
   },true)
 }
+// How large a lord stands. The field needs it before the body exists.
+export const giantScale=id=>id.startsWith('lord_')?3.5:id==='secret_0_3'?2.92:id==='secret_9_0'?2.56:0
 // Largest departure from the full sculpture, in metres. The duel camera shows about
 // 0.2 px per millimetre and the closest portrait 1.7.
 const tolerance=[.0011,.0006,.0003]
@@ -135,7 +137,7 @@ function make(id,tex,key,cast,level=modelLevel()){
   const gem=(group,m,x,y,z,r,h=1)=>add(group,m,sculpt.hollow?hollow:new T.OctahedronGeometry(r).scale(1,h,.77).translate(x,y,z))
   const trail=(group,m,fn,r=.006,n=30)=>add(group,m,sculpt.hollow?hollow:tube(Array.from({length:n+1},(_,i)=>fn(i/n)),r,6,n))
   const beads=(group,m,fn,r=.005,n=24)=>{if(sculpt.hollow)add(group,m,hollow);else for(let i=0;i<=n;i++)ball(group,m,...fn(i/n),r,r,r,8)}
-  const lordScale=id.startsWith('lord_')?3.5:peony?2.92:keeper?2.56:0
+  const lordScale=giantScale(id)
   let height=1.53,shade=.52,lift=0,hand,style,face,stancePose,rosePose,downPose,fracture,post,drapePose,motion
   function lantern(parent,x,y,z,r){
     const o=joint(parent,x,y,z)
@@ -874,10 +876,14 @@ function make(id,tex,key,cast,level=modelLevel()){
   for(const mat of materials)battleMaterial(mat,true)
   // The CPU opponent continues to own hit targets, aim, stage logic and physics.
   // The GLB is a sibling, in the same metre-scale frame as the procedural body.
+  let covered=false
   const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{
     torso.visible=shell.layer.visible=!on
     // Hidden buffers would stay on the GPU. They upload again if the model is ever withdrawn.
-    if(on)for(const g of [...shell.own,...cast.surfaces,...cast.shells.map(s=>s.geometry)])g?.dispose()
+    if(on)for(const g of shell.own)g.dispose()
+    // Another enemy of the same kind may still be drawn with the shared ones.
+    if(on!==covered)on?cover(key):uncover(key)
+    covered=on
   },mat=>battleMaterial(mat,false)):null
   skin?.start()
   let previousLow=0,standingUp=false
@@ -925,9 +931,9 @@ function make(id,tex,key,cast,level=modelLevel()){
   }
   let released=false
   function release(){
-    if(!released)giveBack(key)
-    released=true
     skin?.stop();shell.rig.dispose()
+    if(!released)giveBack(key,covered)
+    released=true
     for(const g of shell.own)g.dispose()
     for(const mat of materials)mat.dispose()
     root.removeFromParent()

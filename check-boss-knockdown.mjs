@@ -166,3 +166,4 @@ for(const [cols,rows,wrap,reverse] of [[8,5,true,false],[7,6,false,true],[255,25
   equal(g,plain,`grid ${cols}x${rows}`)
 }
 assert.deepEqual(sample([[0,1,5],[1,3,4],[3,2,-1]],1),[3,4])
+await import('./check-foe-casts.mjs')

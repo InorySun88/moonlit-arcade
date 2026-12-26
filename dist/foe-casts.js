@@ -19,26 +19,37 @@ function trim(){
   let idle=0
   for(const [key,c] of [...casts].reverse())if(!c.worn&&(idle+=c.bytes)>spare)casts.delete(key)
 }
+// `worn` counts the bodies on a cast, `drawn` those that are not hidden behind a loaded model.
+// The graphics card lets go when the last drawn one leaves. The arrays stay for the next time.
+const unload=c=>{for(const g of parts(c.cast))g.dispose()}
+export function cover(key){
+  const c=casts.get(key)
+  if(c&&--c.drawn===0)unload(c)
+}
+export function uncover(key){
+  const c=casts.get(key)
+  if(c)c.drawn++
+}
 export function borrow(key){
   const c=casts.get(key)
   if(!c)return null
-  c.worn++
+  c.worn++;c.drawn++
   casts.delete(key);casts.set(key,c)
   return c.cast
 }
 export function store(key,cast,worn=1){
-  if(casts.has(key))casts.get(key).worn+=worn
-  else casts.set(key,{cast,worn,bytes:weigh(cast)})
+  casts.set(key,{cast,worn,drawn:worn,bytes:weigh(cast)})
   trim()
 }
-export function giveBack(key){
+export function giveBack(key,covered=false){
   const c=casts.get(key)
-  if(!c||--c.worn>0)return
-  // The graphics card lets go at once. The arrays stay for the next time.
-  for(const g of parts(c.cast))g.dispose()
-  trim()
+  if(!c)return
+  if(!covered)cover(key)
+  if(--c.worn===0)trim()
 }
-let worker=null,broken=typeof Worker==='undefined',rest
+// Enemies the worker could not sculpt. Asking again would fail again, so the page does those.
+const failed=new Set()
+let worker=null,broken=false,rest
 function stop(){
   worker?.terminate();worker=null;asked.clear()
 }
@@ -51,11 +62,12 @@ function geometry(data){
   return g
 }
 function sculptor(){
-  if(worker||broken)return worker
+  if(worker||broken||typeof Worker==='undefined')return worker
   try{worker=new Worker(new URL('./foe-worker.js',import.meta.url),{type:'module'})}
   catch{broken=true;return null}
   worker.onmessage=({data:{key,cast}})=>{
     asked.delete(key)
+    if(!cast)failed.add(key)
     if(cast&&!casts.has(key))store(key,{surfaces:cast.surfaces.map(geometry),
       shells:cast.shells.map(({geometry:g,spans,members})=>({geometry:geometry(g),members,
         spans:spans.map(([j,s])=>[j,new T.Sphere(new T.Vector3(...s),s[3])])}))},0)
@@ -71,11 +83,11 @@ export function prepare(ids){
   const level=modelLevel()
   for(const id of ids){
     const key=castKey(id,level)
-    if(casts.has(key)||asked.has(key)||!sculptor())continue
+    if(casts.has(key)||asked.has(key)||failed.has(key)||!sculptor())continue
     asked.set(key,true);clearTimeout(rest)
     worker.postMessage({id,level,key})
   }
 }
 // True once waiting any longer would not help.
 export const settled=id=>!asked.has(castKey(id))
-export const stock=()=>[...casts].map(([key,{worn,bytes}])=>({key,worn,bytes}))
+export const stock=()=>[...casts].map(([key,{worn,drawn,bytes}])=>({key,worn,drawn,bytes}))

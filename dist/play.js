@@ -201,9 +201,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(!trip.active)return
     const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
       tip==='扳动机关'?translate('Operate the mechanism',tip):tip==='查看工坊正门'?translate('Inspect the workshop gate',tip):
+      tip==='调查金针封纹'?translate('Inspect the needle seal',tip):tip==='查看西侧配重'?translate('Inspect the western counterweight',tip):
+      tip==='绞起西侧配重'?translate('Raise the western counterweight',tip):
       tip==='与墙边的人交谈'?translate('Talk to the person by the wall',tip):
       tip==='告诉重藏城门的事'?translate('Tell Juzo about the gate',tip):
       tip==='听重藏自言自语'?translate('Listen to Juzo',tip):tip==='看重藏开路'?translate('Watch Juzo clear the way',tip):
+      tip==='调查听风楼铜纹'?translate('Inspect the Listening Tower mark',tip):
       tip==='与重藏交谈'?translate('Speak to Juzo',tip):tip==='与藤乃交谈'?translate('Speak to Fujino',tip):tip
     const r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
@@ -222,7 +225,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const [west,east]=trip.map.avenuePlan?.seals||[]
     const flank=west?.open&&east?.open?'两侧门已开':west?.open?'西出还甲门':east?.open?'东出止乐门':''
     const approach=flank&&'北穿盾阵　·　'+flank
-    const way=trip.map.keep?({
+    const needle=trip.needleGuide
+    const way=needle?translate(...needle):trip.map.keep?({
       0:'北进王座厅　·　西上扶壁，东下运柩道',
       1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',
       6:'绕井南返　·　北行寻找守陵道',
@@ -292,7 +296,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       303:'北至时计塔南扉　·　两座工坊由钟腹相连'
     })[s.node]
     const openingGuide=trip.waitingPrayer?translate('Return along the carpet to the white-winged statue and choose Pray · Save.','沿红毯返回白翼圣像，走近后选择「祈祷存档」。'):trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
-    const line=trip.error||openingGuide||dest||note||way||''
+    const wind=trip.windGuide
+    const line=trip.error||openingGuide||dest||(wind&&translate(...wind))||note||way||''
     const gear=equipment(s,'weapon'),risk=trip.risk
     const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
     const markup=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+

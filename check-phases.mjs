@@ -36,6 +36,15 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
     for(const line of [.9,.4,.1]){
       cross(s,line)
       const t=e.stage
+      const rng=s.rng
+      const conditional=(heat,summon=null)=>{
+        const sample=structuredClone(s),eb=sample.battle;eb.heat=heat;eb.summon=summon
+        return G.nextBlow(sample,eb.enemies[0]).description
+      }
+      assert.match(conditional(0),/不附带追击/)
+      assert.match(conditional(73,{}),/不附带追击/)
+      assert.match(conditional(73),/未被打断时可追加追击/)
+      assert.equal(s.rng,rng)
       assert(t.bonus&&t.name&&t.power>0&&t.hits>=1&&!t.lock)
       assert.equal(G.enemySpeed(s,e),e.speed*(1+(t.buff.speed||0)/100))
       assert(e.airborne)
@@ -54,6 +63,10 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
         u.violet=1
         hit(save,1)
         assert(u.shattered&&!u.violet&&!u.stage.form)
+        // Rise reselects its ordinary attack. Both surfaces must avoid promising a discarded move.
+        const beforePreview=save.rng
+        assert.equal(G.nextBlow(save,u).name,'起身后重新选招')
+        assert.equal(save.rng,beforePreview)
         assert(!G.afterAction(save).forcedTurn)
         alt.enemyBlock=u.enemyBlock=61
         const n=alt.events.length

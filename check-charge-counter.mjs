@@ -1,8 +1,27 @@
 import assert from 'node:assert/strict'
 
+// Render the shipped battle details for the selected enemy without loading its images.
+function details(createSatchel,trip){
+  const previous=globalThis.document,feedback={}
+  const panel={open:false,addEventListener(){},replaceChildren(){},showModal(){},querySelector:q=>q==='#feedback'?feedback:null,classList:{toggle(){}}}
+  try{
+    globalThis.document={getElementById:()=>panel}
+    createSatchel(trip,()=>{},()=>{})('details')
+    return panel.innerHTML.match(/<p class="wardInfo">([^<]+)<\/p>/)?.[1]
+  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous}
+}
+
+
 // Actual first-area map encounter. Replay physical hand slots in the same seed;
 // no altered HP, card search, injected opponent, shield, heat, or synthetic attack.
-export function checkChargeCounter(G,createJourney,world,map,slot,pendingCharge){
+export function checkChargeCounter(G,createJourney,world,map,slot,pendingCharge,createSatchel){
+  // Keep legacy direct-level-seven and All Cards fixtures at their original values; field crown stats are covered by check-area01-foe-levels.
+  for(const [mode,hp,atk] of [['challenge',1512,15],['all-cards',2646,24]]){
+    const fresh=createJourney(world,map,null,398,mode);fresh.begin()
+    assert(G.startBattle(fresh.state,{zone:0,node:43,type:'主Boss',encounterIndex:0}).ok)
+    const e=fresh.state.battle.enemies[0]
+    assert.deepEqual([e.monsterId,e.level,e.maxhp,e.atk],['lord_0',7,hp,atk])
+  }
   const seed=1,ctx={zone:0,node:7,fieldCell:10,encounterIndex:1,type:'战斗'}
   const store=raw=>{const values={...(raw?{[slot]:raw}:{})};return {getItem:k=>values[k]??null,setItem:(k,v)=>{values[k]=v}}}
   const start=(raw,st=store(raw))=>{const j=createJourney(world,map,st,seed);j.begin();assert(!j.blocked);return [j,st]}
@@ -32,12 +51,32 @@ export function checkChargeCounter(G,createJourney,world,map,slot,pendingCharge)
   const [direct]=start(raw),sb=direct.state,bb=sb.battle
   sb.dodge=sb.block=0;bb.block=0
   const cost=Array.from(bb.enemies,e=>G.court.answerCost(e))
+  const previews=(journey,kind)=>{
+    const {state}=journey,b=state.battle,selected=b.enemyIndex
+    const views=Array.from(b.enemies,(e,i)=>{
+      if(i!==b.enemyIndex)assert(G.dispatch(state,{type:'selectEnemy',index:i}).ok)
+      const own=pendingCharge(state,b.heat,e)
+      const text=details(createSatchel,journey)
+      assert(text?.includes(kind==='answer'?'「'+G.answerSkill(state,e).name+'」抢攻':e.stage.name+'蓄力中'))
+      assert(text.includes('这名首领'+(kind==='answer'?'':'的蓄力连段')+'预计造成 '+own+' 点伤害'))
+      return own
+    })
+    if(b.enemyIndex!==selected)assert(G.dispatch(state,{type:'selectEnemy',index:selected}).ok)
+    assert.equal(views.reduce((sum,n)=>sum+n,0),pendingCharge(state))
+    return views
+  }
+  const damagedBy=(events,source)=>events.filter(ev=>ev.type==='damage'&&ev.source===source&&ev.target==='player').reduce((sum,ev)=>sum+ev.hp+ev.shield,0)
+  const shown=previews(direct,'answer')
+  assert.deepEqual(shown,[48,42]) // not the combined 90 on both enemy cards
   const first=act(direct)
+  assert.deepEqual(shown,ids(bb).map(id=>damagedBy(first,id)))
   assert.deepEqual(answers(first),ids(bb));assert(!first.some(e=>e.charged))
   assert.equal(220-sb.hp,threat)
   assert.deepEqual([bb.turn,shields(bb)],[3,[305-cost[0],419-cost[1]]])
   bb.states=[]
+  const chargedShown=previews(direct,'charge')
   const left=sb.hp,expected=Math.max(0,pendingCharge(sb)-bb.block),es=act(direct)
+  assert.deepEqual(chargedShown,ids(bb).map(id=>damagedBy(es,id)))
   assert.deepEqual(es.filter(e=>e.charged).map(e=>e.actor),ids(bb));assert.deepEqual(answers(es),[])
   assert(expected>0);assert.equal(left-sb.hp,expected)
   for(const early of [false,true]){

@@ -278,7 +278,10 @@ function cycleFor(s,id){profile(s);const m=content().monsters[id];if(!m?.bossRul
  G.onRealWorldChange?.(s);return cycle;
 }
 function expectedId(s,context){const z=context.zone??s.zone;if(context.type==='主Boss')return 'lord_'+z;if(context.type==='隐藏Boss')return 'secret_'+z+'_'+(context.secretIndex||0);return null;}
-H.startBattle=(s,context)=>{profile(s);G.syncStats(s);const bossId=expectedId(s,context),trial=content().monsters[bossId]?.trial;if(trial&&trial.stage>(s.trials[trial.id]?.stage||0)+1)return no('请先完成前一阶段进化试炼');const cycle=bossId?cycleFor(s,bossId):null;if(cycle?.defeated)return no('Boss重生中：还需'+Math.ceil((cycle.readyAt-now(s))/1000)+'秒');const extraErrors=R.validateDeck(s.extraDeck,s.bossCopies,content().cards,{mode:'extra'});if(extraErrors.length)return no(extraErrors.join('；'));const result=base.startBattle(s,context,content().cards);if(!result.ok)return result;
+H.startBattle=(s,context)=>{profile(s);G.syncStats(s);const bossId=expectedId(s,context),trial=content().monsters[bossId]?.trial;if(trial&&trial.stage>(s.trials[trial.id]?.stage||0)+1)return no('请先完成前一阶段进化试炼');const cycle=bossId?cycleFor(s,bossId):null;if(cycle?.defeated)return no('Boss重生中：还需'+Math.ceil((cycle.readyAt-now(s))/1000)+'秒');const extraErrors=R.validateDeck(s.extraDeck,s.bossCopies,content().cards,{mode:'extra'});if(extraErrors.length)return no(extraErrors.join('；'));
+ // The real chapter-one crown is scaled after the base encounter is baked.
+ const fieldCrown=bossId==='lord_0'&&context.fieldLevel!==undefined&&!context.practiceFamily;
+ const result=base.startBattle(s,context,content().cards,{deferEncounterLog:fieldCrown});if(!result.ok)return result;
  const b=s.battle;b.phaseVersion=2;b.killMasteryPolicyVersion=2;b.worldEventId=context.worldEventId;b.equipmentData=copy(content().equipment);const masteryGear=s.items.find(i=>i.uid===s.equipment.weapon&&!i.loan),masteryTemplate=E.masteryTemplate({equipment:b.equipmentData},masteryGear);b.masteryWeapon=masteryTemplate?copy(masteryTemplate):null;b.itemData=copy(content().items||globalThis.EclipseItemDefaults||{});b.rewardStart=rewardSnapshot(s);b.roomKind=b.kind;b.roomBossId=bossId;b.encounterContext=copy(context);for(const d of Object.values(b.cardData))if(d.attackEffect===undefined)d.attackEffect=FX.resolve(d);b.rulesData=copy(content().progression);for(const [id,level]of Object.entries(s.rareGrowth||{}))if(b.cardData[id]?.upgrade)b.cardData[id].mult*=1+(b.cardData[id].upgrade.attackPerLevel||.08)*level;b.excluded=[];b.states=[];b.rewardCards=[];b.deathQueue=[];b.allDefeated=[];b.resolvedDeaths=[];b.nextTemporary=0;b.extraTurns=0;b.wave=1;b.waves=copy(context.waves||content().encounters?.[b.zone+':'+b.node]?.waves||[]);b.challengeStats={cards:0,moves:0,steals:0,damage:0,breaks:0,turns:0};b.challengeTargets=bossId?[...(content().monsters[bossId]?.coreTargets||[]),...(cycle?.targets||[])]:[];
  G.court?.prepareChapterFoes(s,b,context);
  if(context.worldEventId==='encounter_early_flow_guard')b.enemyInitialATB=0;
@@ -286,6 +289,7 @@ H.startBattle=(s,context)=>{profile(s);G.syncStats(s);const bossId=expectedId(s,
   b.enemies=context.monsters.map(v=>makeEnemy(s,v));
   I.loadEnemy(s,0);
  }else initEnemy(s,b.enemies[0]);
+ if(fieldCrown)I.logEncounter(s,b.enemies[0]);
  if(b.zone!==0&&!context.monsters?.length&&!context.worldEventId&&!b.waves.length&&['normal','elite'].includes(b.kind)){
   // Stable per cell. Leave scripted encounters, multi-wave rooms and boss parts alone.
   const index=Math.max(0,Math.floor(context.encounterIndex??context.node??0));
@@ -742,8 +746,11 @@ function willAnswer(b,e){
 }
 // 给界面看的下一步：抢攻和蓄力都排在平常的招式前面。
 function nextBlow(s,e){
- if(willAnswer(s.battle,e))return {name:'抢攻 · '+answerSkill(s,e).name,description:'本回合结束时出手，后接追击，威力共 '+Math.round(G.court.answerPower*100)+'%攻击力。'};
- return e.violet?{name:'蓄力 · '+e.stage.name,description:e.stage.description}:null;
+ const b=s.battle,follow=b.arm&&!b.summon&&b.heat>0?'未被打断时可追加追击':'本次不附带追击';
+ if(willAnswer(s.battle,e))return {name:'抢攻 · '+answerSkill(s,e).name,description:'本回合结束时出手，'+follow+'，整套威力共 '+Math.round(G.court.answerPower*100)+'%攻击力。'};
+ if(e.violet)return {name:'蓄力 · '+e.stage.name,description:'蓄力 '+Math.round(e.stage.power*100)+'%攻击力，招式 '+(e.stage.hits||1)+' 击，'+follow+'；各段平分，受余热易伤影响。'};
+ // 40%/10%下破盾起身会重新选招，不能预告旧意图；不改变选招或消耗随机数。
+ return e.shattered&&G.court.exposed(e)?{name:'起身后重新选招',description:'紫盾已破，具体招式要等首领起身后才确定。'}:null;
 }
 function answerShields(s,actors){
  const b=s.battle,selected=enemy(s);

@@ -121,14 +121,15 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
   assert(!auto.events.some(e=>e.assist||e.type==='transform'))
   s=j.state
   if(mode==='all-cards'){
-    // This seed's player defeats the real first lord at level one without
-    // modifying either side's HP, energy, stats, loot, flags or random stream.
-    for(let i=0;s.battle&&i<150;i++){
+    // This is a real campaign story save, with its earned level and meter.
+    // Count actual victory, not an arbitrary 150 individual button presses or
+    // a stale lastBattle receipt while the live crown is still fighting.
+    for(let n=0;s.battle&&s.battle.turn<=40&&n<600;n++){
       const at=G.combos.hint(s,true),ready=A.value(s.battle)===100
       const a=ready?{type:'partyAssist',id:'fujino'}:at>=0?{type:'play',index:at}:{type:'endTurn'}
       const r=j.dispatch(a);assert(r.ok,r.reason)
     }
-    assert.equal(s.lastBattle.outcome,'win');assert(s.bosses['0:43'])
+    assert(!s.battle,'the crowned fight has not finished');assert.equal(s.lastBattle?.outcome,'win');assert(s.bosses['0:43'])
     assert.equal(s.souls.red.soul_lord_0,1);assert(s.bossCopies.boss_lord_0)
     assert.deepEqual(list(s),['fujino','lord_0'])
     j.leave()

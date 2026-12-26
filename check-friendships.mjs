@@ -13,6 +13,7 @@ const read=f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,catalog,createJourney,X,saveSlot}=await import('./dist/rpg.js')
 const {deckLibrary}=await import('./dist/deck-editor.js')
+const {trainRankedCrown}=await import('./test-checkpoint-loss.mjs')
 const {showFriendship}=await import('./dist/friendship-dialog.js')
 const {covenants,status,collectSeals,registerCovenant}=await import('./dist/friendships.js')
 const def=covenants.fujino,world=JSON.parse(read('rules/world-map.json')),plan=JSON.parse(read('area.json'))
@@ -60,6 +61,7 @@ function beatScarlet(j,restAt){
   assert(j.dispatch({type:'weaponDeck',family:'katana',cards:deck}).ok)
   for(const uid of Object.values(s.equipment))while(j.dispatch({type:'upgrade',uid}).ok){}
   assert(j.interact().rest)
+  trainRankedCrown({j,home:restAt||fujinoPost(j.map,s),go:t=>visit(j,t)})
   visit(j,j.map.zones.get(43).bossTile);assert(j.interact().ok);assert(s.battle)
   // 托管打绯月有输有赢（高热量交回合会被连打）。这里查的是胜利之后的誓约流程，所以固定随机数。
   s.rng=1

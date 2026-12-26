@@ -1,5 +1,6 @@
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
 import {farewell} from './first-battle.js'
+import {outerLordLevel} from './chapter-enemy-levels.js'
 import {battleLesson} from './first-battle-hud.js'
 import {regions} from './regions.js'
 import {cellarGuide} from './cellar-plan.js'
@@ -292,7 +293,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
       (sight?button('pass',hintKey('G',sight.label),'prompt passage'+(prompt?' second':'')):'')+
       (gate?button('pass',hintKey(prompt?'G':'E','前往'+gate.name),'prompt passage'+(prompt?' second':'')):'')+
-      (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
+      (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(s.zone===0&&r.type==='主Boss'&&r.id===43?outerLordLevel:G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
     // Compare the live markup, not a cache: the boss ticker and other
     // scene/UI updates may have changed this subtree since the last walk.
     if(fromWalk!==true||lord||fieldPresses.size||field.matches(':focus-within, :active')||
@@ -453,7 +454,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         const gauge=(u.stage?.form==='dying'?'':tag('怒气',meter(u.rage)))+(selected?tag('打断所需命中',intent?.interruptLeft):'')
         const stage=u.stage?'<span class="foeStance '+(u.stage.form||'')+'" title="'+html(u.stage.bonus)+'">'+html(u.stage.title)+
           (u.shattered?'<em>虚弱 · 易伤 +'+G.court.vulnerability+'%</em>':u.violet?'<em>'+(chargeHeld(b)?u.answer?'抢攻 · '+html(G.answerSkill(s,u).name):'下回合内破盾':'本回合破盾')+'</em>':'')+'</span>':''
-        const telegraph=u.violet?'蓄力 · '+u.stage.name:G.willAnswer(b,u)?G.nextBlow(s,u).name:selected?(phase?phase+' · ':'')+(intent?.name||'行动'):''
+        const telegraph=G.nextBlow(s,u)?.name||(selected?(phase?phase+' · ':'')+(intent?.name||'行动'):'')
         const tags=airTag(u)+lotusTag(u)+zenithTag(u)+tag('护盾',u.enemyBlock)+tag('破绽',u.exposed?u.exposed+'%':'')+effects(u)+tag('失衡',u.imbalance?meter(u.imbalance)+'/'+meter(G.imbalanceLimit(s,u)):0)+gauge
         return button('target '+i,'<div><div class="row"><em>'+(d?.fieldBoss?'<b class="bossLabel">BOSS</b> ':'')+'Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
           hp(u.instanceId,u.hp,u.maxhp,marks)+(u.violet?violetBar(u.instanceId,u.violet,G.court.shieldSize(u)):'')+stage+
@@ -532,7 +533,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const speedText=threat?loss?blow+' −'+loss:'护盾可挡':blow?blow+'可防':held?'下回合才释放':b.summon?'END TURN':'散热 '+rate+'%/秒'
     end.classList.toggle('threat',!!threat)
     end.classList.toggle('lethal',loss>=G.actorHP(s))
-    end.title=threat?'结束回合时敌方会'+(blow==='抢攻'?'抢攻':blow==='蓄力'?'放出蓄力并追击':'放出蓄力，另有抢攻')+'。预计伤害 '+threat+'，抵挡后损失 '+loss+' 生命。'+(held?'本回合打破紫盾可以取消。':''):blow?'敌方将'+(blow==='抢攻'?'抢攻':'出手')+'；当前防御预计可免去这次伤害。':held?'紫盾仍在蓄力，下回合结束前打破即可。':b.summon?'':('预计散热 '+(b.heat/rate).toFixed(2)+' 秒，不计敌方行动和加热')
+    end.title=threat?'结束回合时敌方会'+(blow==='抢攻'?'抢攻':blow==='蓄力'?'放出蓄力':'放出蓄力，另有抢攻')+'。预计伤害 '+threat+'，抵挡后损失 '+loss+' 生命。'+(held?'本回合打破紫盾可以取消。':''):blow?'敌方将'+(blow==='抢攻'?'抢攻':'出手')+'；当前防御预计可免去这次伤害。':held?'紫盾仍在蓄力，下回合结束前打破即可。':b.summon?'':('预计散热 '+(b.heat/rate).toFixed(2)+' 秒，不计敌方行动和加热')
     end.setAttribute('aria-label','结束回合（空格） '+speedText+' '+end.title)
     end.innerHTML='<span>结束回合</span><small>'+speedText+'</small>'
     end.classList.toggle('needed',!b.hand.some((_,i)=>!G.cardReason(s,i))&&!end.disabled)

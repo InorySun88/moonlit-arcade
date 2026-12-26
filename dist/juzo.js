@@ -9,15 +9,16 @@ import {breachBlast,blastLight} from './breach-blast.js'
 export function juzo(layer,wall){
   const post=wall.trigger
   let mixer,clips,active,head,lookTime=0,nod=0,blast,body,shown=false,leaving=0,exitDone
-  let primed=false,met=false,waited=0
+  let primed=false,met=false,waited=0,staged=false
   const loader=resident(layer,'juzo',(model,rig)=>{
     if(!model.getObjectByProperty('isMesh',true)||
       ['Carry','Volley','Unarmed'].some((name,i)=>model.animations[i]?.name!==name))throw Error('重藏模型或动作缺失')
     clips=model.animations.map(clip=>rig.clipAction(clip))
     clips[1].setLoop(T.LoopOnce,1).clampWhenFinished=true
     mixer=rig;head=model.getObjectByName('head')
-  },()=>{mixer=clips=active=head=body=null;lookTime=nod=leaving=waited=0;shown=primed=met=false})
+  },()=>{mixer=clips=active=head=body=null;lookTime=nod=leaving=waited=0;shown=primed=met=staged=false})
   const {stand,prepare,blocks}=loader
+  const draw=on=>{for(const o of stand.children)o.visible=on}
   stand.position.set(post.x-1.28,0,post.z-.74)
   // The same approved actor and Volley clip used in his story. No borrowed
   // character, new model, or permanent combat roster registration.
@@ -26,7 +27,7 @@ export function juzo(layer,wall){
     const mark=hero.root.position
     stand.position.set(mark.x-1.45,mark.y,mark.z-.30)
     stand.rotation.y=Math.atan2(target.x-stand.position.x,target.z-stand.position.z)
-    stand.visible=true
+    stand.visible=true;met=true;draw(true)
     if(active!==clips[1]||t<.04){active?.stop();active=clips[1].reset().play()}
     mixer.setTime(t)
   }
@@ -47,6 +48,7 @@ export function juzo(layer,wall){
       if(!here||!shown||!departing||!mixer||!motion||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
         finishDeparture();return
       }
+      draw(true)
       const x0=post.x-1.28,z0=post.z-.74,dx=wall.edge.x-x0,dz=wall.edge.z-1.1-z0,dist=Math.hypot(dx,dz)
       leaving=Math.min(dist,leaving+Math.min(dt,.12)*3)
       if(leaving>=dist){finishDeparture(true);return}
@@ -67,21 +69,25 @@ export function juzo(layer,wall){
     if(!shot)clearBlast()
     const away=Math.hypot(player.x-post.x,player.z-post.z),near=here&&Math.abs(player.y)<4&&away<43
     if(near)prepare()
+    const due=staged||party||!!shot||Math.hypot(player.x-stand.position.x,player.z-stand.position.z)<1.2
+    staged=false
     if(!near||!mixer||!stand.children.length)primed=false
     // Link, upload and draw him a little per frame before he is first seen, faster if the player is
-    // close already. Once met he never waits at close range, whatever the quality was changed to.
-    // This is optional: neither a failure nor a link that never finishes may keep him away.
+    // close already. This only delays the picture: he stands there, in the way and ready for his
+    // scenes, from the start. Within reach or on stage he is drawn at once, and so he is at close
+    // range once met. Neither a failure nor a link that never finishes may keep him unseen.
     else if(!primed){
       const close=away<16
       // At a distance a frame that has used up 3 ms, on one large texture for example, ends there.
       const end=close?Infinity:performance.now()+3
-      let waiting=!(met&&close)&&waited++<600
-      try{for(let i=close?8:3;waiting&&i--;){waiting=rehearse(stand);if(performance.now()>=end)break}}
+      let waiting=!due&&!(met&&close)&&waited++<600
+      stand.visible=true;draw(false)
+      try{for(let i=close?8:3;waiting&&i--;){waiting=stand.children.some(o=>rehearse(o));if(performance.now()>=end)break}}
       catch(error){waiting=false;console.warn('重藏模型未能提前准备',error)}
       primed=!waiting
-      if(primed){met=true;waited=0}
+      if(primed){draw(true);met=true;waited=0}
     }
-    stand.visible=primed&&!shot?.offscreen
+    stand.visible=near&&!!mixer&&stand.children.length>0&&!shot?.offscreen
     shown=stand.visible
     if(!stand.visible)return
     const next=clips[shot?1:wall.open?2:0]
@@ -100,6 +106,7 @@ export function juzo(layer,wall){
     stand.rotation.y=shot?2.48-.66*fade(shot.t,0,1.7):party?1.78:wall.open?1.06:2.48
   }
   function frame(cam,shot,showWall,party=false,cue=''){
+    staged=true
     if(!shot&&['dust','look','point','depart'].includes(cue)){
       const fov=Math.max(52,2*Math.atan(1.2/cam.aspect)*180/Math.PI)
       if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}

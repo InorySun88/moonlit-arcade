@@ -417,30 +417,55 @@ function checkFieldPostSightlines(map){
 }
 // Juzo is linked, uploaded and drawn out of sight, a few steps a frame, before he is first shown.
 async function checkJuzoArrival(){
-  const model=new Group(),layer=new Group(),{breach}=buildMap(layout).curtain,actor=juzo(layer,breach),{x,z}=breach.trigger
+  const model=new Group(),{breach}=buildMap(layout).curtain,{x,z}=breach.trigger,mark={x:x-1.28,z:z-.74}
   model.add(new Mesh(new BoxGeometry(),new MeshBasicMaterial()))
   model.animations=['Carry','Volley','Unarmed'].map(name=>new AnimationClip(name,1,[]))
   const packed=gzipSync(JSON.stringify(model.toJSON())),fetch=globalThis.fetch,clock=performance.now
-  let left=20,steps=0,time=0,cost=0,stand
-  const at=(away,shot,here=true)=>{
+  let left=20,steps=0,time=0,cost=0,actor,stand
+  const step=root=>{
+    assert(root.parent===stand&&stand.visible&&!root.visible)
+    if(root!==stand.children[0])return false // his contact shadow
+    steps++;time+=cost
+    if(left!==left)throw Error('step')
+    return left>0&&left-->0
+  }
+  const drawn=()=>!!stand?.visible&&stand.children.every(o=>o.visible)
+  // Returns the steps of this frame and whether he is drawn.
+  const at=(away,{shot,here=true,party=false,gone=false,departing=false}={})=>{
     const before=steps
-    actor.update(here,{x:x+away,y:0,z},.016,shot,false,false,true,false,false,root=>{
-      assert(root===stand&&!root.visible);steps++;time+=cost
-      if(left!==left)throw Error('step')
-      return left>0&&left-->0
-    })
-    return [steps-before,stand?.visible]
+    actor.update(here,{x:x+away,y:0,z},.016,shot,party,false,true,gone,departing,step)
+    return [steps-before,drawn()]
+  }
+  // Preparing him may only delay the picture. From the first frame after loading he blocks the way,
+  // and the volley and his departure are staged with him in view, as if nothing had to be prepared.
+  const present=()=>{
+    assert(stand.visible);assert(actor.blocks(mark.x+.3,mark.z,{x:mark.x+2,z:mark.z}),'walked into him')
+    assert.equal(actor.volley({finishBarracks:()=>true},()=>{},true).offscreen,false,'the volley left his view')
+    let exit;actor.afterDeparture(played=>exit=played);assert.equal(exit,undefined,'his departure was dropped')
+  }
+  const load=async()=>{
+    const layer=new Group();actor=juzo(layer,breach);left=0;at(30);stand=layer.children[0]
+    while(!stand.children.length)await new Promise(r=>setTimeout(r))
+    left=20
   }
   globalThis.fetch=async()=>new Response(packed);performance.now=()=>time
   try{
-    at(30);stand=layer.children[0];while(!stand.children.length)await new Promise(r=>setTimeout(r))
-    assert.deepEqual([at(30),at(30),at(9),at(9,{offscreen:true,t:0})],[[3,false],[3,false],[8,false],[7,false]])
-    assert.deepEqual([at(9),at(30)],[[0,true],[0,true]],'asked again although he is in sight')
+    await load();assert.deepEqual(at(30),[3,false]);present();assert.deepEqual(at(9),[8,false]);present()
+    assert.deepEqual([at(30),at(30)],[[3,false],[3,false]]);at(30);at(30);assert.deepEqual([at(9),at(30)],[[0,true],[0,true]],'asked again although he is in sight')
+    // Within reach, on stage, firing or leaving he is drawn at once; the rest is not worth waiting for.
+    await load();assert.deepEqual([at(9),at(mark.x-x+.5)],[[8,false],[0,true]],'an unseen man in the way')
+    await load();at(9);const shot=actor.volley({finishBarracks:()=>true},()=>{},true);assert.deepEqual(at(9,{shot}),[0,true])
+    await load();at(9);assert.deepEqual(at(9,{party:true}),[0,true])
+    await load();at(9);actor.frame(new PerspectiveCamera(),null,false);assert.deepEqual(at(9),[0,true])
+    await load();at(9);at(9,{gone:true,departing:true});assert(stand.children.every(o=>o.visible),'he would leave unseen')
+    // Fighting beside the player in a battle that began before he was ready.
+    await load();at(9);at(9,{here:false});actor.assist({root:{position:new Vector3(x,0,z)}},{x:x+3,z},.5);assert(drawn());assert.deepEqual(at(9),[0,true])
     // Back from a battle he is there at once; nothing is left to prepare.
-    left=0;assert.deepEqual([at(9,null,false),at(9)],[[0,false],[0,true]]);assert.deepEqual([at(30,null,false),at(30)],[[0,false],[1,true]])
-    // A new quality needs new programs. That may delay him in the distance, never at close range.
-    left=1e3;assert.deepEqual(at(60),[0,false]);assert.deepEqual(at(9),[0,true])
-    assert.deepEqual(at(60),[0,false]);assert.deepEqual(at(30),[3,false])
+    await load();left=0;at(30);assert.deepEqual([at(9,{here:false}),at(9)],[[0,false],[0,true]])
+    // A new quality needs new programs. In sight he is never taken away for that, only when he was
+    // out of range in between, and then not at close range either.
+    left=1e3;assert.deepEqual([at(30),at(30)],[[0,true],[0,true]])
+    at(60);assert.deepEqual(at(9),[0,true]);at(60);assert.deepEqual(at(30),[3,false])
     cost=4;assert.deepEqual(at(30),[1,false],'more work after a slow step in the same frame');cost=0
     // Optional work: he still turns up if a link never finishes or a step fails.
     at(60);left=Infinity;let frames=1;while(!at(30)[1])assert(++frames<=601)

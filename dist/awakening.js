@@ -8,7 +8,8 @@ import {standingPortrait} from './story-portraits.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
-const postPose={point:'fujino-point',pain:'yinling-crouch',depart:'fujino-shrug'}
+// The portrait stays at dialogue scale. Yinling's in-scene motion is tracked in #401.
+const postPose={point:'fujino-point',pain:'yinling-pain',depart:'fujino-shrug'}
 // Only a character (or an unidentified voice) can occupy the speaker rail.
 const voices={yinling:altarVoices.yinling,fujino:altarVoices.fujino,juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari']}
 const systemKinds={help:['助战说明','Assist guide'],prayer:['提示','Hint'],join:['队伍','Party']}

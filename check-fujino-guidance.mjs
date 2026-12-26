@@ -119,7 +119,7 @@ function readPost(j,kind,t=zh,onDeparture=()=>{}){
       if(who==='fujino')assert(withFujino,'Fujino must be present on her lines')
       const pose=line===t('What’s back there?','这后面是哪里？')?'fujino-point':
         line===t('Let’s go inside and have a look, too.','我们也进去调查吧。')?'fujino-shrug':'guide'
-      const hero=line===t('…My head… I can’t remember…!','……头……想不起来……！')?'yinling-crouch':'yinling'
+      const hero=line===t('…My head… I can’t remember…!','……头……想不起来……！')?'yinling-pain':'yinling'
       if(who==='yinling'||fields.has('data-post-away'))assert.equal(element('.yinling').src,'./art/awakening/'+hero+'.webp')
       if(withFujino)assert.equal(element('.fujino').src,'./art/awakening/'+pose+'.webp')
       if(pose!=='guide'||hero!=='yinling')assert(existsSync(new URL('dist/art/awakening/'+(who==='yinling'?hero:pose)+'.webp',import.meta.url)))

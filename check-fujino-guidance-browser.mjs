@@ -20,16 +20,20 @@ async function checkPostPose(story,id){
   const img=story.locator('[data-pose="'+id+'"]')
   await img.waitFor()
   assert((await img.evaluate(async el=>{await el.decode();return el.currentSrc})).endsWith('/'+id+'.webp'))
-  await assertMirrored(img,false)
+  await assertMirrored(img,id==='yinling-pain'||id==='yinling')
   const box=await img.boundingBox(),stage=await story.locator('.storyArt').boundingBox()
   assert(box.x>=stage.x&&box.x+box.width<=stage.x+stage.width+1,'keep both hands on screen')
-  if(id==='fujino-point'||id==='yinling-crouch'){
+  if(id==='fujino-point'){
     const juzo=story.locator('.postSpeaker')
     await juzo.waitFor()
     const bow=await juzo.boundingBox()
     assert(bow.x+bow.width<=box.x+1,'Juzo’s ballista must not cover the gesture')
   }
-  if(id==='yinling-crouch')assert(box.y>=stage.y-1&&box.y+box.height<=stage.y+stage.height+1,'show the crouch above the dialogue')
+  if(id==='yinling-pain'||id==='yinling'){
+    assert(Math.abs(box.y-stage.y)<1&&box.height>stage.height,'crop the original portrait at the dialogue rail')
+    assert(box.x+box.width/2>stage.x+stage.width/2,'Yinling faces Juzo from the right')
+  }
+  return box
 }
 
 // This save was earned by walking a new game, then taking the gate-first
@@ -214,13 +218,14 @@ async function checkPostVictory(browser,url,{mode,key,victory}){
         if(cue==='depart')assert.equal(await story.getAttribute('data-post-cue'),'shrug')
         assert.equal(await story.locator('.storyText p').textContent(),zh)
         if(cue==='pain'||cue==='depart'||cue==='grant'){
-          const pose=cue==='pain'?'yinling-crouch':cue==='depart'?'fujino-shrug':null
-          if(pose)await checkPostPose(story,pose)
+          const pose=cue==='pain'?'yinling-pain':cue==='depart'?'fujino-shrug':null
+          const before=pose&&await checkPostPose(story,pose)
           await start();await story.waitFor()
           assert.equal(await story.locator('.storyText p').textContent(),zh)
           if(pose)await checkPostPose(story,pose)
           if(cue==='pain'){
-            await story.locator('.prev').click();await assertMirrored(story.locator('.yinling'),true)
+            await story.locator('.prev').click()
+            assert.deepEqual(await checkPostPose(story,'yinling'),before,'hold framing between original half-body portraits')
             await story.locator('.advance').click();await checkPostPose(story,pose)
           }
           if(cue!=='pain')assert(!await story.locator('.prev').isEnabled(),'a committed exit or token cannot rewind')

@@ -168,7 +168,8 @@ export function restoreCell(map,p){
 export function createJourney(world,entry,storage,seed,mode='all-cards'){
   const key=saveSlot(mode),backup=key+'.backup'
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
-  const zones=W.apply(world,w=>upperGalleries(w,entry,cellarMap,chapel)),maps=[]
+  // Outdoor maps 0/1 index their cells directly. Survey map setup only needs counts.
+  const zones=W.apply(world,w=>upperGalleries(w,entry,cellarMap,chapel),id=>id>=2),maps=[]
   zones[0].name=regions[0].name
   for(const [id,zone] of zones.entries()){
     let patrol=0,vault=0
@@ -252,7 +253,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   street.routeBars=routeBars
   postGuards(map,zones[0].nodes,G.court)
-  const room=(id,z=map.area.id)=>zones[z]?.nodes[id]
+  const room=(id,z=map.area.id)=>W.resolveRoom(zones[z]?.nodes[id])
   const current=()=>room(s.node), record=()=>X.record(s,current())
   // Some vaults contain several hand-placed items in addition to the
   // ordinary end-of-room reward. A room visit alone says nothing about it.

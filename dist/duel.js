@@ -501,6 +501,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       locked=false;clip=rest;age=0
       outcome=trip.receipt?.outcome||''
       placeEnemies()
+      if(trip===campaign&&outcome==='win'&&!s().battle&&!trip.receipt.altarPromise&&actors.size)rewardFrames=2
       if(!inCombo(s().battle)&&!outcome)withdraw()
       ui.complete()
       return
@@ -715,6 +716,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(){
+    rewardFrames=0
     lights.waveLanterns=false
     arrivals.clear()
     watchedGuide=watchedPost=null;active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
@@ -738,7 +740,25 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     for(const a of actors.values())a.post?.reset()
     queue=[];glow={};shake=freeze=0;fx.clear();first()
   }
+  let rewardFrames=0
+  // The result camera still needs each combatant’s position, size and shadow.
+  // Only their invisible battle model has finished; the field actor and shared
+  // materials/textures retain their own lifetimes. Never touch a temporary cut.
+  function retireRewardModels(){
+    if(!active||locked||outcome!=='win'||trip!==campaign||s().battle||!trip.receipt||trip.receipt.altarPromise)return
+    for(const a of actors.values())if(a.root.visible||a.shadow.visible||a.hiddenForCut)return
+    for(const [key,a] of actors){
+      if(a.retired)continue
+      const {root,shadow,home,id,height,shade,energy,lordScale,sealed,hoverY,image}=a
+      a.release()
+      root.clear();scene.add(root)
+      actors.set(key,{key,root,shadow,home,id,height,shade,energy,lordScale,sealed,hoverY,image,gone:true,retired:true,
+        release:()=>root.removeFromParent()})
+    }
+  }
   function update(t,dt,speed=1){
+    // Present the reward first. An immediate Continue uses close() as usual.
+    if(rewardFrames&&!--rewardFrames)retireRewardModels()
     let delta=dt*speed
     if(freeze>0){
       const pause=min(delta,freeze)

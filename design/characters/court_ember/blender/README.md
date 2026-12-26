@@ -6,6 +6,19 @@
 
 [焰心火妖（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_ember/blender/review/plate.png)
 
+### #317 运行版 · 外墙首战
+
+以 `124ac066` 的实装双档为基线。定稿仍是下方「造型与来源」的《首领设定集》原图（Git blob `32df250c`）。在原面部网格和表情键上调整眉弓、眼睑、颧颊、下颌、鼻翼和唇峰，增加随表情变化的唇缝及鼻孔细节。调整额前碎发和前辫上段，露出侧脸与红宝石耳坠。保留原材质、7 张内嵌图、双角、日轮、握持与招式。下文的旧预算、对照图与工具链接对应历史版本。
+
+|游戏资源|三角面|顶点|其中脸部三角面|GLB 字节|
+|---|---:|---:|---:|---:|
+|[Full](Ember.glb)|276,834|166,927|25,608|13,180,484|
+|[Lite](Ember-Field.glb)|110,659|73,756|10,783|5,678,488|
+
+两档共用原有 67 骨和 13 段动作。655 条轨道的时间与数值、7 张图像及手部和武器位置均与基线逐字节相同。Lite 的两个 gzip 分段共 3,263,383 字节。角色仍由 `characterAssets.court_ember` 加载，流畅和均衡使用 Lite，电影使用 Full。
+
+本机 #317 设计工作区的 `court_ember/blender` 保存更新后的 `Ember.blend`、`Head.blend` 和配套工具。以同目录 `tools/rebuild.mjs` 从全身工程重导，命令见下文。新版 `tools/pack.mjs` 锁定口鼻与眼周细节，优先简化后发、内层和金饰。只对整组同材质顶点权重全为 0 或 1 的网格使用 8 位归一化权重，保留其余 16 位权重及运行时合批。使用随工程的 `tools/verify.mjs` 对照本机保存的原图与银绫基准，打包后在仓库根运行 `node prepare-character-assets.mjs --check`。工程、评审画面和中间产物留在本机。
+
 ### 造型与来源
 
 月下回廊巡逻首领，角色本人右手在柄尾，左手靠剑格。全身稿单手举剑用于 Display，战斗卡与实装双手重剑用于出招。焰心重剑、迸焰怒吼为工程内命名。 [设定图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_ember/court_ember.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。

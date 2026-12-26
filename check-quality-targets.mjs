@@ -103,6 +103,8 @@ try{
     ready.add(dress.material);ready.add(boots.material);run(2)
     assert.deepEqual(draws,[[dress,true],[boots,true]]);assert.equal(pipe.rehearse(guide),false)
     pipe.resize(0);run(5);assert.deepEqual(draws.slice(2),[[dress,false],[boots,false]]);assert.equal(pipe.rehearse(guide),false)
+    // three.js replaces its properties with a restored context, and every program and texture is gone.
+    renderer.properties={...renderer.properties};run(5);assert.equal(compiled.length,6);assert.equal(uploads.length,3);assert.equal(draws.length,6);assert.equal(pipe.rehearse(guide),false)
   }
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)

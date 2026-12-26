@@ -29,7 +29,7 @@ import {regions} from './regions.js'
 import {liftCar} from './lift.js'
 import {atlas,floorAt,floorLabel,minimap} from './atlas.js'
 import {buildCastle,worldMaps} from './castle.js'
-import {readPainter} from './district-painters.js'
+import {readPainter,preloadSavedPainters} from './district-painters.js'
 import {districtLoading} from './district-loading.js'
 import {lighting,pipeline,atmosphere} from './light.js'
 
@@ -229,7 +229,11 @@ async function boot(){
   // link here too, using the public atlas number rather than the engine ID.
   const initial=[trip.map.area.id,trip.state?.checkpoint?.zone]
   if(/^\d+$/.test(params.get('room')||''))initial.push(regions.find(r=>r.number===params.get('map'))?.id)
-  await Promise.all(initial.map(readPainter))
+  // Required title assets and the valid save are already ready. Flatten only
+  // the saved districts' import discovery; the same loader still decides success.
+  const releaseHints=trip.saved&&!params.has('map')?preloadSavedPainters(trip.map.area.id,trip.state.checkpoint?.zone):null
+  try{await Promise.all(initial.map(readPainter))}
+  finally{releaseHints?.()}
   while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   const regionLoading=districtLoading(loading,txt)
   let fieldTime=0

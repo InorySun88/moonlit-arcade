@@ -128,11 +128,22 @@ function visible(s,z,n){const r=world?.zones[z]?.rooms[n];if(!r)return true;if(r
 function reconcile(s){if(!world)return;if(s.battle)return;const current=world.zones[s.zone]?.rooms[s.node];if(!current||current.deleted){s.zone=world.zones[s.zone]?s.zone:0;s.node=0;s.safe=true;G.log(s,'所在房间已被编辑移除，返回本区入口；角色与背包保留。');}for(const [k,p]of Object.entries(s.roomExploration?.rooms||{})){const [z,n]=k.split(':').map(Number),r=world.zones[z]?.rooms[n];if(!r||r.deleted)continue;G.exploration.syncGeometry(p,r);if(s.zone===z&&s.node===n)G.exploration.repairSpawn(s,r,p);}s.explorationAbilities??={};s.explorationForm??='human';for(const z of world.zones)for(const r of z.rooms.filter(r=>!r.deleted))for(const e of r.events.filter(e=>e.type==='learn_ability'&&(e.afterVictory?victoryAt(s,z.id,r.id,e.cell):s.roomExploration?.rooms[z.id+':'+r.id]?.events[e.cell]?.kind==='inscription'&&s.roomExploration.rooms[z.id+':'+r.id].events[e.cell].status==='done'))){if(!s.explorationAbilities[e.ability])learnAbility(s,e.ability);data(s).receipts[e.id]??={status:'done',visit:0,type:e.type};}const active=world.zones[s.zone]?.rooms[s.node],p=s.roomExploration?.rooms[s.zone+':'+s.node];if(active&&p&&!R.standable(active,p.position)&&!(s.explorationForm==='bat'&&s.explorationAbilities.bat_flight&&R.terrainAt(active,p.position)==='air')){const all=R.cells(active),at=all.find(c=>c.id===p.position)||{x:0,y:0},landing=all.filter(c=>R.standable(active,c.id)).sort((a,b)=>Math.abs(a.x-at.x)+Math.abs(a.y-at.y)-Math.abs(b.x-at.x)-Math.abs(b.y-at.y)||a.id-b.id)[0];if(landing){p.position=landing.id;p.last={kind:'arrival'};s.explorationForm='human';G.log(s,'地形已更新，移至本房间最近落脚点；背包和已结算事件保留。');}}settleStartCell(s);s.worldRevision=world.revision;}
 function useItem(s,id){const lock=actionLockReason(s);if(lock)return no(lock);if(s.gameOver||s.battle)return no('此背包物品只在探索时使用');const d=items(s)[id],bag=data(s).inventory;if(!d||!(bag[id]>0))return no('未持有此物品');if(!d.consumable)return no('此物品用于地图条件，无需主动使用');if(d.effect==='heal'){if(s.hp>=s.maxhp)return no('生命已满');s.hp=Math.min(s.maxhp,s.hp+Math.round((d.amount||0)+s.maxhp*(d.ratio||0)));}else if(d.effect==='gold')s.gold+=d.amount;else if(d.effect==='material')s.materials+=d.amount;else return no('未实现的物品效果');bag[id]--;return ok();}
 const oldVictory=H.victory,oldStart=H.startBattle,oldLoad=H.loadCheckpoint,oldMigrate=H.migrate,oldDispatch=H.dispatch;
-H.startBattle=(s,ctx)=>{const lock=actionLockReason(s);if(lock)return no(lock);if(ctx.worldEventId){const r=data(s).receipts[ctx.worldEventId];if(r?.status!=='pending')return no('事件已结算或尚未触发');}const result=oldStart(s,ctx);if(result.ok&&s.battle){s.battle.itemData=copy(G.getContent().items||defaults);s.battle.worldEventId=ctx.worldEventId;}return result;};
-H.victory=s=>{const roaming=s.battle?.encounterContext?.roaming,id=s.battle?.worldEventId,z=s.battle?.zone,n=s.battle?.node,r=oldVictory(s);if(!roaming&&r.ok&&r.victory){const d=data(s),event=id&&d.receipts[id];if(event?.status==='pending'){
+// The map post and its claimant are different from an ordinary win in 1:158.
+// Keep the named receipt pending across Continue; never infer it from explored cells.
+const avenueGuard='avenue_158_guard';
+function guardAtPost(s,ctx){
+ const post=s.roomExploration?.rooms?.['1:158'];
+ return s.zone===1&&s.node===158&&ctx.zone===1&&ctx.node===158&&ctx.fieldCell===5&&post?.position===5&&
+  post.events?.[5]?.worldEventId===avenueGuard&&ctx.type==='精英'&&!ctx.roaming&&!ctx.practiceFamily&&
+  ctx.monsters?.length===1&&ctx.monsters[0].id==='mob_1_6';
+}
+H.startBattle=(s,ctx)=>{if(ctx.worldEventId===avenueGuard&&!guardAtPost(s,ctx))return no('请在空面人走廊迎战守军长');const lock=actionLockReason(s);if(lock)return no(lock);if(ctx.worldEventId){const r=data(s).receipts[ctx.worldEventId];if(r?.status!=='pending')return no('事件已结算或尚未触发');}const result=oldStart(s,ctx);if(result.ok&&s.battle){s.battle.itemData=copy(G.getContent().items||defaults);s.battle.worldEventId=ctx.worldEventId;}return result;};
+H.victory=s=>{const battle=s.battle,ctx=battle?.encounterContext,roaming=ctx?.roaming,id=battle?.worldEventId,z=battle?.zone,n=battle?.node,r=oldVictory(s);if(!roaming&&r.ok&&r.victory){const d=data(s),event=id&&d.receipts[id];if(event?.status==='pending'){
  if(event.victory?.zone===z&&event.victory.node===n)d.victoryPending=event.victory;
  delete event.victory;
  event.status='done';
+ if(id===avenueGuard&&ctx?.worldEventId===id&&z===1&&n===158&&guardAtPost(s,ctx)&&
+   battle.allDefeated?.some(e=>e.monsterId==='mob_1_6'&&e.hp<=0))s.roomExploration.avenue158GuardDefeated=true;
  }const room=world?.zones[z]?.rooms[n],p=s.roomExploration?.rooms[z+':'+n];
  // A saved encounter can finish in a room that became a camp in revision 42.
  if(room?.type==='休息'&&s.zone===z&&s.node===n)s.safe=true;

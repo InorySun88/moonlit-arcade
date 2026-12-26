@@ -20,7 +20,7 @@ import {votiveAt,openAisle} from './votive.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
 import {birth,postGuards,operateWall,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
-import {regions,upperGalleries} from './regions.js'
+import {regions,upperGalleries,avenueGuardId} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
@@ -689,7 +689,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const fieldLevel=zone===0?fieldFoeLevel(tile,{opening:worldEventId===openingEnemy,hidden:r.type==='隐藏Boss',
       lord:r.type==='主Boss'&&node===43,champion:tile===tile.zone.bossTile&&!!tile.zone.champion&&
         (!worldEventId||worldEventId==='wall_guard_'+node)}):undefined
-    return {zone,node,fieldCell:cell,monsters,worldEventId,type:worldEventId?'战斗':r.type,
+    // A fixed elite uses the district's ordinary elite level/loot rules, not
+    // a lord's chapter unlock, cycle, key or exclusive drop table.
+    const type=worldEventId===avenueGuardId?'精英':worldEventId?'战斗':r.type
+    return {zone,node,fieldCell:cell,monsters,worldEventId,type,
       ...(fieldLevel===undefined?{}:{fieldLevel}),
       depth:r.depth,secretIndex:r.secretIndex,
       encounterIndex:r.encounterIndex??zones[zone].nodes.slice(0,node).filter(n=>n&&['战斗','精英'].includes(n.type)).length}
@@ -880,7 +883,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(isLord(r))return
     for(const e of r.events.filter(scripted)){
       if(s.worldState?.receipts?.[e.id]?.status==='done'||e.afterVictory&&s.explorationAbilities?.[e.ability])continue
-      if(record?.events[e.cell]?.status==='done'&&record.events[e.cell].kind==='encounter')continue
+      const prior=record?.events[e.cell]
+      if(prior?.status==='done'&&prior.kind==='encounter'&&
+        (e.id!==avenueGuardId||prior.worldEventId===e.id))continue
       const tile=z.cells.find(c=>c.cell===e.cell)
       if(tile)return tile
     }
@@ -891,7 +896,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function sentryId(tile){
     const r=room(tile.id),e=r.events.find(e=>e.type==='encounter'&&e.cell===tile.cell)
     const saved=s.roomExploration.rooms[s.zone+':'+tile.id]?.events[tile.cell]
-    const event=saved?.kind==='encounter'?saved:e&&{worldEventId:e.id,monsters:e.monsters}
+    const event=saved?.kind==='encounter'&&(e?.id!==avenueGuardId||saved.worldEventId===e.id)?saved:
+      e&&{worldEventId:e.id,monsters:e.monsters}
     return G.court.encounter(s,postContext(map,tile,event)).monsters[0].id
   }
   const pools=new WeakMap()
@@ -904,7 +910,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }))
     if(id)for(const z of a.zones.values()){
       const r=room(z.id,id)
-      if(r.events.some(scripted)||isLord(r)||fixedDefault(a,r))continue
+      // 158 now has a unique centre fight. Its pre-existing ordinary formation
+      // stays in other rooms' roaming pool, with no named event or victory credit.
+      if(r.events.some(e=>scripted(e)&&e.id!==avenueGuardId)||isLord(r)||fixedDefault(a,r))continue
       if(r.type!=='战斗'||r.defaultEvents===false)continue
       const cell=X.endCell(X.layout(r)),t=z.cells.find(c=>c.cell===cell)
       if(t)pool.push(postContext(a,t))

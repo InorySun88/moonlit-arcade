@@ -44,6 +44,9 @@ room(79,-2,41,5,1,7,'千烛庭','Thousand Candles')
 room(43,0,42,1,1,7,'北扉 · 礼拜堂','Chapel Doors','连接')
 link(...procession)
 link(56,48,52)
+// The Chapter II route controls these three apertures at physical crossings.
+link(48,49)
+link(26,158,40)
 
 // The shield line ends at a parapet. Each wing opens its own way back
 // into the formation, one bay before the turn into the shrine.

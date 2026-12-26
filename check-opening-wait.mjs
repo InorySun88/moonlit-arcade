@@ -105,7 +105,7 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     const ask=n=>{for(let i=0;i<n;i++)line.push(done=>going.push(done));late.go()}
     ask(12);assert.equal(going.length,3,'the title starts them')
     const behind={},regionLoading={active:false,wait(){this.active=true}},[openEarly,waitForGuide]=stage({art:new Promise(()=>{}),late,behind,regionLoading,
-      conversation:Object.assign(()=>{},{unfinished:()=>missing}),guideNPC:{arrive(){guides++;assert.equal(behind.priority,'low','her files come after the pictures')}}})
+      conversation:Object.assign(()=>{},{unfinished:()=>missing}),guideNPC:{arrive(){guides++;assert.equal(behind.priority,'low','her files come after the pictures');return Promise.resolve()}}})
     openEarly();for(const done of going.slice())done();assert.equal(going.length,3,'the picture goes first')
     missing=false;late.go();assert.equal(going.length,6)
     missing=true;regionLoading.active=true;going[3]();assert.equal(going.length,10,'every connection for a player who waits')

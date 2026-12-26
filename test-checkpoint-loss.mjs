@@ -34,7 +34,10 @@ export function trainRankedCrown({j,home,go}){
     assert(s.battle);for(let n=0;s.battle&&n<150;n++)assert(j.dispatch({type:'auto'}).ok)
     assert.equal(j.receipt?.outcome,'win');j.leave()
   }
-  for(let k=0;s.lv<4&&k<8;k++){
+  // This fixture must reach the post-victory rollback checks with legitimately
+  // earned gear and training. The separate fixed 96+24 campaign cohort still
+  // tests the untrained route and the current crown difficulty.
+  for(let k=0;s.lv<5&&k<12;k++){
     go(home);assert(j.interact().rest)
     const tile=j.map.zones.get(875).cells[0],pos={x:tile.x,y:tile.h,z:tile.z};go(tile)
     for(let m=0;m<3000&&!s.battle;m++){
@@ -45,7 +48,7 @@ export function trainRankedCrown({j,home,go}){
     for(let n=0;s.battle&&n<150;n++)assert(j.dispatch({type:'auto'}).ok)
     assert.equal(j.receipt?.outcome,'win');j.leave()
   }
-  assert(s.lv>=4);go(home);assert(j.interact().rest)
+  assert(s.lv>=5);go(home);assert(j.interact().rest)
 }
 export function checkCheckpointLoss({G,make,newMemory}){
   // The loss list is longest here. Its button stays on screen however little of the list fits.
@@ -89,7 +92,8 @@ export function checkCheckpointLoss({G,make,newMemory}){
     go(post);assert(j.fieldContact(point,0,0)?.alert&&j.fieldContact(point,0,3)?.ok)
     for(let i=0;s.battle&&i<100;i++){
       const b=s.battle
-      for(let n=0;n<6&&s.battle===b&&!b.enemies.some(e=>e.violet);n++){
+      // 开过盾就只出一张牌、留着热量挨打，确保这场会输。
+      for(let n=0;n<(b.enemies.some(e=>e.stage)?1:6)&&s.battle===b&&!b.enemies.some(e=>e.violet);n++){
         const candidates=b.hand.map((id,index)=>({index,card:G.definition(s,id)}))
           .filter(({index,card})=>!G.cardReason(s,index)&&!card.move?.finish)
           .map(o=>({...o,heat:G.combos.plan(s,o.card,o.index)?.heat-b.heat})).filter(o=>o.heat>0).sort((a,b)=>b.heat-a.heat)

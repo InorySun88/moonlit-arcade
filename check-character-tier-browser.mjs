@@ -1,6 +1,7 @@
 // Exercise the shipped preset selector, duel/practice controllers and payloads in Chromium.
 // Castle-only staging keeps the graphics test small; never substitutes actors, GLBs or the renderer.
 import assert from 'node:assert/strict'
+import {saveSlot} from './dist/save-slots.js'
 import fs from 'node:fs'
 import {createServer} from 'node:http'
 import {createRequire} from 'node:module'
@@ -12,7 +13,7 @@ const server=createServer((req,res)=>{
   if(!f.startsWith(dist+sep)||!fs.existsSync(f)){res.writeHead(404).end();return}
   res.setHeader('Content-Type',mime[extname(f)]||'application/octet-stream')
   if(p==='/game.js'){
-    let s=fs.readFileSync(f,'utf8').replace('Object.assign(world,buildCastle(layer,map,kit,lights))','Object.assign(world,{stages:[172,268],update(){}})').replace('atmosphere(layer,map,world,U)','void 0')
+    let s=fs.readFileSync(f,'utf8').replace('Object.assign(world,buildCastle(layer,map,kit,lights))','Object.assign(world,{stages:[172,268],update(){}})').replace('atmosphere(layer,map,world,U,fieldAirMaterials)','void 0')
     s=s.replace('const scene=new T.Scene()','const scene=globalThis.tierScene=new T.Scene()')
     res.end(s);return
   }
@@ -61,4 +62,30 @@ try{
   await preset('2');await has('yae','full')
   assert(gets.includes('Yae-Web.glb')&&gets.includes('Yae.glb.gz.1')&&gets.includes('Yae.glb.gz.2'));assert.deepEqual(errors,[])
   console.log('PASS: game preset 1→0→2→1, load failure retains field skin, live training boss changes tier and Yae full gzip decodes to a skinned actor.',gets)
+  await p.close();await page()
+  const slots=[saveSlot(),saveSlot('challenge')]
+  await p.addInitScript(keys=>{
+    if(location.search.includes('demo=makoto'))for(const key of keys)localStorage.setItem(key,'untouched')
+  },slots)
+  await p.goto(url+'?demo=makoto&mode=challenge',{waitUntil:'domcontentloaded'})
+  await p.waitForSelector('body.ready',{timeout:120000});await has('makoto','lite')
+  assert(await p.locator('#demoFace').isVisible())
+  assert.equal(await p.locator('#demoFight:visible,#demoFlourish:visible,#guestPractice:visible').count(),0)
+  const expression=()=>p.evaluate(()=>{
+    let face
+    window.tierScene.traverseVisible(o=>{if(o.material?.name==='01 • Complexion')face=o.morphTargetInfluences})
+    return face.indexOf(1)+1||1
+  })
+  assert.equal(await expression(),5)
+  await p.keyboard.press('e');assert.equal(await expression(),6)
+  await preset('2');await has('makoto','full');assert.equal(await expression(),6)
+  for(const n of [7,8,1,2,3,4,5]){
+    await p.locator('#demoFace').click();assert.equal(await expression(),n)
+  }
+  await preset('0');await has('makoto','lite');assert.equal(await expression(),5)
+  assert(await p.evaluate(keys=>keys.every(k=>localStorage.getItem(k)==='untouched'&&!localStorage.getItem(k+'.backup')),slots))
+  await p.locator('#leaveTour').click()
+  await p.waitForURL(u=>!u.searchParams.has('demo')&&u.searchParams.get('mode')==='challenge',{waitUntil:'commit'})
+  assert.deepEqual(errors,[])
+  console.log('PASS: Makoto keeps his expression across tiers and returns to the original campaign mode.')
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r))}

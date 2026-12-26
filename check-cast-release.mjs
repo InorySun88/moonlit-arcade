@@ -9,7 +9,7 @@ import {setImmediate as turn} from 'node:timers/promises'
 import * as T from './dist/vendor/three.js'
 import {solidKit} from './dist/geometry.js'
 import {createYinling,portraitMaps} from './dist/yinling.js'
-import {setModelQuality} from './dist/character-model.js'
+import {characterModel,setModelQuality} from './dist/character-model.js'
 import {practiceRoster} from './dist/practice-roster.js'
 
 setFlagsFromString('--expose-gc')
@@ -86,6 +86,20 @@ for(const id of ['sosuke','yayoi','yae','akari','tsubaki']){
     await released(`${id} ${tier}, replaced by ${other[1]}`,second)
     leave(guest)
   }
+}
+// The standing tour mounts directly without a practice actor or gait.
+{
+  setModelQuality('1')
+  const model=characterModel('makoto',hero.root)
+  assert(await model.start())
+  for(const [from,quality,to] of [['lite','2','full'],['full','1','lite']]){
+    const previous=watch(hero,'makoto',from)
+    setModelQuality(quality);await arrive(hero,'makoto',to)
+    await released('makoto '+from+', replaced by '+to,previous)
+  }
+  const last=watch(hero,'makoto','lite')
+  model.stop()
+  await released('makoto, exit',last)
 }
 globalThis.fetch=native.fetch;globalThis.createImageBitmap=native.bitmap;T.ObjectLoader.prototype.parseImagesAsync=native.images
 assert(!faults.length,'A model outlives its visit:\n'+faults.join('\n'))

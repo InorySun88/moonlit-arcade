@@ -24,14 +24,38 @@ const select=new EventTarget();select.value='1';bindModelQuality(select)
 const set=v=>{select.value=v;select.dispatchEvent(new Event('input'))}
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const until=async f=>{const end=Date.now()+30000;while(!f()){if(Date.now()>end)throw Error('timed out');await wait(20)}}
+// The standing tour drives facial expressions only. No steps or card motions.
+function checkMakoto(skin){
+  const face=skin.scene.getObjectByProperty('isSkinnedMesh',true),limbs=[]
+  skin.scene.traverse(o=>{if(o.isBone&&/^(Hand|Foot)[LR]$/.test(o.name))limbs.push(o)})
+  assert.equal(limbs.length,4)
+  const pose=()=>{skin.scene.updateMatrixWorld(true);return limbs.map(o=>o.matrixWorld.toArray())}
+  const still=pose()
+  for(let i=1;i<=8;i++){
+    const clip='E0'+i
+    assert(skin.has(clip));skin.sample(clip,0)
+    assert.deepEqual(face.morphTargetInfluences,Array.from({length:8},(_,j)=>Number(i>1&&j===i-1)),clip)
+    assert.deepEqual(pose(),still,clip+' changed the stance')
+  }
+  skin.sample('Blink',.12);assert.equal(face.morphTargetInfluences[face.morphTargetDictionary.Blink],1)
+  if(skin.tier==='lite')for(const name of ['10 • Broadcloth','16 • Silk']){
+    let map
+    skin.scene.traverse(o=>{if(o.material?.name===name)map=o.material.map})
+    assert(map?.isTexture,'Missing Lite texture: '+name)
+  }
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
   for(const [v,tier] of [['1','lite'],['0','lite'],['2','full']]){
     set(v);assert(await skin.start());assert.equal(skin.tier,tier);assert.equal(group.children.length,1)
     let n=0,bone;skin.scene.traverse(o=>{if(o.isSkinnedMesh)n+=o.geometry.index?.count??o.geometry.attributes.position.count;if(o.isBone&&!bone)bone=o})
-    assert(n>0&&bone);const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
-    skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+    assert(n>0&&bone)
+    if(id==='makoto')checkMakoto(skin)
+    else{
+      const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
+      skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+    }
     if(v!=='0')size.push(n)
   }
   skin.stop();assert.equal(group.children.length,0);assert(size[1]>size[0],id);sizes[id]=size
@@ -315,4 +339,4 @@ let played=0,lent=0
   }
   globalThis.fetch=models
 }
-console.log('PASS: 18 real lightweight/full pairs; 36 GLTF parses, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')
+console.log('PASS: '+Object.keys(sizes).length+' real lightweight/full pairs, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')

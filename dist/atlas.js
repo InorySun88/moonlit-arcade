@@ -24,15 +24,50 @@ export function floorAt(map,tile,x,z,y){
 // Match the orientation of the room picker, including the older west-up plans.
 const northUp=area=>area.area.id<=1||!!area.survey
 
+// Discovery belongs to the save, not the camera or the terrain sampler. Index only
+// physical passages: a mirror destination or a room touching through a wall is not a neighbour.
+function roomIndex(map){
+  const passages=new Map(),stairs=new Map(),docks=new Map(),blockOwners=new WeakMap()
+  const add=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v)}
+  const link=(a,b,gate)=>{if(a!==b)add(passages,a,{to:b,gate})}
+  const door=({cell:a,other:b,gate,seal})=>{link(a.id,b.id,gate||seal);link(b.id,a.id,gate||seal)}
+  if(map.survey){
+    for(const zone of map.zones.values())for(const t of zone.cells){
+      if(t.step)stairs.set(t.step,[zone.id])
+      for(const {to,gate} of t.links)link(zone.id,to.id,gate)
+    }
+  }else{
+    for(const edge of map.arches)door(edge)
+    for(const {edge} of map.curtain?.seals||[])door(edge)
+    for(const zone of map.zones.values())for(const t of zone.cells)
+      for(const s of t.steps||[])if(!stairs.get(s)?.includes(zone.id))add(stairs,s,zone.id)
+  }
+  const ward=map.curtain||map.avenuePlan||map.survey
+  if(ward?.jump)link(ward.jump.from.id,ward.jump.to.id)
+  for(const g of ward?.ladders||[]){link(g.foot.id,g.trigger.id,g);link(g.trigger.id,g.foot.id,g)}
+  for(const w of map.walls)if(w.exit)add(docks,w.cell.zone.level,w.cell.id)
+  // One winch can shut several doors, far from its trigger. Use each slab's
+  // own sill, never the room containing the switch.
+  const apertures=[...map.arches,...(map.curtain?.seals||[]).map(s=>s.edge)].filter(e=>e.gate||e.seal)
+  function owners(b){
+    if(!blockOwners.has(b)){
+      const e=apertures.find(e=>(e.gate||e.seal)===b.gate&&e.x===b.x&&e.z===b.z)
+      blockOwners.set(b,e?[e.cell.id,e.other.id]:[map.at(b.x,b.z,b.layer??0)?.id])
+    }
+    return blockOwners.get(b)
+  }
+  return {passages,stairs,docks,owners}
+}
+
 export function minimap(trip){
   const button=$('minimap'),canvas=button.firstElementChild,ctx=canvas.getContext('2d')
   const ground=document.createElement('canvas'),g=ground.getContext('2d')
   ground.width=ground.height=512
   const pi=Math.PI
-  let cache,previous,route
+  let cache,previous,route,known,visible,index,indexedMap
   // The first two districts share one sample grid between neighbouring views: 16 samples
   // from one cell centre to the next. Keep each such patch until a gate or the map changes.
-  const patches=new Map(),ahead=[],blank=new Int16Array(256).fill(-1)
+  const indices=new WeakMap(),patches=new Map(),ahead=[],blank=new Int16Array(256).fill(-1)
   let plan,lastBlock,shutters,needAhead,footX,footZ
   function keepPatches(map){
     let state=map.blocks.length+(map.curtain?.tree.open?'+':'-')
@@ -78,10 +113,18 @@ export function minimap(trip){
   return (map,focus,room,level,player,heading,yaw,tree,gates)=>{
     const {x,z}=focus,cx=Math.round(x/span)*span,cz=Math.round(z/span)*span
     const gw=ground.width,gh=ground.height,width=canvas.width,height=canvas.height
-    const key=[map.area.id,room,level,cx,cz,gates,trip.minimapRevision??trip.revision,gw,gh].join('/')
-    const onFoot=focus===player,frame=[key,x,z,onFoot,heading,yaw,width,height].join('/')
-    if(frame===previous&&tree===route)return
+    const base=[map.area.id,room,level,cx,cz,gates,trip.minimapRevision??trip.revision,gw,gh].join('/')
+    const onFoot=focus===player,frame=[base,x,z,onFoot,player?.x,player?.y,player?.z,heading,yaw,width,height].join('/')
+    if(map===indexedMap&&frame===previous&&tree===route)return
+    if(map!==indexedMap){
+      if(!indices.has(map))indices.set(map,roomIndex(map))
+      index=indices.get(map);indexedMap=map;cache=null
+    }
     previous=frame;route=tree
+    const actor=!onFoot&&player?map.at(player.x,player.z,player.y):null
+    const anchor=onFoot?room:actor?.tower?-2:actor?.id??-1
+    const actorFloor=onFoot?level:actor&&floorAt(map,actor,player.x,player.z,player.y)
+    const key=base+'/'+anchor+'/'+actorFloor
     // The HUD also redraws for yaw, route, camera and context changes. None
     // of those is a step. Compare scalars: the game mutates its player vector.
     if(onFoot&&footX!==undefined&&(x!==footX||z!==footZ)&&cache===key&&map===plan){
@@ -95,8 +138,22 @@ export function minimap(trip){
     // Sample the same footprint as walk(), only when crossing a cell or opening a gate.
     if(cache!==key){
       cache=key
+      // Only an actual visit persists. The default cell in an unentered room's
+      // event record, turning around, and roaming with a free camera do not count.
+      const visited=trip.state.visited||{},prefix=map.area.id+':',fringe=new Set()
+      for(const {to,gate} of index.passages.get(anchor)||[])if(!gate||gate.open)fringe.add(to)
+      const dock=index.docks.get(level)||[],inLift=anchor===-2&&actorFloor===level
+      if(inLift)for(const id of dock)fringe.add(id)
+      const entered=id=>id>=0&&(id===anchor||visited[prefix+id]===true)
+      known=id=>id===-2?inLift:entered(id)
+      visible=id=>known(id)||fringe.has(id)||id===-2&&dock.some(entered)
+      const colours=new Map()
+      const colourOf=id=>{
+        if(!colours.has(id))colours.set(id,visible(id)?id===anchor?'#728fa2':'#425b71':null)
+        return colours.get(id)
+      }
       button.classList.toggle('turned',!!rotation)
-      button.lastElementChild.textContent=floorLabel(level,map.curtain&&map.zones.get(room))
+      button.lastElementChild.textContent=floorLabel(level,known(room)&&map.curtain&&map.zones.get(room))
       g.setTransform(1,0,0,1,0,0)
       g.clearRect(0,0,gw,gh)
       g.setTransform(gw/128,0,0,gh/128,0,0)
@@ -114,11 +171,11 @@ export function minimap(trip){
           let next=null
           if(shared&&i<128){
             const id=near[(j>>4)*8+(i>>4)][(j&15)*16+(i&15)]
-            if(id!==-1)next=id===room?'#728fa2':'#425b71'
+            if(id!==-1)next=colourOf(id)
           }else if(i<128){
             const u=cx+(i-63.5)/density,t=map.at(u,v,h)
             if(floorAt(map,t,u,v,h)===level&&map.clear(u,v,.29,0,h))
-              next=(t.tower?-2:t.id)===room?'#728fa2':'#425b71'
+              next=colourOf(t.tower?-2:t.id)
           }
           if(next===colour)continue
           if(colour){g.fillStyle=colour;g.fillRect(start,j,i-start,1)}
@@ -129,7 +186,7 @@ export function minimap(trip){
       for(const s of map.steps){
         // Show the portions leading to the floors immediately above and below.
         const floors=Math.round((s.h-s.base)/rise),below=Math.round((s.h-h)/rise)
-        if(below<0||below>floors)continue
+        if(below<0||below>floors||!index.stairs.get(s)?.some(known))continue
         const run=s.length/floors,x=s.x-cx-s.dx*run*below,z=s.z-cz-s.dz*run*below
         if(Math.hypot(x,z)*density>80)continue
         const angle=Math.atan2(s.dz,s.dx),w=s.width*density,l=run*density
@@ -156,13 +213,13 @@ export function minimap(trip){
       if(map.curtain||map.chapel||map.vintage){
         const mirrors=map.vintage?[...map.vintage.mirrors,map.vintage.home]:(map.curtain||map.chapel).mirrors
         for(const {origin,landing,lock,high} of mirrors)for(const t of map.chapel?[origin,landing,lock,high]:[origin,landing]){
-          if(t.zone.level!==level)continue
+          if(t.zone.level!==level||!known(t.id))continue
           const a=64+(t.x-cx)*density,b=64+(t.z-cz)*density
           g.strokeStyle=t.mirror?.gate?.open===false?'#ea9872':'#87f5ff';g.lineWidth=1.4
           g.beginPath();g.moveTo(a,b-4);g.lineTo(a+3,b);g.lineTo(a,b+4);g.lineTo(a-3,b);g.closePath();g.stroke()
         }
         for(const z of map.zones.values()){
-          if(z.level!==level||!z.caches&&z.type!=='入口'&&z.type!=='休息')continue
+          if(!known(z.id)||z.level!==level||!z.caches&&z.type!=='入口'&&z.type!=='休息')continue
           const t=z.caches?z.caches.find(trip.unopened):z.shrine||z.cells[0]
           if(!t)continue
           const a=64+(t.x-cx)*density,b=64+(t.z-cz)*density
@@ -177,7 +234,7 @@ export function minimap(trip){
         }
       }
       const stop=map.lift.stops[level-1]
-      if(stop){
+      if(stop&&known(-2)){
         g.save()
         g.translate(64+(stop.x-cx)*density,64+(stop.z-cz)*density)
         g.rotate(-rotation)
@@ -198,15 +255,15 @@ export function minimap(trip){
         g.fillStyle='#ff3648';g.fill()
         g.restore()
       }
-      for(const b of map.blocks)if(b.gate&&!b.gate.open&&(b.layer??map.at(b.x,b.z,h)?.h)===h)barrier(b,b.rx,b.rz)
+      for(const b of map.blocks)if(b.gate&&!b.gate.open&&index.owners(b).some(known)&&(b.layer??map.at(b.x,b.z,h)?.h)===h)barrier(b,b.rx,b.rz)
       if(map.survey){
         const {devices,tide}=map.survey
-        for(const {open,edge} of devices)if(!open&&edge?.h===h){
+        for(const {open,edge} of devices)if(!open&&edge?.h===h&&(known(edge.cell.id)||known(edge.other.id))){
           const width=edge.width??edge.stair?.width??5
-          barrier(edge,width/2,0,edge.angle)
-          if(edge.bridge)barrier({x:edge.x+edge.dx*edge.length,z:edge.z+edge.dz*edge.length},width/2,0,edge.angle)
+          if(!edge.bridge||known(edge.cell.id))barrier(edge,width/2,0,edge.angle)
+          if(edge.bridge&&known(edge.other.id))barrier({x:edge.x+edge.dx*edge.length,z:edge.z+edge.dz*edge.length},width/2,0,edge.angle)
         }
-        if(tide&&!tide.open&&tide.trigger.h===h)barrier(map.walls.find(w=>w.port&&w.cell===tide.trigger),2.6,0)
+        if(tide&&!tide.open&&tide.trigger.h===h&&known(tide.trigger.id))barrier(map.walls.find(w=>w.port&&w.cell===tide.trigger),2.6,0)
       }
     }
     ctx.setTransform(width/180,0,0,height/180,width/2,height/2)
@@ -219,11 +276,12 @@ export function minimap(trip){
     ctx.fillStyle='#61dbff55';ctx.fill()
     ctx.strokeStyle='#9ceaff';ctx.lineWidth=1.6;ctx.stroke()
     ctx.restore()
-    if(tree){
+    if(tree&&visible(room)){
       let t=map.at(x,z,focus.y)
       ctx.beginPath();ctx.moveTo(0,0)
       while(tree.get(t)?.to&&tree.get(t).to!==t.mirror?.end){
         t=tree.get(t).to
+        if(!visible(t.tower?-2:t.id))break
         ctx.lineTo((t.x-x)*scale,(t.z-z)*scale)
         if((t.level??t.zone.level)!==level||Math.hypot(t.x-x,t.z-z)*scale>90)break
       }
@@ -232,7 +290,7 @@ export function minimap(trip){
     }
     // An empty post stays discoverable even while the player covers its centre.
     for(const t of map.bossSites||[]){
-      if(t.zone.level!==level)continue
+      if(t.zone.level!==level||!known(t.id))continue
       const dx=(t.x-x)*scale,dz=(t.z-z)*scale
       if(Math.hypot(dx,dz)>97)continue
       const repeat=trip.clearedBoss(t,map.area.id)
@@ -248,8 +306,7 @@ export function minimap(trip){
     if(focus!==player){
       ctx.fillStyle='#9ceaff';ctx.beginPath();ctx.arc(0,0,4,0,2*pi);ctx.fill()
       if(!player)return
-      const at=map.at(player.x,player.z,player.y)
-      if(floorAt(map,at,player.x,player.z,player.y)!==level)return
+      if(actorFloor!==level)return
       ctx.translate((player.x-x)*scale,(player.z-z)*scale)
     }
     ctx.rotate(pi-heading)

@@ -79,6 +79,51 @@ for(const id of Object.keys(characterAssets)){
   globalThis.gc?.()
 }
 assert(images>=100)
+// The explicit technical preview is not a playable character or boss. Both
+// approved model tiers must fit the shared standing body exercises and the
+// diagnostic hand markers must track their skin, instead of the hidden driver.
+{
+  const [{createYinling},{standingCombatPreview},{readSkeleton}]=await Promise.all([
+    import('./dist/yinling.js'),import('./dist/standing-combat-preview.js'),import('./dist/locomotion.js')])
+  const hero=createYinling(),skin=characterModel('makoto',hero.root),preview=standingCombatPreview(skin,hero)
+  const mark=(side)=>hero.root.getObjectByName('Shared motion test · '+side+' hand')
+  const v=new T.Vector3(),w=new T.Vector3()
+  for(const [value,tier] of [['1','lite'],['2','full']]){
+    set(value);assert(await skin.start());assert.equal(skin.tier,tier)
+    const {bones}=readSkeleton(skin.scene)
+    const draw=(t,animate)=>{
+      skin.sample('E05',0);assert(preview.draw(t,animate))
+      hero.root.updateMatrixWorld(true)
+      for(const side of ['right','left'])assert(mark(side).getWorldPosition(v).distanceTo(bones[side+' hand'].getWorldPosition(w))<1e-6)
+      return bones['right hand'].getWorldPosition(v).clone()
+    }
+    // Sample the actual skinned vertices at the bench's floor. This is a
+    // shallow rehearsal only: full wind-up and fall are intentionally absent.
+    const floor=()=>{
+      let low=Infinity
+      skin.scene.traverse(o=>{
+        if(!o.isSkinnedMesh)return
+        for(let i=0;i<o.geometry.attributes.position.count;i++){
+          o.getVertexPosition(i,v);o.localToWorld(v);low=Math.min(low,v.y)
+        }
+      })
+      assert(low>=-.01,tier+' shared preview clipped the stage: '+low)
+    }
+    const idle=draw(0,false);floor()
+    preview.next(0)
+    assert(draw(1,false).distanceTo(idle)>.4)
+    for(const t of [0,.25,.5,.65,.75,.8,.85,1,1.35,1.75,2.1]){draw(t,true);floor()}
+    preview.next(0)
+    assert(draw(.4,false).distanceTo(idle)>.08)
+    for(const t of [0,.2,.4,.8,1.15]){draw(t,true);floor()}
+    preview.next(0)
+    assert(draw(0,false).distanceTo(idle)<1e-6)
+    assert(!skin.has('Attack')&&!skin.has('Recover'),'the release is still a standing skin')
+  }
+  preview.hide();assert.equal(mark('right').parent.visible,false)
+  preview.stop();skin.stop();assert(!mark('right')&&!mark('left'))
+  console.log('PASS: explicit shared-motion technical preview on both Makoto tiers; paired hand markers, shallow motion floor, release unchanged')
+}
 // A packed copy that is lost, damaged or not a model gets one try at its plain export. An actor that
 // has left, changed quality or simply loaded asks for nothing more.
 {

@@ -98,19 +98,19 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     const [openEarly,waitForGuide]=stage({art,startWalk:()=>assert.fail('no sheets, no walk'),regionLoading:{wait:(p,go)=>{shown=p.then(go,()=>'reload')}}})
     openEarly();assert(waitForGuide(()=>left=true));lose(Error('lost'));assert.equal(await shown,'reload');assert(!left);assert(waitForGuide(()=>{}),'still held on a second try')
   }
-  // The line of late sheets: two at a time, none while a picture is missing, Fujino beside the last one.
+  // The line of late sheets: three at a time, none while a picture is missing, Fujino beside the last one.
   {
     const cut=source.indexOf('  const line=[],late={'),end=source.indexOf('  let art=loadTextures(lateMaps',cut);assert(cut>0&&end>cut)
     const {late,line}=new Function(source.slice(cut,end)+';return {late,line}')(),going=[];let missing=true,guides=0
     const ask=n=>{for(let i=0;i<n;i++)line.push(done=>going.push(done));late.go()}
-    ask(6);assert.equal(going.length,2,'the title starts them')
-    const behind={},regionLoading={active:false,wait(){}},[openEarly,waitForGuide]=stage({art:new Promise(()=>{}),late,behind,regionLoading,
+    ask(12);assert.equal(going.length,3,'the title starts them')
+    const behind={},regionLoading={active:false,wait(){this.active=true}},[openEarly,waitForGuide]=stage({art:new Promise(()=>{}),late,behind,regionLoading,
       conversation:Object.assign(()=>{},{unfinished:()=>missing}),guideNPC:{arrive(){guides++;assert.equal(behind.priority,'low','her files come after the pictures')}}})
-    openEarly();going[0]();going[1]();assert.equal(going.length,2,'the picture goes first')
-    missing=false;late.go();assert.equal(going.length,4)
-    missing=true;regionLoading.active=true;going[2]();assert.equal(going.length,5,'nobody reads behind the panel');assert.equal(guides,0)
-    regionLoading.active=missing=false;going[3]();assert.equal(going.length,6);assert.equal(guides,0)
-    going[4]();assert.equal(guides,1,'beside the last sheet');going[5]();assert.equal(guides,1)
+    openEarly();for(const done of going.slice())done();assert.equal(going.length,3,'the picture goes first')
+    missing=false;late.go();assert.equal(going.length,6)
+    missing=true;regionLoading.active=true;going[3]();assert.equal(going.length,10,'every connection for a player who waits')
+    regionLoading.active=missing=false;for(const done of going.slice(4,10))done();assert.equal(going.length,12);assert.equal(guides,0)
+    going[10]();assert.equal(guides,1,'beside the last sheet');going[11]();assert.equal(guides,1)
     waitForGuide(()=>{});assert(!('priority' in behind),'nobody is reading now')
   }
 }

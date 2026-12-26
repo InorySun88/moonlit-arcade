@@ -201,11 +201,11 @@ async function boot(){
   if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
   // Don't start another image wave for an attempt whose required data, wall
   // construction or title art failed. The successful title needn't await it.
-  // Two at a time, and none while the opening still lacks a picture: over HTTP/1.1 all of them
+  // A few at a time, and none while the opening still lacks a picture: over HTTP/1.1 all of them
   // together would hold every connection, and the picture would come last.
-  const line=[],late={loading:0,held:()=>false,last(){},
+  const line=[],late={loading:0,room:()=>3,last(){},
     go(){
-      while(line.length&&late.loading<2&&!late.held()){
+      while(line.length&&late.loading<late.room()){
         late.loading++
         line.shift()(()=>{late.loading--;late.go()})
       }
@@ -406,7 +406,7 @@ async function boot(){
   // The opening covers the whole view, so read it while the late sheets arrive, then Fujino. Its own
   // pictures come first. Leaving waits for all of them, but never past the moment the opening would
   // have ended had it only begun once the sheets were in, less the time its pictures held those up.
-  let guideArrives=null
+  let guideArrives=null,leaving=false
   function openEarly(){
     const opened=performance.now(),sheets=art
     let landed,busy=0,seen=opened,guide
@@ -416,10 +416,10 @@ async function boot(){
       seen=now
       late.go()
     },50)
-    late.held=()=>!regionLoading.active&&conversation.unfinished()
+    late.room=()=>regionLoading.active?6:conversation.unfinished()?0:3
     late.last=()=>{
       if(guide)return
-      if(!regionLoading.active)behind.priority='low'
+      if(!leaving)behind.priority='low'
       guide=guideNPC.arrive()
     }
     const arrived=sheets.then(()=>{landed=performance.now();late.last();startWalk();return guide})
@@ -428,17 +428,17 @@ async function boot(){
       const read=performance.now()-opened
       return sheets.then(()=>Promise.race([arrived,new Promise(done=>setTimeout(done,landed+read-busy-performance.now()))]))
     }
-    const settle=()=>{guideArrives=null;delete behind.priority}
-    arrived.then(settle,settle)
+    arrived.then(()=>guideArrives=null,()=>{}).then(()=>delete behind.priority)
     conversation(false,true)
     late.go()
   }
   function waitForGuide(resume,cancelled){
     if(!guideArrives)return false
     if(!regionLoading.active){
-      // Nobody is reading now.
+      leaving=true
       delete behind.priority
-      regionLoading.wait(guideArrives(),()=>{guideArrives=null;resume()},'',cancelled)
+      late.go()
+      regionLoading.wait(guideArrives(),()=>{guideArrives=null;resume()},'',()=>{leaving=false;cancelled?.()})
     }
     return true
   }

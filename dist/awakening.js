@@ -339,13 +339,17 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     picture('.yinling','yinling-pain')
     picture('.fujino','welcome')
   }
-  // The player is waiting for the world now, so unfinished pictures give way. A later page asks again.
-  function held(waiting){
-    if(waiting)for(const el of dialog.querySelectorAll('.storyArt img'))if(!el.complete){
+  // The player is waiting for the world now, so unfinished pictures give way. A later page asks again,
+  // and a cancelled wait stays on this page, so it asks for them itself.
+  function held(wait,resume){
+    const paused=[]
+    if(!wait(resume,()=>{for(const [el,id] of paused){el.dataset.pose=id;el.src=art+id+'.webp'}}))return false
+    for(const el of dialog.querySelectorAll('.storyArt img'))if(!el.complete){
+      paused.push([el,el.dataset.pose])
       el.removeAttribute('src')
       delete el.dataset.pose
     }
-    return waiting
+    return true
   }
   function draw(i,section=screen,received=false){
     skip.hidden=false
@@ -409,7 +413,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   }
   function leave(){
     if(!dialog.open||screen==='portrait')return
-    if(first&&held(waitForGuide(leave)))return
+    if(first&&held(waitForGuide,leave))return
     if(first&&screen==='lesson')trip.skipOpeningLesson()
     const received=screen==='opening'&&takeBlade()
     dialog.close()
@@ -439,7 +443,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       line:firstFoeHint(txt),
       nextLabel:txt('Set out','出发'),advance(){if(!waitForGuide(closePortrait))closePortrait()}
     })
-    if(held(waitForArt(advance)))return
+    if(held(waitForArt,advance))return
     if(!takeBlade(true))return dialog.close()
     draw(0,'lesson',true)
   }

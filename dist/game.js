@@ -355,9 +355,9 @@ async function boot(){
     guide.then(()=>guideArrives=null,()=>{})
     conversation(false,true)
   }
-  function waitForGuide(resume){
+  function waitForGuide(resume,cancelled){
     if(!guideArrives)return false
-    if(!regionLoading.active)regionLoading.wait(guideArrives(),()=>{guideArrives=null;resume()})
+    if(!regionLoading.active)regionLoading.wait(guideArrives(),()=>{guideArrives=null;resume()},'',cancelled)
     return true
   }
   function startWalk(){
@@ -465,9 +465,9 @@ async function boot(){
     setView('title')
     cover()
   }
-  function waitForArt(resume){
+  function waitForArt(resume,cancelled){
     if(!art)return false
-    if(!regionLoading.active)regionLoading.wait(art,resume)
+    if(!regionLoading.active)regionLoading.wait(art,resume,'',cancelled)
     return true
   }
   function enter(){

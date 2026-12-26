@@ -5,7 +5,7 @@ import {loadTestRules} from './load-test-rules.mjs'
 
 const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
-const {createJourney}=await import('./dist/rpg.js'),{awakening}=await import('./dist/awakening.js')
+const {createJourney}=await import('./dist/rpg.js'),{awakening}=await import('./dist/awakening.js'),{districtLoading}=await import('./dist/district-loading.js')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
 // A new player may open the opening before the title's late sheets arrive. It must keep its page,
 // give the world the download when the player wants to leave, and never leave before the wait ends.
@@ -32,6 +32,37 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     assert.equal(taken,0,'the blade waits for the sheets');sheets=false;resume();assert.equal(taken,1);assert.equal(dialog.dataset.shot,'lesson')
     get('.skip').onclick();assert(dialog.open,'Fujino may still be on her way');guide=false;resume();assert(!dialog.open)
   }finally{globalThis.document=page}
+  // Cancelled in the real panel: the player stays on this page, so its picture comes back by itself,
+  // and the abandoned wait may finish later without leaving, saving or drawing the sword.
+  for(const [way,lost] of [['skip'],['skip',true],['blade']]){
+    const nodes=()=>{
+      const made=new Map(),node=k=>{
+        if(!made.has(k))made.set(k,{dataset:{},textContent:'',style:{},children:[],complete:true,open:false,classList:{add(){},remove(){}},focus(){},setAttribute(){},removeAttribute(n){delete this[n]},
+          replaceChildren(){},before(){},after(){},append(){},remove(){},showModal(){this.open=true},close(){this.open=false},querySelector:x=>node(k+' '+x),querySelectorAll:()=>pictures.map(x=>node(k+' '+x))})
+        return made.get(k)
+      }
+      return node
+    }
+    const node=nodes(),made=[],story=node('story'),art=k=>node('story '+k),saves=[],effects=[];let land,lose,began=0
+    const {document:page,addEventListener:listen}=globalThis
+    globalThis.document={createElement:tag=>(made.push(node(tag+made.length)),made.at(-1)),createComment:()=>node('marker'),body:node('body')};globalThis.addEventListener=()=>{}
+    try{
+      const panel=districtLoading(node('loading'),(en,zh)=>zh),[host,cancel]=made,sheets=new Promise((ok,bad)=>{land=ok;lose=bad})
+      const j=createJourney(world,buildMap(layout),{getItem:()=>null,setItem:(...x)=>saves.push(x),removeItem(){}},221,'all-cards')
+      const wait=(resume,cancelled)=>{if(!panel.active)panel.wait(sheets,resume,'',cancelled);return true}
+      const talk=awakening(story,{trip:j,txt:(en,zh)=>zh,release(){},effect:x=>effects.push(x),hint(){},resumeWalk(){began++;j.begin({newGame:true,teach:true})},waitForArt:wait,waitForGuide:wait})
+      talk(false,true);if(way==='blade')while(!/接过流泉/.test(art('.advance span').textContent))art('.advance').onclick()
+      const shot=way==='blade'?['.yinling','.fujino']:['.rescue'],before=shot.map(k=>art(k).src),count=art('.storyCount').textContent,line=art('.storyText p').textContent,saved=saves.length
+      assert(before.every(Boolean));for(const k of shot)art(k).complete=false
+      art(way==='blade'?'.advance':'.skip').onclick();assert(host.open);assert(shot.every(k=>!art(k).src),'unfinished pictures yield')
+      if(lost){lose(Error('lost'));await new Promise(setImmediate);assert(host.open)}
+      cancel.onclick();assert(!host.open&&story.open)
+      assert.deepEqual(shot.map(k=>art(k).src),before,'the same page asks for its own pictures again')
+      land();await new Promise(setImmediate)
+      assert(story.open&&!host.open);assert.equal(art('.storyCount').textContent,count);assert.equal(art('.storyText p').textContent,line)
+      assert.deepEqual([began,saves.length,effects.length],[0,saved,0],'an abandoned wait does nothing')
+    }finally{globalThis.document=page;globalThis.addEventListener=listen}
+  }
   // The wait itself: until her model is in, or as long after the sheets as the player had been reading.
   const source=read('game.js')
   const from=source.indexOf('  let guideArrives=null'),to=source.indexOf('  function startWalk(){',from);assert(from>0&&to>from)

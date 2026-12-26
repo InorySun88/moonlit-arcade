@@ -85,7 +85,7 @@ export function checkBookGuards({G,journey,battle}){
     }
     const b=s.battle
     assert.deepEqual([b.arm,b.turn,b.swaps,b.heat,b.heatUsed,b.heatCap,b.hand.length],['katana',1,0,0,0,100,5])
-    assert.deepEqual(Array.from(b.enemies,u=>[u.monsterId,u.maxhp]),kind==='fox'?[['lord_0',2646]]:[['mob_1_3',985],['mob_1_9',1090]])
+    assert.deepEqual(Array.from(b.enemies,u=>[u.monsterId,u.maxhp]),kind==='fox'?[['lord_0',4529]]:[['mob_1_3',985],['mob_1_9',1090]])
     // Keep the independent control reproducible with actual physical cards;
     // high HP isolates guard ordering from death, not weapon balance.
     b.draw.push(...b.hand.splice(0))
@@ -128,10 +128,10 @@ export function checkBookGuards({G,journey,battle}){
     if(!second)assert.deepEqual([t.name,t.hits],['狐火·双响',2])
     charge(s,u,t)
     if(second)b.extraTurns=1
-    const expected=phantom?0:G.chargeThreat(s,u,b.heat,+step)
+    const expected=phantom?0:G.setThreat(s,u,false,b.heat,+step)
     const {forecast,loss,events}=capture(q)
     assert.equal(forecast,expected);assert.equal(loss,expected)
-    assert.equal(damage(events,u).length,phantom?0:t.hits-Number(step))
+    assert.equal(damage(events,u).length,phantom?0:t.hits+1-Number(step))
     assert.equal(evade(events,u),Number(phantom||step))
     assert.equal(copies(events),+phantom)
     assert.deepEqual(guardState(b),[0,+(phantom&&step),0,0])
@@ -140,7 +140,7 @@ export function checkBookGuards({G,journey,battle}){
 
   // Original independent two-charge reproduction: a genuine zone-1 pair
   // with different charge budgets, selected unit1 but settlement starts at 0.
-  for(const [phantom,step,loss] of [[true,false,79],[false,true,99],[true,true,39]]){
+  for(const [phantom,step,loss] of [[true,false,78],[false,true,104],[true,true,52]]){
     const q=encounter(phantom,step,'pair'),{s,b}=q,[a,z]=b.enemies
     for(const [i,u] of b.enemies.entries()){
       const t=cfg(b,u).thresholds.find(x=>x.hits===2);assert.equal(t.id,'phase_'+(i+1))
@@ -151,7 +151,7 @@ export function checkBookGuards({G,journey,battle}){
     assert.deepEqual([forecast,actual,b.enemyIndex],[loss,loss,1])
     assert.deepEqual(events.filter(e=>e.charged).map(e=>e.actor),[a.instanceId,z.instanceId])
     assert.deepEqual([damage(events,a).length,damage(events,z).length,evade(events,a),evade(events,z),copies(events)],
-      [phantom?0:1,phantom&&step?1:2,1,+(phantom&&step),+phantom])
+      [phantom?0:2,phantom&&step?2:3,1,+(phantom&&step),+phantom])
     assert.deepEqual(guardState(b),[0,0,0,0])
   }
 
@@ -184,7 +184,7 @@ export function checkBookGuards({G,journey,battle}){
 
   // Native .02 passive evade really succeeds for two of these fresh seeds.
   // Neither that roll nor the ordinary miss control may eat paid Book 一闪.
-  for(const [seed,rng,total] of [[2000003,1591294997,85],[2000054,3184915616,99],[2000079,4218747329,97]]){
+  for(const [seed,rng,total] of [[2000003,1591294997,84],[2000054,3184915616,99],[2000079,4218747329,96]]){
     const {s,b,seek,play}=encounter(false,false,'fox',seed,true),u=b.enemies[0]
     seek('isshin')
     b.refined=2;b.bookGauge=25;u.atb=1000
@@ -236,7 +236,7 @@ export function checkBookGuards({G,journey,battle}){
     charge(s,u,cfg(b,u).thresholds.find(x=>x.hits===2))
     const {forecast,loss,events}=capture(q)
     assert.deepEqual([forecast,loss],[0,0])
-    assert.equal(evade(events,u),wing?1:2)
+    assert.equal(evade(events,u),wing?1:3,'the pursuit is dodged like the two hits before it')
     assert.equal(events.filter(e=>e.type==='card-start'&&e.id===one.id&&e.name.endsWith('反击')).length,wing?0:2)
     assert.equal(events.filter(e=>e.type==='card-start'&&e.id===thin.id&&e.name.endsWith('反击')).length,wing?1:0)
   }

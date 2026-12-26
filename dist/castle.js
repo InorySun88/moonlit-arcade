@@ -1,3 +1,4 @@
+import {registerGroundBatch} from './ground-reflection.js'
 import {districtPainter} from './district-painters.js'
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
@@ -898,6 +899,7 @@ export function buildCastle(scene,layout,kit,lights){
     obj.frustumCulled=false
     if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat)||g===screeBed)obj.layers.enable(1)
     if(mat!==m.floor&&mat!==m.seal)obj.layers.enable(2)
+    else if(!region)registerGroundBatch(obj)
     group.layers=obj.layers.mask
     scene.add(obj)
   }

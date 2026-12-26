@@ -83,6 +83,13 @@ function check(mode){
   const keepTop=j.area(8).ports.find(p=>p.to===10),keepBottom=j.area(10).ports.find(p=>p.to===8)
   assert(j.travel(8,point(keepTop.cell),0).ok)
   if(!j.passage())assert(j.interact().cut)
+  // A newly lowered old lift is not discovery of the new lower-tower route.
+  assert(!j.passage()&&!j.travel(10,point(keepBottom.cell),0,'paired').ok)
+  // These two ring-producer regressions exercise the formerly lawful upper
+  // lift access and independent old latches. Retain that legacy fixture,
+  // without any fabricated seals, and earn both marks with the real walks below.
+  j.state.roomExploration.chapterTwoSealRoute.legacyTowerMask=3
+  assert(j.passage()?.to===10)
   assert(j.travel(10,point(keepBottom.cell),0).ok);mount(point(keepBottom.cell))
   go(0,16,[1,3,0]);assert(j.interact().cut)
   go(15,35,[0,9,10,15])

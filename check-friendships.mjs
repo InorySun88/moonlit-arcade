@@ -78,6 +78,16 @@ function collectLater(j,party){
   }
   through(1,56)
   for(let i=5;i<12;i++){collect(j,i);party?.(i+1)}
+  // The friendship-only late-area fixture originally had lawful Atlas/door
+  // access after opening the front gate (and a real Scarlet Moon win in
+  // Challenge). A fresh new route must NOW refuse this direct chapel entry.
+  assert(j.area(0).curtain.gate.open)
+  assert(s.campaignMode!=='challenge'||s.chapterOneCleared)
+  visit(j,j.map.ports.find(p=>p.to===2&&p.room===43).cell)
+  assert(!j.passage(),'fresh route may not enter the chapel without the new route')
+  // Isolate the old authorized rear-area access for the same existing gift,
+  // NPC, battle and rank assertions; no lord, route win or seal is supplied.
+  s.roomExploration.chapterTwoSealRoute.legacyChapel=true
   through(2,43)
   for(let i=12;i<20;i++){collect(j,i);party?.(i+1)}
   if(party)return

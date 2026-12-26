@@ -540,7 +540,13 @@ function checkRoute(mode){
   // exit leads through Washing Spring and Eagle Passage without a shield gate.
   const bridle=a.zones.get(70).center,rider=a.zones.get(44).center
   assert(wallDirections(a,bridle).has(entry.cell))
-  const path=wallDirections(a,rider),rooms=[]
+  // The original under-bridge corridor still exists geometrically, but a
+  // fresh new mainline must NOT lead directly to the Rider before the required
+  // wing victories. Check the actual current guide and its reachable target.
+  assert(!wallDirections(a,rider).has(bridle),'premature Rider route is locked')
+  const objective=a.routeTarget(bridle);assert.equal(objective.id,45)
+  assert(wallDirections(a,objective).has(bridle),'guide must reach the Raven-Banner chief from the postern route')
+  const path=wallDirections(a,rider,false),rooms=[] // raw original corridor, not new admission
   for(let t=bridle;t;t=path.get(t)?.to)if(rooms.at(-1)!==t.id)rooms.push(t.id)
   assert.deepEqual(rooms,[70,53,38,44]);assert(bridle.z<rider.z)
   cross(entry,door);assert.equal(s.node,534)

@@ -616,7 +616,7 @@ export function scarletKnee(thigh,calf,skin,s,span){
 function flex(g,a,b,offset,weight){
   const p=g.attributes.position,ids=new Uint8Array(4*p.count),weights=new Float32Array(ids.length)
   for(let i=0;i<p.count;i++){
-    const w=weight(p.getY(i),p.getX(i))
+    const w=weight(p.getY(i),p.getX(i),p.getZ(i))
     ids[4*i+1]=1;weights[4*i]=1-w;weights[4*i+1]=w
   }
   g.setAttribute('skinIndex',new T.BufferAttribute(ids,4))
@@ -664,15 +664,29 @@ export function scarletBoot(c,knee,ankle,s,leg){
   const foot=joint(ankle),cuff=joint(knee)
   foot.name='Fitted boot '+s
   cuff.name='Brocade cuff '+s
-  cuff.bindHem=g=>flex(g,knee,foot,-ankle.position.y,y=>fade(y,-.372,-.454))
-  // Pointed cuff, scalloped instep and the open ankle chain stay on the shin.
-  const edge=a=>-.295+.024*cos(a)+.003*cos(4*a)-.013*abs(sin(a))
+  // The front of the cuff reaches down to the instep. Blend over the
+  // longer seam there so it stays closed when the shared ankle bends.
+  cuff.bindHem=g=>flex(g,knee,foot,-ankle.position.y,(y,_,z)=>clamp((-.326-y)/(.061+.765*max(0,z))))
+  const sections=[[-.052,.00182,.036,.038],[-.045,.0166,.035,.046],[-.027,.0269,.033,.05],
+    [-.01,.0284,.029,.054],[.009,.029,.016,.051],[.026,.0297,-.017,.043],
+    [.048,.0293,-.061,.018],[.07,.0281,-.082,-.003],[.091,.0301,-.089,-.023],
+    [.112,.03,-.091,-.042],[.136,.0225,-.0912,-.058],[.159,.0108,-.091,-.074],[.174,.00043,-.0907,-.088]]
+  const vamp=(a,z,offset=0)=>{
+    const [w,b,t]=sample(sections,z)
+    const q=cos(a),k=sin(a),point=fade(z,.059,.174)
+    const x=w*k*(1+.122*q*q)+offset*k+s*(.0013-.0017*point)
+    const h=lerp(b,t,(.5+.5*q)**1.08)+(.0027-.0024*point)*point*max(0,q)**7+offset*q
+    return [x,h,z]
+  }
+  // The fitted cuff starts on the throat of the shoe and ends on the shin.
+  const edge=a=>-.294+.026*cos(a)+.003*cos(4*a)-.013*abs(sin(a))
   const sleeve=(u,v,d=0)=>{
-    const a=(u-.5)*tau,y=lerp(-.438-.004*abs(sin(a))+.003*cos(a)-.001*cos(4*a),edge(a),v)
-    const b=fade(v,.652,1)
-    const lift=.0046+.0031*fade(v,.45,.01)+.0014*cos(4*a+v)*sin(PI*v)+.0023*b+.0006*sin(11*v+3*a)+d
+    const a=(u-.5)*tau,y=edge(a),b=fade(v,.652,1)
+    const lift=.0046+.0014*cos(4*a+v)*sin(PI*v)+.0023*b+.0006*sin(11*v+3*a)+d
     const [x,h,z]=leg(a,y,lift)
-    return [x,h,z-.0093*max(0,-cos(a))**2*fade(v,.43,.04),.021+u*1.073,.327+.601*v]
+    const [xf,yf,zf]=vamp(1.4*sin(a),.005+.053*cos(a),.0016+d)
+    const bend=v*(1-v)
+    return [lerp(xf,x,v)-.012*sin(a)*bend,lerp(yf+ankle.position.y,h,v),lerp(zf,z,v)-bend*(.004-.012*cos(a)),.021+u*1.073,.327+.601*v]
   }
   add(cuff,lining,grid(full?33:24,full?18:13,sleeve,true))
   for(const [t,r] of full?[[.011,.0013],[.876,.0013],[.949,.00106],[.998,.00217]]:[[.011,.0013],[.949,.00106],[.998,.00217]])
@@ -697,35 +711,24 @@ export function scarletBoot(c,knee,ankle,s,leg){
   // Toe box and heel follow the same last and continuous red sole.
   const leather=c.lacquer??=new T.MeshStandardMaterial({color:0x660c26,metalness:.186,roughness:.364,side:T.DoubleSide})
   leather.name='Hizuki · lacquer'
-  const sections=[[-.052,.00182,-.005,-.003],[-.045,.0166,-.006,.007],[-.027,.0259,-.011,.023],
-    [-.01,.0291,-.018,.033],[.014,.0296,-.036,.036],[.033,.0291,-.062,.021],
-    [.056,.0296,-.078,-.009],[.082,.0309,-.086,-.028],[.098,.0301,-.09,-.036],
-    [.12,.0246,-.091,-.049],[.142,.0166,-.0912,-.064],[.161,.0069,-.09,-.079],[.174,.00043,-.0893,-.086]]
-  const vamp=(a,z,offset=0)=>{
-    const [w,b,t]=sample(sections,z)
-    const q=cos(a),k=sin(a),point=fade(z,.059,.174)
-    const x=w*k*(1+.122*q*q)+offset*k+s*(.0013-.0017*point)
-    const h=lerp(b,t,(.5+.5*q)**1.08)+(.0027+.0018*point)*point*max(0,q)**7+offset*q
-    return [x,h,z]
-  }
   add(foot,leather,grid(full?20:15,full?28:18,(u,v)=>vamp(u*tau,lerp(-.053,.174,v)),true))
   const outsole=(u,v)=>{
     const k=2*u-1,z=lerp(-.052,.174,v)
     const [w,b]=sample(sections,z)
-    return [k*w*(1.013-.131*fade(z,.078,.167))+s*(.0013-.0017*fade(z,.059,.174)),b-.00424+.0093*k*k*fade(z,.171,.086),z]
+    return [k*w*(1.013-.131*fade(z,.078,.167))+s*(.0013-.0017*fade(z,.059,.174)),b-.00424+.0155*abs(k)**1.36*fade(z,.174,.108),z]
   }
   add(foot,wine,grid(full?8:5,full?24:16,outsole))
   for(const side of sides){
     const rim=(u,v)=>{
       const [x,y,z]=outsole(side<0?0:1,u)
-      const p=vamp(side*2.087,z)
+      const p=vamp(side*(2.087-.379*fade(z,.057,.105)),z)
       return [lerp(x,p[0],v)+side*.00129*sin(PI*v)*fade(u,1,.882),lerp(y,p[1],v),z]
     }
     add(foot,crimson,grid(full?27:17,full?4:2,rim))
     trail(foot,metal,t=>rim(t,.166),.00111,86)
     trail(foot,metal,t=>rim(t,.853),.00083,86)
     trail(foot,metal,t=>vamp(side*t*1.874,.041-.06*t+.006*sin(t*PI),.00119),.00132,38)
-    const point=t=>vamp(side*t*1.971,.098-.012*t+.0081*sin(t*PI),.00089)
+    const point=t=>vamp(side*t*1.762,.113-.017*t+.008*sin(t*PI),.00117)
     trail(foot,metal,point,.00143,43)
     for(let j=0;j<6;j++)bead(foot,...point((j+.5)/6),.00128,pale,.00125,.0013,9)
   }
@@ -733,10 +736,10 @@ export function scarletBoot(c,knee,ankle,s,leg){
     const [x,y,z]=outsole(u,end)
     return [x,lerp(y,vamp((u-.5)*PI,z)[1],v),z]
   }))
-  const stiletto=[[-.0957,.00487,.0061,-.0334],[-.088,.00513,.0063,-.033],
-    [-.062,.00634,.0073,-.0326],[-.031,.0101,.011,-.031],[-.014,.0221,.02,-.025],[-.004,.0252,.021,-.023]]
+  const stiletto=[[-.0957,.0049,.0057,-.0334],[-.088,.0052,.0061,-.033],
+    [-.034,.0052,.0064,-.0325],[.008,.0071,.0084,-.031],[.021,.013,.0126,-.029],[.031,.0235,.02,-.024],[.038,.025,.021,-.022]]
   add(foot,leather,rings(stiletto,full?13:8,full?17:11))
-  for(const [y,r,h,d] of [[-.0942,.00516,.00638,-.0334],[-.087,.00539,.0069,-.0331],[-.032,.0104,.0109,-.031]]){
+  for(const [y,r,h,d] of [[-.0942,.00516,.00638,-.0334],[-.087,.00539,.0069,-.0331],[.021,.0131,.0128,-.029]]){
     trail(foot,metal,t=>[r*sin(t*tau),y,d+h*cos(t*tau)],.001,35)
   }
   const welt=t=>vamp(PI,t*.083-.051,-.0003)

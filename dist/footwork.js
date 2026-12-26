@@ -147,7 +147,7 @@ function boot(c,hip,knee,ankle,s){
     return [(w+d)*sin(a),y,z+(r+d)*cos(a)]
   }
   const bare=['wrap','vine'].includes(boots),kneeMat=thighHigh?(boots==='scale'?scale:hose):skin
-  const calfSkin=grid(42,c.scarlet?23:39,(u,v)=>legging(tau*u,lerp(c.scarlet?-.395:-.454,-.055,v)),true)
+  const calfSkin=grid(42,c.scarlet?23:39,(u,v)=>legging(tau*u,lerp(c.scarlet?-.327:-.454,-.055,v)),true)
   add(knee,kneeMat,calfSkin)
   // Share the exact end rings of the stocking and calf. Bend the skin by row
   // around the knee pivot, keeping the radius even when she fully kneels.

@@ -108,6 +108,8 @@ for(const [id,level] of [['lord_0',1],['lord_0',2],['secret_0_3',1]]){
     same(matrices(),idle,'quality changed the pose of ')
   }
   const m=catalog.monsters[id],pursuit=G.court.pursuit({monsterId:id},1)
+  const shoes=parts.filter(o=>o.isMesh&&o.parent.name.startsWith('Fitted boot ')),point=V()
+  if(id==='lord_0')assert.equal(new Set(shoes.map(o=>o.parent)).size,2)
   const seen=new Map()
   for(const {id:move,name,hits=1,power} of [...m.randomSkills,m.thresholds[0],m.burstSkill,{...pursuit,hits:1}]){
     const pace=foxPace(id,move),beats=power?hits:0,label=id+' '+name
@@ -120,6 +122,13 @@ for(const [id,level] of [['lord_0',1],['lord_0',2],['secret_0_3',1]]){
       const p=at()
       assert(p.every(v=>Number.isFinite(v.x+v.y+v.z)),label)
       for(const k of [6,7])assert(p[k].y>.09,label+' boot through the floor '+p[k].y.toFixed(3))
+      // An ankle can stay on target while a longer heel or toe clips the floor.
+      for(const shoe of shoes){
+        let floor=Infinity
+        for(let i=0;i<shoe.geometry.attributes.position.count;i++)
+          floor=Math.min(floor,shoe.getVertexPosition(i,point).applyMatrix4(shoe.matrixWorld).y)
+        assert(floor>=0,label+' shoe below the floor at '+age)
+      }
       for(const k of [4,5])assert(p[k].y>.12,label+' knee on the floor')
       if(!s.jump)assert(Math.min(p[6].y,p[7].y)<.13,label+' stands on air at '+age.toFixed(2))
       const prior=track.at(-1)?.p

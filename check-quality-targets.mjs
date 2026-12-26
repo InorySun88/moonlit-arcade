@@ -80,8 +80,9 @@ try{
     const dress=mesh(new T.SkinnedMesh(new T.BufferGeometry()),new T.MeshStandardMaterial({map}))
     const boots=mesh(new T.Mesh(),new T.MeshStandardMaterial()),spareBody=mesh(new T.Mesh(),new T.MeshStandardMaterial())
     spareBody.visible=guide.visible=false;sun.castShadow=true;sun.shadow.map=live;scene.add(sun,guide)
-    let target=null
-    const renderer={domElement:{clientWidth:320,clientHeight:180},extensions:{has:()=>true},shadowMap:{},
+    let target=null,lost=false,broken=false,parallel=true
+    const renderer={domElement:{clientWidth:320,clientHeight:180},extensions:{has:()=>parallel},shadowMap:{},
+      getContext:()=>({isContextLost:()=>lost}),
       setPixelRatio(){},setSize(){},getDrawingBufferSize:v=>v.set(320,180),setRenderTarget(t){target=t},
       properties:{get:m=>({currentProgram:{isReady:()=>ready.has(m)}})},
       compile(o){assert(target);compiled.push(o)},initTexture(t){uploads.push(t)},
@@ -89,7 +90,8 @@ try{
         assert(target,'a rehearsal reached the canvas')
         assert.notEqual(sun.shadow.map,live)
         const seen=[];s.traverseVisible(o=>{if(o.isMesh&&o.layers.test(c.layers))seen.push(o)})
-        assert(sun.layers.test(c.layers));draws.push([...seen,this.shadowMap.needsUpdate])
+        assert(sun.layers.test(c.layers));if(broken)throw Error('broken draw')
+        draws.push([...seen,this.shadowMap.needsUpdate])
       }}
     const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
     const untouched=()=>{
@@ -98,8 +100,18 @@ try{
     }
     const run=n=>{for(let i=0;i<n;i++){pipe.rehearse(guide);untouched()}}
     run(5);assert.deepEqual(compiled,[dress,boots]);assert.deepEqual(uploads,[map]);assert.equal(draws.length,0,'drawn before its program was linked')
-    ready.add(dress.material);ready.add(boots.material);run(2)
+    ready.add(dress.material);ready.add(boots.material)
+    // During play it is not offered where links cannot run in parallel.
+    parallel=false;assert.equal(pipe.prepare,undefined);parallel=true
+    run(2)
     assert.deepEqual(draws,[[dress,true],[boots,true]]);assert.equal(pipe.rehearse(guide),false)
+    // Nothing is asked of a lost context, the restored one starts from nothing, and a failed draw
+    // leaves no trace either.
+    const restore=()=>{renderer.properties={...renderer.properties}}
+    lost=true;restore();assert(pipe.prepare(guide));assert.equal(compiled.length,2);lost=false
+    run(4);assert.deepEqual(compiled.slice(2),[dress,boots]);assert.equal(draws.length,3)
+    broken=true;assert.throws(()=>pipe.prepare(guide),/broken draw/);untouched()
+    broken=false;restore();run(5);assert.equal(draws.length,5);compiled.length=draws.length=2;uploads.length=1
     pipe.resize(0);run(5);assert.deepEqual(draws.slice(2),[[dress,false],[boots,false]]);assert.equal(pipe.rehearse(guide),false)
     // three.js replaces its properties with a restored context, and every program and texture is gone.
     renderer.properties={...renderer.properties};run(5);assert.equal(compiled.length,6);assert.equal(uploads.length,3);assert.equal(draws.length,6);assert.equal(pipe.rehearse(guide),false)

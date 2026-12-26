@@ -791,14 +791,20 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
       if(sphere!==undefined)mesh.boundingSphere=anywhere
       root.visible=true
       renderer.shadowMap.needsUpdate=quality>0
-      renderer.render(scene,stage)
-      root.visible=shown
-      if(sphere!==undefined)mesh.boundingSphere=sphere
-      for(const [i,o] of lit.entries())if(o.shadow){o.shadow.map?.dispose();o.shadow.map=maps[i]}
-      for(const o of [mesh,...lit])o.layers.disable(stageLayer)
+      try{renderer.render(scene,stage)}finally{
+        root.visible=shown
+        if(sphere!==undefined)mesh.boundingSphere=sphere
+        for(const [i,o] of lit.entries())if(o.shadow){o.shadow.map?.dispose();o.shadow.map=maps[i]}
+        for(const o of [mesh,...lit])o.layers.disable(stageLayer)
+      }
     }
     renderer.setRenderTarget(null)
     return true
+  }
+  // The same during play. A lost context has to come back first.
+  function prepare(root){
+    if(renderer.getContext().isContextLost())return true
+    try{return rehearse(root)}finally{renderer.setRenderTarget(null)}
   }
   let quality=1
   function resize(q=quality){
@@ -885,5 +891,8 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   }
   sky.layers.enable(2)
   resize()
-  return {render,resize,rehearse}
+  return {render,resize,rehearse,
+    // Not there without this extension: a link can then only be waited for, so doing it early would
+    // just move the long frame.
+    get prepare(){return renderer.extensions.has('KHR_parallel_shader_compile')?prepare:undefined}}
 }

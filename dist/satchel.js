@@ -251,7 +251,7 @@ export function createSatchel(trip,refresh,train){
         (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'反击牌可迎击单次蓄力。命中生盾按首领基础攻击计算。</p>':'')+
         (boss?.bossRules&&boss.burstSkill&&foe.stage?.form!=='dying'?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
         (foe.reflectionOf?'<p>倒影　剩余 '+foe.turnsLeft+' 次出手　累计损失 '+foe.loss+' 点生命　预计返伤 '+Math.round(foe.loss*.15)+'</p>':'<p>下次行动　'+html(ahead.name)+'　'+html(ahead.description||'')+'</p>')+
-        (!b.summon&&!foe.violet&&!ahead.phase&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
+        (!b.summon&&!foe.violet&&!ahead.turning&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
         (tasks?'<h3>本轮挑战</h3>'+tasks:'')+
         '<h3>'+html(form?.lord||'银绫')+'　Lv. '+s.lv+'</h3><p>攻击 '+G.actorAtk(s)+'　防御 '+s.def+'　护盾 '+b.block+'　命中连击 '+b.comboHits+'</p>'+
         '<p>暴击 '+meter(s.crit*100+(form?10:0))+'%　格挡 '+meter(s.block*100)+'%　闪避 '+meter(s.dodge*100)+'%</p>'+

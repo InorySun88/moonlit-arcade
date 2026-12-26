@@ -332,7 +332,7 @@ H.intent=s=>{const b=s.battle;if(!b)return null;const e=enemy(s),d=monster(s,e),
 // 给界面看的下一步。越过血线后先转阶蓄力，原定的招不会出。
 function foretell(e,intent){
  const next=!e.violet&&e.thresholdQueue?.[0];
- if(next)return {name:'即将蓄力 · '+next.name,description:'展开紫盾并开始蓄力，不直接出招。',phase:next.id};
+ if(next)return {name:'即将蓄力 · '+next.name,description:'展开紫盾并开始蓄力，不直接出招。',turning:next.id};
  const mode=e.bossMode==='burst'&&!e.violet?'爆发 · ':'';
  return {...intent,name:mode+(intent?.name||'行动')};
 }

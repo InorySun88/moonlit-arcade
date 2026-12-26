@@ -29,7 +29,8 @@ else{
     contains:()=>false,querySelectorAll:()=>[],querySelector:sel=>sel==='.gearInfo'?panel:sel==='#feedback'?feedback:null}
   globalThis.document={getElementById:()=>menu}
   const {createSatchel}=await import('./dist/satchel.js')
-  createSatchel(trip,()=>{},()=>{})('gear')
+  const open=createSatchel(trip,()=>{},()=>{})
+  open('gear')
   const rack={querySelector:()=>null,scrollTo(){}}
   const press=code=>menu.onclick({target:{closest:()=>({dataset:{do:code},className:'',parentElement:rack})}})
   const codes=()=>[...panel.innerHTML.matchAll(/data-do="([^"]+)"/g)].map(m=>m[1])
@@ -60,6 +61,16 @@ else{
   assert(codes().includes('equip '+after.uid),'the selection jumped away after dismantling')
   press('salvage '+s.items.at(-1).uid)
   assert(codes().includes('equip '+s.items.at(-1).uid),'the last row falls back to the one above')
+
+  // 战况：普通招式要写明命中后的追击；越过血线、排队转阶时那次追击不会来，就不写。
+  assert(G.startBattle(s,{zone:0,node:16,encounterIndex:0,type:'战斗',monsters:['court_thread','court_ember']}).ok)
+  const b=s.battle,foe=b.enemies[b.enemyIndex],status=()=>{open('details');return menu.html}
+  const plain=status(),told=G.intent(s)
+  assert(told.phase&&told.mult&&!told.controlled,'fixture needs an ordinary attack that carries its own phase')
+  assert(plain.includes('下次行动　'+told.name)&&plain.includes('命中追击　'+G.court.pursuit(foe,b.turn).name),'an ordinary attack hides its follow-up')
+  foe.thresholdQueue=[foe.thresholdQueue?.[0]||b.monsterData[foe.monsterId].thresholds[0]]
+  const queued=status()
+  assert(queued.includes('下次行动　即将蓄力'));assert(!queued.includes('命中追击'),'a queued charge has no follow-up')
   delete globalThis.document
   console.log('Satchel gear: actions sit outside the scrolling text; dismantling asks in place and moves to the next row.')
 }

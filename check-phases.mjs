@@ -157,7 +157,7 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
     for(let i=0;i<3&&!e.violet;i++)assert(G.endTurn(s).ok)
     const own=b.events.slice(n).filter(v=>v.actor===e.instanceId)
     assert.equal(own[0].type,'boss-phase')
-    assert.equal(own[0].id,told.phase)
+    assert.equal(own[0].id,told.turning)
     assert(e.violet&&!own.some(v=>v.type==='enemy-windup'))
   }
   // 普通招式附带的状态要写进说明。

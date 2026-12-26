@@ -1,5 +1,6 @@
 // node check-fujino-guidance.mjs [--browser]
 import assert from 'node:assert/strict'
+import {checkRoyalCircuitCampaign} from './check-royal-floor-circuits.mjs'
 import {createHash} from 'node:crypto'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync,gzipSync} from 'node:zlib'
@@ -626,7 +627,10 @@ for(const c of storyCases){
   j.suspend()
 }
 const cases=storyCases
-for(const c of cases)checkRoyalWorksLoop(c)
+for(const c of cases){
+  checkRoyalWorksLoop(c)
+  checkRoyalCircuitCampaign(c,{loadTrip:(storage,mode)=>createJourney(world,buildMap(layout),storage,221,mode),walkFrom})
+}
 for(const {mode,key,trial,spentTrial} of cases){
   for(const [raw,spent] of [[trial,false],[spentTrial,true]]){
     assert(raw);const files=new Map([[key,raw]]),storage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)}

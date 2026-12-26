@@ -38,18 +38,19 @@ function verify(rows){
         // Archived runs touched 22 generic altars; current completion runs pray at real statues.
         if(r.shrines)assert(new Set(r.shrines).size>=3)
         else assert.equal(new Set(r.altars).size,22)
-        assert.equal(r.shortcuts,r.deferredCampChests?20:21) // the name-register shutter is in the reserve
+        const west=r.royalReturnGates??0 // archived cohorts predate the Royal Works return latches
+        if(Object.hasOwn(r,'royalReturnGates'))assert.equal(west,6)
+        assert.equal(r.shortcuts-west,r.deferredCampChests?20:21) // the name-register shutter is in the reserve
       }else{
-        // Keep archived lengths readable; current live reports pin the newly
-        // traversed building separately from the unchanged approach and exit.
-        const oldTotal=[144,146,168][r.route]
-        if(Object.hasOwn(r,'eastDescentSteps')){
+        if(Object.hasOwn(r,'westApproachSteps')&&Object.hasOwn(r,'eastDescentSteps')){
+          // West and east are independently measured; the original remainder is neither.
+          assert.equal(r.royalReturnGates,0)
+          assert.equal(r.westApproachSteps,[136,136,166][r.route])
           assert.equal(r.eastDescentSteps,147)
-          // The optional Rain Curb errand was already 8 steps longer on
-          // current main before the Observatory change. Older reports lack it.
-          if(r.royalWell)assert.deepEqual(r.royalWell,{room:773,extra:8})
-          assert.equal(r.steps-r.eastDescentSteps,oldTotal-35+(r.royalWell?.extra||0))
-        }else assert.equal(r.steps,oldTotal)
+          assert.equal(r.steps-r.westApproachSteps-r.eastDescentSteps,[65,67,71][r.route])
+          if(r.route===2)assert.deepEqual(r.royalWell,{room:773,extra:8})
+          else assert(!Object.hasOwn(r,'royalWell'),'only the well route spends those eight steps')
+        }else assert.equal(r.steps,[144,146,168][r.route])
         assert.equal(r.chests.length,[0,2,4][r.route])
         assert.equal(r.shortcuts,r.route===2?3:1)
       }

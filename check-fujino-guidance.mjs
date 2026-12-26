@@ -782,13 +782,14 @@ for(const [family,style,plays] of [
     assert.deepEqual(hero.root.position.toArray(),owner,'never drives the player model')
     wall.open=true;const at=new Vector3(wall.trigger.x,0,wall.trigger.z)
     actor.update(true,at,.1,null,false,false,true,false,false);assert(stand.visible)
-    let finished=false;actor.afterDeparture(played=>finished=played)
+    let finished=false,progress=0;actor.afterDeparture(played=>finished=played,undefined,()=>progress++)
+    actor.update(true,at,0,null,false,false,true,true,true);assert.equal(progress,0,'a paused frame cannot keep a stalled action alive')
     const start=stand.position.clone()
     let path=0
     for(let i=0;i<100&&!finished;i++){
       actor.update(true,at,.05,null,false,false,true,true,true);path=Math.max(path,start.distanceTo(stand.position))
     }
-    assert(finished&&path>1&&!stand.visible,'real rig leaves toward actual breach, then releases the turn to dialogue')
+    assert(finished&&progress>1&&path>1&&!stand.visible,'real rig leaves toward actual breach, then releases the turn to dialogue')
     actor.update(true,at,.15,null,false,false,true,true,false);assert(!stand.visible,'non-replayable saved departure')
     console.log('Juzo packed runtime actor: Volley visibly changes pose; shared gait leaves via actual wall gap.')
   }finally{globalThis.fetch=fetch;layer.clear()}

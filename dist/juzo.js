@@ -8,7 +8,7 @@ import {breachBlast,blastLight} from './breach-blast.js'
 // the off-camera volley or block the player while its group is empty.
 export function juzo(layer,wall){
   const post=wall.trigger
-  let mixer,clips,active,head,lookTime=0,nod=0,blast,body,shown=false,leaving=0,exitDone
+  let mixer,clips,active,head,lookTime=0,nod=0,blast,body,shown=false,leaving=0,exitDone,exitProgress
   const loader=resident(layer,'juzo',(model,rig)=>{
     if(!model.getObjectByProperty('isMesh',true)||
       ['Carry','Volley','Unarmed'].some((name,i)=>model.animations[i]?.name!==name))throw Error('重藏模型或动作缺失')
@@ -29,14 +29,14 @@ export function juzo(layer,wall){
     if(active!==clips[1]||t<.04){active?.stop();active=clips[1].reset().play()}
     mixer.setTime(t)
   }
-  function afterDeparture(done,signal){
+  function afterDeparture(done,signal,progress){
     if(!shown||!mixer){done(false);return}
-    exitDone=done
+    exitDone=done;exitProgress=progress
     signal?.addEventListener('abort',()=>{if(exitDone===done){exitDone=null;finishDeparture()}},{once:true})
   }
   function finishDeparture(played=false){
     body=null;shown=stand.visible=false
-    const done=exitDone;exitDone=null;done?.(played)
+    const done=exitDone;exitDone=exitProgress=null;done?.(played)
   }
   function clearBlast(){blast?.dispose();blast=null}
   function update(here,player,dt,shot,party=false,scan=false,motion=true,gone=false,departing=false){
@@ -48,7 +48,9 @@ export function juzo(layer,wall){
         finishDeparture();return
       }
       const x0=post.x-1.28,z0=post.z-.74,dx=wall.edge.x-x0,dz=wall.edge.z-1.1-z0,dist=Math.hypot(dx,dz)
+      const before=leaving
       leaving=Math.min(dist,leaving+Math.min(dt,.12)*3)
+      if(leaving>before)exitProgress?.()
       if(leaving>=dist){finishDeparture(true);return}
       // Matching skeleton but no baked run: use the shared gait, never a
       // different character or a sliding unanimated model.

@@ -247,7 +247,7 @@ async function boot(){
       if(map!==origin||!trip.state.worldState?.flags?.field_post_juzo_departed)return false
       story.dataset.shot='post';story.dataset.postCue='depart'
       signal.addEventListener('abort',restore,{once:true})
-      gunner.afterDeparture(done,signal);return true
+      gunner.afterDeparture(done,signal,progress);return true
     }
     if(cue.actor!=='yinling'||typeof cue.clip!=='string'||view!=='walk'||duel.active||ride)return false
     const clip=hero.storyClip?.(cue.clip)

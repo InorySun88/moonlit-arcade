@@ -129,7 +129,7 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 /* Keep her raised wrist in front of Juzo's bow without moving either portrait. */
 #awakening[data-shot=post] [data-pose=yinling-pain]{z-index:1}
 .storyArt .postSpeaker[data-loading]{visibility:hidden}
-body:has(#awakening[open]:is([data-shot=votive],[data-shot=post],[data-shot=grille])) :is(#top,#journey,#minimap,#wallGuide,#talkFujino,#touch,#quick,#toast,footer){visibility:hidden}
+body:has(#awakening[open]:is([data-shot=votive],[data-shot=post],[data-shot=grille],[data-scene-action])) :is(#top,#journey,#minimap,#wallGuide,#talkFujino,#touch,#quick,#toast,#openingFoe,footer){visibility:hidden}
 :is([data-shot=votive],[data-shot=post],[data-shot=grille]) .storyBox::before{background:linear-gradient(transparent,#080c1bf0 25%,#070d1b 85%)}
 [data-shot=join] .storyArt .fujino{animation:companion-join 1.35s ease-in-out both}
 @keyframes companion-join{0%{left:53%;opacity:1}70%{left:23%;opacity:1}100%{left:21%;opacity:0}}

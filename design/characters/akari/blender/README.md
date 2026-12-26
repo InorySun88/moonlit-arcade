@@ -1,5 +1,20 @@
 # 朱里与朝凪、夕凪　·　Blender 制作版
 
+## 当前游戏导出 · #302
+
+在 `?demo=akari` 中，流畅和均衡加载 [Akari-Field.glb](Akari-Field.glb)，电影加载 [Akari.glb](Akari.glb)。原有 `akari.bin` 仍承担加载过渡和备用骨架。主线基准为 `5fe05623`。
+
+| 档位 | 顶点 | 三角面 | 其中脸部 | 单遍绘制 | 文件字节 |
+|---|---:|---:|---:|---:|---:|
+| Lite | 73,951 | 120,398 | 20,515 | 36 | 9,486,424 |
+| Full | 177,533 | 305,392 | 43,675 | 36 | 17,325,552 |
+
+根据下方持武正稿、右侧视图和 E01、E02 调整眉弓眼睑、鼻唇、下颌、黑瓷扣及额发。嘴缝与右虎牙随原脸部网格插值，保留 Blink、Smirk。收拢挥刀经过的外层发尾。两档均保留 108 个具名部件、原 25 种材质、6 张贴图、97 根骨和 41 段动作。
+
+本机制作记录在 `outputs/issue302-5fe05623/`。使用后台 Blender 5.2.2 从原工程另存 `work/v4/Akari.blend` 与 `Head.blend`。由 `work/tools/read.py` 读取蒙皮、UV 和动作，`work/footprint.py` 保留每只靴下部凸包的 675 个顶点，`work/tools/pack.mjs` 锁住五官与额发细节，精简鞋饰及衣料，合批同材质服装并共享字节相同的动画数据。输出与 `dist/art/cast/` 中同名文件逐字节一致。用 `node prepare-character-assets.mjs --check`、`node check-akari.mjs`、`node check-locomotion.mjs` 和 `node run-checks.mjs` 复核。工程、对照图与 `review.html` 保留在本机。
+
+## 历史版本与原画来源
+
 > 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
 [全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/akari/blender/Akari.blend) · [独立头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/akari/blender/Head.blend) · [近景](Akari.glb) · [战斗](Akari-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/akari/blender/viewer.html) · [动作短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/akari/blender/review/motion.mp4) · [原版](../README.md)

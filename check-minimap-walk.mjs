@@ -101,8 +101,8 @@ for(const g of gates){
 assert(repainted>5,'closed gates must show: '+repainted)
 console.log('Minimap: '+cells+' cells on foot match a new map; no floor samples when crossing.')
 
-// Opening the map leaves the closed room list with its prompt alone. Touch, mouse and keyboard
-// find every room in it, and so does a layout whose width comes from the longest name.
+// The map opens before its closed room list is filled. The rooms follow in short steps on their
+// own, or at once for touch, mouse, keyboard and a layout as wide as the longest name.
 {
   const node=()=>{
     const own={},list=[],anything=new Proxy(()=>anything,{get:(o,k)=>k===Symbol.toPrimitive?()=>0:k===Symbol.iterator?()=>[].values():anything})
@@ -113,12 +113,15 @@ console.log('Minimap: '+cells+' cells on foot match a new map; no floor samples 
       set:(o,k,v)=>{own[k]=v;return true}
     })
   }
-  let nodes,position,reached
+  let nodes,position,reached,painted
+  const later=globalThis.setTimeout
+  globalThis.setTimeout=step=>step()
+  globalThis.requestAnimationFrame=step=>painted.push(step)
   globalThis.Option=function(text,value){this.text=text;this.value=value}
   globalThis.innerHeight=390
   globalThis.getComputedStyle=()=>({position})
   const open=()=>{
-    nodes={}
+    nodes={};painted=[]
     globalThis.document={getElementById:id=>nodes[id]??=node(),createElement:node,get activeElement(){return reached&&nodes.roomPicker}}
     atlas({trip:journey,map:area,currentRoom:0,currentFloor:1,txt:(en,zh)=>zh,preview:()=>false},()=>{})
     return nodes.roomPicker
@@ -130,11 +133,23 @@ console.log('Minimap: '+cells+' cells on foot match a new map; no floor samples 
   position='static'
   for(const way of ['onpointerdown','onfocus']){
     const picker=open()
-    assert.equal(picker.length,1,'The closed room list is filled before anyone reaches it')
+    assert.equal(picker.length,1,'The closed room list is filled before the map is painted')
     picker[way]();full(picker)
     picker[way]();full(picker)
   }
+  const unreached=open()
+  for(let n=1;painted.length;){
+    painted.shift()()
+    assert(unreached.length-n<=260,'Too many rooms in one step: '+(unreached.length-n))
+    n=unreached.length
+  }
+  full(unreached)
+  const halfway=open()
+  painted.shift()();halfway.onfocus();full(halfway)
+  while(painted.length)painted.shift()()
+  full(halfway)
   reached=true;full(open());reached=false
   position='absolute';full(open())
-  for(const k of ['document','Option','innerHeight','getComputedStyle'])delete globalThis[k]
+  globalThis.setTimeout=later
+  for(const k of ['document','Option','innerHeight','getComputedStyle','requestAnimationFrame'])delete globalThis[k]
 }

@@ -295,6 +295,7 @@ function sheet(z){
   if(d===6&&z.level!==1)return z.level<1?12:13
   return d
 }
+const afterPaint=next=>requestAnimationFrame(()=>setTimeout(next))
 let fitPicker
 globalThis.addEventListener?.('resize',()=>{if($('chart').open)fitPicker()})
 export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin,initialRegion},reveal){
@@ -568,12 +569,22 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     // floor is first shown. The journey cannot change while the map is open.
     const drawnRooms=[]
     if(area.survey)for(const [i,z] of all.entries())draw(z,i)
-    // Hundreds of names for a closed list: add them once it is reached by touch, mouse
-    // or keyboard, or where the longest one sets its width (the layouts that float it).
-    const nameRooms=()=>{if(picker.length<2)picker.append(...all.map((z,i)=>new Option(labelOf(z,i),String(z.id))))}
-    picker.onpointerdown=picker.onfocus=nameRooms
-    fitPicker=()=>{if(getComputedStyle(picker).position==='absolute')nameRooms()}
-    if(document.activeElement===picker)nameRooms()
+    // Hundreds of names for a closed list: show the map first, then add them in short
+    // steps. Whoever reaches the list sooner, or a layout that takes its width from the
+    // longest name, gets the rest at once.
+    const nameRooms=(count=all.length)=>{
+      const from=picker.length-1
+      picker.append(...all.slice(from,from+count).map((z,k)=>new Option(labelOf(z,from+k),String(z.id))))
+    }
+    const nameRest=picker.onpointerdown=picker.onfocus=()=>nameRooms()
+    const nameSome=()=>{
+      if(picker.onfocus!==nameRest||picker.length>all.length||!$('chart').open)return
+      nameRooms(260)
+      afterPaint(nameSome)
+    }
+    afterPaint(nameSome)
+    fitPicker=()=>{if(picker.length<=all.length&&getComputedStyle(picker).position==='absolute')nameRest()}
+    if(document.activeElement===picker)nameRest()
     let overview=true,deck=local?currentFloor:1
     const tower=document.createElement('button')
     function filter(level,room){

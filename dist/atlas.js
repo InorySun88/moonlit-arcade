@@ -1,6 +1,6 @@
 import {regions,foxHall,districtOrder} from './regions.js'
 import {sections} from './avenue-plan.js'
-import {avenueSurvey,mainRoad,surveyFrame,cellarDiagram,roomPath} from './avenue-map.js'
+import {avenueSurvey,chestTally,mainRoad,surveyFrame,cellarDiagram,roomPath} from './avenue-map.js'
 import {span} from './area.js'
 import {wallSections,sectionOf,wallFloor,fujinoPost,knowsJuzo} from './outer-wall-plan.js'
 import {rise} from './tower.js'
@@ -327,6 +327,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       cells:z.cells.map(c=>({u:c.v,v:-c.u-1,log:c.log}))}))
     const here=local?currentRoom:-1,seen=n=>visited[id+':'+n]
     const count=all.filter(r=>seen(r.id)).length
+    // Only rites already walked into: the map never gives away one not found yet.
+    const riteLeft=z=>z.type==='隐藏Boss'&&seen(z.id)&&!trip.clearedBoss(z.bossTile,id)
     $('visited').textContent=txt('Explored ','已探索 ')+count+' / '+all.length+'　·　'+txt('Castle ','全城 ')+Object.keys(visited).length
     $('chartTitle').textContent=title(area.area)
     tab.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id)))
@@ -378,7 +380,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         const tip=preview()?txt(' Tap a room or landmark to show its floor.',' 点房间或地标定位楼层'):txt(' Tap a district to locate it.',' 点片区查看房间')
         const state=trip.revision+'/'+drawnGates.map(g=>g.open?'1':'0').join('')+'/'+tip
         if(previous!==state){
-          survey.innerHTML=avenueSurvey(area,here,txt,road)
+          survey.innerHTML=avenueSurvey(area,here,txt,road,trip)
           back=button(survey,txt('Back to detail','返回局部'),()=>{survey.hidden=true;filter(area.curtain?district(here):null);open.focus()})
           survey.prepend(back,tip)
           previous=state
@@ -405,6 +407,11 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     }
     if(!id){
       const post=fujinoPost(area,trip.state)
+      // A rite passed by stays listed with what it asks for until it is won.
+      for(const z of all)if(riteLeft(z)){
+        const need=trip.riteGate(z.id)
+        if(need||z.id!==foxHall.id)locate('',z.en+(need?' · Locked':''),z.name+(need?' · '+need:''),z)
+      }
       for(const room of [0,84,18,637,642,5,38,750,85,840,491,495,37,92,26,33,43,56,490,39,509,501]){
         const z=area.zones.get(room)
         const device=area.curtain.devices.find(g=>(g.foot||g.doorway||g.trigger).id===room)
@@ -471,9 +478,10 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       const z=area.zones.get(p.room)
       button(routes,floorLabel(z.level,area.curtain&&z)+'　› '+title(p.name?p:regions[p.to]),()=>jump(area,z,p.cell)).title=txt('Go to gate','前往门厅')
     }
-    const legend=preview()?'':area.keep?'金色高廊　银色王廷　青色深层　红线未通':area.chapel?'金色高廊　银色中殿　青色水渠　红线未通':area.survey?'金色浅层　银色中层　青色深层　虚线未通　·　点房间指路':!id?txt('North ↑  Gold road · White statues · Gold chests','北 ↑　金线 主路　白星 圣像　金匣 宝箱')+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Latch ◎   Stair ◆   Door ✦','北 ↑　青环 门闩　◆ 楼梯　✦ 门'):''
+    let tally=''
+    const legend=()=>preview()?'':area.keep?'金色高廊　银色王廷　青色深层　红线未通':area.chapel?'金色高廊　银色中殿　青色水渠　红线未通':area.survey?'金色浅层　银色中层　青色深层　虚线未通　·　点房间指路':!id?txt('North ↑  Gold road · White statues · ','北 ↑　金线 主路　白星 圣像　')+(tally?txt('Chests ','宝箱 ')+tally:txt('Gold chests','金匣 宝箱'))+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Latch ◎   Stair ◆   Door ✦','北 ↑　青环 门闩　◆ 楼梯　✦ 门'):''
     let caption=''
-    const note=()=>{$('mapNote').textContent=caption||legend||txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
+    const note=()=>{$('mapNote').textContent=caption||legend()||txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
     const mark=(z,b,x,y,style)=>{
       if(authored&&!area.survey)[x,y]=[y,-x]
       const dot=document.createElement('i')
@@ -555,6 +563,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
           mark(drawn,b,g.trigger.u+.5,g.trigger.v+.5,'horn'+(g.open?' raised':''))
         if(z.type==='休息'||z.type==='入口')mark(drawn,b,z.cells[0].u+.45,z.cells[0].v+.25,'votive')
         for(const t of z.caches||[])if(trip.unopened(t))mark(drawn,b,t.u+.78,t.v+.23,'cache')
+        if(riteLeft(z))mark(drawn,b,z.bossTile.u+.24,z.bossTile.v+.5,'sentry')
         for(const t of z.cells)if(t.mirror||t.rear)mark(drawn,b,t.u+.5,t.v+.72,'glass')
       }
       if(road?.has(z.id))b.classList.add('procession')
@@ -621,6 +630,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         }
       }
       const vault=!area.avenuePlan&&level!=null&&rooms.find(z=>z.name.includes('藏兵室「'))
+      if(!id)tally=chestTally(rooms,trip)
       caption=vault?txt('Vault · ',floorLabel(level)+'　')+vault.name+(trip.state.cleared[id+':'+vault.id]?txt(' · Opened',' · 已开启'):''):''
       if(preview())caption=overview
         ?txt('Tap a room or landmark to show its floor, then tap a room to teleport.','点房间或地标定位楼层，再点房间传送')

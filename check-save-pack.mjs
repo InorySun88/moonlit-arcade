@@ -69,3 +69,53 @@ for(const mode of ['all-cards','challenge']){
   assert(!again.save());own.setItem=write;assert(again.save());assert.equal(again.error,'')
 }
 console.log('Two tabs: the older one stops saving and says why.')
+// The same moment in two browser tabs: each has its own module, and hears of the
+// other's writes late, as in Chromium. At most one may report success.
+{
+  const disk=new Map(),tabs=[],held=new Set(),lines=[],later=(f,ms=1)=>setTimeout(f,ms),lag=5
+  globalThis.Storage=class{
+    constructor(){this.seen=new Map(disk);tabs.push(this)}
+    getItem(k){return this.seen.get(k)??null}
+    setItem(k,v){
+      this.seen.set(k,v)
+      later(()=>{disk.set(k,v);for(const t of tabs)if(t!==this)t.seen.set(k,v)},lag)
+    }
+  }
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{async request(k,o,run){
+    await new Promise(r=>later(r))
+    if(held.has(k))return run(null)
+    held.add(k);try{return await run({name:k})}finally{held.delete(k)}
+  }}}})
+  globalThis.BroadcastChannel=class{
+    constructor(name){this.name=name;lines.push(this)}
+    postMessage(data){for(const l of lines)if(l!==this&&l.name===this.name)later(()=>l.onmessage({data:structuredClone(data)}))}
+  }
+  globalThis.addEventListener??=()=>{}
+  globalThis.SoulGame=G // The rule modules are shared, so both tabs use the rules they were added to.
+  const other=await import('./dist/rpg.js?tab=2'),until=async(f,why)=>{
+    for(let n=0;n<500;n++){if(f())return;await new Promise(r=>later(r,10))}
+    assert.fail(why)
+  }
+  for(const mode of ['all-cards','challenge']){
+    const start=(make,at)=>{
+      const t=make(world,buildMap(JSON.parse(input('area.json'))),at,418,mode)
+      t.begin({newGame:true});return t
+    }
+    const a=new Storage(),b=new Storage(),one=start(createJourney,a),same=()=>[...a.seen].join()===[...b.seen].join()
+    await until(()=>one.save(),'a single tab saves')
+    await until(same)
+    // Continuing in the second tab takes the save over from the first.
+    const two=start(other.createJourney,b)
+    assert(!two.save(),'the save still belongs to the first tab')
+    await until(()=>two.save(),'the second tab takes over');assert(one.blocked&&!one.save());assert.match(one.error,/另一个页面更新了存档/)
+    await until(same)
+    // Both save in one tick, before either write is known to the other.
+    const again=start(createJourney,a);let wins=0
+    again.state.gold+=1;two.state.gold+=2
+    for(const t of [again,two])wins+=t.save()===true
+    assert.equal(wins,1,'both tabs reported success')
+    await until(()=>again.blocked);assert(two.active&&two.save());await until(same)
+    assert.equal(JSON.parse(disk.get([...disk.keys()].at(-1))).state.gold,two.state.gold)
+  }
+  console.log('Two browser tabs: only the one that holds the slot saves.')
+}

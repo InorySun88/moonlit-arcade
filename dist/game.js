@@ -303,6 +303,7 @@ async function boot(){
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
+  let saveError=''
   const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=(saved,area=trip.map)=>{
@@ -992,7 +993,9 @@ async function boot(){
         stamp()
         // A journey stopped by its save no longer redraws the field, so keep saying why.
         if(view==='walk'&&!tour&&!trip.active&&trip.error&&!$('toast').classList.contains('show'))hint(txt('Saving has stopped. Refresh the page to continue.',trip.error),1e8)
+        if(view==='title'&&trip.blocked&&!$('play').disabled)cover()
         if(view==='walk'&&!tour&&trip.active){
+          if(saveError!==trip.error&&!duel.active){saveError=trip.error;play.fieldUI()}
           play.walk(player,yaw,!vista&&!paused()?footDistance:0)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
             const opened=trip.fieldContact(player,yaw,fieldTime+=dt)

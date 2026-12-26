@@ -115,6 +115,27 @@ try{
     await press($('#survey g[data-focus="46"] text'))
     assert.equal(await $('#rooms .located').getAttribute('data-room'),'46')
     await arrive(46,'秘仪 · 第三杯')
+    // A travel close can release generated controls without losing the current room.
+    const released=()=>page.waitForFunction(()=>!document.querySelector('#chart').open&&
+      ['regions','rooms','landmarks','floors','routes','roomPicker','survey'].every(id=>!document.getElementById(id).firstChild))
+    await released()
+    await page.keyboard.press('m')
+    await $('#chart[open] #rooms button:visible').first().waitFor()
+    const signature=()=>page.evaluate(()=>[
+      document.getElementById('chartTitle').textContent,
+      document.querySelector('#rooms .here')?.dataset.room,
+      ...Array.from(document.querySelectorAll('#rooms [data-room]'),b=>b.dataset.room),
+      ...Array.from(document.getElementById('roomPicker').options,o=>o.value)])
+    const prior=await signature()
+    await page.evaluate(()=>{
+      document.querySelector('#chart .close').click()
+      document.getElementById('atlas').click() // The first close event is still queued.
+    })
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+    assert(await $('#chart[open]').isVisible())
+    assert.deepEqual(await signature(),prior)
+    await page.keyboard.press('Escape')
+    await released()
     await page.close()
   }
 }finally{await browser.close()}

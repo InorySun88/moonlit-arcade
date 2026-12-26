@@ -162,7 +162,65 @@ export function restoreCell(map,p){
   if(Math.abs(map.floor(p.x,p.z,false,p.y)-p.y)<.001&&map.clear(p.x,p.z,.29,0,p.y,p))return tile
 }
 
+// The save as this page last knew it, by storage and slot.
+const pageSaves=new WeakMap()
+// localStorage cannot compare and write as one step, and tabs learn of each other's
+// writes late. So one page at a time holds a slot's lock, and only that page writes it.
+// Other storage, and browsers without locks, keep the comparison in writeSave() alone.
+const seats=new Map()
+function slotSeat(storage,key){
+  if(!(globalThis.Storage&&storage instanceof Storage&&globalThis.navigator?.locks&&globalThis.BroadcastChannel))return
+  if(seats.has(key))return seats.get(key)
+  const line=new BroadcastChannel(key),trips=new Set()
+  const mine=()=>pageSaves.get(storage)?.[key]??null,disk=()=>storage.getItem(key)
+  let free,last,heard,busy=false,away=false
+  const grab=()=>new Promise((done,fail)=>navigator.locks.request(key,{ifAvailable:true},lock=>{
+    done(!!lock)
+    return lock&&new Promise(r=>free=r)
+  }).catch(fail))
+  const pause=ms=>new Promise(done=>{heard=done;setTimeout(done,ms)})
+  const stale=()=>last!==undefined&&last!==mine()
+  const seat={held:false,trips,async take(){
+    if(busy||away||seat.held)return
+    busy=true;last=undefined
+    try{
+      // Never steal the lock: a page stuck in a long task may still save before it hears.
+      for(let n=0;!stale()&&!await grab();n++){
+        if(n===8)for(const t of trips)t.waiting()
+        line.postMessage({ask:mine()})
+        await pause(80)
+      }
+      // Without an answer the last holder may have just closed. Let its final write arrive.
+      if(last===undefined)await pause(100)
+    }catch{} // Locks refused here: compare only.
+    busy=false
+    if(away)return free?.()
+    if(stale()){free?.();return lose()}
+    seat.held=true
+    for(const t of trips)t.granted()
+  }}
+  function lose(){for(const t of trips)t.lost();trips.clear()}
+  // Say what was written last: the lock can reach the next page before the write does.
+  const drop=()=>{
+    seat.held=false
+    line.postMessage({last:disk()})
+    free?.()
+  }
+  line.onmessage=({data})=>{
+    if('last' in data){last=data.last;heard?.()}
+    else if(seat.held){
+      // Only a page that read the latest save may take over.
+      if(data.ask!==disk())return line.postMessage({last:disk()})
+      lose();drop()
+    }
+  }
+  addEventListener('pagehide',()=>{away=true;if(seat.held)drop()})
+  addEventListener('pageshow',()=>{away=false})
+  seats.set(key,seat)
+  return seat
+}
 export function createJourney(world,entry,storage,seed,mode='all-cards'){
+  const known=text=>{if(storage)pageSaves.set(storage,{...pageSaves.get(storage),[key]:text})}
   const key=saveSlot(mode),backup=key+'.backup'
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
   const zones=W.apply(world,w=>upperGalleries(w,entry,cellarMap,chapel)),maps=[]
@@ -350,6 +408,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function read(){
     try{
       original=storage?.getItem(key)??null
+      known(original??undefined)
       if(original===null){
         incompatible=!!storage&&(hasLegacySave(storage,mode)||storage.getItem(backup)!=null)
         return false
@@ -446,7 +505,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function afterErase(legacy){
     suspend()
     map=area(0);location=armed=null;alertAt=null;closing=false
-    original=null;storageError=''
+    original=null;known(undefined);storageError=''
     already=blocked=foreignSave=false;incompatible=legacy;awakening=true
     fresh();minimapRevision=++revision
   }
@@ -471,6 +530,16 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     return writeSave()
   }
+  function overtaken(){
+    blocked=true
+    storageError='另一个页面更新了存档，请刷新后继续'
+    suspend()
+  }
+  const holder={
+    lost(){if(ready)overtaken()},
+    waiting(){if(ready){storageError='另一个页面还在使用这个存档，请关闭它后继续';revision++}},
+    granted(){if(ready){revision++;writeSave()}},
+  }
   function writeSave(){
     clearTimeout(pendingSave)
     pendingSave=null
@@ -487,8 +556,18 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         return
       }
       if(already&&raw===null){storageError='存档已删除，请刷新后继续';suspend();return}
-      storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
-      original=undefined
+      // Another tab may have moved on since this page last read or wrote the save.
+      const mine=pageSaves.get(storage)?.[key]
+      if(mine!==undefined&&raw!==mine){
+        overtaken()
+        return
+      }
+      const seat=slotSeat(storage,key)
+      seat?.trips.add(holder)
+      if(seat&&!seat.held){seat.take();return} // granted() writes it
+      const text=JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt})
+      storage.setItem(key,text)
+      original=undefined;known(text)
       already=true;storageError=''
       return true
     }catch{

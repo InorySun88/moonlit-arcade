@@ -6,6 +6,47 @@ import {fujinoPost} from './dist/outer-wall-plan.js'
 import {status} from './dist/friendships.js'
 import {gains} from './dist/satchel.js'
 import {saveSlot} from './dist/save-slots.js'
+// Shared test setup: earn the live first-chapter target level with the actual
+// fixed reward caches, guards and bounded native roaming. This is not a level-one
+// weapon benchmark and does not edit enemy HP, player HP, RNG or the rewards.
+export function prepareRankedCrown({G,j,home,go,chest}){
+  const s=j.state
+  for(const [r,c] of [[12,1],[50,7],[2,2],[55,1],[13,1],[22,3]])chest(r,c)
+  go(home);assert(j.dispatch({type:'autoBuild'}).ok)
+  const deck=[]
+  for(const [key,limit] of [['swallow',3],['leap',3],['thunder',3],['combo',3],['retreat',2],['isshin',1],['basic',20]]){
+    const id='katana_'+key;deck.push(...Array(Math.min(s.souls.red[id]||0,limit,20-deck.length)).fill(id))
+  }
+  assert(j.dispatch({type:'weaponDeck',family:'katana',cards:deck}).ok)
+  for(const id of Object.values(s.equipment))while(j.dispatch({type:'upgrade',uid:id}).ok){}
+  trainRankedCrown({j,home,go})
+}
+// The live crown is a late fight, not the historical level-one weapon dummy.
+// Earn its recommended level through real guard fights after lawful gear and
+// deck preparation, without interfering with a caller's collected offerings.
+export function trainRankedCrown({j,home,go}){
+  const s=j.state
+  for(const id of [5,840]){
+    go(home);assert(j.interact().rest)
+    const tile=j.map.zones.get(id).bossTile,feet={x:tile.x,y:tile.h,z:tile.z}
+    if(j.clearedBoss(tile))continue // a caller's real story clear already paid for this guard
+    go(tile);j.fieldContact(feet,0,0);if(!s.battle)assert(j.fieldContact(feet,0,3)?.ok)
+    assert(s.battle);for(let n=0;s.battle&&n<150;n++)assert(j.dispatch({type:'auto'}).ok)
+    assert.equal(j.receipt?.outcome,'win');j.leave()
+  }
+  for(let k=0;s.lv<4&&k<8;k++){
+    go(home);assert(j.interact().rest)
+    const tile=j.map.zones.get(875).cells[0],pos={x:tile.x,y:tile.h,z:tile.z};go(tile)
+    for(let m=0;m<3000&&!s.battle;m++){
+      const {x,z}=pos;j.map.walk(pos,(m%20<10?1:-1)*.125,0);j.enter(pos,0)
+      j.walkRisk(pos,0,Math.hypot(pos.x-x,pos.z-z))
+    }
+    assert(s.battle?.encounterContext.roaming)
+    for(let n=0;s.battle&&n<150;n++)assert(j.dispatch({type:'auto'}).ok)
+    assert.equal(j.receipt?.outcome,'win');j.leave()
+  }
+  assert(s.lv>=4);go(home);assert(j.interact().rest)
+}
 export function checkCheckpointLoss({G,make,newMemory}){
   // The loss list is longest here. Its button stays on screen however little of the list fits.
   const css=readFileSync(new URL('./dist/battle.css',import.meta.url),'utf8')
@@ -30,22 +71,14 @@ export function checkCheckpointLoss({G,make,newMemory}){
     assert.equal(status(s,'fujino').held,1)
     let summons=[],win
     if(limited){
-      for(const [r,c] of [[12,1],[50,7],[2,2],[55,1],[13,1],[22,3]])chest(r,c)
-      go(home);assert(j.dispatch({type:'autoBuild'}).ok)
-      const deck=[]
-      for(const [key,limit] of [['swallow',3],['leap',3],['thunder',3],['combo',3],['retreat',2],['isshin',1],['basic',20]]){
-        const id='katana_'+key;deck.push(...Array(Math.min(s.souls.red[id]||0,limit,20-deck.length)).fill(id))
-      }
-      assert(j.dispatch({type:'weaponDeck',family:'katana',cards:deck}).ok)
-      for(const id of Object.values(s.equipment))while(j.dispatch({type:'upgrade',uid:id}).ok){}
-      assert(j.interact().rest)
+      prepareRankedCrown({G,j,home,go,chest})
       go(j.map.zones.get(43).bossTile);assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0')
       for(let i=0;s.battle&&i<150;i++)assert(j.dispatch({type:'auto'}).ok)
       win=j.receipt;assert.equal(win.outcome,'win');j.leave()
       summons=Object.entries(s.summonOwned.boss_lord_0)
       assert.equal(summons.length,5);assert(summons.every(([,n])=>n===3))
       assert(win.unlocks.includes('区域印记 · 月影通行')&&win.unlocks.includes('灰卡槽位 0 → 1'))
-      go(home)
+      go(fujinoPost(j.map,s))
       // A spent offering is not still in the bag. Only the newly earned
       // friendship rank and its reward should be reported.
       assert(j.offer('fujino',0).ok)

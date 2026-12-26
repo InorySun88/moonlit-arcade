@@ -12,7 +12,8 @@ import {awakening} from './awakening.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
-import {bindModelQuality} from './character-model.js'
+import {bindModelQuality,characterModel} from './character-model.js'
+import {tierFor} from './character-assets.js'
 import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
@@ -49,7 +50,10 @@ const titleMaps=['night','vesper','wall','slate','carving','glass','banner','vel
 const params=new URLSearchParams(location.search)
 bindModelQuality($('quality'))
 const requested=params.get('demo')
-const demo=requested!=='yinling'&&Object.hasOwn(trainees,requested)?requested:null
+// A standing appearance in the non-saving tour, outside the playable roster.
+const standing=requested==='sakuya'
+const demo=(standing||requested!=='yinling'&&Object.hasOwn(trainees,requested))?requested:null
+const guest=standing?{english:'Sakuya',name:'雨宫朔夜'}:trainees[demo]
 const mode=params.get('mode')==='challenge'?'challenge':'all-cards'
 let cn=!wantsEnglish(params)
 const txt=(en,zh)=>cn?zh:en
@@ -202,15 +206,58 @@ async function boot(){
   load.value=55
   let yinling
   const roster=practiceRoster(()=>yinling??=(fieldModel?playableYinling(fieldModel):createYinling(demo?null:tex,kit)))
-  const tourFighter=demo?await roster.load(demo):null
+  const tourFighter=demo&&!standing?await roster.load(demo):null
   const hero=(tourFighter||roster.resident()).avatar
+  const standModel=standing?characterModel(demo,hero.root):null
+  let expression=1,faceStart=null
+  // One second per expression. Play only the authored transition, then hold the pose.
+  function poseFace(){
+    if(faceStart===null)return standModel.sample('Idle',motion.checked?time:0)
+    const u=motion.checked?min(1,(time-faceStart)/.24):1
+    const previous=expression===1?7:expression-2
+    standModel.sample('Expressions',u===1?expression-.5:previous+.85+u*(previous===7?.15:.43))
+  }
+  function faceLabel(){caption('demoFace',txt('Expression ','表情 ')+expression+'/8 · E')}
+  if(standModel){
+    hero.rig.visible=false
+    if(!await standModel.start()){standModel.stop();throw Error('Standing model unavailable')}
+    const picker=$('quality'),buttons=[$('demoRetry'),$('qualityRetry')]
+    let latest
+    function status(){
+      const ready=standModel.tier===tierFor(picker.value)
+      for(const b of buttons){
+        b.hidden=ready
+        b.disabled=!!latest
+        b.textContent=ready?'':latest?txt('Loading model…','模型加载中…'):txt('Model load failed · Retry','模型加载失败 · 重试')
+      }
+    }
+    async function switchModel(){
+      // Join the quality selector's request, or retry the same tier after a failure.
+      const pending=latest=standModel.refresh()
+      status()
+      await pending
+      if(latest!==pending)return
+      latest=null
+      status()
+    }
+    picker.addEventListener('input',switchModel)
+    for(const b of buttons)b.onclick=switchModel
+    status()
+    $('demoFace').onclick=()=>{
+      expression=expression%8+1
+      faceStart=time
+      poseFace()
+      faceLabel()
+    }
+    addEventListener('pagehide',e=>{if(!e.persisted)standModel.stop()})
+  }
   const blessing=prayerLight(scene)
   const player=V()
   // A saved location or its KO checkpoint can be in another district. A
   // fresh/incompatible slot has no remote dependency. Prime an explicit tour
   // link here too, using the public atlas number rather than the engine ID.
   const initial=[trip.map.area.id,trip.state?.checkpoint?.zone]
-  if(/^\d+$/.test(params.get('room')||''))initial.push(regions.find(r=>r.number===params.get('map'))?.id)
+  if(!standing&&/^\d+$/.test(params.get('room')||''))initial.push(regions.find(r=>r.number===params.get('map'))?.id)
   await Promise.all(initial.map(readPainter))
   while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   const regionLoading=districtLoading(loading,txt)
@@ -436,7 +483,7 @@ async function boot(){
   function locationText(short=compactHUD()){
     const here=map.zones.get(currentRoom),district=regions[here?.outpost?.area]||map.area
     const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
-    caption('modeLabel',demo?(txt(trainees[demo].english||demo,trainees[demo].name)+txt(' · No save',' · 试演不存档')):area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
+    caption('modeLabel',demo?(txt(guest.english||demo,guest.name)+txt(' · No save',' · 试演不存档')):area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(short){
@@ -483,7 +530,7 @@ async function boot(){
     tour?.actor?.hide()
     caption('leaveTour',txt('End tour','结束参观'))
     tour=null
-    $('leaveTour').hidden=$('guestPractice').hidden=$('demoFight').hidden=$('demoFlourish').hidden=true
+    $('demoFace').hidden=$('leaveTour').hidden=$('guestPractice').hidden=$('demoFight').hidden=$('demoFlourish').hidden=true
   }
   function title(){
     if(demo)return location.replace(campaignURL(mode))
@@ -532,13 +579,19 @@ async function boot(){
     if(view==='free')return title()
     leaveLookout()
     entrance=null
-    portrait=figure||portrait==='close'?'figure':portrait==='figure'?false:'close'
-    yaw=portrait?-heading-(portrait==='close'?.19:.027):PI-heading
-    portraitDistance=portrait==='close'?.864:3.28
+    if(tour?.standing){
+      portrait=figure||portrait==='close'?'figure':'close'
+      yaw=-heading
+      portraitDistance=portrait==='close'?.64:3.57
+    }else{
+      portrait=figure||portrait==='close'?'figure':portrait==='figure'?false:'close'
+      yaw=portrait?-heading-(portrait==='close'?.19:.027):PI-heading
+      portraitDistance=portrait==='close'?.864:3.28
+    }
     pitch=portrait?-.021:-.068
     shoulder=portrait?0:.384
     // Start the requested close-up while a long frame is still rendering.
-    if(view==='walk'&&!ride&&!tour?.actor&&!duel.active)hero.detail?.(!!portrait)
+    if(view==='walk'&&!ride&&!tour?.actor&&!tour?.standing&&!duel.active)hero.detail?.(!!portrait)
     wake()
   }
   let trail,showRoute=true
@@ -832,6 +885,7 @@ async function boot(){
       const liftView=(map.area.id<=1||map.survey)&&!portrait?.32*fade(dist,.68,1.57):0
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       if(tour?.actor&&portrait)pivot.y-=.092
+      if(tour?.standing&&portrait)pivot.y+=(touch?.068:.025)*(1-fade(dist,.9,2.6))
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
       // Let the broken deck, both lamps and the suspended bottle share
@@ -926,6 +980,7 @@ async function boot(){
     const turnKey=active('ArrowRight')-active('ArrowLeft')
     yaw+=turnKey*dt*1.58
     pitch=clamp(pitch+(active('ArrowUp')-active('ArrowDown'))*dt*1.1,-1.384,upperPitch())
+    if(standModel&&view==='walk')return
     const run=view==='walk'?sprint:touchSprint||held.has('ShiftLeft')||held.has('ShiftRight')
     const v=active('KeyW')-active('KeyS')-stick.z, h=active('KeyD')-active('KeyA')+stick.x
     if(v||h||turnKey||active('ArrowUp')||active('ArrowDown')){
@@ -1139,7 +1194,8 @@ async function boot(){
     // The title and normal play use Field, including every combat view. The
     // close-up camera can request Portrait without delaying input or battle.
     hero.detail?.(!!portrait&&onFoot&&hero.root.visible&&hero.rig.visible,false)
-    if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
+    if(standModel)poseFace()
+    else if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
     tour?.actor?.walk(time,dt,walkSpeed)
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
@@ -1215,11 +1271,16 @@ async function boot(){
   }
   function controls(){
     $('portrait').hidden=view==='free'
+    if(standModel){
+      $('stick').hidden=$('run').hidden=view==='walk'
+      faceLabel()
+    }
     const toggle=$('switch')
     toggle.title=view==='free'?txt('Back to title (V)','返回标题 (V)'):txt('Free camera (V)','自由镜头 (V)')
     toggle.setAttribute('aria-label',toggle.title)
     const keys=view==='title'?[['W A S D','Move','移动'],['mouse','Look','环视'],['Shift','Toggle run','切换走跑'],['Esc','Settings','设置']]:
       view==='free'?[['W A S D','Fly','飞行'],['Q E','Height','升降'],['V','Title','返回标题'],['H','Hide UI','隐藏界面']]:
+      standModel?[['mouse','Orbit','环视'],['P','Portrait','人物视角'],['E','Expression','表情'],['H','Hide UI','隐藏界面']]:
       [['W A S D','Walk','行走'],['Shift','Toggle run','切换走跑'],['V','Free camera','自由镜头'],['P','Portrait','人物视角'],['H','Hide UI','隐藏界面']]
     $('hints').innerHTML=touch?'<span>'+txt('Drag to look · Pinch to zoom','拖动环视 · 双指缩放')+'</span>':keys.map(([code,en,zh])=>'<span>'+(code==='mouse'?'<svg><use href="#mouse"/></svg>':code.split(' ').map(k=>'<kbd>'+k+'</kbd>').join(''))+txt(en,zh)+'</span>').join('')
   }
@@ -1679,7 +1740,7 @@ async function boot(){
       graphics.toBlob(blob=>{
         if(!blob)return hint(txt('Photo unavailable','未能保存照片'))
         const a=document.createElement('a')
-        a.download=(tour?.actor?'Akari-':'Yinling-')+new Date().toISOString().replace(/[:.]/g,'-')+'.png'
+        a.download=(standModel?guest.english+'-':tour?.actor?'Akari-':'Yinling-')+new Date().toISOString().replace(/[:.]/g,'-')+'.png'
         a.href=URL.createObjectURL(blob)
         a.click()
         setTimeout(()=>URL.revokeObjectURL(a.href),3000)
@@ -1739,7 +1800,7 @@ async function boot(){
       if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
       if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
       if(tour&&(demo||tour.actor)&&!duel.active&&e.code==='KeyE'){
-        if(!e.repeat)$(demo==='tsubaki'?'guestPractice':'demoFight').click()
+        if(!e.repeat)$(standModel?'demoFace':demo==='tsubaki'?'guestPractice':'demoFight').click()
         e.preventDefault();return
       }
       if(view==='walk'&&(!tour||duel.active)&&play.key(e)){e.preventDefault();return}
@@ -1821,7 +1882,7 @@ async function boot(){
     pad.onlostpointercapture=()=>{stickPointer=null;stick.x=stick.z=0;pad.firstElementChild.style.transform=''}
     localize()
     const params=new URLSearchParams(location.search),district=params.get('map')
-    if(district){
+    if(district&&!standModel){
       // Atlas numbers are public URL identifiers, not the internal region IDs.
       const target=regions.find(r=>r.number===district)
       if(!open(chart,target?.id))return
@@ -1835,10 +1896,11 @@ async function boot(){
     }
   }
   if(demo){
-    tour={title:true,actor:tourFighter.actor.show?tourFighter.actor:null}
+    tour={title:true,standing,actor:tourFighter?.actor.show?tourFighter.actor:null}
     tour.actor?.show()
     $('leaveTour').hidden=false
-    if(demo==='tsubaki')$('guestPractice').hidden=false
+    if(standModel)$('demoFace').hidden=false
+    else if(demo==='tsubaki')$('guestPractice').hidden=false
     else { $('demoFight').hidden=false;$('demoFlourish').hidden=!tour.actor?.flourish }
     player.copy(birth)
     heading=PI;yaw=-PI;pitch=-.025

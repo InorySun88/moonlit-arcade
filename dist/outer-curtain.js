@@ -103,7 +103,11 @@ export function mainCurtain({layout,box,put,m,kit:k,rock}){
     box(s*(lip+49.5)/2,-6.2,gate,lip-49.5,11.6,7.42,m.stone,slate,0,640)
     box(s*(lip+20.6)/2,17.01,gate,lip-20.6,.62,7.91,m.edge,limestone,0,540)
     const top=36.4,mid=s*(reach+lip)/2,width=reach-lip
-    box(mid,(top-96)/2,gate,width,top+96,7.49,m.stone,slate,0,1160)
+    // Continue the shallow footing over the B8 wash channel (456/2–3).
+    // Resume full depth one bay east of its centre, past the vault shell.
+    const deep=s>0?9*bay:lip
+    if(s>0)box((lip+deep)/2,(top-12)/2,gate,deep-lip,top+12,7.49,m.stone,slate,0,1160)
+    box(s*(deep+reach)/2,(top-96)/2,gate,reach-deep,top+96,7.49,m.stone,slate,0,1160)
     for(const y of [top+.32,top-2.6,top-8.22,8.2])
       box(mid,y,gate,width,.79,8.15,m.edge,limestone,0,640)
     const bays=Math.round(width/bay),joint=s<0?west*bay:east*bay

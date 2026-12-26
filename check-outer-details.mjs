@@ -162,6 +162,12 @@ assert.equal(map.lift.stops.length,0)
         assert(edge>=hi-.0005,'curtain gap at '+[along,edge,at,height,shift])
       }
     }
+    // The upper east wing crosses the B8 wash channel. The camera can
+    // project into 494, so underground clearance must hold without culling.
+    for(const t of map.zones.get(456).cells.filter(t=>t.cell===2||t.cell===3)){
+      const space=new T.Box3().setFromCenterAndSize(new T.Vector3(t.x,t.h+3.5,t.z+offset),new T.Vector3(7.6,7,7.6))
+      assert(!walls.some(b=>b.max.y>=0&&b.intersectsBox(space)),'wall in wash channel 456/'+t.cell)
+    }
     const [west,east]=ends
     for(const y of [7,25])solid([west,front],[east,front],y)
     for(const x of ends){

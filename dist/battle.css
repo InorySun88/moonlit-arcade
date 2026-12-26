@@ -1193,7 +1193,12 @@
 #battle .hp.lessonTarget{display:block}
 #battle[data-lesson] #comboGuide{visibility:hidden}
 #battle[data-lesson] #explain{z-index:10}
-@media(max-height:520px) and (orientation:landscape){#battleLesson{top:28%;width:min(48vw,27rem);padding:.28em .58em;font-size:11px}#battleLesson p{margin:.05em 0 .1em}#battleLesson button{min-height:25px}}
+/* Keep the heat cost it teaches readable; a lifted card stays clear of the card text above. */
+#battle[data-lesson] #hand .linkMark{left:auto;right:-9%;transform:translateY(-85%)}
+#battle[data-lesson] #hand .peek .linkMark{transform:translateY(-45%)}
+/* A refusal sits just above the lesson box instead of over the step it points to. */
+#battle[data-lesson] #combatMessage{top:auto;bottom:calc(69% + 6px)}
+@media(max-height:520px) and (orientation:landscape){#battleLesson{top:28%;width:min(48vw,27rem);padding:.28em .58em;font-size:11px}#battleLesson p{margin:.05em 0 .1em}#battleLesson button{min-height:25px}#battle[data-lesson] #hand .linkMark{font-size:11px;padding:.1em .4em;letter-spacing:0}#battle[data-lesson] #combatMessage{bottom:calc(72% + 4px);padding:.45em 1.2em}}
 
 /* Campaign support: keep the compact meter reachable on narrow touch HUDs. */
 .assistDock{position:relative;display:flex;align-items:center;gap:.35em;margin-top:.3em;pointer-events:auto;font-size:.85em}

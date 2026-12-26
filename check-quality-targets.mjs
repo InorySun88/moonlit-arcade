@@ -16,6 +16,7 @@ try{
       setPixelRatio:r=>{ratio=r},setSize(){clears++},
       getDrawingBufferSize:v=>v.set(Math.floor(canvas.clientWidth*ratio),Math.floor(canvas.clientHeight*ratio)),
       setRenderTarget(t){
+        this.target=t
         if(!t?.depthTexture||t.texture.format!==T.RGBAFormat)return
         if(!color){
           color=t;t.addEventListener('dispose',()=>{allocated=undefined;disposals++})
@@ -24,7 +25,8 @@ try{
         allocated??=t.samples
         assert.equal(allocated,t.samples,'colour target reused attachments built for a different MSAA count')
       },
-      render(){}}
+      // The canvas has no depth buffer (see game.js): only the flat colour pass may be drawn on it.
+      render(s){if(!this.target)assert(s!==scene&&s.children.length===1&&s.children[0].material.uniforms.image,'the scene was drawn on the canvas')}}
     const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
     function frame(q,w,h,expectedDisposals){
       const old=disposals

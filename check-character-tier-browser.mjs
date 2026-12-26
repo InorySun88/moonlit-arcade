@@ -1,6 +1,7 @@
 // Exercise the shipped preset selector, duel/practice controllers and payloads in Chromium.
 // Castle-only staging keeps the graphics test small; never substitutes actors, GLBs or the renderer.
 import assert from 'node:assert/strict'
+import {saveSlot} from './dist/save-slots.js'
 import fs from 'node:fs'
 import {createServer} from 'node:http'
 import {createRequire} from 'node:module'
@@ -12,7 +13,7 @@ const server=createServer((req,res)=>{
   if(!f.startsWith(dist+sep)||!fs.existsSync(f)){res.writeHead(404).end();return}
   res.setHeader('Content-Type',mime[extname(f)]||'application/octet-stream')
   if(p==='/game.js'){
-    let s=fs.readFileSync(f,'utf8').replace('Object.assign(world,buildCastle(layer,map,kit,lights))','Object.assign(world,{stages:[172,268],update(){}})').replace('atmosphere(layer,map,world,U)','void 0')
+    let s=fs.readFileSync(f,'utf8').replace('Object.assign(world,buildCastle(layer,map,kit,lights))','Object.assign(world,{stages:[172,268],flames:[],beamSites:[],update(){}})')
     s=s.replace('const scene=new T.Scene()','const scene=globalThis.tierScene=new T.Scene()')
     res.end(s);return
   }
@@ -61,4 +62,56 @@ try{
   await preset('2');await has('yae','full')
   assert(gets.includes('Yae-Web.glb')&&gets.includes('Yae.glb.gz.1')&&gets.includes('Yae.glb.gz.2'));assert.deepEqual(errors,[])
   console.log('PASS: game preset 1→0→2→1, load failure retains field skin, live training boss changes tier and Yae full gzip decodes to a skinned actor.',gets)
+  const slots=[saveSlot(),saveSlot('challenge')]
+  for(const [id,stem,material,offset,first] of [['sakuya','Sakuya','Sakuya skin',2,1],['makoto','Makoto','01 • Complexion',1,5]]){
+    await p.close();await page()
+    await p.addInitScript(({keys,id})=>{
+      if(new URLSearchParams(location.search).get('demo')===id)for(const key of keys)localStorage.setItem(key,'untouched')
+    },{keys:slots,id})
+    await p.goto(url+'?demo='+id+'&mode=challenge&map=04&room=2',{waitUntil:'domcontentloaded'})
+    await p.waitForSelector('body.ready',{timeout:120000});await has(id,'lite')
+    assert(await p.locator('#demoFace').isVisible())
+    assert.equal(await p.locator('#demoFight:visible,#demoFlourish:visible,#guestPractice:visible').count(),0)
+    const expression=()=>p.evaluate(({material,offset})=>{
+      let face
+      window.tierScene.traverseVisible(o=>{if(o.material?.name===material)face=o.morphTargetInfluences})
+      return Math.max(1,face.indexOf(1)+offset)
+    },{material,offset})
+    assert.equal(await expression(),first)
+    await p.keyboard.press('p')
+    await p.keyboard.press('e');assert.equal(await expression(),first+1)
+    await preset('2');await has(id,'full');assert.equal(await expression(),first+1)
+    // A failed downgrade must leave the current face on screen and be retryable
+    // without picking a different preset. Hold the network response until checked.
+    const field='**/'+stem+'-Field.glb',retry=p.locator('#demoRetry')
+    const visible=()=>p.evaluate(id=>{
+      const tiers=[]
+      window.tierScene.traverseVisible(o=>{if(o.userData.cast?.id===id)tiers.push(o.userData.cast.tier)})
+      return tiers
+    },id)
+    let fail
+    const delay=new Promise(resolve=>fail=resolve)
+    await p.route(field,async route=>{await delay;await route.fulfill({status:503,body:''})},{times:1})
+    await Promise.all([p.waitForRequest(field),preset('1')])
+    assert.deepEqual(await visible(),['full']);assert.equal(await expression(),first+1)
+    assert(await retry.isVisible()&&await retry.isDisabled())
+    await p.keyboard.press('e')
+    fail()
+    await p.locator('#demoRetry:enabled').waitFor()
+    assert.match(await retry.innerText(),/重试|Retry/)
+    assert.deepEqual(await visible(),['full']);assert.equal(await expression(),first+2)
+    await retry.click();await has(id,'lite')
+    assert.equal(await p.locator('#quality').inputValue(),'1')
+    assert.deepEqual(await visible(),['lite']);assert.equal(await expression(),first+2)
+    assert(await retry.isHidden())
+    for(const n of Array.from({length:6},(_,i)=>(first+2+i)%8+1)){
+      await p.locator('#demoFace').click();assert.equal(await expression(),n)
+    }
+    await preset('0');await has(id,'lite');assert.equal(await expression(),first)
+    assert(await p.evaluate(keys=>keys.every(k=>localStorage.getItem(k)==='untouched'&&!localStorage.getItem(k+'.backup')),slots))
+    await p.locator('#leaveTour').click()
+    await p.waitForURL(u=>!u.searchParams.has('demo')&&u.searchParams.get('mode')==='challenge',{waitUntil:'commit'})
+    assert.deepEqual(errors,[])
+    console.log('PASS:',stem,'remains visible during a delayed 503, retries the same tier with the latest expression and returns to the original campaign mode.')
+  }
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r))}

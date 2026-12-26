@@ -1,9 +1,16 @@
 // Paired, approved exports only. Assets ship inside dist; the game never needs design/ or GitHub.
 export const characterAssets={
   fujino:'Fujino', yae:'Yae', sosuke:'Sosuke', yayoi:'Yayoi', akari:'Akari', tsubaki:'Tsubaki',
+  sakuya:'Sakuya',
+  makoto:'Makoto',
   lord_1:'Rider', lord_2:'Bishop', lord_3:'Ziwei', lord_4:'Huansha', lord_5:'Hailongji',
   lord_6:'Qiangwei', lord_7:'Jinri', lord_8:'Chifei',
   court_ember:'Ember', court_thread:'Thread', court_tide:'Tide', court_frost:'Frost'
+}
+// Standalone portrait tours have authored facial clips, but no playable fallback rig.
+export const standingGuests={
+  sakuya:{english:'Sakuya',name:'雨宫朔夜',clips:['Idle','Expressions']},
+  makoto:{english:'Makoto',name:'月城真',clips:['E01','E02','E03','E04','E05','E06','E07','E08']}
 }
 export const tierFor=value=>String(value)==='2'?'full':'lite'
 export function modelFile(id,tier){

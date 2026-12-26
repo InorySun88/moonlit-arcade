@@ -1,3 +1,4 @@
+import {windMarks} from './keep-plan.js'
 import {commissions,galleries} from './keep-galleries.js'
 import * as T from './vendor/three.js'
 import {PI,cos,sin,V,join,grid} from './geometry.js'
@@ -995,6 +996,13 @@ export function buildShell(parts){
     if(!e.gate){door(e);continue}
     const H=Math.max(height(e.cell),height(e.other))
     if(H>12)face(e)(cube,m.stone,0,(H+12)/2,0,7.62,H-12,.53,ash,135)
+  }
+  // Flat brass inlays use the existing batched geometry and no collision;
+  // the end mark deliberately occupies the bay beside the original altar.
+  for(const [id,cell] of windMarks){
+    const t=layout.zones.get(id).cells.find(c=>c.cell===cell)
+    for(const r of [1.04,1.45])put(ring,m.bronze,t.x,t.h+.072,t.z,r,r,.32,gold,0,-PI/2,0,82)
+    put(cube,m.glow,t.x,t.h+.082,t.z,.24,.025,.24,amber,PI/4,0,0,68)
   }
   const dressed=galleries({...parts,hull,overhead})
   for(const args of panels)panel(...args)

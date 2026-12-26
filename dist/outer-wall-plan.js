@@ -1,3 +1,4 @@
+import {makeObservatoryShutters} from './observatory-walk.js'
 import {cellarDirections} from './cellar-floor.js'
 import {towers,wallBays} from './outer-belfries.js'
 
@@ -127,7 +128,7 @@ export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
   const ladders=[[509,508,'主塔',16384],[501,502,'时计塔',32768]].map(([low,high,name,bit])=>
     ({name:name+'悬梯',bit,trigger:tile(high),foot:tile(low)}))
   const seals=[[85,5,'外城门',65536],[750,85,'王家工坊正门'],[92,26,'占星工坊正门'],
-    [26,85,'裂谷老树'],[449,92,'运桶侧门',131072],...shortcuts].map(([from,to,name,bit])=>{
+    [26,85,'裂谷老树'],[449,92,'运桶侧门',131072],...shortcuts].map(([from,to,name,bit,refit])=>{
     const edge=walls.find(e=>e.cell.id===from&&e.other?.id===to||e.other?.id===from&&e.cell.id===to)
     if(!edge||edge.h!==edge.base)throw Error('Invalid shortcut '+name+' '+from+' → '+to)
     const {x,z,nx,nz,h}=edge
@@ -136,7 +137,11 @@ export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
     const seal={name,bit,key:from+'-'+to,trigger,back,edge}
     edge.seal=edge.block.gate=seal
     edge.block.top=6
-    if(from!==26)for(const sign of [-1,1])block(x+sign*nz*2.94,z+sign*nx*2.94,nx?.45:.86,nx?.86:.45,6).layer=h
+    if(from!==26)for(const sign of [-1,1]){
+      const jamb=block(x+sign*nz*2.94,z+sign*nx*2.94,nx?.45:.86,nx?.86:.45,6)
+      jamb.layer=h
+      if(refit)jamb.late=true
+    }
     return seal
   })
   const [outer,royal,clock,tree,cooper]=seals
@@ -196,9 +201,16 @@ export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
     lock.rear=mirror
     return mirror
   })
+  const formerRoyal=new Set(['751/767','766/774','773/774','773/776','785/788','785/789','789/792','791/795',
+    '795/796','816/820','817/820','819/823','840/843','841/848','847/853','853/859'])
+  for(const e of walls)if(e.block&&e.cell.id>=750&&e.cell.id<870&&e.other?.id>=750&&e.other.id<870){
+    const a=e.cell.id,b=e.other.id
+    if(formerRoyal.has(Math.min(a,b)+'/'+Math.max(a,b)))e.block.late=true
+  }
+  const observatory=makeObservatoryShutters(barricade,zones)
   const devices=[gate,postern,sluice,...seals,...ladders,winch,breach,...tideSeals]
   for(const g of devices)g.open=false
-  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,depthSeal,tideSeals,jump,seals,ladders,mirrors,devices,revision:0}
+  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,depthSeal,tideSeals,jump,seals,observatory,ladders,mirrors,devices,revision:0}
 }
 
 export function postGuards(map,nodes,court){
@@ -246,7 +258,7 @@ export function wallDirections(layout,destination,shortcuts=true){
   for(const {cell:a,other:b,gate} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
     // The fixed carpet traces the completed main road. Live routes always
     // honour the shutters and the wall, including when inspecting a landmark.
-    if(gate&&!gate.open&&(shortcuts||!layout.curtain)){
+    if(gate&&(gate.observatory?!shortcuts||!gate.open:!gate.open&&(shortcuts||!layout.curtain))){
       if(gate.outward)link(gate.trigger,gate.back) // reverse tree: old saves can walk OUT
       continue
     }
@@ -271,13 +283,58 @@ export function wallDirections(layout,destination,shortcuts=true){
     const court=layout.curtain&&(to.id===26||to.id===33)
     for(const [x,z] of court?inward:offsets){
       const t=layout.at(to.x+x,to.z+z,to.h)
-      if(t?.id===to.id&&(!t.log||shortcuts&&t.log.open))visit(t)
+      if(t?.id===to.id&&!to.partition?.has(t)&&(!t.log||shortcuts&&t.log.open))visit(t)
     }
   }
   return way
 }
 
-export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false){
+// Derive directions from the same walkable grid as the compass. In two rooms
+// the public water aisle and the ascending stair bay share a room ID, not an exit.
+const royalGuides=new WeakMap()
+export function registerRoyalGuide(map){
+  if(map.curtain)royalGuides.set(map.curtain,{map})
+  return map
+}
+function royalTurn(w,id,number,txt){
+  const c=royalGuides.get(w)
+  if(!c)return
+  const {map}=c,z=map.zones.get(id),t=number?.zone===z?number:z?.cells.find(t=>t.cell===number)||z?.cells[0]
+  if(!t)return
+  if(!c.path||w.revision!==c.rev){
+    c.path=wallDirections(map,map.zones.get(22).cells[1])
+    c.rev=w.revision
+  }
+  let a=t,b=c.path.get(t)?.to
+  while(b&&b.id===id){a=b;b=c.path.get(a)?.to}
+  if(!b)return
+  const [en,zh]=b.x>a.x?['East','东']:b.x<a.x?['West','西']:b.z>a.z?['South','南']:['North','北']
+  return txt(en+' to '+b.zone.en+'.','向'+zh+'去'+b.zone.name+'。')
+}
+
+// Read the first real doorway on the live route, not a stale list of room names.
+const observatoryWays=new WeakMap()
+function observatoryGuide(w,id,p,txt){
+  const m=w.observatoryMap,z=m.zones.get(id)
+  let entry=observatoryWays.get(w)
+  if(!entry||entry.revision!==w.revision){
+    entry={revision:w.revision,way:wallDirections(m,w.clock.trigger)}
+    observatoryWays.set(w,entry)
+  }
+  const way=entry.way,actual=p&&m.at(p.x,p.z,p.y??p.h)
+  let at=actual?.id===id?actual:z.cells.reduce((a,b)=>(way.get(b)?.steps??Infinity)<(way.get(a)?.steps??Infinity)?b:a)
+  for(let next=way.get(at)?.to;next;next=way.get(at)?.to){
+    if(at.id!==next.id){
+      const east=next.x-at.x,south=next.z-at.z
+      const dir=east>0?['East','东']:east<0?['West','西']:south>0?['South','南']:['North','北']
+      return txt(dir[0]+' to '+next.zone.en+'.','向'+dir[1]+'走，前往'+next.zone.name+'。')
+    }
+    at=next
+  }
+}
+export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p){
+  const cell=typeof p==='object'&&p&&'x' in p?(w.observatoryMap?.at(p.x,p.z,p.y??p.h)||p):p
+  if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495))return observatoryGuide(w,id,p,txt)
   const ladder=w.ladders.find(g=>g.foot.id===id)
   if(ladder)return ladder.open?'悬梯已放下，可沿梯上行':ladder.name+'收在高处　·　只能从上方放下'
   const tower=w.mirrors.find(g=>g.door===id||g.door+1===id)
@@ -329,30 +386,21 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false){
     txt('An old tree leans over the rift. Northeast to the Queen’s Landing.','老树伸向南岸　·　东北进领主前厅')
   if(id===92)return w.clock.open?txt('West through the front door to Crescent Court.','西出正门，前往月弧中庭'):
     txt('Unbar the front door from inside. North to the coopers’ postern.','在门内卸下横闩　·　北侧通运桶暗门')
-  if(id===773&&!w.royal.open)return txt('There’s a mechanism by the well. What happens if you pull it?','井栏旁有个机关。扳一下，会发生什么？')
-  // The tree over the rift replaces the climb. The ground floor still leads out the front door.
-  if(!w.tree.open||w.royal.open&&(id===752||id===751)){
-    if(id===750)return w.royal.open?txt('North for the stairs up. East out the front door to open the outer gate.','北去灯室登楼　·　东出正门可打开外城门'):
-      txt('North for the stairs up. The east gate is shut; look along the waterworks.','北去灯室登楼　·　东门紧闭，不妨沿水路看看')
-    const climb=({
-      752:['North to the Royal Trip Hammer.','向北去王家大锻厅'],
-      751:['East to the Blade Exchange.','向东去交剑口'],
-      763:['North to the Furnace Keeper’s Lamp. Save there.','向北去守炉人灯室　·　可存档'],
-      86:['Up to 2F, then west to the Pallbearer Steps.','沿楼梯上二楼，向西去背棺阶'],
-      799:['West to the Blade Runnel.','向西去洗剑渠'],
-      795:['South, then east to the Mourners’ Seats.','南行转东，去吊唁人席'],
-      791:['East to the Broken Wing Stair, up to 3F.','向东登西梯·折翼，上三楼'],
-      87:['Up to 3F, then west to the Lady of Homecomings.','沿楼梯上三楼，向西去归乡圣母像'],
-      823:['South to the Banner Gatehouse.','向南去王旗门楼'],
-      819:['East to the Broken Crown Stair, up to 4F.','向东登西梯·残冠，上四楼'],
-      88:['Up to 4F, then west to the Handmaids’ Walk.','沿楼梯上四楼，向西去侍女摘花径'],
-      843:['South, then west to the Rose Root Steps.','南行转西，去蔷薇根阶']
-    })[id]
-    if(climb)return txt(...climb)
+  if(id===773&&!w.royal.open&&(cell==null||cell===w.royal.trigger||cell===w.royal.trigger.cell))return txt('There’s a mechanism by the well. What happens if you pull it?','井栏旁有个机关。扳一下，会发生什么？')
+  if(!w.tree.open&&(id>=750&&id<870||id>=86&&id<=88)){
+    const route=royalTurn(w,id,cell,txt)
+    if(id===750&&!w.royal.open)return txt('The east door is barred. Search the workshops, or return west to the forge.','东侧正门锁着。可在工坊里寻找机关，也可向西回大锻厅。')
+    if(id===750&&w.royal.open)return txt('East to the forecourt, west to the forge and upper floors.','向东出正门去裂谷前院，向西回锻厅可继续登楼。')
+    if(route)return route
+  }
+  if(w.tree.open&&w.royal.open){
+    if(id===754)return txt('North to the Assay Table and forecourt.','向北去验银长案，再往裂谷前院。')
+    if(id===752)return txt('North to the Royal Trip Hammer.','向北去王家大锻厅。')
+    if(id===751)return txt('East to the Blade Exchange.','向东去交剑口。')
   }
   if(id===750)return w.royal.open?txt('East out the front door. The outer gate opens from the forecourt.','东出正门，可从前院打开外城门'):
-    txt('The east gate to the forecourt is shut; look along the waterworks.','通往前院的东门紧闭，不妨沿水路看看')
-  if(id===43)return locked?txt('Defeat Scarlet Moon to enter the city. A side hall lies east.','击败绯月方可进城　·　东侧通别殿'):
+    txt('The barred east door leads to the forecourt.','东侧门闩通往裂谷前院')
+  if(id===43)return locked&&!w.gate.open?txt('Defeat Scarlet Moon to unbar the front gate from this side. A side hall lies east.','从这侧推开正门须先击败绯月　·　东侧通别殿'):
     txt('North into the city. A side hall lies east.','北行进城　·　东侧通别殿')
   if(id===56)return w.gate.open?txt('North to the Avenue of Triumph.','北进凯旋大道'):txt('Push the doors open at the golden rings.','在金色门环前推开双翼')
   const sign=({
@@ -365,29 +413,10 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false){
     12:['The north stair leads up to the Barracks Lodge.','北侧阶梯通往军营门房'],
     84:['East up to ground level. Save at the south end of the lodge.','向东上到地面　·　门房南侧可存档'],
     38:['Through the breach to the Royal Works, ground floor.','穿过墙洞，进入王家工坊一楼'],
-    754:['North to find the stairs up. East to the front door.','向东可到工坊正门　·　往北寻找上层楼梯'],
-    765:['East up the stairs. Save here in the lamp room.','向东登楼　·　灯室可存档'],
     840:['South onto the roof. Look for the fallen ramp.','向南上天台，寻找坍塌石坡'],
     22:['Climb the rubble slope on the east side to the outer wall.','沿东侧碎石坡登上外城墙'],
     489:['East over the gatehouse.','向东越过城门楼'],
     491:['East to the gap. The Observatory roof is below.','向东走到断口　·　下方是占星工坊天台'],
-    495:['North into the Observatory. East to the East Battlements.','北进占星工坊　·　东侧可登外城东垛'],
-    967:['North, then east to the Letter Opener.','北行转东，去拆信桌'],
-    960:['North to the Swift Exchange.','向北去雨燕驿站'],
-    968:['West downstairs through the Observatory.','向西下楼，穿过占星工坊'],
-    91:['Down to 3F, then east to the West Vesper Gate.','沿楼梯下三楼，向东去晚祷西门'],
-    937:['South to the Bell Keeper’s Vestry.','向南去系铃人更衣室'],
-    933:['South, then west down the Lever Stair to 2F.','南行转西，下东梯·擒纵去二楼'],
-    90:['Down to 2F, then east to the Dew Well.','沿楼梯下二楼，向东去汲露井廊'],
-    912:['North to the Bottle Sealers.','向北去封瓶作坊'],
-    915:['West down the Spring Stair to 1F.','向西下东梯·金簧去一楼'],
-    89:['Down to 1F, then east to the Changing of the Seal.','沿楼梯下一楼，向东去夜班交印处'],
-    879:['North to the Star Copyist’s Cot. Save there.','向北去抄星人床榻　·　可存档'],
-    882:['North to the Court of Omens. Save here first.','向北去天象审判厅　·　这里可存档'],
-    888:['East to the Meridian Walk.','向东去子午线石道'],
-    887:['North to the Pole Star Stair.','向北去北极星梯'],
-    892:['North, then west to the Solstice Hearth.','北行转西，去冬至暖廊'],
-    894:['The west cellar door leads to the wine vault and the front door.','西侧窖口通往地下酒窖和工坊正门'],
     37:['West, then north to the front door. North downstairs to the Scarlet Cellar.','北下酒窖去猩红酒窖　·　向西转北去工坊正门'],
     33:['North to the Scarlet Throne. Save at the statue on the west side.','西侧圣像可存档　·　北进绯月王座'],
     50:['North along the west wall to the beacon. South to the Royal Works.','向北沿西墙去烽台　·　南返王家工坊'],

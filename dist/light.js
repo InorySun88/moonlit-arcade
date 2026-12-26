@@ -742,6 +742,9 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   // Lit programs are compiled for an exact point light count. Walking has two, and a guard, a chest
   // or battle adds a third. Hold that slot with a black light so nothing relinks mid-play.
   const spare=new T.PointLight(0,0)
+  // Only the post ambush reserves its maximum of three additional enemy lanterns.
+  // Keep the lights themselves: their reach, flicker and shadows must not change.
+  let padding
   let pointLights=0
   const countLight=o=>{if(o.isPointLight&&o!==spare)pointLights++}
   scene.add(spare)
@@ -756,16 +759,28 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     for(const p of programs)if(!keptPrograms.has(p)&&p.cacheKey.includes('-wraith')){keptPrograms.add(p);p.usedTimes++}
   }
   function holdLightCount(){
+    if(padding)padding.visible=false
     pointLights=0;scene.traverseVisible(countLight)
     spare.visible=pointLights<3
+    if(lights.waveLanterns){
+      const missing=Math.max(0,6-pointLights-Number(spare.visible))
+      if(missing&&!padding){padding=new T.Group();scene.add(padding)}
+      if(padding){
+        while(padding.children.length<missing)padding.add(new T.PointLight(0,0))
+        padding.visible=missing>0
+        for(let i=0;i<padding.children.length;i++)padding.children[i].visible=i<missing
+      }
+    }else if(padding){scene.remove(padding);padding=null}
   }
   // A page can cover the scene while a new model waits behind it. Each call links, uploads or draws
   // one mesh of it into the colour target, which the next real frame clears; the canvas and the live
   // shadow map stay as they are. Returns false while there is nothing to do.
   const stage=new T.PerspectiveCamera(),stageLayer=6,anywhere=new T.Sphere()
-  let rehearsed=new WeakMap()
+  let rehearsed=new WeakMap(),context=renderer.properties
   stage.layers.set(stageLayer)
   function rehearse(root){
+    // A restored context starts with new properties and no programs.
+    if(context!==renderer.properties){context=renderer.properties;rehearsed=new WeakMap()}
     const shown=root.visible,meshes=[],lit=[]
     root.visible=true
     root.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
@@ -800,10 +815,14 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   }
   let quality=1
   function resize(q=quality){
-    if(q!==quality)rehearsed=new WeakMap()
-    quality=q
+    // False when the canvas already has this size: setting it again would clear the picture.
     const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight
     const ratio=Math.min([1,1.5,2][q],devicePixelRatio,Math.sqrt([1020000,2210000,3980000][q]/(w*h)))
+    const fit=[q,w,h,ratio].join()
+    if(fit===fitted)return false
+    fitted=fit
+    if(q!==quality)rehearsed=new WeakMap()
+    quality=q
     renderer.setPixelRatio(ratio)
     renderer.setSize(w,h,false); renderer.getDrawingBufferSize(res)
     camera.aspect=w/h;camera.updateProjectionMatrix()
@@ -817,7 +836,9 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     U.shadowSize.value=[768,1536,2048][q]
     shadow.setSize(U.shadowSize.value,U.shadowSize.value)
     lastLight.x=-1000
+    return true
   }
+  let fitted=''
   function render(t,plane,focus,exposure,reflections,transition=0,rift=null,ordinaryWalk=null){
     if(rift)settings.rift.value.copy(rift)
     else settings.rift.value.w=0

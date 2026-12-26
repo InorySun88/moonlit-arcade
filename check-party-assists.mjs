@@ -71,7 +71,9 @@ function fill(j){
 function heatCheck(mode,mem){
   const key=saveSlot(mode),bank=stash();bank[key]=mem[key]
   const j=resume(mode,bank),s=j.state,b=s.battle
-  for(let n=0;n<45&&s.battle===b&&!G.combos.overheated(b);n++){
+  // Play on until the hand also holds a card the heat lock stops; which cards are left depends on the deal.
+  const locked=()=>b.hand.findIndex((id,i)=>G.cardReason(s,i)===G.combos.heatLock)
+  for(let n=0;n<45&&s.battle===b&&!(G.combos.overheated(b)&&locked()>=0);n++){
     const playable=b.hand.map((id,i)=>({i,c:G.definition(s,id)})).filter(x=>!G.cardReason(s,x.i)&&!x.c.link)
     playable.sort((a,z)=>(z.c.move?.heat||0)-(a.c.move?.heat||0)||a.c.id.localeCompare(z.c.id))
     const r=j.dispatch(playable.length?{type:'play',index:playable[0].i}:{type:'endTurn'})
@@ -81,7 +83,7 @@ function heatCheck(mode,mem){
   const before=owner(s),saved=bank[key]
   assert.equal(A.reason(s,'fujino'),'')
   // Ordinary non-venting cards and items still obey heat; neither may spend the assist.
-  const at=b.hand.findIndex((id,i)=>G.cardReason(s,i)===G.combos.heatLock)
+  const at=locked()
   assert(at>=0);assert.equal(j.dispatch({type:'play',index:at}).reason,G.combos.heatLock)
   assert.equal(j.dispatch({type:'potion'}).reason,G.combos.heatLock)
   assert.equal(j.dispatch({type:'assistConfig',id:'lord_0'}).ok,false)
@@ -119,14 +121,15 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
   assert(!auto.events.some(e=>e.assist||e.type==='transform'))
   s=j.state
   if(mode==='all-cards'){
-    // This seed's player defeats the real first lord at level one without
-    // modifying either side's HP, energy, stats, loot, flags or random stream.
-    for(let i=0;s.battle&&i<150;i++){
+    // This is a real campaign story save, with its earned level and meter.
+    // Count actual victory, not an arbitrary 150 individual button presses or
+    // a stale lastBattle receipt while the live crown is still fighting.
+    for(let n=0;s.battle&&s.battle.turn<=40&&n<600;n++){
       const at=G.combos.hint(s,true),ready=A.value(s.battle)===100
       const a=ready?{type:'partyAssist',id:'fujino'}:at>=0?{type:'play',index:at}:{type:'endTurn'}
       const r=j.dispatch(a);assert(r.ok,r.reason)
     }
-    assert.equal(s.lastBattle.outcome,'win');assert(s.bosses['0:43'])
+    assert(!s.battle,'the crowned fight has not finished');assert.equal(s.lastBattle?.outcome,'win');assert(s.bosses['0:43'])
     assert.equal(s.souls.red.soul_lord_0,1);assert(s.bossCopies.boss_lord_0)
     assert.deepEqual(list(s),['fujino','lord_0'])
     j.leave()

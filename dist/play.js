@@ -1,5 +1,6 @@
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
-import {farewell} from './first-battle.js'
+import {farewell,lessonCard,sameCard} from './first-battle.js'
+import {outerLordLevel} from './chapter-enemy-levels.js'
 import {battleLesson} from './first-battle-hud.js'
 import {regions} from './regions.js'
 import {cellarGuide} from './cellar-plan.js'
@@ -10,7 +11,7 @@ import {skillTint} from './duel.js'
 import {feats} from './satchel.js'
 import {practiceRound,opponents} from './practice.js'
 import {trainees,latestChoice} from './practice-roster.js'
-import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,chargeHeld,pendingCharge,inCombo,practiceGateHint} from './combos.js'
+import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,chargeHeld,pendingCharge,pendingAnswer,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions,styleOptionsFor} from './satchel.js'
 import {clauses,setFullCardArt} from './card-view.js'
 
@@ -76,6 +77,16 @@ export function restoreImageTarget(list,previousTop){
     else if(row.bottom>view.bottom)box.scrollTop+=row.bottom-view.bottom
   }
 }
+// 空格既跳过演出又结束回合。演出刚停时落下的键多半是冲着演出去的，不能替玩家结束回合或关掉战果。
+// 按键跳过后留 600 毫秒，自然演完留 250 毫秒；还在连按就顺延，最多到一秒，不会一直按不动。
+// 用按下的时刻判断：画面卡住时排队的键，处理得再晚也算早按的。
+function strayKeys(){
+  let until=0,last=0
+  return {
+    settle(skipped){const now=performance.now();until=now+(skipped?600:250);last=now+1000},
+    stray({timeStamp:at}){if(at>=until)return false;until=Math.min(last,Math.max(until,at+400));return true}
+  }
+}
 export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,partyTalk,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
@@ -86,6 +97,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   let launchRect,preparedHand=null,playingBeat=null
   const touch=matchMedia('(any-pointer:coarse)').matches
   if(touch)$('tipLine').textContent='点敌人锁定 · 轻触看牌 · 再点或上滑出牌'
+  const keys=strayKeys()
+  let opening=false,tabbed=null
   let auto=false,speed=1,autoTimer,hoverTimer,noticeTimer,selection=-1,queued=null,drag=null
   const tip=$('tipLine').textContent
   const open=createSatchel(trip,fieldUI,train)
@@ -188,9 +201,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(!trip.active)return
     const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
       tip==='扳动机关'?translate('Operate the mechanism',tip):tip==='查看工坊正门'?translate('Inspect the workshop gate',tip):
+      tip==='调查金针封纹'?translate('Inspect the needle seal',tip):tip==='查看西侧配重'?translate('Inspect the western counterweight',tip):
+      tip==='绞起西侧配重'?translate('Raise the western counterweight',tip):
       tip==='与墙边的人交谈'?translate('Talk to the person by the wall',tip):
       tip==='告诉重藏城门的事'?translate('Tell Juzo about the gate',tip):
       tip==='听重藏自言自语'?translate('Listen to Juzo',tip):tip==='看重藏开路'?translate('Watch Juzo clear the way',tip):
+      tip==='调查听风楼铜纹'?translate('Inspect the Listening Tower mark',tip):
       tip==='与重藏交谈'?translate('Speak to Juzo',tip):tip==='与藤乃交谈'?translate('Speak to Fujino',tip):tip
     const r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
@@ -209,7 +225,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const [west,east]=trip.map.avenuePlan?.seals||[]
     const flank=west?.open&&east?.open?'两侧门已开':west?.open?'西出还甲门':east?.open?'东出止乐门':''
     const approach=flank&&'北穿盾阵　·　'+flank
-    const way=trip.map.keep?({
+    const needle=trip.needleGuide
+    const way=needle?translate(...needle):trip.map.keep?({
       0:'北进王座厅　·　西上扶壁，东下运柩道',
       1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',
       6:'绕井南返　·　北行寻找守陵道',
@@ -238,7 +255,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       34:'东端的镜门通往汐刻楼，悬梯须从时计塔高处放下',
       117:'北至主塔南扉　·　西登哨所，东侧可祈祷',
       127:'北至时计塔南扉　·　西登哨所，东侧可祈祷'
-    })[s.node]:s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?cellarGuide(trip):trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s),s.roomExploration.gateTalk,translate,knowsJuzo(s)):s.zone===1&&!trip.tower&&({
+    })[s.node]:s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?cellarGuide(trip):trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s),s.roomExploration.gateTalk,translate,knowsJuzo(s),trip.place):s.zone===1&&!trip.tower&&({
       0:trip.map.outerGate?.open?approach||'前方仪仗分两路　·　西营或东院':'南门正中有横闩，抽开可回外墙',
       56:approach||'盾阵拦路　·　西进军械厅，东入礼乐厅',
       48:approach||'北面是断路　·　南回仪仗，从两翼绕行',
@@ -279,7 +296,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       303:'北至时计塔南扉　·　两座工坊由钟腹相连'
     })[s.node]
     const openingGuide=trip.waitingPrayer?translate('Return along the carpet to the white-winged statue and choose Pray · Save.','沿红毯返回白翼圣像，走近后选择「祈祷存档」。'):trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
-    const line=trip.error||openingGuide||dest||note||way||''
+    const wind=trip.windGuide
+    const line=trip.error||openingGuide||dest||(wind&&translate(...wind))||note||way||''
     const gear=equipment(s,'weapon'),risk=trip.risk
     const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
     const markup=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
@@ -292,7 +310,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
       (sight?button('pass',hintKey('G',sight.label),'prompt passage'+(prompt?' second':'')):'')+
       (gate?button('pass',hintKey(prompt?'G':'E','前往'+gate.name),'prompt passage'+(prompt?' second':'')):'')+
-      (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
+      (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(s.zone===0&&r.type==='主Boss'&&r.id===43?outerLordLevel:G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
     // Compare the live markup, not a cache: the boss ticker and other
     // scene/UI updates may have changed this subtree since the last walk.
     if(fromWalk!==true||lord||fieldPresses.size||field.matches(':focus-within, :active')||
@@ -452,8 +470,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         const phase=({burst:'爆发',down:'倒地'})[u.bossMode]
         const gauge=(u.stage?.form==='dying'?'':tag('怒气',meter(u.rage)))+(selected?tag('打断所需命中',intent?.interruptLeft):'')
         const stage=u.stage?'<span class="foeStance '+(u.stage.form||'')+'" title="'+html(u.stage.bonus)+'">'+html(u.stage.title)+
-          (u.shattered?'<em>虚弱 · 易伤 +'+G.court.vulnerability+'%</em>':u.violet?'<em>'+(chargeHeld(b)?'下回合内':'本回合')+'破盾</em>':'')+'</span>':''
-        const telegraph=u.violet?'蓄力 · '+u.stage.name:selected?(phase?phase+' · ':'')+(intent?.name||'行动'):''
+          (u.shattered?'<em>虚弱 · 易伤 +'+G.court.vulnerability+'%</em>':u.violet?'<em>'+(chargeHeld(b)?u.answer?'抢攻 · '+html(G.answerSkill(s,u).name):'下回合内破盾':'本回合破盾')+'</em>':'')+'</span>':''
+        const telegraph=G.nextBlow(s,u)?.name||(selected?(phase?phase+' · ':'')+(intent?.name||'行动'):'')
         const tags=airTag(u)+lotusTag(u)+zenithTag(u)+tag('护盾',u.enemyBlock)+tag('破绽',u.exposed?u.exposed+'%':'')+effects(u)+tag('失衡',u.imbalance?meter(u.imbalance)+'/'+meter(G.imbalanceLimit(s,u)):0)+gauge
         return button('target '+i,'<div><div class="row"><em>'+(d?.fieldBoss?'<b class="bossLabel">BOSS</b> ':'')+'Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
           hp(u.instanceId,u.hp,u.maxhp,marks)+(u.violet?violetBar(u.instanceId,u.violet,G.court.shieldSize(u)):'')+stage+
@@ -520,19 +538,19 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         button('deal','流派试战','tryArt')+(trip.actor?'':button('custom','我的牌组','tryArt'))+button('watch','连招演示','tryArt')
       const foe=b.enemies[0],shield=b.shieldTurn===b.turn
       const label=!shield&&foe.stage?.form?'对手出招':'结束回合'
-      const detail=shield?(foe.violet?chargeHeld(b)?'保留紫盾':'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:b.mirrorPractice||b.sunPractice?'对手出招 · 散热':'散热 · 恢复生命'
+      const detail=shield?(pendingAnswer(b)?'对手抢攻':foe.violet?chargeHeld(b)?'保留紫盾':'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:b.mirrorPractice||b.sunPractice?'对手出招 · 散热':'散热 · 恢复生命'
       end.innerHTML='<span>'+label+'</span><small>'+html(detail)+'</small>'
       end.setAttribute('aria-label',label+'（空格）')
       end.classList.remove('needed')
       return
     }
     box.innerHTML=b.summon?'<div class="aether"><b>'+b.energy+'</b><em> / '+s.energyMax+'</em></div>召唤行动力':heat
-    const threat=pendingCharge(s),held=chargeHeld(b),shielded=b.enemies.some(e=>e.hp>0&&e.violet)
+    const threat=pendingCharge(s),held=chargeHeld(b),answer=pendingAnswer(b),blow=[!held&&b.enemies.some(e=>e.hp>0&&e.violet)?'蓄力':'',answer?'抢攻':''].filter(Boolean).join('＋'),shielded=b.enemies.some(e=>e.hp>0&&e.violet)
     const loss=Math.max(0,threat-b.block),rate=coolingRate(s)
-    const speedText=threat?loss?'蓄力 −'+loss:'护盾可挡':held?'下回合才释放':shielded?'蓄力可防':b.summon?'END TURN':'散热 '+rate+'%/秒'
+    const speedText=threat?loss?blow+' −'+loss:'护盾可挡':blow?blow+'可防':held?'下回合才释放':b.summon?'END TURN':'散热 '+rate+'%/秒'
     end.classList.toggle('threat',!!threat)
     end.classList.toggle('lethal',loss>=G.actorHP(s))
-    end.title=threat?'紫盾未破，结束回合将触发蓄力。预计伤害 '+threat+'，抵挡后损失 '+loss+' 生命。':held?'紫盾刚展开。现在结束回合不会触发蓄力，敌人也不出招，下回合结束前打破即可。':shielded?'紫盾未破，敌方将释放蓄力；当前防御预计可免去本次蓄力伤害。':b.summon?'':('预计散热 '+(b.heat/rate).toFixed(2)+' 秒，不计敌方行动和加热')
+    end.title=threat?'结束回合时敌方会'+(blow==='抢攻'?'抢攻':blow==='蓄力'?'放出蓄力':'放出蓄力，另有抢攻')+'。预计伤害 '+threat+'，抵挡后损失 '+loss+' 生命。'+(held?'本回合打破紫盾可以取消。':''):blow?'敌方将'+(blow==='抢攻'?'抢攻':'出手')+'；当前防御预计可免去这次伤害。':held?'紫盾仍在蓄力，下回合结束前打破即可。':b.summon?'':('预计散热 '+(b.heat/rate).toFixed(2)+' 秒，不计敌方行动和加热')
     end.setAttribute('aria-label','结束回合（空格） '+speedText+' '+end.title)
     end.innerHTML='<span>结束回合</span><small>'+speedText+'</small>'
     end.classList.toggle('needed',!b.hand.some((_,i)=>!G.cardReason(s,i))&&!end.disabled)
@@ -563,7 +581,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       p?.blade?.open?'开刃 · '+G.combos.spirit.ranks[p.blade.rank]:
       p?.vent?'排热 '+(p.heatUsed-b.heatUsed)+'%':
       p?.payment?'支付 '+p.payment.amount+' 点生命值':
-      foe.violet?(chargeHeld(b)?'下回合内':'本回合')+'破盾 · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':
+      foe.violet?(chargeHeld(b)&&!foe.answer?'下回合内破盾':chargeHeld(b)?'破盾取消抢攻':'本回合破盾')+' · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':
       overheated(b)?'过热 · 可用 '+available(b)+'%':p?.overheat?p.returns?'过热后回手':'此招将过热':
       next?.link?'上限 '+p.heatCap+'% · '+(next.link.keep?'保留已排热量':'已排热量归零'):
       p?.bond?(p.bond.n===2?'极意 · ':'连携 · ')+p.bond.name+' '+benefit(p.bond):b.morph?p?.aspect?.link?p.aspect.link+' · '+p.aspect.info:G.forms.byBoss[b.morph.owner].rule:next?.move?.use?'排热 '+next.move.use+'%':next?.move?.finish?finishTypes[next.move.finish].name+(p.channel?' · '+p.hits+'击':' +100%'):
@@ -575,11 +593,29 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     line.innerHTML='<b>'+html(b.morph?G.forms.byBoss[b.morph.owner].name:families[b.arm])+'</b><span>'+html(cue)+'</span><em>'+html(next?'建议 '+next.name:'结束回合')+'</em>'
     return best
   }
+  // During the lesson only the card to play glows. A touch player's first tap
+  // covers the instructions with the card text, so the card itself says what is next.
+  function lessonPick(){
+    const h=s.battle.hand
+    return selection>=0&&lessonCard(G,s,h[selection])?selection:s.openingLesson.step==='card'?h.indexOf(s.openingLesson.uid):-1
+  }
+  const lessonWord=i=>i===selection?translate('Tap again','再点一次'):translate('Play this','出这张')
+  // The badge is hidden from screen readers, so the card's spoken name always repeats it.
+  function badge(card,mark){
+    card.querySelector('.linkMark').textContent=mark
+    card.setAttribute('aria-label',(+card.dataset.i+1)+' · '+card.dataset.name+'　'+mark+' '+card.spoken)
+  }
   function handMarks(){
+    const pick=guided()&&lessonPick()
     for(const card of hand.children){
       const i=+card.dataset.i
       card.classList.toggle('peek',i===selection)
       card.classList.toggle('queued',i===queued?.index)
+      card.classList.toggle('lessonTarget',i===pick)
+      if(pick===false)continue
+      card.classList.toggle('linkable',i===pick)
+      card.classList.toggle('recommended',i===pick)
+      badge(card,i===pick?lessonWord(i):'')
     }
   }
   function drawHand(){
@@ -589,6 +625,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const order=[],best=comboGuide(b)
     const before=new Map(old.map(card=>[card,card.offsetLeft]))
     hand.style.setProperty('--cards',Math.max(n,1))
+    const taught=guided(),pick=taught?lessonPick():best
     for(const [index,id] of b.hand.entries()){
       const c=G.definition(s,id),origin=actual(c)
       const why=G.cardReason(s,index)
@@ -624,7 +661,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const risk=p?.overheat&&!why
       const combo=!why&&p?.bond
       const flow=!why&&p?.aspect?.link
-      const mark=!why&&p?.blade?.open?'开刃':p?.vent?'排热':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
+      const mark=taught?index===pick?lessonWord(index):'':!why&&p?.blade?.open?'开刃':p?.vent?'排热':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===pick?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
       tag.classList.toggle('ruleCue',!!rule)
       tag.textContent=cue
@@ -633,10 +670,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       card.classList.toggle('resonant',!!(combo||flow))
       card.classList.toggle('zenith',combo?.n===2||!!flow)
       card.classList.toggle('linkable',!!mark)
-      card.classList.toggle('recommended',index===best)
+      card.classList.toggle('recommended',index===pick)
+      card.classList.toggle('lessonTarget',taught&&index===pick)
       card.classList.toggle('lastLink',!!m?.finish)
-      card.querySelector('.linkMark').textContent=mark
-      card.setAttribute('aria-label',(index+1)+' · '+handName(c)+'　'+mark+' '+description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):''))
+      card.spoken=description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):'')
+      badge(card,mark)
       card.setAttribute('aria-disabled',!!why)
       card.classList.toggle('locked',!!why)
       card.classList.toggle('usingHeat',p?.price?p.price.mode==='vent'||p.price.mode==='cool':usesHeat(m))
@@ -751,6 +789,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     clearTimeout(noticeTimer)
     if(text)noticeTimer=setTimeout(()=>message.hidden=true,2380)
   }
+  // Put the card text away first: it would hide the very step this points back to.
+  function lessonNotice(card){
+    dismissExplanation()
+    notice(card?translate('Play the highlighted card, or skip guidance.','请打出高亮的牌，或跳过教学。'):translate('Finish this step, or skip guidance.','请先完成当前步骤，或跳过教学。'))
+  }
   function act(action,releaseRect){
     if(!s.battle||teaching())return
     if(duel.locked){
@@ -847,7 +890,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // A touch that opened this dialog on pointerup can also send a click to the card beneath it.
     let pressed
     if(guided()&&s.openingLesson.discard)for(const btn of options.querySelectorAll('[data-choice]')){
-      const allowed=pick.options[+btn.dataset.choice]===s.openingLesson.discard
+      const allowed=sameCard(G,s,pick.options[+btn.dataset.choice],s.openingLesson.discard)
       btn.disabled=!allowed;btn.classList.toggle('lessonTarget',allowed)
     }
     options.onpointerdown=e=>{pressed=e.target.closest('[data-choice]')}
@@ -861,7 +904,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function use(i,releaseRect,tapped=false){
     const b=s.battle,id=b?.hand[i]
     if(!canLink()||!id)return
-    if(guided()&&(s.openingLesson.step!=='card'||id!==s.openingLesson.uid))return notice(translate('Play the highlighted card, or skip guidance.','请打出高亮的牌，或跳过教学。'))
+    if(guided()&&!lessonCard(G,s,id))return lessonNotice(s.openingLesson.step==='card')
     if(G.cardReason(s,i)){explain(i,tapped);return}
     const c=G.definition(s,id)
     if((G.combos.great.chooses(c.move)||G.mirror.needs(c.move)||G.book.chooses(c.move)||c.move?.sleeve)&&!demo)return chooseHand(i,c,releaseRect)
@@ -923,7 +966,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     skill.innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
     if(c.assistant==='juzo')skill.insertAdjacentHTML('afterbegin','<img class="postAssistPortrait" src="./art/awakening/juzo-standing.webp" alt="重藏">')
     if(c.kind==='warning'){
-      skill.innerHTML+='<small>'+html(c.bonus)+'</small><small>蓄力中 · '+(s.battle&&chargeHeld(s.battle)?'下回合内':'本回合')+'击破 '+c.shield+' 点紫盾</small>'
+      skill.innerHTML+='<small>'+html(c.bonus)+'</small><small>'+(c.answer?'本回合不破盾，会以「'+html(c.answer)+'」抢攻 · 紫盾 '+c.shield:'蓄力中 · '+(s.battle&&chargeHeld(s.battle)?'下回合内':'本回合')+'击破 '+c.shield+' 点紫盾')+'</small>'
       const row=hud.querySelector('[data-hp="'+c.source+'"]')
       if(row&&!row.parentNode.querySelector('.violetGauge'))row.insertAdjacentHTML('afterend',violetBar(c.source,c.shield,c.shield))
     }
@@ -1135,6 +1178,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     duel.run(resuming&&trip.receipt?move.events.filter(e=>e.type==='card-start'):move.events,{type:'assist'})
   }
   function complete(){
+    opening=false;keys.settle()
     if(playingBeat!==null){trip.finishBeat(playingBeat);playingBeat=null}
     const reuseHand=!!preparedHand&&preparedHand===s.battle
     preparedHand=null
@@ -1221,6 +1265,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         }
       }
     }
+    opening=true
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
     duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,assistChanged,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
@@ -1283,7 +1328,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         if(trip.lessonAdvance(s.openingLesson.step,type==='guideSkip')){cancelDrag();selection=-1;$('explain').hidden=true;status()}
         return
       }
-      if(['auto','potion','endTurn','target'].includes(type))return notice(translate('Finish this step, or skip guidance.','请先完成当前步骤，或跳过教学。'))
+      if(['auto','potion','endTurn','target'].includes(type))return lessonNotice()
     }
     if(type==='roster'&&trip.style)return characters()
     if(type==='exitPractice'&&trip.style){
@@ -1398,7 +1443,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       selection=-1;use(i,releaseRect,e.pointerType==='touch')
     }else{
       selection=i
-      for(const c of hand.children)c.classList.toggle('peek',c===card)
+      handMarks()
       explain(i,true)
     }
   }
@@ -1433,6 +1478,10 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const target=duel.pick(e.clientX/hud.clientWidth,e.clientY/hud.clientHeight)
     if(target>=0&&(!trip.style||s.battle.enemies.length>1))command('target '+target)
   }
+  // 鼠标点过的按钮也留着焦点，但那时空格仍是结束回合；只认用 Tab 走到的按钮。
+  // 再点一次已有焦点的按钮不会触发 focusin，所以按下指针时也要清掉。
+  hud.addEventListener('pointerdown',()=>{tabbed=null},true)
+  hud.addEventListener('focusin',e=>{tabbed=e.target.matches('button:not(#turnEnd):focus-visible')?e.target:null})
   function key(e){
     const k=e.code
     if(!duel.active){
@@ -1458,9 +1507,14 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(e.repeat)return true
     if(k==='Escape'){if(drag||queued||demo||selection>=0)command('cancel');else if(trip.style)command('exitPractice');else preferences()}
     else if(k==='Space'||k==='Enter'){
-      if(duel.locked)duel.skip()
-      else if(trip.receipt)depart()
-      else if(k==='Space')command('endTurn')
+      if(duel.locked){duel.skip();keys.settle(true)}
+      else if(trip.receipt){if(!keys.stray(e))depart()}
+      else if(k==='Space'&&e.target===tabbed)return false
+      else if(k==='Space'||e.target.id==='turnEnd'){
+        // 没有牌可出时不拦，连按两下照旧跳过并结束回合。
+        if(!guided()&&!$('turnEnd').classList.contains('needed')&&keys.stray(e))notice(translate('Press again to end the turn.','再按一次才会结束回合。'))
+        else command('endTurn')
+      }
       else if(e.target.tagName==='BUTTON')return false
     }else if(/^Digit[0-9]$/.test(k))use((+k.at(-1)||10)-1)
     else if(k==='Tab'&&s.battle?.enemies.filter(e=>e.hp>0).length>1&&!e.shiftKey){
@@ -1473,7 +1527,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     else if(k==='KeyQ')command('potion')
     else if(k==='KeyV'&&!trip.receipt)command('view')
     else if(k==='KeyO')command('sound')
-    else if(k==='KeyA')command('auto')
+    else if(k==='KeyA'){if(!opening||auto)command('auto')} // 遇敌时手还按着 A 横移，开场不接管
     else if(k==='KeyD')command('draw')
     else if(k==='KeyK'||k==='Tab')return false
     return true

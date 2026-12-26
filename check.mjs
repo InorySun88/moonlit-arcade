@@ -4,6 +4,7 @@ import {tracks} from './dist/music/tracks.js'
 import {songOrder} from './dist/music-box.js'
 import * as T from './dist/vendor/three.js'
 import {buildMap,span} from './dist/area.js'
+import {syncObservatory} from './dist/observatory-walk.js'
 import {cellarFloor} from './dist/cellar-floor.js'
 import {floorAt} from './dist/atlas.js'
 import {rise} from './dist/tower.js'
@@ -18,6 +19,8 @@ import {lighting} from './dist/light.js'
 import {solidKit} from './dist/geometry.js'
 import data from './dist/area.json' with {type:'json'}
 import parts from './dist/sculta.json' with {type:'json'}
+// It replaces fetch and navigator for a while, so it must not overlap the checks imported above.
+await import('./check-foe-warmup.mjs')
 const manifest=JSON.parse(readFileSync('dist/game.webmanifest','utf8'))
 assert.deepEqual(readdirSync('dist/music').filter(s=>s.endsWith('.mp3')).sort(),tracks.map(t=>t.id+'.mp3').sort())
 assert.equal(new Set(tracks.map(t=>t.id)).size,tracks.length)
@@ -49,8 +52,19 @@ const castle=buildCastle(scene,area,kit,lighting(scene,{}))
 assert(area.zones.size>=510)
 const visited=new Set(),queue=[area.zones.get(0).cells[0]]
 for(const g of [...area.curtain.seals,area.curtain.winch,area.curtain.breach,...area.curtain.tideSeals])g.open=true
+// Universal traversal tests an opened castle. First check all 16 real
+// shutters block their former passages, then let the normal progress sync
+// open them before the same two-way traversal and continuity assertions.
+const returns=area.curtain.observatory.flatMap(c=>c.shutters)
+assert.equal(returns.length,16)
+for(const g of returns){
+  const {x,z,base}=g.edge
+  assert(!g.open&&!area.clear(x,z,.29,0,base),'locked '+g.key)
+}
+syncObservatory(area.curtain,{visited:{'0:92':true},roomExploration:{}})
+assert(returns.every(g=>g.open&&area.clear(g.edge.x,g.edge.z,.29,0,g.edge.base)))
 const edges=area.arches.concat(area.curtain.seals.map(g=>g.edge))
-let routes=0
+let routes=0,closedPartitions=0
 while(queue.length){
   const c=queue.pop()
   if(visited.has(c))continue
@@ -62,7 +76,10 @@ while(queue.length){
     const door=edges.find(a=>a.cell===c&&a.nx*dx+a.nz*dz===span||a.other===c&&a.nx*dx+a.nz*dz===-span)
     const next=door?(door.cell===c?door.other:door.cell):area.at(c.x+dx,c.z+dz,c.h)
     const p={x:c.x,z:c.z,y:c.h}
-    const allowed=next&&(c.id===next.id||door)
+    // An interior screen is a real wall even though both bays share a room ID.
+    const divided=c.partition?.has(next)
+    if(divided){assert(next.partition.has(c)&&!door);closedPartitions++}
+    const allowed=next&&(c.id===next.id&&!divided||door)
     for(let i=0;i<100;i++){
       const y=p.y
       area.walk(p,dx/100,dz/100)
@@ -77,6 +94,7 @@ while(queue.length){
 }
 assert.equal(visited.size,area.tiles.size-area.curtain.ladders.length)
 assert.equal(routes,2*edges.length)
+assert.equal(closedPartitions,6,'both directions of the three furnace screens stay solid')
 assert.equal(area.walls.filter(w=>w.exit).length,0)
 assert(area.steps.length>=27&&area.steps.every(s=>s.large))
 // The first rendered slab already rises one step above the lower landing.

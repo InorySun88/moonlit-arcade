@@ -4,7 +4,7 @@
 
 ## What the player earns
 
-The episode ends with **绯月, lord_0 in room 43**. Before that victory, both entrances to the Avenue (56 and 534) and the sluice to the northern Scarlet Cellar (527) are locked. The southern vaults in 01 remain accessible. Only 太刀 can be equipped. Direct links, random links, the level-five reset, mirror's swap techniques, temporary grants, purchases, forge, presets, loans and weapon mastery all obey the same boundary. The post-clear campaign keeps what was earned; it doesn't import All Cards. Finding a new weapon family gives a usable initial deck for that family.
+The episode ends with **绯月, lord_0 in room 43**. Before that victory, the player may reach the southern vaults and unbar the wine postern (01/534) from inside the cellar. Walking through it reaches the Avenue (02/68), without granting the boss win or its rewards. The main gate may then be unbarred from the Avenue side. Opening it from the Outer Wall side (01/56) or entering the northern Scarlet Cellar (01/527) still requires defeating the lord. Only 太刀 can be equipped. Direct links, random links, the level-five reset, mirror's swap techniques, temporary grants, purchases, forge, presets, loans and weapon mastery all obey the same boundary. The post-clear campaign keeps what was earned; it doesn't import All Cards. Finding a new weapon family gives a usable initial deck for that family.
 
 The Lv1 starter is **初太刀 ×14** (reliable five-form basic), **漩涡 ×3** (simple multi-hit attack), **胧步 ×3** (cooling/dodge/draw). All three have the catalog's 基础 tier. This is exactly the native 20-card minimum; no finisher, counter, transfer or mastery card is pre-granted. Fujino gives Yinling 流泉 at the end of the story, including when skipped. Yinling equips it before the first checkpoint. The Candle Altar encounter no longer awards a second sword. The first mastery lesson is 漩涡. Challenge starts with three copies, so this reward yields a soul crystal for the first upgrade.
 
@@ -22,7 +22,7 @@ The Lv1 starter is **初太刀 ×14** (reliable five-form basic), **漩涡 ×3**
 
 ## Challenge balance at the new distance
 
-On the first map before the lord victory, ordinary bodyguards have 1× base HP, .52× attack and .65× defense. Hidden opponents use 2× HP and .85× attack. The Challenge lord uses 4× HP, .62× attack and 4.3× speed. This yields **Lv7, 1,512 HP, 15 ATK** with the existing thresholds, shields and charged attacks. The main route now reaches the boss at Lv2 or Lv3 after all three mandatory champions. All Cards, practice and later districts retain their own stats.
+On the first map before the lord victory, ordinary bodyguards have 1× base HP, .52× attack and .65× defense. Hidden opponents use 2× HP and .85× attack. The live Challenge crown keeps the current field-level and HP progression (**Lv9, 2,588 HP**) with the .88× first-expedition lord attack factor (**24 ATK**) and 4.3× speed. Direct legacy level-seven fixtures retain .62× attack, 1,512 HP and 15 ATK; All Cards and arena formulas remain unchanged. The main route now reaches the boss at Lv2 or Lv3 after all three mandatory champions. All Cards, practice and later districts retain their own stats.
 
 ## What was measured
 
@@ -35,15 +35,22 @@ Each run starts with a fresh Lv1 Challenge save. The walker follows cell centers
 | Add 13/1 and 12/1, open the Royal Works door and outer gate | 168 | 751 s | 32/32 | 2–3, 22–25, 14–17 |
 | Collect all finite first-map rewards and train | 1,900 | 8,540 s | 24/24 | 6, 45, 26–29 |
 
-The three normal routes produced **75/96 wins (78.13%)**, inside the existing band above 60% and at most 80%. Each encountered four or five fixed fights including the three champions, plus three to six roaming fights. All 21 losses were to 绯月. The clock excludes dialogue, the ballista sequence and the scripted drop. These rates measure Auto on these seeds and do not predict a human player's success rate.
+(Receipts below were recorded before boss shields stopped ending the turn, with .62× attack. Those older results describe the prior map/encounter balance, not the latest field-level crown.)
+
+The three normal routes produced **75/96 wins (78.13%)**, inside the band in force for that historical run (above 60% and at most 80%). Each encountered four or five fixed fights including the three champions, plus three to six roaming fights. All 21 losses were to 绯月. The clock excludes dialogue, the ballista sequence and the scripted drop. These rates measure Auto on these seeds and do not predict a human player's success rate.
 
 The collection run visited 371 distinct rooms, opened 67 chests and 21 shortcuts, prayed at 25 distinct statues, earned double jump and obtained 13 gear designs and 21 moves. It walked training loops for at least 12 additional roaming encounters. The clock includes those loops. An additional victory on seed 1005012 verified travel through both 56 and 534.
 
 The validation seeds use 1400009 + 104729 × index, plus 700001 for the collection runs. Normal indices are 0–95, collection indices are 0–23. The route is index modulo three. The tuning base is 305011.
 
+## Current Region 01 demo acceptance
+
+On 2026-12-26 the demo owner chose to retain the workshop floor loops and the current overall difficulty. Across all **96** fixed normal Auto seeds, the accepted band is now **above 60% and at most 86%** (58–82 wins); all **24/24** completion runs must still win. This is a test target, not a change to enemy stats, experience, drops, or the three route definitions. For context, before this decision signed main `d32c2d9` already won 81/96. The older measurements above are historical, not new results. Separately compare the same 32 direct, no-side-chest runs one by one; mixing all three routes does not measure the experience on the mandatory route.
+
 ## Reproduction
 
 - [All 120 receipts](qa/chapter-one-autoplay.ndjson.gz) contain the seeds, routes, movement, loadouts, battles and outcomes. `npm run chapter:checks` checks the map, saves, catalog, loot and these receipts. Intentional wrong-slot tests log a mode mismatch.
 - `node check-chapter-balance.mjs ./my-receipts.ndjson.gz` regenerates all runs with the real campaign. `node check-chapter-run.mjs completion tune 0 1 --witness` reproduces both exits after winning.
+- `node check-chapter-direct-compare.mjs BASE.ndjson.gz CANDIDATE.ndjson.gz` pairs the fixed no-detour seeds and reads real boss/roaming receipts. It is a diagnostic in addition to, not a replacement for, the normal 96 + completion 24 gate.
 - The [original All Cards reference](qa/chapter-one-all-cards-main.json) still covers all 52 formations and the lord. The [outer wall reference](qa/chapter-one-outer-wall.json) covers the chapel opening, inventory, catalog and five save snapshots.
 - See [first-area acceptance](01-outer-wall/acceptance.md) for the browser and whole-castle checks.

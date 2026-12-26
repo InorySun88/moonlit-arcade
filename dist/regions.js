@@ -90,8 +90,13 @@ export function upperGalleries(world,entry,north,chapel){
       defaultEvents:['宝箱','祭坛','事件','战斗'].includes(z.type)}
   }
   world.links=world.links.filter(l=>l.from.zone&&l.to.zone)
-  for(const {cell,other} of entry.arches)world.links.push({id:'wall_'+cell.id+'_'+other.id,
-    from:{zone:0,room:cell.id},to:{zone:0,room:other.id}})
+  const roomLinks=new Set()
+  for(const {cell,other} of entry.arches){
+    const key='wall_'+Math.min(cell.id,other.id)+'_'+Math.max(cell.id,other.id)
+    if(roomLinks.has(key))continue // parallel doors are one room-level connection
+    roomLinks.add(key)
+    world.links.push({id:'wall_'+cell.id+'_'+other.id,from:{zone:0,room:cell.id},to:{zone:0,room:other.id}})
+  }
   for(const {id,rooms} of world.zones.slice(1)){
     const area=regions[id],x=Math.min(...rooms.filter(r=>!r.deleted).map(r=>r.x))
     const edge=rooms.filter(r=>!r.deleted&&r.x===x).sort((a,b)=>a.y-b.y)[0]
@@ -181,7 +186,9 @@ export function upperGalleries(world,entry,north,chapel){
     const center=Math.floor(width/2)*height+Math.floor(height/2)+1
     const endCell=type==='战斗'&&![69,119,169,203,273,305].includes(id)?undefined:center
     return {id,name:avenue.name+' · '+name,x,y,width,height,type,role:type==='楼梯'?'stair':'hall',
-      secretIndex:original?.secretIndex??-1,legacyGate:original?.legacyGate,
+      // The Raven-Banner Warlord is on the Avenue's main route, even if the
+      // player entered before defeating Scarlet Moon. Keep his secret-boss loot.
+      secretIndex:original?.secretIndex??-1,legacyGate:id===45?false:original?.legacyGate,
       upper:[63,129,301,333].includes(id)?h:undefined,endCell,
       cells,events,routes:[],terrain:{},internalPlatforms:[],nextCellId:cells.length+1,
       defaultEvents:!events.length&&['战斗','精英','宝箱','祭坛','事件'].includes(type)}

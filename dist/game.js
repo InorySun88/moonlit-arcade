@@ -4,6 +4,7 @@ import {phone,phoneRotation} from './phone-rotation.js'
 import {wantsEnglish,rememberLanguage,campaignQuery} from './language.js'
 import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
+import {trackFoeSheets} from './foe-sheets.js'
 import {fujino} from './fujino.js'
 import {juzo} from './juzo.js'
 import {volleyCaption} from './field-post-story.js'
@@ -15,7 +16,7 @@ import {bindModelQuality} from './character-model.js'
 import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
-import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
+import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,loadEnemyWing,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps,reflectionBounds} from './yinling.js'
 import {playableYinling,readYinling} from './yinling-model.js'
 import {votiveAt,framePrayer,prayerLight} from './votive.js'
@@ -80,7 +81,8 @@ function fail(error){
 if(params.get('save')==='manage')location.replace(campaignURL(mode,true))
 else boot().catch(fail)
 async function boot(){
-  const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,preserveDrawingBuffer:true})
+  // Only the full-screen colour pass draws on the canvas; the scene keeps its depth in its own target.
+  const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,depth:false,preserveDrawingBuffer:true})
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
   load.value=14
@@ -100,20 +102,7 @@ async function boot(){
   // The title and scenery do not use this sheet. Keep one live texture for
   // guards, bosses and battles; a slow image must not block the combat UI.
   let wing
-  function warmWing(){
-    if(!wing){
-      wing=new T.Texture(tex.hide.image)
-      wing.colorSpace=T.SRGBColorSpace
-      wing.anisotropy=4
-      wing.wrapS=wing.wrapT=T.RepeatWrapping
-      wing.needsUpdate=true
-      loadTextures(['wing']).then(({wing:ready})=>{
-        wing.image=ready.image
-        wing.needsUpdate=true
-      }).catch(()=>console.warn('Enemy wing texture unavailable; using the hide texture.'))
-    }
-    return wing
-  }
+  function warmWing(){return wing??=loadEnemyWing(tex.hide)}
   Object.defineProperty(tex,'wing',{get:warmWing})
   // The wall needs no pixels, only its plan and carvings, and those arrive first. Raise it
   // while the title's sheets and Yinling are still downloading.
@@ -230,6 +219,62 @@ async function boot(){
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
   const gunner=juzo(layer,origin.curtain.breach)
   const atPost=()=>story.open&&story.dataset.shot==='post'
+  let actorShot=null
+  function playStoryAction(cue,done,signal,progress){
+    if(!cue||!motion.checked||matchMedia('(prefers-reduced-motion: reduce)').matches)return false
+    // Driver selection belongs to the renderer, not to a room or manuscript.
+    // Scripts only declare an actor + exported clip, or a registered authored action.
+    const previous=story.dataset.shot,priorCue=story.dataset.postCue
+    const position=camera.position.clone(),rotation=camera.quaternion.clone(),fov=camera.fov
+    const restore=()=>{
+      story.dataset.shot=previous
+      if(priorCue===undefined)delete story.dataset.postCue;else story.dataset.postCue=priorCue
+      camera.position.copy(position);camera.quaternion.copy(rotation);camera.fov=fov
+      camera.updateProjectionMatrix();camera.updateMatrixWorld()
+    }
+    if(cue.actor==='juzo'&&cue.action==='leave'){
+      if(map!==origin||!trip.state.worldState?.flags?.field_post_juzo_departed)return false
+      story.dataset.shot='post';story.dataset.postCue='depart'
+      signal.addEventListener('abort',restore,{once:true})
+      gunner.afterDeparture(done,signal,progress);return true
+    }
+    if(cue.actor!=='yinling'||typeof cue.clip!=='string'||view!=='walk'||duel.active||ride)return false
+    const clip=hero.storyClip?.(cue.clip)
+    if(!clip)return false
+    const root=hero.root,wasVisible=root.visible,wasAt=root.position.clone(),wasFacing=root.quaternion.clone()
+    actorShot={clip,done,progress}
+    root.position.copy(player);root.rotation.y=heading;root.visible=true
+    story.dataset.shot='actor'
+    signal.addEventListener('abort',()=>{
+      actorShot=null;clip.stop();root.visible=wasVisible;root.position.copy(wasAt);root.quaternion.copy(wasFacing);restore()
+      hero.pose(time,0,0)
+      // A parked illustrated page may be transparent. Erase the action's
+      // last frame immediately with the original camera and actor placement.
+      world.update(camera.position,0,camera,player.y)
+      pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
+    },{once:true})
+    frameStoryActor()
+    return true
+  }
+  function frameStoryActor(){
+    // Stay on the actor's current tile. Prefer the front, but do not place the
+    // camera through the room's wall when she is standing beside it.
+    const pivot=V(player.x,player.y+1.04,player.z)
+    let best=0,angle=heading
+    for(const offset of [0,.78,-.78,1.57,-1.57,Math.PI]){
+      const a=heading+offset
+      let n=1
+      for(;n<=12;n++){
+        const d=n*.23,x=pivot.x+sin(a)*d,z=pivot.z+cos(a)*d
+        if(!map.clear(x,z,.17,1.3,player.y)||events.blocks(x,z,pivot))break
+      }
+      if(n>best){best=n;angle=a}
+      if(n>12)break
+    }
+    const d=Math.max(.35,(best-1)*.23)
+    camera.position.set(pivot.x+d*sin(angle),pivot.y+.27,pivot.z+d*cos(angle))
+    camera.fov=50;camera.lookAt(pivot);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  }
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
   // The renderer has updated bone matrices before building the mirror list.
@@ -338,14 +383,29 @@ async function boot(){
     if(trip.awakening){
       guideNPC.prepare()
       conversation()
+      turned()
       return rehearseGuide(0)
     }
     resumeWalk()
   }
-  // Fujino is first seen in the frame after the opening closes. Get her ready behind it, a little at a time.
+  // Fujino and the first enemy are first seen in the frame after the opening closes. Get her model ready
+  // behind it, a little at a time, then the enemy's sheets: one for each pause in the reading.
+  let readAt=0,sent=false
+  const turned=()=>{readAt=performance.now();sent=false}
+  for(const type of ['pointerdown','keydown','click'])story.addEventListener(type,turned,true)
   function rehearseGuide(wait){
     setTimeout(()=>{
-      if(running&&story.open)rehearseGuide(guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand)?16:150)
+      const sheets=trackFoeSheets(tex)
+      if(!running||!story.open)return sheets.drop()
+      if(document.hidden||prefs.open||renderer.getContext().isContextLost()){
+        sheets.drop()
+        return rehearseGuide(150)
+      }
+      const busy=guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand)
+      const quiet=guideNPC.dressed&&!busy&&!sent&&performance.now()-readAt>=900&&!navigator.scheduling?.isInputPending?.()
+      const sheet=quiet&&sheets.next()
+      if(sheet?.isTexture){renderer.initTexture(sheet);sent=true}
+      rehearseGuide(busy||sheet?16:150)
     },wait)
   }
   function resumeWalk(newGame=false,teach=false){
@@ -950,6 +1010,13 @@ async function boot(){
   // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
+    if(actorShot&&story.open){
+      const shot=actorShot,finished=shot.clip.tick(elapsed,shot.progress)
+      world.update(camera.position,0,camera,player.y)
+      pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
+      if(finished)shot.done()
+      return
+    }
     if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
     if(!duel.active){
@@ -1125,10 +1192,13 @@ async function boot(){
     const elapsed=last===null?1/60:Math.max(0,(now-last)*.001)
     last=now
     if(!moving()&&!turning())return park()
+    // Fit a new window size before drawing it, so the observer below has nothing left to draw again.
+    if(resized&&!document.hidden){resized=false;pipeline3d.resize()}
     if(!document.hidden)moving()?draw(Math.min(elapsed,.07),elapsed):lookAtAltar()
     requestAnimationFrame(animate)
   }
-  const moving=()=>!paused()||atPost()&&!phoneRotation.open
+  let resized=false
+  const moving=()=>!paused()||(atPost()||story.open&&story.dataset.shot==='actor')&&!phoneRotation.open
   const turning=()=>!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null
   function park(){
     // This already-queued frame drew nothing: the world stands still behind a
@@ -1231,7 +1301,7 @@ async function boot(){
       }
       play.fieldUI()
     }
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,postExit:gunner.afterDeparture})
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,playAction:playStoryAction})
     talk.onclick=()=>{
       if(view!=='walk'||tour||talk.hidden||paused()||!fujinoPost(map,trip.state))return
       if(trip.barracksTalk==='gate')conversation.barracks('gate')
@@ -1787,12 +1857,14 @@ async function boot(){
   $('restart').onclick=()=>{prefs.close();title()}
   // Even a zero-time frame enters the spawn tile and saves after the handover.
   const resize=()=>{
-    pipeline3d.resize()
+    resized=false
+    if(!pipeline3d.resize())return
     if(story.open&&story.dataset.shot==='votive')lookAtAltar() // resizing clears the otherwise paused canvas
     else if(!covered())draw(0)
   }
   if(window.ResizeObserver)new ResizeObserver(resize).observe(graphics)
   else window.addEventListener('resize',resize)
+  window.addEventListener('resize',()=>resized=true)
   bindInput()
   requestAnimationFrame(animate)
 }

@@ -1,3 +1,4 @@
+import {storyActions} from './story-actions.js'
 import {catalog,flowBlade} from './rpg.js'
 import {relicArt} from './relic-art.js'
 import {crossed,fujinoPost,wallTarget,knowsJuzo} from './outer-wall-plan.js'
@@ -8,6 +9,8 @@ import {standingPortrait} from './story-portraits.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
+// The portrait stays at dialogue scale. Yinling's in-scene motion is tracked in #401.
+const postPose={point:'fujino-point',pain:'yinling-pain',depart:'fujino-shrug'}
 // Only a character (or an unidentified voice) can occupy the speaker rail.
 const voices={yinling:altarVoices.yinling,fujino:altarVoices.fujino,juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari']}
 const systemKinds={help:['助战说明','Assist guide'],prayer:['提示','Hint'],join:['队伍','Party']}
@@ -124,13 +127,30 @@ function lessons(t,touch,first,challenge,party){
   ]
 }
 
-export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar,endBarracks,postExit=done=>done()}){
+export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar,endBarracks,playAction=()=>false}){
   const q=s=>dialog.querySelector(s),next=q('.advance'),back=q('.prev'),skip=q('.skip'),topics=q('.topics')
   const choices=q('.talkChoices'),chat=q('.chat'),tutorial=q('.tutorial')
   let story,guide,first,screen,index,post,card,party=false
+  const interlude=storyActions(playAction,{
+    enter(){
+      release()
+      dialog.dataset.sceneAction=''
+      skip.hidden=false;skip.querySelector('span').textContent=txt('Skip action','跳过动作')
+      skip.focus({preventScroll:true})
+    },
+    exit(){delete dialog.dataset.sceneAction;skip.hidden=true}
+  })
+  // All scripts may use this same transition. Commit the destination before
+  // hiding the current page; Back/Continue never call the visual driver.
+  function transition(steps,commit,present){
+    if(interlude.active||!dialog.open||commit()===false)return false
+    return interlude.play(steps,()=>{if(dialog.open)present()})
+  }
+  dialog.addEventListener?.('close',()=>{if(!dialog.open)interlude.cancel()})
   // The warning, combat briefing and farewell all speak through the same
   // illustrated dialogue surface. Load only the stage art and one-page lookahead.
   function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',receipt='',face='',withFujino=false,upcoming='',partyOnly=false}){
+    interlude.cancel()
     release()
     party=false;delete dialog.dataset.party
     card={advance,previous}
@@ -143,7 +163,8 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(!partyOnly&&voice!=='help'&&voice!=='cut')picture('.postSpeaker',standingPortrait('juzo'),'juzo')
       // Decode the next party pose in its hidden slot before that person
       // speaks. The current cast and speaker still control visibility.
-      const ally=standingPortrait('fujino'),hero=standingPortrait('yinling')
+      const ally=voice==='fujino'?face:standingPortrait('fujino')
+      const hero=voice==='yinling'?face:standingPortrait('yinling')
       if(withFujino||upcoming===ally)picture('.fujino',ally)
       if(partyOnly||voice==='yinling'||upcoming===hero)picture('.yinling',hero)
       if(!withFujino&&upcoming===ally)q('.fujino').decode?.().catch(()=>{})
@@ -246,27 +267,20 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(!row)return
       const [voice,zh,en,cue]=row,last=i===rows.length-1
       const go=n=>{
-        const leaving=rows[n]?.[3]==='depart'&&!trip.state.worldState?.flags?.field_post_juzo_departed
-        if(!trip.fieldPostPage(scene,i,n))return
-        if(!leaving)return page()
-        // The authored exit comes BEFORE Fujino's next line. The new spoken
-        // page is already saved: a Continue never replays the departure.
-        dialog.dataset.postCue='depart'
-        dialog.toggleAttribute('data-post-away',true)
-        portrait({voice:'cut',chapter:true,shot:'post',title:txt('Field Post · The Breach','旧军邮站 · 弩炮破墙'),
-          line:'',advance:()=>{},count:''})
-        next.disabled=true
-        postExit(()=>{
-          if(dialog.open&&dialog.dataset.speaker==='cut'&&trip.barracksTalk===scene)page()
-        })
+        const incoming=rows[n]
+        const fresh=incoming?.[3]!=='depart'||!trip.state.worldState?.flags?.field_post_juzo_departed
+        transition(n>i&&fresh?incoming?.[4]:null,()=>trip.fieldPostPage(scene,i,n),page)
       }
       dialog.dataset.postCue=cue==='depart'?'shrug':cue||''
       dialog.toggleAttribute('data-post-party',false)
       dialog.toggleAttribute('data-post-scan',false)
       dialog.toggleAttribute('data-post-away',!!trip.state.worldState?.flags?.field_post_juzo_departed)
       dialog.toggleAttribute('data-wide',true)
-      portrait({voice,chapter:true,shot:'post',face:standingPortrait(voice),
-        pose:standingPortrait('fujino'),withFujino:voice!=='help',partyOnly:voice!=='help'&&!!trip.state.worldState?.flags?.field_post_juzo_departed,upcoming:standingPortrait(rows[i+1]?.[0]),
+      // Preload the next gesture without changing a portrait that's still on stage.
+      const nextPose=postPose[rows[i+1]?.[3]]
+      if(nextPose&&globalThis.Image)new Image().src=art+nextPose+'.webp'
+      portrait({voice,chapter:true,shot:'post',face:postPose[cue]||standingPortrait(voice),
+        withFujino:voice!=='help',partyOnly:voice!=='help'&&!!trip.state.worldState?.flags?.field_post_juzo_departed,upcoming:standingPortrait(rows[i+1]?.[0]),
         title:scene==='token'?txt('Field Post · Juzo Leaves','旧军邮站 · 重藏离去'):txt('Field Post · The Breach','旧军邮站 · 弩炮破墙'),
         line:txt(en,zh),count:number(i+1)+'  /  '+number(rows.length),
         // The grant is a real reward. Other cues are directions for the scene, not player text.
@@ -286,9 +300,10 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     const alreadyFramed=dialog.open&&dialog.dataset.shot==='votive'
     const shrine=i>statueCue&&i<=prayerPage
     const move=step=>{
-      if(!trip.altarPage(i,step))return
-      if(!trip.state.altarPromise||trip.waitingPrayer)closePortrait()
-      altar()
+      transition(step>0?altarPages[n+1]?.actions:null,()=>trip.altarPage(i,step),()=>{
+        if(!trip.state.altarPromise||trip.waitingPrayer)closePortrait()
+        altar()
+      })
     }
     portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,receipt,
       pose:voice==='join'?'welcome':standingPortrait('fujino'),shot:shrine?'votive':voice==='join'?'join':'pair',
@@ -316,7 +331,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   }
   function closePortrait(){
     if(screen==='portrait'&&dialog.open)dialog.close()
-    card=null
+    interlude.cancel();card=null
   }
   const picture=(selector,id,who)=>{
     const el=q(selector)
@@ -405,11 +420,13 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     focus.focus()
   }
   function previous(){
+    if(interlude.active)return
     if(screen==='portrait')return card?.previous?.()
     if(index)draw(index-1)
     else if(!first)menu()
   }
   function advance(){
+    if(interlude.active)return
     if(screen==='portrait')return card?.advance()
     if(screen==='choices')return
     if(screen==='chat')return leave()
@@ -423,16 +440,17 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     if(!takeBlade(true))return dialog.close()
     draw(0,'lesson',true)
   }
-  dialog.oncancel=e=>{e.preventDefault();if(screen==='portrait')return;if(first||screen==='choices')leave();else menu()}
+  dialog.oncancel=e=>{e.preventDefault();if(interlude.skip())return;if(screen==='portrait')return;if(first||screen==='choices')leave();else menu()}
   chat.onclick=()=>{draw(0,'chat');back.focus()}
   tutorial.onclick=()=>{draw(0,'lesson');next.focus()}
   const oath=q('.friendship')
   oath.onclick=()=>showFriendship(trip,'fujino',txt,party)
-  skip.onclick=leave
+  skip.onclick=()=>{if(!interlude.skip())leave()}
   back.onclick=previous
   next.onclick=advance
   dialog.onclick=e=>{if(!e.target.closest('button'))advance()}
   dialog.onkeydown=e=>{
+    if(interlude.active&&e.code!=='Escape'&&e.code!=='Tab'&&(!['Enter','Space'].includes(e.code)||e.repeat)){e.preventDefault();e.stopPropagation();return}
     if(e.ctrlKey||e.metaKey||e.altKey)return
     if(e.repeat&&['Enter','Space'].includes(e.code))e.preventDefault()
     if(screen==='choices'&&e.code.startsWith('Arrow')){
@@ -449,6 +467,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     }
   }
   function open(fromParty=false){
+    if(interlude.active)return false
     if(fromParty&&!trip.canPartyTalk)return false
     first=trip.awakening
     post=fromParty?null:fujinoPost(trip.map,trip.state)
@@ -477,5 +496,5 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       picture('.fujino','welcome')
     }
   }
-  return Object.assign(open,{party:()=>open(true),portrait,closePortrait,altar,prayerReminder,barracks,grilleHint})
+  return Object.assign(open,{party:()=>open(true),portrait,closePortrait,transition,altar,prayerReminder,barracks,grilleHint})
 }

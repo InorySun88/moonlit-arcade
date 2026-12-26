@@ -167,6 +167,7 @@ export function cues(events,action,lord,actors,guest){
     }else if(e.type==='enemy-windup'||e.type==='enemy-support'){
       c=add('enemy',e.name,e.actor,e.skillId,e.target);c.phase=e.artPhase;c.turn=e.turn
       if(e.charged){c.release=true;c.label='紫盾未破 · 蓄力释放'}
+      if(e.answer)c.label='抢攻 · 紫盾减四分之一'
       if(e.heat>0)c.thermal=e
       if(e.combo>1)c.label='追击 · 第'+e.combo+'击'+(e.added?' · 热量+'+e.added+'%':'')
     }else if(e.type==='damage'||e.type==='heal'||e.type==='dodge'||e.type==='miss'||e.type==='evade'||e.type==='parry'){
@@ -187,7 +188,7 @@ export function cues(events,action,lord,actors,guest){
       c=add('warning',e.name,e.actor,e.id,e.actor)
       c.phase=e.artPhase||'charge';c.rupture=e.id==='phase_2';c.fromPhase=c.rupture?null:'special';c.shield=e.violet
       c.label=Math.round(100*e.hp)+'% 转阶 · '+e.title
-      c.bonus=e.bonus;c.continuesTurn=e.continuesTurn
+      c.bonus=e.bonus;c.answer=e.answer;c.continuesTurn=e.continuesTurn
     }else if(e.type==='shield-break'){
       // Keep subsequent hits on the same strike. The barrier shatters on contact.
       const x=add('break','破盾 · 虚弱',e.actor,e.skill,e.actor)
@@ -702,6 +703,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     shadow.scale.set(1.81,.935,1)
     fx.clear();placeEnemies()
     const b=s().battle
+    lights.waveLanterns=!!b?.encounterContext?.fieldPostAmbush
     const lead=b?.enemies[b.enemyIndex]
     if(b&&(s().openingLesson||G.partyAssists.roster(s()).some(p=>p.id==='fujino')))warmGuide()
     if(G.partyAssists.pending(s()))prepareAssist('juzo')
@@ -713,6 +715,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(){
+    lights.waveLanterns=false
     arrivals.clear()
     watchedGuide=watchedPost=null;active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
     trip.actor?.sheathe?.()

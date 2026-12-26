@@ -93,6 +93,47 @@ export function checkBook({G,battle,play,index,verifyPiles}){
     take(s,u,[sel.options[1]]);assert(b.discard.includes(sel.options[1]))
     assert(!Object.values(b.cardData).some(c=>c.temporary));verifyPiles(s)
   }
+  // Opening/confirming the draw-two discard menu must not spend any live UID,
+  // fire a queued reaction or advance RNG. Full simulation is the reference.
+  {
+    const {s,b}=setup('oboro',[moon('zanshin')]),u=b.hand[0]
+    const options=v=>G.book.selection(v,G.definition(v,u)).options||[]
+    const vanilla=v=>{
+      const q=structuredClone({...v,checkpoint:null,lastBattle:null})
+      q.battle.hand=q.battle.hand.filter(id=>id!==u)
+      G.effect(q,{op:'draw',amount:2})
+      return Array.from(q.battle.hand)
+    }
+    const check=v=>{
+      const bytes=JSON.stringify(v),want=vanilla(v),d=G.definition(v,u)
+      assert.deepEqual(Array.from(options(v)),want)
+      if(want.length)assert.equal(G.book.selection(v,d,[want.at(-1)]).discardId,want.at(-1))
+      assert(G.book.selection(v,d,['not_an_owned_uid']).reason)
+      assert.equal(JSON.stringify(v),bytes)
+      return want
+    }
+    const top=b.draw.slice(-2).reverse()
+    assert.deepEqual(check(s),Array.from(top))
+    // A UI-only preview of these two unambiguous cards must not copy the campaign.
+    const clone=globalThis.structuredClone;let full=0
+    try{
+      globalThis.structuredClone=(v,...args)=>{if(v?.battle===b)full++;return clone(v,...args)}
+      options(s);options(s)
+    }finally{globalThis.structuredClone=clone}
+    assert.equal(full,0)
+    b.draw.reverse();assert.notDeepEqual(check(s),Array.from(top))
+    const shuffle=structuredClone(s),pile=shuffle.battle
+    pile.discard.push(...pile.draw.splice(0,pile.draw.length-1))
+    assert.equal(check(shuffle).length,2)
+    const queued=structuredClone(s)
+    queued.battle.triggerQueue=[{action:{op:'exile',zone:'hand',amount:1},ctx:{}}]
+    assert.equal(check(queued).length,1)
+    // Custom battle catalogs may attach an actual reaction to a gray card.
+    const gray=structuredClone(s)
+    gray.graySlots=['gray_archive'];gray.souls.gray.gray_archive=1
+    gray.battle.cardData.gray_archive={...cards.gray_archive,triggers:[{on:'draw',effects:[{op:'exile',zone:'hand',amount:1}]}]}
+    assert.equal(check(gray).length,1)
+  }
   {
     const {s,b}=setup('oboro',[moon('sheathe')])
     const i=place(s,'discard',moon('isshin')),j=place(s,'discard',moon('basic'))

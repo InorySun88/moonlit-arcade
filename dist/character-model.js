@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
-import {shippedFiles,tierFor} from './character-assets.js'
+import {boundSkin,joinSkins} from './skin-bounds.js'
+import {plainCopy,shippedFiles,tierFor,loadFieldModel} from './character-assets.js'
 
 let selected=null,level=1
 // The numeric preset, for bodies that are sculpted on the device.
@@ -17,7 +18,17 @@ export function bindModelQuality(select){
   sync();select.addEventListener('input',sync)
 }
 export async function readCharacterModel(id,tier,signal){
-  const paths=shippedFiles(id,tier),base=new URL('./art/cast/',import.meta.url)
+  const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
+  const required=plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
+  try{return await readFiles(files,signal,required)}
+  catch(error){
+    // A lost or damaged packed copy gets one try at the plain export, unless the actor has moved on.
+    if(!plain||files.includes(plain)||signal.aborted||error?.name==='AbortError')throw error
+    return readFiles([plain],signal,required)
+  }
+}
+async function readFiles(paths,signal,required){
+  const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal})
     if(!res.ok)throw Error(paths[i]+': '+res.status)
@@ -46,7 +57,7 @@ export async function readCharacterModel(id,tier,signal){
   }
   const data=await body.arrayBuffer()
   if(signal.aborted)throw signal.reason
-  return new GLTFLoader().parseAsync(data,base.href)
+  return required?loadFieldModel(GLTFLoader,loader=>loader.parseAsync(data,base.href),required,[],signal):new GLTFLoader().parseAsync(data,base.href)
 }
 // Each actor has its own mutable mixer, meshes and skeleton. The HTTP cache can share immutable bytes.
 function discard(asset){
@@ -240,9 +251,13 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         view={scene:asset.scene,animations:asset.animations};tier=loaded;mixer=new T.AnimationMixer(asset.scene)
         clips=new Map(asset.animations.map(c=>[c.name,c]))
         asset.scene.name='Cast '+id+' '+tier;asset.scene.userData.cast={id,tier}
+        const enemy=/^(lord|court)_/.test(id)
+        if(enemy)joinSkins(asset.scene)
         const materials=new Set()
         asset.scene.traverse(o=>{if(o.isMesh){
-          o.layers.enable(2);o.frustumCulled=false;o.castShadow=!o.material.transparent;o.receiveShadow=true
+          o.layers.enable(2);o.frustumCulled=false
+          if(enemy&&o.isSkinnedMesh&&!o.morphTargetInfluences)boundSkin(o)
+          o.castShadow=!o.material.transparent;o.receiveShadow=true
           for(const mat of [].concat(o.material))materials.add(mat)
         }})
         for(const m of materials)material(m)

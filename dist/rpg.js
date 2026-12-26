@@ -5,23 +5,100 @@ import {fujinoCard} from './fujino-assist.js'
 export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
 import {active as chapterOne,blocksZone,locked as chapterLocked,claim as chapterChest} from './chapter-one.js'
-import {riskBand,advanceRisk} from './encounter-risk.js'
+import {riskBand,advanceRisk,prepareWorkshopPacing,workshopRiskMetres} from './encounter-risk.js'
 import {patrolLane,patrolPose,touchingGuard,inGuardZone} from './field-patrol.js'
 import {cellar} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
 import {connectTower} from './avenue-plan.js'
 import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
+import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
-import {covenants,collectSeals,offerSeal} from './friendships.js'
-import {birth,postGuards,operateWall,crossed,knowsJuzo,depthLock,depthLockEn} from './outer-wall-plan.js'
+import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
+import {postChapters,chapterScene} from './field-post-chapters.js'
+import {birth,postGuards,operateWall,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {regions,upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
+// Read both inventories. Receipt queues describe past events, not what the
+// player still owns; a spent seal, sold trophy or salvaged drop is not a loss.
+
+const delta=(a={},b={})=>Object.fromEntries(Object.entries(a).filter(([id,n])=>n>(b[id]||0)).map(([id,n])=>[id,n-(b[id]||0)]))
+const over=(a,b)=>Math.max(0,(a||0)-(b||0))
+function checkpointLoss(s){
+  const c=s.checkpoint,catalog=G.getContent(),cards=[],changes=[],sealCounts=[]
+  const cardName=id=>G.definition(s,id)?.name||id
+  function cardBook(a,b,owner){
+    for(const [id,amount] of Object.entries(delta(a,b)))cards.push({id,name:cardName(id),amount,...(owner&&{owner})})
+  }
+  for(const [color,book] of Object.entries(s.souls||{}))cardBook(book,c.souls?.[color])
+  cardBook(s.bossCopies,c.bossCopies)
+  for(const [owner,book] of Object.entries(s.summonOwned||{}))cardBook(book,c.summonOwned?.[owner],owner)
+  const line=(en,zh)=>changes.push([en,zh])
+  const step=(en,zh,from,to,unit='')=>{
+    if(from>to){const suffix=' '+unit+from+' → '+unit+to;line(en+suffix,zh+suffix)}
+  }
+  for(const [npc,d] of Object.entries(covenants)){
+    const a=bondStatus(s,npc),b=bondStatus(c,npc),lost=over(Math.max(0,a.held),Math.max(0,b.held))
+    if(lost)sealCounts.push([npc,lost])
+    step(d.npc[0]+' bond',d.npc[1]+'好感',a.rank,b.rank)
+  }
+  const kept=new Map(c.items.map(g=>[g.uid,g])),items=[]
+  for(const g of s.items){
+    const old=kept.get(g.uid)
+    if(!old)items.push(g)
+    else step(g.name+' upgrade',g.name+'强化',g.upgrade||0,old.upgrade||0,'+')
+  }
+  const namedFlags=(now,saved,describe)=>{
+    for(const [id,on] of Object.entries(now||{}))if(on&&!saved?.[id])line(...describe(id))
+  }
+  namedFlags(s.regionMarks,c.regionMarks,id=>['Region mark · '+(G.REGION_MARKS[id]?.name||id),'区域印记 · '+(G.REGION_MARKS[id]?.name||id)])
+  step('Gray card slots','灰卡槽位',s.grayUnlockedSlots||0,c.grayUnlockedSlots||0)
+  namedFlags(s.explorationAbilities,c.explorationAbilities,id=>({double_jump:['Ability · Double jump','探索能力 · 二段跳'],bat_flight:['Ability · Bat flight','探索能力 · 蝙蝠变身']}[id]||['Ability · '+id,'探索能力 · '+id]))
+  if(s.permanent?.stealUnlocked&&!c.permanent?.stealUnlocked)line('Skill · Steal','技能 · 偷盗')
+  for(const type of s.weaponTypesOwned||[])if(!c.weaponTypesOwned?.includes(type))line('Weapon family · '+type,'武器解锁 · '+type)
+  if(s.chapterOneCleared&&!c.chapterOneCleared)line('Outer Wall cleared','外墙通关')
+  // Compare rank and its remaining XP together. Crossing a rank can spend XP,
+  // so subtracting only XP would conceal the lost promotion.
+  function progress(book,old,field,name,tag,defaults){
+    for(const [id,v] of Object.entries(book||{})){
+      const p=old?.[id]||{},r=v[field]??defaults,q=p[field]??defaults,x=v.xp||0,y=p.xp||0
+      if(r>q||r===q&&x>y){
+        const n=name(id),a=r+' ('+x+' XP) → '+q+' ('+y+' XP)'
+        line(n+' '+tag[0]+' '+a,n+tag[1]+' '+a)
+      }
+    }
+  }
+  const masteryName=id=>catalog.equipment[id]?.name||Object.values(catalog.equipment).find(t=>t.mastery?.key===id)?.name||id
+  progress(s.equipmentMastery,c.equipmentMastery,'stage',masteryName,['mastery','熟练段位'],0)
+  progress(s.weaponMastery,c.weaponMastery,'stage',id=>id,['mastery','熟练段位'],0)
+  progress(s.skillGrowth,c.skillGrowth,'level',id=>catalog.progression?.skills?.[id]?.name||id,['skill','技能等级'],1)
+  for(const [id,n] of Object.entries(s.rareGrowth||{}))step(cardName(id)+' upgrade',cardName(id)+'强化',n,c.rareGrowth?.[id]||0,'+')
+  for(const [id,v] of Object.entries(s.bossGrowth||{})){
+    const p=c.bossGrowth?.[id],name=cardName(id)
+    // No retained boss means no level to revert *to*. Its basic form was
+    // already counted as a card; mention only extra growth earned with it.
+    if(!p){
+      if(v.level>1||v.evolution>0)line(name+' · Lv. '+v.level+'/'+v.cap+' · evolution '+v.evolution,name+' · Lv. '+v.level+'/'+v.cap+' · 进化 '+v.evolution)
+    }else{
+      step(name+' level',name+'等级',v.level||1,p.level||1)
+      step(name+' evolution',name+'进化',v.evolution||0,p.evolution||0)
+      step(name+' level cap',name+'等级上限',v.cap||0,p.cap||0)
+    }
+  }
+  for(const [id,t] of Object.entries(s.trials||{}))step('Trial · '+id,'试炼 · '+id,t.stage||0,c.trials?.[id]?.stage||0)
+  namedFlags(s.grayKnowledge,c.grayKnowledge,id=>['Steal discovery · '+(catalog.monsters[id]?.name||id),'偷盗发现 · '+(catalog.monsters[id]?.name||id)])
+  // Map receipts, duplicate deck entries, derived stats and real-world boss
+  // cooldowns are not items lost. Cooldowns and saved deck recipes survive.
+  return {level:c.lv,xp:over(s.xp,c.xp),loot:{cards,sealCounts,changes,items,
+    gold:over(s.gold,c.gold),materials:over(s.materials,c.materials),relics:s.relics.filter(id=>!c.relics.includes(id)),
+    fragments:delta(s.fragments,c.fragments),inventory:{...delta(s.worldState?.inventory,c.worldState?.inventory),healing_potion:over(s.potions,c.potions)}}}
+}
+
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
-const storyVersion=12,wallRevision=4,cellarRevision=4
+const storyVersion=13,wallRevision=4,cellarRevision=4
 // The room grid is rebuilt by exploration.record. Persist the rolls, including
 // empty cells, so revisiting a quiet spot can never turn it into a chest.
 const packed=new WeakMap()
@@ -104,7 +181,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
   }
   let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError='',already=false,location=null,foreignSave=false
-  let blocked=false
+  let blocked=false,runGeneration=0
   function area(id){
     if(!maps[id]){
       const a=maps[id]=areaMap(zones,id,entry,cellarMap,chapel)
@@ -180,6 +257,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     for(let count=0;count<180;count++){
       const q=W.presentation(s),t=W.tutorial(s)
       if(s.cardRewards?.length&&(!q||W.rewardWait(s))){
+        // The satchel marks and selects new finds until it has been looked at once.
+        for(const r of s.cardRewards){const g=r.kind==='equipment'&&s.items.find(g=>g.uid===r.id);if(g)g.fresh=true}
         cards.push(...s.cardRewards.splice(0))
         if(q)requireOK(W.resumeRewards(s))
       }else if(q){
@@ -200,6 +279,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return cards
   }
   function fresh(){
+    runGeneration++ // A new character, not a Continue or a checkpoint rollback.
     const start=G.newGame(seed,mode)
     // The HUD and satchel already hold the state if the mounted scene rejects a save.
     if(s){
@@ -232,6 +312,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const curtain=state.roomExploration?.outerWall||0
     for(const g of [...wall.devices,...wall.mirrors])
       g.open=g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
+    syncObservatory(wall,state)
     for(const a of maps)if(a?.survey)restoreSurvey(a,state)
     const mask=state.roomExploration?.avenueGates||0
     for(const g of avenue.devices)g.open=!!(mask&g.bit)
@@ -286,6 +367,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
           at.roomExploration?.cellarRevision!==cellarRevision||!at.roomExploration.rooms||!Array.isArray(at.items))){
         incompatible=true
         return false
+      }
+      for(const [at,pose] of [[state.checkpoint,data.checkpoint],[state,data.place]]){
+        // Never infer progress from a bad saved location. Limit compatibility
+        // strictly to a prior pose in one of the newly gated, flat doorways.
+        if(at.zone===0&&at.node>=870&&at.node<990){
+          syncObservatory(wall,at)
+          retainObservatoryPassage(wall,at,pose)
+        }
       }
       if(!valid(data.checkpoint,state.checkpoint,true)||!valid(data.place,state))throw Error('存档地点无效')
       const saved=state.checkpoint.roomExploration?.rooms
@@ -379,7 +468,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       },500)
       return
     }
-    writeSave()
+    return writeSave()
   }
   function writeSave(){
     clearTimeout(pendingSave)
@@ -396,10 +485,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         suspend()
         return
       }
-      if(already&&raw===null)return suspend()
+      if(already&&raw===null){storageError='存档已删除，请刷新后继续';suspend();return}
       storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
       original=undefined
       already=true;storageError=''
+      return true
     }catch{
       storageError='本机无法保存，关闭页面会丢失进度'
       if(original!=null){
@@ -608,8 +698,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         s.openingLesson=startLesson()
       armed=null;receipt=null
       if(initiative&&s.battle){
+        const foes=s.battle
         G.fieldOpening(s,initiative)
-        if(!s.battle&&s.gameOver)receipt={...s.lastBattle,outcome:'lose'}
+        if(!s.battle&&s.gameOver)receipt=fallen(foes)
       }
       // Normal field combat returns to the contact point, not the previous cell save.
       // Keep defeat on the separate checkpoint, and do not write anything on a miss.
@@ -617,18 +708,46 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     return result
   }
+  // The ordinary path to the drum crosses the same tile as the gate. Seeing
+  // the gate means approaching its actual closed aperture, not entering room 18.
+  function grilleDiscovery(tile,pos){
+    const g=wall.winch
+    if(map!==entry||g.open||s.roomExploration.barracksDiscovery)return
+    let first
+    if(tile===g.trigger)first='mechanism'
+    else if(tile===g.exit.cell){
+      const e=g.exit,dx=pos.x-e.x,dz=pos.z-e.z
+      if(Math.abs(dx*e.nx+dz*e.nz)<=1.45&&Math.abs(dx*e.nz-dz*e.nx)<=2.18)first='grille'
+    }
+    if(first&&!armed&&!W.actionLockReason(s)){
+      s.roomExploration.barracksDiscovery=first
+      return first
+    }
+  }
   function enter(pos,yaw){
     const tile=map.at(pos.x,pos.z,pos.y??pos.h)
-    if(!ready||!tile||s.battle||receipt||s.gameOver||location===tile)return
+    if(!ready||!tile||s.battle||receipt||s.gameOver)return
+    if(location===tile){
+      // A threshold can be approached without crossing a grid boundary.
+      if(map===entry&&!wall.winch.open&&!s.roomExploration.barracksDiscovery&&
+          (tile===wall.winch.exit.cell||tile===wall.winch.trigger)){
+        const grilleHint=grilleDiscovery(tile,pos)
+        if(grilleHint){save(pos,yaw);return {ok:true,grilleHint}}
+      }
+      return
+    }
     if(depthReason(s.zone,tile))return {ok:false,reason:depthLock}
     const sameRoom=location?.zone===tile.zone
     location=tile;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
-    const r=room(tile.id)
-    s.node=tile.id;s.visited[s.zone+':'+tile.id]=true
+    const r=room(tile.id),key=s.zone+':'+tile.id
+    const freshWorkshop=tile.zone.workshopPace&&!s.visited[key]
+    s.node=tile.id;s.visited[key]=true
     if(map.vintage&&tile.id===126)map.vintage.home.open=true
+    if(map===entry&&!sameRoom&&wall.observatory.some(c=>c.finish===tile.id||c.below===tile.id))syncObservatory(wall,s)
     s.safe=safeSpot(map,tile,r)
     const p=record()
+    if(tile.zone.workshopPace)prepareWorkshopPacing(s,tile,p,freshWorkshop)
     p.rules.encounterChance=0 // ordinary battles come from walking, not inspection
     const legacy=p.events[tile.cell]
     if(legacy?.status==='pending'&&legacy.kind==='encounter'&&!fixedPending(r,legacy)){
@@ -660,13 +779,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       requireOK(X.inspect(s,r,{automatic:true,roaming:!fixedDefault(map,r)}))
       settle()
     }
-    save(pos,yaw,quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
     const pending=X.pending(s,r)
+    const grilleHint=!pending&&grilleDiscovery(tile,pos)
+    save(pos,yaw,quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
     if(pending){
       if(!wakePost(r,pending))return fight()
       return {ok:true,fieldPost:tile,items:s.items.slice(start)}
     }
-    return {ok:true,items:s.items.slice(start),mutter}
+    return {ok:true,items:s.items.slice(start),mutter,grilleHint}
   }
   const chapterBlocks=id=>blocksZone(s,id)
   function depthReason(id,target){
@@ -679,6 +799,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const next=area(id),target=next.at(pos.x,pos.z,pos.y??pos.h)
     if(!target)return '落点不可达'
     if(depthReason(id,target))return depthLock
+    // Discovering the water aisle does not discover the stair across its
+    // screen. Earlier v7 climbs keep their upper-floor visit and their returns.
+    if(!id&&(target.id===765||target.id===773)&&target.v===41&&!s.visited['0:799']&&
+      !s.roomExploration.rooms['0:'+target.id]?.visited[target.cell])return '初访楼梯廊请沿工坊环路步行'
     if(target.log&&!target.log.open)return '先从占星工坊一侧放倒老树'
     if(target.zone?.champion&&!clearedBoss(target)&&!s.roomExploration.rooms['0:'+target.id]?.visited[target.cell])
       return '先步行挑战守关首领'
@@ -793,7 +917,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function walkRisk(pos,yaw,metres){
     if(!metres||!fieldEligible()||map.at(pos.x,pos.z,pos.y)!==location)return
     const log=s.roomExploration,before=riskBand(log.fieldRisk)
-    if(advanceRisk(log,metres,()=>G.rng(s))){
+    if(advanceRisk(log,location.workshopPace?workshopRiskMetres(s,location,metres):metres,()=>G.rng(s))){
       const pool=roamingPool(map)
       if(!pool.length)return
       const priorRng=s.rng,post=pool[Math.floor(G.rng(s)*pool.length)]
@@ -902,11 +1026,22 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function barracksTalk(){
     if(!ready||map!==entry||blocked||receipt||s.battle||s.gameOver)return
     const phase=s.roomExploration.fieldPostPhase
-    if(wall.breach.open)return location===wall.breach.trigger&&phase==='after'?'after':undefined
+    if(wall.breach.open)return location===wall.breach.trigger&&chapterScene(phase)?phase:undefined
     if(location===wall.breach.trigger)return phase==='volley'?'volley':s.roomExploration.gateTalk?'breach':'listen'
     // Older gateTalk saves completed a different dialogue. Offer the missing pursuit
     // at the gate itself, unless the return conversation already started the volley.
-    if(location===wall.outer.back&&wall.winch.open&&!phase&&!s.roomExploration.heardGatePursuit&&clearedBoss(location))return 'gate'
+    if(location===wall.outer.back&&wall.winch.open&&!wall.outer.open&&!phase&&!s.roomExploration.heardGatePursuit&&clearedBoss(location))return 'gate'
+  }
+  // Persist the exact spoken page. Navigation never performs a battle, pays loot or
+  // reenlists an ally. Don't rewind across an action already committed to the save.
+  function fieldPostPage(scene,from,to){
+    const log=s.roomExploration,rows=postChapters[scene],step=log.fieldPostPage||0
+    if(!rows||barracksTalk()!==scene||from!==step||Math.abs(to-from)!==1||to<0||to>=rows.length)return false
+    const cue=rows[to][3],flags=W.data(s).flags
+    if(to<from&&['depart','grant'].includes(rows[from][3]))return false
+    if(cue==='depart')flags.field_post_juzo_departed=true
+    if(cue==='grant')flags.fujino_assist_token=true
+    log.fieldPostPage=to;save();return true
   }
   function finishBarracks(scene){
     if(scene==='listen'){
@@ -917,13 +1052,30 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       save();return true
     }
     const here=barracksTalk()
+    const log=s.roomExploration
+    if((scene==='recovery'||scene==='token')&&scene===here){
+      if((log.fieldPostPage||0)!==postChapters[scene].length-1)return false
+      delete log.fieldPostPage
+      if(scene==='recovery')log.fieldPostPhase='token'
+      else delete log.fieldPostPhase
+      save();return true
+    }
     // Completing the handoff saves only the next scene, not the broken wall.
     // An interrupted shot can now resume; the passage still opens on impact.
     if(scene==='volley'&&here==='breach'){
       s.roomExploration.fieldPostPhase='volley';save();return true
     }
     if(scene==='after'&&here==='after'){
-      delete s.roomExploration.fieldPostPhase;save();return true
+      if((log.fieldPostPage||0)!==postChapters.after.length-1)return false
+      // The wall is already open at impact. Only the saved aftermath can start this
+      // encounter; an old cleared wall must never ambush a returning player.
+      const groups=[['mob_0_0','mob_0_1'],['mob_0_2','mob_0_0','mob_0_1'],
+        ['mob_0_0','mob_0_1','mob_0_2','mob_0_0']].map(ids=>ids.map(id=>({id,kind:'normal'})))
+      const opened=G.startBattle(s,{zone:s.zone,node:s.node,fieldCell:location.cell,
+        type:'战斗',roaming:true,fieldPostAmbush:true,monsters:groups[0],waves:groups.slice(1)})
+      if(!opened.ok)return false // leave the saved handoff available to retry
+      G.partyAssists.beginPost(s) // the only encounter that offers Juzo's trial
+      delete log.fieldPostPhase;delete log.fieldPostPage;armed=null;receipt=null;save();return true
     }
     const latch=scene==='gate'&&here==='gate',impact=scene==='breach'&&(here==='volley'||here==='breach')
     if(!latch&&!impact)return false
@@ -947,7 +1099,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const talk=barracksTalk()
     if(talk==='gate')return '与藤乃交谈 · 外城门'
     if(talk==='volley')return '看重藏开路'
-    if(talk==='after')return '与重藏交谈'
+    if(talk==='token'||talk==='recovery'&&W.data(s).flags.field_post_juzo_departed)return '与藤乃交谈'
+    if(talk==='after'||talk==='recovery')return '与重藏交谈'
     if(talk)return !knowsJuzo(s)?'与墙边的人交谈':talk==='breach'?'告诉重藏城门的事':'听重藏自言自语'
     if(location&&clearedBoss(location)&&(!location.zone.champion||location===location.zone.bossTile)){
       if(location!==location.zone.bossTile)return ''
@@ -969,12 +1122,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
-      if(g===wall.winch)return '扳动绞盘 · 升起军营铁栅'
+      if(g===wall.winch||g===wall.royal)return '扳动机关'
+      if(location===wall.royal.doorway&&!wall.royal.open)return '查看工坊正门'
       if(g===wall.sluice)return '提起水脉沉闸'
       if(g===wall.gate)return '推开内城大门'
       if(g===wall.postern)return '拉开运酒暗门'
       if(g===wall.tree)return '砍倒老树 · 搭桥跨过地裂'
-      if(g===wall.outer||g===wall.royal||g===wall.clock)return '从内侧打开'+g.name
+      if(g===wall.outer||g===wall.clock)return '从内侧打开'+g.name
       if(g)return '解开'+g.name
     }
     if(g)return '抽开门闩 · '+g.name
@@ -982,12 +1136,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if((r.events||[]).some(e=>e.cell===p.position&&e.type==='chest')||p.events[p.position]?.status==='unopened')return '开启宝箱'
     return '调查'
   }
-  const before=()=>({n:s.items.length,gold:s.gold,materials:s.materials,relics:s.relics.length,
+  const before=()=>({n:s.items.length,gold:s.gold,materials:s.materials,relics:s.relics.length,potions:s.potions,
     fragments:{...s.fragments},inv:{...W.data(s).inventory},hp:s.hp})
+  const diff=(a={},b={})=>Object.fromEntries(Object.entries(a).filter(([k,v])=>v>(b[k]||0)).map(([k,v])=>[k,v-(b[k]||0)]))
   function collect(prev,cards){
-    const diff=(a={},b={})=>Object.fromEntries(Object.entries(a).filter(([k,v])=>v>(b[k]||0)).map(([k,v])=>[k,v-(b[k]||0)]))
     return {items:s.items.slice(prev.n),cards,gold:s.gold-prev.gold,materials:s.materials-prev.materials,
-      relics:s.relics.slice(prev.relics),fragments:diff(s.fragments,prev.fragments),inventory:diff(W.data(s).inventory,prev.inv)}
+      relics:s.relics.slice(prev.relics),fragments:diff(s.fragments,prev.fragments),inventory:{...diff(W.data(s).inventory,prev.inv),healing_potion:Math.max(0,s.potions-prev.potions)}}
   }
   function unbolt(g,text){
     g.open=true
@@ -1062,6 +1216,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         g.name+'，近路已通。'+(g===map.vintage.devices[0]?'守桥的副手离开了。':'')
       return {ok:true,cut:true,event:{text}}
     }
+    if(map.curtain&&location===wall.royal.doorway&&!wall.royal.open)
+      return {ok:true,event:{text:'铁门关着。附近应该有能打开它的机关。',en:'The iron gate is shut. There must be a mechanism nearby.'}}
     if(g&&(map.curtain||g===wall.gate)){
       if(g===wall.winch&&!s.roomExploration.rooms['0:637']?.visited[wall.breach.trigger.cell])
         return {ok:false,reason:'先去旧军邮站，听听裂墙边的声音。'}
@@ -1102,8 +1258,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     save()
     return {ok:true,loot,event:res.event}
   }
-  function offer(npc,expectedRank){
-    if(!ready||blocked||awakening||receipt||s.battle||s.gameOver||!covenants[npc]?.at(map,s)||
+  // Menus cannot interrupt an encounter, a reward or an in-progress chapter.
+  // The gate's mandatory dialogue remains a world action, never a party command.
+  function partyTalkAvailable(){
+    return !!(ready&&!blocked&&!awakening&&!receipt&&!s.battle&&!s.gameOver&&fujinoInParty(s)&&
+      !s.altarPromise&&!s.roomExploration?.fieldPostPhase&&!W.presentation(s)&&!X.pending(s,current()))
+  }
+  function offer(npc,expectedRank,party=false){
+    if(!ready||blocked||awakening||receipt||s.battle||s.gameOver||
+      !(party?npc==='fujino'&&partyTalkAvailable():covenants[npc]?.at(map,s))||
       W.presentation(s)||X.pending(s,current()))return {ok:false,reason:'away'}
     collectSeals(s,npc)
     const res=offerSeal(s,npc,expectedRank)
@@ -1119,10 +1282,34 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       s.lastBattle.pendingConfirmation=false
       delete s.lastBattle.aftermath
       requireOK(W.resumeStories(s))
-      receipt={...s.lastBattle,...collect(prev,settle())}
+      const loot=collect(prev,settle()),m=s.lastBattle.mastery
+      // The boss or a story reward can unlock the next prize after kill mastery was paid.
+      // Freeze only the explanation now; never repeat the award when showing or loading it.
+      if(m?.next)Object.assign(m,G.nextMasteryPrize(s,m.next))
+      receipt={...s.lastBattle,...loot}
+      // Enrol only a victory over this particular ambush. The result screen/loot
+      // still owns the foreground. Prior cleared walls and unrelated wins are inert.
+      if(battle.encounterContext?.fieldPostAmbush){
+        s.roomExploration.fieldPostPhase='recovery'
+        delete s.roomExploration.fieldPostPage
+      }
       if(battle.worldEventId===openingEnemy&&!W.data(s).flags.fujino_companion)
         receipt.altarPromise=true
-    }else if(s.gameOver)receipt={...s.lastBattle,outcome:'lose'}
+    }else if(s.gameOver)receipt=fallen(battle)
+  }
+  // Name the last move only when the log proves it: a card's life cost can also end a fight.
+  function fallen({events:log,enemies}){
+    const last=log.findLast(e=>e.type==='life-cost'||e.type==='damage'&&e.target==='player'&&e.hp>0)
+    const foe=enemies.find(e=>e.instanceId===last?.source)
+    const cast=log.findLast(e=>e.type==='enemy-windup'&&e.actor===last?.source)
+    const blow=foe&&cast?.skillId===last.skillId&&{foe:foe.name,name:cast.name,charged:!!cast.charged,heat:last.vulnerability||0,
+      damage:log.reduce((n,e)=>n+(e.type==='damage'&&e.target==='player'&&e.turn===last.turn?e.hp:0),0)}
+    return {...s.lastBattle,outcome:'lose',...(blow&&{blow})}
+  }
+  // What returning to the checkpoint takes back, in the shape of a reward.
+  function setback(){
+    const c=s.checkpoint
+    return {...checkpointLoss(s),zone:area(c.zone).zones.get(c.node),region:c.zone===s.zone?null:regions[c.zone]}
   }
   function introduceAssist(){
     const l=s.openingLesson
@@ -1169,11 +1356,18 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     settle()
   }
   function dispatch(a){
-    if(!ready||blocked)return {ok:false,reason:'请先进入游戏'}
+    if(!ready||blocked)return {ok:false,reason:storageError||'请先进入游戏'}
+    if(G.partyAssists.pending(s)&&!['partyAssist','selectEnemy','loadCheckpoint'].includes(a.type))return {ok:false,reason:G.partyAssists.prompt}
     const b=s.battle,n=b?.events?.length||0,prev=before()
     const lesson=b?.worldEventId===openingEnemy&&s.openingLesson
     if(lesson&&(lesson.phase==='guide'?!lessonAllows(s,a):lesson.phase!=='player'))
       return {ok:false,reason:'请按当前战斗指引操作，或选择跳过教学。'}
+    // The editor promises to save, not just to change the deck for this session.
+    // Arsenal.edit replaces these two arrays; keep their original references until
+    // the synchronous storage write succeeds. Storage-less rule simulations stay usable.
+    const deckKey=a.type==='weaponDeck'&&(storage||a.persist)&&(a.family||G.arsenal.equipped(s))
+    const oldList=deckKey&&s.loadouts[deckKey],oldDeck=s.deck
+    const editingAssist=a.type==='assistConfig'&&(storage||a.persist),oldChoice=s.assistChoice,oldBuilds=s.assistBuilds
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     // Rules restore the character. Keep the 3D position and door state in
@@ -1205,7 +1399,16 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       settleBattle(prev,b)
     }else if(!b&&(s.cardRewards?.length||a.type==='salvage'))settle()
     if(b&&a.type==='potion'&&s.hp>prev.hp)events.push({type:'heal',target:'player',amount:s.hp-prev.hp,source:'player'})
-    save()
+    if(!save()&&(deckKey||editingAssist)){
+      if(editingAssist){
+        if(oldChoice===undefined)delete s.assistChoice;else s.assistChoice=oldChoice
+        if(oldBuilds===undefined)delete s.assistBuilds;else s.assistBuilds=oldBuilds
+        return {ok:false,reason:storageError||'助战配置未写入存档，请重试。'}
+      }
+      s.loadouts[deckKey]=oldList
+      s.deck=oldDeck
+      return {ok:false,reason:storageError||'牌组未写入存档，请重试。'}
+    }
     return {ok:true,events}
   }
   function leave(){
@@ -1218,12 +1421,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     receipt=null;location=null;save()
     return place
   }
-  return {get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
+  return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
     get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,expected,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
-    get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,
+    get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
-    get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
+    get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,setback,leave}
 }

@@ -592,21 +592,39 @@ for(const image of [likeness,id=>'./designs/'+id+'.webp']){
 }
 import {castellans as designs} from './dist/rules/castellans.js'
 {
-  const shapes=[tube([[0,0,0],[.02,.1,0],[.05,.2,.03],[0,.35,.1]],.01,8,60),ellipsoid(0,0,0,.05,.07,.05,28),
-    grid(60,40,(u,v)=>[u*.3,v*.5,.01*Math.sin(20*u)*v])]
-  const v=new T.Vector3(),near=new T.Vector3(),face=new T.Triangle()
-  for(const full of shapes)for(const gap of [.0011,.0006,.0003]){
-    const lean=thin(full,gap),{position}=lean.attributes,ix=lean.index.array
-    assert(lean.index.count<=full.index.count)
-    for(let i=0;i<full.attributes.position.count;i++){
-      let d=Infinity;v.fromBufferAttribute(full.attributes.position,i)
-      for(let j=0;j<ix.length&&d>gap;j+=3){
-        face.setFromAttributeAndIndices(position,ix[j],ix[j+1],ix[j+2])
-        d=Math.min(d,face.closestPointToPoint(v,near).distanceTo(v))
+  const shapes=[tube([[0,0,0],[.02,.1,0],[.05,.2,.03],[0,.35,.1]],.01,8,40),ellipsoid(0,0,0,.012,.02,.012,20),
+    grid(30,20,(u,v)=>[u*.3,v*.5,.01*Math.sin(20*u)*v]),new T.TorusGeometry(.05,.012,8,24),
+    // Twisted strips: every old corner stays on a line, while the squares between them do not.
+    grid(1,2,(u,v)=>[.2*u,.4*v,.12*u*v]),grid(2,1,(u,v)=>[.2*u,.4*v,.12*u*v]),
+    grid(1,24,(u,v)=>[.1*(u-.5)*Math.cos(2*v),.6*v,.1*(u-.5)*Math.sin(2*v)]),
+    grid(9,14,(u,v)=>[.3*u,.4*v,.05*u*v+.004*Math.sin(5*u+7*v)]),
+    new T.SphereGeometry(.06,16,12).applyMatrix4(new T.Matrix4().makeShear(0,.8,0,0,.5,0))]
+  const point=new T.Vector3(),near=new T.Vector3(),face=new T.Triangle(),from=new T.Triangle()
+  // The farthest that points inside the triangles of `a`, corners included, lie from `b`.
+  const inside=[[1,0,0],[0,1,0],[0,0,1],[.5,.5,0],[0,.5,.5],[.5,0,.5],[1/3,1/3,1/3],[.25,.75,0],[.75,0,.25]]
+  function apart(a,b,enough){
+    let most=0
+    for(let i=0;i<a.index.count;i+=3){
+      from.setFromAttributeAndIndices(a.attributes.position,...a.index.array.subarray(i,i+3))
+      for(const [p,q,r] of inside){
+        let d=Infinity
+        point.set(0,0,0).addScaledVector(from.a,p).addScaledVector(from.b,q).addScaledVector(from.c,r)
+        for(let j=0;j<b.index.count&&d>enough;j+=3){
+          face.setFromAttributeAndIndices(b.attributes.position,...b.index.array.subarray(j,j+3))
+          if(face.getArea()>0)d=Math.min(d,face.closestPointToPoint(point,near).distanceTo(point))
+        }
+        most=Math.max(most,d)
       }
-      assert(d<2*gap,'a thinned surface left the sculpture by '+d)
     }
+    return most
   }
+  for(const full of shapes)for(const gap of [.0011,.0006,.0003]){
+    const lean=thin(full,gap)
+    assert(lean.index.count<=full.index.count)
+    assert(apart(full,lean,gap)<=2.001*gap,'a thinned surface left the sculpture')
+    assert(apart(lean,full,gap)<=2.001*gap,'a thinned surface covers what the sculpture does not')
+  }
+  assert(shapes.slice(0,3).every(g=>thin(g,.0011).index.count<=g.index.count/2),'thinning no longer removes what is flat')
 }
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
@@ -1017,6 +1035,24 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
     const head=foe.localToWorld(new T.Vector3(0,1.73,.08)).project(camera)
     assert(Math.abs(head.x)<.9&&Math.abs(head.y)<.9,id+' outside frame')
     duel.switchView()
+  }
+  if(id==='lord_0'){
+    // Turn the endless drill into a real HP crossing, without manufacturing
+    // a phase event. The previously launched target should never touch down
+    // during the shield cue, even though the normal turn end below lands it.
+    const e=b.enemies[0]
+    b.sparring='repeat';b.hp=e.hp=Math.ceil(e.maxhp*.9)+1
+    const cut=pick(drill,'katana_basic'),t=b.turn,result=drill.dispatch(cut)
+    assert(result.ok&&result.events.some(x=>x.type==='boss-phase'&&x.id==='phase_1'))
+    assert(e.airborne&&e.violet&&b.turn===t)
+    const resolved=[e.hp,e.violet,b.turn,b.heat,b.comboHits,drill.state.rng]
+    duel.run(result.events,cut)
+    for(let n=0;duel.locked&&n<360;n++){
+      frame()
+      assert(foe.position.y>minimum,'the same-turn shield grounded an airborne boss')
+    }
+    assert(!duel.locked)
+    assert.deepEqual([e.hp,e.violet,b.turn,b.heat,b.comboHits,drill.state.rng],resolved)
   }
   const turn=drill.dispatch({type:'endTurn'})
   assert(turn.ok&&!b.enemies[0].airborne&&!b.comboHits)

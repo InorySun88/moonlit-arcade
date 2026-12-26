@@ -32,9 +32,9 @@ GLB 里的旧走跑保留作备用。骨架无法识别时，控制台会给出�
 
 ## 预览和检查
 
-在仓库根目录启动任意静态服务器，打开 `/design/characters/shared/preview.html`。各角色并排走跑，拖动滑块后把下方的参数复制到 `gaits`。加 `?add=/路径/模型.glb` 可放入未登记的模型。
+历史[离线步态预览](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/shared/preview.html)和 [bake-gait.mjs](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/shared/bake-gait.mjs) 已移出运行主线；如需本地 Blender 步态制作，按[归档恢复指南](../../ASSET-ARCHIVE.md)恢复到仓库外的设计工作区。在恢复了必要文件的本地设计工作区启动静态服务器，打开预览。各角色并排走跑，拖动滑块后把下方的参数复制到 `gaits`。加 `?add=/路径/模型.glb` 可放入未登记的模型。
 
 - `node check-locomotion.mjs`：用真实靴底顶点检查两档模型的滑步、穿地、腾空、起停、转身、楼梯和武器握点。
 - `node check-locomotion.mjs 模型.glb`：试套新模型。
-- `node design/characters/shared/bake-gait.mjs 模型.glb 输出.json`：导出关键帧，供 Blender 预览衣料和武器。
+- `node design/characters/shared/bake-gait.mjs 模型.glb 输出.json`：仅在已按上方归档恢复的本地设计工作区执行，导出关键帧供 Blender 预览衣料和武器。
 - `node extract-gait.mjs`：银绫重新导出后更新共用数据。

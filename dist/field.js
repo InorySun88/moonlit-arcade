@@ -152,8 +152,9 @@ export function fieldEvents(scene,trip,kit,tex){
       chest=!lord&&trip.prompt()==='开启宝箱'
       reason=isLord(room)?trip.bossReason():''
       if(isLord(room)){
-        const text=document.querySelector('#journey .guide')
-        if(text&&!trip.error&&(reason||text.textContent.startsWith('重生还需')))text.textContent=reason
+        const wait=document.querySelector('#journey .respawn')
+        if(wait&&reason)wait.querySelector('i').textContent=reason.match(/\d+/)
+        else wait?.remove()
         const challenge=document.querySelector('#journey [data-act="interact"]')
         if(challenge)challenge.hidden=!!reason||!trip.prompt()
       }

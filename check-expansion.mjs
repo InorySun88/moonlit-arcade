@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {face,illustration} from './dist/satchel.js'
+import {clauses} from './dist/card-view.js'
 import {cues} from './dist/duel.js'
 import {relicArt} from './dist/relic-art.js'
 import {sigils} from './dist/sigils.js'
@@ -18,6 +19,15 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   }
   const schools=Object.keys(disciplines)
   assert.equal(new Set(schools.map(k=>sigils[k])).size,24)
+  // The hand and its panel lead with a card's own effect; the shared rules keep every word.
+  const printed=Object.values(cards).filter(c=>/^① /.test(c.desc||''))
+  assert(printed.length>=52)
+  for(const c of printed){
+    const [own,shared]=clauses(c)
+    assert(own.length>1&&!/[①②③]/.test(own),c.name+' own effect')
+    assert.equal(shared+'\n③ '+own,c.desc,c.name+' shared rules')
+  }
+  assert.deepEqual(clauses({desc:'单体83%。抽1张。'}),['单体83%。抽1张。',''])
   for(const k of schools){
     if(['oboro','lotus','mirror','twilight','sleight','swarm'].includes(k)){
       assert(!emblems[k])
@@ -52,7 +62,8 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
       const e=b.events.findLast(x=>x.type==='school-combo')
       assert.equal(e.rank||0,rank,id)
       if(rank)assert(cues(b.events,{type:'card'},false).some(c=>c.rank===rank&&c.tint===emblems[k][1]),id)
-      if(rank&&k==='coil')assert(b.hand.includes(p.bond.prior))
+      // index() may fetch the card on top of a full hand; a full hand cannot take one more back.
+      if(rank&&k==='coil')assert(b.hand.includes(p.bond.prior)||b.hand.length>=A.ceiling(s))
       if(rank&&k==='gale')assert.equal(p.targetMode,'all')
       assert(b.heat===p.heat&&b.scale===p.scale,id)
     }
@@ -100,87 +111,16 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
     const restored=G.migrate(structuredClone(old))
     assert.equal(restored.souls.red[f.id],1)
     assert.equal(restored.bossCopies[contract],old.bossCopies[contract])
-    // The actual mixed loadout must be able to reach the gate from zero heat.
-    const live=battle(f.family,119,1,null,s=>{
-      s.souls.red[f.id]=1
-      s.loadouts[f.family].push(f.id)
-    })
-    if(f.family==='katana'){
-      // Every UID is actually drawn on seed 119. Pay real heat, choose both
-      // discards explicitly and satisfy the same 6-hit/70-heat/20-spent gate.
-      const sequence=[
-        [2,'katana_basic'],[14,'katana_combo',6],[4,'katana_lotus_pluck'],
-        [25,'katana_mirror_reflect'],[24,'katana_lotus_rain'],[3,'katana_retreat',7],
-        [23,'katana_mirror_thousand'],[13,'katana_mirror_shatter'],[1,f.id]]
-      for(const [n,id,away] of sequence){
-        const hand=live.battle.hand,uid='art_instance_'+n,i=hand.indexOf(uid)
-        assert(i>=0&&G.definition(live,uid).origin===id,id)
-        assert(G.playCard(live,i,away?['art_instance_'+away]:undefined).ok,id)
-      }
-    }else for(let t=0;t<15&&!live.battle.morph;t++){
-      const i=G.combos.hint(live)
-      assert(i>=0&&G.playCard(live,i).ok,f.lord)
-    }
-    assert.equal(live.battle.morph?.owner,f.owner)
-    const s=battle(f.family,137,1,null,s=>{
-      s.souls.red[f.id]=1
-      s.loadouts[f.family][5]=f.id
-      for(const k of Object.keys(collection))assert.equal(A.fits(f.id,k),k===f.family)
-      assert(A.legal(s,[...s.loadouts[f.family],f.id],f.family))
-    }),b=s.battle,d=cards[f.id]
-    for(const [comboHits,heat,heatUsed] of [[5,96,20],[6,69,20],[6,80,19],[6,80,80]]){
-      Object.assign(b,{comboHits,heat,heatUsed})
-      assert(G.combos.reason(s,d))
-    }
-    Object.assign(b,{comboHits:6,heat:100,heatUsed:20,scale:55,focus:22})
-    A.fill(s)
-    const at=b.hand.findIndex(id=>G.definition(s,id).mantle)
-    assert(at>=0&&!G.cardReason(s,at))
-    assert(G.playCard(s,at).ok)
-    assert(cues(b.events,{type:'card'},false).some(c=>c.kind==='portrait'&&c.awakening&&c.aspect===f.owner))
-    assert.deepEqual([b.morph.owner,b.heat,b.heatUsed,b.scale,b.focus,b.comboHits],[f.owner,0,0,100,22,6])
-    assert.equal(G.actorAtk(s),Math.round(s.atk*1.25))
-    assert.equal(new Set(zones(b)).size,20)
+    // A first victory unlocks this fixed support regardless of equipped arm.
+    // The 20 legacy assets remain catalogued; no soul occupies a player slot.
+    const profile=G.partyAssists.profiles[f.owner]
+    assert(G.partyAssists.roster(restored).includes(profile))
     assert.equal(new Set(f.deck.map(id=>G.forms.skills[id].name)).size,20)
     assert.equal(new Set(f.deck.map(id=>face(G.forms.skills[id]))).size,20)
-    // Save a live form and let the actual hand and combo selector play it.
-    const resumed=G.migrate(JSON.parse(JSON.stringify(s)))
-    let count=0,linked=false
-    while(count<22&&resumed.battle.morph){
-      const i=G.combos.hint(resumed)
-      if(i<0)break
-      const d=G.definition(resumed,resumed.battle.hand[i])
-      linked||=!!G.combos.plan(resumed,d,i).aspect.link
-      assert(G.playCard(resumed,i).ok)
-      count++
-    }
-    assert(linked&&count>=4&&resumed.battle.comboHits>6,f.name)
-    assert(G.endTurn(resumed).ok)
-    assert(!resumed.battle.morph&&resumed.battle.soulSpent)
-    verifyPiles(resumed)
-    assert.equal(G.actorAtk(resumed),resumed.atk)
-    if(f.n===8){
-      const low=structuredClone(s)
-      low.hp=1
-      const i=G.combos.hint(low)
-      assert(i<0||!G.definition(low,low.battle.hand[i]).move.blood)
-    }
-    // Isolate each ability's resolution, including both finishers.
-    for(const id of f.deck){
-      const ability=G.definition(s,id)
-      assert(fs.existsSync('dist/'+face(ability)))
-      if(!b.hand.includes(id)){
-        const i=b.draw.indexOf(id)
-        assert(i>=0,id)
-        b.draw[i]=b.hand[0];b.hand[0]=id
-      }
-      Object.assign(b,{heat:74,heatUsed:18})
-      const p=G.combos.plan(s,ability,b.hand.indexOf(id))
-      if(ability.move.power)assert(p.power>0&&p.hits>0,id)
-      assert(G.playCard(s,b.hand.indexOf(id)).ok,id)
-    }
-    assert(G.endTurn(s).ok)
-    verifyPiles(s)
+    assert(G.partyAssists.valid(restored,profile,G.partyAssists.build(restored,profile)))
+    for(const k of Object.keys(collection))assert(!A.fits(f.id,k))
+    assert(A.legal(restored,[...restored.loadouts[f.family],f.id],f.family))
+    for(const id of f.deck)assert(fs.existsSync('dist/'+face(G.forms.skills[id])))
   }
   const seen=new Set(),images=new Set()
   const unlocked=structuredClone(base.state)
@@ -226,5 +166,5 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const full=structuredClone(unlocked)
   while(full.items.length<G.gearCapacity)full.items.push({...full.items[0],uid:'capacity_'+full.items.length})
   assert(!G.dispatch(full,{type:'forge',id:'relic_bow_1'}).ok&&full.gold===unlocked.gold)
-  console.log('Oboro, Lotus, Mirror, Sunshadow, Moonshadow and Scarlet Swarm rules, 18 school chains, 127 encounters, 159 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
+  console.log('Oboro, Lotus, Mirror, Sunshadow, Moonshadow and Scarlet Swarm rules, 18 school chains, 127 encounters, 159 weapons, 251 mastery rewards, 9 boss assists and 180 archived exclusive skills passed.')
 }

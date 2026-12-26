@@ -1,8 +1,10 @@
 # 07　施工坐标与视线
 
-[起始方案](scheme.svg) · [实装图](routes.svg) · [轴测与剖面](structure.svg) · [实机记录](acceptance.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![水斗、骨架、渡船和构件的 ImageGen 设计样稿](study.png)
+[起始方案](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/07-tides/scheme.svg) · [实装图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/07-tides/routes.svg) · [轴测与剖面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/07-tides/structure.svg) · [实机记录](acceptance.md)
+
+[水斗、骨架、渡船和构件的 ImageGen 设计样稿（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/07-tides/study.png)
 
 ## 放线
 

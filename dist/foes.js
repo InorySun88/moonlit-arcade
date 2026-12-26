@@ -850,12 +850,13 @@ function make(id,tex,key,cast,level=modelLevel()){
   entries.length=0
   // Merged inputs can be collected now; live singleton outputs are held by the meshes.
   batches.clear()
-  function battleMaterial(mat){
+  // `rigid`: every vertex follows one joint. Exported models blend several and keep the stock normals.
+  function battleMaterial(mat,rigid){
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()
-    mat.customProgramCacheKey=()=>key+'-wraith'
+    mat.customProgramCacheKey=()=>key+(rigid?'-rigid-wraith':'-wraith')
     mat.onBeforeCompile=(s,r)=>{
       compile.call(mat,s,r)
-      s.vertexShader=skinNormals(s.vertexShader)
+      if(rigid)s.vertexShader=skinNormals(s.vertexShader)
       s.uniforms.wound=pulse;s.uniforms.ash=ash;s.uniforms.temper=temper
       s.fragmentShader='uniform float wound,ash,temper;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
         if(ash>0.){
@@ -870,14 +871,14 @@ function make(id,tex,key,cast,level=modelLevel()){
         #include <opaque_fragment>`)
     }
   }
-  for(const mat of materials)battleMaterial(mat)
+  for(const mat of materials)battleMaterial(mat,true)
   // The CPU opponent continues to own hit targets, aim, stage logic and physics.
   // The GLB is a sibling, in the same metre-scale frame as the procedural body.
   const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{
     torso.visible=shell.layer.visible=!on
     // Hidden buffers would stay on the GPU. They upload again if the model is ever withdrawn.
     if(on)for(const g of [...shell.own,...cast.surfaces,...cast.shells.map(s=>s.geometry)])g?.dispose()
-  },battleMaterial):null
+  },mat=>battleMaterial(mat,false)):null
   skin?.start()
   let previousLow=0,standingUp=false
   function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null,progress=null){

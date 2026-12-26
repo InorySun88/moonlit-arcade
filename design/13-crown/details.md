@@ -1,6 +1,8 @@
 # 主塔上层 · 逐房设计与实机验收
 
-[121 间图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html) · [登塔路线](routes.svg) · [实装数据](survey.js) · [取景参数](views.json) · [可执行检查](../../check-crown-details.mjs)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[121 间图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html) · [登塔路线](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/13-crown/routes.svg) · [实装数据](survey.js) · [取景参数](views.json) · [可执行检查](../../check-crown-details.mjs)
 
 本区在参观地图中编号 13，运行时区域索引为 8。房号从 0 至 120。八个主标高自 90F 到 160F，依次有 18、15、17、15、14、15、14、13 间，其中 33 间为露台或敞廊。
 
@@ -16,7 +18,7 @@
 - [金线绣房](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)两列织机之间保留主走道，绣框与线案分开。[雪藏粮仓](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)使用成排粮架、秤台与酒桶。[近卫司](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)围绕推演桌布置座椅和仪仗。
 - [朝见阶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/actual/12U.webp)以红幔标示井心，[月食内门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/actual/65D.webp)沿西阶使用连续筒拱和垂灯，[燕尾梯](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/actual/13U.webp)以银蓝灯柱引向东阶。21 跑各 280 级，保留原有可行走坡面，毯面贴合各级踏面和立面。
 - [夜宴厅](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)保留长桌和宴席，增加纵向织毯、帷幔、餐器与灯树。[侍酒内庭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)设桶架和试饮台，拉闸能打开回听审席的近路。
-- [城主之间](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)保留七道红窗与御座，以成对翼像、卫甲、听席和祷书台列于两侧。天仪悬在地面星盘上方，避开战斗动线。[望桥南廊](actual/119E.webp)保留东桥和浮庭的俯瞰视线。
+- [城主之间](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)保留七道红窗与御座，以成对翼像、卫甲、听席和祷书台列于两侧。天仪悬在地面星盘上方，避开战斗动线。[望桥南廊](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/13-crown/actual/119E.webp)保留东桥和浮庭的俯瞰视线。
 
 ## 图册和镜头
 

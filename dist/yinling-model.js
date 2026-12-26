@@ -1,14 +1,32 @@
 import * as T from './vendor/three.js'
 import {createYinling,strideClock} from './yinling.js'
+import {loadFieldModel} from './character-assets.js'
 
 // The two immutable exports are also stored under design/characters/yinling/model.
 // The playable build serves only dist/. Load field once, and near only on explicit close-ups.
 const urls={field:new URL('./art/yinling/Yinling-Field.glb',import.meta.url),
   near:new URL('./art/yinling/Yinling.glb',import.meta.url)}
+// The title waits for the field export and the host sends .glb uncompressed. This lossless gzip of it,
+// written by prepare-character-assets.mjs, is a megabyte smaller. If it is lost, damaged or not a model,
+// the .glb gets one try.
+const fieldClips=['Idle','Walk','Run','Katana','Glimpse']
+const fieldBones=['head','pelvis','spine','nape',...['right','left'].flatMap(side=>['thigh','shin','foot','knee arc','elbow arc','elbow'].map(name=>side+' '+name))]
+const fieldModel=(GLTFLoader,load)=>loadFieldModel(GLTFLoader,load,fieldClips,fieldBones)
+async function readPacked(GLTFLoader){
+  if(typeof DecompressionStream==='undefined')return
+  try{
+    const res=await fetch(new URL('./art/yinling/Yinling-Field.glb.gz.1',import.meta.url))
+    if(res.ok){
+      const data=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+      return await fieldModel(GLTFLoader,loader=>loader.parseAsync(data,''))
+    }
+  }catch{}
+}
 export async function readYinling(detail='field'){
   const {GLTFLoader}=await import('./vendor/GLTFLoader.js')
+  const packed=detail==='field'&&await readPacked(GLTFLoader)
   // The roster keeps the field asset. Keep its rig and clips, not the parser and its source buffers.
-  const {scene,animations}=await new GLTFLoader().loadAsync(urls[detail].href)
+  const {scene,animations}=packed||await(detail==='field'?fieldModel(GLTFLoader,loader=>loader.loadAsync(urls[detail].href)):new GLTFLoader().loadAsync(urls[detail].href))
   return {scene,animations}
 }
 const nameOf=o=>o.userData.name||o.name
@@ -193,11 +211,22 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
   const fieldView=modelView(field,driver),clock=strideClock()
   driver.rig.add(slot)
   let visit=0,tried=-1
-  let current=fieldView,near,request,wantNear=false,first=false,revision=0
+  let current=fieldView,near,request,wantNear=false,first=false,revision=0,idle=0
   slot.add(current.obj)
   function select(v){
     if(current===v)return
     slot.remove(current.obj);current=v;slot.add(v.obj);current.first(first);revision++
+    idle=0
+  }
+  // The close-up sheets take 33 MB on the GPU. Free them once she has been out of close-up for
+  // three seconds. Their decoded images stay, so the next portrait only uploads them again.
+  function restNear(dt){
+    if(!near||current===near||idle>=3)return
+    idle+=dt
+    if(idle<3)return
+    const sheets=new Set()
+    near.obj.traverse(o=>{if(o.isMesh)for(const map of Object.values(o.material))if(map?.isTexture)sheets.add(map)})
+    for(const map of sheets)map.dispose()
   }
   function fetchNear(){
     if(near||request||tried===visit)return
@@ -225,13 +254,14 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
     firstPerson(on){if(first!==!!on){first=!!on;current.first(first)}},
     pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed){
       const step=driver.pose(t,dt,speed,turn,look,tilt,ground,wish)
+      restNear(dt)
       if(!driver.rig.visible)return step // e.g. Akari is borrowing the motion driver
       const {stairs}=driver.stride,{phase,move,run}=clock.advance(dt,speed,wish,driver.stride)
       const glimpse=wantNear&&!wish?smooth(t%14,8,8.4)*(1-smooth(t%14,11.6,12)):0
       current.gait(t,phase,move,run,tilt,look,turn,stairs,glimpse)
       return step
     },
-    combat(t,pose){detail(false);driver.combat(t,pose);if(driver.rig.visible)current.combat(t,pose)},
+    combat(t,pose){detail(false);restNear(3);driver.combat(t,pose);if(driver.rig.visible)current.combat(t,pose)},
     pray(t){driver.pray(t);current.fromSolver()},
     climb(t,g){driver.climb(t,g);current.fromSolver()},
     leap(a,b){driver.leap(a,b);current.fromSolver()}

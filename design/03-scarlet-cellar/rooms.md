@@ -1,6 +1,8 @@
 # 03　北窖逐室表
 
-[区域导览](README.md) · [交互平面](proposal/plan.html) · [分层详图](routes.svg) · [接线与存档](specs.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[区域导览](README.md) · [交互平面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/proposal/plan.html) · [分层详图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/routes.svg) · [接线与存档](specs.md)
 
 以下共 143 间。层数按房心计，斜梯格归施工房间。房心记作东、北偏移格数（i，j）和室内格号。邻室按实际门洞列出，包含未开启的三条近路。隔层投影、跨区门、悬梯和镜门不增加区内门洞数。
 

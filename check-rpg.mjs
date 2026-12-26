@@ -353,7 +353,8 @@ go(18,1,risk);assert(risk.interact().rest)
 go(83,1,risk);assert.match(risk.interact().reason,/月影钥匙/)
 go(44,1,risk);assert(!risk.interact().ok)
 go(43,1,risk);assert(risk.interact().ok)
-assert.equal(risk.state.battle.hp,378*7)
+// This is the live Area 01 stage, not the legacy level-one weapon fixture.
+assert.deepEqual([risk.state.battle.enemies[0].level,risk.state.battle.hp],[9,4529])
 assert(kit.state!==risk.state)
 let seen=false
 for(let k=0;k<35&&risk.state.battle;k++){
@@ -822,8 +823,12 @@ for(let i=0;i<15;i++)frame()
 assert.deepEqual(chainState(),[0,100,0,0])
 assert(Math.abs(hero.root.position.z-2.13)<.002)
 duel.close()
+// Fixed level-one weapon/animation benchmark: the exact legacy shield timing
+// belongs to its original target, not the stronger live campaign encounter
+// (covered by check-area01-crown-smoke and the real campaign cohorts).
+const {openLegacyWeaponFox}=await import('./weapon-benchmark-fox.mjs')
 const lord=newRun(2,null)
-lord.begin();go(43,1,lord);lord.interact()
+lord.begin();openLegacyWeaponFox(G,lord)
 duel=createCombat(lord)
 duel.begin({beat:c=>beats.push(c),hit:h=>hits.push(h),boost(){},complete(){}})
 assert(frame().transition<0)
@@ -879,7 +884,7 @@ assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
 const guard=newRun(12,null),bonuses=[],butterfly=[]
 guard.begin();assert(guard.dispatch({type:'armWeapon',family:'daggers'}).ok)
 assert(guard.dispatch({type:'katanaPreset',key:'swarm',family:'daggers'}).ok)
-go(43,1,guard);assert(guard.interact().ok)
+openLegacyWeaponFox(G,guard)
 duel=createCombat(guard)
 duel.begin({beat(){},hit(h){butterfly.push(h)},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
 duel.skip()

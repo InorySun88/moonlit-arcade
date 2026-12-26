@@ -541,3 +541,15 @@ if(group==='entry-pose'){
   assert(distance>3.65&&distance<4.05);assert(angle>.5);assert(Math.max(...segs)<.4);assert.equal(clip.hits.length,0);assert(stand.visible&&sword.visible)
   console.log('Actual Fujino rig: '+distance.toFixed(2)+' m in '+clip.entry+' s, thigh rotates '+angle.toFixed(2)+' rad, draw has no damage or teleport.')
 }
+{
+  // Every card played measures the hand twice at most: the old places before the panels change, the new ones in a single pass.
+  const play=fs.readFileSync(new URL('./dist/play.js',import.meta.url),'utf8')
+  const body=name=>{const at=play.indexOf('\n  function '+name+'(');assert(at>=0,name);return play.slice(at,play.indexOf('\n  }\n',at))}
+  const [,settle]=body('drawHand').split('const after=places()')
+  assert(settle&&!/offsetLeft|getBoundingClientRect/.test(settle),'no layout read between hand animations')
+  const act=body('act')
+  assert(act.indexOf('?places():null')>0&&act.indexOf('?places():null')<act.indexOf("classList.add('busy')"),'a play measures the hand before it touches the panels')
+  assert(act.indexOf('room=measure()')<act.indexOf("classList.add('busy')"))
+  assert.doesNotMatch(body('artFrame'),/client(Width|Height)/,'a flying card does not force a layout every frame')
+  assert.match(play,/addEventListener\('resize',forgetRoom\)/);assert.match(play,/addEventListener\('rotationchange',forgetRoom\)/)
+}

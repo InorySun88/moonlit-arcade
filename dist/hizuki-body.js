@@ -311,7 +311,7 @@ export function scarletSleeve(c,item,tie,cloth){
     const angle=u*tau
     const folds=.0079*sin(9*angle-4*t+.692*sin(6*t))+.0047*sin(15*angle-6.67*t+.46*cos(4.1*t))
     const cuff=fade(t,.846,1),puff=sin(PI*t)**.637
-    const r=.048+.025*puff+.011*bell((t-.797)/.144)-.02*cuff
+    const r=.048+.021*puff+.005*bell((t-.797)/.144)-.02*cuff
       +folds*(.26+.73*fade(t,.004,.067))*(1-.894*cuff)+lift
     return [s*(.013*fade(t,0,.45)+r*sin(angle)),.004-length*t+.0084*cos(7*angle+4*t)*puff,
       (r*.877+.009)*cos(angle)-.0034*t,.27+1.417*u,.941-.619*t,t,0]
@@ -326,12 +326,12 @@ export function scarletSleeve(c,item,tie,cloth){
       const [px,py,pz]=sleeve(f>0?.17+.083*x:.33-.084*x,u)
       const fold=.017*sin(8.87*PI*u+1.857*v)+.0067*sin(16.3*PI*u+.347*v)
       const w=.0016+(.018+.028*x)*y+.021*sin(PI*v)**.56
-      const endX=.023+.343*u+.028*sin(u*6.641)+.014*cos(14*u)
-      const endY=-.364-.285*u-.039*x-.022*cos(u*8.911)+.013*sin(19.19*u)
-      const x0=lerp(px,s*endX,v)+s*y*(.011+.015*sin(3.92*u+3*v))+s*fold*v
+      const endX=.021+.228*u+.039*sin(u*7.271)+.029*cos(14.931*u)
+      const endY=-.342-.298*u-.063*x-.026*cos(u*8.911)+.017*sin(19.19*u)
+      const x0=lerp(px,s*endX,v)+s*y*(-.008+.038*sin(4.4*u+3.1*v))+s*fold*v
       const y0=lerp(py,endY,v)-(.016+.039*x)*y+.447*fold
-      const z0=lerp(pz,-.103-.107*(1-u)+.036*sin(u*7.831),v)+f*(w*fade(v,0,.29)+lift)+1.68*fold*fade(v,0,.27)
-      return [x0,y0,z0,.174+.983*u,.878-v*.816,u,fade(v,.014,.851)]
+      const z0=lerp(pz,-.106-.114*(1-u)+.052*sin(u*8.12),v)+f*(w*fade(v,0,.29)+lift)+1.68*fold*fade(v,0,.27)
+      return [x0,y0,z0,.043+.731*u,.717-v*.662,u,fade(v,.014,.851)]
     }
     woven(silk,full?34:24,full?16:11,drape,false,s*f<0)
     for(const [a,w,mat] of [[.932,.012,crimson],[.949,.008,metal],[.973,.024,crimson],[.994,.006,metal]]){

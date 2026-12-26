@@ -14,13 +14,13 @@ function paint(name,roughness=.58,metalness=0,map=null){
 // Head-local centimetres. Planes through the chin, mandibular turn,
 // zygoma, temples and occiput. The last column controls frontal flatness.
 const skull=[
- [154.133,.05,5.54,5.431,1],[154.284,.621,5.886,4.398,.92],
- [154.698,1.368,6.153,2.426,.85],[155.228,2.202,6.221,-.369,.75],
- [156.023,3.209,6.045,-2.948,.705],[156.68,4.107,6.037,-4.396,.678],
- [157.45,4.927,6.148,-5.607,.68],[158.22,5.552,6.39,-6.8,.65],
- [159.2,6.058,6.67,-7.96,.652],[160.29,6.491,6.904,-8.91,.664],
- [161.36,6.781,6.992,-9.47,.69],[162.5,6.997,7.053,-9.89,.715],
- [163.53,7.057,7.302,-10.1,.75],[164.61,7.082,7.594,-10.23,.785],
+ [154.133,.039,5.781,5.697,1],[154.284,.607,6.053,4.469,.919],
+ [154.698,1.414,6.187,2.618,.858],[155.228,2.209,6.149,-.169,.75],
+ [156.023,3.284,5.993,-2.648,.708],[156.68,3.981,6.144,-4.173,.68],
+ [157.45,4.597,6.353,-5.531,.667],[158.22,5.143,6.517,-6.8,.635],
+ [159.2,5.616,6.752,-7.96,.627],[160.29,6.042,6.881,-8.91,.647],
+ [161.36,6.301,6.916,-9.47,.649],[162.5,6.571,6.968,-9.89,.664],
+ [163.53,6.81,7.247,-10.1,.718],[164.61,7.01,7.587,-10.23,.786],
  [165.94,7.062,7.727,-10.21,.803],[167.44,6.973,7.71,-10.03,.82],
  [168.97,6.746,7.235,-9.659,.863],[170.51,6.396,6.442,-9.081,.891],
  [171.916,5.814,5.217,-8.24,.93],[173.19,4.805,3.92,-6.875,.97],
@@ -31,24 +31,24 @@ function ring(y){
 }
 function expressionLine(x){
   const t=x/1.86
-  return 157.631+.166*t*t+.198*t**4.77+.043*bell((x-.48)/.42)-.021*bell(x/.24)
+  return 157.468+.046*t*t+.155*t**5.36+.044*bell((x-.46)/.41)-.011*bell(x/.24)
 }
 function relief(q,y){
   const shape=(x,h,w,d)=>exp(-sq((q-x)/w)-sq((y-h)/d))
   // Continuous orbital rim, a shallow socket, malar pad, rounded temple.
-  const orbit=-.802*shape(3.433,162.625,2.94,1.557)+.284*shape(3.43,162.607,1.922,.946)
-    +.129*shape(3.7,164.21,2.429,.629)+.197*shape(4.183,161.06,2.049,1.462)
+  const orbit=-.76*shape(3.433,162.63,2.94,1.545)+.241*shape(3.43,162.607,1.922,.929)
+    +.087*shape(3.7,164.21,2.429,.629)+.139*shape(4.183,161.06,2.049,1.462)
     -.038*shape(4.85,158.22,1.462,.97)-.188*shape(5.28,162.714,.879,1.129)
-  const ridge=.101*shape(0,161.86,.669,1.345)+.396*shape(0,160.837,.745,1.081)
-    +.829*shape(0,160.057,.736,.68)+.168*shape(0,159.974,.457,.279)
+  const ridge=-.367*shape(0,162.577,1.521,1.28)+.049*shape(0,161.86,.659,1.345)+.442*shape(0,160.837,.762,1.071)
+    +.915*shape(0,160.138,.89,.816)+.082*shape(0,159.981,.457,.301)
     +.086*shape(.513,159.663,.379,.306)-.031*shape(.713,159.738,.152,.145)
-    +.172*shape(.028,159.57,.287,.303)-.049*shape(0,159.202,.44,.184)
+    +.197*shape(.028,159.574,.353,.337)-.028*shape(0,159.172,.441,.212)
   let lips=0
   if(q<2.7&&y<159.52){
     const d=y-expressionLine(q)
-    lips=(.171*bell((d-.136)/.237)+.224*bell((d+.24)/.373)-.06*bell(d/.074))*bell(q/1.347)
-         -.071*shape(0,157.06,.784,.217)+.102*shape(0,157.7,1.994,.746)
-         -.117*shape(1.812,157.98,.229,.231)+.052*shape(.202,158.416,.199,.445)
+    lips=(.351*bell((d-.111)/.249)+.336*bell((d+.302)/.318)-.068*bell(d/.089))*bell(q/1.347)
+         -.107*shape(0,156.787,.798,.254)+.158*shape(0,157.691,1.916,.919)
+         -.081*shape(1.812,157.727,.221,.216)+.052*shape(.202,158.416,.199,.445)
   }
   return ridge+orbit+lips+.048*shape(0,155.342,1.31,.64)
 }
@@ -58,22 +58,22 @@ function depth(q,y){
 }
 function rouge(q,y,z){
   const shape=(x,h,w,d)=>exp(-sq((q-x)/w)-sq((y-h)/d))
-  const cheek=shape(4.29,160.953,2.527,1.32),bridge=shape(.15,159.815,1.175,.912)
-  const crease=shape(3.65,163.51,2.176,.809),eye=shape(3.556,162.638,2.37,.897)
+  const cheek=shape(4.265,160.821,2.284,1.38),bridge=shape(.15,159.815,1.175,.912)
+  const crease=shape(3.65,163.497,2.22,.69),eye=shape(3.556,162.638,2.37,.897)
   const inner=shape(1.67,162.67,.85,1.055),ledge=shape(4.055,161.965,1.73,.53)
   const nose=shape(.492,159.514,.403,.182)+.487*shape(.03,159.305,.41,.232)
-  const lip=shape(.17,157.658,1.51,.596),corner=shape(1.73,157.92,.401,.327)
-  const under=shape(0,156.858,.976,.213)
-  const warmth=(cheek*.741+bridge*.433+inner*.396+ledge*.718+corner*.45)
+  const lip=shape(.17,157.576,1.51,.61),corner=shape(1.73,157.751,.336,.301)
+  const under=shape(0,156.701,.955,.237)
+  const warmth=(cheek*.422+bridge*.344+inner*.245+ledge*.462+corner*.41)
   const side=fade(q,4.42,7.1),rim=fade(y,165.7,169.81),edge=(side*.397+rim*.37)
   const jaw=(1-fade(z+.63*(y-155.446)-.16*q,3.18,5.37))*(1-fade(y,158.9,163.2))
-  const shadow=crease*.454+eye*.511+.331*inner+.494*ledge+.446*under+.214*nose+.271*shape(.062,159.509,.219,.127)
+  const shadow=crease*.367+eye*.396+.193*inner+.331*ledge+.407*under+.084*nose+.064*shape(.062,159.509,.219,.127)
   const v=fade(z,-.7,3.6)
   const a=shadow*v+.1*side+.57*edge+.824*jaw
   return [
     max(.24,.963-.278*a-.039*lip),
-    max(.039,.986-.528*a-v*(.264*warmth+.353*lip)),
-    max(.051,.916-.411*a-v*(.191*warmth+.153*lip))
+    max(.039,1.011-.485*a-v*(.242*warmth+.365*lip)),
+    max(.051,.874-.45*a-v*(.189*warmth+.177*lip))
   ]
 }
 function skinPoint(u,v){
@@ -121,21 +121,21 @@ function expressions(m,eyes,expression,blink=false,iris=false){
 // Amber glass, a dark tapered pupil, copper limbal ring, radial fibres and two catchlights.
 function amberMap(){
   const n=256,data=new Uint8Array(n*n*4)
-  const white=[237,212,214]
+  const white=[239,196,189]
   for(let i=0;i<n*n;i++){
-    const x=((i%n+.5)/n-.5)*4.673,y=((Math.floor(i/n)+.5)/n-.5)*5.384+.048
-    const dx=1.059*x,dy=.854*y,r=Math.sqrt(dx*dx+dy*dy)
+    const x=((i%n+.5)/n-.5)*4.517,y=((Math.floor(i/n)+.5)/n-.5)*5.384+.048
+    const dx=1.059*x,dy=.922*y,r=Math.sqrt(dx*dx+dy*dy)
     let c=white,glint=0
     if(r<1.071){
       const a=Math.atan2(y,x)
       const rays=sin(46*a+4*r+.99*sin(25*a))+.541*sin(119*a-7*r)+.6*cos(21*a+1.43*sin(31*a))+.523*cos(12*a+2.71*sin(6*a)-r)
-      const arc=y+.475-.201*x*x+.031*sin(x*10.41)+.022*cos(21.66*x+2.1),fire=fade(y,.14,-.315)
-      c=tint([150,22,10],[255,129,17],fire)
-      c=tint(c,[255,216,103],.97*bell(arc/.201))
+      const arc=y+.364-.201*x*x+.031*sin(x*10.41)+.022*cos(21.66*x+2.1),fire=fade(y,.14,-.315)
+      c=tint([205,74,9],[255,164,21],fire)
+      c=tint(c,[255,222,103],.97*bell(arc/.201))
       c=c.map((v,j)=>v+(rays*(23+38*fire)+13*bell((r-.461)/.051))*fade(r,.191,.623)*(j===1?1:.55))
       c=tint(c,[138,44,29],fade(r,.884,.984))
       c=tint(c,[78,18,28],fade(r,.903,.983))
-      const slit=Math.hypot(x*(2.024+.553*fire),1.368*(y-.048))+.513*abs(x)*fire
+      const slit=Math.hypot(x*(2.211+.624*fire),1.467*(y-.047))+.573*abs(x)*fire
       c=tint(c,[83,1,8],fade(slit,.629,.493))
       c=tint(c,[62,2,7],fade(slit,.521,.383))
       c=tint(c,white,fade(r,1.032,1.07))
@@ -161,17 +161,17 @@ function amberMap(){
 // In the drawing the inner canthus sits below the outer. The mid-lid has
 // more fullness than the two corners. Every eye layer shares both edges.
 const lid=[
-  [0,162.257,162.257],[.069,162.557,162.24],[.194,162.819,162.206],
-  [.399,163.037,162.138],[.555,163.119,162.102],[.68,163.146,162.192],[.765,163.142,162.267],
-  [.841,163.108,162.352],[.916,163.094,162.537],[.982,163.052,162.849],
-  [1,162.974,162.974]]
+  [0,162.104,162.104],[.069,162.418,162.165],[.194,162.731,162.173],
+  [.399,163.024,162.173],[.555,163.112,162.233],[.68,163.144,162.275],[.765,163.154,162.341],
+  [.841,163.13,162.391],[.916,163.117,162.553],[.982,163.082,162.85],
+  [1,163.026,163.026]]
 function aperture(t){
-  const q=1.582+3.672*t,d=max(0,sin(PI*t))
+  const q=1.469+3.777*t,d=max(0,sin(PI*t))
   const [top,base]=sample(lid,t)
-  return {q,top:top+.076*d,base:base-.028*d,closed:162.165-.173*d+.52*t**4.35,d}
+  return {q,top:top+.077*d,base:base-.027*d+.091*fade(t,.283,.773)*d,closed:162.165-.173*d+.52*t**4.35,d}
 }
 function wing(t){
-  return .016+.289*fade(t,.007,.343)+.122*sin(PI*t)+.154*bell((t-.786)/.169)-.034*fade(t,.849,1)
+  return .02+.202*fade(t,.009,.354)+.111*sin(PI*t)+.092*bell((t-.742)/.219)-.058*fade(t,.841,1)
 }
 
 export function scarletHead({head,add,tex,eyes,expression,full,remesh}){
@@ -227,21 +227,21 @@ export function scarletHead({head,add,tex,eyes,expression,full,remesh}){
     film(iris,full?64:27,full?19:8,(t,v,b)=>{
       const {q,top,base,closed,d}=aperture(t)
       const y=b?closed:lerp(base,top,v)
-      const shadow=fade(v,.311,.921)*.818+.816*fade(d,.656,.137)+.311*fade(t,.682,.863)*fade(v,.431,.89)+.331*fade(t,.235,.076)+.096*fade(t,.65,.911)+.058*bell((t-.613)/.147)*fade(v,.305,.754)+.087*fade(v,.157,.01)+.223*fade(t,.587,.785)+.471*fade(t,.431,.256)*fade(v,.164,.848)
-      const density=shadow*(.71+.447*shadow)
+      const shadow=fade(v,.411,.957)*.566+.841*fade(d,.743,.207)+.431*fade(t,.631,.826)*fade(v,.431,.89)+.331*fade(t,.235,.076)+.096*fade(t,.65,.911)+.058*bell((t-.613)/.147)*fade(v,.305,.754)+.073*fade(v,.126,.01)+.524*fade(t,.541,.896)+.706*fade(t,.471,.146)*fade(v,.164,.848)
+      const density=shadow*(.692+.452*shadow)
       const c=[1.07*exp(-.793*density),1.041*exp(-1.176*density),1.082*exp(-1.109*density)]
       return [s*q,y,.067+d*(.091+.091*sin(PI*v))*(1-b),c]
     },s<0)
     // Draw the lid margin and its turned-up tip as one continuous strip.
     film(ink,full?76:37,full?7:4,(u,v,b)=>{
       const t=1.419*u,{top,closed,d}=aperture(min(t,1))
-      const q=1.582+3.672*t+.155*fade(t,.851,1.419)
+      const q=1.469+3.777*t-.257*fade(t,.859,1.419)
       const w=clamp((t-.826)/.593),k=fade(t,b?.847:.825,b?1.021:1.067)
       const body=wing(t)*(b?.717:1)*(1-.084*fade(t,.779,1))
-      const h=(.418+.051*sin(PI*w))*(1-w)**2.51*(b?.843:1)
+      const h=(.378+.051*sin(PI*w))*(1-w)**2.08*(b?.843:1)
       const y=(b?closed:top)+body*(v-(b?.227:.135))
-      const tip=(b?162.411:163.089)+(b?.556*w+.471*w*w:-.229*w+1.296*w*w)+(v-.211)*h-(1-b)*(.197-.223*v)*bell((t-.996)/.069)
-      const z=.089+.144*d+.043*sin(PI*v)+(.085+.616*w)*w
+      const tip=(b?162.411:163.089)+(b?.556*w+.471*w*w:.106*w+.893*w*w)+(v-.153)*h-(1-b)*(.197-.223*v)*bell((t-.996)/.069)
+      const z=.089+.144*d+.043*sin(PI*v)+(.072+.673*w)*w
       return [s*q,lerp(y,tip,k),z,tint(tint(liner,smoke,fade(v,.67,1)*.271),cherry,.476*fade(t,.16,0))]
     },s<0)
     // The fine point inside the corner arches off the heavy lash.
@@ -254,31 +254,31 @@ export function scarletHead({head,add,tex,eyes,expression,full,remesh}){
     // Fold above the lash roots and a lip of light under the fold.
     film(ink,full?43:24,full?5:3,(t,v,b)=>{
       const {q,d,top}=aperture(t)
-      const y=top+.192+.088*sin(PI*t)+1.021*wing(t)+(.152*d+.038)*(v-.661)-b*(.211+.291*d)
+      const y=top+.201+.061*sin(PI*t)+.997*wing(t)+(.152*d+.038)*(v-.661)-b*(.211+.291*d)
       const c=tint(tint(flesh,smoke,.926*bell((v-.588)/.431)),flesh,1-d**.32)
       return [s*(q-.192*fade(t,.513,.007)),y,.046+.012*sin(PI*v),tint(c,flesh,b*.617)]
     },s<0)
     film(ink,full?33:26,full?4:3,(t,v,b)=>{
       const {q,d,base,closed}=aperture(t)
-      const y=(b?closed:base)-(.134*d+.256*fade(t,.462,.847)+.018)*(1-v)*fade(t,1,b?.88:.957)+.021
+      const y=(b?closed:base)-(.086*d+.118*fade(t,.462,.847)+.018)*(1-v)*fade(t,1,b?.88:.957)+.021
       const c=tint(tint(flesh,cherry,.14),tint(cherry,smoke,.314+.573*t),fade(v,.036,.708)*fade(t,.132,.406))
       return [s*q,y,-.007+(.082+.087*d)*fade(v,0,.933),c]
     },s<0)
     film(ink,full?44:24,full?4:2,(u,v,b)=>{
       const t=.218+.781*u,{q,base,closed}=aperture(t)
-      const f=fade(u,.004,.194),w=(.017+.133*u+.151*u**4+.073*fade(u,.644,.771)*fade(u,.963,.841))*f*(1-(b?1:.257)*fade(t,.813,.998))
-      const y=(b?closed:base)+.019+(.046+.036*(1-b))*fade(t,.85,.995)-w*(1-v)
-      return [s*q,y,.159+.093*sin(t*PI)+.051*u,tint(cherry,liner,.33+.598*u**.874)]
+      const f=fade(u,.004,.194),w=(.018+.137*u+.103*u**4+.061*fade(u,.644,.771)*fade(u,.963,.841))*f*(1-(b?1:.257)*fade(t,.813,.998))
+      const y=(b?closed:base)+.015+(.042+.042*(1-b))*fade(t,.85,.995)-w*(1-v)
+      return [s*q,y,.159+.093*sin(t*PI)+.051*u,tint(cherry,liner,.499+.484*u**.733)]
     },s<0)
     for(let j=0;j<8;j++){
       const t=[.583,.727,.754,.771,.809,.863,.904,.942][j]+rand()*.018
       const {q,top,d,closed}=aperture(t)
-      const w=.032+rand()*.044+.062*t,span=.076+rand()*.131+.226*t
+      const w=.032+rand()*.041+.053*t,span=.172+rand()*.146+.358*t
       const curl=.166+rand()*.159+.046*(j%3===0)
       film(ink,full?9:5,full?3:1,(u,v,b)=>{
         const x=q+span*(.497*u+1.189*u*u)*t+(v-.5)*w*1.911*(1-u)**1.072
         const y=(b?closed:top)+(.121+.093*d)*(b?.421:1)+((span+curl*.502)*u-curl*u*(1-u))*(b?-.547:1)
-        return [s*x,y,.263+.51*u+.082*sin(PI*u),tint(liner,smoke,u*.313)]
+        return [s*x,y,.278+.636*u+.089*sin(PI*u),tint(liner,smoke,u*.313)]
       },s>0)
     }
     for(let j=0;j<5;j++){
@@ -320,17 +320,17 @@ export function scarletHead({head,add,tex,eyes,expression,full,remesh}){
       const {q,base,closed}=aperture(t)
       dot(ink,q*s,base-.067,w,.022,s*(t-.41),.267,gleam,closed-base)
     }
-    const brow=[[0,1.142,164.033,.018],[.161,1.718,164.292,.247],[.421,2.88,164.795,.276],[.683,4.191,165.04,.164],[.863,5.028,165.002,.088],[1,5.595,164.843,.004]]
+    const brow=[[0,1.249,163.87,.016],[.161,1.751,164.163,.284],[.421,2.864,164.552,.294],[.683,4.094,164.776,.231],[.863,4.891,164.794,.091],[1,5.531,164.811,.006]]
     film(detail,full?29:23,full?5:3,(t,v)=>{
       const [x,y,w]=sample(brow,t)
-      const c=tint(sRGB(0x682123),sRGB(0xa05d52),.424*fade(v,.5,.97)+.908*fade(t,.295,.004))
-      return [s*x,y+w*(v-.49),.044+.022*sin(PI*v),c]
+      const c=tint(sRGB(0x7b2420),sRGB(0xa05d52),.424*fade(v,.5,.97)+.933*fade(t,.374,.023))
+      return [s*x,y+w*(v-.49),.052+.022*sin(PI*v),c]
     },s<0)
     for(let j=0;j<19;j++){
       const t0=rand()*.816,h0=rand()*.069
       film(detail,full?4:3,1,(u,v)=>{
         const [x,y,w]=sample(brow,t0+.16*u)
-        return [x*s,y+(.835*u-.527)*w+h0+(v-.5)*.026*sin(PI*u),.082,tint(sRGB(0x6d2925),sRGB(0xb77762),u*.69)]
+        return [x*s,y+(.835*u-.527)*w+h0+(v-.5)*.026*sin(PI*u),.082,tint(sRGB(0x79322b),sRGB(0xb77762),u*.69)]
       },s>0)
     }
     // Gently shaded alar margin and a short dimple at the corner of the mouth.
@@ -339,59 +339,59 @@ export function scarletHead({head,add,tex,eyes,expression,full,remesh}){
       return [s*x,y+(v-.5)*.053*sin(PI*u),.048,tint(flesh,smoke,sin(PI*u)**.54*.535)]
     },s<0)
     film(detail,full?12:9,2,(u,v)=>{
-      const edge=sin(PI*u),x=.231+.205*sin(PI*u*.827)+(v-.5)*.112*edge
+      const edge=sin(PI*u),x=.251+.199*sin(PI*u*.827)+(v-.5)*.112*edge
       const y=159.398+.331*u
       return [s*x,y,.027,tint(sRGB(0xffb5a8),sRGB(0xbf7c74),.642*edge)]
     },s<0)
-    dot(detail,s*1.779,157.974,.077,.072,s*.7,.061,sRGB(0xaa3941))
+    dot(detail,s*1.78,157.642,.062,.057,s*.7,.061,sRGB(0xaa3941))
     for(const [x,y,r] of [[3.733,161.14,.044],[4.68,161.27,.025],[2.363,161.227,.03],[3.914,161.071,.021],[4.527,160.909,.011]])dot(detail,s*x,y,r,r*.7,0,.025,gleam)
   }
   // Vermilion lacquer. Two lip lobes turn away from the central parting.
   for(const s of sides){
     film(lips,full?60:30,full?9:5,(u,v)=>{
       const x=(u-.5)*3.616,q=abs(x),t=clamp(q/1.808),d=expressionLine(q)
-      const upper=(.191+.136*bell((q-.401)/.322))*(1-t**1.57)
-      const edge=s>0?d+upper+.03*(1-t):lerp(156.978,expressionLine(1.808),t**2.629)
+      const upper=(.287+.189*bell((q-.4)/.339))*(1-t**1.57)
+      const edge=s>0?d+upper+.03*(1-t):lerp(156.734,expressionLine(1.808),t**2.073)
       const y=lerp(d+s*.03*(1-t),edge,v)
       // Coarser cheek triangles stand proud at the corners of the smile.
       const h=(.056+.036*sin(PI*v)*(1-t))*(1-.86*v*v)+.021*t*t*v*v
-      const pigment=tint(sRGB(s>0?0xd62f3a:0xf4484a),sRGB(s>0?0xff9e94:0xffb1a8),v**1.416)
+      const pigment=tint(sRGB(s>0?0xd82c2a:0xf84843),sRGB(s>0?0xff9e94:0xffb1a8),v**1.416)
       const shade=tint(pigment,sRGB(0x8d181f),.39*t**2)
-      return [x,y,h,tint(shade,flesh,.971*fade(v,.542,1)*(1-t**3))]
+      return [x,y,h,tint(shade,flesh,.908*fade(v,.627,1)*(1-t**3))]
     },s<0)
   }
   film(detail,full?49:31,full?3:2,(u,v)=>{
     const x=(u-.5)*3.692,q=abs(x),a=expressionLine(q)
-    const w=.12+.127*bell(q/.67)-.039*bell((q-1.518)/.442)
+    const w=.129+.064*bell(q/.64)-.027*bell((q-1.481)/.45)
     return [x,a+(v-.5)*w,.164,tint(sRGB(0x971829),sRGB(0xbf303b),.29+.44*bell(q/.707))]
   })
-  dot(lips,-.023,157.688,.352,.069,.108,.191,sRGB(0xffebe1))
-  dot(lips,.411,157.222,.099,.042,.251,.108,sRGB(0xffe9d8))
-  dot(lips,.142,157.284,.041,.039,.02,.113,gleam)
-  dot(detail,.171,160.302,.117,.204,.442,.038,gleam)
-  dot(detail,.212,160.549,.013,.024,.226,.034,gleam)
+  dot(lips,-.035,157.571,.096,.036,.063,.191,sRGB(0xffebe1))
+  dot(lips,.398,157.047,.084,.039,.251,.108,sRGB(0xffe9d8))
+  dot(lips,.089,157.113,.054,.041,.02,.113,gleam)
+  dot(detail,.011,160.293,.123,.305,.049,.072,sRGB(0xfffbe7))
+  dot(detail,.051,160.554,.081,.092,.226,.034,gleam)
   // Short highlights along the lower waterline, bridge and lacquer edge.
   film(detail,full?17:12,full?3:2,(u,v)=>{
     const t=sin(PI*u)
-    return [.13+.071*u+(v-.5)*.107*t,160.062+.61*u,.044,tint(sRGB(0xfdb6ac),gleam,.83*t)]
+    return [.003+.006*u+(v-.5)*.244*t,160.061+1.104*u,.048,tint(sRGB(0xffcdbb),sRGB(0xfff9e5),.97*t)]
   },true)
   film(lips,full?16:12,full?3:2,(u,v)=>{
     const x=-.091+u*.741
-    return [x,157.211+x*x*.15+(v-.5)*.034*sin(PI*u),.135,tint(sRGB(0xff978b),gleam,sin(PI*u)**1.5)]
+    return [x,157.046+x*x*.15+(v-.5)*.034*sin(PI*u),.135,tint(sRGB(0xff978b),gleam,sin(PI*u)**1.5)]
   })
   // A brushed vermilion flame. The two small flecks are offset in height.
   const seal=sRGB(0xa61022),tip=sRGB(0xe3473c)
   film(detail,full?24:16,full?5:3,(u,v)=>{
     const d=max(.001,sin(PI*u))**1.64
     const x=.072*sin(PI*2*u+.823)-.022+(v-.5)*.366*d
-    return [x,164.897+u*1.923,.035+.009*sin(v*PI),tint(seal,tip,.32+.48*u)]
+    return [x,164.62+u*1.993,.035+.009*sin(v*PI),tint(seal,tip,.32+.48*u)]
   },true)
   for(const s of sides){
     film(detail,full?17:12,full?3:2,(u,v)=>{
       const d=sin(PI*u),x=s*(.072+.216*d+.047*sin(tau*u)+(v-.5)*.081*d)
-      return [x,165.283+1.182*u-.081*s,.047,tint(seal,tip,.45+.22*s)]
+      return [x,165.037+1.208*u-.081*s,.047,tint(seal,tip,.45+.22*s)]
     },s>0)
-    dot(detail,s*.594,165.823+.02*s,.074,.084,-.393,.041,tip)
+    dot(detail,s*.594,165.62+.02*s,.074,.084,-.393,.041,tip)
   }
-  dot(detail,-.012,165.971,.044,.121,-.447,.057,sRGB(0xffaf74))
+  dot(detail,-.012,165.764,.044,.121,-.447,.057,sRGB(0xffaf74))
 }

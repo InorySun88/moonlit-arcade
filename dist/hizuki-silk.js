@@ -222,13 +222,13 @@ export function scarletSkirt(c){
     const a=(u-.5)*tau,front=fade(cos(a),-.039,.888),w=sin(a),r=cos(a)
     const fold=(sin(11*a+.491*v)+.459*sin(19*a-.703*v))*v**1.49
     const flounce=k*(.0031*cos(39*a+.89*v)+.0019*sin(57*a-v))*fade(v,.64,1)
-    const radius=.079+.104*fade(v,.081,.693)+.037*v*v+.0053*fold+flounce-.0089*k
-    const length=.17+.009*front+.025*front*(1-fade(abs(a-.146),.049,.719))+.013*front*sin(3*a+.317)+.004*sin(6*a)+k*(.022+.004*sin(34*a))
+    const radius=.079+.101*fade(v,.081,.693)+.028*v*v+.0053*fold+flounce-.0089*k
+    const length=.17-.017*front+.028*front*(1-fade(abs(a-.128),.024,.779))+.008*front*sin(3*a+.317)+.003*sin(6*a)+k*(.024+.0041*sin(34*a))
     const y=.116-(length+.013)*v+.01*w-.0034*cos(a*2+.16)
     const z=-.003+.82*radius*r+.012*v*front
     return [w*(radius+.0072*v*v*fade(abs(w),.678,.959)),y,z,-.022+1.472*u,.977-v*.864]
   }
-  const ground=[[-.101,.138,.104,.005],[-.089,.166,.114,.004],[-.073,.173,.121,-.005],
+  const ground=[[-.073,.119,.08,.005],[-.062,.145,.095,.004],[-.051,.15,.101,-.005],
     [-.012,.13,.089,-.009],[.049,.091,.071,0],[.083,.058,.048,0]]
   add(waist,wine,rings(ground,full?36:22,full?12:8))
   for(const k of [1,0]){
@@ -244,7 +244,7 @@ export function scarletSkirt(c){
     const t=.051+(.856+.068*sin(PI*.881*u)-.148*u)*v
     const [x,y,z]=hem(a,t)
     const q=(a-.5)*tau,d=.0043+.0041*sin(v*PI)
-    return [x+d*sin(q),y,z+d*cos(q),1.61*u+.173,.873-.771*v]
+    return [x+d*sin(q),y,z+d*cos(q),1.376*u+.259,.839-.723*v]
   }
   add(waist,lining,grid(full?40:26,full?17:11,overlap))
   for(const v of [.96,.991])trail(waist,metal,t=>overlap(t,v).slice(0,3),.00154,126)
@@ -256,25 +256,27 @@ export function scarletSkirt(c){
     const wave=s<0?1.07:-.417
     const surface=(u,v,k=0)=>{
       const bell=sin(PI*u),t=v,fall=fade(t,.026,.271)
-      const edge=.675+.554*fade(t,.036,.579)+.128*sin(2.77*PI*t+wave)
+      const edge=.739+.805*fade(t,.078,.548)+.083*sin(3.07*PI*t+wave)
       const a=lerp(edge,PI+.029,u)
       const arc=sin(a),flute=sin(11.47*a+.921*v+.4*sin(13*v))+ .42*sin(21.86*a+.62*v)
       const cascade=sin((s>0?5.317:7.065)*PI*v+.714+wave+u*2.72)
-      const ripple=(.033*cascade+.014*sin(v*32.47+.271+wave))*fade(u,.319,0)
+      const ripple=(.028*cascade+.011*sin(v*32.47+.271+wave))*fade(u,.319,0)
       const fan=fade(t,.154,1),train=fade(t,.829,1)
-      const r=.069+.135*fall+.119*fan+.067*t+.033*flute*t+.016*sin(5*a+v*3+wave)*fall
-      const out=.834+.166*sin(wave+9.351*u+2.637*PI*t)
+      const r=.069+.116*fall+.097*fan+.049*t+.03*flute*t+.012*sin(5*a+v*3+wave)*fall
+      const out=.942+.058*sin(wave+9.351*u+2.637*PI*t)
       const opening=fade(t,.031,.207)*fade(t,.559,.316)*fade(u,.418,0)
-      const x=arc*r*(1-.375*fade(u,.373,0)*fan)+opening*(s<0?.092:.073)+
-        (s>0?.042:0)*Math.exp(-((t-.568)**2)/.012)*fade(u,.222,0)+
-        (.092*fan+.391*train*out)*bell**.841+ripple*fall+.017*flute*fall
-      const hem=(.006+.039*max(0,sin(13.671*PI*u+.753*wave+t*7.11))**2+.009*sin(7.291*PI*u+wave))
+      // Overlap the two panels beyond the last pleat as the train swings.
+      const lap=(.012+.044*fall+.031*train)*fade(u,.842,1)
+      const x=arc*r*(1-.407*fade(u,.388,0)*fan)-lap+opening*(s<0?.051:.044)+
+        (s>0?.027:0)*Math.exp(-((t-.578)**2)/.016)*fade(u,.222,0)+
+        (.079*fan+.244*train*out)*bell**.841+ripple*fall+.0128*flute*fall
+      const hem=(.012+.023*max(0,sin(13.671*PI*u+.753*wave+t*7.11))**2+.005*sin(7.291*PI*u+wave))
       const length=1.097-.004*flute-.006*bell
       const y=.078-t*length+.029*fall*sin(5.11*a-2*v)*sin(PI*t)+hem*fade(t,.675,.983)
-      const z=r*cos(a)*.844-.369*fan-.312*train+.273*fade(u,.413,0)*fan+
-        .169*fade(u,.417,0)*train+.078*cascade*fade(u,.48,0)*fall-.009+flute*.036*fall
+      const z=r*cos(a)*.788-.208*fan-.301*train+.131*fade(u,.413,0)*fan+
+        .148*fade(u,.417,0)*train+.039*cascade*fade(u,.48,0)*fall-.009+flute*.019*fall+.127*s*lap
       const lift=k*(.019+.039*sin(v*PI))
-      return [s*(x+lift),y+.009*k,z+lift,u*1.643+.071,.991-.948*t]
+      return [s*(x+lift),y+.009*k,z+lift,u*1.098+.098,1.128-1.127*t]
     }
     add(panel,lining,grid(full?55:34,full?48:29,surface,false,s>0))
     const border=(u,v)=>{
@@ -290,7 +292,7 @@ export function scarletSkirt(c){
     const facing=(u,v)=>{
       const [x,y,z]=surface(u*.201+.014,.028+.968*v)
       const curl=.007+.044*sin(PI*u)*(.298+.702*fade(v,.141,.426))
-      return [x-s*curl,y+.01*cos(u*PI),z-.0081+.033*sin(PI*u),.057+.71*u,.947-.852*v]
+      return [x-s*curl,y+.01*cos(u*PI),z-.0081+.033*sin(PI*u),.231+.47*u,.952-.936*v]
     }
     add(panel,lining,grid(full?9:5,full?33:22,facing,false,s<0))
     trail(panel,metal,t=>facing(0,t).slice(0,3),.00221,129)
@@ -299,9 +301,9 @@ export function scarletSkirt(c){
       const h=(s<0?.674:.758)+.122*sin(PI*u)+.057*sin(2*PI*u+wave)
       const [x,y,z]=surface(.019+u*.397,v*h+.026)
       const curl=sin(PI*v),phi=v*(s<0?24.421:18.41)+u*6.764+wave,f=sin(phi)
-      const lift=.032+.031*f+.023*sin(14.417*u+5*v+wave)
+      const lift=.028+.021*f+.019*sin(14.417*u+5*v+wave)
       const sag=.034*cos(phi)*curl+.029*cos(9*u+v)*v
-      return [x+s*(.014+curl*lift+.023*v),y+sag,z+.006+.021*curl+.027*f*v-(s>0?.056:.023)*fade(v,.06,.324)*fade(v,.737,.452),u*.821+.053,.97-.926*v]
+      return [x+s*(.006+curl*lift+.012*v),y+sag,z+.006+.021*curl+.027*f*v-(s>0?.056:.023)*fade(v,.06,.324)*fade(v,.737,.452),u*.526+.231,.943-.838*v]
     }
     add(outer,lining,grid(full?30:20,full?28:19,flounce,false,s>0))
     for(const v of [.935,.989])trail(outer,metal,t=>flounce(t,v).slice(0,3),.00239,163)
@@ -319,7 +321,7 @@ export function scarletSkirt(c){
       const [l,m,n]=hem(.5+s*a/tau,h)
       const [x,y,z]=surface(.093+.906*u,.163+.178*v)
       const d=sin(PI*v),k=fade(v,.011,.994)
-      const r=(.017+.006*sin(41*u-3*v))*d-.021*fade(v,.543,.197)
+      const r=(.012+.005*sin(41*u-3*v))*d-.021*fade(v,.543,.197)
       return [lerp(l,x,k)+s*r*sin(a),lerp(m,y,k),lerp(n,z,k)+r*cos(a),u,.853-.473*v]
     }
     add(panel,lining,grid(full?27:18,full?12:6,inlay,false,s>0))
@@ -327,21 +329,21 @@ export function scarletSkirt(c){
       const a=1.348+1.805*u,f=sin(PI*v),q=fade(u,.012,.658)
       const [x,y,z]=hem(.5+s*a/tau,.28+.406*v+.231*sin(u*2.67))
       const d=.0065*f+.0037*sin(12.76*v+3*u)
-      const r=.259+.03*v+d,b=-.074-.066*v+.004*sin(9.37*u)
+      const r=.215+.023*v+d,b=-.069-.069*v+.004*sin(9.37*u)
       return [lerp(x+s*(d+.018),s*r*sin(a),q),lerp(y,b,q),
         lerp(z-.017,(r*.787+.028)*cos(a)-.015,q),.293+.324*u,.675-.233*v]
     }
     add(waist,silk,grid(full?20:13,full?8:5,sash,false,s<0))
     for(const v of [0,.09,.968])trail(waist,v===0?crimson:ivory,t=>sash(t,v).slice(0,3),.0017,83)
     const streamer=(u,v)=>{
-      const d=sin(PI*v),t=.173+v*(.472+.036*s+.081*sin(PI*.72*u)+.017*sin(11.6*u+.4*s))
+      const d=sin(PI*v),t=.167+v*(.117+.017*s+.031*sin(PI*.72*u)+.009*sin(11.6*u+.4*s))
       const q=.995-.226*u-.068*sin(PI*.863*v)
       const [x,y,z]=surface(q,t)
       const f=.012*sin(4.87*PI*u+.834*v)+.006*cos(9.21*PI*u-1.68*v)
       const k=fade(v,0,.317),b=(.062*u-.002+.038*sin(PI*v))
       const offset=.021*d+.011+f
-      return [lerp(s*b,x+s*(offset+.013*d),k),lerp(-.103+.039*u-.776*v,y,k),
-        lerp(-.264+.017*u-.709*v,z-offset-.009*d,k),.358+.341*u,.873-.537*v]
+      return [lerp(s*b,x+s*(offset+.013*d),k),lerp(-.095+.028*u-.377*v,y,k),
+        lerp(-.228+.017*u-.663*v,z-offset-.009*d,k),.358+.341*u,.873-.537*v]
     }
     add(panel,silk,grid(full?16:10,full?31:17,streamer,false,s<0))
     for(const u of [.014,.986])trail(panel,ivory,t=>streamer(u,t).slice(0,3),.00192,117)
@@ -349,13 +351,13 @@ export function scarletSkirt(c){
       const t=sin(u*PI),ring=cos(u*PI)
       const d=.051+.013*sin(PI*v)+.006*sin(4*PI*v+.939*u)
       return [s*(.012+t*(.079+.02*v)), -.105+.017*t+(.067+.029*t)*(v-.476),
-        -.242+ring*t*d-.018*v-.008*sin(v*PI),.291+.373*u,.512+.265*v]
+        -.201+ring*t*d-.018*v-.008*sin(v*PI),.291+.373*u,.512+.265*v]
     }
     add(waist,silk,grid(full?16:11,full?9:5,loop,false,s<0))
   }
   add(waist,silk,grid(full?18:11,full?11:7,(u,v)=>{
     const a=tau*u,k=.032-.006*sin(v*PI)+.0024*sin(14*v)
-    return [k*sin(a),-.146+.087*v,-.244+.043*cos(a),.71+.088*u,.329+.207*v]
+    return [k*sin(a),-.146+.087*v,-.207+.043*cos(a),.71+.088*u,.329+.207*v]
   },true))
   // The knot is offset over her fan-side hip.
   const line=t=>{
@@ -546,19 +548,20 @@ function lozenge(c,owner,position,s,r,slope=0){
 // Cross sections in joint-local metres. Shape the inside line separately
 // from the flare of the quadriceps and the high outer curve of the calf.
 const upperLeg=[
-  [-.438,.0372,.0427,.001,-.001],[-.371,.0396,.0462,.004,-.0027],
-  [-.324,.0424,.05,.0053,-.0049],[-.249,.054,.064,.0051,-.009],
-  [-.171,.066,.077,.0017,-.011],[-.105,.074,.0867,-.002,-.0113],
-  [-.056,.078,.09,-.003,-.011],[.002,.082,.092,-.004,-.0095],
-  [.051,.075,.084,-.006,-.009],[.084,.031,.046,-.008,-.007]
+  [-.438,.0422,.0486,-.0058,-.0148],[-.391,.0382,.0444,.0003,-.0165],
+  [-.36,.0371,.0437,.0046,-.0192],[-.323,.0383,.0465,.0072,-.0246],
+  [-.285,.0391,.0473,.0068,-.0281],[-.224,.0426,.0528,.0063,-.0265],
+  [-.171,.0485,.0596,.0048,-.0245],[-.108,.0559,.0684,.001,-.0207],
+  [-.056,.0639,.0762,-.0019,-.0191],[.002,.0696,.08,-.004,-.0152],
+  [.051,.0689,.081,-.006,-.0149],[.084,.031,.046,-.008,-.007]
 ]
 const lowerLeg=[
-  [-.476,.033,.04,0,0],[-.421,.033,.041,0,0],
-  [-.379,.029,.0369,-.001,0],[-.322,.0272,.0345,-.003,.0003],
-  [-.261,.032,.039,-.005,.0004],[-.207,.0392,.046,-.009,-.0004],
-  [-.138,.0444,.051,-.011,-.0027],[-.101,.0451,.051,-.010,-.0018],
-  [-.071,.041,.046,-.006,-.0009],[-.05,.0385,.043,-.003,-.001],
-  [-.011,.037,.042,-.001,-.0007],[.037,.025,.031,-.002,0]
+  [-.476,.026,.035,0,0],[-.421,.0265,.037,0,-.0006],
+  [-.379,.0242,.0339,-.001,-.0018],[-.322,.0217,.0295,-.0012,-.0033],
+  [-.264,.0204,.0282,-.0014,-.0061],[-.214,.0219,.0298,-.0016,-.0067],
+  [-.163,.0257,.0345,-.0036,-.0074],[-.108,.0318,.0409,-.008,-.0074],
+  [-.071,.0376,.0459,-.0105,-.0092],[-.033,.0421,.05,-.0118,-.0121],
+  [-.004,.0424,.0491,-.0096,-.0144],[.037,.034,.037,-.006,-.019]
 ]
 export function scarletLeg(s,shin=false){
   const profile=shin?lowerLeg:upperLeg
@@ -580,8 +583,8 @@ export function scarletKnee(thigh,calf,skin,s,span){
     const x=arc(lo.getX(k),hi.getX(i),lo.getX(k-43),hi.getX(i+43))
     const z=arc(lo.getZ(k),hi.getZ(i),lo.getZ(k-43),hi.getZ(i+43))
     const relief=sin(t*PI)**2
-    const cap=.0049*max(0,cos(a))**3-.0018*max(0,-cos(a))**2
-    return [x+.00042*sin(a)*relief,.11*(t-.5),z+cap*relief,u,t]
+    const cap=.0011*max(0,cos(a))**3-.0023*max(0,-cos(a))**2
+    return [x+.0012*sin(a)*relief,.11*(t-.5),z+cap*relief,u,t]
   },true)
   // Distance along the leg from the shared knee. Evaluate the same
   // shading profile at the two matching rings of each moving joint.
@@ -592,13 +595,15 @@ export function scarletKnee(thigh,calf,skin,s,span){
     for(let i=0;i<p.count;i++){
       const a=tau*uv.getX(i),y=p.getY(i)+offset,front=max(0,cos(a))
       const turn=1-front,inner=max(0,-s*sin(a))
-      const edge=.129*turn+.163*inner**3*fade(y,.14,.34)
-      const shade=edge+.398*fade(y,.291,.426)+.167*fade(y,-.217,-.323)
-      const kneecap=bell((y-.026)/.053)*(.349+.651*front)
-      const gleam=.264*bell((y-.038)/.014)*front**19+.066*bell((y-.183)/.146)*front**8
-      rgb[3*i]=1.018-.859*shade-.071*kneecap+gleam
-      rgb[3*i+1]=.957-1.123*shade-.172*kneecap+1.31*gleam
-      rgb[3*i+2]=1.031-.899*shade-.09*kneecap+1.28*gleam
+      const edge=.413*turn+.132*inner**3*fade(y,.104,.351)
+      const shade=edge+.222*fade(y,.324,.447)+.137*fade(y,-.227,-.31)
+      const patella=bell((y-.122)/.046)*(.373+.627*front)
+      const rim=bell((y-.118+.013*s*sin(a))/.037)*bell((turn-.342)/.184)
+      const kneecap=.879*patella+.692*rim+.338*bell((y-.09)/.014)*front**5
+      const gleam=.554*bell((y-.14)/.0087)*front**69+.113*bell((y-.128)/.026)*front**12+.103*bell((y-.243)/.089)*front**13+.106*bell((y+.04)/.098)*front**11
+      rgb[3*i]=.931-1.058*shade-.134*kneecap+gleam
+      rgb[3*i+1]=1.086-1.557*shade-.224*kneecap+1.17*gleam
+      rgb[3*i+2]=1.026-1.388*shade-.198*kneecap+1.11*gleam
     }
     g.setAttribute('color',new T.BufferAttribute(rgb,3))
   }
@@ -639,17 +644,17 @@ export function scarletChains(c,hip,leg,s,thigh){
   const {wire,bead}=c.hizukiGold
   for(let j=0;j<2;j++){
     const band=t=>{
-      const a=tau*t*s,y=-.049-.021*j+.017*sin(s*a+.58*j)-.0044*cos(a*2)
-      return leg(a,y,.0031+.0018*j)
+      const a=tau*t*s,y=-.009-.0029*j-.034*max(0,cos(a))**1.66+.003*sin(s*a)
+      return leg(a,y,.0024+.0006*j)
     }
-    wire(hip,band,.00134,honey,78)
+    wire(hip,band,.00091,honey,78)
     for(let i=0;i<58;i+=c.full?3:8)bead(hip,...band(i/58),.00191,i%3?honey:pale,.0019,.00184,8)
   }
-  const chain=t=>leg(s*(-.969+2.674*t),-.048-.075*sin(PI*t)+.019*t,.0049)
+  const chain=t=>leg(s*(-1.311+2.793*t),-.011-.064*sin(PI*t)+.0034*t,.0031)
   wire(hip,chain,.00104,honey,44)
   for(let i=0;i<42;i+=c.full?3:8)bead(hip,...chain(i/41),.00146,i%3?honey:pale,.00151,.00143,8)
-  const gem=chain(.461)
-  gem[1]-=.0135;gem[2]+=.001
+  const gem=chain(.49)
+  gem[1]-=.0134;gem[2]+=.0003
   lozenge(c,hip,gem,s,.00827)
 }
 
@@ -661,12 +666,13 @@ export function scarletBoot(c,knee,ankle,s,leg){
   cuff.name='Brocade cuff '+s
   cuff.bindHem=g=>flex(g,knee,foot,-ankle.position.y,y=>fade(y,-.372,-.454))
   // Pointed cuff, scalloped instep and the open ankle chain stay on the shin.
-  const edge=a=>-.285+.039*cos(a)+.013*cos(4*a)-.03*abs(sin(a))
+  const edge=a=>-.295+.024*cos(a)+.003*cos(4*a)-.013*abs(sin(a))
   const sleeve=(u,v,d=0)=>{
-    const a=(u-.5)*tau,y=lerp(-.457-.005*abs(sin(a))-.009*cos(a)+.004*cos(4*a),edge(a),v)
+    const a=(u-.5)*tau,y=lerp(-.438-.004*abs(sin(a))+.003*cos(a)-.001*cos(4*a),edge(a),v)
     const b=fade(v,.652,1)
-    const lift=.0058+.0052*fade(v,.39,.01)+.00252*cos(4*a+v)*sin(PI*v)+.0042*b+.0011*sin(11*v+3*a)+d
-    return [...leg(a,y,lift),.137+u*1.254,.217+.667*v]
+    const lift=.0046+.0031*fade(v,.45,.01)+.0014*cos(4*a+v)*sin(PI*v)+.0023*b+.0006*sin(11*v+3*a)+d
+    const [x,h,z]=leg(a,y,lift)
+    return [x,h,z-.0093*max(0,-cos(a))**2*fade(v,.43,.04),.021+u*1.073,.327+.601*v]
   }
   add(cuff,lining,grid(full?33:24,full?18:13,sleeve,true))
   for(const [t,r] of full?[[.011,.0013],[.876,.0013],[.949,.00106],[.998,.00217]]:[[.011,.0013],[.949,.00106],[.998,.00217]])
@@ -683,22 +689,22 @@ export function scarletBoot(c,knee,ankle,s,leg){
       wire(cuff,stem,.00098,pale,15)
     }
   }
-  const chain=t=>leg((t-.5)*tau,edge((t-.5)*tau)+.026-.006*cos(t*3*tau),.0041)
+  const chain=t=>leg((t-.5)*tau,-.248+.0017*cos(t*4*tau),.00163)
   wire(cuff,chain,.00119,honey,115)
-  for(let i=0;i<43;i+=full?3:8)bead(cuff,...chain(i/43),.00168,i%3?honey:pale,.00151,.00159,8)
-  const jewel=chain(.5-s*.077)
-  lozenge(c,knee,jewel,s,.00691)
+  for(let i=0;i<43;i+=full?3:8)bead(cuff,...chain(i/43),.00224,i%3?honey:pale,.00201,.00216,8)
+  const jewel=chain(.5-s*.012)
+  lozenge(c,knee,jewel,s,.0061)
   // Toe box and heel follow the same last and continuous red sole.
   const leather=c.lacquer??=new T.MeshStandardMaterial({color:0x660c26,metalness:.186,roughness:.364,side:T.DoubleSide})
   leather.name='Hizuki · lacquer'
-  const sections=[[-.052,.00182,-.031,-.024],[-.045,.021,-.034,-.011],[-.027,.033,-.041,.016],
-    [-.01,.036,-.048,.028],[.014,.037,-.061,.021],[.033,.036,-.071,.004],
-    [.056,.037,-.079,-.011],[.082,.04,-.088,-.033],[.098,.04,-.09,-.042],
-    [.12,.031,-.0907,-.053],[.142,.019,-.0911,-.063],[.161,.0084,-.0912,-.073],[.174,.00043,-.0912,-.087]]
+  const sections=[[-.052,.00182,-.005,-.003],[-.045,.0166,-.006,.007],[-.027,.0259,-.011,.023],
+    [-.01,.0291,-.018,.033],[.014,.0296,-.036,.036],[.033,.0291,-.062,.021],
+    [.056,.0296,-.078,-.009],[.082,.0309,-.086,-.028],[.098,.0301,-.09,-.036],
+    [.12,.0246,-.091,-.049],[.142,.0166,-.0912,-.064],[.161,.0069,-.09,-.079],[.174,.00043,-.0893,-.086]]
   const vamp=(a,z,offset=0)=>{
     const [w,b,t]=sample(sections,z)
     const q=cos(a),k=sin(a),point=fade(z,.059,.174)
-    const x=w*k*(1+.122*q*q)+offset*k+s*(.0018-.0054*point)
+    const x=w*k*(1+.122*q*q)+offset*k+s*(.0013-.0017*point)
     const h=lerp(b,t,(.5+.5*q)**1.08)+(.0027+.0018*point)*point*max(0,q)**7+offset*q
     return [x,h,z]
   }
@@ -706,7 +712,7 @@ export function scarletBoot(c,knee,ankle,s,leg){
   const outsole=(u,v)=>{
     const k=2*u-1,z=lerp(-.052,.174,v)
     const [w,b]=sample(sections,z)
-    return [k*w*(1.013-.131*fade(z,.078,.167))+s*(.0018-.0054*fade(z,.059,.174)),b-.00424+.00113*k*k*fade(z,.174,.148),z]
+    return [k*w*(1.013-.131*fade(z,.078,.167))+s*(.0013-.0017*fade(z,.059,.174)),b-.00424+.0093*k*k*fade(z,.171,.086),z]
   }
   add(foot,wine,grid(full?8:5,full?24:16,outsole))
   for(const side of sides){
@@ -718,8 +724,8 @@ export function scarletBoot(c,knee,ankle,s,leg){
     add(foot,crimson,grid(full?27:17,full?4:2,rim))
     trail(foot,metal,t=>rim(t,.166),.00111,86)
     trail(foot,metal,t=>rim(t,.853),.00083,86)
-    trail(foot,metal,t=>vamp(side*t*1.874,.067-.086*t+.006*sin(t*PI),.00119),.00132,38)
-    const point=t=>vamp(side*t*1.971,.108-.012*t+.0114*sin(t*PI),.00089)
+    trail(foot,metal,t=>vamp(side*t*1.874,.041-.06*t+.006*sin(t*PI),.00119),.00132,38)
+    const point=t=>vamp(side*t*1.971,.098-.012*t+.0081*sin(t*PI),.00089)
     trail(foot,metal,point,.00143,43)
     for(let j=0;j<6;j++)bead(foot,...point((j+.5)/6),.00128,pale,.00125,.0013,9)
   }
@@ -728,9 +734,9 @@ export function scarletBoot(c,knee,ankle,s,leg){
     return [x,lerp(y,vamp((u-.5)*PI,z)[1],v),z]
   }))
   const stiletto=[[-.0957,.00487,.0061,-.0334],[-.088,.00513,.0063,-.033],
-    [-.066,.00647,.00841,-.0326],[-.044,.01296,.0141,-.029],[-.031,.0263,.0218,-.021],[-.024,.028,.023,-.018]]
+    [-.062,.00634,.0073,-.0326],[-.031,.0101,.011,-.031],[-.014,.0221,.02,-.025],[-.004,.0252,.021,-.023]]
   add(foot,leather,rings(stiletto,full?13:8,full?17:11))
-  for(const [y,r,h,d] of [[-.0942,.00516,.00638,-.0334],[-.087,.00539,.0069,-.0331],[-.046,.01231,.0142,-.029]]){
+  for(const [y,r,h,d] of [[-.0942,.00516,.00638,-.0334],[-.087,.00539,.0069,-.0331],[-.032,.0104,.0109,-.031]]){
     trail(foot,metal,t=>[r*sin(t*tau),y,d+h*cos(t*tau)],.001,35)
   }
   const welt=t=>vamp(PI,t*.083-.051,-.0003)

@@ -63,7 +63,7 @@ function metalwork(c){
       const glint=bell((a+.531)/.259)*bell((v-.357)/.14)+.932*bell((a-.763)/.126)*bell((v-.218)/.078)
       return [...form(a,v),u,v,...mix(color,pearl,glint)]
     },true))
-    for(const side of [-1,1])wire(parent,t=>form(side*1.489,t,.017),.0237*size,cream,22)
+    for(const side of [-1,1])wire(parent,t=>form(side*1.489,t,.017),.048*size,cream,22)
     bead(parent,x,y,z,size*.115,lemon,size*.208,size*.118)
     bead(parent,x,y-.123*size,z,size*.176,honey,size*.08,size*.178)
     bead(parent,x+lean*.967*size,y-1.923*size,z,size*.079,honey,size*.096,size*.077)
@@ -104,7 +104,7 @@ export function scarletComb(c,s){
   const {joint,head,add}=c,k=c.hizukiGold??=metalwork(c)
   const {bead,wire,rose,drop,gold,enamel}=k
   const crest=joint(head,s*9.594+.167,168.529,2.796)
-  crest.rotation.y=.397*s
+  crest.rotation.y=.491*s
   const point=(q,y,z)=>[q*s,y,z]
   for(let j=0;j<4;j++){
     const d=.078+.449*j,len=[5.728,5.811,5.972,6.035][j]
@@ -149,28 +149,28 @@ export function scarletComb(c,s){
   const stem=joint(crest,1.035*s,-1.256,.712)
   const chains=s===1?4:2
   for(let j=0;j<chains;j++){
-    const [xEnd,len,zEnd]=(s>0?[[-1.351,6.459,-1.564],[.603,6.811,-1.681],[-.874,8.873,-2.006],[1.234,12.166,-2.279]]:
-      [[-.505,8.176,-.243],[-2.127,11.633,-1.163]])[j]
+    const [xEnd,len,zEnd]=(s>0?[[-.677,5.386,-.542],[1.34,7.118,-.418],[.141,8.74,-.727],[2.416,10.746,-.609]]:
+      [[-.438,7.371,1.193],[-1.884,10.511,1.126]])[j]
     const line=t=>[lerp(s*(-.603+.579*(s<0?j:[0,2,1,3][j])),xEnd,t)+.097*sin(PI*t)*sin(5.91*t+j),
-      .193-len*t,lerp(s>0?.349-.368*[0,2,1,3][j]:.45-.52*j,zEnd,t)+.118*sin(PI*t)]
-    wire(stem,line,.078,cream,24)
+      .193-len*t,lerp(s>0?.349-.368*[0,2,1,3][j]:.62-.311*j,zEnd,t)+.118*sin(PI*t)]
+    wire(stem,line,.104,cream,24)
     for(let i=0;i<5+j;i++){
-      const a=(.18+.77*i/(4+j)),r=i%3===0?.214:.137
+      const a=(.18+.77*i/(4+j)),r=i%3===0?.227:.159
       bead(stem,...line(a),r,i%3===0?ruby:i%3===1?pearl:honey,r*1.348,r,10,i%3===0?enamel:gold)
       if(i%3===0)for(const k of [-1,1])bead(stem,...line(a+k*.277/len),.106,honey,.051,.103,9)
     }
     const [x,y,z]=line(1)
     wire(stem,t=>[x+.168*sin(t*tau),y-.184+.27*cos(t*tau),z],.032,honey,16)
-    drop(stem,x,y-.48,z,1.111+.126*cos(j*2.697),s<0?-.68:-.542+.026*j)
+    drop(stem,x,y-.48,z,1.231+.127*cos(j*2.697),s<0?-.29:-.263+.024*j)
   }
   // Twin flat streamers emerge from the flower over her left ear.
   if(s===1)for(let j=0;j<2;j++){
     const coords=j?[[0,0,-.771,.21,.058],[3.416,.29,-1.87,.461,.224],[6.886,-2.313,-3.651,.516,.038],
-      [8.405,-8.139,-5.419,.461,.165],[7.914,-15.34,-6.331,.323,.121],[10.974,-23.224,-7.769,.487,.117],
-      [13.124,-28.741,-8.631,.516,.137],[13.912,-33.713,-9.836,.013,.008]]:
+      [9.315,-8.139,-2.451,.58,.165],[9.764,-15.34,1.859,.56,.121],[9.641,-23.224,3.184,.841,.117],
+      [10.815,-28.741,2.543,1.251,.137],[12.914,-33.713,.529,.013,.008]]:
       [[0,.218,-1.118,.291,.137],[3.502,1.272,-2.101,.548,.162],[7.721,-.691,-4.945,.542,.183],
-      [9.991,-5.711,-7.591,.449,.211],[9.189,-12.191,-10.338,.362,.131],[6.181,-17.871,-12.541,.461,.139],
-      [4.016,-24.103,-13.713,.423,.152],[5.511,-29.917,-15.491,.015,.014]]
+      [13.364,-5.711,-12.261,.774,.211],[17.981,-12.191,-20.558,.803,.131],[21.781,-17.871,-23.841,.919,.139],
+      [25.316,-24.103,-22.913,1.196,.152],[27.111,-29.917,-22.641,.015,.014]]
     const steps=full?39:19,rows=comb(coords,steps,V(.12,1,.131))
     add(stem,enamel,grid(full?6:4,steps,(u,t)=>{
       const f=rows[Math.round(t*steps)],a=tau*(u-.5)+.51*sin(t*8+j)

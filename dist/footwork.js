@@ -1,3 +1,4 @@
+import {scarletLeg,scarletKnee,scarletSkirt,scarletChains,scarletBoot} from './hizuki-silk.js'
 import {hipPlate} from './armor.js'
 import * as T from './vendor/three.js'
 import {V,sin,cos,PI,tau,abs,fade,sample,lerp,clamp,min,max,grid,rings,ellipsoid} from './geometry.js'
@@ -99,18 +100,20 @@ function boot(c,hip,knee,ankle,s){
   const femur=[[-.469,.027,.032,-.002],[-.444,.048,.052,.001],[-.415,.051,.055,.001],[-.375,.053,.06,.001],
     [-.332,.061,.07,.006],[-.238,.073,.084,.007],[-.141,.086,.093,.001],[-.058,.093,.106,-.006],
     [.002,.091,.103,-.006],[.051,.077,.089,-.006],[.084,.035,.048,-.009]]
-  const leg=(a,y,d=0)=>{
+  const leg=c.scarlet?scarletLeg(s):(a,y,d=0)=>{
     const [w,r,z]=sample(femur,y)
     return [(w*volume+d)*sin(a),y,z+(r*volume+d)*cos(a)]
   }
   const end=knee.position.y+.055
-  add(hip,skin,grid(42,44,(u,v)=>leg(u*tau,lerp(end,.082,v)),true))
+  const thigh=grid(42,c.scarlet?28:44,(u,v)=>leg(u*tau,lerp(end,.082,v)),true)
+  add(hip,skin,thigh)
   const edge=(a,v)=>-.185+.034*cos(a+.27*s)+.014*sin(a*s)+.004*sin(a*12)+v*.046
   if(thighHigh){
     const m=boots==='scale'?scale:hose
     add(hip,m,grid(48,41,(u,v)=>[...leg(u*tau,lerp(end,edge(u*tau,.48),v),.003),u,v],true))
   }
-  if(fox){
+  if(c.scarlet)scarletChains(c,hip,leg,s,thigh)
+  else if(fox){
     const garter=(a,h)=>leg(a,-.158+.034*sin(s*a+.58)+.051*h-.014*cos(2*a*s),.005)
     const band=(u,v)=>[...garter(tau*u,.374*v),u,v]
     add(hip,lining,grid(69,7,band,true))
@@ -139,16 +142,17 @@ function boot(c,hip,knee,ankle,s){
   const calf=[[-.454,.033,.04,0],[-.422,.034,.04,0],[-.368,.033,.041,-.002],[-.315,.035,.044,-.003],
     [-.247,.043,.052,-.009],[-.159,.057,.063,-.012],[-.11,.058,.063,-.012],
     [-.061,.049,.055,-.006],[-.02,.049,.053,-.002],[.007,.047,.051,-.001],[.036,.024,.031,-.002]]
-  const legging=(a,y,d=0)=>{
+  const legging=c.scarlet?scarletLeg(s,true):(a,y,d=0)=>{
     const [w,r,z]=sample(calf,y)
     return [(w+d)*sin(a),y,z+(r+d)*cos(a)]
   }
   const bare=['wrap','vine'].includes(boots),kneeMat=thighHigh?(boots==='scale'?scale:hose):skin
-  add(knee,kneeMat,grid(42,39,(u,v)=>legging(tau*u,lerp(-.454,-.055,v)),true))
+  const calfSkin=grid(42,c.scarlet?23:39,(u,v)=>legging(tau*u,lerp(c.scarlet?-.327:-.454,-.055,v)),true)
+  add(knee,kneeMat,calfSkin)
   // Share the exact end rings of the stocking and calf. Bend the skin by row
   // around the knee pivot, keeping the radius even when she fully kneels.
   const joint=c.joint(hip,0,knee.position.y,0)
-  const skinFold=grid(42,16,(u,v)=>{
+  const skinFold=c.scarlet?scarletKnee(thigh,calfSkin,skin,s,-knee.position.y):grid(42,16,(u,v)=>{
     const a=u*tau,y=.11*(v-.5)
     const [x,,z]=leg(a,y+knee.position.y,thighHigh?.003:0)
     const [w,,d]=legging(a,y)
@@ -168,6 +172,10 @@ function boot(c,hip,knee,ankle,s){
       }
     }
     position.needsUpdate=normal.needsUpdate=true
+  }
+  if(c.scarlet){
+    scarletBoot(c,knee,ankle,s,legging)
+    return bendKnee
   }
   const top=bare||look.key==='coral'?-.322:armored?-.057:boots==='rose'?-.097:-.114
   const rim=(a,v)=>lerp(-.449,top+.028*cos(a)+.012*cos(3*a),v)
@@ -424,7 +432,7 @@ export function footwork(c){
   const {stance,boots,build}=look
   const [spread,step,lead,shift,bend,yaw]=lines[stance]
   const hips=build==='slim'?.083:build==='strong'?.096:.09
-  const legs=[],skirt=boots&&lowerDress(c)
+  const legs=[],skirt=boots&&(c.scarlet?scarletSkirt(c):lowerDress(c))
   if(boots)for(const s of sides){
     const hip=joint(torso,hips*s,.954,0)
     const knee=joint(hip,0,-.438,0),ankle=joint(knee,0,-.441,0)

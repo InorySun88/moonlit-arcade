@@ -1,5 +1,36 @@
 # 椿　/　返棘
 
+## #303　当前游戏导出
+
+以主线 `5fe05623` 实际加载的两档模型为基准。制作参考是[获批持鞭正面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)、[三视图与表情稿](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-sheet.jpg)，尤其是平静 E01 和侧面 V02。沿用椿原有 Sculta 网格、贴图与许可，在 Blender 5.2.2 母版副本上收窄眼距与唇线，微提外眼角和唇角，调整鼻尖、唇峰、下颌、偏分发际与鬓发的衔接。眨眼和睫毛随基形一起移动。保留左低髻、白山茶、右耳金滴和返棘。
+
+按相同材质合批，保持 89 个原分件名及对应材质，表情与武器分开打包。按字节复用完全相同的动画采样。Lite 主要精简内衬、靴饰、腰结与鞭身编纹，保护金箍定位点、手指、落脚和脸部。Full 在头发与山茶花上增加细节。两档均沿用 29 个材质、9 张原贴图、269 骨与 25 段原动画。游戏仍由 `dist/locomotion.js` 驱动走跑和楼梯。
+
+|游戏加载结果|Full 主线 → 本次|Lite 主线 → 本次|
+|---|---:|---:|
+|三角面（其中脸部）|268,523 → 273,671（30,731 → 30,731）|121,556 → 98,023（13,820 → 13,819）|
+|顶点|150,424 → 153,304|70,871 → 58,329|
+|椿的绘制调用，主画面 / 倒影 / 投影|55 / 55 / 55 → 36 / 36 / 36|55 / 55 / 55 → 36 / 36 / 36|
+|模型下载，字节|22,679,099 → 18,510,959（gzip 两段）|24,471,408 → 18,900,796（单 GLB）|
+|9 张颜色贴图，RGBA8 含 mip 估算|50.66 MiB 不变|13.67 MiB 不变|
+
+模型数据不含共用场景、回退骨架、驱动分配与渲染目标。
+
+Mac mini M4 Pro、macOS 26.6.2、Chromium 153.0.8010.12、ANGLE Metal。游戏 `?demo=tsubaki` 同一站姿镜头，触控模拟 844 × 390、DPR 1，均衡用 Lite，电影用 Full。每组启动三个全新浏览器进程，每轮预热 35 帧、GC 后再等 5 帧，记录 240 个帧间隔。每组汇总 720 个间隔，p50 / p95 均为 16.7 / 16.7 ms，超过 50 ms 的间隔均为 0 次。此处只测稳定站姿，不含切换时刻，未测手机真机。
+
+|同一场景实测，三轮中位数|Full 主线 → 本次|Lite 主线 → 本次|
+|---|---:|---:|
+|本机首个模型请求到游戏就绪并挂载，ms|557.8 → 517.3|451.7 → 436.7|
+|整页 JS 堆采样峰值，MiB|222.17 → 183.63|157.62 → 152.27|
+
+游戏场景在改动前后各换档 8 次，新版每次卸载旧档 36 个几何体、29 个材质、9 个纹理并关闭 9 张位图。共用步态回归两档楼梯最大下陷 0.90 cm。桌面与触屏模拟均从新游戏经牌组进入演武，验证椿、银绫、椿的切换、出招与退出。专用试演三流派各 9 招通过，存档未变。
+
+原图、编辑工程与对照页仅在 Mac mini 的 `E5_Eclips/outputs/issue303-5fe05623/`。本次母版为 `v4/Tsubaki.blend`，配套读取与导出程序位于 `source/tools/`。从 `source/` 运行 `node tools/rebuild.mjs ../v4/Tsubaki.blend <新输出目录>` 可重建双档，仍使用后台 Blender。打包沿用 `prepare-character-assets.mjs`，只同步椿的两个输入和三个运行输出。
+
+在游戏仓库根目录运行 `node design/characters/tsubaki/blender/check-revision.mjs <基准目录>`，基准目录为保存了原版两档未压缩 GLB 的 `baseline/`。校验读取实际发布的三个文件，逐通道核对 10,769 条动画的目标与采样，并核对骨架、表情名、手指、鞭柄金箍、分件材质与嵌入贴图。相机原帧及游戏入口记录见本机 `review/index.html`。下文保留旧版的原始制作记录和历史数据。
+
+## 原版制作归档
+
 > 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
 [全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/Tsubaki.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/Head.blend) · [近景](Tsubaki.glb) · [战斗](Tsubaki-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/viewer.html) · [26 秒短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/motion.mp4) · [原版](../README.md)

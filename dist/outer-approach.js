@@ -2,36 +2,18 @@ import * as T from './vendor/three.js'
 import {PI,sin,cos,random,grid,tube,join,clamp,fade} from './geometry.js'
 import {moving,place} from './outer-east.js'
 import {front} from './outer-gate.js'
+import {barbican} from './outer-curtain.js'
 import {pineNeedles} from './skybridge-gardens.js'
 
 const slate=0x515568,limestone=0xa4a6ad,gold=0xe7b86d,red=0x9d2632
 const sides=[-1,1]
 
 export function buildApproach(parts){
-  const {layout,box,put,m,kit:k,cube,rock,drum,plane}=parts
+  const {layout,box,put,m,kit:k,rock,drum,plane}=parts
   const {outer,jump,tree}=layout.curtain
   const needles=pineNeedles()
   const rand=random(43),wall=outer.trigger.z,top=jump.from.h
-  // The old throne line is now a continuous curtain. Leave two openings
-  // at grade and lower the coping beneath the terraces on either side.
-  for(let i=-27;i<=27;i++){
-    const x=i*7.6,roof=i>=-7&&i<=-5||i>=5&&i<=8
-    const h=(roof?jump.to.h:top)-.55,base=i===0?5.62:i===-8?5.36:0
-    box(x,(h+base)/2,wall,7.61,h-base,7.49,m.stone,slate,0,420)
-    for(const s of sides){
-      const p=front(put,x,0,wall+s*3.74,s===1?0:PI)
-      for(const y of [h-1.34,h-5.41,8.2])p(cube,m.trim,0,y,0,7.62,.47,.65,limestone,0,0,0,210)
-      p(k.clusteredPier,m.edge,3.39,0,.06,.53,h,.53,limestone,0,0,0,195)
-      if(i%3===0){
-        p(k.pennon,m.cloth,0,h-14.68,.53,1.57,12.7,.46,red,0,0,0,205)
-        p(k.crownMark,m.bronze,0,h-9.17,.89,1.13,1.64,.16,gold,0,0,0,184)
-      }else p(k.slit,m.glow,0,h-4.92,.07,.31,2.65,.12,gold,0,0,0,163)
-    }
-    if(i< -7||i>14){
-      box(x,h+.36,wall,7.69,.9,7.93,m.edge,limestone,0,330)
-      for(const dx of [-2.61,0,2.61])box(x+dx,h+1.59,wall+3,1.61,1.62,1.36,m.stone,slate,0,330)
-    }
-  }
+  barbican(parts)
   for(const s of sides){
     const p=front(put,0,0,wall+s*3.8,s===1?0:PI)
     p(k.archivolt,m.edge,0,0,.45,2.99,7.19,.59,limestone)

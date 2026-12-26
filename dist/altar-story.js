@@ -29,8 +29,8 @@ export const altarScript=[
   ["join","藤乃加入队伍。她走向银绫，两人的身影重合，藤乃渐渐隐去。","Fujino joins the party. She walks into Yinling’s silhouette and fades from view.",["藤乃加入队伍。","Fujino joins the party."]]
 ]
 export const altarVoices={"scene":["系统行动","Scene"],"fujino":["藤乃","Fujino"],"yinling":["银绫","Yinling"],"camera":["系统行动","Scene"],"prayer":["系统行动","Scene"],"join":["系统行动","Scene"]}
-export const altarPages=altarScript.flatMap(([voice,zh,en,caption],step)=>
-  caption===false?[]:[{step,voice,line:caption||[zh,en]}])
+export const altarPages=altarScript.flatMap(([voice,zh,en,caption,actions],step)=>
+  caption===false?[]:[{step,voice,line:caption||[zh,en],...(actions?{actions}:{})}])
 // Old saves can sit directly on a cue. Project forward without rewriting the save.
 export const altarPageIndex=step=>altarPages.findIndex(page=>page.step>=step)
 export const statueCue=altarScript.findIndex(([who])=>who==='camera')

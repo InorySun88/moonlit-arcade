@@ -231,6 +231,62 @@ async function boot(){
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
   const gunner=juzo(layer,origin.curtain.breach)
   const atPost=()=>story.open&&story.dataset.shot==='post'
+  let actorShot=null
+  function playStoryAction(cue,done,signal,progress){
+    if(!cue||!motion.checked||matchMedia('(prefers-reduced-motion: reduce)').matches)return false
+    // Driver selection belongs to the renderer, not to a room or manuscript.
+    // Scripts only declare an actor + exported clip, or a registered authored action.
+    const previous=story.dataset.shot,priorCue=story.dataset.postCue
+    const position=camera.position.clone(),rotation=camera.quaternion.clone(),fov=camera.fov
+    const restore=()=>{
+      story.dataset.shot=previous
+      if(priorCue===undefined)delete story.dataset.postCue;else story.dataset.postCue=priorCue
+      camera.position.copy(position);camera.quaternion.copy(rotation);camera.fov=fov
+      camera.updateProjectionMatrix();camera.updateMatrixWorld()
+    }
+    if(cue.actor==='juzo'&&cue.action==='leave'){
+      if(map!==origin||!trip.state.worldState?.flags?.field_post_juzo_departed)return false
+      story.dataset.shot='post';story.dataset.postCue='depart'
+      signal.addEventListener('abort',restore,{once:true})
+      gunner.afterDeparture(done,signal,progress);return true
+    }
+    if(cue.actor!=='yinling'||typeof cue.clip!=='string'||view!=='walk'||duel.active||ride)return false
+    const clip=hero.storyClip?.(cue.clip)
+    if(!clip)return false
+    const root=hero.root,wasVisible=root.visible,wasAt=root.position.clone(),wasFacing=root.quaternion.clone()
+    actorShot={clip,done,progress}
+    root.position.copy(player);root.rotation.y=heading;root.visible=true
+    story.dataset.shot='actor'
+    signal.addEventListener('abort',()=>{
+      actorShot=null;clip.stop();root.visible=wasVisible;root.position.copy(wasAt);root.quaternion.copy(wasFacing);restore()
+      hero.pose(time,0,0)
+      // A parked illustrated page may be transparent. Erase the action's
+      // last frame immediately with the original camera and actor placement.
+      world.update(camera.position,0,camera,player.y)
+      pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
+    },{once:true})
+    frameStoryActor()
+    return true
+  }
+  function frameStoryActor(){
+    // Stay on the actor's current tile. Prefer the front, but do not place the
+    // camera through the room's wall when she is standing beside it.
+    const pivot=V(player.x,player.y+1.04,player.z)
+    let best=0,angle=heading
+    for(const offset of [0,.78,-.78,1.57,-1.57,Math.PI]){
+      const a=heading+offset
+      let n=1
+      for(;n<=12;n++){
+        const d=n*.23,x=pivot.x+sin(a)*d,z=pivot.z+cos(a)*d
+        if(!map.clear(x,z,.17,1.3,player.y)||events.blocks(x,z,pivot))break
+      }
+      if(n>best){best=n;angle=a}
+      if(n>12)break
+    }
+    const d=Math.max(.35,(best-1)*.23)
+    camera.position.set(pivot.x+d*sin(angle),pivot.y+.27,pivot.z+d*cos(angle))
+    camera.fov=50;camera.lookAt(pivot);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  }
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
   // The renderer has updated bone matrices before building the mirror list.
@@ -966,6 +1022,13 @@ async function boot(){
   // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
+    if(actorShot&&story.open){
+      const shot=actorShot,finished=shot.clip.tick(elapsed,shot.progress)
+      world.update(camera.position,0,camera,player.y)
+      pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
+      if(finished)shot.done()
+      return
+    }
     if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
     if(!duel.active){
@@ -1147,7 +1210,7 @@ async function boot(){
     requestAnimationFrame(animate)
   }
   let resized=false
-  const moving=()=>!paused()||atPost()&&!phoneRotation.open
+  const moving=()=>!paused()||(atPost()||story.open&&story.dataset.shot==='actor')&&!phoneRotation.open
   const turning=()=>!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null
   function park(){
     // This already-queued frame drew nothing: the world stands still behind a
@@ -1250,7 +1313,7 @@ async function boot(){
       }
       play.fieldUI()
     }
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,postExit:gunner.afterDeparture})
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,playAction:playStoryAction})
     talk.onclick=()=>{
       if(view!=='walk'||tour||talk.hidden||paused()||!fujinoPost(map,trip.state))return
       if(trip.barracksTalk==='gate')conversation.barracks('gate')

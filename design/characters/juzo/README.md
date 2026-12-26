@@ -32,6 +32,16 @@
 
 [背负正面。右手扣带，左手拢住门牌，素面弩臂从右肩后露出。（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/juzo-front.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/juzo-front.png)
 
+## 旧军邮站与临时助战
+
+游戏通过 [juzo.js](../../../dist/juzo.js) 读取 [juzo.bin](../../../dist/art/awakening/juzo.bin)。流畅、均衡和电影画质共用同一套 34 关节模型，换档沿用当前实例。游戏用到 `Carry`、`Volley` 和 `Unarmed`。离场在平地上使用 [共用跑步](../../../dist/locomotion.js)，没有重藏走楼梯的剧情。
+
+#301 以归档的 `juzo-approved.png`、`juzo-front.png` 和 `juzo-sheet.png` 为参照，在原曲面上重塑眉弓、眼窝、鼻翼、唇沟和下颌，调整额发、鬓角和短须。头部仍采样原来的面部与头发图集。面部主网格 11,499 个三角面，保留左右眼睑形变。全身 73,490 个三角面，51,420 个顶点，60 个网格。
+
+本机制作目录 `moonlit-301-juzo/.qa/juzo/author/` 保留曲面源 `juzo-head.mjs` 及 `export.mjs`。导出器以 `124ac066` 的游戏包为底，沿用 Three.js 0.187.0 随附的 meshoptimizer，锁定眼睑区域后减面，合并弩身同材质、同变换的静态件。衣料和饰边另行减面，法线、顶点色及骨骼索引使用字节属性。导出时逐项核对原来的动画、骨架、材质和贴图，生成 gzip 压缩的 Three.js ObjectLoader 数据。制作源、旧包和同镜头对照页保留在本机。下文为历史高精模型的制作说明。
+
+运行 `node design/characters/juzo/check.mjs` 可直接检查发布包的眨眼、侧耳和瞄准表情，并统计模型体积与面数。
+
 ## 三维角色
 
 [离线 viewer.html](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/model/viewer.html)　·　[完整模型 Juzo.glb](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/model/Juzo.glb)　·　[硬表面部件 Juzo.sculta](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/model/Juzo.sculta)　·　[桌面截图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/model/viewer-desktop.jpg)　·　[手机横屏截图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/model/viewer-mobile.jpg)

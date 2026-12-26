@@ -103,8 +103,8 @@ export function scarletComb(c,s){
   const full=c.full
   const {joint,head,add}=c,k=c.hizukiGold??=metalwork(c)
   const {bead,wire,rose,drop,gold,enamel}=k
-  const crest=joint(head,s*9.949+.256,168.437,3.607)
-  crest.rotation.y=.352*s
+  const crest=joint(head,s*9.594+.167,168.529,2.796)
+  crest.rotation.y=.397*s
   const point=(q,y,z)=>[q*s,y,z]
   for(let j=0;j<4;j++){
     const d=.078+.449*j,len=[5.728,5.811,5.972,6.035][j]
@@ -131,10 +131,10 @@ export function scarletComb(c,s){
       bead(crest,...face(.08,.406),.058,lemon,.062,.051,8)
     }
   }
-  rose(crest,0,.062,.533,1.782,.24*s)
+  rose(crest,0,.062,.533,2.091,.24*s)
   for(let i=0;i<9;i++){
     const a=1.367+i*.209
-    bead(crest,s*1.781*sin(a),1.666*cos(a),.431,.131,i%2?honey:pearl)
+    bead(crest,s*2.028*sin(a),1.883*cos(a),.431,.131,i%2?honey:pearl)
   }
   for(let j=0;j<3;j++){
     const x=s*(1.541+.611*j),y=-.991-.531*sin(j*2.64),z=.441-.267*j
@@ -146,22 +146,22 @@ export function scarletComb(c,s){
   }
   // The pose controller rotates this same hanging joint. Four wires have
   // separate lengths and separate sockets for the garnets.
-  const stem=joint(crest,.988*s,-1.148,1.088)
+  const stem=joint(crest,1.035*s,-1.256,.712)
   const chains=s===1?4:2
   for(let j=0;j<chains;j++){
-    const [xEnd,len,zEnd]=(s>0?[[-1.351,6.459,.23],[.603,6.811,-.423],[-.874,8.873,.141],[1.234,12.166,-1.083]]:
-      [[-1.281,6.833,2.525],[-2.676,10.618,1.516]])[j]
+    const [xEnd,len,zEnd]=(s>0?[[-1.351,6.459,-1.564],[.603,6.811,-1.681],[-.874,8.873,-2.006],[1.234,12.166,-2.279]]:
+      [[-.505,8.176,-.243],[-2.127,11.633,-1.163]])[j]
     const line=t=>[lerp(s*(-.603+.579*(s<0?j:[0,2,1,3][j])),xEnd,t)+.097*sin(PI*t)*sin(5.91*t+j),
-      .193-len*t,lerp(s>0?.349-.368*[0,2,1,3][j]:.829-.376*j,zEnd,t)+.118*sin(PI*t)]
-    wire(stem,line,.061,cream,24)
+      .193-len*t,lerp(s>0?.349-.368*[0,2,1,3][j]:.45-.52*j,zEnd,t)+.118*sin(PI*t)]
+    wire(stem,line,.078,cream,24)
     for(let i=0;i<5+j;i++){
-      const a=(.18+.77*i/(4+j)),r=i%3===0?.193:.121
+      const a=(.18+.77*i/(4+j)),r=i%3===0?.214:.137
       bead(stem,...line(a),r,i%3===0?ruby:i%3===1?pearl:honey,r*1.348,r,10,i%3===0?enamel:gold)
       if(i%3===0)for(const k of [-1,1])bead(stem,...line(a+k*.277/len),.106,honey,.051,.103,9)
     }
     const [x,y,z]=line(1)
     wire(stem,t=>[x+.168*sin(t*tau),y-.184+.27*cos(t*tau),z],.032,honey,16)
-    drop(stem,x,y-.48,z,1.028+.126*cos(j*2.697),s<0?-.68:-.542+.026*j)
+    drop(stem,x,y-.48,z,1.111+.126*cos(j*2.697),s<0?-.68:-.542+.026*j)
   }
   // Twin flat streamers emerge from the flower over her left ear.
   if(s===1)for(let j=0;j<2;j++){
@@ -187,6 +187,8 @@ export function scarletEar(c,ear,s){
   const velvet=surface('ear coat',.017,.764)
   const rnd=random(s+5152),chestnut=rgb(0x502129),dark=rgb(0x270e16),red=rgb(0xa73924)
   const pink=rgb(0xffdeec),lilac=rgb(0xce8890),white=rgb(0xfff8ff)
+  // Keep the conch and every tuft on the same outward-facing ear.
+  const profile=(x,y,z)=>[x,y,z*1.486-s*x*.939+1.694*fade(y,0,10.6)]
   const shell=(a,t)=>{
     const q=sin(a),b=cos(a),v=max(.001,1-t),h=sin(t*PI)
     const w=4.433*v**.879*(.875+.296*h)*(.59+.41*fade(t,0,.201))
@@ -199,7 +201,7 @@ export function scarletEar(c,ear,s){
     const edge=bell((abs(w)-.815)/.176)
     const g=clamp(.29+.258*v-.461*edge+.146*cos(a*71+t*4))
     const coat=mix(mix(chestnut,dark,g),red,.445*edge+.183*bell((t-.891)/.097))
-    return [...shell(a,t),u,t,...coat]
+    return [...profile(...shell(a,t)),u,t,...coat]
   },true))
   function fur(points,base,end,n=18){
     n=max(5,Math.round(n*(full?.481:.326)))
@@ -208,7 +210,7 @@ export function scarletEar(c,ear,s){
       const f=rows[Math.round(t*n)],a=(u-.5)*tau
       const p=point3.copy(f.p).addScaledVector(f.side,f.w*sin(a)).addScaledVector(f.out,f.h*cos(a))
       const k=.917+.121*cos(3*a+t*2.2)+.056*sin(7*a+.734*t)
-      return [p.x,p.y,p.z,u,t,...mix(base,end,fade(t,.073,.66),k)]
+      return [...profile(p.x,p.y,p.z),u,t,...mix(base,end,fade(t,.073,.66),k)]
     },true,true))
   }
   for(const sign of [-1,1])for(let j=0;j<13;j++){

@@ -38,10 +38,56 @@ for(const [id,level] of [['lord_0',1],['lord_0',2],['secret_0_3',1]]){
     assert(face.geometry.index.count/3>=33516,'keep the full portrait grid')
     const lids=meshes.filter(o=>o.geometry.attributes.blinkOffset)
     assert.equal(lids.length,2,'the iris and liner both follow the eyelid')
+    const iris=lids.find(o=>o.material.map?.name==='Hizuki amber').material
+    const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <opaque_fragment>'}
+    iris.onBeforeCompile(shader)
+    const gaze=shader.uniforms.gaze.value
+    for(const t of [1.72,2,4.45]){
+      show(t,null,0)
+      root.updateMatrixWorld(true)
+      const center=boss.face.localToWorld(V().set(0,162.7,6)),blink=gaze.z
+      if(t===1.72)assert(blink>.99,'test eye contact during the blink')
+      const camera=new T.PerspectiveCamera()
+      const look=(x,y,z)=>{
+        camera.position.copy(center).add(V().set(x,y,z).transformDirection(boss.face.matrixWorld))
+        camera.updateMatrixWorld()
+        iris.onBeforeRender(null,null,camera)
+        assert.equal(gaze.z,blink)
+      }
+      look(0,0,1)
+      assert(Math.hypot(gaze.x,gaze.y)<1e-5,'idle should keep eye contact')
+      look(-1,.4,2)
+      assert(gaze.x<0&&gaze.y>0)
+      look(1,-.4,2)
+      assert(gaze.x>0&&gaze.y<0)
+      const direct=gaze.clone()
+      iris.onBeforeRender(null,null,{userData:{viewer:camera}})
+      assert(gaze.equals(direct),'reflection changed the gaze')
+      const flat=new T.OrthographicCamera()
+      flat.position.copy(camera.position)
+      flat.lookAt(center)
+      flat.translateX(2)
+      flat.updateMatrixWorld()
+      iris.onBeforeRender(null,null,flat)
+      assert(gaze.distanceTo(direct)<1e-5,'orthographic gaze should follow the view direction')
+      look(1,0,0)
+      assert(Math.abs(gaze.x)<1e-5,'profile should relax the eyes')
+    }
     for(const {geometry:g} of lids){
       const delta=g.attributes.blinkOffset
       assert.equal(delta.count,g.attributes.position.count)
       assert(delta.array.every(Number.isFinite)&&delta.array.some(x=>Math.abs(x)>.5))
+    }
+    const plumes=meshes.filter(m=>m.material.name==='Hizuki · silver fox'),point=V()
+    assert.equal(plumes.length,9)
+    // The low outer plume used to dip through the floor during knockdown.
+    for(const t of [.1,3.1,5.42]){
+      boss.pose(t,0,0,0,0,1)
+      root.updateMatrixWorld(true)
+      let floor=Infinity
+      for(const plume of plumes)for(let i=0;i<plume.geometry.attributes.position.count;i++)
+        floor=Math.min(floor,plume.getVertexPosition(i,point).applyMatrix4(plume.matrixWorld).y)
+      assert(floor>=0,'tail below the floor at '+t)
     }
   }
   const matrices=()=>{root.updateMatrixWorld(true);return parts.map(o=>o.matrixWorld.elements.slice())}

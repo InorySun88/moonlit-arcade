@@ -70,9 +70,11 @@ export function comb(points,n,guide=V(1,0,0),spanRows=1){
 export function scarletHair({head,hair,front,add,full}){
   const mat=hairSilk(),rnd=random(8242)
   const neck=head.parent
-  neck.updateMatrix();head.updateMatrix()
+  neck.parent.updateMatrix();neck.updateMatrix();head.updateMatrix()
   const shoulder=new T.Matrix4().multiplyMatrices(neck.matrix,head.matrix)
-  const rig={joints:[head,hair,front,neck.parent],inverses:[new T.Matrix4(),...[hair,front].map(j=>new T.Matrix4().makeTranslation(-j.position.x,-j.position.y,-j.position.z)),shoulder]}
+  // Let the ends rest over the tail roots as the shoulders turn.
+  const waist=shoulder.clone().premultiply(neck.parent.matrix)
+  const rig={joints:[head,hair,front,neck.parent,neck.parent.parent],inverses:[new T.Matrix4(),...[hair,front].map(j=>new T.Matrix4().makeTranslation(-j.position.x,-j.position.y,-j.position.z)),shoulder,waist]}
   const bind=(part,g,sideCurl=false)=>{
     const p=g.attributes.position,index=new Uint8Array(p.count*4),weight=new Float32Array(index.length)
     // Interpolate the comb direction to shade a continuous highlight
@@ -88,8 +90,9 @@ export function scarletHair({head,hair,front,add,full}){
       // The lengths follow the back below the shoulder line when her neck turns.
       const temple=sideCurl?.293:fade(abs(p.getX(i)),part===hair?4.12:6.837,part===hair?8.42:10.902)*fade(p.getZ(i),-6.16,-1.37)
       const rest=fade(p.getY(i),160.52+5.47*temple,149.73+3.32*temple)*(.923-.076*fade(p.getY(i),129,102))
-      index[4*i+2]=3
-      weight[4*i]=(1-f)*(1-rest);weight[4*i+1]=f*(1-rest);weight[4*i+2]=rest
+      const hip=0.819*fade(p.getY(i),128,105)
+      index[4*i+2]=3;index[4*i+3]=4
+      weight[4*i]=(1-f)*(1-rest);weight[4*i+1]=f*(1-rest);weight[4*i+2]=rest*(1-hip);weight[4*i+3]=rest*hip
     }
     g.setAttribute('skinIndex',new T.BufferAttribute(index,4))
     g.setAttribute('skinWeight',new T.BufferAttribute(weight,4))
@@ -132,10 +135,19 @@ export function scarletHair({head,hair,front,add,full}){
       const x=p.x+cross*side.x+l*out.x,y=p.y+cross*side.y+l*out.y,z=p.z+cross*side.z+l*out.z
       // Brush the temple back from the wing of the eyelid.
       const pull=bell((y-163.24)/2.219)*fade(z,3.382,5.336)*fade(abs(x),4.316,5.747)*fade(abs(x),9.256,6.279)
+      // The swept temples clear the eyelids even when viewed in true profile.
+      const sweep=fade(y,168,163.8)*(.53+.47*fade(y,152,158))*fade(abs(x),2.98,5.924)*fade(z,1.35,5.706)
       const fall=fade(y,160,141)*fade(z,-3.6,-11.9)
-      const gather=.477-.196*fade(y,126,99)
+      const gather=.477-.196*fade(y,126,99)-.182*fade(y,153,131)*fade(y,106,122)*fade(x,-8,-18)
       const cheek=fade(y,154,146)*fade(z,1.2,4.5)*fade(abs(x),16.5,12.3)
-      return [x*(1-gather*fall)+pull*(x>0?.838:.098),y,z-.296*pull-(2.611+2.453*bell((y-139)/11.3))*fall+3.58*cheek-2.18*bell((y-139)/7.88)*fade(abs(x),9,3)*fade(z,-4,-8)]
+      const outline=x*(1-gather*fall)+Math.sign(x)*1.76*sweep*fade(abs(x),7.48,5.041)+pull*(x>0?.838:.098)
+      const depth=z-3.36*sweep-.296*pull-(2.611+2.453*bell((y-139)/11.3))*fall
+        +2.567*cheek-4.1*fade(z,6.03,10.47)*fade(y,157,151)-2.18*bell((y-139)/7.88)*fade(abs(x),9,3)*fade(z,-4,-8)
+      // The upper lengths rest on the back, then pass outside the waist knot.
+      const rest=.41*max(0,-depth-16.2)*fade(y,151,134)*fade(y,111,131)
+      const knot=8.42*bell((y-102.55)/12.97)*fade(abs(outline),16.71,7.18)*fade(depth,-9,-21)
+      const back=depth+rest-knot
+      return [outline,y,back+0.716*max(0,-back-30.539)*fade(y,121,108)]
     }
     if(keep)bind(part,grid(m,n,(u,t)=>{
       const f=rows[Math.round(t*n)],angle=(u-.5)*tau
@@ -316,7 +328,7 @@ export function scarletHair({head,hair,front,add,full}){
     const delta=inner?-1.36:thin?(.173+.241*k):.044
     const [x,y,z]=points.at(-1)
     const swing=sin(3.637*f+.461), side=f>0?1:-1
-    const len=77.63-7.78*k+6.833*o+5.167*wave+3.942*p-(thin?5.789*p:0)
+    const len=78.195-7.78*k+6.833*o+5.167*wave+3.942*p-(thin?5.789*p:0)
     const wide=inner?.388:thin?1.827:1
     const base=[1,0,3,3,6,5,0,1,3,0,2],wire=[2,3,4,0,6,2,1,7,3]
     for(let j=1;j<=13;j++){
@@ -327,12 +339,12 @@ export function scarletHair({head,hair,front,add,full}){
       const xx=x+spread*((dx*(.92+.153*wave)+
         (2.631*arc+2.719*sin(11.69*t+p*.526+wave*2.496))*m*wide)*(inner?.731:1)-
         curl*fade(t,.652,.946)+wide*1.064*o*fade(t,.697,1))
-      const yy=y-len*t+(1.976+5.446*sq(p))*fade(t,.835,1)+3.863*sin(phase*.346)*m
+      const yy=y-0.824*len*t+(1.976+5.446*sq(p))*fade(t,.835,1)+3.863*sin(phase*.346)*m
       // Fan out several centimetres below the occiput. The endpoints of
       // neighbouring locks reach their shoulders at different heights.
       const zz=z-4.492*fade(t,-.029*sq(p),.456)-7.46*fade(t,.167,.686)-
         ((3.563+4.683*k)-4.576*sin(t*7.866+f*3.221+o*.54))*m*spread-
-        (k*6.957+2.84*o)*fade(t,.023,.372)-10.219*fade(t,.664,1)*(1+.281*p)-delta*4*m*spread
+        (k*6.957+2.84*o)*fade(t,.023,.372)-7.119*fade(t,.664,1)*(1+.281*p)-delta*4*m*spread
       const w=width*(1+.294*m+.121*arc)*(1-.991*fade(t,.642+.137*o,1))
       points.push([xx,yy,zz,w,w*(.686+.101*sin(t*6+phase)),.47*sin(phase+t*4.146)*spread-f*t*1.613,
         (inner?.056:.123)+.408*bell((t-.297-.067*o)/.117)+.371*bell((t-.714-.061*o)/.236)])

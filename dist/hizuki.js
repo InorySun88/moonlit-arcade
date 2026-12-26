@@ -14,12 +14,12 @@ function paint(name,roughness=.58,metalness=0,map=null){
 // Head-local centimetres. Planes through the chin, mandibular turn,
 // zygoma, temples and occiput. The last column controls frontal flatness.
 const skull=[
- [154.291,.05,5.54,5.431,1],[154.452,.516,5.857,4.398,.92],
- [154.814,1.182,6.028,2.426,.85],[155.281,2.109,6.087,-.369,.75],
- [156.023,3.314,5.966,-2.948,.705],[156.68,4.297,6.037,-4.396,.678],
- [157.45,5.081,6.148,-5.607,.68],[158.22,5.716,6.39,-6.8,.65],
- [159.2,6.232,6.67,-7.96,.652],[160.29,6.605,6.904,-8.91,.664],
- [161.36,6.828,6.992,-9.47,.69],[162.5,6.997,7.053,-9.89,.715],
+ [154.133,.05,5.54,5.431,1],[154.284,.621,5.886,4.398,.92],
+ [154.698,1.368,6.153,2.426,.85],[155.228,2.202,6.221,-.369,.75],
+ [156.023,3.209,6.045,-2.948,.705],[156.68,4.107,6.037,-4.396,.678],
+ [157.45,4.927,6.148,-5.607,.68],[158.22,5.552,6.39,-6.8,.65],
+ [159.2,6.058,6.67,-7.96,.652],[160.29,6.491,6.904,-8.91,.664],
+ [161.36,6.781,6.992,-9.47,.69],[162.5,6.997,7.053,-9.89,.715],
  [163.53,7.057,7.302,-10.1,.75],[164.61,7.082,7.594,-10.23,.785],
  [165.94,7.062,7.727,-10.21,.803],[167.44,6.973,7.71,-10.03,.82],
  [168.97,6.746,7.235,-9.659,.863],[170.51,6.396,6.442,-9.081,.891],
@@ -40,17 +40,17 @@ function relief(q,y){
     +.129*shape(3.7,164.21,2.429,.629)+.197*shape(4.183,161.06,2.049,1.462)
     -.038*shape(4.85,158.22,1.462,.97)-.188*shape(5.28,162.714,.879,1.129)
   const ridge=.101*shape(0,161.86,.669,1.345)+.396*shape(0,160.837,.745,1.081)
-    +.755*shape(0,160.057,.736,.68)+.168*shape(0,159.974,.457,.279)
+    +.829*shape(0,160.057,.736,.68)+.168*shape(0,159.974,.457,.279)
     +.086*shape(.513,159.663,.379,.306)-.031*shape(.713,159.738,.152,.145)
     +.172*shape(.028,159.57,.287,.303)-.049*shape(0,159.202,.44,.184)
   let lips=0
   if(q<2.7&&y<159.52){
     const d=y-expressionLine(q)
-    lips=(.131*bell((d-.136)/.229)+.186*bell((d+.24)/.353)-.06*bell(d/.074))*bell(q/1.347)
+    lips=(.171*bell((d-.136)/.237)+.224*bell((d+.24)/.373)-.06*bell(d/.074))*bell(q/1.347)
          -.071*shape(0,157.06,.784,.217)+.102*shape(0,157.7,1.994,.746)
          -.117*shape(1.812,157.98,.229,.231)+.052*shape(.202,158.416,.199,.445)
   }
-  return ridge+orbit+lips+.022*shape(0,155.342,1.31,.64)
+  return ridge+orbit+lips+.048*shape(0,155.342,1.31,.64)
 }
 function depth(q,y){
   const [w,f,b,e]=ring(y),c=Math.sqrt(max(0,1-sq(q/w)))
@@ -78,7 +78,7 @@ function rouge(q,y,z){
 }
 function skinPoint(u,v){
   const a=2*u-1, phi=PI*a*(.416+.584*a*a),c=cos(phi)
-  const y=v<.656?154.291+10.715*v/.656:165.006+(175.186-165.006)*(v-.656)/.344
+  const y=v<.656?154.133+10.873*v/.656:165.006+(175.186-165.006)*(v-.656)/.344
   const [w,f,b,e]=ring(y),x=w*sin(phi),q=abs(x)
   const z=c>=0?(f+b)*.5+(f-b)*.5*c**e+relief(q,y)*fade(c,0,.53):(f+b)*.5+(f-b)*.5*c
   const h=y+4.47*fade(z,4.986,-6.887)*fade(y,164.264,156.817)
@@ -104,7 +104,7 @@ function expressions(m,eyes,expression,blink=false,iris=false){
       float arch=(position.y-164.43)*1.46;
       transformed.y-=.36*emote.z*exp(-arch*arch)*smoothstep(.64,1.67,q)*(1.-smoothstep(2.1,4.27,q))*smoothstep(.4,3.52,position.z);
       ${blink?'transformed+=blinkOffset*max(gaze.z,position.x<0.?emote.y:0.);':''}
-      ${iris?'vMapUv=(transformed.xy-vec2(sign(position.x)*(3.381-.141*smoothstep(4.066,5.124,q)),162.781)-vec2(clamp(gaze.x*.111,-.717,.717),-gaze.y*.025))/5.4+.5;':''}
+      ${iris?'vMapUv=(transformed.xy-vec2(sign(position.x)*(3.253-.141*smoothstep(4.066,5.124,q)),162.705)-gaze.xy)/5.4+.5;':''}
     `)
     const ink=m.name==='Hizuki · liner'
     const base=iris?.814:ink?.838:m.name==='Hizuki · skin'?.587:m.name==='Hizuki · lips'?.754:.496
@@ -129,9 +129,9 @@ function amberMap(){
     if(r<1.071){
       const a=Math.atan2(y,x)
       const rays=sin(46*a+4*r+.99*sin(25*a))+.541*sin(119*a-7*r)+.6*cos(21*a+1.43*sin(31*a))+.523*cos(12*a+2.71*sin(6*a)-r)
-      const arc=y+.475-.201*x*x+.031*sin(x*10.41)+.022*cos(21.66*x+2.1),fire=fade(y,.089,-.336)
-      c=tint([137,15,9],[255,105,18],fire)
-      c=tint(c,[255,204,91],.97*bell(arc/.164))
+      const arc=y+.475-.201*x*x+.031*sin(x*10.41)+.022*cos(21.66*x+2.1),fire=fade(y,.14,-.315)
+      c=tint([150,22,10],[255,129,17],fire)
+      c=tint(c,[255,216,103],.97*bell(arc/.201))
       c=c.map((v,j)=>v+(rays*(23+38*fire)+13*bell((r-.461)/.051))*fade(r,.191,.623)*(j===1?1:.55))
       c=tint(c,[138,44,29],fade(r,.884,.984))
       c=tint(c,[78,18,28],fade(r,.903,.983))
@@ -168,10 +168,10 @@ const lid=[
 function aperture(t){
   const q=1.582+3.672*t,d=max(0,sin(PI*t))
   const [top,base]=sample(lid,t)
-  return {q,top,base,closed:162.165-.173*d+.52*t**4.35,d}
+  return {q,top:top+.076*d,base:base-.028*d,closed:162.165-.173*d+.52*t**4.35,d}
 }
 function wing(t){
-  return .016+.31*fade(t,.007,.343)+.122*sin(PI*t)+.154*bell((t-.786)/.169)-.034*fade(t,.849,1)
+  return .016+.289*fade(t,.007,.343)+.122*sin(PI*t)+.154*bell((t-.786)/.169)-.034*fade(t,.849,1)
 }
 
 export function scarletHead({head,add,tex,eyes,expression,full,remesh}){
@@ -180,7 +180,21 @@ export function scarletHead({head,add,tex,eyes,expression,full,remesh}){
   skin.side=T.FrontSide
   add(head,skin,grid(full?206:156,full?152:108,skinPoint,true))
   const iris=expressions(paint('amber',.413,0,remesh?null:amberMap()),eyes,expression,true,true)
-  if(!remesh)iris.addEventListener('dispose',()=>iris.map.dispose())
+  if(!remesh){
+    // Aim once per draw in head space, including when the camera or the giant moves.
+    const view=new T.Vector3(),center=new T.Vector3(0,162.7,6),local=new T.Matrix4()
+    iris.onBeforeRender=(_renderer,_scene,pass)=>{
+      const camera=pass.userData.viewer??pass
+      local.copy(head.matrixWorld).invert()
+      if(camera.isOrthographicCamera)view.setFromMatrixColumn(camera.matrixWorld,2).transformDirection(local)
+      else view.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(local).sub(center).normalize()
+      // Ease back to neutral at profile instead of pinning the pupils to the corners.
+      const follow=fade(view.z,.04,.58)
+      eyes.value.x=follow*clamp(view.x*1.542,-.737,.737)
+      eyes.value.y=follow*clamp(view.y*.416,-.246,.246)
+    }
+    iris.addEventListener('dispose',()=>iris.map.dispose())
+  }
   const ink=expressions(paint('liner',.934),eyes,expression,true)
   const detail=expressions(paint('detail',.658),eyes,expression)
   const lips=expressions(paint('lips',.422),eyes,expression)
@@ -213,7 +227,7 @@ export function scarletHead({head,add,tex,eyes,expression,full,remesh}){
     film(iris,full?64:27,full?19:8,(t,v,b)=>{
       const {q,top,base,closed,d}=aperture(t)
       const y=b?closed:lerp(base,top,v)
-      const shadow=fade(v,.283,.906)*.834+.816*fade(d,.656,.137)+.311*fade(t,.682,.863)*fade(v,.431,.89)+.331*fade(t,.235,.076)+.096*fade(t,.65,.911)+.058*bell((t-.613)/.147)*fade(v,.305,.754)+.087*fade(v,.157,.01)+.223*fade(t,.587,.785)+.471*fade(t,.431,.256)*fade(v,.164,.848)
+      const shadow=fade(v,.311,.921)*.818+.816*fade(d,.656,.137)+.311*fade(t,.682,.863)*fade(v,.431,.89)+.331*fade(t,.235,.076)+.096*fade(t,.65,.911)+.058*bell((t-.613)/.147)*fade(v,.305,.754)+.087*fade(v,.157,.01)+.223*fade(t,.587,.785)+.471*fade(t,.431,.256)*fade(v,.164,.848)
       const density=shadow*(.71+.447*shadow)
       const c=[1.07*exp(-.793*density),1.041*exp(-1.176*density),1.082*exp(-1.109*density)]
       return [s*q,y,.067+d*(.091+.091*sin(PI*v))*(1-b),c]
@@ -306,7 +320,7 @@ export function scarletHead({head,add,tex,eyes,expression,full,remesh}){
       const {q,base,closed}=aperture(t)
       dot(ink,q*s,base-.067,w,.022,s*(t-.41),.267,gleam,closed-base)
     }
-    const brow=[[0,1.142,164.086,.018],[.161,1.718,164.38,.264],[.421,2.88,164.712,.265],[.683,4.191,164.901,.17],[.863,5.028,164.879,.093],[1,5.595,164.789,.004]]
+    const brow=[[0,1.142,164.033,.018],[.161,1.718,164.292,.247],[.421,2.88,164.795,.276],[.683,4.191,165.04,.164],[.863,5.028,165.002,.088],[1,5.595,164.843,.004]]
     film(detail,full?29:23,full?5:3,(t,v)=>{
       const [x,y,w]=sample(brow,t)
       const c=tint(sRGB(0x682123),sRGB(0xa05d52),.424*fade(v,.5,.97)+.908*fade(t,.295,.004))
@@ -336,12 +350,12 @@ export function scarletHead({head,add,tex,eyes,expression,full,remesh}){
   for(const s of sides){
     film(lips,full?60:30,full?9:5,(u,v)=>{
       const x=(u-.5)*3.616,q=abs(x),t=clamp(q/1.808),d=expressionLine(q)
-      const upper=(.178+.126*bell((q-.401)/.304))*(1-t**1.57)
+      const upper=(.191+.136*bell((q-.401)/.322))*(1-t**1.57)
       const edge=s>0?d+upper+.03*(1-t):lerp(156.978,expressionLine(1.808),t**2.629)
       const y=lerp(d+s*.03*(1-t),edge,v)
       // Coarser cheek triangles stand proud at the corners of the smile.
       const h=(.056+.036*sin(PI*v)*(1-t))*(1-.86*v*v)+.021*t*t*v*v
-      const pigment=tint(sRGB(s>0?0xd6273c:0xf85362),sRGB(s>0?0xff9e94:0xffb1a8),v**1.416)
+      const pigment=tint(sRGB(s>0?0xd62f3a:0xf4484a),sRGB(s>0?0xff9e94:0xffb1a8),v**1.416)
       const shade=tint(pigment,sRGB(0x8d181f),.39*t**2)
       return [x,y,h,tint(shade,flesh,.971*fade(v,.542,1)*(1-t**3))]
     },s<0)

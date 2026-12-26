@@ -736,6 +736,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   quad.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
   sun.layers.set(1)
   reflected.layers.set(2)
+  reflected.userData.viewer=camera // The eyes in a reflection follow the same viewer.
   const drawSun=()=>renderer.render(scene,sun)
   const lastLight=V(-1000,0,0)
   const direction=V(),target=V(),res=new T.Vector2()

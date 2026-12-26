@@ -1,0 +1,61 @@
+09f2c6eaa4b32dc4ba0c8829786a2514f42534a6
+v26.4.0
+isolated secret_0_3 79857 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Saving Peony 188 7
+Saving Head 82 7
+isolated secret_0_3 79875 MCP for Blender [1, 7] 5.2.2 LTS Peony | secret_0_3 · 九尾花魁 · 牡丹流苏扇 188 /design/characters/secret_0_3/blender/.qa/v11/Peony.blend
+Pose probes 51 max mm 0.009318362250071793
+Read Peony 124 joints 183 parts 1715 samples 13 clips
+isolated secret_0_3 79895 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Peony.glb 13 actions ['phase_3', 'phase_2', 'phase_1', 'peony_burst', 'peony_kiss'] 13 tracks 124 joints 354697 tris 7 images
+Peony-Field.glb 13 actions ['phase_3', 'phase_2', 'phase_1', 'peony_burst', 'peony_kiss'] 13 tracks 124 joints 146774 tris 7 images
+isolated secret_0_3 79913 MCP for Blender [1, 7] 5.2.2 LTS Peony | secret_0_3 · 九尾花魁 · 牡丹流苏扇 188 /design/characters/secret_0_3/blender/.qa/v11/Peony.blend
+Pose probes 51 max mm 0.009318362250071793
+Read Peony 124 joints 183 parts 1715 samples 13 clips
+Rebuild identical
+isolated secret_0_3 79940 MCP for Blender [1, 7] 5.2.2 LTS Peony | secret_0_3 · Head 头颈肩 82 /design/characters/secret_0_3/blender/.qa/v11/Head.blend
+isolated secret_0_3 79967 MCP for Blender [1, 7] 5.2.2 LTS Peony | secret_0_3 · 九尾花魁 · 牡丹流苏扇 188 /design/characters/secret_0_3/blender/.qa/v11/Peony.blend
+check-yinling-motion.mjs --runtime --report / check-yinling-runtime.mjs / check-practice-roster.mjs / check-practice-roster-rigs.mjs
+Yinling's Blender body motion: 165 clips, 42208 frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.
+PASS: portrait button starts the near request even without a draw frame
+PASS: failed near download retries once on the next visit, never on every frame
+PASS: real mirror-party clones only show the full body in both views
+PASS: exact two Blender exports, 16 embedded JPEG decodes requested, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.
+PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.
+PASS real production roster loaders, 3 native fighters, 6 guest schools, gesture, finite camera, clean scene return; 1176 simulated frames (CPU, no WebGL).
+check-practice-roster-browser.mjs (temporary headless Metal, extended timeout, loopback)
+check-boss-knockdown.mjs / check-foe-staging.mjs
+1 bosses knocked down, 2 on their knees or hips, 0 weapons on the floor. Weight on the floor, legs together, hands lowered, no snapping.
+court_ember: released 1170 merged source geometries; kept 135 mounted outputs
+lord_0: released 1725 merged source geometries; kept 157 mounted outputs
+PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS full game desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+Loaded Peony 13
+Verified exact return to idle across all model panels
+Offline desktop and landscape passed [] []
+
+以上为初稿日志，演武与倒地回归未在本次重跑。以下为动作更新后的重跑结果。
+9b5a8f409c02975ef3bd366725533b4c6d3f6c88
+Peony.glb 13 actions ['phase_3', 'phase_2', 'phase_1', 'peony_burst', 'peony_kiss'] 13 tracks 124 joints 354697 tris 7 images
+Peony-Field.glb 13 actions ['phase_3', 'phase_2', 'phase_1', 'peony_burst', 'peony_kiss'] 13 tracks 124 joints 146774 tris 7 images
+Rebuild identical
+Loaded Peony 13
+Verified exact return to idle across all model panels
+Offline desktop and landscape passed [] []
+Video Display 96 96
+Video Idle 72 168
+Video Walk 112 280
+Video Run 120 400
+Video Walk 112 512
+Video Invitation 343 855
+Video peony_burst 279 1134
+Video phase_3 150 1284
+Video Display 72 1356
+Rendered 1356 60 fps frames
+Verified 九尾花魁 13 clips 1791 frames 2234 interpolated poses 7 triggers 25 beats
+c6cf8c5e386191e6f66de2d5a31396ac7e8681121c1105a43741eef7b72172e3  Head.blend
+3de7d4f2c396d60701116f4f1a18f637540b76b8fbbfa51e0de0f7980513a6ac  Peony.blend
+95d118ce337a1ff631f1e67c107892cd58f9bc0cab5c01d85c9b36e6349e38fd  Peony-Field.glb
+aa6359b7d9aceea69541b625d3f3129ee832b4e482ffe41617d167ba852e3759  Peony.glb
+ba026980b8a542aab67f0e7c7d7478c108ed029efb00d779f49401cecf160dfb  viewer.html
+6a7d3ada04ea0996f42a200eaf3d6c8ba0a00ca432653c29274b74c7df2bc6d1  review/motion.mp4

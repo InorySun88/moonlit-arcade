@@ -474,17 +474,19 @@ if(group==='guide-solo'){
 }
 // The starter hand holds several identical 胧太刀. Whichever copy a new player taps
 // follows the lesson, and it ends on the same ward, heat and next steps.
-if(group==='guide-custom')for(const mode of ['challenge','all-cards'])for(const seed of [221,6,14]){
-  const j=make(memory(),mode,seed),b=approach(j),s=j.state;let copies=0
+if(group==='guide-custom')for(const mode of ['challenge','all-cards'])for(const seed of [221,6,14,42217,3]){
+  const j=make(memory(),mode,seed),b=approach(j),s=j.state;let copies=0,choices=0
   j.lessonAdvance('hp')
   for(let n=0;s.openingLesson.step==='card';n++){
     assert(n<4);const {uid,discard}=s.openingLesson
     const index=b.hand.findLastIndex(id=>sameCard(G,s,id,uid)),pick=discard&&b.hand.findLast(id=>id!==b.hand[index]&&sameCard(G,s,id,discard))
     assert.equal(G.definition(s,b.hand[index]).name,G.definition(s,uid).name);if(b.hand[index]!==uid)copies++
+    if(discard)choices=b.hand.filter(id=>id!==b.hand[index]&&sameCard(G,s,id,discard)).length
     const r=j.dispatch({type:'play',index,...(pick?{choice:[pick]}:{})});assert(r.ok,mode+' refuses an identical copy: '+r.reason)
   }
   assert.equal(s.openingLesson.step,'ward');assert.equal(b.enemies[0].violet,mode==='challenge'?93:465);assert.equal(b.heatUsed,15)
   assert.equal(b.cardsPlayed,mode==='challenge'?3:4);if(mode==='challenge')assert(copies>=2,'the check must really tap other copies')
+  if(mode==='challenge'&&[42217,3].includes(seed))assert.equal(choices,seed===3?2:3,'several identical discards stay legal')
 }
 if(group==='guide-custom'){
   for(const arm of ['daggers','greatsword']){

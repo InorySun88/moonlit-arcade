@@ -15,6 +15,8 @@ const {chromium}=createRequire(import.meta.url)('playwright')
 const touch=process.argv.includes('--touch'),resume=process.argv.includes('--resume'),fromTurn2=process.argv.includes('--from-turn-2')
 const chapterOnly=process.argv.includes('--chapter-only'),solo=process.argv.includes('--solo'),lessonOnly=process.argv.includes('--lesson-only')
 const atContact=process.argv.includes('--at-contact'),secondWard=fromTurn2&&!touch&&!chapterOnly
+// Seed 42217 deals three identical cards that the taught 胧步 may discard; 221 deals only one.
+const severalDiscards=atContact&&touch&&!solo
 const mode=touch||solo?'challenge':'all-cards',slot=saveSlot(mode),root=fileURLToPath(new URL('./dist/',import.meta.url)).replace(/\/$/,'')
 const mime={'.js':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png'}
 const server=createServer((req,res)=>{
@@ -38,7 +40,7 @@ try{
     const {loadTestRules}=await import('./load-test-rules.mjs');loadTestRules(read)
     const {createJourney,G}=await import('./dist/rpg.js'),{buildMap}=await import('./dist/area.js')
     const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}
-    const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,secondWard?6:221,mode)
+    const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,secondWard?6:severalDiscards?42217:221,mode)
     const pos={...j.begin({newGame:true,teach:true})};j.enter(pos,0)
     for(let i=0;i<320&&!j.state.battle;i++){
       j.map.walk(pos,0,-.055,.29,(x,z,from)=>j.guardBoundary(x,z,from));j.enter(pos,0);j.fieldContact(pos,0,i*.02)
@@ -158,7 +160,7 @@ try{
     await click('#battleLesson [data-act=guideNext]')
     await at('#battleLesson[data-step=card]');const expect=mode==='challenge'?3:4
     for(let i=0;i<expect;i++){
-      const l=(await raw()).state.openingLesson,card='#hand [data-id="'+l.uid+'"]'
+      const l=(await raw()).state.openingLesson,card='#hand [data-id="'+l.uid+'"]';let gone
       await at(card+'.lessonTarget');assert(await p.locator('.heatGauge.lessonTarget').count())
       // Only the taught card glows; the ordinary recommendation must not point elsewhere.
       const face=await p.locator(card).getAttribute('data-name'),mark=()=>p.locator('#hand .recommended .linkMark').allInnerTexts()
@@ -174,16 +176,28 @@ try{
       }
       if(i===1&&resume){await reopen();await at('#battleLesson[data-step=card]');assert.deepEqual((await raw()).state.openingLesson,l)}
       // A touch player may tap any identical copy; it says to tap once more.
-      const last=p.locator('#hand [data-name="'+face+'"]').last()
-      if(touch){await last.tap();await at('#explain');assert.deepEqual(await mark(),['再点一次']);await last.tap()}
-      else await click(card)
+      const last=p.locator('#hand [data-name="'+face+'"]').last(),used=touch?await last.getAttribute('data-id'):l.uid
+      // Exactly one card carries the frame, the badge and the spoken hint: the one the player picked.
+      const taught=()=>p.locator('#hand .card').evaluateAll(all=>all.flatMap(el=>{
+        const word=['出这张','再点一次','Play this','Tap again'].find(w=>el.getAttribute('aria-label').includes(w))
+        return word||el.classList.contains('lessonTarget')?[[el.dataset.id,el.classList.contains('lessonTarget'),word]]:[]
+      }))
+      assert.deepEqual(await taught(),[[l.uid,true,touch?'出这张':'Play this']])
+      if(touch){
+        await last.tap();await at('#explain');assert.deepEqual(await mark(),['再点一次'])
+        assert.deepEqual(await taught(),[[used,true,'再点一次']]);await last.tap()
+      }else await click(card)
       if(l.discard){
         await at('#mirrorChoice[open]')
-        const btn='#mirrorOptions [data-choice]:not([disabled])'
-        assert.equal(await p.locator(btn).count(),1);await click(btn)
+        // Every copy of the named card in the real hand can be discarded, and nothing else can.
+        const b=(await raw()).state.battle,rest=b.hand.filter(id=>id!==used),same=id=>['origin','name'].every(k=>b.cardData[id][k]===b.cardData[l.discard][k])
+        const open=await p.locator('#mirrorOptions [data-choice]').evaluateAll(all=>all.map(el=>!el.disabled))
+        assert.deepEqual(open,rest.map(same));if(severalDiscards)assert.equal(open.filter(Boolean).length,3)
+        gone=rest.findLast(same);await click('#mirrorOptions [data-choice="'+rest.indexOf(gone)+'"]')
       }
       await p.waitForFunction(n=>{const box=document.querySelector('#battleLesson'),el=document.querySelector('#battle');return !el.classList.contains('busy')&&!box.hidden&&(+box.dataset.played||0)===n},i+1)
-      assert.equal((await raw()).state.battle.cardsPlayed,i+1)
+      const after=(await raw()).state.battle;assert.equal(after.cardsPlayed,i+1)
+      if(gone)assert(after.discard.includes(gone)&&!after.hand.includes(gone),'the option tapped is the one discarded')
     }
     await at('#battleLesson[data-step=ward]');await capture('live-purple')
     let st=(await raw()).state;const ward=st.battle.enemies[0].violet

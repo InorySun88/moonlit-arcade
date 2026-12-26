@@ -582,16 +582,22 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     return selection>=0&&lessonCard(G,s,h[selection])?selection:s.openingLesson.step==='card'?h.indexOf(s.openingLesson.uid):-1
   }
   const lessonWord=i=>i===selection?translate('Tap again','再点一次'):translate('Play this','出这张')
+  // The badge is hidden from screen readers, so the card's spoken name always repeats it.
+  function badge(card,mark){
+    card.querySelector('.linkMark').textContent=mark
+    card.setAttribute('aria-label',(+card.dataset.i+1)+' · '+card.dataset.name+'　'+mark+' '+card.spoken)
+  }
   function handMarks(){
     const pick=guided()&&lessonPick()
     for(const card of hand.children){
       const i=+card.dataset.i
       card.classList.toggle('peek',i===selection)
       card.classList.toggle('queued',i===queued?.index)
+      card.classList.toggle('lessonTarget',i===pick)
       if(pick===false)continue
       card.classList.toggle('linkable',i===pick)
       card.classList.toggle('recommended',i===pick)
-      card.querySelector('.linkMark').textContent=i===pick?lessonWord(i):''
+      badge(card,i===pick?lessonWord(i):'')
     }
   }
   function drawHand(){
@@ -647,9 +653,10 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       card.classList.toggle('zenith',combo?.n===2||!!flow)
       card.classList.toggle('linkable',!!mark)
       card.classList.toggle('recommended',index===pick)
+      card.classList.toggle('lessonTarget',taught&&index===pick)
       card.classList.toggle('lastLink',!!m?.finish)
-      card.querySelector('.linkMark').textContent=mark
-      card.setAttribute('aria-label',(index+1)+' · '+handName(c)+'　'+mark+' '+description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):''))
+      card.spoken=description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):'')
+      badge(card,mark)
       card.setAttribute('aria-disabled',!!why)
       card.classList.toggle('locked',!!why)
       card.classList.toggle('usingHeat',p?.price?p.price.mode==='vent'||p.price.mode==='cool':usesHeat(m))

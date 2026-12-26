@@ -95,6 +95,10 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
       const lift=y>166?fade(y,166,176)*(.38+.69*(1-fade(abs(px),.6,6.7))+.51*exp(-((pz-3)**2)/12)):0
       let x=round*px*(.94+.062*t+.046*fade(y,166,174))
       let h=y+lift+(154.36+(y-152.82)*.903-y)*t,depth=z*(.95-.04*t-.219*root)
+      if(court?.scarlet&&joint===head){
+        // The side part sweeps over the brow without hiding the forehead seal.
+        x-=1.65*fade(depth,2,7)*fade(h,163.8,169)*fade(abs(x),6.8,1.1)
+      }
       if(!court&&joint===hair){
         const taper=fade(y,142,106)
         x*=1-.268*taper
@@ -145,8 +149,8 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
   const carmine=hairMat(accent||0xc41137)
   const pearl=hairMat(color||0xf9f4ff)
   const wine=hairMat(accent||0x991431,'veil')
-  const foundation=hairMat(color||0xe5dcf4)
-  const base=hairMat(color||0xe3d8ed)
+  const foundation=court?.scarlet?pearl:hairMat(color||0xe5dcf4)
+  const base=court?.scarlet?pearl:hairMat(color||0xe3d8ed)
   const fine=new T.MeshStandardMaterial({color:color||0xe7e2e9,roughness:.75,side:T.DoubleSide,transparent:true,opacity:court?.42:.259,depthWrite:false,forceSinglePass:true})
   if(!court)tex.pearl.wrapS=tex.pearl.wrapT=T.MirroredRepeatWrapping
   function fibre(g){
@@ -162,6 +166,10 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
   }
   // Control points in anatomical space, fourth component is the lock's half width.
   function sheet(path,axis,shade,joint,mat=silver,fullness=15,twist=0,segments=31){
+    // Keep the face-framing locks intact. Sample the overlapping back layers
+    // more sparsely without removing strands or advancing the seeded styling.
+    const back=court?.scarlet&&(joint===hair||path.at(-1)[2]<0)
+    if(back)segments=max(path.length+3,Math.ceil(segments*.61))
     const c=new Spline(path.map(([x,y,z])=>V(x,y,z)),false,'catmullrom',.44)
     const widths=path.map((p,i)=>[i/(path.length-1),p[3]])
     const U=rand()*3.7,W=path.reduce((v,p)=>max(v,p[3]),0),offset=rand()*.28,tone=rand()*.08+.96
@@ -173,7 +181,7 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
       return {lat,mid,radial,normal,w:max(.02,sample(widths,t)[0])}
     })
     const solid=mat===pearl||mat===carmine
-    const width=solid?(court?18:W<.76?8:W<1.84?12:16):W<.65?4:8
+    const width=back?(solid?8:4):solid?(court?18:W<.76?8:W<1.84?12:16):W<.65?4:8
     // A lock's final normals come from add() after deformation. Author the other
     // attributes directly instead of building, copying and shading an intermediate grid.
     const g=new T.BufferGeometry(),stride=width+1,count=stride*(segments+1)
@@ -505,6 +513,11 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
         [side*(6.3+.48*f),160.99,7.61+.21*f,.31],
         [side*(5.61+2.36*f),159.56-1.77*f,7.89+.51*f,.19],
         [side*(4.08+4.17*f),159.88-4.18*f,7.41,.012]]
+      if(court.scarlet)for(const p of path){
+        const curl=fade(p[1],166,160.5)
+        p[2]-=curl*(1.31+.78*f)
+        p[0]+=side*.46*curl
+      }
       sheet(path,[1,0,-.46*side],1.084,front,shine?carmine:pearl,13,side*.37,31)
       thread(path.map(([x,y,z])=>[x-.15*side,y+.16,z+.17]),.029,front)
     }

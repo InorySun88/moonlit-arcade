@@ -26,6 +26,17 @@ for(const id of ['lord_0','secret_0_3']){
     return strike
   }
   const parts=[];root.traverse(o=>parts.push(o))
+  const face=parts.find(o=>o.material?.map===tex.muses)
+  assert.equal(!!face.material.defines.SCARLET_MOON,id==='lord_0')
+  if(id==='lord_0'){
+    assert(!Object.hasOwn(tex,'wing'),'the fox must not request the lazy wing atlas')
+    const meshes=parts.filter(o=>o.isMesh)
+    const triangles=meshes.reduce((sum,{geometry:g})=>sum+(g.index?.count??g.attributes.position.count)/3,0)
+    assert(triangles<580000,'Scarlet Moon lost her lightweight geometry')
+    assert(face.geometry.index.count/3>=33516,'keep the full portrait grid')
+    const lashes=meshes.find(o=>o.geometry.attributes.blinkOffset)
+    assert(lashes.geometry.attributes.blinkOffset.array.every(Number.isFinite))
+  }
   const matrices=()=>{root.updateMatrixWorld(true);return parts.map(o=>o.matrixWorld.elements.slice())}
   const same=(a,b,what)=>a.forEach((m,i)=>m.forEach((n,j)=>assert(Math.abs(n-b[i][j])<1e-5,what+' '+parts[i].name)))
   show(2,null,0);const idle=matrices()

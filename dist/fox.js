@@ -5,6 +5,33 @@ import {rosette} from './atelier.js'
 
 const sides=[-1,1]
 
+// Scarlet Moon (designs/lord_0.webp). Sculpt in head-local centimetres so the
+// painted features, the raised lashes and both ends of their blink stay together.
+export function scarletFace(g){
+  const {position,blinkOffset}=g.attributes,open=V(),closed=V()
+  function sculpt(p){
+    const {x,y,z}=p,q=abs(x),front=fade(z,.6,4.2)
+    const eye=front*fade(y,160,162)*fade(y,166.6,164.6)
+    const mouth=front*fade(q,3.1,1.5)*fade(abs(y-157.8),1.38,.42)
+    const cheek=fade(abs(y-160.8),2.37,.38)*fade(abs(q-3.6),2.9,.2)*front
+    p.x*=1-.059*fade(y,162.3,157.2)-.102*eye*fade(q,6.7,4)-.061*mouth
+    p.y+=.059*(q-3.4)*eye+.055*mouth*fade(q,.6,1.53)
+    p.z+=.23*cheek-.143*eye*fade(abs(q-3.35),2.7,.81)
+      +front*fade(q,1.37,0)*(.16*fade(abs(y-158.95),.97,0)-.225*fade(abs(y-160.14),1.43,0))
+      +.113*mouth-.15*fade(y,157.2,155.3)*front
+  }
+  for(let i=0;i<position.count;i++){
+    open.fromBufferAttribute(position,i)
+    if(blinkOffset)closed.fromBufferAttribute(blinkOffset,i).add(open)
+    sculpt(open)
+    position.setXYZ(i,open.x,open.y,open.z)
+    if(blinkOffset){
+      sculpt(closed);closed.sub(open)
+      blinkOffset.setXYZ(i,closed.x,closed.y,closed.z)
+    }
+  }
+}
+
 // The two bosses share the weave. Keep the fan and peony appliqués cinnabar.
 function peonies({material,tex},reverse,indigo=false){
   const m=material(0xffffff,tex.brocade,.13,.39)
@@ -94,7 +121,7 @@ function crown(c){
       const h=9.21+j*2.86
       const line=t=>[s*(j*.622+.32*sin(t*4)),.36-h*t,1.03*t-.4*j]
       trail(stream,metal,line,.087,17)
-      for(let k=0;k<4;k++)ball(stream,k%2?ivory:crimson,...line(.14+.216*k),.248)
+      for(let k=0;k<4;k++)ball(stream,k%2?ivory:crimson,...line(.14+.216*k),.248,.248,.248,c.scarlet?10:18)
       gem(stream,j%2?metal:crimson,...line(1),.455,2.46)
     }
     for(let j=0;j<2;j++){
@@ -119,7 +146,7 @@ export function moonDress(c,point){
     return lerp(.311+.034*k,dip,fade(cos(a),.06,.69))
   }
   const wrap=(a,v,d=0)=>point(a,lerp(-.051,edge(a),v),.006+d+.0015*cos(39*v+a*4)*(1.2-v))
-  add(breast,silk,grid(142,69,(u,v)=>[...wrap((u-.5)*tau,v),u*2,(c.peony?.173:.37)+.31*cos((u-.5)*PI*2)-.333*v],true))
+  add(breast,silk,grid(c.scarlet?96:142,c.scarlet?44:69,(u,v)=>[...wrap((u-.5)*tau,v),u*2,(c.peony?.173:.37)+.31*cos((u-.5)*PI*2)-.333*v],true))
   // Two crossing silk edges follow the actual neckline over the fitted lining.
   for(const s of sides){
     const fold=(u,v)=>{
@@ -275,18 +302,19 @@ export function foldingFan(c,owner){
     const a=(u-.5)*2.46,r=.093+.199*v+.004*cos(18*PI*u)*v
     return [r*sin(a),r*cos(a),.0067*cos(u*36*PI)*(.48+.52*v),u,.085+.899*v]
   }
-  add(fan,c.fanSilk||lining,grid(144,22,blade))
+  // The pleats run radially. Keep every angular sample along the scalloped edge.
+  add(fan,c.fanSilk||lining,grid(144,c.scarlet?4:22,blade))
   for(const v of [.036,.928,1])trail(fan,metal,t=>blade(t,v).slice(0,3),v===1?.00247:.00142,162)
   for(let j=0;j<=18;j++){
     const edge=!j||j===18,u=j/18,a=(u-.5)*2.46
     trail(fan,black,t=>{
       const r=.012+t*(edge?.286:.105)
       return [r*sin(a),r*cos(a),.005]
-    },edge?.005:.00325,13)
+    },edge?.005:.00325,c.scarlet?2:13)
     trail(fan,metal,t=>{
       const r=.06+.23*t
       return [r*sin(a),r*cos(a),.0061+.0019*t]
-    },edge?.00205:.00119,16)
+    },edge?.00205:.00119,c.scarlet?2:16)
     if(!(j%2))gem(fan,metal,...blade(u,.783).slice(0,3),.005,1.65)
   }
   ball(fan,metal,0,0,0,.017,.018,.014)
@@ -452,7 +480,7 @@ export function foxFur(c,sweep,satin,full){
       })
     }
     add(tail,fur,sweep(spine(-1),23,63,.881))
-    for(let j=0;j<11;j++)add(tail,fur,sweep(spine(j),7,36,.836))
+    for(let j=0;j<11;j++)add(tail,fur,sweep(spine(j),c.scarlet?6:7,c.scarlet?24:36,.836))
     if(full){
       // Fox fire at the tip, lit only while she gathers a spell.
       const [x,y,z]=spine(-1)[16],flame=joint(tail,x,y,z)

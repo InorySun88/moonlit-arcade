@@ -6,7 +6,7 @@ import {fingers} from './yinling.js'
 import {castellans} from './rules/castellans.js'
 import {regalia} from './regalia.js'
 import {vestments} from './vestments.js'
-import {fanDance,foxFur,foldingFan} from './fox.js'
+import {fanDance,foxFur,foldingFan,scarletFace} from './fox.js'
 import {foxMotion} from './fox-motion.js'
 import {textiles} from './atelier.js'
 import {wardrobe} from './wardrobe.js'
@@ -62,9 +62,10 @@ function sweep(points,n=10,steps=points.length*4,depth=1,repeat=1){
   },true)
 }
 export function createFoe(id,tex){
+  const scarlet=id==='lord_0'
   for(const key of ['hide','wing','brocade','pearl']){
-    // Ember uses pearl; reading the lazy wing texture would start an unused download.
-    if(key==='wing'&&id==='court_ember')continue
+    // The lazy wing sheet is unused by Ember and Scarlet Moon.
+    if(key==='wing'&&(id==='court_ember'||scarlet))continue
     const map=tex[key]
     if(map.wrapT===T.RepeatWrapping&&map.wrapS===T.RepeatWrapping)continue
     map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
@@ -78,7 +79,7 @@ export function createFoe(id,tex){
   const traits=design?.motifs||[]
   const has=key=>traits.includes(key)
   const is=(...keys)=>keys.includes(aspect)||keys.includes(shapes[aspect])
-  const peony=id==='secret_0_3',fox=id==='lord_0'||peony
+  const peony=id==='secret_0_3',fox=scarlet||peony
   const secret=!peony&&id.startsWith('secret_0_'),lord=fox||secret||!!look
   const doll=id==='corridor_cc003',witch=id==='corridor_cc005',elf=id==='corridor_cc010',song=id==='corridor_ch3007'
   const crow=id==='mob_0_1',gargoyle=id==='mob_0_2',wolf=id==='corridor_cc009',moth=id==='corridor_cc007'
@@ -95,7 +96,7 @@ export function createFoe(id,tex){
   const light=new T.MeshBasicMaterial({color:energy,side:T.DoubleSide})
   light.color.multiplyScalar(2.9)
   const core=new T.MeshBasicMaterial({color:new T.Color(4.1,2.47,1.02),side:T.DoubleSide})
-  const plumage=material(has('wings')?(is('rook','chorister')?0x26152d:is('wyrm','auger')?0xc32639:is('brimstone','automata')?0xf4a339:is('amber','lunette')?0xfffaff:look[1]):design?(is('imp')?0xff2535:is('butterfly','horologe')?0xffbc28:is('beetle')?0x447bef:0xfff4ed):aspect==='raven'?0x253956:aspect==='moth'?0xffecfa:aspect==='drake'?0xa04bcc:0xc7aeed,look&&aspect!=='raven'?tex.pearl:tex.wing,.22,.48,aspect==='raven'?0x071429:0), stone=material(0x897d92,tex.wall,.12,.77)
+  const plumage=scarlet?null:material(has('wings')?(is('rook','chorister')?0x26152d:is('wyrm','auger')?0xc32639:is('brimstone','automata')?0xf4a339:is('amber','lunette')?0xfffaff:look[1]):design?(is('imp')?0xff2535:is('butterfly','horologe')?0xffbc28:is('beetle')?0x447bef:0xfff4ed):aspect==='raven'?0x253956:aspect==='moth'?0xffecfa:aspect==='drake'?0xa04bcc:0xc7aeed,look&&aspect!=='raven'?tex.pearl:tex.wing,.22,.48,aspect==='raven'?0x071429:0), stone=material(0x897d92,tex.wall,.12,.77)
   if(trial>0&&design&&has('wings')){
     plumage.color.set(trial===1?0x5897bd:0x58345d)
     if(aspect==='rook')plumage.color.multiplyScalar(.32)
@@ -242,7 +243,7 @@ export function createFoe(id,tex){
     const neck=joint(breast,0,.521,0)
     const irisTone=is('dancer','maid','aegis','gorgon','python','kelpie','basilisk','oni')?0xd7821b:
       is('fox','hyacinth','laurel')?0xc42645:is('frost','shrine','lotus')?0x754599:energy
-    const eyes={value:V(),iris:fox?null:new T.Color(irisTone),slit:is('cat','tiger','python','gorgon','mantis')},expression={value:V()}
+    const eyes={value:V(),scarlet,iris:scarlet?new T.Color(0xff8e25):fox?null:new T.Color(irisTone),slit:is('cat','tiger','python','gorgon','mantis')},expression={value:V()}
     neck.scale.setScalar(outfit.build==='slim'?.01148:outfit.build==='tall'?.01074:.01108)
     const head=joint(neck,0,-156,.02)
     face=head
@@ -250,7 +251,8 @@ export function createFoe(id,tex){
     sculptHead({tex,head,eyes,expression,tile:outfit.tile,add(g,m){
       if(lord){
         const p=g.attributes.position
-        for(let i=0;i<p.count;i++){
+        if(scarlet)scarletFace(g)
+        else for(let i=0;i<p.count;i++){
           const x=p.getX(i),y=p.getY(i),cheek=fade(y,166,156)
           const jaw=fox?-.024:(idSeed%7-3)*.014,tilt=fox?.039:((idSeed>>>3)%5-2)*.021
           p.setXYZ(i,x*(1+jaw*cheek),y+(abs(x)-3)*tilt*fade(y,159,162)*fade(y,167,164),p.getZ(i))
@@ -261,8 +263,8 @@ export function createFoe(id,tex){
     }})
     const hair=joint(head,0,161,-8),front=joint(head,0,166,1)
     const cut=outfit.hair
-    const color=satin.color.clone(),accent=color.clone().lerp(new T.Color(energy),.36)
-    dressHair({tex,head,hair,front,rand:random(idSeed),court:{color,accent,hair:cut,part:fox?0:idSeed%2?1:-1,length:peony?46:secret?34:11+idSeed%28,fringe:outfit.fringe,wind:secret||fox||is('rose','dream','queen','garnet','hyacinth','claret','palimpsest','damask')},
+    const color=scarlet?new T.Color(0x632932):satin.color.clone(),accent=color.clone().lerp(new T.Color(energy),scarlet?.23:.36)
+    dressHair({tex,head,hair,front,rand:random(idSeed),court:{scarlet,color,accent,hair:cut,part:fox?0:idSeed%2?1:-1,length:peony?46:secret?34:11+idSeed%28,fringe:outfit.fringe,wind:secret||fox||is('rose','dream','queen','garnet','hyacinth','claret','palimpsest','damask')},
       add(g,m,part){
         if(part!==head)g.translate(-part.position.x,-part.position.y,-part.position.z)
         add(part,m,g)
@@ -350,7 +352,7 @@ export function createFoe(id,tex){
         palm.rotation.set(-.312+.137*cos(2*t+s)+.39*a,-s*.15,aspect==='thread'?s*.67:0)
       })
     }
-    const tailoring={wings:[],peony,expression,lower,landing,tex,tiara,head,breast,torso,neck,hair,front,eyes,arms,seed:idSeed,trial,look:outfit,material,add,ball,gem,horn,loop,trail,beads,joint,animations,cloth,velvet,gold,darkGold,black,ivory,iris,light,core,...materials}
+    const tailoring={wings:[],scarlet,peony,expression,lower,landing,tex,tiara,head,breast,torso,neck,hair,front,eyes,arms,seed:idSeed,trial,look:outfit,material,add,ball,gem,horn,loop,trail,beads,joint,animations,cloth,velvet,gold,darkGold,black,ivory,iris,light,core,...materials}
     fracture=armor(tailoring)
     vestments(tailoring)
     if(landing&&!outfit.boots)for(const s of sides)hipPlate(tailoring,torso,s,false)

@@ -1,3 +1,4 @@
+import './check-story-actions.mjs'
 // node check-fujino-guidance.mjs [--browser]
 import assert from 'node:assert/strict'
 import {checkRoyalCircuitCampaign} from './check-royal-floor-circuits.mjs'
@@ -44,7 +45,9 @@ function readAltar(j){
   }
   const dialog={dataset:{},open:false,querySelector:element,showModal(){this.open=true},close(){this.open=false},toggleAttribute(){}}
   const steps=[],first=altarPageIndex(j.state.altarPromise.page)
-  const show=awakening(dialog,{trip:j,txt:zh,release(){},lookAtAltar(){},guideToAltar(){}})
+  let finishClip
+  const show=awakening(dialog,{trip:j,txt:zh,release(){},lookAtAltar(){},guideToAltar(){},
+    playAction:(cue,done)=>{assert.deepEqual(cue,{actor:'yinling',clip:'Glimpse'});finishClip=done}})
   show.altar(first?'魂晶 +2':'')
   while(dialog.open){
     const i=altarPageIndex(j.state.altarPromise.page),page=altarPages[i]
@@ -64,7 +67,21 @@ function readAltar(j){
       element('.advance').onclick();assert.equal(element('.storyText p').textContent,page.line[0])
       assert.equal(element('.fujino').src,'./art/awakening/guide.webp')
     }
-    steps.push(i);assert(steps.length<=23);element('.advance').onclick()
+    steps.push(i);assert(steps.length<=23)
+    if(i===0){
+      // Opt in on a different script for this test only; don't rewrite the manuscript.
+      const target=altarPages[1]
+      try{
+        target.actions=[{actor:'yinling',clip:'Glimpse'}]
+        element('.advance').onclick();assert(finishClip)
+        assert.equal(j.state.altarPromise.page,target.step)
+        element('.advance').onclick();element('.prev').onclick()
+        assert.equal(j.state.altarPromise.page,target.step)
+        element('.skip').onclick();finishClip() // late signal never advances a second time
+        assert.equal(dialog.dataset.sceneAction,undefined)
+        assert.equal(element('.storyText p').textContent,target.line[0])
+      }finally{delete target.actions}
+    }else element('.advance').onclick()
   }
   assert.deepEqual(steps,Array.from({length:first===0?6:17},(_,k)=>first+k))
 }
@@ -79,7 +96,7 @@ function readPost(j,kind,t=zh,onDeparture=()=>{}){
   const dialog={dataset:{},open:false,querySelector:element,showModal(){this.open=true},close(){this.open=false},
     toggleAttribute(k,on){if(on)fields.set(k,true);else fields.delete(k)}}
   const ends=[],sounds=[];let finishExit
-  const show=awakening(dialog,{trip:j,txt:t,release(){},postExit:done=>{finishExit=done},effect:cue=>sounds.push(cue),endBarracks:s=>{
+  const show=awakening(dialog,{trip:j,txt:t,release(){},playAction:(cue,done)=>{assert.deepEqual(cue,{actor:'juzo',action:'leave'});finishExit=done},effect:cue=>sounds.push(cue),endBarracks:s=>{
     ends.push(s)
     if(s==='breach')assert(j.finishBarracks('volley'))
     if(['gate','after','recovery','token'].includes(s))assert(j.finishBarracks(s))
@@ -92,13 +109,11 @@ function readPost(j,kind,t=zh,onDeparture=()=>{}){
     // the status receipt, or the accessible story UI, even on a resumed page.
     assert.equal(element('.who span').textContent,'')
     assert.equal(element('.storyNotice').textContent,dialog.dataset.speaker==='help'?t('Assist token received: Fujino.','获得助战令：藤乃。'):'')
-    if(dialog.dataset.speaker==='cut'){
-      assert.equal(kind,'recovery');assert.equal(line,'');assert(finishExit)
-      assert.equal(voice,'');assert(element('.who').hidden);assert.equal(element('.storyKind').textContent,'')
-      assert.equal(dialog.dataset.postCue,'depart');assert(fields.has('data-post-away'))
-      onDeparture() // Save is committed before the rig finishes running.
-      assert(element('.advance').disabled,'Fujino may not speak until Juzo has left')
-      element('.advance').onclick();assert.equal(dialog.dataset.speaker,'cut')
+    if(dialog.dataset.sceneAction!==undefined){
+      assert.equal(kind,'recovery');assert(finishExit)
+      assert.equal(j.state.roomExploration.fieldPostPage,18,'destination committed before the action')
+      onDeparture() // The previous content remains inert and obscured until the rig finishes.
+      element('.advance').onclick();element('.prev').onclick();assert.notEqual(dialog.dataset.sceneAction,undefined)
       const done=finishExit;finishExit=null;done()
       assert.equal(dialog.dataset.speaker,'fujino');assert.equal(element('.storyText p').textContent,'我们也进去调查吧。')
       continue
@@ -767,13 +782,14 @@ for(const [family,style,plays] of [
     assert.deepEqual(hero.root.position.toArray(),owner,'never drives the player model')
     wall.open=true;const at=new Vector3(wall.trigger.x,0,wall.trigger.z)
     actor.update(true,at,.1,null,false,false,true,false,false);assert(stand.visible)
-    let finished=false;actor.afterDeparture(played=>finished=played)
+    let finished=false,progress=0;actor.afterDeparture(played=>finished=played,undefined,()=>progress++)
+    actor.update(true,at,0,null,false,false,true,true,true);assert.equal(progress,0,'a paused frame cannot keep a stalled action alive')
     const start=stand.position.clone()
     let path=0
     for(let i=0;i<100&&!finished;i++){
       actor.update(true,at,.05,null,false,false,true,true,true);path=Math.max(path,start.distanceTo(stand.position))
     }
-    assert(finished&&path>1&&!stand.visible,'real rig leaves toward actual breach, then releases the turn to dialogue')
+    assert(finished&&progress>1&&path>1&&!stand.visible,'real rig leaves toward actual breach, then releases the turn to dialogue')
     actor.update(true,at,.15,null,false,false,true,true,false);assert(!stand.visible,'non-replayable saved departure')
     console.log('Juzo packed runtime actor: Volley visibly changes pose; shared gait leaves via actual wall gap.')
   }finally{globalThis.fetch=fetch;layer.clear()}

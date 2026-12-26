@@ -57,7 +57,7 @@ export function juzo(layer,wall){
     return false
   }
   function clearBlast(){blast?.dispose();blast=null}
-  function update(here,player,dt,shot,party=false,scan=false,motion=true,gone=false,departing=false,rehearse=()=>false,map,cam){
+  function update(here,player,dt,shot,party=false,scan=false,motion=true,gone=false,departing=false,rehearse,map,cam){
     // On a saved departure, never respawn him just to replay a cut. When his
     // real rig was in the previous shot, send him through the actual opening.
     if(gone){
@@ -89,13 +89,14 @@ export function juzo(layer,wall){
     const due=staged||party||!!shot
     staged=false
     if(!near||!mixer||!stand.children.length)primed=false
-    // Link, upload and draw him a little per frame while walls surely hide him. This only delays the
-    // picture: he stands there, in the way and ready for his scenes, from the start. Once he is on
-    // stage or could be seen he is drawn at once, whatever is left. Neither a failure nor a link that
-    // never finishes may keep him unseen. A frame that has used up 3 ms ends there.
+    // Link, upload and draw him a little per frame while walls surely hide him. Where that cannot be
+    // done, nothing is asked of the map either. This only delays the picture: he stands there, in the
+    // way and ready for his scenes, from the start. Once he is on stage or could be seen he is drawn
+    // at once, whatever is left. Neither a failure nor a link that never finishes may keep him unseen.
+    // A frame that has used up 3 ms ends there.
     else if(!primed){
       const end=performance.now()+3
-      let waiting=!due&&!exposed(player,map,cam)&&waited++<600
+      let waiting=!!rehearse&&!due&&!exposed(player,map,cam)&&waited++<600
       stand.visible=true;draw(false)
       try{for(let i=3;waiting&&i--;){waiting=stand.children.some(o=>rehearse(o));if(performance.now()>=end)break}}
       catch(error){waiting=false;console.warn('重藏模型未能提前准备',error)}

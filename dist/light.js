@@ -801,10 +801,8 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     renderer.setRenderTarget(null)
     return true
   }
-  // The same during play. Without this extension a link can only be waited for, so doing it early
-  // would just move the long frame; a lost context has to come back first.
+  // The same during play. A lost context has to come back first.
   function prepare(root){
-    if(!renderer.extensions.has('KHR_parallel_shader_compile'))return false
     if(renderer.getContext().isContextLost())return true
     try{return rehearse(root)}finally{renderer.setRenderTarget(null)}
   }
@@ -893,5 +891,8 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   }
   sky.layers.enable(2)
   resize()
-  return {render,resize,rehearse,prepare}
+  return {render,resize,rehearse,
+    // Not there without this extension: a link can then only be waited for, so doing it early would
+    // just move the long frame.
+    get prepare(){return renderer.extensions.has('KHR_parallel_shader_compile')?prepare:undefined}}
 }

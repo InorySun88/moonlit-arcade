@@ -462,6 +462,15 @@ async function checkJuzoArrival(){
     while(!at(hidden)[1]);assert.deepEqual([at(hidden),at(beside)],[[0,true],[0,true]],'asked again although he is ready')
     // A continued save facing him, nobody moving or talking: drawn with his first frame, as ever.
     await load();assert.deepEqual(at(beside),[0,true],'he popped up in front of the player');present()
+    // Where nothing can be prepared the map is not searched for lines to him, and he is drawn at once.
+    await load();const {at:tile,clear}=map;let scans=0
+    map.at=(...a)=>{scans++;return tile(...a)};map.clear=(...a)=>{scans++;return clear(...a)}
+    const without=()=>actor.update(true,hidden,.016,undefined,false,false,true,false,false,undefined,map,{position:{...hidden,y:1.8}})
+    try{
+      without();assert.equal(scans,0,'looked for him although nothing can be prepared');assert(drawn());present()
+      at(out);without();assert.equal(scans,0);assert(drawn())
+      at(out);assert.deepEqual(at(hidden),[3,false]);assert(scans>0)
+    }finally{Object.assign(map,{at:tile,clear})}
     // The same from every place with a free line to him, and in every room next to his.
     let open=0
     for(const zone of map.zones.values())for(const t of zone.cells){

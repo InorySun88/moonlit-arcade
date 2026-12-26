@@ -101,8 +101,8 @@ try{
     const run=n=>{for(let i=0;i<n;i++){pipe.rehearse(guide);untouched()}}
     run(5);assert.deepEqual(compiled,[dress,boots]);assert.deepEqual(uploads,[map]);assert.equal(draws.length,0,'drawn before its program was linked')
     ready.add(dress.material);ready.add(boots.material)
-    // During play it does nothing where links cannot run in parallel.
-    parallel=false;assert.equal(pipe.prepare(guide),false);untouched();assert.equal(draws.length,0);parallel=true
+    // During play it is not offered where links cannot run in parallel.
+    parallel=false;assert.equal(pipe.prepare,undefined);parallel=true
     run(2)
     assert.deepEqual(draws,[[dress,true],[boots,true]]);assert.equal(pipe.rehearse(guide),false)
     // Nothing is asked of a lost context, the restored one starts from nothing, and a failed draw

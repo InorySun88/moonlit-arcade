@@ -73,8 +73,10 @@ export function juzo(layer,wall){
     // This is optional: neither a failure nor a link that never finishes may keep him away.
     else if(!primed){
       const close=away<16
+      // At a distance a frame that has used up 3 ms, on one large texture for example, ends there.
+      const end=close?Infinity:performance.now()+3
       let waiting=!(met&&close)&&waited++<600
-      try{for(let i=close?8:3;waiting&&i--;)waiting=rehearse(stand,true)}
+      try{for(let i=close?8:3;waiting&&i--;){waiting=rehearse(stand,true);if(performance.now()>=end)break}}
       catch(error){waiting=false;console.warn('重藏模型未能提前准备',error)}
       primed=!waiting
       if(primed){met=true;waited=0}

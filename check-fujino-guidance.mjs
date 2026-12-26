@@ -420,25 +420,34 @@ async function checkJuzoArrival(){
   const model=new Group(),layer=new Group(),{breach}=buildMap(layout).curtain,actor=juzo(layer,breach),{x,z}=breach.trigger
   model.add(new Mesh(new BoxGeometry(),new MeshBasicMaterial()))
   model.animations=['Carry','Volley','Unarmed'].map(name=>new AnimationClip(name,1,[]))
-  const packed=gzipSync(JSON.stringify(model.toJSON())),fetch=globalThis.fetch
-  let left=20,steps=0,stand
-  const at=(away,shot)=>{
+  const packed=gzipSync(JSON.stringify(model.toJSON())),fetch=globalThis.fetch,clock=performance.now
+  let left=20,steps=0,time=0,cost=0,stand
+  const at=(away,shot,here=true)=>{
     const before=steps
-    actor.update(true,{x:x+away,y:0,z},.016,shot,false,false,true,false,false,(root,parallelOnly)=>{assert(root===stand&&!root.visible&&parallelOnly);steps++;if(left!==left)throw Error('step');return left>0&&left-->0})
+    actor.update(here,{x:x+away,y:0,z},.016,shot,false,false,true,false,false,(root,parallelOnly)=>{
+      assert(root===stand&&!root.visible&&parallelOnly);steps++;time+=cost
+      if(left!==left)throw Error('step')
+      return left>0&&left-->0
+    })
     return [steps-before,stand?.visible]
   }
-  globalThis.fetch=async()=>new Response(packed)
-  try{at(30);stand=layer.children[0];while(!stand.children.length)await new Promise(r=>setTimeout(r))}finally{globalThis.fetch=fetch}
-  assert.deepEqual([at(30),at(30),at(9),at(9,{offscreen:true,t:0})],[[3,false],[3,false],[8,false],[7,false]])
-  assert.deepEqual([at(9),at(30)],[[0,true],[0,true]],'asked again although he is in sight')
-  // A new quality needs new programs. That may delay him in the distance, never at close range.
-  left=1e3;assert.deepEqual(at(60),[0,false]);assert.deepEqual(at(9),[0,true])
-  assert.deepEqual(at(60),[0,false]);assert.deepEqual(at(30),[3,false])
-  // Optional work: he still turns up if a link never finishes or a step fails.
-  left=Infinity;let frames=1;while(!at(30)[1])assert(++frames<=601);assert.equal(frames,600)
-  at(60);left=NaN;const warn=console.warn;let warned=0;console.warn=()=>warned++
-  try{assert(at(30)[1]);at(30)}finally{console.warn=warn}
-  assert.equal(warned,1)
+  globalThis.fetch=async()=>new Response(packed);performance.now=()=>time
+  try{
+    at(30);stand=layer.children[0];while(!stand.children.length)await new Promise(r=>setTimeout(r))
+    assert.deepEqual([at(30),at(30),at(9),at(9,{offscreen:true,t:0})],[[3,false],[3,false],[8,false],[7,false]])
+    assert.deepEqual([at(9),at(30)],[[0,true],[0,true]],'asked again although he is in sight')
+    // Back from a battle he is there at once; nothing is left to prepare.
+    left=0;assert.deepEqual([at(9,null,false),at(9)],[[0,false],[0,true]]);assert.deepEqual([at(30,null,false),at(30)],[[0,false],[1,true]])
+    // A new quality needs new programs. That may delay him in the distance, never at close range.
+    left=1e3;assert.deepEqual(at(60),[0,false]);assert.deepEqual(at(9),[0,true])
+    assert.deepEqual(at(60),[0,false]);assert.deepEqual(at(30),[3,false])
+    cost=4;assert.deepEqual(at(30),[1,false],'more work after a slow step in the same frame');cost=0
+    // Optional work: he still turns up if a link never finishes or a step fails.
+    at(60);left=Infinity;let frames=1;while(!at(30)[1])assert(++frames<=601)
+    at(60);left=NaN;const warn=console.warn;let warned=0;console.warn=()=>warned++
+    try{assert(at(30)[1]);at(30)}finally{console.warn=warn}
+    assert.equal(warned,1)
+  }finally{globalThis.fetch=fetch;performance.now=clock}
 }
 await checkJuzoArrival()
 // The opening and Field Post share a speaker rail, never a second text label.

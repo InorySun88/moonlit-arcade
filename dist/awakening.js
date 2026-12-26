@@ -8,7 +8,9 @@ import {standingPortrait} from './story-portraits.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
-const barracksVoices={juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari'],cut:['演出','Scene'],help:['助战说明','Assist guide']}
+// Only a character (or an unidentified voice) can occupy the speaker rail.
+const voices={yinling:altarVoices.yinling,fujino:altarVoices.fujino,juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari']}
+const systemKinds={help:['助战说明','Assist guide'],prayer:['提示','Hint'],join:['队伍','Party']}
 const icon=id=>'<svg><use href="#'+id+'"/></svg>'
 const number=n=>String(n).padStart(2,'0')
 
@@ -38,13 +40,14 @@ export function fujinoAdvice(t,trip){
     const [zh,en]=altarPages.find(p=>p.step===prayerPage).line
     return [t('Pray at the statue','向圣像祈祷'),t(en,zh)]
   }
-  const {map,state}=trip,w=map.curtain,target=wallTarget(map,state)
+  const {state}=trip,atWall=!!trip.map.curtain,map=atWall?trip.map:trip.area(0)
+  const w=map.curtain,target=wallTarget(map,state)
   if(state.roomExploration.outerWall&crossed){
     if(state.bosses['1:44'])return [t('Chapel Doors','前往礼拜堂'),
       t('The Rider is down. Head north along the Avenue of Triumph to the Chapel Doors.',
         '幽骑已经倒下了。沿凯旋大道往北走，尽头那扇门通往礼拜堂。')]
     return [t('The Rider’s Triumph','前往幽骑凯旋庭'),
-      target===w.postern.trigger?
+      atWall&&target===w.postern.trigger?
       t('Go back through the wine postern beneath Eagle Gate. Climb the freight stairs to Bridle Court, then head south past Washing Spring and through Eagle Passage to the Rider’s court.',
         '从鹰门桥下的运酒暗门回到大道，沿货阶上到系缰中庭。再往南，过洗尘泉、穿过鹰门长荫，就是幽骑凯旋庭。'):
       t('On the Avenue, take the west camp or east court around the shield wall. Both lead north to the Rider’s court.',
@@ -53,8 +56,8 @@ export function fujinoAdvice(t,trip){
   if(target===w.breach.trigger&&state.roomExploration.gateTalk&&!knowsJuzo(state))
     return [t('Field Post','去旧军邮站'),t('The gate is barred. Head west through the barracks and try the Field Post.','城门闩住了。往西穿过军营，去旧军邮站看看吧。')]
   if(target===w.breach.trigger)return state.roomExploration.gateTalk?
-    [t('Back to Juzo','回去找重藏'),t('Back west through the barracks. Let’s ask Juzo what’s behind that wall at the Field Post.',
-      '往西穿过军营，回旧军邮站。咱们去问问重藏，那面裂墙后头究竟是什么。')]:
+    [t('Back to Juzo','回去找重藏'),t('Come on, let’s go find the old man!',
+      '快去找大叔吧！')]:
     [t('Enter the city','进城'),t('Climb the Barracks Ascent. The way to the outer gate is barred. Try the west wing, by the Field Post.',
       '想进城，先顺着红毯走，沿军营地梯上去。通往外城门的大路落了闸，去西边的旧军邮站看看吧。')]
   if(!w.winch.open)return [t('Explore the barracks','探索军营'),
@@ -80,7 +83,7 @@ export function fujinoAdvice(t,trip){
 
 const bladeReceipt=t=>t('(Flowing Spring obtained and equipped)','（获得并装备流泉）')
 
-function lessons(t,touch,first,challenge){
+function lessons(t,touch,first,challenge,party){
   const sword=catalog.equipment[flowBlade]
   const key=(k,zh,en)=>touch?t(en,zh):'<kbd>'+k+'</kbd> '+t(en,zh)
   const cards=['basic','combo','retreat'].map((id,i)=>'<figure><img alt="" src="./art/card_katana_'+id+'.webp"><figcaption>'+
@@ -99,7 +102,8 @@ function lessons(t,touch,first,challenge){
     ['map',t('Map','地图'),'map',
       '<div class="route">'+[t('Barracks Ascent','军营地梯'),t('Candle Altar','烛火祭坛'),t('Fallen Bell','沉钟葬堂')].map(s=>'<span>'+s+'</span>').join('')+'</div>',
       icon('carto')+' '+key('M','地图','Map')+'　›　'+t('Choose a destination','选择目的地'),
-      first?t('Pick a destination and follow the arrow. Map Teleport is a tour. It won’t save. Follow the carpet to the enemy at the Candle Altar.',
+      party?t('On the map, choose Guide to main route. You can talk to me from Party while we travel.','可以在地图中查看主线指路。同行时，从「队伍」就能找我。'):
+        first?t('Pick a destination and follow the arrow. Map Teleport is a tour. It won’t save. Follow the carpet to the enemy at the Candle Altar.',
         '点小地图，选个目的地，跟着箭头走。冒险时别勾「点图传送」，那只是参观，不会存档。沿红毯去烛火祭坛，走近那里的敌人。'):
         t('Lost the arrow? Open the map, turn off Map Teleport and choose Guide to main route. My name marks where you can find me.',
           '找不到箭头了？打开地图，取消「点图传送」，再选「主线指路」。地点旁标着我名字的，就是我等你的地方。')],
@@ -123,11 +127,12 @@ function lessons(t,touch,first,challenge){
 export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar,endBarracks,postExit=done=>done()}){
   const q=s=>dialog.querySelector(s),next=q('.advance'),back=q('.prev'),skip=q('.skip'),topics=q('.topics')
   const choices=q('.talkChoices'),chat=q('.chat'),tutorial=q('.tutorial')
-  let story,guide,first,screen,index,post,card
+  let story,guide,first,screen,index,post,card,party=false
   // The warning, combat briefing and farewell all speak through the same
   // illustrated dialogue surface. Load only the stage art and one-page lookahead.
-  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',notice='',face='',withFujino=false,upcoming='',partyOnly=false}){
+  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',receipt='',face='',withFujino=false,upcoming='',partyOnly=false}){
     release()
+    party=false;delete dialog.dataset.party
     card={advance,previous}
     screen='portrait'
     dialog.dataset.shot=shot;dialog.dataset.speaker=voice
@@ -154,9 +159,11 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
-    const names=barracksVoices[voice]||altarVoices[voice]
-    q('.who strong').textContent=voice==='prayer'?txt('Hint','提示'):voice==='join'?txt('Party','队伍'):txt(names[1],names[0])
-    q('.who span').textContent=notice
+    const name=voices[voice],kind=systemKinds[voice]
+    q('.who').hidden=!name
+    q('.who strong').textContent=name?txt(name[1],name[0]):''
+    q('.storyKind').textContent=kind?txt(kind[1],kind[0]):''
+    q('.storyNotice').textContent=receipt
     q('.storyText p').textContent=line
     q('.storyCount').textContent=count
     next.disabled=false
@@ -234,10 +241,10 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   function chapter(scene){
     if(trip.barracksTalk!==scene)return
     const rows=postChapters[scene]
-    const page=(still=false)=>{
+    const page=()=>{
       const i=trip.state.roomExploration.fieldPostPage||0,row=rows[i]
       if(!row)return
-      const [voice,zh,en,cue]=row,last=i===rows.length-1,stage=postCue[cue==='depart'&&still?'departStill':cue]
+      const [voice,zh,en,cue]=row,last=i===rows.length-1
       const go=n=>{
         const leaving=rows[n]?.[3]==='depart'&&!trip.state.worldState?.flags?.field_post_juzo_departed
         if(!trip.fieldPostPage(scene,i,n))return
@@ -247,11 +254,10 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
         dialog.dataset.postCue='depart'
         dialog.toggleAttribute('data-post-away',true)
         portrait({voice:'cut',chapter:true,shot:'post',title:txt('Field Post · The Breach','旧军邮站 · 弩炮破墙'),
-          line:'',notice:txt('Juzo heads out through the breach.','重藏穿过墙洞离开。'),
-          advance:()=>{},count:''})
+          line:'',advance:()=>{},count:''})
         next.disabled=true
-        postExit(played=>{
-          if(dialog.open&&dialog.dataset.speaker==='cut'&&trip.barracksTalk===scene)page(!played)
+        postExit(()=>{
+          if(dialog.open&&dialog.dataset.speaker==='cut'&&trip.barracksTalk===scene)page()
         })
       }
       dialog.dataset.postCue=cue==='depart'?'shrug':cue||''
@@ -262,15 +268,17 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       portrait({voice,chapter:true,shot:'post',face:standingPortrait(voice),
         pose:standingPortrait('fujino'),withFujino:voice!=='help',partyOnly:voice!=='help'&&!!trip.state.worldState?.flags?.field_post_juzo_departed,upcoming:standingPortrait(rows[i+1]?.[0]),
         title:scene==='token'?txt('Field Post · Juzo Leaves','旧军邮站 · 重藏离去'):txt('Field Post · The Breach','旧军邮站 · 弩炮破墙'),
-        line:txt(en,zh),notice:stage?txt(stage[1],stage[0]):'',count:number(i+1)+'  /  '+number(rows.length),
+        line:txt(en,zh),count:number(i+1)+'  /  '+number(rows.length),
+        // The grant is a real reward. Other cues are directions for the scene, not player text.
+        receipt:cue==='grant'?txt(postCue.grant[1],postCue.grant[0]):'',
         previous:i&&!['depart','grant'].includes(cue)?()=>go(i-1):null,
         nextLabel:last&&(scene==='after'?txt('Fight','迎战'):scene==='token'?txt('Set out','出发'):null),
         advance:()=>{if(!last)return go(i+1);closePortrait();endBarracks(scene)}})
     }
-    // A Continue on this committed page uses the still caption, not the exit again.
-    page(true)
+    // Resume the committed spoken page without replaying the departure.
+    page()
   }
-  function altar(notice=''){
+  function altar(receipt=''){
     const c=trip.state.altarPromise
     if(!c||trip.receipt||trip.state.battle||trip.state.gameOver||!trip.active)return
     if(trip.waitingPrayer){guideToAltar();return}
@@ -282,7 +290,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(!trip.state.altarPromise||trip.waitingPrayer)closePortrait()
       altar()
     }
-    portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,notice,
+    portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,receipt,
       pose:voice==='join'?'welcome':standingPortrait('fujino'),shot:shrine?'votive':voice==='join'?'join':'pair',
       count:number(n+1)+'  /  '+number(altarPages.length),previous:n&&i!==prayerPage+1?()=>move(-1):null,advance:()=>move(1),
       nextLabel:i===prayerPage?txt('Go to the statue','前往圣像'):voice==='join'?txt('Set out','一同出发'):null})
@@ -328,19 +336,21 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     index=i
     const teaching=screen==='lesson',choosing=screen==='choices',chatting=screen==='chat'
     const [topic,label,pose,sample,keys,line]=guide[i]||[]
-    const [goal,directions]=chatting||choosing&&(trip.lessonPost||trip.waitingPrayer)?fujinoAdvice(txt,trip):[]
+    const [goal,directions]=chatting||choosing&&(party||trip.lessonPost||trip.waitingPrayer)?fujinoAdvice(txt,trip):[]
     const [speaker,look,words]=teaching?['fujino',pose,line]:
       chatting?['fujino','map',directions]:
-      choosing?['fujino','welcome',directions||(post.id===5?
+      choosing?['fujino','welcome',directions||(post?.id===5?
         txt('This is where I found you, Yinling. I’m glad to see you here on your own two feet.','银绫，上回我就是在这儿捡到你的。今天能看你自己走过来，真好。'):
         txt('Are you all right, Yinling? If you’re not feeling well, you should rest a little longer.','银绫，要不要紧？要是不舒服，还是多休息一下的好。'))]:story[i]
     const pages=teaching?guide:story,last=i===pages.length-1
     dialog.dataset.speaker=speaker
+    q('.who').hidden=!words
+    q('.storyKind').textContent=q('.storyNotice').textContent=''
     const flashback=look==='carry'
     dialog.dataset.shot=choosing?'choices':teaching?'lesson':look==='rescue'||flashback?look:'pair'
     q('.sceneName small').textContent=choosing?txt('CONVERSATION','交谈'):chatting?txt('MAIN OBJECTIVE','主线目标'):
       teaching?txt('FIELD GUIDE','藤乃的指引'):flashback?txt('EARLIER','片刻之前'):txt('PROLOGUE','序章')
-    q('#sceneTitle').textContent=chatting?goal:teaching?label:flashback?txt('Outer Gate','外墙城门'):txt(post.zone.en,post.zone.name)
+    q('#sceneTitle').textContent=chatting?goal:teaching?label:flashback?txt('Outer Gate','外墙城门'):party?txt('Party · Fujino','队伍 · 藤乃'):txt(post.zone.en,post.zone.name)
     choices.hidden=!choosing
     q('.storyActions').hidden=choosing
     q('.lesson').hidden=!teaching
@@ -417,7 +427,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   chat.onclick=()=>{draw(0,'chat');back.focus()}
   tutorial.onclick=()=>{draw(0,'lesson');next.focus()}
   const oath=q('.friendship')
-  oath.onclick=()=>showFriendship(trip,'fujino',txt)
+  oath.onclick=()=>showFriendship(trip,'fujino',txt,party)
   skip.onclick=leave
   back.onclick=previous
   next.onclick=advance
@@ -438,16 +448,19 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(!e.repeat)(e.code==='ArrowRight'?advance():previous())
     }
   }
-  function open(){
-    release()
+  function open(fromParty=false){
+    if(fromParty&&!trip.canPartyTalk)return false
     first=trip.awakening
-    post=fujinoPost(trip.map,trip.state)
+    post=fromParty?null:fujinoPost(trip.map,trip.state)
+    if(!fromParty&&!post)return false
+    release()
+    party=fromParty; if(party)dialog.dataset.party='';else delete dialog.dataset.party
     story=first?dialogue(txt):[]
     chat.querySelector('span').textContent=txt('Chat','闲聊')
     tutorial.querySelector('span').textContent=txt('Tutorial','新手引导')
     oath.querySelector('span').textContent=txt('Lion oath','狮纹之誓 · 好感')
     skip.querySelector('use').setAttribute('href',first?'#skipSong':'#close')
-    guide=lessons(txt,touch,first,trip.state.campaignMode==='challenge').filter(row=>!first||row[0]!=='fight') // teach combat inside the first encounter; keep the optional reference
+    guide=lessons(txt,touch,first,trip.state.campaignMode==='challenge',party).filter(row=>!first||row[0]!=='fight') // teach combat inside the first encounter; keep the optional reference
     topics.setAttribute('aria-label',txt('Tutorial topics','教程章节'))
     topics.replaceChildren(...guide.map(([,name],i)=>{
       const btn=document.createElement('button')
@@ -457,12 +470,12 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     }))
     draw(0,first?'opening':'choices')
     dialog.showModal()
-    picture('.chapel',post.id===0?'chapel':trip.map.curtain.outer.open?'gate-open':'gate')
+    if(!party)picture('.chapel',post.id===0?'chapel':trip.map.curtain.outer.open?'gate-open':'gate')
     if(!first)chat.focus()
     if(first){
       picture('.yinling','yinling-pain')
       picture('.fujino','welcome')
     }
   }
-  return Object.assign(open,{portrait,closePortrait,altar,prayerReminder,barracks,grilleHint})
+  return Object.assign(open,{party:()=>open(true),portrait,closePortrait,altar,prayerReminder,barracks,grilleHint})
 }

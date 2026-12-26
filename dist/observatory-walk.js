@@ -7,8 +7,27 @@ export const observatoryCircuits=[
   {name:'凝珠回廊',finish:915,below:89,edges:[[915,912],[905,909],[910,905],[917,913]]},
   {name:'子午回廊',finish:892,below:37,edges:[[892,887],[881,887],[889,887],[883,881]]}
 ]
-export function makeObservatoryShutters(barricade){
-  return observatoryCircuits.map(spec=>{
+// Each mask names the actual cells on an equal-shortest first descent (bit i
+// indexes zone.cells[i]); side rooms and off-route cells are never discounted.
+// Old/new eligible metres per floor on the same direct walk: 5/32, 3/20,
+// 3/36 and 9/21 bays. No change to encounter teams, experience or RNG rolls.
+const approach=[
+  [960,5/32,[3,2,0,0,0,3,2,3,1,6,14,1,0,15,7,3,1,0,7,0,3,0,3,15,7,7,3,0,30,7]],
+  [930,3/20,[0,0,0,6,3,0,0,2,1,1,63,3,2,1,0,0,0,1,6,15,3,3,1,3,0,0,0,0,0,0]],
+  [900,3/36,[7,3,2,0,0,6,3,3,5,1,31,3,1,0,1,3,0,109,3,0,0,1,28,0,0,1,1,0,3,3]],
+  [870,9/21,[16,0,0,0,0,5,0,0,0,1,1,3,1,3,7,1,0,3,3,0,1,0,2,12,3,3,0,0,0,0]]
+]
+const descentLandings=[91,90,89,92]
+export function makeObservatoryShutters(barricade,zones){
+  return observatoryCircuits.map((spec,i)=>{
+    const [first,scale,masks]=approach[i]
+    const landings=descentLandings.slice(i).map(id=>'0:'+id)
+    const pace={scale,complete:s=>!!s.roomExploration?.wallDoors?.['92-26']||landings.some(k=>s.visited[k])}
+    for(const [j,mask] of masks.entries())if(mask){
+      const z=zones.get(first+j)
+      z.workshopPace=pace
+      z.cells.forEach((t,bit)=>{if(mask&(1<<bit))t.workshopPace=pace})
+    }
     const shutters=spec.edges.map(([a,b])=>{
       const g={name:spec.name,open:false,observatory:true,key:'observatory-'+a+'-'+b}
       const e=g.edge=barricade(g,a,b)

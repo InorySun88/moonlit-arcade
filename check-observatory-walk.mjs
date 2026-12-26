@@ -28,6 +28,20 @@ const testWalk=(a,b)=>{
 }
 for(const [i,[source,dest,steps,rooms,marks]] of table.entries()){
   const start=map.zones.get(source).cells[0],end=dest===92?w.clock.trigger:map.zones.get(dest).cells[0]
+  // Metadata must be exactly the union of equal-shortest first approaches.
+  // A side cell in the very same room must not inherit the corridor discount.
+  const ds=wallDirections(map,start),dg=wallDirections(map,end)
+  const floorTiles=[...map.zones.values()].filter(z=>inside(z.id,i)).flatMap(z=>z.cells)
+  assert(floorTiles.length>40)
+  for(const t of floorTiles)assert.equal(!!t.workshopPace,
+    ds.get(t)?.steps+dg.get(t)?.steps===steps,'approach mask '+t.id+'/'+t.cell)
+  const pace=floorTiles.find(t=>t.workshopPace).workshopPace
+  assert.equal(pace.scale,[5/32,3/20,3/36,9/21][i])
+  const state=(visited={},wallDoors={})=>({visited,roomExploration:{wallDoors}})
+  assert(!pace.complete(state({['0:'+w.observatory[i].finish]:true})))
+  for(const d of w.observatory[i].shutters)assert(!pace.complete(state({},{[d.key]:true})))
+  for(const [k,id] of [91,90,89,92].entries())assert.equal(pace.complete(state({['0:'+id]:true})),k>=i)
+  assert(pace.complete(state({},{[w.clock.key]:true})))
   const path=traversal(start,end),walked=new Set(path.filter(t=>inside(t.id,i)).map(t=>t.id))
   assert.equal(path.length-1,steps)
   assert.equal(walked.size,rooms)

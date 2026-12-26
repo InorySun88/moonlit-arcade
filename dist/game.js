@@ -234,7 +234,7 @@ async function boot(){
   hero.root.traverse(o=>o.layers.enable(2))
   // The renderer has updated bone matrices before building the mirror list.
   let clipMirror,mirrorRevision
-  scene.onBeforeRender=(renderer,scene,view)=>{
+  const updateHeroMirror=scene.onBeforeRender=(renderer,scene,view)=>{
     if(view.layers.mask!==4||!hero.root.visible)return
     if(map.vintage){
       if(mirrorRevision!==hero.modelRevision){clipMirror?.(null);clipMirror=null;mirrorRevision=hero.modelRevision}
@@ -262,7 +262,7 @@ async function boot(){
   scene.add(nearby)
   scene.add(ambient,key,rim,fill,lamp,key.target,rim.target,fill.target)
   const pipeline3d=pipeline(renderer,scene,camera,lights,(sun,draw)=>
-    world.renderMasonrySun?world.renderMasonrySun(sun,draw):draw())
+    world.renderMasonrySun?world.renderMasonrySun(sun,draw):draw(),updateHeroMirror)
   load.value=81
   const audio=ambience($('bgm'))
   const musicBox=$('musicBox'),music=bindMusicBox(txt,storage)
@@ -947,6 +947,8 @@ async function boot(){
     world.update(camera.position,0,camera,at.y)
     pipeline3d.render(time,at.y,0,2**Number($('ev').value),reflection.checked)
   }
+  // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
+  const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
     if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
@@ -1116,7 +1118,7 @@ async function boot(){
       nearby.intensity=.23+1.51*blessing(player,ride.t)
     }
     const focus=view==='title'||(portrait&&onFoot)?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
-    pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked)
+    pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked,0,null,ordinaryGroundWalk)
   }
   function animate(now){
     if(!running)return
@@ -1231,12 +1233,13 @@ async function boot(){
     }
     conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,postExit:gunner.afterDeparture})
     talk.onclick=()=>{
-      if(view!=='walk'||tour||talk.hidden||paused())return
+      if(view!=='walk'||tour||talk.hidden||paused()||!fujinoPost(map,trip.state))return
       if(trip.barracksTalk==='gate')conversation.barracks('gate')
       else conversation()
     }
-    story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    story.onclose=()=>{wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
+    play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,
+      partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.

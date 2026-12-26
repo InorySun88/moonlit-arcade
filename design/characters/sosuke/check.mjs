@@ -1,0 +1,64 @@
+// Run from the repository root with node design/characters/sosuke/check.mjs.
+// The guest follows the duel clock. A delayed damage event does not start a new thrust.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {loadTestRules} from '../../../load-test-rules.mjs'
+import {modelFile} from '../../../dist/character-assets.js'
+import {cardMotion} from '../../../dist/card-motions.js'
+
+const read=path=>readFileSync(new URL('../../../dist/'+path,import.meta.url))
+loadTestRules(path=>read(path).toString())
+const {G}=await import('../../../dist/rpg.js')
+const {disciplines,practice}=await import('../../../dist/practice.js')
+const {cues}=await import('../../../dist/duel.js')
+
+for(const tier of ['lite','full']){
+  const file=modelFile('sosuke',tier),bytes=read('art/cast/'+file)
+  const g=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  const profile=g.meshes.findIndex(m=>m.name==='Profile')
+  const face=g.meshes[profile],node=g.nodes.findIndex(n=>n.mesh===profile)
+  assert.deepEqual(face.extras.targetNames,['Blink','Focus','Ease'])
+  const [surface]=face.primitives
+  assert.equal(surface.targets.length,3)
+  for(const {POSITION} of surface.targets){
+    const delta=g.accessors[POSITION]
+    assert.equal(delta.count,g.accessors[surface.attributes.POSITION].count)
+    assert(delta.max.some((x,i)=>x>delta.min[i]),file+' has an empty expression')
+  }
+  const clips=new Map(g.animations.map(a=>[a.name,a]))
+  assert(clips.get('Idle').channels.some(c=>c.target.node===node&&c.target.path==='weights'))
+  const moves=new Set()
+  let casts=0,contacts=0,follows=0
+  for(const [school,d] of Object.entries(disciplines)){
+    if(d.family!=='spear')continue
+    for(const id of d.cards){
+      const demo=practice(G.newGame(178,'all-cards'),'spear')
+      demo.choose(school)
+      const action={type:'play',index:demo.state.battle.hand.indexOf(id)},res=demo.dispatch(action)
+      assert(res.ok,id)
+      const strikes=cues(res.events,action,false,undefined,{family:'spear'}).filter(c=>c.kind==='strike')
+      assert.equal(strikes.length,1,id)
+      const [c]=strikes
+      const sample=age=>cardMotion('sosuke',{...c,id:c.artId||c.id,age},name=>clips.has(name))
+      if(c.magic){
+        assert.equal(sample(c.span*.486)?.[0],'Tassels',id)
+        casts++
+        continue
+      }
+      const [name]=sample(c.hits[0].at),{card,beats}=clips.get(name).extras
+      assert.equal(card,id)
+      moves.add(name)
+      let index=0
+      for(const hit of c.hits){
+        const [clip,time]=sample(hit.at)
+        assert.equal(clip,name,id)
+        if(hit.follow){follows++;continue}
+        assert(Math.abs(time-beats[index++])<1e-6,id+' contact '+index)
+        contacts++
+      }
+      assert.equal(index,beats.length,id)
+    }
+  }
+  assert.deepEqual([moves.size,contacts,casts,follows],[20,28,7,3])
+  console.log(file,'expressions, 20 attacks, 28 contacts, 7 casts and 3 follow-ups passed')
+}

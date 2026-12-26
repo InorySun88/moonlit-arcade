@@ -400,7 +400,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p){
   }
   if(id===750)return w.royal.open?txt('East out the front door. The outer gate opens from the forecourt.','东出正门，可从前院打开外城门'):
     txt('The barred east door leads to the forecourt.','东侧门闩通往裂谷前院')
-  if(id===43)return locked?txt('Defeat Scarlet Moon to enter the city. A side hall lies east.','击败绯月方可进城　·　东侧通别殿'):
+  if(id===43)return locked&&!w.gate.open?txt('Defeat Scarlet Moon to unbar the front gate from this side. A side hall lies east.','从这侧推开正门须先击败绯月　·　东侧通别殿'):
     txt('North into the city. A side hall lies east.','北行进城　·　东侧通别殿')
   if(id===56)return w.gate.open?txt('North to the Avenue of Triumph.','北进凯旋大道'):txt('Push the doors open at the golden rings.','在金色门环前推开双翼')
   const sign=({

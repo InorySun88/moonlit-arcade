@@ -93,6 +93,13 @@ export function fieldEvents(scene,trip,kit,tex){
     map=trip.map
     const active=view==='walk'
     const tile=map.at(player.x,player.z,player.y)
+    // A confirmed first-clear Bishop will not return to this field after the
+    // victory. Retire the already-hidden field view while the duel still owns
+    // its last hit and reward animation; a defeat or replay keeps old behavior.
+    if(view==='duel'&&lord?.id==='lord_2'&&tile?.zone?.bossTile&&
+      trip.receipt?.outcome==='win'&&trip.clearedBoss(tile)&&enemyId(trip.current())===lord.id){
+      lord.release();lord=previous=null
+    }
     if(!trip.active||!active||!tile||tile.tower){
       outer.hide();gifts.visible=false
       previous=null

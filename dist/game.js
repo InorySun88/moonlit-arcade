@@ -405,10 +405,12 @@ async function boot(){
   }
   // The opening covers the whole view, so read it while the late sheets arrive, then Fujino. Its own
   // pictures come first. Leaving waits for all of them, but never past the moment the opening would
-  // have ended had it only begun once the sheets were in, less the time its pictures held those up.
+  // have ended had it only begun once the sheets were in: take off the time its pictures held those
+  // up, and the round trips lost in the change.
   let guideArrives=null,leaving=false
   function openEarly(){
     const opened=performance.now(),sheets=art
+    leaving=false
     // Several connections share the line. A single one sends the pictures first.
     const shared=/^http\/1/.test(performance.getEntriesByType('navigation')[0]?.nextHopProtocol)
     let landed,busy=0,seen=opened,guide
@@ -428,7 +430,7 @@ async function boot(){
     const arrived=sheets.then(()=>{landed=performance.now();late.last();startWalk();return guide})
     guideArrives=()=>{
       const read=performance.now()-opened
-      return sheets.then(()=>Promise.race([arrived,new Promise(done=>setTimeout(done,landed+read-busy-performance.now()))]))
+      return sheets.then(()=>Promise.race([arrived,new Promise(done=>setTimeout(done,landed+read-busy-300-performance.now()))]))
     }
     arrived.then(()=>guideArrives=null,()=>{}).then(()=>delete behind.priority)
     conversation(false,true)
@@ -439,8 +441,8 @@ async function boot(){
     if(!regionLoading.active){
       leaving=true
       delete behind.priority
-      late.go()
       regionLoading.wait(guideArrives(),()=>{guideArrives=null;resume()},'',()=>{leaving=false;cancelled?.()})
+      late.go()
     }
     return true
   }

@@ -83,16 +83,16 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     return new Function(...Object.keys(all),source.slice(from,to)+';return [openEarly,waitForGuide]')(...Object.values(all))
   }
   // [read for, pictures busy for, model needs, wait after the sheets]
-  for(const [read,busy,model,expected] of [[20,0,400,20],[20,20,400,0],[200,50,400,150],[200,50,60,60],[200,0,0,0],[200,0,1e9,200]]){
+  for(const [read,busy,model,expected] of [[520,0,4000,220],[500,180,4000,20],[900,100,4000,500],[900,100,60,60],[900,0,0,0],[900,0,1e9,600]]){
     let land,now=0;const timers=[],turn=()=>new Promise(setImmediate);let tick
     const clock=async t=>{while(now<t){now++;if(now%5===0)tick?.()};for(const x of timers.filter(x=>x.at<=t))x.go();await turn()}
     const later=(go,ms)=>timers.push({at:now+ms,go}),art=new Promise(r=>land=r),behind={},talk=Object.assign(()=>{},{unfinished:()=>+(now<=busy)})
     const [openEarly,waitForGuide]=stage({art,behind,performance:{now:()=>now,getEntriesByType:()=>[{nextHopProtocol:'h2'}]},setTimeout:later,guideNPC:{arrive:()=>new Promise(r=>later(r,model))},conversation:talk,
       late:{go(){}},regionLoading:{wait:(p,go)=>p.then(go)},setInterval:f=>{tick=f}})
     let left=null;openEarly();await clock(read);assert(waitForGuide(()=>left=now))
-    await clock(300);assert.equal(left,null);land();await turn();await turn()
-    for(let t=300;left===null&&t<900;t+=5)await clock(t)
-    assert(Math.abs(left-300-expected)<=5,'left '+(left-300)+' ms after the sheets, not '+expected)
+    await clock(1000);assert.equal(left,null);land();await turn();await turn()
+    for(let t=1000;left===null&&t<2600;t+=5)await clock(t)
+    assert(Math.abs(left-1000-expected)<=5,'left '+(left-1000)+' ms after the sheets, not '+expected)
   }
   // Lost sheets must reach the panel with its Reload button, not strand the player or leave without them.
   {

@@ -2,6 +2,7 @@ import * as T from './vendor/three.js'
 import {PI,V,join,fade,clamp} from './geometry.js'
 import {outerGate,front} from './outer-gate.js'
 import {moving,place} from './outer-east.js'
+import {observatoryGrilles} from './observatory-grilles.js'
 import {wallFittings} from './outer-fittings.js'
 import {armsReserve} from './outer-arms.js'
 import {buildWineVault} from './outer-cellar.js'
@@ -27,7 +28,7 @@ export function buildOuterWall(parts){
   buildClock(parts)
   armsReserve(parts)
   buildVotives(parts)
-  const actions=[outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
+  const actions=[observatoryGrilles(parts),outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
     hardware(parts,winch,winch.exit),hardware(parts,winch,winch.west),...layout.curtain.devices
     .filter(g=>g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach).map(g=>hardware(parts,g))].filter(Boolean)
   return (dt,pos)=>{for(const tick of actions)tick(dt,pos)}

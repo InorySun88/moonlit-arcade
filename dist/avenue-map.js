@@ -139,7 +139,7 @@ const roads=new WeakMap()
 export function mainRoad(area){
   const plan=area.curtain||area.avenuePlan
   if(!plan)return
-  const state=plan.devices.map(g=>g.open?'1':'0').join('')
+  const state=plan.devices.map(g=>g.open?'1':'0').join('')+(plan.observatory?plan.revision:'')
   let last=roads.get(area)
   if(last?.state!==state)roads.set(area,last={state,road:traceRoad(area)})
   return last.road

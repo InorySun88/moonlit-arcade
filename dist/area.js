@@ -8,7 +8,7 @@ import {regions,roomLabel,floorOf} from './regions.js'
 import {vaultPlan} from './outer-vault-plan.js'
 import {belfries,innerShift} from './outer-belfries.js'
 import {plan as west} from './ward-west.js'
-import {plan as crown,royalBay,newRoyalDoor} from './ward-crown.js'
+import {plan as crown,royalBay,newRoyalDoor,markRoyalAscent} from './ward-crown.js'
 import {plan as clock} from './ward-clock.js'
 import {installCurtain,registerRoyalGuide} from './outer-wall-plan.js'
 
@@ -274,6 +274,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])
   const u=min(...us),v=min(...vs),w=max(...rooms.map(r=>r[2]+r[4]))-u,d=max(...rooms.map(r=>r[3]+r[5]))-v
+  if(curtain)curtain.observatoryMap={curtain,at,zones,arches}
   return registerRoyalGuide({area,lift,curtain,avenuePlan,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index})
 }
 
@@ -321,6 +322,7 @@ export function areaMap(compiled,id,entry,north,chapel){
       zone.focus={x:anchor.x,z:anchor.z}
     }
   }
+  if(id===0)markRoyalAscent(map.zones)
   // Leave the room centre for its scripted encounter, vault or rest point.
   if(spec&&!map.keep)for(const g of map.survey.devices){
     const r=compiled[id].nodes[g.id]

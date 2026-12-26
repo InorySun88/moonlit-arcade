@@ -277,12 +277,21 @@ function explore(map,kit){
       gates.forEach((gate,i)=>gate.open=!!(mask&(1<<i)))
       const tree=wallDirections(map,boss),p=point(map.zones.get(0).cells[0])
       let t=map.at(p.x,p.z,p.y)
-      if(w&&mask<5){
-        // Keep the two workshops independent: western ascent, eastern descent, then the boss.
-        assert.equal(tree.get(t).steps-tree.get(w.jump.to).steps,162)
-        assert.equal(tree.get(w.jump.to).steps-tree.get(w.clock.trigger).steps,35)
-        assert.equal(tree.get(w.clock.trigger).steps,7)
-      }else if(w)assert.equal(tree.get(t).steps,[54,40,40][mask-5])
+      if(w){
+        // The first five gate configurations still take the irreversible roof drop.
+        // Pin each leg independently: changes to the western ascent must not
+        // hide a shortcut on the eastern descent, and the tree bypass is unchanged.
+        const trail=[]
+        for(let c=t;c;c=tree.get(c)?.to)trail.push(c)
+        if(mask<5){
+          assert.equal(trail.indexOf(w.jump.to),162,'approach to the Observatory')
+          assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),147,'first four-floor descent')
+          assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),7,'front gate to the lord')
+        }else{
+          assert(!trail.includes(w.jump.to)&&!trail.includes(w.clock.trigger))
+          assert.equal(tree.get(t).steps,[54,40,40][mask-5],'fallen-tree shortcut')
+        }
+      }
       const limit=Math.ceil((tree.get(t).steps+1)*span/.11)
       for(let i=0;t!==boss&&i<limit;i++){
         const {to}=tree.get(t),aim=w?wallAim(p,t,to):to,dx=aim.x-p.x,dz=aim.z-p.z,k=.11/Math.hypot(dx,dz)
@@ -637,7 +646,10 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,test.sentryId(p))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===G.areaTier(z.id)))
   }
-  assert.deepEqual([rooms,tiles,doors-royalDoors,links,stops],[2142,105835,2936-152,38,0])
+  const insideObservatory=t=>t.id>=870&&t.id<990
+  const eastArches=trip.area(0).arches.filter(e=>insideObservatory(e.cell)&&insideObservatory(e.other)).length
+  assert.equal(eastArches,145) // Five physical doorways above the original 140.
+  assert.deepEqual([rooms,tiles,doors-eastArches-royalDoors,links,stops],[2142,105835,2936-140-152,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){

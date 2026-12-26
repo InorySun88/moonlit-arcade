@@ -52,6 +52,15 @@ export function checkRoyalCircuitGeometry(m,restoreCell){
     const a=focus(m,from),b=focus(m,to),dir=wallDirections(m,b),path=[a]
     while(path.at(-1)!==b){const n=dir.get(path.at(-1))?.to;assert(n);path.push(n)}
     assert.equal(path.length-1,steps)
+    const i=floors.findIndex(row=>row[0]===from),spine=new Set(path)
+    for(const z of m.zones.values())if(z.id>=lo&&z.id<lo+30)for(const t of z.cells){
+      assert.equal(!!t.workshopPace,spine.has(t),code(t)+' optional bay must not borrow first-ascent pacing')
+      if(!t.workshopPace)continue
+      const {scale,complete}=t.workshopPace
+      assert.equal(scale,[6/20,4/23,2/25,3/28][i])
+      assert(!complete({visited:{['0:'+from]:true}}))
+      for(const later of floors.slice(i))assert(complete({visited:{['0:'+later[1]]:true}}),'legacy visit to the exit or a later landing')
+    }
     assert.equal(new Set(path.filter(t=>t.id>=lo&&t.id<lo+30).map(t=>t.id)).size,rooms)
     for(let i=1;i<path.length;i++){cross(path[i-1],path[i]);cross(path[i],path[i-1])}
     assert.equal(independentlyShortest(m,a,b,lo),steps,'opening a latch early must not skip the ascent from '+from)
@@ -117,7 +126,40 @@ export function checkRoyalCircuitCampaign({mode,key,assistReady},{loadTrip,walkF
     assert.equal(run.j.state.campaignMode??'all-cards',mode)
   }
   const go=(id,num=1)=>run.reach(run.j.map.zones.get(id).cells.find(t=>t.cell===num))
-  go(38);go(773,1)
+  go(38)
+  // Run this probe on a private fork of the earned save in BOTH modes. Restore
+  // it before the actual ascent so the first-pass test cannot affect the tour.
+  const beforeProbe=raw
+  go(754)
+  const left=()=>run.j.record().workshopFirstPass?.[1]??0
+  const close=(a,b)=>assert(Math.abs(a-b)<1e-7,a+' != '+b)
+  function paceProbe(metres,scale){
+    const {j,p,step}=run,t=j.map.at(p.x,p.z,p.y),original=p.x
+    let walked=0
+    for(let n=0;walked<metres-1e-8&&n<200;n++){
+      const x=p.x,old=j.state.roomExploration.fieldRisk?.distance??0
+      const sign=p.x>original+.025?-1:1
+      step(sign*Math.min(.10,metres-walked),0)
+      const d=Math.abs(p.x-x);assert(d>0&&j.map.at(p.x,p.z,p.y)===t)
+      j.walkRisk(p,0,d);assert(!j.state.battle)
+      close(j.state.roomExploration.fieldRisk.distance-old,d*scale)
+      walked+=d
+    }
+    close(walked,metres)
+  }
+  const opening=left()
+  assert(opening>1&&opening<7.6)
+  paceProbe(.5,6/20);const partial=left()
+  remember('754:1');close(left(),partial)
+  const legacy=JSON.parse(raw)
+  // Before this feature, a genuine v7 visited record has no remaining ledger.
+  delete legacy.state.roomExploration.rooms['0:754'].workshopFirstPass
+  paceProbe(left(),6/20);close(left(),0)
+  paceProbe(.5,1);go(754,2);paceProbe(.5,1);go(754);paceProbe(.5,1)
+  run.j.suspend();raw=JSON.stringify(legacy);run=resume()
+  paceProbe(.5,1);close(left(),0)
+  run.j.suspend();raw=beforeProbe;run=resume()
+  go(773,1)
   const stair=run.j.map.zones.get(773).cells.find(t=>t.cell===2)
   assert(run.j.travelReason(0,position(run.j.map,stair)),'west water aisle is not an upstairs atlas unlock')
   assert.equal(run.j.prompt(),'扳动机关');assert(run.j.interact().cut)

@@ -45,11 +45,16 @@ function readAltar(j){
   const dialog={dataset:{},open:false,querySelector:element,showModal(){this.open=true},close(){this.open=false},toggleAttribute(){}}
   const steps=[],first=altarPageIndex(j.state.altarPromise.page)
   const show=awakening(dialog,{trip:j,txt:zh,release(){},lookAtAltar(){},guideToAltar(){}})
-  show.altar()
+  show.altar(first?'魂晶 +2':'')
   while(dialog.open){
     const i=altarPageIndex(j.state.altarPromise.page),page=altarPages[i]
     assert.equal(dialog.dataset.speaker,page.voice)
     assert.equal(element('.storyText p').textContent,page.line[0])
+    const system={prayer:'提示',join:'队伍'}[page.voice]
+    assert.equal(element('.who strong').textContent,system?'':page.voice==='yinling'?'银绫':'藤乃')
+    assert.equal(element('.storyKind').textContent,system||'')
+    assert.equal(element('.storyNotice').textContent,first&&i===first?'魂晶 +2':'')
+    assert.equal(element('.who').hidden,!!system)
     assert.equal(element('.storyCount').textContent,String(i+1).padStart(2,'0')+'  /  23')
     assert.equal(element('.fujino').src,'./art/awakening/'+(page.voice==='join'?'welcome':'guide')+'.webp')
     assert.equal(element('.yinling').src,'./art/awakening/yinling.webp')
@@ -83,9 +88,14 @@ function readPost(j,kind,t=zh,onDeparture=()=>{}){
   const lines=[],atGate=j.state.roomExploration.gateTalk,heard=j.state.roomExploration.heardGatePursuit,met=!!j.state.worldState.flags.met_juzo_with_fujino
   while(dialog.open){
     const line=element('.storyText p').textContent,voice=element('.who strong').textContent
+    // Check the complete speaker rail. Never put an author cue in the line,
+    // the status receipt, or the accessible story UI, even on a resumed page.
+    assert.equal(element('.who span').textContent,'')
+    assert.equal(element('.storyNotice').textContent,dialog.dataset.speaker==='help'?t('Assist token received: Fujino.','获得助战令：藤乃。'):'')
     if(dialog.dataset.speaker==='cut'){
       assert.equal(kind,'recovery');assert.equal(line,'');assert(finishExit)
-      assert.equal(element('.who span').textContent,'重藏穿过墙洞离开。')
+      assert.equal(voice,'');assert(element('.who').hidden);assert.equal(element('.storyKind').textContent,'')
+      assert.equal(dialog.dataset.postCue,'depart');assert(fields.has('data-post-away'))
       onDeparture() // Save is committed before the rig finishes running.
       assert(element('.advance').disabled,'Fujino may not speak until Juzo has left')
       element('.advance').onclick();assert.equal(dialog.dataset.speaker,'cut')
@@ -93,7 +103,11 @@ function readPost(j,kind,t=zh,onDeparture=()=>{}){
       assert.equal(dialog.dataset.speaker,'fujino');assert.equal(element('.storyText p').textContent,'我们也进去调查吧。')
       continue
     }
-    assert(line&&voice&&!/系统行动|上下打量|演出提示|弩炮演出|stage direction/.test(line))
+    const help=dialog.dataset.speaker==='help'
+    assert.equal(element('.who').hidden,help)
+    if(help)assert.equal(voice,'')
+    assert.equal(element('.storyKind').textContent,help?t('Assist guide','助战说明'):'')
+    assert(line&&(help||voice)&&!/系统行动|上下打量|演出提示|弩炮演出|stage direction/.test(line))
     if(kind==='gate'&&line==='哦哦哦！真不愧是小凝！'){
       assert.equal(voice,'藤乃');assert.equal(dialog.dataset.speaker,'fujino')
       assert.equal(element('.fujino').src,'./art/awakening/guide.webp');assert(!element('.gateGuest').src)
@@ -176,7 +190,7 @@ function clearAmbush(j,snapshot=()=>{}){
   assert(!G.partyAssists.active(s));assert(!G.partyAssists.roster(s).length)
   assert.equal(j.barracksTalk,'token')
   const aid=readPost(j,'token');assert.equal(manuscriptHash(aid.slice(0,2)),tokenHash)
-  assert.equal(aid[2].voice,'助战说明');assert(s.worldState.flags.fujino_assist_token)
+  assert.equal(aid[2].voice,'');assert(s.worldState.flags.fujino_assist_token)
   assert(!j.barracksTalk);assert(!j.finishBarracks('token'));assert.equal(s.metrics.kills,initial+9)
   assert.deepEqual(G.partyAssists.roster(s).map(p=>p.id),['fujino']);snapshot('assistReady')
 }
@@ -258,10 +272,13 @@ function approachWinePostern(j,snapshot){
     }
   }
   readSigns('start')
+  assert.equal(fujinoPost(map,s),map.zones.get(0).cells[0]);assert(!j.canPartyTalk)
   function story(){if(s.altarPromise&&!j.waitingPrayer)readAltar(j)}
   reach(map.zones.get(1).cells.find(t=>t.cell===1));story();assert(j.waitingPrayer)
   reach(map.zones.get(0).cells[0]);assert.equal(j.interact().blessing?.crystals,2);story()
-  assert(s.worldState.flags.fujino_companion)
+  assert(s.worldState.flags.fujino_companion);assert(j.canPartyTalk)
+  assert.equal(fujinoPost(map,s),w.outer.back,'companion no longer waits in the birth chapel')
+  assert(!s.worldState.flags.fujino_assist_token,'optional chat is not a combat unlock')
   // Normal new game: the quest sign before meeting Juzo cannot refer to an old friend.
   assert.match(fujinoAdvice(zh,j)[1],/旧军邮站/);assert(!j.finishBarracks('listen'))
   const gateFirst=s.campaignMode==='challenge'
@@ -321,7 +338,11 @@ function approachWinePostern(j,snapshot){
   readSigns('winch')
   reach(w.outer.back);assert(j.clearedBoss(map.zones.get(5).bossTile))
   j.save(p,0);snapshot('gate')
+  assert.equal(fujinoPost(map,s),w.outer.back,'keep her until the real closed-gate meeting')
+  assert(j.canPartyTalk);assert(!s.roomExploration.heardGatePursuit)
   assert.equal(j.interact().talk,'gate');const gate=readPost(j,'gate')
+  assert.equal(fujinoPost(map,s),null);assert(j.canPartyTalk)
+
   assert.deepEqual(gate.slice(5,8).map(r=>r.voice),['不明身份','不明身份','不明身份'])
   assert.match(gate[7].line,/宗介/);assert.notEqual(j.barracksTalk,'gate','completed gate cannot repeat')
   assert(s.roomExploration.heardGatePursuit,'the party heard the shout in this game')
@@ -331,6 +352,8 @@ function approachWinePostern(j,snapshot){
     assert.match(fujinoAdvice(zh,j)[1],/旧军邮站/);assert.doesNotMatch(fujinoAdvice(zh,j)[1],/重藏|刚才/)
   }else{
     assert.equal(gate.length,17);assert.equal(manuscriptHash(gate.slice(1)),gateHash)
+    assert.deepEqual(fujinoAdvice(zh,j),['回去找重藏','快去找大叔吧！'])
+    assert.deepEqual(fujinoAdvice(en,j),['Back to Juzo','Come on, let’s go find the old man!'])
     assert.equal(gate.filter(r=>r.sigh).length,1);assert.match(gate.find(r=>r.sigh).line,/岩城前辈/)
     assert.equal(gate.find(r=>r.line==='哦哦哦！真不愧是小凝！').voice,'藤乃');assert(!gate.some(r=>r.voice==='朱里'))
   }
@@ -363,7 +386,10 @@ function approachWinePostern(j,snapshot){
   assert.deepEqual(subtitles,['重藏拉紧弩弦','重藏瞄准墙缝','弩炮发射！','北墙崩塌'])
   assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
   assert(!j.barracksTalk&&!j.finishBarracks('breach'),'no second shot on revisiting or double-clicking')
-  assert(j.state.battle?.encounterContext.fieldPostAmbush,'last page must open the ambush');clearAmbush(j,snapshot)
+  assert(j.state.battle?.encounterContext.fieldPostAmbush,'last page must open the ambush')
+  assert(!j.canPartyTalk);assert.equal(j.offer('fujino',0,true).reason,'away')
+  clearAmbush(j,snapshot);assert(j.canPartyTalk)
+
   // The outer gate is still barred, but Juzo has nothing left to say.
   assert(!w.outer.open);assert.match(signAt(5,zh),/北墙缺口/);assert.match(signAt(5,en),/breach/);readSigns('breach')
   reach(w.breach.edge.other);reach(w.jump.to);reach(w.postern.trigger)
@@ -389,7 +415,7 @@ function checkFieldPostSightlines(map){
     }
   }
 }
-// The opening reuses the nameplate's second span for stage notices later.
+// The opening and Field Post share a speaker rail, never a second text label.
 // Test the complete label during actual page changes, not just its bold name.
 function checkOpeningNames(j){
   const node=()=>{
@@ -462,10 +488,10 @@ function checkRoute(mode){
   for(let t=bridle;t;t=path.get(t)?.to)if(rooms.at(-1)!==t.id)rooms.push(t.id)
   assert.deepEqual(rooms,[70,53,38,44]);assert(bridle.z<rider.z)
   cross(entry,door);assert.equal(s.node,534)
-  back();assert(fujinoPost(map,s)===gate,'Fujino at the visited outer gate');assert(!w.gate.open&&!w.clock.open&&!s.bosses['1:44'])
+  back();assert.equal(fujinoPost(map,s),null,'finished gate resident must not respawn');assert(j.canPartyTalk);assert(!w.gate.open&&!w.clock.open&&!s.bosses['1:44'])
   function secret(trip){
-    const {map:m,state}=trip,at=fujinoPost(m,state),goal=m.curtain.postern.trigger
-    assert.equal(at.id,5);assert(wallTarget(m,state,at)===goal,'compass should lead back to the open wine postern');assert(wallDirections(m,goal).has(at))
+    const {map:m,state}=trip,at=m.curtain.outer.back,goal=m.curtain.postern.trigger
+    assert.equal(fujinoPost(m,state),null);assert(trip.canPartyTalk);assert.equal(at.id,5);assert(wallTarget(m,state,at)===goal,'compass should lead back to the open wine postern');assert(wallDirections(m,goal).has(at))
     sign(trip,/运酒暗门.*系缰中庭.*南/,/postern.*Bridle Court.*south/i)
   }
   const raw=saved.get(key);secret(j);assert.equal(saved.get(key),raw)
@@ -583,6 +609,23 @@ function checkRoyalWorksLoop({mode,key,assistReady}){
 }
 
 export const storyCases=['all-cards','challenge'].map(checkRoute)
+for(const c of storyCases){
+  const {mode,key}=c,saves=new Map([[key,c.assistReady]]),storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
+  const load=()=>createJourney(world,buildMap(layout),storage,221,mode)
+  const j=load(),pos=j.begin(),{map,state:s}=j,w=map.curtain,{p,reach}=walkFrom(j,pos)
+  const snapshot=k=>{c[k]=saves.get(key);const again=load(),p=again.begin();assert(again.enter(p,p.yaw).ok)
+    assert.equal(fujinoPost(again.map,again.state),null);assert(again.canPartyTalk)
+    assert(!again.barracksTalk&&again.state.worldState.flags.field_post_juzo_departed&&again.state.worldState.flags.fujino_assist_token)}
+  // Walk the return shortcut from the correct side. Both old posts must now
+  // stay empty, while talking with the party does not restart the gate or the battle.
+  reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
+  reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open)
+  reach(w.outer.back);assert.equal(fujinoPost(map,s),null);assert(j.canPartyTalk)
+  assert(!j.barracksTalk&&!j.finishBarracks('gate'));j.save(p,0);snapshot('outerOpen')
+  reach(map.zones.get(0).cells[0]);assert.equal(fujinoPost(map,s),null);assert(j.canPartyTalk)
+  j.save(p,0);snapshot('birthReturn')
+  j.suspend()
+}
 const cases=storyCases
 for(const c of cases){
   checkRoyalWorksLoop(c)

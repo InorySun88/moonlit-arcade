@@ -291,6 +291,29 @@ export const royalBay=(a,b)=>{
   if(a.u===b.u&&v===40&&u>=55&&u<=57)return 'screen'
   if(a.v===b.v&&v===41&&(u===56||u===57))return 'portal'
 }
+// First-ascent spine only, using stable room/cell IDs (never a whole room tag).
+// Each weight preserves the corresponding old eligible walk in 7.6 m bays.
+// These are distance budgets, not probability or reward modifiers. Side rooms,
+// fixed fights, the return latches and a completed ascent keep their usual rules.
+const royalAscent=[
+  [86,6/20,
+    [[754,1],[755,2,1],[756,2,1],[759,1],[760,1],[764,3],[768,1,2],[770,1,3],[778,1,2,3],[774,1,2,3],[777,1],[776,1,2],[773,2],[765,4,2]]],
+  [87,4/23,
+    [[799,2,1],[795,2],[802,1],[803,2,1],[807,3,2],[800,3,2],[796,3,1],[789,6,5,4,1],[786,2,1],[783,2,3],[782,1,2],[781,1],[785,2,3],[792,1,2],[791,1,2]]],
+  [88,2/25,
+    [[823,3,2,1,4],[820,9,8,7,4],[824,2,1],[826,2,3],[833,2,1],[830,2,1],[827,2,1],[822,3,4,2],[821,1],[815,3,4,5],[814,3,4],[816,1,2,3],[819,1,2]]],
+  [22,3/28,
+    [[843,3,2,1],[847,2],[850,1,3],[855,1],[859,3,2],[862,1,3,2],[863,4],[867,1],[866,4,3,2,1],[860,2],[851,7,8,5,2],[844,2,1],[842,1],[841,1,2,4],[840,2,1]]]
+]
+const royalPace=royalAscent.map(([,scale],i)=>{
+  const completed=royalAscent.slice(i).map(([room])=>'0:'+room)
+  return {scale,complete:s=>completed.some(key=>s.visited[key])}
+})
+export function markRoyalAscent(zones){
+  for(const [i,[,,sections]] of royalAscent.entries())for(const [room,...cells] of sections){
+    for(const tile of zones.get(room).cells)if(cells.includes(tile.cell))tile.zone.workshopPace=tile.workshopPace=royalPace[i]
+  }
+}
 export const plan={rooms,doors,landings,halls:rooms.map(r=>r[0]),shortcuts,decor}
 
 const sides=[-1,1],quarter=PI/2

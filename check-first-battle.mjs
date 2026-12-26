@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
-import {openingEnemy} from './dist/first-battle.js'
+import {openingEnemy,sameCard} from './dist/first-battle.js'
 import {altarScript,altarTitle,altarVoices,altarManuscript,altarPages,altarPageIndex,prayerPage} from './dist/altar-story.js'
 import {votiveAt} from './dist/votive.js'
 import {fujinoPost} from './dist/outer-wall-plan.js'
@@ -423,8 +423,7 @@ for(const mode of ['challenge','all-cards']){
     assert.equal(l.step,'card');assert.equal(G.definition(s,l.uid).origin,id)
     assert.equal(G.cardReason(s,b.hand.indexOf(l.uid)),'')
     assert(!j.lessonAdvance('card')&&!j.dispatch({type:'endTurn'}).ok&&!j.dispatch({type:'auto'}).ok)
-    const bad=b.hand.findIndex(uid=>uid!==l.uid)
-    assert(!j.dispatch({type:'play',index:bad}).ok)
+    for(const [index,uid] of b.hand.entries())if(!sameCard(G,s,uid,l.uid))assert(!j.dispatch({type:'play',index}).ok)
     if(l.discard)assert(!j.dispatch({type:'play',index:b.hand.indexOf(l.uid),choice:[l.uid]}).ok)
     assert.equal(b.cardsPlayed||0,i);const hp=b.enemies[0].hp,played=l.uid
     const res=guidedPlay(j,G);assert(res.ok,res.reason)
@@ -472,6 +471,22 @@ if(group==='guide-solo'){
   const continued=make(mem,mode);continued.begin();assert.equal(continued.receipt.turns,1)
   assert(!continued.state.openingLesson);assert.equal(continued.state.metrics.kills,1)
   console.log('Challenge: three taught cards raised the real 93 ward, then 14 free legal plays won on T1; one receipt, no guest including on Continue.')
+}
+// The starter hand holds several identical 胧太刀. Whichever copy a new player taps
+// follows the lesson, and it ends on the same ward, heat and next steps.
+if(group==='guide-custom')for(const mode of ['challenge','all-cards'])for(const seed of [221,6,14,42217,3]){
+  const j=make(memory(),mode,seed),b=approach(j),s=j.state;let copies=0,choices=0
+  j.lessonAdvance('hp')
+  for(let n=0;s.openingLesson.step==='card';n++){
+    assert(n<4);const {uid,discard}=s.openingLesson
+    const index=b.hand.findLastIndex(id=>sameCard(G,s,id,uid)),pick=discard&&b.hand.findLast(id=>id!==b.hand[index]&&sameCard(G,s,id,discard))
+    assert.equal(G.definition(s,b.hand[index]).name,G.definition(s,uid).name);if(b.hand[index]!==uid)copies++
+    if(discard)choices=b.hand.filter(id=>id!==b.hand[index]&&sameCard(G,s,id,discard)).length
+    const r=j.dispatch({type:'play',index,...(pick?{choice:[pick]}:{})});assert(r.ok,mode+' refuses an identical copy: '+r.reason)
+  }
+  assert.equal(s.openingLesson.step,'ward');assert.equal(b.enemies[0].violet,mode==='challenge'?93:465);assert.equal(b.heatUsed,15)
+  assert.equal(b.cardsPlayed,mode==='challenge'?3:4);if(mode==='challenge')assert(copies>=2,'the check must really tap other copies')
+  if(mode==='challenge'&&[42217,3].includes(seed))assert.equal(choices,seed===3?2:3,'several identical discards stay legal')
 }
 if(group==='guide-custom'){
   for(const arm of ['daggers','greatsword']){

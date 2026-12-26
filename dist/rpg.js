@@ -871,6 +871,19 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const event=saved?.kind==='encounter'?saved:e&&{worldEventId:e.id,monsters:e.monsters}
     return G.court.encounter(s,postContext(map,tile,event)).monsters[0].id
   }
+  // Who may have to be on stage next, so that they can be sculpted ahead: the guard of this
+  // post, or whoever would step out if the walking risk ran out now. Nothing is rolled.
+  function expected(){
+    if(armed)return G.court.encounter(s,postContext(map,armed,X.pending(s,current()))).monsters.map(m=>m.id)
+    const risk=s.roomExploration.fieldRisk
+    if(!risk||risk.distance<.6*risk.target||!fieldEligible())return []
+    const pool=roamingPool(map),prior=s.rng
+    if(!pool.length)return []
+    try{
+      const post=pool[Math.floor(G.rng(s)*pool.length)]
+      return G.court.encounter(s,{...post,waves:[]}).monsters.map(m=>m.id)
+    }finally{s.rng=prior}
+  }
   const pools=new WeakMap()
   function roamingPool(a){
     if(pools.has(a))return pools.get(a)
@@ -1411,7 +1424,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
     get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
-    get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
+    get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,expected,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},

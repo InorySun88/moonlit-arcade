@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {V,PI,tau,sin,cos,lerp,pow,abs,max,exp,fade,grid,sample,sqrt,tube,ellipsoid,vertexNormals,Spline} from './geometry.js'
+import {V,PI,tau,sin,cos,lerp,pow,abs,max,exp,fade,grid,sample,sqrt,sculpt,hollow,tube,ellipsoid,vertexNormals,Spline} from './geometry.js'
 
 // Lock tangents are smoothed before skinning, so a glint travels through
 // successive curves without breaking at the edge of a triangle.
@@ -85,6 +85,7 @@ function strands(map,color,mode='cap',silver=false){
 export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ruby,silk,ribbons}){
   const cut=court?.hair,wavy=cut==='waves',loose=!cut||cut==='long'||cut==='curls'||cut==='bob'||wavy
   function add(g,m,joint){
+    if(g===hollow)return bind(g,m,joint)
     const p=g.attributes.position.array
     for(let i=0;i<p.length;i+=3){
       const px=p[i],y=p[i+1],pz=p[i+2],t=fade(y,140,155)
@@ -150,6 +151,7 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
   const fine=new T.MeshStandardMaterial({color:color||0xe7e2e9,roughness:.75,side:T.DoubleSide,transparent:true,opacity:court?.42:.259,depthWrite:false,forceSinglePass:true})
   if(!court)tex.pearl.wrapS=tex.pearl.wrapT=T.MirroredRepeatWrapping
   function fibre(g){
+    if(g===hollow)return g
     const strand=13+rand()*.98,vertex=g.attributes.position,attr=[],flow=[]
     for(let i=0;i<vertex.count;i++){
       const u=g.attributes.uv.getX(i),v=g.attributes.uv.getY(i)
@@ -162,6 +164,7 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
   }
   // Control points in anatomical space, fourth component is the lock's half width.
   function sheet(path,axis,shade,joint,mat=silver,fullness=15,twist=0,segments=31){
+    if(sculpt.hollow)return add(hollow,mat,joint)
     const c=new Spline(path.map(([x,y,z])=>V(x,y,z)),false,'catmullrom',.44)
     const widths=path.map((p,i)=>[i/(path.length-1),p[3]])
     const U=rand()*3.7,W=path.reduce((v,p)=>max(v,p[3]),0),offset=rand()*.28,tone=rand()*.08+.96
@@ -221,6 +224,7 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
     add(g,mat,joint)
   }
   function thread(path,scale,joint){
+    if(sculpt.hollow)return add(hollow,fine,joint)
     const curve=new Spline(path.map(p=>V(...p)),false,'catmullrom',.46)
     const offset=rand()*tau,axis=V(cos(offset),0,sin(offset))
     // Two vertices a row, written directly: add() replaces the normals anyway.

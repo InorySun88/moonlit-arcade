@@ -114,6 +114,7 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     regionLoading.active=missing=false;for(const done of going.slice(4,10))done();assert.equal(going.length,12);assert.equal(guides,0)
     going[10]();assert.equal(guides,1,'beside the last sheet');going[11]();assert.equal(guides,1)
     waitForGuide(()=>{});assert(!('priority' in behind),'nobody is reading now')
+    late.last=()=>{};openEarly();regionLoading.active=false;waitForGuide(()=>{});late.last();assert.equal(guides,2,'still behind the last sheet');assert(!('priority' in behind))
   }
 }
 console.log('PASS: the opening is readable while the late sheets arrive, and leaving it waits no longer than before.')

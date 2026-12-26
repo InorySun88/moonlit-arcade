@@ -424,8 +424,10 @@ async function boot(){
     late.room=()=>regionLoading.active?6:conversation.unfinished()?0:3
     late.last=()=>{
       if(guide)return
-      if(!leaving)behind.priority='low'
+      // Behind the last sheet too, or one connection would send her first and hold up the walk.
+      behind.priority='low'
       guide=guideNPC.arrive()
+      if(leaving)delete behind.priority
     }
     const arrived=sheets.then(()=>{landed=performance.now();late.last();startWalk();return guide})
     guideArrives=()=>{

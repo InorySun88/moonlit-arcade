@@ -29,17 +29,17 @@ const northUp=area=>area.area.id<=1||!!area.survey
 function roomIndex(map){
   const passages=new Map(),stairs=new Map(),docks=new Map(),blockOwners=new WeakMap()
   const add=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v)}
-  const link=(a,b,gate)=>{if(a!==b)add(passages,a,{to:b,gate})}
+  const link=(from,to,gate)=>{if(from.id!==to.id)add(passages,from.id,{from,to,gate})}
   const door=({cell:a,other:b,gate,seal})=>{
     const g=gate||seal
     // Tide wards block entry, not escape from the inside. Ordinary doors block both ways.
     const barrier=from=>g?.outward&&from===g.back?null:g
-    link(a.id,b.id,barrier(a));link(b.id,a.id,barrier(b))
+    link(a,b,barrier(a));link(b,a,barrier(b))
   }
   if(map.survey){
     for(const zone of map.zones.values())for(const t of zone.cells){
       if(t.step&&!stairs.has(t.step))stairs.set(t.step,[t])
-      for(const {to,gate} of t.links)link(zone.id,to.id,gate)
+      for(const {to,gate} of t.links)link(t,to,gate)
     }
   }else{
     for(const edge of map.arches)door(edge)
@@ -48,8 +48,8 @@ function roomIndex(map){
       for(const s of t.steps||[])add(stairs,s,t)
   }
   const ward=map.curtain||map.avenuePlan||map.survey
-  if(ward?.jump)link(ward.jump.from.id,ward.jump.to.id)
-  for(const g of ward?.ladders||[]){link(g.foot.id,g.trigger.id,g);link(g.trigger.id,g.foot.id,g)}
+  if(ward?.jump)link(ward.jump.from,ward.jump.to)
+  for(const g of ward?.ladders||[]){link(g.foot,g.trigger,g);link(g.trigger,g.foot,g)}
   for(const w of map.walls)if(w.exit)add(docks,w.cell.zone.level,w.cell.id)
   // One winch can shut several doors, far from its trigger. Use each slab's
   // own sill, never the room containing the switch.
@@ -146,7 +146,10 @@ export function minimap(trip){
       // Only an actual visit persists. The default cell in an unentered room's
       // event record, turning around, and roaming with a free camera do not count.
       const visited=trip.state.visited||{},prefix=map.area.id+':',fringe=new Set()
-      for(const {to,gate} of index.passages.get(anchor)||[])if(!gate||gate.open)fringe.add(to)
+      // A passage can be open stonework yet still require a progression receipt.
+      // Query the same directed cell pair as walking, without entering it.
+      for(const {from,to,gate} of index.passages.get(anchor)||[])
+        if((!gate||gate.open)&&!map.routeBlocked?.(from,to))fringe.add(to.id)
       const dock=index.docks.get(level)||[],inLift=anchor===-2&&actorFloor===level
       if(inLift)for(const id of dock)fringe.add(id)
       const entered=id=>id>=0&&(id===anchor||visited[prefix+id]===true)

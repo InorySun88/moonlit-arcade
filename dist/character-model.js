@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {boundSkin,joinSkins} from './skin-bounds.js'
-import {plainCopy,shippedFiles,tierFor,loadFieldModel} from './character-assets.js'
+import {plainCopy,shippedFiles,tierFor,loadFieldModel,standingGuests} from './character-assets.js'
 
 let selected=null
 const listeners=new Set()
@@ -18,7 +18,8 @@ export function bindModelQuality(select){
 }
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
-  const required=plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
+  const required=Object.hasOwn(standingGuests,id)?standingGuests[id].clips:
+    plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
   try{return await readFiles(files,signal,required)}
   catch(error){
     // A lost or damaged packed copy gets one try at the plain export, unless the actor has moved on.
@@ -102,6 +103,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
   let settle=null // between two clips of a card battle
   const turned=new T.Quaternion(),boots=new WeakMap()
+  const standing=Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
@@ -233,7 +235,8 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(tier===next&&view){request?.abort();request=null;attempt=next;return true}
     attempt=next
     request?.abort();const controller=request=new AbortController()
-    if(tier==='full'&&next==='lite')clear() // never leave the heavy mesh resident in a lower preset
+    // Standing guests have no fallback rig. Keep the current face until the replacement is decoded.
+    if(!standing&&tier==='full'&&next==='lite')clear()
     controller.done=(async()=>{
       try{
         let loaded=next,asset
@@ -263,7 +266,12 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         host.add(asset.scene);asset.scene.visible=shown;sample(...last);changed(shown)
         return true
       }catch(e){if(!controller.signal.aborted)console.warn('Character model '+id+' ('+next+'):',e);return false}
-      finally{if(request===controller)request=null}
+      finally{
+        if(request===controller){
+          request=null
+          if(standing)attempt=tier // A failed selection can be requested again.
+        }
+      }
     })()
     return controller.done
   }
@@ -277,7 +285,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     },
     stop(){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear()},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
-    sample,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
+    refresh,sample,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }
 export const gaitClip=speed=>speed>2.6?'Run':speed>.08?'Walk':'Idle'

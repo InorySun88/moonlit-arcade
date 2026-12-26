@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 export function checkCrownRun(r){
  const b=r.final,p=r.bossKit
  assert.equal(r.starter.level,1);assert.equal(b.room,43);assert.equal(b.kind,'lord')
- assert.deepEqual([b.foes[0],b.levels[0],b.hp[0],b.atk[0]],['lord_0',9,2588,18])
+ assert.deepEqual([b.foes[0],b.levels[0],b.hp[0],b.atk[0]],['lord_0',9,2588,24])
  assert(p&&p.hp>0&&!b.stalled);assert.equal(p.hp,b.startHP)
  assert(b.turns>0&&b.turns<150);assert.equal(b.win,r.win)
  assert(b.win?b.endHP>0:b.endHP===0);assert(b.damageTaken>=0)

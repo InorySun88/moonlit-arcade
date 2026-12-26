@@ -85,7 +85,7 @@ export function checkBookGuards({G,journey,battle}){
     }
     const b=s.battle
     assert.deepEqual([b.arm,b.turn,b.swaps,b.heat,b.heatUsed,b.heatCap,b.hand.length],['katana',1,0,0,0,100,5])
-    assert.deepEqual(Array.from(b.enemies,u=>[u.monsterId,u.maxhp]),kind==='fox'?[['lord_0',2646]]:[['mob_1_3',985],['mob_1_9',1090]])
+    assert.deepEqual(Array.from(b.enemies,u=>[u.monsterId,u.maxhp]),kind==='fox'?[['lord_0',4529]]:[['mob_1_3',985],['mob_1_9',1090]])
     // Keep the independent control reproducible with actual physical cards;
     // high HP isolates guard ordering from death, not weapon balance.
     b.draw.push(...b.hand.splice(0))
@@ -184,7 +184,7 @@ export function checkBookGuards({G,journey,battle}){
 
   // Native .02 passive evade really succeeds for two of these fresh seeds.
   // Neither that roll nor the ordinary miss control may eat paid Book 一闪.
-  for(const [seed,rng,total] of [[2000003,1591294997,85],[2000054,3184915616,99],[2000079,4218747329,97]]){
+  for(const [seed,rng,total] of [[2000003,1591294997,84],[2000054,3184915616,99],[2000079,4218747329,96]]){
     const {s,b,seek,play}=encounter(false,false,'fox',seed,true),u=b.enemies[0]
     seek('isshin')
     b.refined=2;b.bookGauge=25;u.atb=1000

@@ -6,6 +6,7 @@ export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
 import {active as chapterOne,blocksZone,locked as chapterLocked,claim as chapterChest} from './chapter-one.js'
 import {riskBand,advanceRisk,prepareWorkshopPacing,workshopRiskMetres} from './encounter-risk.js'
+import {fieldFoeLevel} from './chapter-enemy-levels.js'
 import {patrolLane,patrolPose,touchingGuard,inGuardZone} from './field-patrol.js'
 import {cellar} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
@@ -679,7 +680,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(node===4&&!a.vintage.devices[0].open||node===14&&!a.vintage.pressure.open)
         monsters.push({id:post(3),escort:true})
     }
+    const fieldLevel=zone===0?fieldFoeLevel(tile,{opening:worldEventId===openingEnemy,hidden:r.type==='隐藏Boss',
+      lord:r.type==='主Boss'&&node===43,champion:tile===tile.zone.bossTile&&!!tile.zone.champion&&
+        (!worldEventId||worldEventId==='wall_guard_'+node)}):undefined
     return {zone,node,fieldCell:cell,monsters,worldEventId,type:worldEventId?'战斗':r.type,
+      ...(fieldLevel===undefined?{}:{fieldLevel}),
       depth:r.depth,secretIndex:r.secretIndex,
       encounterIndex:r.encounterIndex??zones[zone].nodes.slice(0,node).filter(n=>n&&['战斗','精英'].includes(n.type)).length}
   }
@@ -907,12 +912,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(advanceRisk(log,location.workshopPace?workshopRiskMetres(s,location,metres):metres,()=>G.rng(s))){
       const pool=roamingPool(map)
       if(!pool.length)return
-      const priorRng=s.rng,post=pool[Math.floor(G.rng(s)*pool.length)]
+      const priorRng=s.rng,roll=G.rng(s)*pool.length,index=Math.floor(roll),post=pool[index]
       const {monsters}=G.court.encounter(s,{...post,waves:[]})
       // The sampled team brings its escorts/XP/drop rules, never its room
       // receipt, waves or event. Credit the battle to the actual walking point.
       const ctx={zone:s.zone,node:s.node,depth:current().depth,type:'战斗',roaming:true,waves:[],
-        encounterIndex:post.encounterIndex,monsters}
+        encounterIndex:post.encounterIndex,monsters,
+        ...(s.zone===0?{fieldLevel:fieldFoeLevel(location,{roamingRoll:roll-index})}:{})}
       const result=G.startBattle(s,ctx)
       if(result.ok){
         delete log.fieldRisk

@@ -176,5 +176,5 @@ export function juzo(layer,wall){
     blast=breachBlast(layer,wall,motion)
     return shot
   }
-  return {blocks,update,frame,volley,afterDeparture,assist,rehearse,prepare,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'}}
+  return {blocks,update,frame,volley,afterDeparture,assist,rehearse,prepare,parkForPractice:loader.parkForPractice,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'}}
 }

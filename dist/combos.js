@@ -413,7 +413,6 @@ function calculate(s,d,i,pick,blade){
     note:p.note||mix,breath,bond,targetMode,vent,payment:payment(s,d),reduction:warmth-amount})
   if(m.book){p.bookAir=!!foe.airborne;if(m.school==='oboro')p.heldThunder=b.hand.filter(id=>G.definition(s,id).move?.book==='thunder')}
   if(!m.book&&d.schoolId==='oboro'&&!m.pursuit)p.pursuits=b.hand.filter(uid=>G.definition(s,uid).move?.pursuit)
-  if(m.use&&m.book!=='link'&&price.mode==='vent'&&price.amount<=available(b)&&!p.detail)p.detail='排热后强攻+'+useBonus({gate:true},heatUsed)+'% · 终结+'+useBonus({finish:true},heatUsed)+'%'
   if(copied)p.as=d
   if(blade){p.blade=blade;p.openingBlade=blade.open}
   if(m.school==='lotus'&&!m.book)planLotus(s,d,p)
@@ -430,7 +429,10 @@ function calculate(s,d,i,pick,blade){
   const x=d.aspect&&b.morph?G.forms.preview(b,m):null
   if(x){p.aspect=x;p.detail=x.info}
   if(!m.power){
-    if(!pick&&!copied)arted(s,d,p,{rate:b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)*(1+b.focus/100)})
+    const art=!pick&&!copied&&arted(s,d,p,{rate:b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)*(1+b.focus/100)})
+    // An overclock refund has already restored the support card's final heat budget.
+    const detail=moveDetail(b,m,p,art?.refund?p.heatUsed:heatUsed)
+    if(art||detail)p.detail=[detail,art?.note].filter(Boolean).join(' · ')
     return p
   }
   const vortex=m.vortex&&foe.airborne,burst=m.finalCut&&b.enemies.some(floating)
@@ -482,7 +484,11 @@ function calculate(s,d,i,pick,blade){
   const slamPreview=m.sword==='dawn'||foe.airborne&&(p.slam||m.slam||m.sword==='twin')
   const slamAmount=slamPreview?(m.sword?great.slamDamage(b,foe):G.katana.slamDamage(foe,foe.oboroMarks||0)):null
   return {...p,base,form,spent,hits,bonus,power,scale,boosted,repeated,note:text,
-    detail:[art?.note,p.detail,boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',slamAmount!=null?'砸落 +'+slamAmount:'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
+    detail:[art?.note,moveDetail(b,m,p,heatUsed),boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',slamAmount!=null?'砸落 +'+slamAmount:'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
+}
+function moveDetail(b,m,p,used){
+  if(p.detail||!m.use||m.book==='link'||p.price.mode!=='vent'||p.price.amount>available(b))return p.detail
+  return '排热后强攻+'+useBonus({gate:true},used)+'% · 终结+'+useBonus({finish:true},used)+'%'
 }
 // The number beside a sweep is based on the selected foe, not shared by its peers.
 const allScope=(b,label='全体')=>b.enemies.filter(e=>e.hp>0).length>1?label+' · 当前目标':label
@@ -507,7 +513,6 @@ function arted(s,d,p,q){
     if(p.channel)p.channel={...p.channel,frames:p.channel.frames.map(f=>({...f,heat:b.heat,heatUsed:b.heatUsed}))}
   }
   if(!d.move.power){
-    p.detail=[p.detail,art.note].filter(Boolean).join(' · ')
     // A support card has no main hit to print, so its follow-up strikes are the whole attack.
     // Its own 破绽 is already open when they land.
     const foe=enemy(b),extra=volley(b,art,weakness({...foe,exposed:Math.max(foe.exposed||0,d.move.mark||0)}),{scope:true})

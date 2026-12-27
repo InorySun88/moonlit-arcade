@@ -20,7 +20,7 @@ export function stagecraft(parent){
       uniforms:{tint:{value:new T.Color()},age:{value:1},seed:{value:0},power:{value:1},...shader.uniforms}})
     const list=Array.from({length:count},(_,i)=>{
       const mesh=new T.Mesh(geometry,i?material.clone():material)
-      mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=order
+      mesh.name=name;mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=order
       root.add(mesh)
       return {mesh,u:mesh.material.uniforms,t:0,life:0,o:null}
     })

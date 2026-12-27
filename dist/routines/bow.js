@@ -144,15 +144,15 @@ export default {
       cam:shot([-.62,{w:0,yaw:1.5,pitch:.05,dist:3,fov:44,at:.12,roll:0,up:0}],[-.36,{w:1,yaw:1.85,pitch:-.04,dist:1.8,fov:36,at:.02,up:-.02,roll:-.06}],[-.09,{yaw:1.95,dist:1.45,fov:33,up:.02}],[0,{yaw:.95,pitch:.03,dist:3.5,fov:58,at:.5,up:0,roll:.05},'in'],[.32,{dist:3.9,fov:46,roll:0}]),
       fx:[[-.36,'dust',{on:'feet',size:1.6}],[-.36,'scatter',{on:'feet',flat:true,n:12,speed:3}],[-.2,'burst',{on:'tip',size:.7,life:.25}],...pierce({n:16})]})]},
   // In low with the bow as a blade, up through the mark, and a back-flip that looses on the way over.
-  arts_falcon_3:{family,tail:.5,beats:[
+  arts_falcon_3:{family,tail:.5,close:.8,beats:[
     {gap:.46,arrow:null,stop:.06,knock:{push:.08,pop:.35,tilt:.3},trace:[[-.14,.16]],
-      go:{z:[[-.4,0],[-.03,1.95,'in']]},
+      go:{f:[[-.4,0],[-.03,1,'in']]},
       body:[[-.2,{...low,y:32,lean:.36,bow:.1,turn:.5,coil:.4,bx:36,by:4,bz:-12,bp:-.9,bw:.5,br:-.2,ax:-22,ay:34,az:14}],[-.06,{y:26,z:8,lean:.24,turn:.2,coil:.2,lx:12,lz:34,rz:-34,rp:.7,bx:26,by:16,bz:34,bp:-.4,bw:.2,br:0,ax:-26,ay:36,az:6}],
         [0,{y:12,z:12,lean:.02,turn:-.3,coil:-.2,bow:-.1,lx:11,lz:30,rz:-34,rp:.9,bx:10,by:52,bz:50,bp:.5,bw:0,br:.1,ax:-34,ay:38,az:-8}],[.1,{y:2,z:10,lean:-.12,turn:-.6,coil:-.5,bow:-.25,nod:-.2,lx:10,lz:24,rz:-26,rp:.9,bx:2,by:92,bz:20,bp:1.5,bw:0,br:.2,ax:-40,ay:26,az:-14}]],
       cam:shot([-.42,{w:0,yaw:1.3,pitch:.02,dist:3,fov:46,at:.4,roll:0,up:0}],[-.1,{w:1,yaw:1.5,pitch:-.12,dist:2.9,fov:50,at:.5,roll:.08}],[0,{yaw:1.4,dist:3,fov:56,roll:-.05},'in']),
       fx:[[-.3,'dust',{on:'feet',size:1.6}],[-.04,'arc',{dir:[-.15,1.2],size:1.75,life:.42,y:-.1}],[0,'scatter',{along:[0,1,0],cone:.5,speed:5,n:16}]]},
     fire(.6,.12,{...dive,by:42,bp:-.12,ay:52,bow:.12},{hold:.05,pull:.14,stop:.07,arrow:{size:1.8,loft:0},kick:1,knock:{push:.2,pop:.1,tilt:.28},
-      go:{z:[[-.46,1.95],[-.08,-.3,'out']],lift:[[-.46,0],[-.24,1.2,'out'],[-.1,1.02],[.16,0,'in']],flip:[[-.45,0],[-.17,-2*PI,'lin']]},
+      go:{f:[[-.46,1],[-.08,0,'out']],z:[[-.46,0],[-.08,-.3,'out']],lift:[[-.46,0],[-.24,1.2,'out'],[-.1,1.02],[.16,0,'in']],flip:[[-.45,0],[-.17,-2*PI,'lin']]},
       cam:shot([-.26,{yaw:1.5,pitch:-.06,dist:3.7,fov:52,at:.36,up:.3}],[0,{yaw:1.15,pitch:.04,dist:3.5,fov:56,at:.5,up:.35,roll:.05}],[.34,{dist:3.8,fov:46,up:0,roll:0}]),
       fx:[[-.44,'dust',{on:'feet',size:1.8}],[-.3,'scatter',{on:'hero',n:12,swirl:3,speed:2}],[.17,'dust',{on:'feet',size:1.4}],...pierce()]})]},
   // One foot on the snow, the other behind her: a long glide, a turn, and the arrow leaves from the glide.

@@ -284,3 +284,35 @@ for(const [family,school,card] of [['hammer','forge','arts_forge_9'],['hammer','
 }
 assert(dodges>=touches.length*2,'both enemies dodge whole cards')
 console.log(`Touches between blows: ${touches.length} cards, ${dodges} enemies who were not hurt stayed where they were.`)
+
+// The whip may lie on the floor but never sinks into it, however wildly the line jumps.
+for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false]){
+  let deepest=9,drawn=0
+  play('whip',card.split('_')[1],card,true,null,{evade:1,motion,each(scene){
+    scene.traverse(o=>{
+      if(o.name!=='whip line'||!o.visible)return
+      drawn++
+      const p=o.geometry.attributes.position
+      for(let i=0;i<p.count;i++)deepest=Math.min(deepest,p.getY(i))
+    })
+  }})
+  if(report)console.log(card,'lowest point of the line',deepest)
+  assert(drawn>60&&deepest>0,card+' the line goes through the floor: '+deepest)
+}
+
+// 深渊 hauls its mark up just before the last blow. Dodging the blow before that is enough to stay out of it.
+{
+  let now=0,dodged=0,again=0,top=0,dive=0
+  play('whip','coil','arts_coil_9',true,null,{turn:(h,k)=>k===0&&h.hit===11,
+    seen(h,k){if(k)return;if(h.type==='evade')dodged=now;else if(dodged&&h.type==='damage')again||=now},
+    each(scene,roots){
+      now+=1/120
+      const y=roots[0].position.y
+      if(!dodged)dive=Math.max(dive,y)
+      // The recoil of the tenth blow has half a second to settle.
+      else if(!again&&now-dodged>.5)top=Math.max(top,y)
+    }})
+  if(report)console.log('深渊, eleventh blow dodged',{dodged,again,dive,top})
+  assert(dodged&&again>dodged+1&&dive>1.3,'深渊 lifts A, misses once and hits again')
+  assert(top>1&&top<1.2,'深渊 lifts an enemy that has just dodged: '+top)
+}

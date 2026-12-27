@@ -23,6 +23,10 @@ assert(Number.isInteger(samples)&&samples>0&&Number.isInteger(runSeed))
 const base=createJourney(world,map,null,seed)
 base.begin()
 const {cards}=G.getContent(),A=G.arsenal
+// Continue an old fight: a cached physical card must read the same as its deck entry.
+const {clauses}=await import('./dist/card-view.js')
+const crownFace=cards.katana_lotus_crown,oldFace={...crownFace,origin:crownFace.id,id:'saved_crown_uid',desc:'旧牌文'}
+assert.deepEqual(clauses(oldFace),clauses(crownFace));assert.equal(oldFace.desc,'旧牌文')
 const keys=Object.keys(A.mixed),schools=Object.keys(disciplines)
 const zones=b=>[...b.hand,...b.draw,...b.discard,...b.excluded]
 const definitions=s=>s.battle.hand.map(id=>G.definition(s,id))
@@ -154,7 +158,7 @@ function oboro(hand,foes=1){
   return s
 }
 const hitsOf=(b,id)=>b.events.filter(e=>e.type==='damage'&&e.skillOrigin==='katana_'+id)
-checkBook({G,battle,play,index,verifyPiles})
+checkBook({G,battle,play,index,verifyPiles,cardRule,forecast})
 const {checkBookGuards}=await import('./check-katana-book-guards.mjs')
 checkBookGuards({G,battle,journey:seed=>createJourney(world,map,null,seed,'all-cards')})
 {

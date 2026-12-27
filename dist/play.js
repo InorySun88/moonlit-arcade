@@ -600,6 +600,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const p=next&&handPlan(s,next,best)
     const foe=b.enemies[b.enemyIndex]
     const cue=next?.mantle?'化身就绪 · 清空热量':
+      p?.linkVent!=null?p.note+' · 排热'+p.linkVent+'%'+(p.blade?.open?' · 开刃':''):
       p?.lanterns?p.note:
       p?.price?.mode==='cool'?'热量 '+b.heat+'% → '+p.heat+'%':
       p?.blade?.open?'开刃 · '+G.combos.spirit.ranks[p.blade.rank]:

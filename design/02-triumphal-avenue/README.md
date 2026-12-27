@@ -16,15 +16,17 @@
 |---|---|---|
 | [桥头仪仗和冠梁（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/approach.webp) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/approach.webp) | [桥腹遮住塔尖，金线仍然连向礼拜堂（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/under.webp) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/under.webp) | [绒毯和侧窗沿坡抬高（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/stairs.webp) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/stairs.webp) |
 
-从外墙 56 推门进归旗门 00，先看见整面花窗。在无主仪仗沿红毯向西或蓝毯向东，两路都能在合军歇所祈祷，再过断桥去幽骑凯旋庭。候骑灯龛在女王庭前一格。继续北行，走到桥下时只见门，出桥再看见圣阶。首访走东院到礼拜堂北扉共 50 格，开门后 46 格。
+从外墙 56 推门进归旗门 00，先看见整面花窗；从酒窖合法绕行进城也走同一条首通主线。在无主仪仗 56 先走西营，击败 45 鸦旗首领，再返回 56 穿过 48，完成 49 固定战，从 26:6 进入 158:1，击败紫钩守军长，经 40 回到 34 合军歇所。候骑灯龛在女王庭前一格。击败 44 大道领主后，登七圣阶，由 79:3 实走至 43:1 礼拜堂北扉，发现双封印；此时两塔下层可任选先后进入，解完两印再返回礼拜堂。[现行首访路线](chapter-two-progression.md)
 
-| 归旗门到幽骑凯旋庭中心 | 格数 | 路标 |
+旧版的东院直达北扉路线曾测得 50 格、开侧闩后 46 格；下表为同一地形实测的旧路线距离，并非现行新档首通指引。
+
+| 归旗门到幽骑凯旋庭中心（旧版） | 格数 | 路标 |
 |---|---:|---|
-| 东院首访 | 25 | 乐队侧门 → 礼乐厅 → 军饷房 → 号手长房 → 止乐便门 |
-| 西营首访 | 27 | 卸甲门 → 白翎军械厅 → 裁旗所 → 穿针廊 → 还甲便门 |
+| 东院（旧路线） | 25 | 乐队侧门 → 礼乐厅 → 军饷房 → 号手长房 → 止乐便门 |
+| 西营（旧路线） | 27 | 卸甲门 → 白翎军械厅 → 裁旗所 → 穿针廊 → 还甲便门 |
 | 任一侧开闩后 | 21 | 收旗池 → 铜面方阵 → 从已开的侧门绕到合军歇所 |
 
-第一次从侧翼走到便门，按 E 打开通往方阵的门闩，继续向北绕到圣像。两门独立。即使全开，方阵北侧的盾墙也不能穿过。马场和[终曲剧场](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/theatre.webp)仍是可选路线。
+旧侧翼近路：在便门按 E 开启通往方阵的门闩。两门独立，不能替代新档首通的守关胜利和步行记录。即使全开，方阵北侧的盾墙也不能穿过。马场和[终曲剧场](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/theatre.webp)仍是可选路线。
 
 | 无主仪仗分路 | 从东院开止乐门 |
 |---|---|
@@ -35,7 +37,7 @@
 | [军旗与折翼王座（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/raven.webp) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) | [三只酒盏与烛道（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/cup.webp) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) | [终曲的银管与月幕（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/coda.webp) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) |
 | 45，守衣人歇所西侧 | 46，沿葬酒廊下到 B9 | 47，从悬幕台绕到后台 |
 
-三处秘仪沿用全城的挑战顺序。找到门厅就能折返，挑战进度另计。四把稀有弓分别藏在 [守夜人遗弓 63](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)、[观赛王厢 129](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)、[剑冢旁的长匣 301](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) 和 [残月匣 333](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)。
+45 鸦旗首领为首通必胜战，不要求绯月首胜或月影钥匙；另外两处秘仪仍沿用原挑战条件，找到门厅就能折返。挑战进度另计。四把稀有弓分别藏在 [守夜人遗弓 63](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)、[观赛王厢 129](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)、[剑冢旁的长匣 301](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) 和 [残月匣 333](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)。
 
 ## 在一座桥上认出三条路
 

@@ -20,28 +20,66 @@ const types={'.html':'text/html','.js':'text/javascript','.json':'application/js
   '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg',
   '.woff2':'font/woff2','.glb':'model/gltf-binary'}
 let deniedAudio=0
+const rejectedPaths=new Set()
+const audioPath=path=>/\.(?:mp3|ogg|opus|m4a|wav|flac|aac)$/i.test(path)
+function noteRejected(reason,path){
+  // No query strings, payloads, external URLs, real filesystem paths or audio names.
+  const label=audioPath(path)?'<audio denied>':/^\/[\w./-]{1,180}$/.test(path)&&!path.includes('..')?path:'<path omitted>'
+  const key=reason+' '+label
+  if(rejectedPaths.size<40&&!rejectedPaths.has(key)){rejectedPaths.add(key);console.warn('Fixture HTTP',key)}
+}
 export function allowedVisualPath(path){
-  // Only local game source, visual assets and the two known scene-model bundles.
+  // The title statically imports this exact text-only song catalog (IDs, display
+  // titles/styles, lengths and cover paths). It contains neither music nor audio.
+  if(path==='/music/tracks.js')return true
+  // All other music/audio paths remain forbidden. Only local game source,
+  // visual assets and the two known scene-model bundles follow.
   if(/(?:^|\/)(?:music|audio|sfx|sounds)(?:\/|$)/i.test(path))return false
   if(Object.hasOwn(types,extname(path).toLowerCase()))return true
   return /^\/art\/[\w/-]+\.glb\.gz\.[12]$/i.test(path)
     || /^\/art\/awakening\/(?:fujino|juzo)\.bin$/.test(path)
 }
+function checkFixtureSources(){
+  const html=readFileSync(resolve(dist,'index.html'),'utf8')
+  // check-title-imports already validates this production preload list against
+  // the full parsed module closure (including GLTFLoader). Check that the test
+  // server actually serves every one, plus the title's direct/classic scripts.
+  const list=html.match(/const modules=`([^`]+)`/)?.[1]
+  assert(list,'Missing production module list')
+  const names=new Set([...list.trim().split(/\s+/).map(name=>name+'.js'),
+    ...Array.from(html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g),m=>m[1])])
+  for(const name of names){
+    const url=new URL(name,'http://127.0.0.1/')
+    assert.equal(url.origin,'http://127.0.0.1','Non-local title script')
+    assert(allowedVisualPath(url.pathname),'Fixture blocks required title script '+url.pathname)
+    const file=realpathSync(resolve(dist,'.'+url.pathname))
+    assert(file.startsWith(dist+sep)&&statSync(file).isFile(),'Missing required title script '+url.pathname)
+  }
+  console.log('Static fixture title scripts allowed:',names.size)
+}
 const server=http.createServer((req,res)=>{
+  let requested=''
   try{
     const pathname=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname)
+    requested=pathname
     if(pathname===retiredSavePeerPath||pathname===quotaFixturePath)return res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><title>Fresh storage test origin</title>')
     const path=pathname.endsWith('/')?pathname+'index.html':pathname
-    if(!allowedVisualPath(path)){if(/\.(?:mp3|ogg|opus|m4a|wav|flac|aac)$/i.test(path))deniedAudio++;return res.writeHead(404).end()}
+    requested=path
+    if(!allowedVisualPath(path)){
+      if(audioPath(path))deniedAudio++
+      noteRejected('404 denied',path);return res.writeHead(404).end()
+    }
     const file=realpathSync(resolve(dist,'.'+path))
-    if(!file.startsWith(dist+sep)||!statSync(file).isFile())return res.writeHead(404).end()
+    if(!file.startsWith(dist+sep)||!statSync(file).isFile()){
+      noteRejected('404 non-file or outside fixture',path);return res.writeHead(404).end()
+    }
     const type=types[extname(file).toLowerCase()]||'application/octet-stream'
     if(path==='/game.js'&&!quotaOnly)return res.writeHead(200,{'Content-Type':type}).end(retiredSaveGameSource(readFileSync(file,'utf8')))
     res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'})
-    createReadStream(file).on('error',()=>res.destroy()).pipe(res)
+    createReadStream(file).on('error',()=>{noteRejected('stream failure',path);res.destroy()}).pipe(res)
   }catch(error){
-    if(error.code==='ENOENT')return res.writeHead(404).end()
-    console.error('Fixture server',error.message);res.writeHead(500).end()
+    if(error.code==='ENOENT'){noteRejected('404 missing',requested);return res.writeHead(404).end()}
+    noteRejected('500 fixture error',requested);res.writeHead(500).end()
   }
 })
 const listen=s=>new Promise((ok,no)=>{s.once('error',no);s.listen(0,'127.0.0.1',ok)})
@@ -113,8 +151,49 @@ class DriverContext{
     await page.cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
     await page.addInitScript(()=>{
       window.__retiredBrowserErrors=[]
-      addEventListener('error',e=>{if(e instanceof ErrorEvent)window.__retiredBrowserErrors.push(e.message)})
-      addEventListener('unhandledrejection',e=>window.__retiredBrowserErrors.push(String(e.reason)))
+      window.__retiredBrowserDiagnostics=[]
+      const pathOf=value=>{
+        try{
+          const url=new URL(value,location.href)
+          if(url.protocol!=='http:'||!['127.0.0.1','localhost'].includes(url.hostname))return '<non-local URL omitted>'
+          const path=url.pathname.replace(/:\d+:\d+$/,'')
+          if(/\.(?:mp3|ogg|opus|m4a|wav|flac|aac)$/i.test(path))return '<audio omitted>'
+          return /^\/[\w./-]{1,180}$/.test(path)&&!path.includes('..')?path:'<path omitted>'
+        }catch{return '<URL omitted>'}
+      }
+      const short=value=>{
+        if(typeof value!=='string')return '<non-text detail omitted>'
+        const text=value.replace(/(?:https?|file|blob|data):[^\s)]+/g,pathOf)
+        if(/\{\s*"|\[\s*"|[a-z0-9+/=_-]{64,}/i.test(text))return '<structured detail omitted>'
+        return text.slice(0,180)
+      }
+      const record=(kind,value,source='',line=0)=>{
+        const list=window.__retiredBrowserDiagnostics
+        if(list.length<30)list.push({kind,message:short(value),source:source?pathOf(source):'',line})
+      }
+      addEventListener('error',e=>{
+        if(e instanceof ErrorEvent){
+          window.__retiredBrowserErrors.push(e.message)
+          record('error',e.message,e.filename,e.lineno)
+        }else{
+          const source=e.target?.src||e.target?.href
+          if(source)record('resource error','load failed',source)
+        }
+      },true)
+      addEventListener('unhandledrejection',e=>{
+        window.__retiredBrowserErrors.push(String(e.reason))
+        record('unhandled rejection',e.reason instanceof Error?e.reason.message:String(e.reason),
+          e.reason?.stack?.match(/https?:\/\/[^\s)]+/)?.[0])
+      })
+      for(const kind of ['error','warn']){
+        const original=console[kind].bind(console)
+        console[kind]=(...args)=>{
+          for(const value of args.slice(0,3))
+            record('console.'+kind,value instanceof Error?value.name+': '+value.message:typeof value==='string'?value:'<object omitted>',
+              value instanceof Error?value.stack?.match(/https?:\/\/[^\s)]+/)?.[0]:'')
+          original(...args)
+        }
+      }
     })
     return page
   }
@@ -154,7 +233,21 @@ class DriverPage{
       ...(mobile?{screenOrientation:{type:width>height?'landscapePrimary':'portraitPrimary',angle:width>height?90:0}}:{})})
     await this.drain()
   }
-  waitForFunction(fn,arg,options){return until(()=>this.evaluate(fn,arg),options?.timeout??this.timeout)}
+  async diagnose(reason){
+    try{
+      const result=await this.raw(()=>({
+        readyState:document.readyState,bodyReady:document.body?.classList.contains('ready')??false,
+        view:document.body?.dataset.view||'',loadLabel:document.getElementById('loadLabel')?.textContent?.slice(0,150),
+        progress:document.getElementById('load')?.value,retryVisible:document.getElementById('retry')?.hidden===false,
+        diagnostics:window.__retiredBrowserDiagnostics||[]
+      }))
+      console.error('Isolated browser diagnostic '+reason,JSON.stringify(result))
+    }catch{console.error('Isolated browser diagnostic unavailable')}
+  }
+  async waitForFunction(fn,arg,options){
+    try{return await until(()=>this.evaluate(fn,arg),options?.timeout??this.timeout)}
+    catch(error){await this.diagnose('waitForFunction');throw error}
+  }
   locator(selector){
     const p=this,query=(operation,arg)=>p.evaluate(({selector,arg,operation})=>{
       const el=document.querySelector(selector)
@@ -171,11 +264,14 @@ class DriverPage{
       throw Error('Unknown native locator operation')
     },{selector,arg,operation})
     const visible=()=>query('visible')
-    const element=()=>until(async()=>{
-      if(!await visible())return false
-      const value=await p.command('POST','/element',{using:'css selector',value:selector})
-      return value[W3C]
-    },p.timeout)
+    const element=async()=>{
+      try{return await until(async()=>{
+        if(!await visible())return false
+        const value=await p.command('POST','/element',{using:'css selector',value:selector})
+        return value[W3C]
+      },p.timeout)}
+      catch(error){await p.diagnose('locate '+selector);throw error}
+    }
     const click=async touch=>{
       const id=await element()
       if(touch)await p.command('POST','/actions',{actions:[{type:'pointer',id:'native-touch',parameters:{pointerType:'touch'},actions:[
@@ -186,7 +282,10 @@ class DriverPage{
     return {
       click:()=>click(false),tap:()=>click(true),focus:async()=>{await element();assert(await query('focus'))},
       isVisible:visible,isHidden:async()=>!await visible(),
-      waitFor:({state}={state:'visible'})=>{assert.equal(state,'visible');return until(visible,p.timeout)},
+      waitFor:async({state}={state:'visible'})=>{
+        assert.equal(state,'visible')
+        try{return await until(visible,p.timeout)}catch(error){await p.diagnose('visible '+selector);throw error}
+      },
       count:()=>p.evaluate(s=>document.querySelectorAll(s).length,selector),
       getAttribute:key=>query('attribute',key),
       innerText:()=>query('text'),textContent:()=>query('content'),
@@ -198,6 +297,7 @@ class DriverPage{
 }
 
 async function main(){
+  checkFixtureSources()
   assert.equal(version(chrome),version(driver),'Preinstalled Chrome/ChromeDriver major versions mismatch')
   const read=file=>readFileSync(resolve(dist,file),'utf8')
   loadTestRules(read)
@@ -230,8 +330,21 @@ async function main(){
 }
 
 if(process.argv.includes('--check-static')){
-  for(const p of ['/index.html','/dist/game.js','/art/yinling/Yinling.glb.gz.1','/art/awakening/fujino.bin','/textures/night.webp'])assert(allowedVisualPath(p))
-  for(const p of ['/music/B02.mp3','/audio/a.wav','/sound.mp3','/art/not-a-scene.bin','/random.gz','/music/catalog.json'])assert(!allowedVisualPath(p))
+  for(const p of ['/index.html','/dist/game.js','/music/tracks.js','/art/yinling/Yinling.glb.gz.1','/art/awakening/fujino.bin','/textures/night.webp'])assert(allowedVisualPath(p))
+  for(const p of ['/music/B02.mp3','/audio/a.wav','/sound.mp3','/art/not-a-scene.bin','/random.gz','/music/catalog.json','/music/other.js','/music/tracks.js.mp3'])assert(!allowedVisualPath(p))
+  checkFixtureSources()
+  // Probe the actual local server: text metadata is served; a synthetic audio
+  // path is rejected before opening any file. No media bytes are accessed.
+  await listen(server)
+  try{
+    const local='http://127.0.0.1:'+server.address().port
+    const catalog=await fetch(local+'/music/tracks.js')
+    assert.equal(catalog.status,200)
+    assert.match(catalog.headers.get('content-type'),/^text\/javascript/)
+    assert.equal(await catalog.text(),readFileSync(resolve(dist,'music/tracks.js'),'utf8'))
+    const blocked=await fetch(local+'/music/__fixture_denied_audio__.mp3')
+    assert.equal(blocked.status,404);assert.equal(deniedAudio,1)
+  }finally{await close(server)}
   const original=readFileSync(resolve(dist,'game.js'),'utf8'),instrumented=retiredSaveGameSource(original)
   assert(instrumented.includes('window.starts=0')&&!instrumented.endsWith('requestAnimationFrame(animate)\n}'))
   console.log('Static browser fixture routes/instrumentation passed (no browser was run)')

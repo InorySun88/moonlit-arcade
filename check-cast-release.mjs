@@ -165,6 +165,20 @@ for(const id of ['sakuya','makoto']){
   place(0);place(0);await arrive(avatar,'juzo','full');place(0)
   assert(mounted(avatar,'juzo','full').parent.visible)
   assert.deepEqual(gets.slice(start).map(g=>g.name),['Juzo-Field.glb','Juzo.glb'],'one upgrade on return')
+  // Enter AFTER requesting Cinema in the field, but before the loader resolves.
+  // Finish that same request once and replace Lite; do not cache a second rig.
+  setModelQuality('1');await arrive(avatar,'juzo','lite');place(0)
+  const oldLite=watch(avatar,'juzo','lite'),before=gets.length
+  setModelQuality('2')
+  assert.deepEqual(gets.slice(before).map(g=>g.name),['Juzo.glb'])
+  assert(mounted(avatar,'juzo','lite'),'Full is still in flight')
+  actor.parkForPractice();place(0,false)
+  await arrive(avatar,'juzo','full')
+  assert(!mounted(avatar,'juzo','full').parent.visible)
+  assert(!mounted(avatar,'juzo','lite'))
+  place(0);assert(mounted(avatar,'juzo','full').parent.visible)
+  assert.equal(gets.length,before+1,'do not fetch or decode that Full again on return')
+  await released('juzo Lite replaced during practice',oldLite)
   globalThis.fetch=fetchModel;wall.open=true
   actor.update(true,at,.1,null)
   const leaving=watch(avatar,'juzo','full')

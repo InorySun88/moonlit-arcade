@@ -19,13 +19,13 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     return modelTier
   }
   function parkForPractice(){
-    if(skin&&!practiceTier)practiceTier=skin.tier||modelTier
+    // Keep the tier the field already requested, even if it has not mounted yet.
+    if(skin&&!practiceTier)practiceTier=modelTier
   }
   function resume(retry=false){
     if(practiceTier){
-      const deferred=practiceTier!==modelTier
       practiceTier=null
-      if(deferred)skin?.refresh()
+      skin?.refresh() // joins a pending load, or retries a failed field upgrade
     }
     return prepare(retry)
   }
@@ -57,6 +57,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     stand.removeFromParent()
   }
   function reconnect(){
+    if(practiceTier&&modelTier==='full')return // retry the hidden upgrade back at the post
     if(state==='failed')prepare(true)
     else if(state==='ready')skin?.refresh()
   }

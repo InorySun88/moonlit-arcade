@@ -161,6 +161,27 @@ if(process.argv.includes('--browser')){
         },save)
       }
       await mount()
+      if(touch&&size==='740x350'&&!report){
+        // A physical card needs a position only for motion. Test a real legal card
+        // under reduced motion: draw/acquisition handling still runs, FLIP must not.
+        await page.locator('#battleLesson [data-act="guideNext"]').tap()
+        const got=await page.evaluate(()=>{
+          const proto=HTMLElement.prototype,original=Object.getOwnPropertyDescriptor(proto,'offsetLeft')
+          let reads=0
+          Object.defineProperty(proto,'offsetLeft',{...original,get(){
+            if(this.parentElement?.id==='hand')reads++
+            return original.get.call(this)
+          }})
+          try{
+            const card=document.querySelector('#hand .lessonTarget')
+            if(!card)throw Error('No legal opening-lesson card')
+            card.click()
+            return {reads,played:window.received.some(r=>r.type==='play'&&r.ok)}
+          }finally{Object.defineProperty(proto,'offsetLeft',original)}
+        })
+        assert.deepEqual(got,{reads:0,played:true},'reduced motion must play without measuring the hand')
+        await mount()
+      }
       const main=['potion','draw','details'],tools=['speed','auto','view','sound','full','settings'],seen=[]
       const lesson=await page.evaluate(()=>controls()),next=lesson.buttons.find(b=>b.name==='guideNext'),leave=lesson.buttons.find(b=>b.name==='guideSkip')
       seen.push('lesson '+Math.round(next.w)+'x'+Math.round(next.h))

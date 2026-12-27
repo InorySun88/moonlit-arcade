@@ -488,10 +488,10 @@ export function atmosphere(scene,map,world,U,fieldAirMaterials={}){
     mesh.layers.enable(2)
     scene.add(mesh)
   }
-  function lights(sites,embers){
+  function lights(positions,sizes,embers){
     const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(sites.flatMap(([x,y,z])=>[x,y,z]),3))
-    g.setAttribute('size',new T.Float32BufferAttribute(sites.map(p=>p[3]),1))
+    g.setAttribute('position',positions)
+    g.setAttribute('size',sizes)
     const key=embers?"ember":"dust"
     const shader=fieldAirMaterials[key]??=material(`
       uniform float time,limit,pixels;
@@ -535,13 +535,26 @@ export function atmosphere(scene,map,world,U,fieldAirMaterials={}){
     if(!embers)depthLimitDust(points)
     install(points)
   }
-  lights(world.flames,true)
-  const dust=[]
-  for(const c of map.tiles.values())for(let j=0;j<(map.curtain||map.survey?6:23);j++){
-    dust.push([c.x+7.6*(rand()-.5),c.h+.51+rand()*5.3,c.z+7.6*(rand()-.5),.009+rand()**2*.044])
+  // Fill the final GPU attributes in seed order. The chapel rain and beams use the same RNG afterwards.
+  function cloud(count){
+    const positions=new T.Float32BufferAttribute(3*count,3),sizes=new T.Float32BufferAttribute(count,1)
+    const p=positions.array,s=sizes.array
+    let i=0
+    return {positions,sizes,add(x,y,z,size){
+      const j=3*i
+      p[j]=x;p[j+1]=y;p[j+2]=z;s[i++]=size
+    }}
   }
-  for(const x of world.stages)for(let i=0;i<245;i++)dust.push([x+12*rand()-6,.16+4.3*rand(),rand()*10-6,.01+rand()*.04])
-  lights(dust,false)
+  const embers=cloud(world.flames.length)
+  for(const [x,y,z,size] of world.flames)embers.add(x,y,z,size)
+  lights(embers.positions,embers.sizes,true)
+  const density=map.curtain||map.survey?6:23
+  const dust=cloud((map.tiles.size??map.tiles.length)*density+world.stages.length*245)
+  for(const c of map.tiles.values())for(let j=0;j<density;j++)
+    dust.add(c.x+7.6*(rand()-.5),c.h+.51+rand()*5.3,c.z+7.6*(rand()-.5),.009+rand()**2*.044)
+  for(const x of world.stages)for(let i=0;i<245;i++)
+    dust.add(x+12*rand()-6,.16+4.3*rand(),rand()*10-6,.01+rand()*.04)
+  lights(dust.positions,dust.sizes,false)
   if(map.chapel){
     // One draw for the uncovered pool. Drop heads and tails share a phase
     // so the wrap never produces a streak the full height of the court.

@@ -68,7 +68,7 @@ export default function({G,battle,cast,cards,quote,initialState}){
         G.selectEnemy(run,target);const rng=run.rng,p=quote(run,uid)
         const eagle=step===4&&target===0 // 鹰眼 needs the selected prey.
         assert.equal(run.rng,rng);assert.equal(!!p.bond?.crit,eagle)
-        assert.match(p.note,eagle?/^全体\d+% · 必暴击$/:/^全体\d+% · 仅追踪目标必暴$/)
+        assert.match(p.note,eagle?/^全体 · 当前目标\d+% · 必暴击$/:/^全体 · 当前目标\d+% · 仅追踪目标必暴$/)
       }
     }
     assert(G.playCard(run,ix).ok)

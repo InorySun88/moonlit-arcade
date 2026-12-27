@@ -1,3 +1,4 @@
+import {handDetail} from './spear-mark-preview.js'
 import {avenueGuide,sealTextEn} from './chapter-two-route.js'
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
 import {farewell,lessonCard,sameCard} from './first-battle.js'
@@ -627,7 +628,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   const lessonWord=i=>i===selection?translate('Tap again','再点一次'):translate('Play this','出这张')
   // The badge is hidden from screen readers, so the card's spoken name always repeats it.
   function badge(card,mark){
-    card.querySelector('.linkMark').textContent=mark
+    cardText(card.querySelector('.linkMark'),mark)
     card.setAttribute('aria-label',(+card.dataset.i+1)+' · '+card.dataset.name+'　'+mark+' '+card.spoken)
   }
   function handMarks(){
@@ -643,12 +644,17 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       badge(card,i===pick?lessonWord(i):'')
     }
   }
-  function drawHand(){
+  // No FLIP when reduced motion is enabled: membership suffices for acquisition badges.
+  const places=()=>new Map([...hand.children].map(card=>[card,reduced.matches?0:card.offsetLeft]))
+  // Avoid replacing an unchanged text node in every surviving hand card.
+  const cardText=(node,value)=>{const next=String(value??'');if(node.textContent!==next)node.textContent=next}
+  function drawHand(known){
     const b=s.battle
     if(!b)return
     const n=b.hand.length,old=[...hand.children]
-    const order=[],best=comboGuide(b)
-    const before=new Map(old.map(card=>[card,card.offsetLeft]))
+    const wide=hud.classList.contains('withCombo'),order=[],best=comboGuide(b)
+    // A play measures the cards before it changes the panels. Only the combo line resizes them.
+    const before=known&&wide===hud.classList.contains('withCombo')?known:places()
     hand.style.setProperty('--cards',Math.max(n,1))
     const taught=guided(),pick=taught?lessonPick():best
     for(const [index,id] of b.hand.entries()){
@@ -689,7 +695,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const mark=taught?index===pick?lessonWord(index):'':!why&&p?.blade?.open?'开刃':p?.vent?'排热':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===pick?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
       tag.classList.toggle('ruleCue',!!rule)
-      tag.textContent=cue
+      cardText(tag,cue)
       card.classList.toggle('inscribed',!!card.querySelector('.crest'))
       card.classList.toggle('signature',!!c.aspect)
       card.classList.toggle('resonant',!!(combo||flow))
@@ -710,8 +716,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       card.classList.toggle('queued',queued?.index===index)
       card.style.setProperty('--tilt',offset*Math.min(3.31,16/n)+'deg')
       card.style.setProperty('--dip',Math.min(26,offset*offset*3.22)+'px')
-      card.querySelector('.cost b').textContent=cost
-      card.querySelector('em').textContent=index<10?(index+1)%10:''
+      cardText(card.querySelector('.cost b'),cost)
+      cardText(card.querySelector('em'),index<10?(index+1)%10:'')
       card.querySelector('small').textContent=why===heatLock?'过热中':why||(c.link?(p.heatCap===b.heatCap?'上限已满':'上限+100%')+' · '+(c.link.keep?'保留已排热量':'已排热量归零'):
         (p?.payment?'支付'+p.payment.amount+' · ':risk?'将过热 · ':'')+(combo?(p.note?p.note+' · ':'')+benefit(combo):p?.note||clauses(c)[0].split(/。| · /)[0]))
       card.classList.toggle('enhanced',!!p?.boosted&&!why)
@@ -723,9 +729,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     order.forEach((card,i)=>{
       if(hand.children[i]!==card)hand.insertBefore(card,hand.children[i]||null)
     })
+    // Read every new place first: a layout read after each animation starts styles over again.
+    const after=places()
     for(const card of hand.children){
       if(card===drag?.card)continue
-      const x=before.get(card)
+      const x=before.get(card),to=after.get(card)
       if(x===undefined){
         const source=b.cardAcquisition?.[card.dataset.id]
         if(!reduced.matches)card.animate([
@@ -740,7 +748,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
           card.append(stamp)
           setTimeout(()=>stamp.remove(),550)
         }
-      }else if(x!==card.offsetLeft&&!reduced.matches)card.animate([{translate:(x-card.offsetLeft)+'px 0'},{translate:'0 0'}],{duration:142,easing:'ease-out'})
+      }else if(x!==to&&!reduced.matches)card.animate([{translate:(x-to)+'px 0'},{translate:'0 0'}],{duration:142,easing:'ease-out'})
     }
   }
   const explanation=$('explain')
@@ -789,7 +797,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const c=G.definition(s,id),reason=G.cardReason(s,i)
     const p=handPlan(s,c,i),rule=cardRule(c,p)
     const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id),[own,shared]=clauses(c)
-    const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
+    const hints=[!reason&&handDetail(b,c,p),c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
       practiceGateHint(b)].filter(Boolean)
     box.dataset.i=i
     box.classList.toggle('touchRead',tapped)
@@ -862,15 +870,17 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const card=[...hand.children].find(el=>el.dataset.id===e.instanceId)
       if(card)launchRects.set(e.instanceId,releaseRect||card.getBoundingClientRect())
     }
+    const before=action.type==='play'&&!changed?places():null
+    room=measure()
     hud.classList.add('busy')
     hud.classList.toggle('linking',linking)
     // Rules resolve synchronously. Cues animate the result but do not change the hand;
     // retargets during a link window still redraw it. Consume this once at completion.
-    preparedHand=action.type==='play'&&!changed?s.battle:null
+    preparedHand=before?s.battle:null
     if(preparedHand){
       partyStatus(s.battle)
       resources(s.battle)
-      drawHand()
+      drawHand(before)
     }
     if(beforeHits)chain(beforeHits,beforeScale)
     duel.run(events.events,action)
@@ -1042,11 +1052,17 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     cast.hidden=false
     cast.style.opacity='0'
   }
+  // A flying card needs the stage size every frame. Ask for it while the layout is still clean.
+  let room=null
+  const measure=()=>({w:hud.clientWidth,h:hud.clientHeight})
+  const forgetRoom=()=>{room=null}
+  window.addEventListener('resize',forgetRoom)
+  $('phoneRotation').addEventListener('rotationchange',forgetRoom)
   function artFrame(q,t,point){
     if(cast.hidden)return
     if(cast.className==='flight'){
       if(t>=1){cast.hidden=true;return}
-      const {clientWidth:w,clientHeight:h}=hud
+      const {w,h}=room??=measure()
       const x=launchRect?launchRect.x+launchRect.width/2:w*.5
       const y=launchRect?launchRect.y+launchRect.height/2:h*.86
       const u=fade(t,.21,1),lift=Math.sin(Math.PI*t)

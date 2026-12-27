@@ -99,7 +99,8 @@ if(process.argv.includes('--browser')){
           const result=dispatch(action);window.received.push({type:action.type,index:action.index,ok:result.ok});return result
         }
         if(!save&&!s.openingLesson)throw Error('no opening lesson')
-        const duel=new Proxy({active:false,locked:false,nextForm:'壹式',begin(ui){this.active=true;ui.complete()},close(){this.active=false},run(){play.end();play.begin()},pick:()=>-1},{get:(o,k)=>k in o?o[k]:noop})
+        const duel=new Proxy({active:false,locked:false,waveHandoff:false,nextForm:'壹式',begin(ui){this.active=true;ui.complete()},close(){this.active=false},run(){play.end();play.begin()},pick:()=>-1},{get:(o,k)=>k in o?o[k]:noop})
+        window.setWaveHandoff=active=>{duel.waveHandoff=active}
         const play=createPlay({trip,duel,roster:{},release:noop,hint:noop,coach:{closePortrait:noop},preferences:noop,sound:noop,effect:noop,translate:(en,zh)=>zh})
         const shown=e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible'
         // The renderer clears these when its opening shot ends.
@@ -162,6 +163,16 @@ if(process.argv.includes('--browser')){
       }
       await mount()
       if(touch&&size==='740x350'&&!report){
+        // The mock must expose the real boolean waveHandoff contract: native
+        // target taps are blocked during the handoff, then permitted afterward.
+        await page.evaluate(()=>{fight(2);setWaveHandoff(true)})
+        const target=page.locator('#adversaries [data-act="target 1"]')
+        await target.tap()
+        assert.deepEqual(await page.evaluate(()=>window.received),[],'target selection must wait for the wave handoff')
+        await page.evaluate(()=>setWaveHandoff(false))
+        await target.tap()
+        assert.deepEqual(await page.evaluate(()=>window.received.at(-1)),{type:'selectEnemy',index:1,ok:true},'target selection must resume after the wave handoff')
+        await mount()
         // A physical card needs a position only for motion. Test a real legal card
         // under reduced motion: draw/acquisition handling still runs, FLIP must not.
         await page.locator('#battleLesson [data-act="guideNext"]').tap()

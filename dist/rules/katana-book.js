@@ -27,6 +27,21 @@ function back(s,id){
   if(!remove(b.discard,id))return false
   unspend(b,id);b.draw.push(id);return true
 }
+// The physical 莲华 pays once, even if its first impact opens a new wave.
+export function settleLink(s,d,p){
+  const b=s.battle,pool=b.discard.slice(),picked=new Set()
+  // Uniform sampling without replacement. Only shrink the sampling window;
+  // retain the relative order of every UID left in the actual graveyard.
+  for(let n=pool.length;n>pool.length-p.hits;n--){
+    const i=Math.floor(G.rng(s)*n)
+    picked.add(pool[i]);pool[i]=pool[n-1]
+  }
+  b.discard=b.discard.filter(id=>!picked.has(id))
+  b.spent=b.spent.filter(id=>!picked.has(id))
+  for(const id of picked){delete b.dawnFees[id];b.draw.push(id)}
+  shuffle(s);b.heatUsed+=p.linkVent
+  log(b,'book-link',{source:d.id,returned:p.hits,vent:p.linkVent})
+}
 function hand(s,from,id){
   const b=s.battle
   if(!id||!remove(b[from],id))return
@@ -207,7 +222,8 @@ export function afterMove(s,d,p,ctx){
     back(s,uid);spirit.charge(b,-10);G.effect(s,{op:'heal',amount:Math.round(G.actorAtk(s)*.3)},ctx)
     if(n===2||b.bookGauge<10||!grave(c=>c.move?.school==='lotus').length)shuffle(s)
   }
-  if(k==='link'){
+  // A borrowed face keeps the copying card's original payment and payload.
+  if(k==='link'&&p.linkVent==null){
     for(let i=0;i<p.hits;i++){const uid=rand(s,b.discard);if(!uid)break;back(s,uid)}
     if(p.hits)shuffle(s)
   }

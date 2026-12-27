@@ -102,6 +102,7 @@ export function cardRule(d,p){
     const printed=fee({},d),[cost,badge]=costView(m,printed),power=m.counter?'全体反击 '+m.counter+'% ×1':m.power?(m.all?'全体':'单体')+' '+m.power+'% ×'+(m.sword==='dawn'?'连击':m.hits||1):'无攻击'
     return {label:[d.school,power,m.gate?'需'+m.gate+'%热量':'',m.counter?'无需热量':cost].filter(Boolean).join(' · '),badge,text:'',chain:accent(d)}
   }
+  if(m.book==='link')return {label:d.school+' · 每击排热'+m.use+'%',badge:p?.linkVent?'排'+p.linkVent:'排'+m.use+'/击',text:'单体 · 每击'+m.power+'%',chain:accent(d)}
   if(m.book==='crown')return {label:'红莲流 · 焚苑送墓触发 · 未满热才升温100%',badge:'触发',text:'先洗回、加攻；已满热不追击',chain:accent(d)}
   if(m.book==='isshin')return {label:'胧月流 · 反击 · 无热量费用',text:'结束回合，逐段必闪；反击消耗炼气',chain:accent(d)}
   const fin=finishTypes[m.finish]
@@ -120,7 +121,9 @@ export function forecast(b,d,p){
   const lock=gaugeLock(b,d.move)||swarmLock(b,d.move)
   if(lock)return lock
   if(p.chargeReset)return '真蓄 · 热量清零 · 蓄力 '+p.chargeStacks+'/5 · 本回合上限 '+p.heatCap+'%'
-  if(p.blade?.open)return '开刃 · '+spirit.ranks[p.blade.rank]+'　热量／已排热 → 0%　上限 '+b.heatCap+'% → '+p.heatCap+'%'
+  const paid=p.linkVent!=null?'合计排热'+p.linkVent+'%　':''
+  if(p.linkVent===0)return b.discard.length?'可排余热不足'+d.move.use+'%':'墓地没有可洗回的牌'
+  if(p.blade?.open)return paid+'开刃 · '+spirit.ranks[p.blade.rank]+'　热量／已排热 → 0%　上限 '+b.heatCap+'% → '+p.heatCap+'%'
   if(d.move?.mirror==='keep'&&p.as)return '留影 · '+p.as.copiedName+'　热量 '+b.heat+'% → '+p.heat+'% / '+p.heatCap+'%'
   if(d.mantle)return '化身 · 热量 '+b.heat+'% → 0% · 补正回满'
   if(shadow(d.move)||converted(p)){
@@ -142,7 +145,7 @@ export function forecast(b,d,p){
   const payment=pay?'支付 '+pay.amount+'（'+(pay.shield?'盾−'+pay.shield+' ':'')+'生命−'+pay.hp+'）　':''
   if(usesHeat(d.move)||p.vent){
     const free=available(b),cost=p.vent?d.move.heat:d.move.use||1
-    return payment+(p.channel?p.hits+'击　':'')+'热量 '+b.heat+'% 不变　可用 '+free+'%'+(free<cost?'':' → '+(b.heat-p.heatUsed)+'%')+
+    return paid+payment+(p.channel?p.hits+'击　':'')+'热量 '+b.heat+'% 不变　可用 '+free+'%'+(free<cost?'':' → '+(b.heat-p.heatUsed)+'%')+
       (p.heatCap!==b.heatCap?'　上限 '+p.heatCap+'%':'')+(p.chargeFocus?'　'+p.note:'')
   }
   const heat=payment+(p.channel?p.hits+(d.move.thousand?'轮　':'击　'):'')+'热量 '+b.heat+'% → '+p.heat+'% / '+p.heatCap+'%'
@@ -302,9 +305,11 @@ export function plan(s,d,i,choice){
     great.prepare(s,skill,p,path)
   }
   if(m?.book==='link'){
-    p.hits=Math.min(blade?.open?1:Infinity,b.discard.length,Math.floor(available(b)/15))
-    if(!blade?.open)p.heatUsed=b.heatUsed+p.hits*15
-    p.note='洗回并排热 · '+p.hits+'击'
+    // Reserve the whole activation from the real pre-open pools, not the reset preview.
+    p.hits=Math.min(b.discard.length,Math.floor(Math.max(0,available(b))/m.use))
+    p.linkVent=p.hits*m.use
+    if(!blade?.open)p.heatUsed=b.heatUsed+p.linkVent
+    p.note='洗回'+p.hits+'张 · 单体'+p.hits+'击'
   }
   if(pick?.bookPick)p.bookPick=pick.bookPick
   if(book.chooses(m)&&choice!=null){
@@ -398,7 +403,7 @@ function calculate(s,d,i,pick,blade){
     note:p.note||mix,breath,bond,targetMode,vent,payment:payment(s,d),reduction:warmth-amount})
   if(m.book){p.bookAir=!!foe.airborne;if(m.school==='oboro')p.heldThunder=b.hand.filter(id=>G.definition(s,id).move?.book==='thunder')}
   if(!m.book&&d.schoolId==='oboro'&&!m.pursuit)p.pursuits=b.hand.filter(uid=>G.definition(s,uid).move?.pursuit)
-  if(m.use&&price.mode==='vent'&&price.amount<=available(b)&&!p.detail)p.detail='排热后强攻+'+useBonus({gate:true},heatUsed)+'% · 终结+'+useBonus({finish:true},heatUsed)+'%'
+  if(m.use&&m.book!=='link'&&price.mode==='vent'&&price.amount<=available(b)&&!p.detail)p.detail='排热后强攻+'+useBonus({gate:true},heatUsed)+'% · 终结+'+useBonus({finish:true},heatUsed)+'%'
   if(copied)p.as=d
   if(blade){p.blade=blade;p.openingBlade=blade.open}
   if(m.school==='lotus'&&!m.book)planLotus(s,d,p)
@@ -508,6 +513,7 @@ function stack(s,e,m,cap=4){
 function resolve(s,d,ctx,p){
   const b=s.battle,skill=p.as||d
   delete b.dawnFees[d.id]
+  if(p.linkVent)book.settleLink(s,d,p)
   spirit.applyQuote(s,p,ctx)
   if(!b.summon)mirror.begin(s,d,ctx,p)
   if(p.as&&(skill.link||skill.mantle||p.fizzle)){b.heat=p.heat;b.heatUsed=p.heatUsed}
@@ -635,7 +641,7 @@ function applyMove(s,d,ctx,p){
   if(p.aspect)G.forms.apply(s,m,p)
   // Always critical against this one enemy, whoever is selected.
   ctx.prey=p.art?.prey
-  if(!echo&&(p.casts==null&&!p.channel||p.as)){
+  if(!echo&&p.linkVent==null&&(p.casts==null&&!p.channel||p.as)){
     b.heat=p.heat
     b.heatUsed=p.heatUsed
   }

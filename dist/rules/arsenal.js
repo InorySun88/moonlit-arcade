@@ -263,6 +263,12 @@ function migrateDaggerCycle(b){
 // Saved battles snapshot card faces, including physical UIDs in frozen piles.
 function migrateBlade(b){
   if(!b?.arm)return
+  // Active fights snapshot printed faces. Refresh only this obsolete text;
+  // never redeal a saved card, recompute an earlier cast, or reset its resources.
+  const link=cards.katana_lotus_link,old=b.cardData?.[link.id]
+  if(old&&old.desc!==link.desc)for(const d of Object.values(b.cardData)){
+    if((d.origin||d.id)===link.id)d.desc=link.desc
+  }
   // Imported saves may have a stale inactive bar, but never discard a same-
   // weapon save's progress or the shared heat limit already earned this turn.
   if(b.arm!=='katana')clearBladeGauge(b)
@@ -364,6 +370,7 @@ function migrate(s){
   if(s.campaignMode===chapter.mode){
     migrateDaggerCycle(s.battle)
     chapter.win(s)
+    G.restoreSunMastery(s)
     unlock(s)
     refresh(s)
     if(s.checkpoint)migrate(s.checkpoint)

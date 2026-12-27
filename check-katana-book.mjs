@@ -245,12 +245,49 @@ export function checkBook({G,battle,play,index,verifyPiles,cardRule,forecast}){
     assert.equal(evt(b,lotus('crown')).length,1);assert(b.lotusAttack>0&&b.lotusAttack<=200)
     assert.equal(b.heat,100);verifyPiles(s)
   }
-  for(const free of [0,14,15,29,30,45]){
-    const {s,b}=setup('lotus',[lotus('link')]);b.heat=free
-    for(const k of ['spark','rain','graft'])place(s,'discard',lotus(k))
-    const u=b.hand[0];if(free<15){assert.match(G.cardReason(s,0),/排热/);continue}
-    take(s,u);const n=Math.floor(free/15)
-    assert.deepEqual([b.heatUsed,evt(b,lotus('link')).length],[15*n,n]);verifyPiles(s)
+  // Continue an in-flight pre-update save with the former printed card text.
+  {
+    const {s,b}=setup('lotus',[lotus('link')]),uid=b.hand[0],old=structuredClone(s)
+    for(const face of Object.values(old.battle.cardData))if((face.origin||face.id)===lotus('link'))face.desc='old printed effect'
+    const resumed=G.migrate(old),rb=resumed.battle
+    assert.equal(G.definition(resumed,uid).desc,cards[lotus('link')].desc)
+    for(const k of ['hand','draw','discard'])assert.deepEqual(Array.from(rb[k]),Array.from(b[k]))
+    assert.deepEqual([rb.heat,rb.heatUsed],[b.heat,b.heatUsed])
+  }
+  // 莲华 pairs actual discarded UIDs with *unspent* heat before damage or opening.
+  // Cards in hand, the draw pile and the excluded zone never increase its count.
+  for(const cardsInGrave of [0,1,5])for(const free of [0,14,15,29,30,40,100]){
+    const {s,b}=setup('lotus',[lotus('link')])
+    b.heat=100;b.heatUsed=b.heat-free
+    const switchCard=s.loadouts.katana.find(id=>cards[id].link)
+    const grave=[switchCard,lotus('spark'),lotus('rain'),lotus('graft'),lotus('spark')].slice(0,cardsInGrave)
+      .map(id=>place(s,'discard',id))
+    const excluded=place(s,'excluded',lotus('pluck'))
+    b.spent.push(...grave);for(const uid of grave)b.dawnFees[uid]=7
+    const uid=b.hand[0],d=G.definition(s,uid),n=Math.min(cardsInGrave,Math.floor(free/15))
+    const before=JSON.stringify(s),p=G.combos.plan(s,d,0),hint=G.combos.hint(s,true)
+    assert.deepEqual([p.hits,p.linkVent],[n,n*15])
+    assert.equal(JSON.stringify(s),before,'preview and recommendation must not roll or move a card')
+    assert.equal(hint,n?0:-1)
+    if(!n){
+      assert.match(G.cardReason(s,0),cardsInGrave?/排热/:/墓地/);assert(!G.playCard(s,0).ok)
+      assert.equal(JSON.stringify(s),before,'no free opening hit, spend or pile change');continue
+    }
+    assert.equal(cardRule(d,p).badge,'排'+n*15)
+    assert.match(forecast(b,d,p),new RegExp('合计排热'+n*15+'%'))
+    assert.match(p.note,new RegExp('洗回'+n+'张.*'+n+'击'))
+    const from=b.events.length;take(s,uid)
+    const events=b.events.slice(from),paid=events.filter(e=>e.type==='book-link')
+    assert.equal(paid.length,1);assert.deepEqual([paid[0].returned,paid[0].vent],[n,n*15])
+    assert(events.indexOf(paid[0])<events.findIndex(e=>e.type==='skill-impact'))
+    // The ordinary post-card hand refill can immediately draw a returned card.
+    const returned=grave.filter(id=>b.draw.includes(id)||b.hand.includes(id))
+    assert.equal(returned.length,n)
+    assert.deepEqual(Array.from(b.discard),[...grave.filter(id=>!returned.includes(id)),uid])
+    assert(returned.every(id=>!b.spent.includes(id)&&!(id in b.dawnFees)))
+    assert(b.excluded.includes(excluded))
+    assert.deepEqual([b.heat,b.heatUsed,evt(b,lotus('link')).length],[100,100-free+15*n,n])
+    verifyPiles(s)
   }
   {
     const {s,b}=setup('lotus',[lotus('veil')]);b.heat=15;b.bookGauge=0;s.hp=1
@@ -263,9 +300,15 @@ export function checkBook({G,battle,play,index,verifyPiles,cardRule,forecast}){
     const {s,b}=setup('lotus',[lotus('link')]);b.bookGauge=100;b.heat=45
     for(const k of ['spark','rain','graft'])place(s,'discard',lotus(k))
     const uid=b.hand[0],p=G.combos.plan(s,G.definition(s,uid),0)
-    assert(p.blade.open);assert.equal(p.hits,1);take(s,uid)
+    assert(p.blade.open);assert.equal(p.hits,3)
+    assert.match(forecast(b,G.definition(s,uid),p),/排热45%.*开刃/)
+    const from=b.events.length;take(s,uid)
+    const events=b.events.slice(from),paid=events.findIndex(e=>e.type==='book-link'),open=events.findIndex(e=>e.type==='blade-open')
+    assert(paid>=0&&paid<open&&open<events.findIndex(e=>e.type==='skill-impact'))
+    assert.deepEqual([events[paid].returned,events[paid].vent],[3,45])
     assert.deepEqual([b.bookRank,b.bookGauge,b.heat,b.heatUsed,b.refined],[1,25,0,0,1])
-    assert.equal(evt(b,lotus('link')).length,1,'the very first paid return opens; no free second or third')
+    assert.equal(evt(b,lotus('link')).length,3,'opening resets heat only after all three funded hits are reserved')
+    assert.deepEqual(Array.from(b.discard),[uid])
     verifyPiles(s)
   }
   {

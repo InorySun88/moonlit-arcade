@@ -152,6 +152,19 @@ for(const id of ['sakuya','makoto']){
   place(3.95);place(0);await arrive(avatar,'juzo','full');place(0)
   assert.deepEqual(gets.slice(2).map(g=>g.name),['Juzo.glb'],'on return load only the selected tier, once')
   assert(mounted(avatar,'juzo','full').parent.visible)
+  // The post can be visible in an all-card save when the player opens a drill.
+  // Unlike leaving this floor, practice keeps the resident ready for a quick exit.
+  const start=gets.length
+  actor.parkForPractice();place(0,false)
+  setModelQuality('1');await arrive(avatar,'juzo','lite') // still drop an unused Full
+  for(const q of ['2','1','2'])setModelQuality(q)
+  await turn()
+  assert.deepEqual(gets.slice(start).map(g=>g.name),['Juzo-Field.glb'],'no hidden Full reads')
+  assert(!mounted(avatar,'juzo','lite').parent.visible)
+  actor.parkForPractice() // another sparring round must not implicitly resume the field
+  place(0);place(0);await arrive(avatar,'juzo','full');place(0)
+  assert(mounted(avatar,'juzo','full').parent.visible)
+  assert.deepEqual(gets.slice(start).map(g=>g.name),['Juzo-Field.glb','Juzo.glb'],'one upgrade on return')
   globalThis.fetch=fetchModel;wall.open=true
   actor.update(true,at,.1,null)
   const leaving=watch(avatar,'juzo','full')

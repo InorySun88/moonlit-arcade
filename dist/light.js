@@ -791,28 +791,36 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     const step=rehearsed.get(mesh),materials=[mesh.material].flat()
     holdLightCount()
     renderer.setRenderTarget(color)
-    if(!step){
-      rehearsed.set(mesh,{done:false,textures:materials.flatMap(m=>Object.values(m).filter(v=>v?.isTexture&&v.image))})
-      renderer.compile(mesh,camera,scene)
-    }else if(step.textures.length)renderer.initTexture(step.textures.pop())
-    else if(materials.every(m=>renderer.properties.get(m).currentProgram?.isReady()!==false)){
-      step.done=true
-      scene.traverseVisible(o=>{if(o.isLight)lit.push(o)})
-      const maps=lit.map(o=>o.shadow?.map),sphere=mesh.boundingSphere
-      for(const o of [mesh,...lit])o.layers.enable(stageLayer)
-      for(const o of lit)if(o.shadow)o.shadow.map=null
-      // A skinned mesh keeps the sphere of its first pose for sorting: leave that to the real frame.
-      if(sphere!==undefined)mesh.boundingSphere=anywhere
-      root.visible=true
-      renderer.shadowMap.needsUpdate=quality>0
-      renderer.render(scene,stage)
-      root.visible=shown
-      if(sphere!==undefined)mesh.boundingSphere=sphere
-      for(const [i,o] of lit.entries())if(o.shadow){o.shadow.map?.dispose();o.shadow.map=maps[i]}
-      for(const o of [mesh,...lit])o.layers.disable(stageLayer)
-    }
-    renderer.setRenderTarget(null)
+    try{
+      if(!step){
+        renderer.compile(mesh,camera,scene)
+        rehearsed.set(mesh,{done:false,textures:materials.flatMap(m=>Object.values(m).filter(v=>v?.isTexture&&v.image))})
+      }else if(step.textures.length){
+        renderer.initTexture(step.textures.at(-1));step.textures.pop()
+      }else if(materials.every(m=>renderer.properties.get(m).currentProgram?.isReady()!==false)){
+        scene.traverseVisible(o=>{if(o.isLight)lit.push(o)})
+        const maps=lit.map(o=>o.shadow?.map),sphere=mesh.boundingSphere
+        for(const o of [mesh,...lit])o.layers.enable(stageLayer)
+        for(const o of lit)if(o.shadow)o.shadow.map=null
+        // A skinned mesh keeps the sphere of its first pose for sorting: leave that to the real frame.
+        if(sphere!==undefined)mesh.boundingSphere=anywhere
+        root.visible=true
+        renderer.shadowMap.needsUpdate=quality>0
+        try{renderer.render(scene,stage)}finally{
+          root.visible=shown
+          if(sphere!==undefined)mesh.boundingSphere=sphere
+          for(const [i,o] of lit.entries())if(o.shadow){o.shadow.map?.dispose();o.shadow.map=maps[i]}
+          for(const o of [mesh,...lit])o.layers.disable(stageLayer)
+        }
+        step.done=true
+      }
+    }finally{renderer.setRenderTarget(null)}
     return true
+  }
+  // The same during play. A lost context has to come back first.
+  function prepare(root){
+    if(renderer.getContext().isContextLost())return true
+    return rehearse(root)
   }
   let quality=1
   function resize(q=quality){
@@ -899,5 +907,8 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   }
   sky.layers.enable(2)
   resize()
-  return {render,resize,rehearse}
+  return {render,resize,rehearse,
+    // Not there without this extension: a link can then only be waited for, so doing it early would
+    // just move the long frame.
+    get prepare(){return renderer.extensions.has('KHR_parallel_shader_compile')?prepare:undefined}}
 }

@@ -2,7 +2,7 @@
 export const characterAssets={
   fujino:'Fujino', yae:'Yae', sosuke:'Sosuke', yayoi:'Yayoi', akari:'Akari', tsubaki:'Tsubaki',
   sakuya:'Sakuya',
-  makoto:'Makoto',
+  makoto:'Makoto', juzo:'Juzo',
   lord_1:'Rider', lord_2:'Bishop', lord_3:'Ziwei', lord_4:'Huansha', lord_5:'Hailongji',
   lord_6:'Qiangwei', lord_7:'Jinri', lord_8:'Chifei',
   court_ember:'Ember', court_thread:'Thread', court_tide:'Tide', court_frost:'Frost'

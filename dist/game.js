@@ -1260,6 +1260,8 @@ async function boot(){
         nearby.color.setHex(arena.lord?0xff4145:0xffbd91);nearby.intensity=arena.lord?2.17:.83
       }
       world.update(camera.position,dt)
+      // A resumed Field Post battle can reach the assist before Juzo has had a visible frame.
+      if(trip.state.battle?.fieldPostAssist==='pending')gunner.rehearse(pipeline3d.rehearse)
       pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition,arena.rift)
       return
     }

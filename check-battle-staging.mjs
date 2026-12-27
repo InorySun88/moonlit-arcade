@@ -48,11 +48,12 @@ function play(family,school,card,air,as,opts={}){
   const ids=b.enemies.map(e=>e.instanceId),contacts=new Set()
   // How far each enemy is moved before this card has hurt it: for the whole card if it dodges.
   const hurt=new Set(),pushed=[0,0],lifted=[-1,-1],tilted=[0,0]
+  let hurtAt=Infinity,aftermath=0
   const signature=h=>[h.type,h.target,h.hit,h.hp||0,h.shield||0,h.violet||0,!!h.slam]
   let clip=null,frames=0
   duel.begin(new Proxy({beat(c){clip=c},hit(h){
     if(h.type==='damage'&&h.target)shown.push(h.target)
-    if(h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0))hurt.add(h.target)
+    if(h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0)){hurt.add(h.target);hurtAt=clock}
     if(probe&&clip?.kind==='strike'&&clip.id===probe.id){
       observed.push(signature(h))
       if(h.type==='damage'&&h.hit===probe.last)contacts.add(h.target)
@@ -83,11 +84,13 @@ function play(family,school,card,air,as,opts={}){
   hand(card,...(opts.extra||[]))
   const start=roots.map(o=>o.position.y),result=trip.dispatch(action)
   assert(result.ok,card+' '+result.reason)
+  // Hit first, dodged from then on.
+  if(opts.dodgeAfter)result.events=result.events.map(h=>h.type==='damage'&&h.hit>opts.dodgeAfter?{...h,type:'evade',hp:0,shield:0,violet:0}:h)
   const hit=b.enemies.map(e=>result.events.some(h=>h.type==='damage'&&h.target===e.instanceId))
   const rules=JSON.stringify(s)
   duel.run(as?result.events.map(e=>e.id===card?{...e,id:as}:e):result.events,action)
   const low=[9,9],early=[9,9],from=roots.map(o=>o.position.clone());let first=null
-  hurt.clear()
+  hurt.clear();hurtAt=Infinity
   for(let i=0;duel.locked&&i<2400;i++){
     const watching=probe&&clip?.kind==='strike'&&clip.id===probe.id
     step();opts.each?.(scene,roots)
@@ -98,6 +101,8 @@ function play(family,school,card,air,as,opts={}){
         if(!contacts.has(ids[k]))beforeContact[k]=Math.min(beforeContact[k],o.position.y)
       }
     }
+    // Any real recoil is over by then: whatever still moves her was no hit.
+    if(clock-hurtAt>.8)aftermath=Math.max(aftermath,Math.hypot(roots[0].position.x-from[0].x,roots[0].position.z-from[0].z))
     for(const [k,o] of roots.entries()){
       if(!hurt.has(ids[k])){
         pushed[k]=Math.max(pushed[k],Math.hypot(o.position.x-from[k].x,o.position.z-from[k].z))
@@ -126,7 +131,7 @@ function play(family,school,card,air,as,opts={}){
     assert(frames>20&&expected.length,probe.id+' must actually play')
     assert.deepEqual(observed,expected,probe.id+' must show the original targets, order, HP, shields and slams')
   }
-  return {start,low,early,end,hit,floats,observed,lowDuring,beforeContact,ids,pushed,lifted,tilted}
+  return {start,low,early,end,hit,floats,observed,lowDuring,beforeContact,ids,pushed,lifted,tilted,aftermath}
 }
 const cards=[['katana','oboro','katana_swallow'],['katana','lotus','katana_lotus_pluck','katana_lotus_crown'],['katana','lotus','katana_lotus_pluck','katana_mirror_shatter'],['katana','lotus','katana_lotus_pluck','katana_mirror_thousand'],
   ['greatsword','oath','arts_oath_9'],['greatsword','zenith','arts_zenith_9'],['greatsword','zenith','arts_zenith_7'],['greatsword','lastlight','arts_lastlight_9'],
@@ -184,27 +189,39 @@ for(const evade of [0,null]){
   if(report)console.log('焚苑 → 天华',evade==null?'hit':'evade','before contact',r.beforeContact,'lowest',r.lowDuring)
 }
 
-// The great bell breaks on whoever its last stroke hurts, and stays whole if both dodge.
-for(const evade of [[0,1],0,null]){
+// A great bell comes down over both. It breaks on whoever its last stroke hurts, and only there.
+for(const evade of [[0,1],0,1,null]){
   let shards=0,frames=0
-  const near=[0,0] // where the pieces are in the first moments, before they have flown apart
-  play('hammer','bells','arts_bells_9',true,null,{evade,each(scene,roots){
+  // Where the pieces are in the first moments, and whether a bell stood there just before.
+  const near=[0,0],stood=[false,false],before=[false,false]
+  const r=play('hammer','bells','arts_bells_9',true,null,{evade,each(scene,roots){
     if(shards)frames++
+    else {
+      before.splice(0,2,...stood);stood.fill(false)
+      scene.traverse(o=>{
+        if(o.name!=='bell'||!o.visible)return
+        for(const [k,e] of roots.entries())if(Math.hypot(e.position.x-o.position.x,e.position.z-o.position.z)<.7)stood[k]=true
+      })
+    }
     scene.traverse(o=>{
       const {spin,where}=o.geometry?.attributes||{}
       if(!spin||!where||!o.visible)return
       for(let i=0;i<o.geometry.instanceCount;i++)if(spin.getZ(i)===4){
         shards++
-        if(frames>5)continue
-        const [a,b]=roots.map(r=>Math.hypot(r.position.x-where.getX(i),r.position.z-where.getZ(i)))
+        if(frames>3)continue
+        const [a,b]=roots.map(e=>Math.hypot(e.position.x-where.getX(i),e.position.z-where.getZ(i)))
         near[+(b<a)]++
       }
     })
   }})
-  if(report)console.log('暮钟·大祷 evade',evade,'shards',shards,near)
-  if(evade===null)assert(near[0]>50&&near[0]>near[1]*4,'the bell breaks on A')
-  else if(evade===0)assert(near[1]>50&&near[1]>near[0]*4,'A dodges, the bell breaks on B')
-  else assert.equal(shards,0,'nobody is hurt, the bell stays whole')
+  if(report)console.log('暮钟·大祷 evade',evade,'shards',shards,near,'bell stood',before)
+  for(const k of [0,1]){
+    const dodged=[evade??[]].flat().includes(k)
+    assert.equal(r.hit[k],!dodged)
+    if(dodged)assert.equal(near[k],0,'enemy '+k+' dodged and its bell broke')
+    else assert(near[k]>50&&before[k],'the bell that stood over enemy '+k+' breaks')
+  }
+  if(evade?.length===2)assert.equal(shards,0,'nobody is hurt, no bell breaks')
 }
 
 // These routines touch the mark between their real blows. Nobody is pushed or lifted before this card
@@ -224,6 +241,11 @@ for(const [family,school,card] of touches)for(const [air,evade] of [[true,[0,1]]
     assert(r.tilted[k]<.005,name+' leans without a hit: '+r.tilted[k])
     if(!r.hit[k])dodges++
   }
+}
+for(const [family,school,card] of [['hammer','forge','arts_forge_9'],['hammer','geode','arts_geode_9']]){
+  const r=play(family,school,card,true,null,{dodgeAfter:3})
+  if(report)console.log(card,'hit three times, then dodges: moved later',r.aftermath)
+  assert(r.hit[0]&&r.aftermath<.005,card+' pushes an enemy that dodges after three hits: '+r.aftermath)
 }
 assert(dodges>=touches.length*2,'both enemies dodge whole cards')
 console.log(`Touches between blows: ${touches.length} cards, ${dodges} enemies who were not hurt stayed where they were.`)

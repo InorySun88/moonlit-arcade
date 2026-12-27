@@ -871,20 +871,20 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(o.on==='all')for(const key of new Set(struck||clip.hits.map(h=>h.target))){
         const a=actors.get(key)
         if(!a||a===foeAt)continue
-        point.copy(a.root.position);point.y+=o.floor?.03:a.height*a.root.scale.y*.6+(o.y||0)
+        point.copy(a.root.position);point.y+=(o.floor?.03:a.height*a.root.scale.y*.6)+(o.y||0)
         if(name==='scatter')stagefx.scatter(point,o.color??motifs[clip.style]?.color??clip.tint,{...motifs[clip.style],...o})
         else stagefx.play(name,point,o.color??clip.tint??gold,{...o,face:facing+PI+(o.face||0)})
       }
-      if(o.on==='all'&&o.floor)spot.y=.03
+      if(o.on==='all'&&o.floor)spot.y=.03+(o.y||0)
       const c=cos(facing),q=sin(facing)
       if(o.x||o.z){spot.x+=(o.x||0)*c-(o.z||0)*q;spot.z-=(o.x||0)*q+(o.z||0)*c}
       const color=o.color??(o.tone==='second'?motifs[clip.style]?.second:null)??(clip.tint||gold)
       if(name==='shake'){shake=max(shake,(o.size??.03)*(motion.checked?1:0));continue}
       if(name==='sound'){audio.effect(o.play);continue}
       if(name==='tap'){
-        // A touch between two blows: sparks and a flinch, no number. Whoever this card has not hurt
-        // yet, or never does, is not touched.
-        if(!foeAt||!stage.landed?.some(h=>h.key===foeAt.key))continue
+        // A touch between two blows: sparks and a flinch, no number. Only on whoever the last blow
+        // really hurt: not before the first hit, and not after a dodge.
+        if(!foeAt||!stage.reeling?.get(foeAt.key))continue
         fx.bang(spot,color)
         strikeMark(foeAt,{knock:{push:.05,pop:0,tilt:.07,...o.knock},dir:[o.dx??1,0],b:{plain:true}},spot,facing,stage)
         continue
@@ -1214,6 +1214,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           }
         }
         const beat=staged&&!friendly&&!h.shadow&&!h.refund?staged.marks.find(m=>m.hit===h.step):null
+        if(beat&&!h.follow&&(miss||h.type==='damage'))(staged.reeling??=new Map()).set(a.key,!miss&&(h.hp>0||h.shield>0||h.violet>0))
         // Start the dip on the delivered hit only. A real slam already grounded this
         // actor above; misses, healing, zero effect and follow-up echoes cannot drive it.
         if(beat&&!h.follow&&h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0)){

@@ -19,7 +19,7 @@ function snapshotMonsters(source){
 }
 function coldMonsters(book){return snapshotBooks.get(book)?.cold>0;}
 function monsterSnapshotText(book){
- if(!coldMonsters(book)||typeof book.toJSON==='function')return JSON.stringify(book);
+ if(!coldMonsters(book))return JSON.stringify(book);
  const parts=[];
  for(const id of Object.keys(book)){
   const get=Object.getOwnPropertyDescriptor(book,id).get,raw=get&&snapshotGetters.get(get);

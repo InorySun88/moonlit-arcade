@@ -160,7 +160,10 @@ function withJsonField(object,key,raw){
 }
 function saveText(data){
   const s=data.state,b=s?.battle,m=b?.monsterData
-  if(!m||s.campaignMode==='challenge')return JSON.stringify(data)
+  // A subtree-level toJSON receives its actual parent key (and may return a
+  // scalar or omit itself). Only the native full-document walk can honor it.
+  if(!m||s.campaignMode==='challenge'||typeof s.toJSON==='function'||
+    typeof b.toJSON==='function'||typeof m.toJSON==='function'||typeof data.toJSON==='function')return JSON.stringify(data)
   const raw=G._hooks.stringifyColdMonsters?.(m)
   if(raw===undefined)return JSON.stringify(data)
   const battle=withJsonField(b,'monsterData',raw)

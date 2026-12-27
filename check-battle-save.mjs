@@ -30,6 +30,20 @@ for(const mode of ['all-cards','challenge'])for(const family of mode==='challeng
   }
   assert(j.save())
   const firstText=text
+  // Native serialization hooks on the path must see their actual parent key.
+  // Always restore a normal save before Continue; a scalar/omitted book is a
+  // serializer contract test, not a valid encounter for gameplay to resume.
+  if(mode==='all-cards'&&family==='katana'){
+    for(const [target,key,read] of [[b.monsterData,'monsterData',v=>v.state.battle.monsterData],
+      [b,'battle',v=>v.state.battle],[j.state,'state',v=>v.state]]){
+      for(const hook of [k=>'encoded:'+k,k=>({actualKey:k}),()=>undefined]){
+        Object.defineProperty(target,'toJSON',{value:hook,enumerable:true,configurable:true})
+        assert(j.save());assert.deepEqual(read(JSON.parse(text)),hook(key))
+        delete target.toJSON
+      }
+    }
+    assert(j.save());assert.equal(text,firstText)
+  }
   // This has to run before full(), whose native JSON walk deliberately opens
   // every row. Marker-shaped data is ordinary player data, at any path.
   j.state.saveProbe={monsterData:':eclipse:unopened-monster-definitions:',cardData:'@'}

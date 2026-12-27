@@ -270,7 +270,7 @@ function chemistry(tint,added){
 }
 // The same read-only preview drives the card, the recommendation and actual resolution.
 // One loss per attacking card regardless of hit count or number of targets.
-export function plan(s,d,i,choice){
+export function plan(s,d,i,choice,source='player'){
   const b=s.battle,m=d.move
   const uid=b.hand[i]
   if(uid&&uid!==d.id&&G.katana.origin(s,uid)===d.id)d=G.definition(s,uid)
@@ -291,7 +291,9 @@ export function plan(s,d,i,choice){
   // The physical card decides the price; a copied face or a later hit cannot open it.
   const blade=spirit.native(b,d)&&spirit.quote(s,d,fee(b,d))
   const view=blade?.open?{...s,battle:{...b,heat:0,heatUsed:0,heatCap:b.heatCap+blade.capacity,bladeVent:venting(b,d)}}:s
-  const p=planMove(view,d,skill,pick,i,blade,b.heat)
+  // No equipment bonus for copied faces, grave replays or automatically borrowed cards.
+  const gear=uid===d.id&&skill===d?G.equipmentCardScale(s,source):1
+  const p=planMove(view,d,skill,pick,i,blade,b.heat,gear)
   if(great.native(b,d)&&!p.as){
     p.swordOverflow=great.overflow(b)
     if(m.school==='lastlight'&&b.heat>=b.heatCap){
@@ -332,6 +334,7 @@ export function plan(s,d,i,choice){
   if(p.sync!=null)p.note='全体 '+p.hits+'轮（首轮100%，之后80%） · '+(p.sync?'本体＋'+p.sync+'具分身':'仅本体')+' · 每名敌人'+p.hits*(1+p.sync)+'击'
   if(skill.move?.shatter)p.note=p.hits?'全体 · 引爆'+p.hits+'具 · 基础'+p.hits*p.base+'%':'没有可引爆的分身'
   if(blade?.rank)p.detail=[blade.open?'开刃 · '+spirit.ranks[blade.rank]:spirit.ranks[blade.rank],blade.bonus?'本招增伤+'+blade.bonus+'%':'',blade.hpFee?'实扣生命 '+blade.hpFee:blade.drain?'吸血 '+Math.round(blade.drain*100)+'%':'',blade.images?'同步镜像 ×'+blade.images:'',p.detail].filter(Boolean).join(' · ')
+  if(gear!==1&&p.power&&p.hits>0&&!p.fizzle)p.detail=[p.detail,'装备主击 +'+Number(((gear-1)*100).toFixed(2))+'%（防御前）'].filter(Boolean).join(' · ')
   if(skill.move?.sleeve&&choice!=null){
     // Check the entire order, including nested draws, before touching the live piles or RNG.
     const path=(Array.isArray(choice)?choice:[choice]).slice(pick?.discard.length||0)
@@ -347,8 +350,8 @@ export function plan(s,d,i,choice){
   }
   return p
 }
-function planMove(s,d,skill,pick,i,blade,activationHeat=s.battle.heat){
-  const b=s.battle,m=d.move,p=calculate(s,skill,i,pick,blade)
+function planMove(s,d,skill,pick,i,blade,activationHeat=s.battle.heat,gear=1){
+  const b=s.battle,m=d.move,p=calculate(s,skill,i,pick,blade,gear)
   if(pick)p.choice=pick
   if(pick?.borrowed){
     // Keep each move's normal hit plan, but waive all activation payments.
@@ -376,7 +379,7 @@ function planMove(s,d,skill,pick,i,blade,activationHeat=s.battle.heat){
   }
   return p
 }
-function calculate(s,d,i,pick,blade){
+function calculate(s,d,i,pick,blade,gear=1){
   const source=pick?.source||d
   const b=s.battle,foe=enemy(b),m=d.move,copied=source!==d
   if(d.link){
@@ -452,11 +455,13 @@ function calculate(s,d,i,pick,blade){
   const rate=factor*(1+(blade?.bonus||0)/100)*(x?.mult||1)*(1+(bond?.amp||0)/100)
   const swings=p.hits??p.casts??((p.seedHits||0)+(bond?.hits||0)+(channel?channel.frames.length-1:form===5?3:vortex?5:burst?4:p.sunHits||m.hits||1)+(x?.hits||0))
   const art=!pick&&!copied&&arted(s,d,p,{base,hits:swings,total:base*weight(channel,swings),channel,boosted,all:targetMode==='all',lift:!p.slam&&!!(m.lift||bond?.air),rate})
-  const power=base*rate*(1+(art?.bonus||0)/100),hits=art?.hits||swings
+  // The card face and native attack use this same rate. Art follow-ups above,
+  // ignition, fixed slam and delayed counters keep their own calculations.
+  const primaryRate=rate*gear,power=base*primaryRate*(1+(art?.bonus||0)/100),hits=art?.hits||swings
   if(m.ignition&&hits>1&&b.heat<50&&price.mode!=='cool')p.hotPower=power*1.2
   if(m.ignition&&hits>1&&price.mode==='cool'&&b.heatUsed<50&&b.heat-(hits-1)*m.heat<50)p.coldPower=power/1.2
-  if(burst)p.finalPower=m.finalCut*rate
-  if(targetMode==='all'&&m.when==='air'&&!bond?.trigger)p.airBonus=m.plus*rate
+  if(burst)p.finalPower=m.finalCut*primaryRate
+  if(targetMode==='all'&&m.when==='air'&&!bond?.trigger)p.airBonus=m.plus*primaryRate
   const target=m.scatter?'随机':p.targetMode==='all'?allScope(b):'单体'
   const defense=weakness(foe),sure=!!(bond?.crit||x?.crit||boosted&&m.crit)
   // Only a single-target move inherits its selected prey's guarantee. A sweep resolves it per enemy.
@@ -465,7 +470,7 @@ function calculate(s,d,i,pick,blade){
   const rawPreview=(power+(p.ignition||0))*defense,preview=Math.round(rawPreview)
   let text=target+hitText(rawPreview,hits,channel)+(sure?' · 必暴击':preyCrit?broad?' · 仅追踪目标必暴':' · 必暴击':'')
   if(m.ramp){
-    p.ramp=m.ramp*rate
+    p.ramp=m.ramp*primaryRate
     text='单体'+hits+'击 · 连中 '+Array.from({length:hits},(_,i)=>Math.round((power+p.ramp*i)*defense)+'%').join(' → ')
   }
   if(m.drain)text+=(p.forceCrit?' · 必暴击':'')+(p.lifesteal?' · 吸血'+p.lifesteal*100+'%':'')

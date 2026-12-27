@@ -63,7 +63,7 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
     assert.equal(p.blade.bonus,Math.min(10,prior+1)*n*12)
     play(s,id)
     const h=b.events.find(e=>e.type==='damage'&&e.skillId===d.id)
-    assert(Math.abs(h.raw-s.atk*.78*(1+p.blade.bonus/100))<1e-7)
+    assert(Math.abs(h.raw-s.atk*.78*(1+p.blade.bonus/100)*(1+s.card))<1e-7)
   }
   for(const n of [1,2,3])for(const health of [301,300,299]){
     const s=battle('lotus'),b=s.battle;b.bookRank=n;b.sparring='infinite'
@@ -74,7 +74,7 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
     play(s,id)
     const hits=b.events.filter(e=>e.type==='damage'&&e.skillId===d.id)
     assert.equal(hits.length,1)
-    assert(Math.abs(hits[0].raw-s.atk*.81*(1+1.25*n))<1e-7)
+    assert(Math.abs(hits[0].raw-s.atk*.81*(1+1.25*n)*(1+s.card))<1e-7)
     assert.equal(b.block,500,'native HP fees bypass shields')
     assert.equal(s.hp,health+(health>300?-40*n:Math.round(hits[0].hp*.2*n)))
     assert.equal(b.events.filter(e=>e.type==='life-cost').length,Number(health>300))

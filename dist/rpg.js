@@ -866,6 +866,16 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const post=location.returnMirror
     if(post){area(post.area);return routePass({to:post.area,end:post.returnCell})}
     const p=map.ports.find(p=>p.cell===location)
+    // The Avenue's two authored south doors have known endpoint keys. A HUD
+    // query on a still-denied door must not construct its entire destination.
+    // Granted, legacy and already-built passages still resolve the real pair.
+    if(p&&map===street&&!maps[p.to]&&p.dest===0){
+      const pair=p.to===10?chapterTwo.doors.keep:p.to===11?chapterTwo.doors.clock:null
+      if(pair&&pair[0]===cellKey(s.zone,location)){
+        const decision=chapterTwo.pair(s,...pair)
+        if(decision==='deny-discovery')return {decision}
+      }
+    }
     return p?routePass(p):null
   }
   const grant=p=>p?.decision==='south'||p?.decision==='chapel'

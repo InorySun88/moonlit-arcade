@@ -4,6 +4,7 @@ import * as T from './vendor/three.js'
 import {join} from './geometry.js'
 import {span} from './area.js'
 import {outerChestSpot} from './outer-chests.js'
+import {installChestColourHook} from './ground-reflection.js'
 
 const range=2*span,capacity=3
 export function outerChestViews(scene,box){
@@ -60,9 +61,8 @@ export function outerChestViews(scene,box){
     // Three replaces its material/program registry on restore, even when getContext()
     // returns the same JS object. Discard the old job: normal visible draws will rebuild
     // what they need. No canvas listener retains an abandoned field or renderer.
-    function stop(){steps=registry=undefined;delete scene.onAfterRender}
-    scene.onAfterRender=(renderer,_scene,camera)=>{
-      if(camera.layers.mask!==1)return
+    function stop(){steps=registry=undefined;remove()}
+    const remove=installChestColourHook(scene,(renderer,camera)=>{
       // Without this extension a link can only be waited for, so preparing early would just move the
       // long frame to players who may never see a chest. Leave everything to the first real draw.
       if(!renderer.extensions.has('KHR_parallel_shader_compile')){stop();return}
@@ -76,7 +76,7 @@ export function outerChestViews(scene,box){
         // Only optional preparation is guarded, never the regular scene draw.
         stop();console.warn('Skipped outer chest shader preparation:',error)
       }
-    }
+    })
   }
   const transform=new T.Object3D()
   let lastMap,lastTile,epoch,revision,x,z,candidates=[],shown=[],spots=new WeakMap(),doors=new WeakMap()

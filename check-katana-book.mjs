@@ -38,6 +38,55 @@ export function checkBook({G,battle,play,index,verifyPiles,cardRule,forecast}){
     assert(G.endTurn(s).ok);assert.deepEqual([b.bookRank,b.bookBladeCap,b.refined],[3,0,0])
     const ordinary=b.heatCap;open(d);assert.deepEqual([b.heatCap,b.bookBladeCap],[ordinary+200,200])
   }
+  // Preview a real physical 焚苑 hand without treating a conditional response
+  // as part of its cost. Paying for 焚苑, sending and drawing stay in the engine.
+  for(const [heat,cap,copies,expectedHeat,hits,lethal,free] of [
+    [0,100,1,100,1],[76,100,1,100,1],[77,100,1,100,0],
+    [0,100,0,23,0],[0,100,2,100,1],[0,250,1,123,1],[0,250,2,223,2],
+    [0,100,1,23,0,true],[100,100,1,100,0],[100,100,1,100,0,false,true]
+  ]){
+    const {s,b}=setup('lotus',[lotus('blaze'),...(copies?Array(copies).fill(lotus('crown')):[lotus('veil')])])
+    b.heat=heat;b.heatCap=cap
+    if(cap===250){b.bookRank=2;b.bladeCap=b.bookBladeCap=150}
+    if(lethal){b.sparring=true;b.hp=b.enemies[0].hp=1}
+    if(free)b.freePractice=true
+    const source=b.hand[0],d=G.definition(s,source),ctrl=structuredClone(s)
+    const before=JSON.stringify(s),p=G.combos.plan(s,d,0),view=forecast(b,d,p)
+    assert.equal(p.heat,Math.min(cap,heat+23),'the actual 焚苑 quote is never the projected 天华 heat')
+    if(heat===cap&&!free){
+      assert.equal(view,G.combos.heatLock)
+      assert.equal(G.playCard(s,0).ok,false);assert.equal(JSON.stringify(s),before)
+      continue
+    }
+    if(copies){
+      const c=G.definition(s,b.hand[1])
+      assert.equal(cardRule(c).badge,'触发');assert.match(c.desc,/已满热，不再追击/)
+      assert.match(forecast(b,c,G.combos.plan(s,c,1)),/不能主动打出/)
+      assert.match(view,/若天华触发时仍有敌人/)
+      assert(view.includes('热量 '+heat+'% → '+p.heat+'%'))
+      if(hits||lethal){
+        assert(view.includes('最多追击'+(lethal?1:hits)+'次'))
+        assert(view.includes('热量可至'+(lethal?100:expectedHeat)+'%'))
+      }else assert.match(view,/已满热，只洗回并加攻，不升温、不追击/)
+    }else{assert.match(view,/热量 0% → 23%/);assert(!view.includes('天华'))}
+    assert.equal(JSON.stringify(s),before,'opening the preview must leave the entire battle and RNG untouched')
+    const a=G.playCard(s,0),z=G.playCard(ctrl,0)
+    assert(a.ok,a.reason);assert.deepEqual(a,z)
+    assert.equal(JSON.stringify(s),JSON.stringify(ctrl),'playing with/without a preview produces the same state and events')
+    assert.equal(b.heat,expectedHeat);assert.equal(evt(b,lotus('crown')).length,hits)
+    assert.equal(b.events.filter(e=>e.type==='book-crown').length,lethal?0:copies)
+    verifyPiles(s)
+  }
+  {
+    const {s,b}=setup('lotus',[lotus('blaze'),lotus('veil')]),d=G.definition(s,b.hand[0]),p=G.combos.plan(s,d,0)
+    // Same cost, different physical hands: a crown in the deck/grave or a
+    // travelling card returning to another weapon must not imply a response.
+    assert(!forecast(b,d,p).includes('天华'))
+    const uid=A.seek(s,c=>c.origin===lotus('crown'));assert(uid)
+    assert.match(forecast(b,d,p),/最多追击1次/)
+    b.carried={[uid]:'greatsword'};assert(!forecast(b,d,p).includes('天华'));delete b.carried
+    b.discard.push(...b.hand.splice(b.hand.indexOf(uid),1));assert(!forecast(b,d,p).includes('天华'))
+  }
   // Air/ground profiles and actual send→draw; conserve every physical card.
   for(const air of [false,true]){
     const {s,b}=setup('oboro',[moon('combo'),moon('basic')])
@@ -295,6 +344,7 @@ export function checkBook({G,battle,play,index,verifyPiles,cardRule,forecast}){
     const u=add(moon('mirror_keep')),src=add(lotus('blaze')),crown=add(lotus('crown'));add(lotus('graft'))
     take(s,u,[src]);assert(b.hand.includes(u)&&b.hand.includes(src))
     const plan=G.combos.plan(s,G.definition(s,u),b.hand.indexOf(u))
+    assert(!forecast(b,G.definition(s,u),plan).includes('天华'),'borrowed 焚苑 is not a physical 焚苑')
     assert(Math.abs(plan.base-225*(1+.35*(b.hand.length-1)))<.001,'留影 copies only the effect and does not discard the selected source')
     take(s,u);assert(!b.events.some(e=>e.type==='book-crown'),'a 镜华 face is not a physical 焚苑')
     assert.equal(b.lotusAttack||0,0);verifyPiles(s)

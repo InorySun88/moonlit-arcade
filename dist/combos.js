@@ -103,7 +103,7 @@ export function cardRule(d,p){
     return {label:[d.school,power,m.gate?'需'+m.gate+'%热量':'',m.counter?'无需热量':cost].filter(Boolean).join(' · '),badge,text:'',chain:accent(d)}
   }
   if(m.book==='link')return {label:d.school+' · 每击排热'+m.use+'%',badge:p?.linkVent?'排'+p.linkVent:'排'+m.use+'/击',text:'单体 · 每击'+m.power+'%',chain:accent(d)}
-  if(m.book==='crown')return {label:'红莲流 · 送墓触发 · 升温100%',text:'仅焚苑从手中送墓时发动',chain:accent(d)}
+  if(m.book==='crown')return {label:'红莲流 · 焚苑送墓触发 · 未满热才升温100%',badge:'触发',text:'先洗回、加攻；已满热不追击',chain:accent(d)}
   if(m.book==='isshin')return {label:'胧月流 · 反击 · 无热量费用',text:'结束回合，逐段必闪；反击消耗炼气',chain:accent(d)}
   const fin=finishTypes[m.finish]
   const role=m.ignition||m.thousand?'终结技':fin?.name||category(m)
@@ -117,6 +117,7 @@ export function cardRule(d,p){
 }
 export function forecast(b,d,p){
   if(p.invalid&&!p.choosing)return p.invalid
+  if(d.move?.book==='crown')return '不能主动打出，须由焚苑从手中送墓'
   const lock=gaugeLock(b,d.move)||swarmLock(b,d.move)
   if(lock)return lock
   if(p.chargeReset)return '真蓄 · 热量清零 · 蓄力 '+p.chargeStacks+'/5 · 本回合上限 '+p.heatCap+'%'
@@ -148,7 +149,24 @@ export function forecast(b,d,p){
       (p.heatCap!==b.heatCap?'　上限 '+p.heatCap+'%':'')+(p.chargeFocus?'　'+p.note:'')
   }
   const heat=payment+(p.channel?p.hits+(d.move.thousand?'轮　':'击　'):'')+'热量 '+b.heat+'% → '+p.heat+'% / '+p.heatCap+'%'
-  return heat+(p.chargeLimit?'（大剑过热上限 '+p.chargeLimit+'%）':'')+(p.returns?'　'+(p.overheat?'过热 · ':'')+'回手排热'+d.move.heat+'%':p.overheat?'　过热 · 仍可排热':'　补正 '+b.scale+'% → '+p.scale+'%')
+  const quote=heat+(p.chargeLimit?'（大剑过热上限 '+p.chargeLimit+'%）':'')+(p.returns?'　'+(p.overheat?'过热 · ':'')+'回手排热'+d.move.heat+'%':p.overheat?'　过热 · 仍可排热':'　补正 '+b.scale+'% → '+p.scale+'%')
+  if(d.move?.book==='blaze'&&(cards[original(d)]||d).move?.book==='blaze'&&!p.as){
+    if(overheated(b))return heatLock
+    // The quoted heat pays for 焚苑 itself. Its deferred hand reactions are not
+    // part of that payment: a finishing hit can leave no live target for 天华.
+    const copies=b.hand.filter(uid=>{
+      const c=b.cardData?.[uid]||cards[uid],home=b.carried?.[uid]
+      return uid!==d.id&&c?.move?.book==='crown'&&!c.aspect&&(!home||home===b.arm)
+    }).length
+    if(copies){
+      const hits=Math.min(copies,Math.max(0,Math.ceil((p.heatCap-p.heat)/100)))
+      const peak=Math.min(p.heatCap,p.heat+100*hits)
+      return '焚苑本招：'+quote+'；若天华触发时仍有敌人，'+(hits
+        ?'最多追击'+hits+'次，热量可至'+peak+'%'
+        :'已满热，只洗回并加攻，不升温、不追击')
+    }
+  }
+  return quote
 }
 export function guide(){
   return '每回合初始上限100%，换武每次增加100%，最高500%。开刃的回合额外上限另计。50%热量起攻击伤害+20%。过热和终结都不自动交回合。过热时仍可排热、降温或发动无热量费用的双刀牌。太刀满气刃后打出可发动的排热牌会开刃。大剑过热后仍可出牌；出牌前每多1%热量，伤害提高1%。真蓄在过热时清空热量，临时提高上限。'

@@ -60,6 +60,30 @@ function checkMakoto(skin){
     assert(map?.isTexture,'Missing Lite texture: '+name)
   }
 }
+// Juzo uses the post's Carry / Volley clock and the shared exit gait.
+function checkJuzo(skin){
+  const file='dist/art/cast/'+modelFile('juzo',skin.tier)
+  const bytes=readFileSync(new URL(file,import.meta.url))
+  assert(bytes.length<=(skin.tier==='lite'?5_000_000:25*1024**2),file+' exceeds its raw byte budget')
+  const glb=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert(glb.buffers.length===1&&!glb.buffers[0].uri&&glb.images.length===14&&glb.images.every(i=>i.bufferView!=null&&!i.uri))
+  assert.equal(glb.skins[0].joints.length,34)
+  const face=skin.scene.getObjectByName('Face_Portrait_Blink_R'),beard=skin.scene.getObjectByName('Beard_Iron_grey')
+  const names=['Blink_R','Blink_L','E02_Sure','E03_Listen','E04_Impatient','E05_Decision','E06_Focus','E07_Surprise','E08_Laugh']
+  for(const mesh of [face,beard])assert.deepEqual(Object.keys(mesh.morphTargetDictionary),names)
+  for(let i=1;i<=8;i++){
+    const clip='E0'+i
+    assert(skin.has(clip));skin.sample(clip,.72)
+    for(const mesh of [face,beard])assert.deepEqual(mesh.morphTargetInfluences,names.map((_,j)=>Number(i>1&&i===j)),clip)
+  }
+  skin.sample('Carry',.905)
+  assert(face.morphTargetInfluences.slice(0,2).every(w=>w>.95),'both eyelids close')
+  skin.sample('Carry',2.68);assert(face.morphTargetInfluences[3]>.75,'listens')
+  const bow=skin.scene.getObjectByName('Ballista'),back=bow.position.clone()
+  skin.sample('Volley',3.966)
+  assert(face.morphTargetInfluences[6]>.85&&bow.position.distanceTo(back)>.6,'aims with the bow off his back')
+  assert(Math.abs(skin.scene.animations.find(c=>c.name==='Volley').duration-6.6)<1e-5)
+}
 function checkTsubaki(skin){
   const names=['Confused','Pain','Sorrow','Guarded','Shock','Remorse','Relief','Blink']
   const faces=['Face_Wine_eyes','Lid_Lashes','Iris_Wine','Lacrimal_Glass'].map(name=>skin.scene.getObjectByName(name))
@@ -81,6 +105,7 @@ for(const id of Object.keys(characterAssets)){
     assert(n>0&&bone)
     if(id==='sakuya')checkSakuya(skin)
     else if(id==='makoto')checkMakoto(skin)
+    else if(id==='juzo')checkJuzo(skin)
     else{
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
@@ -466,6 +491,39 @@ let played=0,lent=0
     assert(meshes.every(o=>!o.frustumCulled))
     layer.children[0].removeFromParent()
   }
+  // Exercise the resident, not just a generic skin. Leaving its post must not fetch Full,
+  // dispose Lite, or make a late body revive a district that has been removed.
+  set('1')
+  const layer=new T.Group(),guide=fujino(layer,{hidden:true,style:{setProperty(){}}}),player={x:3,y:0,z:0}
+  const step=(room,walk=true)=>guide.update(room,false,player,eye,0,walk)
+  const cast=tier=>guide.stand.getObjectByName('Cast fujino '+tier)
+  const full='Fujino.glb',requested=()=>gets.filter(p=>p===full).length
+  await guide.arrive();step(post)
+  const lite=cast('lite'),prior=requested()
+  assert(lite&&guide.ready&&guide.dressed&&guide.stand.visible)
+  step(null);set('2');set('0');set('2')
+  assert(!guide.stand.visible);assert.equal(cast('lite'),lite);assert.equal(requested(),prior,'no off-room Full')
+  step(post);step(post);assert.equal(requested(),prior+1,'one visible return request')
+  assert.equal(cast('lite'),lite,'keep the old body until the replacement arrives')
+  await guide.arrive();assert(cast('full'));assert(!lite.parent)
+  step(null);set('1');assert(!cast('full'),'release Full immediately even off-room')
+  await until(()=>cast('lite'))
+  // A queued support can be prepared outside her room; temporary null posts during
+  // the duel must not park her again. An upgrade failure leaves the same Lite skin.
+  const fallback=cast('lite'),serve=globalThis.fetch
+  let misses=0
+  globalThis.fetch=async(u,o)=>String(u).endsWith('/'+full)?(++misses,new Response('',{status:503})):serve(u,o)
+  set('2');assert.equal(misses,0)
+  guide.prepare();step(null,false);await guide.arrive();assert.equal(misses,1);assert.equal(cast('lite'),fallback)
+  set('1');set('2');await guide.arrive();assert.equal(misses,2,'queued support follows the live preset')
+  guide.assist(hero,new T.Vector3(2,0,0),1.5,{entry:1,kind:'assist',hits:[]},0,0)
+  assert(guide.stand.visible&&guide.ready&&cast('lite')===fallback)
+  globalThis.fetch=serve
+  guide.stand.removeFromParent();assert(!guide.ready&&!guide.dressed)
+  const disposed=requested();set('1');set('2');assert.equal(requested(),disposed)
+  step(null,false);await guide.arrive()
+  assert(cast('full')&&!guide.stand.visible,'opening preload still dresses the offscreen guide')
+  guide.stand.removeFromParent()
   globalThis.fetch=models
 }
 console.log('PASS: '+Object.keys(sizes).length+' real lightweight/full pairs, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')

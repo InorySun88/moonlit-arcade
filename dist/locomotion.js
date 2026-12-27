@@ -46,8 +46,8 @@ export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=
 export const gaits={
   yinling:defineGait('yinling'),
   fujino:defineGait('fujino',{cadence:'hero',hold:['right','left']}),
-  // One packed resident, shared by both quality settings; flat Field Post exit only.
-  juzo:defineGait('juzo',{hold:['right','left'],groundBoots:true}),
+  // Both Juzo exports use the same held arms and boot clearance.
+  juzo:defineGait('juzo',{hold:['right','left'],groundBoots:true,stride:.96}),
   akari:defineGait('akari',{cadence:'hero',height:.94,hold:['right','left'],fight:{body:.8,x:.8,z:.8}}),
   // A shorter step keeps her knees inside the long skirt.
   tsubaki:defineGait('tsubaki',{splay:[-.25,.307],stride:.9,hold:['right','left'],fight:{x:.88,z:.9}}),

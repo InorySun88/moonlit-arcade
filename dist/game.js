@@ -1240,7 +1240,8 @@ async function boot(){
       !!trip.state.worldState?.flags?.field_post_juzo_departed,atPost()&&story.dataset.postCue==='depart')
     const post=staged&&(postParty||trip.state.roomExploration.gateTalk)?map.curtain.breach.trigger:
       barracks&&!ride?fujinoPost(map,trip.state):null
-    guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt)
+    guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt,
+      view==='walk'&&!duel.active&&!staged&&!ride&&!vista&&!trip.awakening)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=duel.position
@@ -1259,6 +1260,8 @@ async function boot(){
         nearby.color.setHex(arena.lord?0xff4145:0xffbd91);nearby.intensity=arena.lord?2.17:.83
       }
       world.update(camera.position,dt)
+      // A resumed Field Post battle can reach the assist before Juzo has had a visible frame.
+      if(trip.state.battle?.fieldPostAssist==='pending')gunner.rehearse(pipeline3d.rehearse)
       pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition,arena.rift)
       return
     }

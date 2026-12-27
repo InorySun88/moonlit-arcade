@@ -23,16 +23,18 @@ export function bindModelQuality(select){
 }
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
-  const required=Object.hasOwn(standingGuests,id)?standingGuests[id].clips:
+  const required=id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
+    Object.hasOwn(standingGuests,id)?standingGuests[id].clips:
     plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
-  try{return await readFiles(files,signal,required)}
+  const bones=id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:undefined
+  try{return await readFiles(files,signal,required,bones)}
   catch(error){
     // A lost or damaged packed copy gets one try at the plain export, unless the actor has moved on.
     if(!plain||files.includes(plain)||signal.aborted||error?.name==='AbortError')throw error
-    return readFiles([plain],signal,required)
+    return readFiles([plain],signal,required,bones)
   }
 }
-async function readFiles(paths,signal,required){
+async function readFiles(paths,signal,required,bones){
   const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal,...behind})
@@ -62,16 +64,16 @@ async function readFiles(paths,signal,required){
   }
   const data=await body.arrayBuffer()
   if(signal.aborted)throw signal.reason
-  return required?loadFieldModel(GLTFLoader,loader=>loader.parseAsync(data,base.href),required,[],signal):new GLTFLoader().parseAsync(data,base.href)
+  return required?loadFieldModel(GLTFLoader,loader=>loader.parseAsync(data,base.href),required,bones,signal):new GLTFLoader().parseAsync(data,base.href)
 }
 // Each actor has its own mutable mixer, meshes and skeleton. The HTTP cache can share immutable bytes.
-function discard(asset){
+function discard(asset,district=false){
   const owned=new Set(),images=new Set()
   asset.scene.traverse(o=>{
-    if(o.geometry)owned.add(o.geometry)
+    if(!district&&o.geometry)owned.add(o.geometry)
     if(o.skeleton)owned.add(o.skeleton)
     for(const mat of [].concat(o.material||[])){
-      owned.add(mat)
+      if(!district)owned.add(mat)
       for(const tex of Object.values(mat))if(tex?.isTexture){owned.add(tex);if(tex.image?.close)images.add(tex.image)}
     }
   })
@@ -103,12 +105,12 @@ function bootPoints(scene,foot){
 }
 // The caller owns the gameplay skeleton, hit tests, camera, weapon contacts and the old visual.
 // Only the active actor subscribes, and only one visual is mounted. Failed loads keep the fallback.
-export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel){
+export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel,quality=()=>selected){
   let request,attempt,tier,view,mixer,clips,action,shown=true,last=['Idle',0,null]
   let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
   let settle=null // between two clips of a card battle
   const turned=new T.Quaternion(),boots=new WeakMap()
-  const standing=Object.hasOwn(standingGuests,id)
+  const standing=id==='juzo'||Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
@@ -228,19 +230,19 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     for(const {bone,p,q} of under){p.copy(bone.position);q.copy(bone.quaternion)}
     covered=true
   }
-  function clear(){
+  function clear(district=false){
     if(!view)return
     view.scene.removeFromParent();mixer.stopAllAction();mixer.uncacheRoot(view.scene)
-    discard(view);view=mixer=clips=action=tier=gait=settle=null;under=[];covered=false;changed(false)
+    discard(view,district);view=mixer=clips=action=tier=gait=settle=null;under=[];covered=false;changed(false)
   }
   async function refresh(){
-    const next=selected
+    const next=quality()
     if(!next||!listeners.has(refresh))return false
     if(attempt===next)return request?.done||!!view
     if(tier===next&&view){request?.abort();request=null;attempt=next;return true}
     attempt=next
     request?.abort();const controller=request=new AbortController()
-    // Standing guests have no fallback rig. Keep the current face until the replacement is decoded.
+    // Guests and the post gunner have no fallback rig. Keep the current face until the replacement is decoded.
     if(!standing&&tier==='full'&&next==='lite')clear()
     controller.done=(async()=>{
       try{
@@ -251,7 +253,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
           if(controller.signal.aborted||next!=='full'||view)throw error
           loaded='lite';asset=await read(id,loaded,controller.signal)
         }
-        if(controller.signal.aborted||next!==selected){discard(asset);return false}
+        if(controller.signal.aborted||next!==quality()){discard(asset);return false}
         if(!asset.scene||!asset.animations?.length)throw Error('No scene/animations: '+id)
         clear()
         // The active actor needs the original scene and clips, not GLTFLoader's parser/binary caches.
@@ -268,7 +270,11 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
           for(const mat of [].concat(o.material))materials.add(mat)
         }})
         for(const m of materials)material(m)
-        host.add(asset.scene);asset.scene.visible=shown;sample(...last);changed(shown)
+        host.add(asset.scene);asset.scene.visible=shown
+        // The post owns the weapon mixer and its absolute shot clock.
+        if(id==='juzo')asset.scene.animations=asset.animations
+        else sample(...last)
+        changed(shown)
         return true
       }catch(e){if(!controller.signal.aborted)console.warn('Character model '+id+' ('+next+'):',e);return false}
       finally{
@@ -288,7 +294,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
       do{before=selected;ok=await refresh()}while(!ok&&listeners.has(refresh)&&before!==selected)
       return ok
     },
-    stop(){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear()},
+    stop(district=false){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear(district===true)},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
     refresh,sample,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }

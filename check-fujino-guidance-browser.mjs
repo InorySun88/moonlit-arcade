@@ -166,10 +166,15 @@ async function checkPostTrial(browser,url,{mode,key,trial}){
     assert.match(await A.innerText(),/重藏.*临时助战/s)
     // Reload BEFORE spending; still a mandatory demonstration, not a reset.
     await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready',{timeout:150000})
+    const quality=mode==='challenge'?'0':'2'
+    await p.locator('#quality').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('input'))},quality)
     await p.locator('#play').click();await A.waitFor()
     await p.waitForFunction(()=>{const b=document.querySelector('.assistDock[data-owner=juzo] [data-act=partyAssist]');return b?.classList.contains('assistFull')&&!b.hasAttribute('aria-disabled')&&!document.querySelector('#battle').classList.contains('busy')},null,{timeout:90000})
     assert.equal(await A.locator('[role=meter]').getAttribute('aria-valuenow'),'100')
     assert.equal(await A.locator('.assistAvailability').textContent(),'','normal run must load the actual Juzo rig before charging')
+    const files=await p.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name.split('/').pop())
+      .filter(n=>/^(?:juzo\.bin|Juzo(?:-Field)?\.glb)$/.test(n)))
+    assert.deepEqual(files,[quality==='2'?'Juzo.glb':'Juzo-Field.glb'],'one requested body for the actual assist')
     await btn.click()
     await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).state.battle?.fieldPostAssist==='used',key)
     const paid=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state,key)

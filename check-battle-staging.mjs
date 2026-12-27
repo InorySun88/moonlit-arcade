@@ -28,7 +28,7 @@ function play(family,school,card,air,as,opts={}){
   trip.begin();const s=trip.state;G.awardXP(s,1e7)
   assert(G.dispatch(s,{type:'armWeapon',family}).ok)
   assert(G.dispatch(s,{type:'katanaPreset',key:school,family}).ok,school)
-  assert(G.startBattle(s,{zone:0,node:4,type:'战斗',monsters:['court_thread','court_tide']}).ok)
+  assert(G.startBattle(s,{zone:0,node:4,type:'战斗',monsters:opts.monsters||['court_thread','court_tide']}).ok)
   const b=s.battle
   for(const e of b.enemies){e.hp=e.maxhp=1e6;e.airborne=air}
   G.loadEnemy(s,0)
@@ -44,10 +44,10 @@ function play(family,school,card,air,as,opts={}){
   motion.checked=opts.motion!==false
   const prior=new Set(scene.children)
   // Observe the real presentation boundary, not the routine's predicted target list.
-  const probe=opts.probe,shown=[],observed=[],lowDuring=[Infinity,Infinity],beforeContact=[Infinity,Infinity]
+  const probe=opts.probe,shown=[],observed=[],each=v=>b.enemies.map(()=>v),lowDuring=each(Infinity),beforeContact=each(Infinity)
   const ids=b.enemies.map(e=>e.instanceId),contacts=new Set()
   // How far each enemy is moved before this card has hurt it: for the whole card if it dodges.
-  const hurt=new Set(),pushed=[0,0],lifted=[-1,-1],tilted=[0,0]
+  const hurt=new Set(),pushed=each(0),lifted=each(-1),tilted=each(0)
   let hurtAt=Infinity,aftermath=0
   const signature=h=>[h.type,h.target,h.hit,h.hp||0,h.shield||0,h.violet||0,!!h.slam]
   let clip=null,frames=0
@@ -61,10 +61,10 @@ function play(family,school,card,air,as,opts={}){
   }},{get:(o,k)=>o[k]??noop}),trip);duel.skip()
   if(opts.firstPerson)duel.switchView()
   const parts=o=>{let n=0;o.traverse(()=>n++);return n}
-  const roots=scene.children.filter(o=>!prior.has(o)&&o.isGroup).sort((a,b)=>parts(b)-parts(a)).slice(0,2).sort((a,b)=>scene.children.indexOf(a)-scene.children.indexOf(b))
+  const roots=scene.children.filter(o=>!prior.has(o)&&o.isGroup).sort((a,b)=>parts(b)-parts(a)).slice(0,b.enemies.length).sort((a,b)=>scene.children.indexOf(a)-scene.children.indexOf(b))
   let clock=0
   const step=()=>duel.update(clock+=1/120,1/120)
-  assert.equal(roots.length,2,'two enemy models on stage')
+  assert.equal(roots.length,b.enemies.length,'every enemy model is on stage')
   const settle=()=>{for(let i=0;i<180;i++)step()}
   settle()
   const action={type:'play',index:0}
@@ -89,7 +89,7 @@ function play(family,school,card,air,as,opts={}){
   const hit=b.enemies.map(e=>result.events.some(h=>h.type==='damage'&&h.target===e.instanceId))
   const rules=JSON.stringify(s)
   duel.run(as?result.events.map(e=>e.id===card?{...e,id:as}:e):result.events,action)
-  const low=[9,9],early=[9,9],from=roots.map(o=>o.position.clone());let first=null
+  const low=each(9),early=each(9),from=roots.map(o=>o.position.clone());let first=null
   hurt.clear();hurtAt=Infinity
   for(let i=0;duel.locked&&i<2400;i++){
     const watching=probe&&clip?.kind==='strike'&&clip.id===probe.id
@@ -189,39 +189,42 @@ for(const evade of [0,null]){
   if(report)console.log('焚苑 → 天华',evade==null?'hit':'evade','before contact',r.beforeContact,'lowest',r.lowDuring)
 }
 
-// A great bell comes down over both. It breaks on whoever its last stroke hurts, and only there.
-for(const evade of [[0,1],0,1,null]){
-  let shards=0,frames=0
-  // Where the pieces are in the first moments, and whether a bell stood there just before.
-  const near=[0,0],stood=[false,false],before=[false,false]
-  const r=play('hammer','bells','arts_bells_9',true,null,{evade,each(scene,roots){
-    if(shards)frames++
-    else {
-      before.splice(0,2,...stood);stood.fill(false)
-      scene.traverse(o=>{
-        if(o.name!=='bell'||!o.visible)return
-        for(const [k,e] of roots.entries())if(Math.hypot(e.position.x-o.position.x,e.position.z-o.position.z)<.7)stood[k]=true
-      })
-    }
+// A great bell comes down over everyone. It breaks on whoever its last stroke hurts, and only there.
+// The four are the third wave behind the wall the player blows open in the first area.
+const wave=['mob_0_0','mob_0_1','mob_0_2','mob_0_0']
+for(const [monsters,evade,air] of [[null,[0,1],true],[null,0,true],[null,1,true],[null,null,true],[wave,null,false],[wave,[1,2],false],[wave,[0],true]]){
+  // Pieces round each enemy in the frame its bell breaks, how high they are, and the bells just before.
+  let near=null,height=[],bells=[],stood=[]
+  const r=play('hammer','bells','arts_bells_9',air,null,{monsters,evade,each(scene,roots){
+    if(near)return
+    const now=roots.map(()=>0),tall=roots.map(()=>0),here=roots.map(()=>null)
+    const closest=(x,z)=>roots.map((e,k)=>[Math.hypot(e.position.x-x,e.position.z-z),k]).sort((a,b)=>a[0]-b[0])[0][1]
     scene.traverse(o=>{
+      if(!o.visible)return
+      if(o.name==='bell')here[closest(o.position.x,o.position.z)]=o.position.y
       const {spin,where}=o.geometry?.attributes||{}
-      if(!spin||!where||!o.visible)return
-      for(let i=0;i<o.geometry.instanceCount;i++)if(spin.getZ(i)===4){
-        shards++
-        if(frames>3)continue
-        const [a,b]=roots.map(e=>Math.hypot(e.position.x-where.getX(i),e.position.z-where.getZ(i)))
-        near[+(b<a)]++
+      if(spin&&where)for(let i=0;i<o.geometry.instanceCount;i++)if(spin.getZ(i)===4){
+        const k=closest(where.getX(i),where.getZ(i))
+        now[k]++;tall[k]+=where.getY(i)
       }
     })
+    if(now.some(Boolean)){near=now;height=tall.map((y,k)=>y/now[k]);bells=stood}
+    else stood=here
   }})
-  if(report)console.log('暮钟·大祷 evade',evade,'shards',shards,near,'bell stood',before)
-  for(const k of [0,1]){
-    const dodged=[evade??[]].flat().includes(k)
-    assert.equal(r.hit[k],!dodged)
-    if(dodged)assert.equal(near[k],0,'enemy '+k+' dodged and its bell broke')
-    else assert(near[k]>50&&before[k],'the bell that stood over enemy '+k+' breaks')
+  const dodged=[evade??[]].flat()
+  if(report)console.log('暮钟·大祷',r.hit.length,'enemies, evade',evade,'pieces',near,'height',height,'bells',bells)
+  if(r.hit.every(x=>!x)){assert.equal(near,null,'nobody is hurt, no bell breaks');continue}
+  for(const [k,hit] of r.hit.entries()){
+    const name=`大祷, ${r.hit.length} enemies, enemy ${k}`
+    assert.equal(hit,!dodged.includes(k),name)
+    assert(bells[k]!=null&&Math.abs(bells[k]-bells[0])<.02,name+' stands under a bell on the ground')
+    // In a crowd a piece or two already flies past the neighbour.
+    if(!hit)assert(near[k]<(monsters?4:1),name+' dodged and its bell broke')
+    else {
+      assert(near[k]>=5,name+': its bell breaks in the very frame of the blow, '+near[k])
+      assert(Math.abs(height[k]-height.find(Number.isFinite))<.35,name+': the pieces start where the others do, '+height)
+    }
   }
-  if(evade?.length===2)assert.equal(shards,0,'nobody is hurt, no bell breaks')
 }
 
 // These routines touch the mark between their real blows. Nobody is pushed or lifted before this card

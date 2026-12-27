@@ -145,29 +145,26 @@ function saveProgress(state,live,patterns=[],lookup=new Map()){
   if(live)return {...state,roomExploration:{...log,cellarRevision,rooms}}
   return {...state,roomExploration:{...log,cellarRevision,rooms,patterns},checkpoint:saveProgress(state.checkpoint,saved,patterns,lookup)}
 }
-// A battle carries its own card, monster and equipment definitions, about 1.2 MB
-// that is saved again with every card played. Rules add or replace entries during a
-// fight but only edit one in place while starting or loading it, before any save.
-const bookText=new WeakMap()
-function writeBook(book){
-  let text=''
-  for(const id of Object.keys(book)){
-    const entry=book[id]
-    if(!entry||typeof entry!=='object')return JSON.stringify(book)
-    let row=bookText.get(entry)
-    if(row?.id!==id)bookText.set(entry,row={id,text:JSON.stringify(id)+':'+JSON.stringify(entry)})
-    text+=(text&&',')+row.text
+// Keep native JSON field order and omissions while substituting exactly one
+// known subtree. No marker strings are reserved in legacy or user-authored data.
+function withJsonField(object,key,raw){
+  let group=Object.create(null),out=''
+  const append=text=>{if(text)out+=(out?',':'')+text}
+  const flush=()=>append(JSON.stringify(group).slice(1,-1))
+  for(const k of Object.keys(object)){
+    if(k===key){flush();group=Object.create(null);append(JSON.stringify(k)+':'+raw)}
+    else group[k]=object[k]
   }
-  return '{'+text+'}'
+  flush()
+  return '{'+out+'}'
 }
-// The same bytes as JSON.stringify(data). Quotes inside saved text are escaped, so
-// only the three marks set here can match.
 function saveText(data){
-  const b=data.state?.battle,marks={}
-  if(!b)return JSON.stringify(data)
-  for(const key of ['cardData','monsterData','equipmentData'])if(b[key])marks[key]='@'
-  return JSON.stringify({...data,state:{...data.state,battle:{...b,...marks}}})
-    .replace(/"(cardData|monsterData|equipmentData)":"@"/g,(_,key)=>`"${key}":`+writeBook(b[key]))
+  const s=data.state,b=s?.battle,m=b?.monsterData
+  if(!m||s.campaignMode==='challenge')return JSON.stringify(data)
+  const raw=G._hooks.stringifyColdMonsters?.(m)
+  if(raw===undefined)return JSON.stringify(data)
+  const battle=withJsonField(b,'monsterData',raw)
+  return withJsonField(data,'state',withJsonField(s,'battle',battle))
 }
 export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])

@@ -2,6 +2,37 @@
 'use strict';
 const VERSION=2;
 const hooks={};
+// Battle definitions are independent JSON snapshots of the catalogue. A monster
+// the rules never read can stay in its original JSON; once exposed to gameplay,
+// its object and any nested references are live and must be serialized afresh.
+const snapshotGetters=new WeakMap(),snapshotBooks=new WeakMap();
+function snapshotMonsters(source){
+ const book={},counts={cold:0};snapshotBooks.set(book,counts);
+ for(const id of Object.keys(source)){
+  const text=JSON.stringify(source[id]);if(text===undefined)continue;
+  const set=value=>{Object.defineProperty(book,id,{value,writable:true,configurable:true,enumerable:true});counts.cold--;};
+  const get=()=>{const value=JSON.parse(text);set(value);return value;};
+  snapshotGetters.set(get,text);counts.cold++;
+  Object.defineProperty(book,id,{get,set,configurable:true,enumerable:true});
+ }
+ return book;
+}
+function coldMonsters(book){return snapshotBooks.get(book)?.cold>0;}
+function monsterSnapshotText(book){
+ if(!coldMonsters(book)||typeof book.toJSON==='function')return JSON.stringify(book);
+ const parts=[];
+ for(const id of Object.keys(book)){
+  const get=Object.getOwnPropertyDescriptor(book,id).get,raw=get&&snapshotGetters.get(get);
+  if(raw!==undefined)parts.push(JSON.stringify(id)+':'+raw);
+  else{
+   // Native key context also preserves omissions and any custom toJSON(key).
+   const field=JSON.stringify({[id]:book[id]}).slice(1,-1);
+   if(field)parts.push(field);
+  }
+ }
+ return '{'+parts.join(',')+'}';
+}
+hooks.stringifyColdMonsters=book=>coldMonsters(book)?monsterSnapshotText(book):undefined;
 const Rules=typeof module==='object'&&module.exports?require('./combat-rules.js'):globalThis.EclipseCombat;
 const EquipmentDesigns=typeof module==='object'&&module.exports?require('./equipment-designs.js'):globalThis.EclipseEquipment;
 if(typeof module==='object'&&module.exports)require('./demo-content.js');
@@ -111,7 +142,12 @@ function base_newGame(seed=782347){const s={mapVersion:5,combatVersion:VERSION,z
  for(const id of CONTENT.starterDeck)s.souls.red[id]=(s.souls.red[id]||0)+1;
  s.graySlots=[];s.grayUnlockedSlots=0;
  for(const slot of ['armor']){const g=makeGear(s,0,slot,'common',undefined,'corridor_'+slot);s.items.push(g);s.equipment[slot]=g.uid;}syncStats(s);s.hp=s.maxhp;return s;}
-function base_migrate(old){if(old?.combatVersion===VERSION){syncStats(old);ensureBossState(old);return old;}const s=newGame(old?.rng??782347);if(!old)return s;
+function base_migrate(old){if(old?.combatVersion===VERSION){
+ // The outer migration has normalized the saved JSON into a private tree. Wrap
+ // it here, before fixes or combat can retain a reference to any definition.
+ const b=old.battle,m=b?.monsterData;
+ if(old.campaignMode!=='challenge'&&m&&typeof m==='object'&&!Array.isArray(m))b.monsterData=snapshotMonsters(m);
+ syncStats(old);ensureBossState(old);return old;}const s=newGame(old?.rng??782347);if(!old)return s;
  const source=old.battle&&old.checkpoint?old.checkpoint:old;
  for(const k of ['zone','node','lv','xp','hp','visited','cleared','bosses','relics','logs','gold','potions','mapVersion','items','equipment','bestiary','metrics','materials','roomWins','regionMarks'])if(source[k]!==undefined)s[k]=JSON.parse(JSON.stringify(source[k]));
  s.legacyDeck=source.deck||[];s.legacyCombatVersion=source.combatVersion||1;
@@ -173,7 +209,8 @@ function bakeBattle(s,d,cardOverrides){
  const b=s.battle,m=d.demoStats;
  if(m)Object.assign(b,monsterStats(m,b.level,b.kind));
  // Keep a private battle snapshot, but copy overridden definitions only once.
- b.cardData=JSON.parse(JSON.stringify(cardOverrides?{...RED,...cardOverrides}:RED));b.monsterData=JSON.parse(JSON.stringify(MONSTERS));b.catalogRevision=CONTENT.revision;b.enemyIndex=0;b.playerCell=1;b.playerATB=0;b.playerSpeed=CONTENT.settings.playerSpeed;b.previousCard=null;b.nextDiscount=null;
+ // Challenge scales encounter definitions in place. Keep its native eager copy and save path.
+ b.cardData=JSON.parse(JSON.stringify(cardOverrides?{...RED,...cardOverrides}:RED));b.monsterData=s.campaignMode==='challenge'?JSON.parse(JSON.stringify(MONSTERS)):snapshotMonsters(MONSTERS);b.catalogRevision=CONTENT.revision;b.enemyIndex=0;b.playerCell=1;b.playerATB=0;b.playerSpeed=CONTENT.settings.playerSpeed;b.previousCard=null;b.nextDiscount=null;
  b.enemyInitialATB=CONTENT.settings.enemyInitialATB??0;
  const base={};for(const k of ENEMY_FIELDS)if(b[k]!==undefined)base[k]=b[k];
  base.speed=m?.speed??85;base.atb=b.enemyInitialATB;base.actionCount=0;b.enemies=[base];

@@ -114,21 +114,35 @@ export function fujino(layer,button){
     }
   }
   let mixer,head,turn=0,site,fighter,skin,dressing
+  // Across rooms keep the current body. Lower presets still release Full immediately; a
+  // higher preset waits until her next post, scene or support call. Never refetch per step.
+  let offPost=false,retainedTier=null
+  function quality(){
+    if(!offPost||modelTier!=='full')retainedTier=modelTier
+    return retainedTier
+  }
+  function wake(){
+    if(!offPost)return
+    offPost=false
+    if(skin)dressing=skin.refresh()
+  }
   const loader=resident(layer,'fujino',(model,rig)=>{
     if(!model.animations.length||!['head','pelvis','Lionheart','right arm','left arm','right elbow','left elbow','right hand','left hand'].every(k=>model.getObjectByName(k)))throw Error('藤乃助战骨架不完整')
     head=model.getObjectByName('head')
     mixer=rig
-    skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})})
+    skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})},undefined,undefined,quality)
     dressing=skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
-    mixer=head=site=fighter=null;turn=0
+    mixer=head=site=fighter=dressing=retainedTier=null;turn=0;offPost=false
   },()=>{skin?.stop();skin=null})
-  const {stand,prepare,blocks}=loader,p=stand.position
-  function update(post,near,player,camera,dt){
+  const {stand,blocks}=loader,p=stand.position
+  function prepare(retry=false){wake();return loader.prepare(retry)}
+  function update(post,near,player,camera,dt,exploring=true){
     stand.visible=!!post&&!!mixer
     if(!post){
+      if(exploring)offPost=true
       if(!button.hidden)button.hidden=true
       return
     }
@@ -158,6 +172,7 @@ export function fujino(layer,button){
     }
   }
   function assist(hero,target,height,clip,t,clock){
+    wake()
     site=null;button.hidden=true;stand.visible=true;cullable(false)
     if(!fighter){
       head.rotation.y-=turn;turn=0

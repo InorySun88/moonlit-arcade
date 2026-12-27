@@ -105,7 +105,7 @@ function bootPoints(scene,foot){
 }
 // The caller owns the gameplay skeleton, hit tests, camera, weapon contacts and the old visual.
 // Only the active actor subscribes, and only one visual is mounted. Failed loads keep the fallback.
-export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel){
+export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel,quality=()=>selected){
   let request,attempt,tier,view,mixer,clips,action,shown=true,last=['Idle',0,null]
   let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
   let settle=null // between two clips of a card battle
@@ -236,7 +236,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     discard(view,district);view=mixer=clips=action=tier=gait=settle=null;under=[];covered=false;changed(false)
   }
   async function refresh(){
-    const next=selected
+    const next=quality()
     if(!next||!listeners.has(refresh))return false
     if(attempt===next)return request?.done||!!view
     if(tier===next&&view){request?.abort();request=null;attempt=next;return true}
@@ -253,7 +253,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
           if(controller.signal.aborted||next!=='full'||view)throw error
           loaded='lite';asset=await read(id,loaded,controller.signal)
         }
-        if(controller.signal.aborted||next!==selected){discard(asset);return false}
+        if(controller.signal.aborted||next!==quality()){discard(asset);return false}
         if(!asset.scene||!asset.animations?.length)throw Error('No scene/animations: '+id)
         clear()
         // The active actor needs the original scene and clips, not GLTFLoader's parser/binary caches.

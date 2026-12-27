@@ -362,9 +362,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     return id==='fujino'?(guide?.loadState||'failed'):failedSpirit===id?'failed':'ready'
   }
   function warmGuide(retry=false){
-    if(!guide||guide.ready)return
+    if(!guide)return
+    // A ready field body can be parked between rooms. Wake its chosen quality for the queued assist.
     const task=guide.prepare(retry)
-    if(!task||task===watchedGuide)return
+    if(guide.ready||!task||task===watchedGuide)return
     watchedGuide=task
     // Model completion only refreshes the current control. Never enqueue a cast:
     // selection, turn, or even the entire journey may have changed meanwhile.
@@ -384,7 +385,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       return assistState(id)==='failed'?'ready':assistState(id)
     }
     if(id==='fujino'){
-      if(!guide?.ready)warmGuide(assistState(id)==='failed')
+      warmGuide(assistState(id)==='failed')
       return assistState(id)
     }
     // Lords are synchronous authored rigs. Instantiate the exact selected one

@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js'
 import {PI,V,sin,cos,fade} from './geometry.js'
 import {createFoe} from './foes.js'
+import {readCharacterModel} from './character-model.js'
 import {trackFoeSheets} from './foe-sheets.js'
 import {isLord,enemyId} from './rpg.js'
 import {contact} from './magic.js'
@@ -46,6 +47,21 @@ export function fieldEvents(scene,trip,kit,tex){
   const outer=outerChestViews(scene,box)
   let lord=null,champion=null,shownLesson=null,previous=null,opened=false,hideAt=0,placement=V()
   let revision=-1,checkTime=0,reason='',chest=false
+  // Only the field copy waits behind the title or the duel. The live battle actor
+  // is separate. Leave tier choice, loaded-body lifetime and fallback to characterModel.
+  let holdModel=false,resumeModel=null
+  function readFieldModel(id,tier,signal){
+    if(!holdModel)return readCharacterModel(id,tier,signal)
+    return new Promise((resolve,reject)=>{
+      const abort=()=>{resumeModel=null;reject(signal.reason)}
+      if(signal.aborted){abort();return}
+      signal.addEventListener('abort',abort,{once:true})
+      resumeModel=()=>{
+        resumeModel=null;signal.removeEventListener('abort',abort)
+        resolve(readCharacterModel(id,tier,signal))
+      }
+    })
+  }
   const findSpot=(tile,player,yaw)=>{
     const stand=tile.chapelStand||tile.clockStand
     if(stand){
@@ -96,7 +112,10 @@ export function fieldEvents(scene,trip,kit,tex){
     if(!trip.active||!active||!tile||tile.tower){
       outer.hide();gifts.visible=false
       previous=null
-      if(lord)lord.root.visible=false
+      if(lord){
+        lord.root.visible=false
+        if(view==='title'||view==='duel')holdModel=true
+      }
       return
     }
     warmSheets()
@@ -113,7 +132,8 @@ export function fieldEvents(scene,trip,kit,tex){
         lord.release();lord=null
       }
       if(id&&!lord){
-        lord=createFoe(id,tex)
+        holdModel=false
+        lord=createFoe(id,tex,readFieldModel)
         lord.id=id
         if(lord.lordScale)lord.root.scale.setScalar(lord.lordScale)
         scene.add(lord.root)
@@ -149,7 +169,10 @@ export function fieldEvents(scene,trip,kit,tex){
     const opening=hideAt?fade(t-hideAt,0,.54):0
     const visible=lord?!reason:chest||hideAt&&t-hideAt<1.91
     gifts.visible=!!visible
-    if(lord)lord.root.visible=!!visible
+    if(lord){
+      lord.root.visible=!!visible
+      if(visible&&holdModel){holdModel=false;resumeModel?.()}
+    }
     if(!visible)return
     const guard=lesson?trip.guardPose(lesson):champion&&trip.guardPose(champion)
     if(guard)placement.set(guard.x,guard.y,guard.z)

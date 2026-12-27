@@ -1095,7 +1095,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         a.root.position.z-=prep*(a.style.heavy ? .166:.086)+sin(beat*PI)**2*.119
       }
       // Keep the model above its ground shadow until the same target lands in combat.
-      const u=staged?.drive?.on.has(a.key)?age-staged.drive.at:-1
+      const contact=staged?.driven?.get(a.key),u=contact==null?-1:age-contact
       const down=u>0?.36*fade(u,0,.09)*(1-fade(u,.34,.7)):0
       const lift=a.airborne?((lord ? .78 : 1.12)+drift*.043*sin(clock*4.3))*(1-down):0
       a.hoverY=lerp(a.hoverY||0,lift,1-Math.exp(-delta*(down?40:a.airborne?12:19)))
@@ -1205,7 +1205,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           }
         }
         const beat=staged&&!friendly&&!h.shadow&&!h.refund?staged.marks.find(m=>m.hit===h.step):null
-        if(beat&&!miss&&!heal&&!h.follow)strikeMark(a,beat,point,facing,staged)
+        // Start the dip on the delivered hit only. A real slam already grounded this
+        // actor above; misses, healing, zero effect and follow-up echoes cannot drive it.
+        if(beat&&!h.follow&&h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0)){
+          if(beat.drives&&a.airborne)(staged.driven??=new Map()).set(a.key,age)
+          strikeMark(a,beat,point,facing,staged)
+        }
         if(h.shield>0)boost(h.target,'shield',h.shield,true)
         if(miss&&buffs[h.target]?.evasion)boost(h.target,'evasion',1,true)
         if(k==='status'&&buffs[h.target]?.[h.skillId])boost(h.target,h.skillId,h.hp,true)

@@ -139,13 +139,14 @@ const roads=new WeakMap()
 export function mainRoad(area){
   const plan=area.curtain||area.avenuePlan
   if(!plan)return
-  const state=plan.devices.map(g=>g.open?'1':'0').join('')+(plan.observatory?plan.revision:'')
+  const state=plan.devices.map(g=>g.open?'1':'0').join('')+(plan.observatory?plan.revision:'')+':'+(area.routeRevision?.()||0)
   let last=roads.get(area)
   if(last?.state!==state)roads.set(area,last={state,road:traceRoad(area)})
   return last.road
 }
 function traceRoad(area){
-  const tree=wallDirections(area,area.curtain?.gate.trigger||area.zones.get(43).center,!area.curtain||area.curtain.clock.open)
+  const goal=area.routeTarget?.(area.zones.get(0).center)||area.curtain?.gate.trigger||area.zones.get(43).center
+  const tree=wallDirections(area,goal,!area.curtain||area.curtain.clock.open)
   const road=new Set()
   if(area.curtain&&!area.curtain.breach.open){
     const {breach,winch,outer}=area.curtain
@@ -224,7 +225,7 @@ export function cellarDiagram(area,here,overview=false){
     svg+='<path'+decks+' d="'+line(s,end)+'" stroke="#aa4d38" stroke-width="5.4" stroke-dasharray="1.5 1.6"/>'
   }
   for(const e of area.arches){
-    const closed=e.gate&&!e.gate.open
+    const closed=(e.gate||e.routeGate)&&!(e.gate||e.routeGate).open
     if(area.survey.frame&&closed&&!e.bridge)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#f54d50" stroke-width="5"/>'
     if(e.bridge)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#ffe9ac" stroke-width="6" '+(closed?'stroke-dasharray="4 4"':'')+'/>'
     if(e.bridge&&closed)svg+='<rect data-deck="'+e.cell.zone.level+'" x="'+(e.x-3)+'" y="'+(e.z-3)+'" width="6" height="6" fill="#fe5a53" stroke="#121423"/>'

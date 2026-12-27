@@ -82,6 +82,35 @@ function walk(j,pos,target){
   }
   assert.equal(here(),target,'door did not physically lead to '+target.id)
 }
+// Isolate the HUD consumer on the actual Avenue geometry. These upstream
+// receipts are staged here; the chapter-two route tests cover their producers.
+function avenueDoors(j){
+  const map=j.area(1),s=j.state,route=s.roomExploration.chapterTwoSealRoute,draw=hud(j)
+  const cell=(room,n)=>map.zones.get(room).cells.find(t=>t.cell===n)
+  const view=(room,n,player)=>draw(map,cell(room,n),{player,gate:map.routeRevision()*65536})
+  const expect=(room,n,to,tint)=>pixel(view(room,n),to,tint)
+  const visits=JSON.stringify(s.visited)
+  // Keep the same radar, position and facing across a real change of the
+  // production route revision. An ordinary clear alone is not a boss win.
+  s.cleared['1:45']=true;expect(56,5,48,0);expect(48,2,56,1)
+  expect(56,5,48,0);s.roomWins['1:45']=1;expect(56,5,48,1)
+  pixel(view(49,1,cell(56,5)),49,0) // a scout past 48 still cannot see two hops
+  expect(48,9,49,0);expect(49,1,48,0)
+  route.step=1;expect(48,9,49,1);expect(49,1,48,0)
+  route.step=2;expect(49,1,48,1);expect(26,6,158,0)
+  s.worldState.receipts.wing_1_49={status:'done'};expect(26,6,158,1)
+  expect(157,4,158,0);expect(158,1,26,0)
+  route.step=3;expect(157,4,158,1);expect(158,1,26,1)
+  expect(158,7,40,0);expect(40,3,158,0)
+  s.roomExploration.avenue158GuardDefeated=true;expect(158,7,40,1)
+  route.step=4;expect(40,3,158,1);expect(58,1,44,0)
+  route.step=5;expect(58,1,44,1)
+  assert.equal(JSON.stringify(s.visited),visits,'HUD scouting must not record a visit')
+  assert.equal(route.step,5,'HUD scouting must not advance the route')
+  route.step=0;s.roomWins['1:45']=0
+  s.visited['1:48']=true;expect(56,5,48,1) // history survives a locked edge
+  route.legacyChapel=true;expect(58,1,44,1);expect(26,6,158,1)
+}
 for(const mode of ['challenge','all-cards']){
   const j=journey(mode),map=j.map,draw=hud(j),pos={...j.begin({newGame:true})}
   const spawn=map.at(pos.x,pos.z,pos.y),r=id=>map.zones.get(id).cells[0]
@@ -169,6 +198,7 @@ for(const mode of ['challenge','all-cards']){
   // carry the already coloured room into the new save.
   eraseSave(storage,mode);continued.afterErase(false);continued.begin({newGame:true})
   pixel(resumedHUD(continued.map,continued.map.zones.get(0).cells[0]),2,0)
+  avenueDoors(continued)
   continued.suspend()
 }
-console.log('HUD discovery: both modes preserve discovery on Continue; unseen stairs stay hidden until climbed, and four tide wards reveal only physically traversable neighbours.')
+console.log('HUD discovery: both modes preserve visited rooms and hide unseen stairs; tide wards and Avenue progression gates reveal only traversable neighbours.')

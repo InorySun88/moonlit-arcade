@@ -26,15 +26,16 @@
 if(new URLSearchParams(location.search).get('save')!=='manage'){
   const preload=(rel,href)=>document.head.append(Object.assign(document.createElement('link'),{rel,href,...rel==='preload'&&{as:'fetch',crossOrigin:'anonymous'}}))
   const modules=`
-afterbreak altar-story archive-plan area armor armory atelier atlas avenue-map avenue-plan awakening ballroom-placements ballroom-plan briar card-view
-cast-guests castle cellar-floor cellar-plan chapel-plan chapter-one character-assets character-model clock-plan combos crown-plan crown-suites
-crypt-plan deck-editor district-loading district-painters districts duel encounter-risk face field-patrol field-post-story field first-battle foes
-footwork foundry-arrangements foundry-plan fox-motion fox friendship-dialog friendships fujino-assist fujino fullscreen geometry hair juzo kata
-keep-plan knockdown landmarks language lift light magic mirror-actors music-box music/tracks outer-approach outer-arms outer-belfries outer-cellar
-outer-chest-view outer-chests outer-crown outer-east outer-fittings outer-gate outer-mirrors outer-nave outer-vault-plan outer-wall-plan outer-wall
+afterbreak altar-story archive-plan area armor armory atelier atlas avenue-map avenue-plan awakening ballroom-placements ballroom-plan breach-blast briar card-motions card-view
+cast-guests castle cellar-floor cellar-plan chapel-plan chapter-enemy-levels chapter-one chapter-two-route character-assets character-model clock-plan combos crown-plan crown-suites
+crypt-plan deck-editor district-loading district-painters districts duel encounter-risk face field-patrol field-post-chapters field-post-story field first-battle-hud first-battle foe-sheets foes
+footwork foundry-arrangements foundry-plan fox-motion fox friendship-dialog friendships fujino-assist fujino fullscreen geometry ground-reflection hair
+hizuki-body hizuki-fur hizuki-gold hizuki-hair hizuki-silk hizuki juzo kata
+keep-plan knockdown landmarks language lift light locomotion locomotion-data magic mirror-actors music-box music/tracks observatory-grilles observatory-walk outer-approach outer-arms outer-belfries outer-cellar
+outer-chest-view outer-chests outer-crown outer-curtain outer-east outer-fittings outer-gate outer-mirrors outer-nave outer-vault-plan outer-wall-plan outer-wall
 performances play practice-roster practice regalia regions relic-art rpg skin-bounds rules/arsenal rules/boss-phases rules/castellans rules/corridor-bosses
-rules/incarnations rules/katana-book-data rules/katana-book rules/katana-schools rules/katana-spirit rules/lotus rules/mirror rules/relics
-rules/resonance rules/sun rules/arts/hammer rules/arts/spear rules/arts/bow rules/arts/whip rules/arts/special rules/weapon-arts satchel save-slots save/manager sigils skybridge-gardens skybridge-plan sound stair-gait strikes tides-plan tower
+rules/greatsword-book rules/incarnations rules/katana-book-data rules/katana-book rules/katana-schools rules/katana-spirit rules/lotus rules/mirror rules/party-assists rules/relics
+rules/resonance rules/sun rules/arts/hammer rules/arts/spear rules/arts/bow rules/arts/whip rules/arts/special rules/weapon-arts satchel save-slots save/manager sigils skybridge-gardens skybridge-plan sound stair-gait story-actions story-portraits strikes tides-plan tower
 vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vestments votive ward-clock ward-crown ward-west wardrobe yinling-model yinling
 `
   for(const name of modules.trim().split(/\s+/))preload('modulepreload','./'+name+'.js')
@@ -120,6 +121,8 @@ vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vestments votive ward-
 </div>
 <div id="tourTools">
   <button id="leaveTour" hidden>结束参观</button>
+  <button id="demoFace" hidden></button>
+  <button id="demoRetry" aria-live="polite" hidden></button>
   <button id="demoFight" hidden>双刀演武</button>
   <button id="demoFlourish" hidden>刀镡合蝶</button>
   <button id="guestPractice" hidden>返棘 · 试招</button>
@@ -166,6 +169,7 @@ vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vestments votive ward-
   <button id="displayToggle" class="setting" aria-pressed="false"><svg aria-hidden="true"><use href="#expand"/></svg><span>Full screen</span></button>
   <button id="musicSetting" class="setting" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#note"/></svg><span>Music Box</span></button>
   <div class="setting"><label for="quality">Quality</label><select id="quality"><option value="0">Performance</option><option value="1" selected>Balanced</option><option value="2">Cinematic</option></select></div>
+  <button id="qualityRetry" class="setting" aria-live="polite" hidden></button>
   <div class="setting"><label for="ev">Exposure</label><input type="range" id="ev" min="-1.5" max="1.5" value="0" step=".1"><output for="ev">0 EV</output></div>
   <div class="setting"><label for="lens">Field of view</label><input type="range" id="lens" min="30" max="74" value="48"><output for="lens">48°</output></div>
   <div class="setting"><label for="cameraDistance">Camera distance</label><input type="range" id="cameraDistance" min="0.54" max="5.4" step="0.01" value="1.62"><output for="cameraDistance">1.62 m</output></div>

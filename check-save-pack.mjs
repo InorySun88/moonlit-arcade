@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
-loadTestRules(input)
+const {box:ruleBox}=loadTestRules(input)
 const {G,X,createJourney,isLord,slot}=await import('./dist/rpg.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 const storage={getItem(k){return this[k]??null},setItem(k,v){this[k]=v}}
@@ -50,3 +50,35 @@ Object.defineProperty(far,'events',{enumerable:true,configurable:true,get(){read
 run.save();run.save();go(quiet[0],1)
 assert.equal(reads,0,'an unoccupied room was packed again')
 console.log(`Save packing: ${saves} saves match a full pack across ${Object.keys(log).length} rooms.`)
+
+// The editor stays eager. 3D linear survey rows carry a count until the
+// event engine requests coordinates; explicit/sparse cells stay independent.
+{
+  const R=ruleBox.EclipseWorldRules
+  const mk=(id,width,height,extra={})=>({id,name:'R'+id,x:id*6,y:0,width,height,type:id?'通道':'入口',events:[],routes:[],...extra})
+  const authored=[{id:18,x:0,y:0},{id:6,x:2,y:0}]
+  const plan={zones:[
+    {id:0,name:'A',rooms:[mk(0,3,1)]},
+    {id:10,name:'T',rooms:[mk(0,3,1),mk(1,3,1),mk(2,3,1,{cells:authored}),mk(3,3,2)]}
+  ]}
+  const eager=R.compile(plan),later=R.compile(plan,z=>z===10)
+  assert.equal(JSON.stringify(R.compile(plan,1)),JSON.stringify(eager)) // legacy surplus argument
+  const [first,second,sparse,wide]=later[1].nodes
+  assert(Array.isArray(later[0].nodes[0].cells))
+  assert(!Array.isArray(first.cells)&&first.cells.length===3)
+  assert(Array.isArray(sparse.cells)&&Array.isArray(wide.cells))
+  assert.equal(R.resolveRoom(first),first)
+  assert.equal(R.cells(second),second.cells)
+  assert.equal(JSON.stringify(later),JSON.stringify(eager))
+  assert.notEqual(first.cells,second.cells)
+  first.cells[0].id=42
+  assert.equal(second.cells[0].id,1)
+  assert.equal(R.resolveRoom(first).cells[0].id,42)
+  sparse.cells[0].id=99
+  assert.equal(authored[0].id,18)
+  assert.equal(R.resolveRoom(undefined),undefined)
+  // Both public lookups return real arrays even on the first tower-room read.
+  const tower=G.world.room(10,0)
+  assert.equal(run.room(0,10),tower)
+  assert(Array.isArray(tower.cells))
+}

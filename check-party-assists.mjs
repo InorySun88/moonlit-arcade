@@ -8,7 +8,8 @@ import {altarPages,prayerPage} from './dist/altar-story.js'
 const read=f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,createJourney,saveSlot}=await import('./dist/rpg.js')
-const {cues}=await import('./dist/duel.js')
+const {cues,shouldWarmGuide}=await import('./dist/duel.js')
+const {practice}=await import('./dist/practice.js')
 const A=G.partyAssists,world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
 const stash=()=>({getItem(k){return this[k]??null},setItem(k,v){this[k]=v}})
 const story=(mode,mem)=>createJourney(world,buildMap(layout),mem,221,mode)
@@ -23,6 +24,8 @@ function join(mode,mem){
     j.map.walk(pos,0,-.055,.29,(x,z,from)=>j.guardBoundary(x,z,from));j.enter(pos,0);j.fieldContact(pos,0,i*.02)
   }
   assert.equal(j.state.battle.worldEventId,'encounter_early_flow_guard');checkNoAssist(j)
+  assert(shouldWarmGuide(j.state,true),'the real opening lesson warms its guide without a token')
+  assert(!shouldWarmGuide(j.state,false))
   assert(j.lessonAdvance('hp',true));assert(j.dispatch({type:'endTurn'}).ok);j.introduceAssist()
   while(j.state.battle){const beat=j.assistBeat(j.state.openingLesson.step);assert(beat);j.finishBeat(beat.step)}
   j.finishOpeningLesson();assert(j.receipt.altarPromise);assert.deepEqual(list(j.state),[])
@@ -99,6 +102,23 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
   mem[key]=storyCases.find(c=>c.mode===mode).assistReady
   let j=resume(mode,mem),s=j.state
   assert.deepEqual(list(s),['fujino'],'earned the token by reading chapter 02')
+  assert(!shouldWarmGuide(s,true),'no live battle to prewarm')
+  if(mode==='all-cards'){
+    const before=copy(s),round=practice(s)
+    const check=()=>{
+      const copy=round.state
+      assert.deepEqual(list(copy),['fujino'])
+      assert(copy.battle.sparring)
+      assert.equal(A.reason(copy,'fujino'),'当前不能发动助战')
+      assert(!shouldWarmGuide(copy,false),'never prewarm the hidden campaign guide in practice')
+    }
+    check()
+    round.deal();check()
+    round.deal(true);check()
+    round.match('court_frost','repeat');check()
+    round.choose(round.style);check()
+    assert.equal(copy(s),before,'the practice round is disposable')
+  }
   const p=A.profiles.fujino,chosen=['weapon_greatsword','arts_oath_5','tech_greatsword']
   assert.deepEqual(A.build(s,p),chosen);assert(A.valid(s,p,chosen))
   for(const ids of [[],chosen.slice(1),chosen.slice().reverse(),['weapon_greatsword','arts_zenith_1','tech_greatsword'],
@@ -107,6 +127,8 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
   // skipped here, not its fight/loot logic or ward/return rules.
   const tile=j.map.zones.get(43).bossTile;j.enter(tile,0)
   assert.equal(j.bossReason(),'');assert(j.interact().ok,j.prompt());assert.equal(s.battle.roomBossId,'lord_0');checkNoAssist(j)
+  assert(shouldWarmGuide(s,true),'ordinary earned assist still prewarms from cold')
+  assert(!shouldWarmGuide(s,false))
   fill(j);let b=s.battle,body=owner(s),charge=b.assistCharge
   j=resume(mode,mem);s=j.state;assert.equal(A.value(s.battle),charge);assert.equal(owner(s),body)
   const heated=heatCheck(mode,mem)

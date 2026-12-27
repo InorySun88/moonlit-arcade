@@ -736,12 +736,16 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   quad.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
   sun.layers.set(1)
   reflected.layers.set(2)
+  reflected.userData.viewer=camera // The eyes in a reflection follow the same viewer.
   const drawSun=()=>renderer.render(scene,sun)
   const lastLight=V(-1000,0,0)
   const direction=V(),target=V(),res=new T.Vector2()
   // Lit programs are compiled for an exact point light count. Walking has two, and a guard, a chest
   // or battle adds a third. Hold that slot with a black light so nothing relinks mid-play.
   const spare=new T.PointLight(0,0)
+  // Only the post ambush reserves its maximum of three additional enemy lanterns.
+  // Keep the lights themselves: their reach, flicker and shadows must not change.
+  let padding
   let pointLights=0
   const countLight=o=>{if(o.isPointLight&&o!==spare)pointLights++}
   scene.add(spare)
@@ -756,8 +760,18 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     for(const p of programs)if(!keptPrograms.has(p)&&p.cacheKey.includes('-wraith')){keptPrograms.add(p);p.usedTimes++}
   }
   function holdLightCount(){
+    if(padding)padding.visible=false
     pointLights=0;scene.traverseVisible(countLight)
     spare.visible=pointLights<3
+    if(lights.waveLanterns){
+      const missing=Math.max(0,6-pointLights-Number(spare.visible))
+      if(missing&&!padding){padding=new T.Group();scene.add(padding)}
+      if(padding){
+        while(padding.children.length<missing)padding.add(new T.PointLight(0,0))
+        padding.visible=missing>0
+        for(let i=0;i<padding.children.length;i++)padding.children[i].visible=i<missing
+      }
+    }else if(padding){scene.remove(padding);padding=null}
   }
   // A page can cover the scene while a new model waits behind it. Each call links, uploads or draws
   // one mesh of it into the colour target, which the next real frame clears; the canvas and the live
@@ -777,34 +791,36 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     const step=rehearsed.get(mesh),materials=[mesh.material].flat()
     holdLightCount()
     renderer.setRenderTarget(color)
-    if(!step){
-      rehearsed.set(mesh,{done:false,textures:materials.flatMap(m=>Object.values(m).filter(v=>v?.isTexture&&v.image))})
-      renderer.compile(mesh,camera,scene)
-    }else if(step.textures.length)renderer.initTexture(step.textures.pop())
-    else if(materials.every(m=>renderer.properties.get(m).currentProgram?.isReady()!==false)){
-      step.done=true
-      scene.traverseVisible(o=>{if(o.isLight)lit.push(o)})
-      const maps=lit.map(o=>o.shadow?.map),sphere=mesh.boundingSphere
-      for(const o of [mesh,...lit])o.layers.enable(stageLayer)
-      for(const o of lit)if(o.shadow)o.shadow.map=null
-      // A skinned mesh keeps the sphere of its first pose for sorting: leave that to the real frame.
-      if(sphere!==undefined)mesh.boundingSphere=anywhere
-      root.visible=true
-      renderer.shadowMap.needsUpdate=quality>0
-      try{renderer.render(scene,stage)}finally{
-        root.visible=shown
-        if(sphere!==undefined)mesh.boundingSphere=sphere
-        for(const [i,o] of lit.entries())if(o.shadow){o.shadow.map?.dispose();o.shadow.map=maps[i]}
-        for(const o of [mesh,...lit])o.layers.disable(stageLayer)
+    try{
+      if(!step){
+        renderer.compile(mesh,camera,scene)
+        rehearsed.set(mesh,{done:false,textures:materials.flatMap(m=>Object.values(m).filter(v=>v?.isTexture&&v.image))})
+      }else if(step.textures.length){
+        renderer.initTexture(step.textures.at(-1));step.textures.pop()
+      }else if(materials.every(m=>renderer.properties.get(m).currentProgram?.isReady()!==false)){
+        scene.traverseVisible(o=>{if(o.isLight)lit.push(o)})
+        const maps=lit.map(o=>o.shadow?.map),sphere=mesh.boundingSphere
+        for(const o of [mesh,...lit])o.layers.enable(stageLayer)
+        for(const o of lit)if(o.shadow)o.shadow.map=null
+        // A skinned mesh keeps the sphere of its first pose for sorting: leave that to the real frame.
+        if(sphere!==undefined)mesh.boundingSphere=anywhere
+        root.visible=true
+        renderer.shadowMap.needsUpdate=quality>0
+        try{renderer.render(scene,stage)}finally{
+          root.visible=shown
+          if(sphere!==undefined)mesh.boundingSphere=sphere
+          for(const [i,o] of lit.entries())if(o.shadow){o.shadow.map?.dispose();o.shadow.map=maps[i]}
+          for(const o of [mesh,...lit])o.layers.disable(stageLayer)
+        }
+        step.done=true
       }
-    }
-    renderer.setRenderTarget(null)
+    }finally{renderer.setRenderTarget(null)}
     return true
   }
   // The same during play. A lost context has to come back first.
   function prepare(root){
     if(renderer.getContext().isContextLost())return true
-    try{return rehearse(root)}finally{renderer.setRenderTarget(null)}
+    return rehearse(root)
   }
   let quality=1
   function resize(q=quality){

@@ -22,7 +22,7 @@ const map=run.area(1),scene=new T.Scene(),kit=solidKit(JSON.parse(dist('sculta.j
 const castle=buildCastle(scene,map,kit,lighting(scene,{}))
 const {zones,tiles,arches,avenuePlan}=map
 
-assert.deepEqual([zones.size,tiles.size,arches.length,map.steps.length,map.ports.length],[338,1483,388,72,7])
+assert.deepEqual([zones.size,tiles.size,arches.length,map.steps.length,map.ports.length],[338,1483,391,72,7])
 assert.equal(new Set(rooms.map(r=>r[1])).size,zones.size)
 const pair=(a,b)=>Math.min(a,b)+'/'+Math.max(a,b)
 const links=new Set(doors.map(([a,b])=>pair(a,b)))
@@ -177,5 +177,5 @@ for(const group of groups.values()){
 }
 // Only the nine galleries looking into the decanter shaft lack a low ceiling.
 assert.deepEqual(sky,new Set([223,224,225,226,227,229,252,254,260]))
-assert.equal(pairs,1988)
+assert.equal(pairs,1991)
 console.log({rooms:zones.size,cells:tiles.size,walks,pairs,thresholds,turns,casts,openGalleries:sky.size})

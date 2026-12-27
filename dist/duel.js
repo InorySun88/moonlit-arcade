@@ -1132,7 +1132,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(overrun)freeze=max(0,freeze-overrun)
     const aimAt=actors.get(s().battle?.enemies[s().battle?.enemyIndex]?.instanceId)
-    selector.visible=!!(aimAt?.root.visible&&(!locked||inCombo(s().battle))&&!cutIn&&!detail&&s().battle.enemies.filter(e=>e.hp>0).length>1)
+    selector.visible=!!(!waveHandoff&&aimAt?.root.visible&&(!locked||inCombo(s().battle))&&!cutIn&&!detail&&s().battle.enemies.filter(e=>e.hp>0).length>1)
     if(selector.visible){
       selector.position.copy(aimAt.home);selector.position.y=.037
       selector.scale.setScalar(max(.416,aimAt.shade*1.22))

@@ -11,7 +11,9 @@ export function illustration(id,phase='normal'){
   const suffix=phase!=='normal'&&catalog.monsters[base]?.phases?.[phase]?.art?'_'+phase:''
   return './art/'+encodeURIComponent(base+suffix)+'.webp'
 }
-export const description=c=>c.desc||c.description||''
+// An in-progress battle can contain a physical UID with yesterday's printed
+// text. Show the current 天华 rules without migrating or mutating that save.
+export const description=c=>(c.move?.book==='crown'&&!c.aspect&&catalog.cards[c.origin||c.id]?.desc)||c.desc||c.description||''
 // 太刀和大剑的①②是整个流派共用的规则，③才是这张牌的效果。返回 [本招效果, 共用规则]
 export function clauses(c){
   const text=description(c),at=text.indexOf('\n③ ')
@@ -84,7 +86,9 @@ export function cardTone(c){
   return school==='oboro'?0x65dcff:school==='lotus'?0xff708b:school==='mirror'?0xba94ff:emblems[school]?.[1]||G.forms.byBoss[c.mantle||c.aspect]?.tone||0xf0c378
 }
 export function cardSource(id){
-  if(id===sunStrike||id===shadowDouble)return '<p class="origin">收藏直接解锁</p>'
+  if(id===shadowDouble)return '<p class="origin">收藏直接解锁</p>'
+  if(id===sunStrike)return '<p class="origin">全卡档：收藏直接解锁</p><details class="origin"><summary>闯关档：熟练度来源</summary>'+
+    G.relics.sources[id].map(key=>html(catalog.equipment[key].name)+' · 3阶额外奖励（累计82点）').join('<br>')+'</details>'
   const sources=G.relics.sources[id]
   const lesson=lessonSource(id),oath=lesson?'<p class="origin">誓约传授：'+html(lesson)+'</p>':''
   return oath+(sources?'<details class="origin"><summary>熟练度来源</summary>'+sources.map(key=>{

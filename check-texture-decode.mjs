@@ -2,7 +2,7 @@
 // memory back; every unsupported or uncached case keeps the ordinary <img>.
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
-import {loadTextures} from './dist/geometry.js'
+import {loadTextures,loadEnemyWing} from './dist/geometry.js'
 
 T.TextureLoader.prototype.loadAsync=async src=>{
   const map=new T.Texture({src,width:4,height:4})
@@ -23,7 +23,7 @@ globalThis.createImageBitmap=async(file,options)=>{
 for(const name of [chrome,safari(17),firefox(98)]){
   agent(name);requests=[];closed=0
   const {wall,hide}=await loadTextures(['wall','hide'])
-  // The enemy wing sheet borrows hide.image, so that one must stay an <img>.
+  // The enemy wing sheet borrows hide’s image source, so that one must stay an <img>.
   assert.equal(hide.image.src,'./textures/hide.webp')
   // Only the browser's own copy may be read: no second download.
   assert.deepEqual(requests,[['./textures/wall.webp',{mode:'same-origin',cache:'only-if-cached'}]])
@@ -49,3 +49,41 @@ for(const miss of [()=>({ok:false}),()=>{throw TypeError('not cached')}]){
   assert(!wall.onUpdate)
 }
 console.log('First-frame sheets decode ahead, release their pixels and fall back safely.')
+
+// A snake and a crow in the post-office ambush can draw hide simultaneously.
+// Sharing the <img> alone isn't enough: Three keys GPU storage by Source and
+// sampler state. The wing must also detach before it swaps its source on load.
+const {hide}=await loadTextures(['hide'])
+hide.wrapS=hide.wrapT=T.RepeatWrapping
+const original=hide.image,version=hide.source.version
+const tick=()=>new Promise(done=>setImmediate(done))
+let complete,failWing,calls=0
+const beforeWingLoader=T.TextureLoader.prototype.loadAsync
+T.TextureLoader.prototype.loadAsync=src=>{
+  assert.equal(src,'./textures/wing.webp');calls++
+  return new Promise((ok,fail)=>{complete=ok;failWing=fail})
+}
+for(const fail of [false,true]){
+  const wing=loadEnemyWing(hide),unlinked=[]
+  assert.notEqual(wing,hide)
+  assert.equal(wing.source,hide.source)
+  assert(wing.version>0)
+  for(const prop of ['wrapS','wrapT','colorSpace','anisotropy','flipY','format','type','minFilter','magFilter'])
+    assert.equal(wing[prop],hide[prop],prop)
+  assert.equal(hide.source.version,version,'borrowing must not trigger a new upload')
+  wing.addEventListener('dispose',()=>unlinked.push(wing.source))
+  const real=new T.Texture({src:'./textures/wing.webp',width:4,height:4})
+  if(fail)failWing(Error('fixture: wing unavailable'));else complete(real)
+  await tick()
+  assert.equal(hide.image,original,'wing replacement must never overwrite hide')
+  if(fail){
+    assert.equal(wing.source,hide.source)
+    assert.equal(unlinked.length,0)
+  }else{
+    assert.deepEqual(unlinked,[hide.source],'release old GPU ownership before rebinding')
+    assert.equal(wing.source,real.source)
+    assert.equal(wing.image.src,'./textures/wing.webp')
+  }
+}
+assert.equal(calls,2)
+T.TextureLoader.prototype.loadAsync=beforeWingLoader

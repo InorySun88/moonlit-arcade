@@ -111,6 +111,20 @@ function artsFight(family,style){
  assert.equal(b.enemies[0].states.find(s=>s.id==='荆棘')?.stacks,1)
  assert(b.enemies.slice(1).every(e=>e.hp===e.maxhp&&!e.states.length))
 }
+// 莲华 buys the entire chain once; reinforcement cannot repay/reclaim or drop the last hit.
+{
+ const s=artsFight('katana','lotus'),b=s.battle,[first,last]=b.enemies
+ const name='katana_lotus_link';stageHand(s,[name])
+ const grave=b.draw.splice(-5);b.discard.push(...grave);b.spent.push(...grave)
+ b.heat=40;b.heatUsed=0;first.hp=0;last.hp=1;G.loadEnemy(s,1)
+ const from=b.events.length;play(s,name)
+ const ev=b.events.slice(from),payments=ev.filter(e=>e.type==='book-link')
+ assert.deepEqual(Array.from(payments,p=>[p.returned,p.vent]),[[2,30]])
+ const hits=damage(b,from).filter(e=>e.skillOrigin===name)
+ assert.deepEqual(Array.from(hits,e=>e.target),[last.instanceId,b.enemies[0].instanceId])
+ assert.deepEqual([b.wave,b.turn,b.heat,b.heatUsed],[2,1,40,30])
+ assert.equal(grave.filter(uid=>b.discard.includes(uid)).length,3)
+}
 // One lethal relay thrust is not an attack on the next formation. No
 // collateral spear marks, status, or ATB loss may appear in its former slots.
 {
@@ -124,14 +138,55 @@ function artsFight(family,style){
  G.effect(s,{op:'state',id:'slow',duration:1},action);G.effect(s,{op:'atb',amount:10},action)
  assert.equal(b.enemies[0].atb,atb);assert(b.enemies.every(e=>e.hp===e.maxhp&&!e.states.length))
 }
-// Other multi-wave encounters retain their original turn rotation. Single
-// encounters still settle immediately; this is not a global rules change.
-for(const chained of [true,false]){
- const c={zone:0,node:637,type:'战斗',monsters:[{id:'court_ember'}],waves:chained?[[{id:'court_thread'}]]:[]}
- const s=fight(c),b=s.battle;for(const e of b.enemies)e.hp=1;G.loadEnemy(s,0)
- G.effect(s,{op:'damage',mult:400,targetMode:'all'},{source:'player',guaranteedHit:true})
- const res=G.afterAction(s)
- if(chained){assert(res.nextWave);assert.equal(b.turn,2);assert.equal(b.wave,2);assert.equal(waves(b).length,0)}
- else {assert(res.victory);assert.equal(s.battle,null)}
+// The same real card must settle identically with and without an incoming
+// formation. Fresh enemies start clean; player-owned resources and physical
+// card piles still include the card's ordinary costs, on-hit effects and draws.
+for(const [family,style,card] of [['katana','oboro','katana_basic'],['greatsword','oath','weapon_greatsword'],['daggers','twilight','weapon_daggers']]){
+ const c={zone:0,node:8,type:'战斗',monsters:[{id:'court_ember'}],waves:[['court_thread'],['court_bull']]}
+ const s=structuredClone(raw)
+ assert(G.dispatch(s,{type:'armWeapon',family}).ok)
+ assert(G.dispatch(s,{type:'katanaPreset',family,key:style}).ok)
+ assert(G.startBattle(s,c).ok)
+ const b=s.battle
+ stageHand(s,[card]);b.heat=55;b.heatUsed=17;b.block=13
+ for(let to=2;to<=3;to++){
+  if(to===3)stageHand(s,[card])
+  const old=b.enemies[0];old.hp=b.hp=1
+  const control=structuredClone(s),other=control.battle
+  other.enemies[0].hp=other.hp=999999
+  const start=b.events.length;play(control,card);play(s,card)
+  assert.deepEqual([b.turn,b.wave],[1,to],family+' false end-turn')
+  for(const k of ['heat','heatUsed','heatCap','cardsPlayed','comboHits','sun','moon','sunTurn','moonTurn','greatCharges','bladeGauge','playerATB'])
+   assert.equal(b[k],other[k],family+' '+k)
+  for(const k of ['hand','draw','discard','excluded'])assert.deepEqual(Array.from(b[k]),Array.from(other[k]),family+' '+k)
+  const events=b.events.slice(start)
+  assert.equal(events.filter(e=>e.type==='breach-wave').length,1)
+  assert(!events.some(e=>['cooling','turn-start','enemy-windup'].includes(e.type)))
+  assert(b.enemies.every(e=>e.instanceId!==old.instanceId&&!e.violet&&!e.shattered))
+  assert(!s.lastBattle)
+  const ready=G.migrate(structuredClone(s)).battle
+  assert.deepEqual([ready.turn,ready.wave,ready.heat,ready.heatUsed,ready.comboHits,...ready.hand],[b.turn,b.wave,b.heat,b.heatUsed,b.comboHits,...b.hand])
+ }
+ assert(G.endTurn(s).ok)
+ assert.deepEqual([b.turn,b.wave,b.heat,b.heatUsed],[2,3,0,0])
+ // No pending reinforcement: finish and pay once, then a separate battle starts cold.
+ G.effect(s,{op:'damage',mult:1e5,targetMode:'all'},{source:'player',guaranteedHit:true})
+ assert(G.afterAction(s).victory);assert(!s.battle);assert(!G.victory(s).ok)
+ assert(G.startBattle(s,{...c,waves:[]}).ok);assert.deepEqual([s.battle.turn,s.battle.wave,s.battle.heat],[1,1,0])
 }
-console.log('Breach ambush: mid-card retarget, one card across 2/3/4, single payout, enemy ATB, save resume and ordinary encounters passed.')
+// True Charge deliberately vents an overheated weapon when played. A lethal
+// card must not restore the old raw heat on top of the card's own rule.
+{
+ const s=structuredClone(raw)
+ assert(G.dispatch(s,{type:'armWeapon',family:'greatsword'}).ok)
+ assert(G.dispatch(s,{type:'katanaPreset',family:'greatsword',key:'lastlight'}).ok)
+ assert(G.startBattle(s,{zone:0,node:8,type:'战斗',monsters:[{id:'court_ember'}],waves:[['court_thread']]}).ok)
+ const b=s.battle,card='arts_lastlight_9'
+ stageHand(s,[card]);b.enemies[0].hp=b.hp=1;b.heatCap=b.heat=200;b.heatUsed=35
+ play(s,card)
+ assert.deepEqual([b.wave,b.turn,b.heat,b.heatUsed,b.greatCharges,b.heatCap],[2,1,0,0,1,300])
+ assert(b.events.some(e=>e.type==='great-charge'))
+}
+console.log('Breach and ordinary wave handoff, weapon heat/gauges/piles, one payout, actual end-turn and save resume passed.')
+// The same CI gate also checks the 3D arrival, including contacts after a multi-wave AoE.
+await import('./check-wave-entry.mjs')

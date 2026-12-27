@@ -13,6 +13,7 @@ const read=f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,catalog,createJourney,X,saveSlot}=await import('./dist/rpg.js')
 const {deckLibrary}=await import('./dist/deck-editor.js')
+const {trainRankedCrown}=await import('./test-checkpoint-loss.mjs')
 const {showFriendship}=await import('./dist/friendship-dialog.js')
 const {covenants,status,collectSeals,registerCovenant}=await import('./dist/friendships.js')
 const def=covenants.fujino,world=JSON.parse(read('rules/world-map.json')),plan=JSON.parse(read('area.json'))
@@ -60,7 +61,10 @@ function beatScarlet(j,restAt){
   assert(j.dispatch({type:'weaponDeck',family:'katana',cards:deck}).ok)
   for(const uid of Object.values(s.equipment))while(j.dispatch({type:'upgrade',uid}).ok){}
   assert(j.interact().rest)
+  trainRankedCrown({j,home:restAt||fujinoPost(j.map,s),go:t=>visit(j,t)})
   visit(j,j.map.zones.get(43).bossTile);assert(j.interact().ok);assert(s.battle)
+  // 托管打绯月有输有赢（高热量交回合会被连打）。这里查的是胜利之后的誓约流程，所以固定随机数。
+  s.rng=1
   for(let i=0;s.battle&&i<150;i++)assert(j.dispatch({type:'auto'}).ok)
   assert.equal(j.receipt?.outcome,'win','Actual Scarlet Moon victory required');j.leave();assert(s.chapterOneCleared)
 }
@@ -74,6 +78,16 @@ function collectLater(j,party){
   }
   through(1,56)
   for(let i=5;i<12;i++){collect(j,i);party?.(i+1)}
+  // The friendship-only late-area fixture originally had lawful Atlas/door
+  // access after opening the front gate (and a real Scarlet Moon win in
+  // Challenge). A fresh new route must NOW refuse this direct chapel entry.
+  assert(j.area(0).curtain.gate.open)
+  assert(s.campaignMode!=='challenge'||s.chapterOneCleared)
+  visit(j,j.map.ports.find(p=>p.to===2&&p.room===43).cell)
+  assert(!j.passage(),'fresh route may not enter the chapel without the new route')
+  // Isolate the old authorized rear-area access for the same existing gift,
+  // NPC, battle and rank assertions; no lord, route win or seal is supplied.
+  s.roomExploration.chapterTwoSealRoute.legacyChapel=true
   through(2,43)
   for(let i=12;i<20;i++){collect(j,i);party?.(i+1)}
   if(party)return
@@ -240,7 +254,8 @@ for(const mode of ['challenge','all-cards']){
   const unique=s.items.filter(g=>g.templateId===signature);assert.equal(unique.length,1);assert.equal(unique[0].covenantGift,'fujino')
   assert(!j.offer('fujino',20).ok);const end=sig(s);s=(j=reload(mode,db)).state
   assert.equal(sig(s),end);assert.equal(status(s,'fujino').rank,20);assert(!j.offer('fujino',19).ok)
-  const play=structuredClone(s)
+  // 固定发牌，别让前面自动战斗用掉多少随机数决定起手牌。
+  const play=structuredClone(s);play.rng=1
   assert(G.startBattle(play,{zone:0,node:1,type:'战斗',monsters:[{id:'court_ember'}]}).ok)
   assert.equal(play.battle.arm,'greatsword')
   // An index from an earlier hand is a normal rejected action, not a fault.

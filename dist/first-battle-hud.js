@@ -23,8 +23,8 @@ export function battleLesson(hud,tr,G){
       line.textContent=tr('Left: your HP. Right: the enemy’s HP. Bring it to zero to win.','左边是你的血量，右边是敌人的血量。把敌人的血量打到零就赢了。')
     }else if(l.step==='card'){
       const c=G.definition(s,l.uid),m=c.move
-      const card=[...hud.querySelectorAll('#hand [data-id]')].find(el=>el.dataset.id===l.uid)
-      mark(card);mark(hud.querySelector('.heatGauge'))
+      // The hand frames its own card: the frame, badge and spoken name follow the copy the player picks.
+      mark(hud.querySelector('.heatGauge'))
       if(b.arm==='katana')mark(hud.querySelector('.bladeGauge'))
       if(b.arm==='daggers')for(const el of hud.querySelectorAll('.shadowGauges [role=meter]'))mark(el)
       title.textContent=tr('Play ','打出「')+c.name+tr('','」')
@@ -47,7 +47,7 @@ export function battleLesson(hud,tr,G){
       const live=l.step==='ward'&&enemy.violet>0
       mark(hud.querySelector(live?'[data-violet="'+enemy.instanceId+'"]':'[data-hp="'+enemy.instanceId+'"]'))
       title.textContent=live?tr('Purple ward: ','紫盾：')+enemy.violet:tr('Watch the enemy HP marks','留意敌人血条上的刻度')
-      line.textContent=live?tr('Damage depletes this ward first. Break it to interrupt the charged attack and expose the enemy. Your next cards are up to you.','伤害先削紫盾。破盾会打断蓄力，让敌人虚弱。接下来由你选牌。'):tr('Crossing a marked threshold can raise a purple ward. If it appears, we’ll point to the live shield. You can choose your own cards now.','打到血条刻度可能触发紫盾。出现时会指给你看，现在可以自己选牌了。')
+      line.textContent=live?tr('Damage depletes this ward first. Break it to interrupt the charged attack and expose the enemy. Leave it up and the enemy strikes as you end the turn. Your next cards are up to you.','伤害先削紫盾。破盾会打断蓄力，让敌人虚弱。不破盾，结束回合时会挨一轮抢攻。接下来由你选牌。'):tr('Crossing a marked threshold can raise a purple ward. If it appears, we’ll point to the live shield. You can choose your own cards now.','打到血条刻度可能触发紫盾。出现时会指给你看，现在可以自己选牌了。')
     }
   }
   return {paint,clear}

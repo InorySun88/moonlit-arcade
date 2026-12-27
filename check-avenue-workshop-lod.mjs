@@ -18,7 +18,28 @@ const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.
 enterCity(trip)
 await readPainter(1)
 const scene=new T.Scene(),lights=lighting(scene,{})
-const castle=buildCastle(scene,trip.map,solidKit(JSON.parse(read('sculta.json'))),lights)
+const kit=solidKit(JSON.parse(read('sculta.json'))),castle=buildCastle(scene,trip.map,kit,lights)
+// Both the near carving and its distant relief must draw the original triangle
+// stream, including UV/normal seams, without storing a private vertex per corner.
+const shapes=new Set(scene.children.filter(o=>o.name==='Castle masonry').map(o=>o.geometry))
+function sameCorners(g,src,order){
+  if(!g.index||g.index.count!==order.length||g.attributes.position.count>=order.length)return false
+  for(const key of ['position','normal','uv']){
+    const a=g.attributes[key],b=src.attributes[key]
+    if(!a||a.itemSize!==b.itemSize)return false
+    for(let j=0;j<order.length;j++)for(let k=0;k<b.itemSize;k++)
+      if(!Object.is(a.array[g.index.array[j]*a.itemSize+k],b.array[order[j]*b.itemSize+k]))return false
+  }
+  return true
+}
+for(const name of ['star','ogive']){
+  const src=kit[name],n=src.attributes.position.count,all=Array.from({length:n},(_,i)=>i)
+  assert.equal(src.index,null,'do not change the kit shared with other districts')
+  const front=all.filter(i=>src.attributes.normal.getZ(i-i%3)>.999)
+  for(const [kind,order] of [['near',all],['far',front]]){
+    assert([...shapes].some(g=>sameCorners(g,src,order)),name+' '+kind+' no longer draws the original indexed corners')
+  }
+}
 const models=new Map(scene.children.filter(o=>o.name==='Castle masonry'&&o.geometry?.name.startsWith('Cellar / '))
   .map(mesh=>[mesh.geometry.name.slice('Cellar / '.length),mesh]))
 // Sample both wall bays (25 m) and stock (27 m). They retire before the 28 m

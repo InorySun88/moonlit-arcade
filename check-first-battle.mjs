@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
-import {openingEnemy} from './dist/first-battle.js'
+import {openingEnemy,sameCard} from './dist/first-battle.js'
 import {altarScript,altarTitle,altarVoices,altarManuscript,altarPages,altarPageIndex,prayerPage} from './dist/altar-story.js'
 import {votiveAt} from './dist/votive.js'
 import {fujinoPost} from './dist/outer-wall-plan.js'
@@ -101,21 +101,31 @@ function followAltarStory(j,mem,mode){
   // Asking Fujino during the physical walk must not reveal the later gate.
   for(const english of [false,true])assert.deepEqual(fujinoAdvice((en,zh)=>english?en:zh,j),
     [english?'Pray at the statue':'向圣像祈祷',altarScript[prayerPage][english?2:1]])
-  // Try each actual open arch out of the carpet rooms, including a Continue right on
-  // the rejected threshold. Bumping solid masonry is not a blocked quest exit.
-  const walk=(x,z,mark)=>{
+  // Exercise the outward edge of the actual combat tile, not just the distant room exits.
+  const lesson=j.map.at(pos.x,pos.z,pos.y)
+  assert.equal(lesson.id,1);assert.equal(lesson.cell,1)
+  const next=lesson.zone.cells.find(t=>t.cell===lesson.cell+1)
+  assert(next);const pairs=[[lesson,next],...[3,2].map(id=>{
+    const e=j.map.arches.find(e=>e.cell.id===1&&e.other.id===id||e.cell.id===id&&e.other.id===1)
+    return e.cell.id===1?[e.cell,e.other]:[e.other,e.cell]
+  })]
+  const walk=(x,z,mark,legacy=false)=>{
     const dx=x-pos.x,dz=z-pos.z,d=Math.hypot(dx,dz),step=Math.min(.085,d)/(d||1)
-    j.map.walk(pos,dx*step,dz*step,.29,(x,z,p)=>j.guardBoundary(x,z,p,mark))
+    // Older versions let a player walk the entire length of room 1 before the reminder.
+    // Recreate such a save with real map movement, then restore it under today's rule.
+    j.map.walk(pos,dx*step,dz*step,.29,(x,z,p)=>legacy?j.map.at(x,z,p.y)?.id!==1:j.guardBoundary(x,z,p,mark))
     j.enter(pos,Math.PI)
   }
-  for(const other of [3,2]){
-    const start=j.map.arches.find(e=>e.cell.id===1&&e.other.id===other||e.cell.id===other&&e.other.id===1)
-    const inside=start.cell.id===1?start.cell:start.other, outside=start.cell.id===1?start.other:start.cell
+  for(const [inside,outside] of pairs){
+    const legacy=inside!==lesson
     let probes=0,mark=(dx,dz)=>{assert((outside.x-inside.x)*dx+(outside.z-inside.z)*dz>0);probes++}
-    for(let i=0;i<600&&Math.hypot(pos.x-inside.x,pos.z-inside.z)>.03;i++)walk(inside.x,inside.z,mark)
+    for(let i=0;i<600&&Math.hypot(pos.x-inside.x,pos.z-inside.z)>.03;i++)walk(inside.x,inside.z,mark,legacy)
     assert.equal(probes,0);assert(Math.hypot(pos.x-inside.x,pos.z-inside.z)<.03)
+    if(legacy){j.save(pos,Math.PI);j=fresh();pos={...j.place};j.enter(pos,Math.PI)}
     for(let i=0;i<120&&!probes;i++)walk(outside.x,outside.z,mark)
     assert(probes);assert.equal(j.state.node,1)
+    assert.equal(j.map.at(pos.x,pos.z,pos.y).cell,inside.cell)
+    if(!legacy)assert(Math.hypot(pos.x-inside.x,pos.z-inside.z)<4,'stop on the first carpet tile, before either outer arch')
     j.save(pos,Math.PI);j=fresh();pos={...j.place};j.enter(pos,Math.PI);assert(j.waitingPrayer)
     const checkpoint=JSON.stringify(j.state.checkpoint),rng=j.state.rng,materials=j.state.materials
     probes=0;for(let i=0;i<8;i++)walk(outside.x,outside.z,mark)
@@ -160,7 +170,7 @@ function followAltarStory(j,mem,mode){
   for(let i=0;i<700&&j.state.node!==3;i++)walk(j.map.zones.get(3).cells[0].x,j.map.zones.get(3).cells[0].z,()=>{marked=true})
   assert.equal(j.state.node,3,'same outward route opens after genuine prayer');assert(!marked)
   assert.equal(j.prayerBackstep(pos,1/60),0)
-  console.log(mode+': two real exit arches, held/repeated input, unprayed Continue, physical return and normal post-prayer departure; chapter resumed before/after real chapel prayer; one checkpoint and story companion, no combat gift or replay.')
+  console.log(mode+': near-field combat tile and two legacy exit arches, held/repeated input, unprayed Continue, physical return and normal post-prayer departure; chapter resumed before/after real chapel prayer; one checkpoint and story companion, no combat gift or replay.')
 }
 assert.equal(altarTitle[0],'第一章：圣像前的约定')
 assert.deepEqual(altarPages.map(p=>p.step),[1,2,...Array.from({length:21},(_,n)=>n+4)])
@@ -423,8 +433,7 @@ for(const mode of ['challenge','all-cards']){
     assert.equal(l.step,'card');assert.equal(G.definition(s,l.uid).origin,id)
     assert.equal(G.cardReason(s,b.hand.indexOf(l.uid)),'')
     assert(!j.lessonAdvance('card')&&!j.dispatch({type:'endTurn'}).ok&&!j.dispatch({type:'auto'}).ok)
-    const bad=b.hand.findIndex(uid=>uid!==l.uid)
-    assert(!j.dispatch({type:'play',index:bad}).ok)
+    for(const [index,uid] of b.hand.entries())if(!sameCard(G,s,uid,l.uid))assert(!j.dispatch({type:'play',index}).ok)
     if(l.discard)assert(!j.dispatch({type:'play',index:b.hand.indexOf(l.uid),choice:[l.uid]}).ok)
     assert.equal(b.cardsPlayed||0,i);const hp=b.enemies[0].hp,played=l.uid
     const res=guidedPlay(j,G);assert(res.ok,res.reason)
@@ -472,6 +481,22 @@ if(group==='guide-solo'){
   const continued=make(mem,mode);continued.begin();assert.equal(continued.receipt.turns,1)
   assert(!continued.state.openingLesson);assert.equal(continued.state.metrics.kills,1)
   console.log('Challenge: three taught cards raised the real 93 ward, then 14 free legal plays won on T1; one receipt, no guest including on Continue.')
+}
+// The starter hand holds several identical 胧太刀. Whichever copy a new player taps
+// follows the lesson, and it ends on the same ward, heat and next steps.
+if(group==='guide-custom')for(const mode of ['challenge','all-cards'])for(const seed of [221,6,14,42217,3]){
+  const j=make(memory(),mode,seed),b=approach(j),s=j.state;let copies=0,choices=0
+  j.lessonAdvance('hp')
+  for(let n=0;s.openingLesson.step==='card';n++){
+    assert(n<4);const {uid,discard}=s.openingLesson
+    const index=b.hand.findLastIndex(id=>sameCard(G,s,id,uid)),pick=discard&&b.hand.findLast(id=>id!==b.hand[index]&&sameCard(G,s,id,discard))
+    assert.equal(G.definition(s,b.hand[index]).name,G.definition(s,uid).name);if(b.hand[index]!==uid)copies++
+    if(discard)choices=b.hand.filter(id=>id!==b.hand[index]&&sameCard(G,s,id,discard)).length
+    const r=j.dispatch({type:'play',index,...(pick?{choice:[pick]}:{})});assert(r.ok,mode+' refuses an identical copy: '+r.reason)
+  }
+  assert.equal(s.openingLesson.step,'ward');assert.equal(b.enemies[0].violet,mode==='challenge'?93:465);assert.equal(b.heatUsed,15)
+  assert.equal(b.cardsPlayed,mode==='challenge'?3:4);if(mode==='challenge')assert(copies>=2,'the check must really tap other copies')
+  if(mode==='challenge'&&[42217,3].includes(seed))assert.equal(choices,seed===3?2:3,'several identical discards stay legal')
 }
 if(group==='guide-custom'){
   for(const arm of ['daggers','greatsword']){

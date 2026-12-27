@@ -82,10 +82,11 @@ function weld(g,corners=g.index?.array??Uint32Array.from({length:g.attributes.po
   return out
 }
 export function buildCastle(scene,layout,kit,lights){
-  // The carved kit stores three vertices for every triangle. The outer wall copies it
-  // into hundreds of fittings, so weld each piece before anything copies it.
-  if(!layout.area.id)kit=Object.fromEntries(Object.entries(kit).map(([key,g])=>[key,weld(g)]))
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
+  // The outer wall and Avenue copy these carvings into hundreds of fittings.
+  // Share identical corners before copying; leave the common source kit untouched.
+  const indexedCarvings=!region||region===1
+  if(indexedCarvings)kit=Object.fromEntries(Object.entries(kit).map(([key,g])=>[key,weld(g)]))
   const avenue=region<=1||!!layout.survey,interior=region===1||layout.chapel||layout.survey?.plan||layout.vintage
   const rand=random(747+region*101),{surfaces:m,U}=lights, batches=[],byGeometry=new Map(),palette=new Map(),lanterns=[],flames=[],beamSites=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
@@ -146,7 +147,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
     for(const g of reliefs){
       const {normal}=g.attributes,front=[]
-      if(!region){
+      if(indexedCarvings){
         const {array}=g.index
         for(let i=0;i<array.length;i+=3)if(normal.getZ(array[i])>.999)front.push(...array.subarray(i,i+3))
         proxies.set(g,weld(g,front))

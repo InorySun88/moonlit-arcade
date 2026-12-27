@@ -9,6 +9,7 @@ import {pathToFileURL} from 'node:url'
 import {createHash} from 'node:crypto'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {characterAssets,modelFile,packedLite,shippedFiles} from './dist/character-assets.js'
+import {makotoReleaseManifest,makotoRuntimePin,makotoRuntimePins,assertMakotoReleaseLayout,assertMakotoReleaseBytes} from './makoto-runtime-release.mjs'
 
 const MiB=1024**2,shaPattern=/^[0-9a-f]{40}$/
 const modelSource=/\.(?:blend(?:\d+|~)?(?:\.gz)?|blend[.]bak|fbx|obj|gltf|usd[acz]?|abc|dae|ma|mb|max|c4d|ztl|zpr|sculta|psd|psb|kra|xcf|spp)$/i
@@ -19,7 +20,12 @@ const audio=/\.(?:mp3|m4a|wav|ogg|flac|aac|aiff|mid|midi|opus)$/i
 const reviewPath=/(?:^|\/)(?:review|reviews|review-media|renders?|screenshots?|boards?|plates?|previews?)(?:\/|$)/i
 const workingPath=/(?:^|\/)(?:backup|backups|cache|\.qa|intermediate|intermediates)(?:\/|$)/i
 const modelPath=/\.glb(?:\.gz(?:\.\d+)?)?$/i
-const htmlPath=/\.html?$/i
+const htmlPath=/\.html?$/i,htmlLimit=512*1024
+// Explicit review-only directories stay non-runtime even inside dist/.
+const nonRuntimeHtml=path=>htmlPath.test(path)&&(!/^dist\//i.test(path)||reviewPath.test(path))
+// A literal embedded image URL (HTML/CSS/JS), not a remote/relative link or a
+// mention of the data:image syntax. Never parse/execute the page or fetch a URL.
+const embeddedImage=/(?:["'`(,]\s*|\s(?:src(?:set)?|href|poster|data|background|content)\s*=\s*)data:image\/[a-z0-9][\w.+-]*(?:;[\w.%+=-]+)*,(?:[ \t\r\n\f]|\\(?:\r\n?|\n|\f))*(?:[a-z0-9+/%_~-]|<svg\b)/i
 const offlinePath=/(?:^|[-_\/])(?:offline|embedded)(?:[-_\.]|$)/i
 // Derive the actual packaging contract, rather than allow arbitrary look-alike
 // source/output names. Node in CI supports DecompressionStream; otherwise
@@ -28,7 +34,7 @@ if(typeof DecompressionStream==='undefined')throw Error('Runtime asset policy re
 const pairs=[],modelPaths=new Map()
 function addPair(pair){
   pairs.push(pair)
-  for(const path of [pair.source,...pair.outputs,...(pair.raw?[pair.raw]:[])]){
+  for(const path of [pair.source,...pair.outputs,...(pair.raw?[pair.raw]:[])].filter(Boolean)){
     if(modelPaths.has(path))throw Error('Duplicate registered model path '+path)
     modelPaths.set(path,pair)
   }
@@ -40,7 +46,13 @@ for(const id of Object.keys(characterAssets))for(const tier of ['lite','full']){
   if(!(names.length===1&&names[0]===file||names.length===2&&names[0]===file+'.gz.1'&&names[1]===file+'.gz.2'))throw Error('Unexpected shipped model layout '+id+'/'+tier)
   const packed=names.length===2
   if(tier==='lite'&&packed!==packedLite.includes(id))throw Error('Inconsistent lite packaging '+id)
-  addPair({source:'design/characters/'+id+'/'+(id==='yae'?'portrait':'blender')+'/'+file,outputs:names.map(n=>dir+n),raw:packed&&tier==='lite'?dir+file:null,packed})
+  const pin=makotoRuntimePin(id,tier)
+  if(pin){
+    // A serving-only release does NOT register a design alias. The historical
+    // path will fail the unchanged noncanonical-model guard if reintroduced.
+    assertMakotoReleaseLayout(pin,file,names)
+    addPair({source:null,outputs:names.map(n=>dir+n),raw:null,packed:false,pin})
+  }else addPair({source:'design/characters/'+id+'/'+(id==='yae'?'portrait':'blender')+'/'+file,outputs:names.map(n=>dir+n),raw:packed&&tier==='lite'?dir+file:null,packed})
 }
 // Yinling's field packager uses its shipped raw GLB instead of reading the
 // optional historic design copy. If that copy remains, it must match.
@@ -76,9 +88,18 @@ function makeManifest(rows){
 const regular=entry=>entry?.type==='blob'&&['100644','100755'].includes(entry.mode)
 const missingSize=(entry,sizeOf)=>entry.size??(sizeOf?sizeOf(entry.sha):null)
 const hashBlob=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')
+function htmlReason(entry,bytes){
+  if(!Buffer.isBuffer(bytes)||bytes.length!==entry.size||bytes.length>htmlLimit||hashBlob(bytes)!==entry.sha)throw Error('HTML bytes differ from pinned Git blob: '+entry.path)
+  const encoding=bytes[0]===255&&bytes[1]===254?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8'
+  return embeddedImage.test(new TextDecoder(encoding).decode(bytes))?'non-runtime HTML contains embedded image data; keep the offline page local':null
+}
 function checkModelPair(pair,next,prior,{sizeOf=null,readBlob=null}={}){
   const source=next.get(pair.source),plain=pair.raw||(!pair.packed?pair.outputs[0]:null)
-  const reference=source||(!source&&pair.optionalSource?next.get(plain):null)
+  if(pair.pin){
+    if(!regular(next.get(makotoReleaseManifest)))return 'approved runtime release is missing its independent hash manifest'
+    if(next.has(pair.pin.sourcePath))return 'approved runtime release must not carry a duplicate design GLB'
+  }
+  const reference=pair.pin?{sha:pair.pin.gitBlob,mode:'100644',type:'blob',size:pair.pin.bytes}:source||(!source&&pair.optionalSource?next.get(plain):null)
   if(!regular(reference))return 'registered model export is missing its approved source or raw runtime GLB'
   if(source){
     const size=missingSize(source,sizeOf)
@@ -92,6 +113,7 @@ function checkModelPair(pair,next,prior,{sizeOf=null,readBlob=null}={}){
     const size=missingSize(value,sizeOf)
     if(!Number.isSafeInteger(size)||size<=0)throw Error('Missing exact blob size for '+JSON.stringify(path))
     if(size>25*MiB)return 'runtime model output exceeds the 25 MiB host limit: '+path
+    if(pair.pin&&size!==pair.pin.bytes)return 'runtime release differs from the independently approved GLB size: '+path
     if(path===plain&&!same(value,reference))return 'approved export must exactly match its shipped raw GLB'
   }
   // A changed source/raw payload cannot leave all of its compressed parts
@@ -111,6 +133,7 @@ function checkModelPair(pair,next,prior,{sizeOf=null,readBlob=null}={}){
       const parts=pair.outputs.map(read)
       const bytes=pair.packed?gunzipSync(Buffer.concat(parts),{maxOutputLength:48*MiB}):parts[0]
       if(hashBlob(bytes)!==reference.sha)return 'shipped runtime bytes differ from the approved reduced export'
+      if(pair.pin)assertMakotoReleaseBytes(pair.pin,bytes)
     }catch(error){return 'cannot verify shipped runtime model: '+error.message}
   }
   return null
@@ -121,10 +144,10 @@ function policyReason(path,entry,next,prior){
   if(backup.test(path)||workingPath.test(path))return 'backup, cache, archive or intermediate artifact belongs only in the local workspace'
   if((design||runtime)&&!regular(entry))return 'asset/validation trees require regular files, not links or submodules'
   if(reviewPath.test(path)&&(raster.test(path)||video.test(path)||audio.test(path)))return 'non-runtime review image or review video/audio is local-only'
-  if(!runtime&&htmlPath.test(path)){
+  if(nonRuntimeHtml(path)){
     const size=entry.size
     if(!Number.isSafeInteger(size)||size<0)throw Error('Missing exact blob size for '+JSON.stringify(path))
-    if(size>512*1024||offlinePath.test(path))return 'offline/embedded-asset HTML is local-only (non-runtime HTML limit: 512 KiB)'
+    if(size>htmlLimit||offlinePath.test(path))return 'offline/embedded-asset HTML is local-only (non-runtime HTML limit: 512 KiB)'
   }
   if(modelPath.test(path)&&!modelPaths.has(path))return 'unregistered/noncanonical model export or runtime copy; keep unused models local'
   if(runtime)return null // Actual portraits, textures, music and application code retain their normal checks.
@@ -138,21 +161,37 @@ function policyReason(path,entry,next,prior){
   }
   return null
 }
-function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null}={}){
+function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null,queueHtml=null}={}){
   const failures=[],touched=new Map()
   for(const [path,value] of next){
     // On a merge commit, anything inherited unchanged from any parent is
     // not newly introduced. Deletions never appear in the new tree.
     if(prior.some(old=>same(old.get(path),value))||base&&same(base.get(path),value))continue
     const entry={...value}
-    if((/^design\//i.test(path)||!/^dist\//i.test(path)&&htmlPath.test(path))&&entry.size==null&&entry.type==='blob'&&sizeOf)entry.size=sizeOf(entry.sha)
-    const why=policyReason(path,entry,next,prior)
+    if((/^design\//i.test(path)||nonRuntimeHtml(path))&&entry.size==null&&entry.type==='blob'&&sizeOf)entry.size=sizeOf(entry.sha)
+    let why=policyReason(path,entry,next,prior)
+    if(!why&&regular(entry)&&nonRuntimeHtml(path)){
+      if(queueHtml)queueHtml.push({label,path,entry}) // sparse Actions checkout: inspect the exact object, including intermediate versions
+      else if(readBlob)why=htmlReason(entry,readBlob(path,entry))
+      else throw Error('No content reader for changed non-runtime HTML: '+path)
+    }
     if(why)failures.push({label,path,why})
     if(!why&&modelPaths.has(path)){
       const pair=modelPaths.get(path)
       // Prefer the changed source path in diagnostic messages.
       if(!touched.has(pair)||path===pair.source)touched.set(pair,path)
     }
+  }
+  // Check BOTH pinned tiers when the release/manifest changes, when a tier
+  // disappears, or whenever the expected pair has a design alias. This is
+  // stricter than the changed-output rule; unrelated legacy pairs are unchanged.
+  const pinned=pairs.filter(pair=>pair.pin)
+  const active=next.has(makotoReleaseManifest)||pinned.some(pair=>next.has(pair.outputs[0]))||
+    prior.some(old=>old.has(makotoReleaseManifest)||pinned.some(pair=>old.has(pair.outputs[0])))
+  const releaseChanged=active&&(prior.some(old=>!same(old.get(makotoReleaseManifest),next.get(makotoReleaseManifest)))||
+    pinned.some(pair=>touched.has(pair)||!next.has(pair.outputs[0])||next.has(pair.pin.sourcePath)))
+  if(releaseChanged)for(const pair of pinned){
+    if(!touched.has(pair))touched.set(pair,pair.outputs[0])
   }
   for(const [pair,path] of touched){
     const why=checkModelPair(pair,next,prior,{sizeOf,readBlob})
@@ -262,7 +301,7 @@ async function githubComparison(pins,api,localTree,readBlob=(path)=>readFileSync
   }
   if(await commitTree(pins.head)!==localTree)throw Error('GitHub preview tree does not match the checked-out HEAD tree')
   const base=await treeManifest(await commitTree(pins.base)),head=await treeManifest(localTree)
-  const issues=diffPolicy([base],head,{label:'merged result',readBlob})
+  const queueHtml=[],issues=diffPolicy([base],head,{label:'merged result',readBlob,queueHtml})
   // Also reject transient prohibited files committed and later deleted on
   // this branch. A normal merge would carry their blobs into main history.
   // Pin the API's current PR commit list to the exact event head and count;
@@ -287,8 +326,21 @@ async function githubComparison(pins,api,localTree,readBlob=(path)=>readFileSync
       const current=await treeManifest(await commitTree(item.sha))
       const parents=[]
       for(const parent of item.parents)parents.push(await treeManifest(await commitTree(parent.sha)))
-      issues.push(...diffPolicy(parents,current,{base,label:'commit '+item.sha.slice(0,8)}))
+      issues.push(...diffPolicy(parents,current,{base,label:'commit '+item.sha.slice(0,8),queueHtml}))
     }
+  }
+  // Normal/size/name checks already discarded links, large pages and forbidden
+  // paths. Scope reads to these small changed HTML blobs in this repository.
+  const verdicts=new Map()
+  for(const {label,path,entry} of queueHtml){
+    if(!verdicts.has(entry.sha)){
+      const file=await api('git/blobs/'+entry.sha)
+      if(file.sha!==entry.sha||file.size!==entry.size||file.encoding!=='base64'||typeof file.content!=='string')throw Error('Invalid pinned HTML blob: '+path)
+      verdicts.set(entry.sha,{size:entry.size,why:htmlReason(entry,Buffer.from(file.content,'base64'))})
+    }
+    const {size,why}=verdicts.get(entry.sha)
+    if(size!==entry.size)throw Error('Inconsistent pinned HTML blob size: '+path)
+    if(why)issues.push({label,path,why})
   }
   return issues
 }
@@ -346,6 +398,43 @@ async function selfTest(){
   bad(fake('design/qa/new.json',29,1,'blob','120000'),'regular')
   const moved={...oldMother,path:'design/characters/yae/new-name.blend'}
   bad(moved,'editable',map(oldMother))
+  // Makoto's approved hash-only serving release retains the exact Git blob,
+  // size and mode checks for both tiers. The old design aliases are no longer
+  // admissible, including a transient historical copy deleted before merge.
+  const makotoManifest=fake(makotoReleaseManifest,65,2048)
+  const makotoOutputs=Object.values(makotoRuntimePins).map(pin=>({
+    ...fake(pin.runtimePath,66,pin.bytes),sha:pin.gitBlob
+  }))
+  const makotoTree=map(...base.values(),makotoManifest,...makotoOutputs)
+  ok(base,makotoTree)
+  const releaseErrors=rows=>diffPolicy([makotoTree],rows)
+  assert(releaseErrors(map(...base.values(),makotoManifest,makotoOutputs[0])).some(e=>e.why.includes('required shipped runtime output')))
+  assert(releaseErrors(map(...base.values(),...makotoOutputs)).some(e=>e.why.includes('hash manifest')))
+  const altered={...makotoOutputs[1],sha:fake('',67).sha}
+  assert(releaseErrors(map(...base.values(),makotoManifest,makotoOutputs[0],altered)).some(e=>e.why.includes('exactly match')))
+  const resized={...makotoOutputs[1],size:makotoOutputs[1].size-1}
+  assert(diffPolicy([base],map(...base.values(),makotoManifest,makotoOutputs[0],resized)).some(e=>e.why.includes('approved GLB size')))
+  const alias={...makotoOutputs[1],path:makotoRuntimePins.full.sourcePath}
+  assert(releaseErrors(map(...makotoTree.values(),alias)).some(e=>e.why.includes('noncanonical')))
+  assert(diffPolicy([base],map(...makotoTree.values(),alias),{base,label:'intermediate'}).some(e=>e.why.includes('noncanonical')))
+  // A changed manifest cannot skip actual runtime-byte reads in the final
+  // tree. Refuse mismatched checkout bytes even if Git metadata itself matches.
+  const readsBoth=[]
+  const changedManifest=map(...makotoTree.values())
+  changedManifest.set(makotoReleaseManifest,{...makotoManifest,sha:fake('',68).sha})
+  const tamper=diffPolicy([makotoTree],changedManifest,{readBlob:path=>{readsBoth.push(path);return Buffer.from('wrong bytes')}})
+  assert.deepEqual(readsBoth.sort(),makotoOutputs.map(e=>e.path).sort())
+  assert.equal(tamper.filter(e=>e.why.includes('pinned Git tree')).length,2)
+  // Inert GLB header fixture exercises the same byte verifier without reading
+  // design copies or making a synthetic pin from the actual released asset.
+  const header=Buffer.alloc(12)
+  header.write('glTF',0,'ascii');header.writeUInt32LE(2,4);header.writeUInt32LE(header.length,8)
+  const fixturePin={...makotoRuntimePins.lite,bytes:header.length,gitBlob:hashBlob(header),
+    sha256:createHash('sha256').update(header).digest('hex')}
+  assert.doesNotThrow(()=>assertMakotoReleaseBytes(fixturePin,header))
+  assert.throws(()=>assertMakotoReleaseBytes({...fixturePin,gitBlob:'0'.repeat(40)},header),/Git blob mismatch/)
+  assert.throws(()=>assertMakotoReleaseBytes({...fixturePin,sha256:'0'.repeat(64)},header),/SHA-256 mismatch/)
+  assert.throws(()=>assertMakotoReleaseBytes(fixturePin,header.subarray(0,11)),/size mismatch/)
   // History: a temporary file deleted again must still be refused; a merge
   // inheriting an already-existing parent blob must not re-flag it.
   const scratch=fake('design/characters/new/working.blend',30,80*MiB)
@@ -451,6 +540,59 @@ async function selfTest(){
   const badReader=path=>path===frPath+'.gz.1'?Buffer.from('wrong local bytes'):reader(path)
   assert((await githubComparison(comparisonPins({env,event,head:H,parents:[A,C]}),api,T,badReader)).some(i=>i.why.includes('pinned Git tree')))
 
+  // Tiny inert pages only. One version exists solely in PR history; checkout
+  // bytes cannot be used for it. The same final blob is fetched only once.
+  const note='design/qa/notes.html',text=Buffer.from('<p>The data:image syntax; no inline media.</p><img src="https://example.invalid/photo.png">'),inline=Buffer.from('<img src="data:image/png;base64,QQ==">'),doc=row(note,text),picture=row(note,inline)
+  // Generated 1x1 black PNG (69 bytes), including a wrapped data URL as
+  // produced by offline screenshot exporters. No user art in the fixture.
+  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'
+  const wrapped=Buffer.from('<img src="data:image/png;base64,\r\n  '+png.slice(0,48)+'\n'+png.slice(48)+'">')
+  const preview=row('dist/preview/capture.html',wrapped),nestedPreview=row('dist/art/nested/REVIEW/capture.HTM',wrapped)
+  const runtimePages=['dist/index.html','dist/save/index.html'].map(path=>row(path,wrapped)),huge=fake('large.html',95,htmlLimit+1)
+  const hugePreview=fake('dist/art/reviews/large.html',96,htmlLimit+1)
+  const smallBlobs=new Map([text,inline,wrapped].map(bytes=>[hashBlob(bytes),bytes]))
+  const fixtureReads=[],fixtureApi=async route=>{
+    if(route.startsWith('git/blobs/')){
+      fixtureReads.push(route);const bytes=smallBlobs.get(route.slice('git/blobs/'.length));assert(bytes,'unexpected HTML read '+route)
+      return {sha:hashBlob(bytes),size:bytes.length,encoding:'base64',content:bytes.toString('base64')}
+    }
+    return api(route)
+  }
+  response['git/trees/'+TB+'?recursive=1']=tree(TB,[])
+  response['git/trees/'+T+'?recursive=1']=tree(T,[doc,...runtimePages,preview,huge,hugePreview])
+  response['git/trees/'+TH+'?recursive=1']=tree(TH,[picture,nestedPreview])
+  const findings=await githubComparison(comparisonPins({env,event,head:H,parents:[A,C]}),fixtureApi,T,()=>assert.fail('HTML must not use unchecked working-tree paths'))
+  const keyed=x=>x.label+' '+x.path
+  const transient='commit '+B.slice(0,8),finalCommit='commit '+C.slice(0,8)
+  assert.deepEqual(findings.filter(x=>x.why.includes('embedded image data')).map(keyed).sort(),[
+    'merged result '+preview.path,transient+' '+note,transient+' '+nestedPreview.path,finalCommit+' '+preview.path
+  ].sort())
+  assert.deepEqual(findings.filter(x=>x.why.includes('512 KiB')).map(keyed).sort(),[
+    'merged result '+huge.path,'merged result '+hugePreview.path,finalCommit+' '+huge.path,finalCommit+' '+hugePreview.path
+  ].sort())
+  assert.equal(findings.length,8)
+  assert.deepEqual(fixtureReads.sort(),[doc,picture,preview].map(e=>'git/blobs/'+e.sha).sort())
+  const htmlCheck=(markup,name=note,prior=[])=>{
+    const bytes=Buffer.from(markup),entry=row(name,bytes),reads=[]
+    const findings=diffPolicy([map(...prior)],map(entry),{readBlob:path=>{reads.push(path);return bytes}})
+    return [reads.length,findings.length]
+  }
+  assert.deepEqual(htmlCheck(inline),[1,1]);assert.deepEqual(htmlCheck(inline,note,[doc]),[1,1])
+  assert.deepEqual(htmlCheck(text),[1,0]);assert.deepEqual(htmlCheck(inline,note,[picture]),[0,0])
+  for(const {path} of runtimePages)assert.deepEqual(htmlCheck(wrapped,path),[0,0])
+  assert.deepEqual(htmlCheck(text,'root.htm'),[1,0]);assert.deepEqual(htmlCheck(text,preview.path),[1,0])
+  assert.deepEqual(htmlCheck(wrapped),[1,1]);assert.deepEqual(htmlCheck(wrapped,preview.path),[1,1])
+  assert.deepEqual(htmlCheck(wrapped,nestedPreview.path),[1,1]);assert.deepEqual(htmlCheck(wrapped,nestedPreview.path,[nestedPreview]),[0,0])
+  assert.deepEqual(htmlCheck('<img src="data:image/png;base64,'+png+'">'),[1,1])
+  assert.deepEqual(htmlCheck('<style>.card{background:url(\n "data:image/png;base64,'+png+'"\n)}</style>'),[1,1])
+  assert.deepEqual(htmlCheck('<style>.card{background:url("data:image/png;base64,\\\n'+png+'")}</style>'),[1,1])
+  const plain='<p>Use data:image URLs locally only.</p><svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg><img src="../icon.svg"><a href="https://example.invalid/help">Guide</a>'
+  assert.deepEqual(htmlCheck(plain),[1,0]);assert.deepEqual(htmlCheck(plain,nestedPreview.path),[1,0])
+  assert.deepEqual(htmlCheck(plain.padEnd(htmlLimit),preview.path),[1,0]);assert.deepEqual(htmlCheck(plain.padEnd(htmlLimit+1),preview.path),[0,1])
+  assert.deepEqual(htmlCheck('<style>.card{background:url(data:image/svg+xml,%3Csvg%3E)}</style>'),[1,1])
+  assert.deepEqual(htmlCheck('<img SRC=DATA:IMAGE/PNG;BASE64,QQ==>'),[1,1]);assert.deepEqual(htmlCheck(Buffer.from('\ufeff<img src="data:image/png;base64,QQ==">','utf16le')),[1,1])
+  assert.throws(()=>htmlReason(picture,text),/pinned Git blob/)
+
   console.log('Runtime asset policy self-tests: real tree diff, history, ignored legacy, rename, size/asset guards and pinned GitHub fixture passed.')
 }
 async function main(){
@@ -461,7 +603,7 @@ async function main(){
     const env=process.env,event=JSON.parse(readFileSync(env.GITHUB_EVENT_PATH,'utf8'))
     const head=validSha(git('rev-parse','HEAD').trim(),'checkout HEAD'),parents=checkedParents(),localTree=validSha(git('rev-parse','HEAD^{tree}').trim(),'checkout tree')
     const pins=comparisonPins({env,event,head,parents})
-    console.log('Runtime asset policy comparison (metadata plus changed runtime model checks): '+pins.base+' -> '+pins.head)
+    console.log('Runtime asset policy comparison (metadata, changed non-runtime HTML and runtime model checks): '+pins.base+' -> '+pins.head)
     logResult(await githubComparison(pins,apiClient(env),localTree))
     return
   }

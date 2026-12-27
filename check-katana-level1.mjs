@@ -1,4 +1,5 @@
-// Real field and throne interactions; legal editor decks, no battle/hand/RNG/stat writes.
+import {openLegacyWeaponFox} from './weapon-benchmark-fox.mjs'
+// Real field pairs and fixed classic boss benchmark; legal decks, live combat, no stat writes.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
@@ -22,8 +23,7 @@ function start(kind,seed,list=deck,allowTransfer=false){
   assert.equal(G.arsenal.legal(s,list,'katana'),'');ok(j.dispatch({type:'weaponDeck',family:'katana',cards:list}))
   assert.deepEqual(Array.from(s.items,g=>[g.templateId,g.upgrade]),[['corridor_armor',0],['solo_katana_01',0]])
   if(kind==='fox'){
-    const z=j.map.zones.get(43)
-    ok(j.enter(pos(z.bossTile||z.cells[0]),0));assert(j.prompt().startsWith('挑战'));ok(j.interact())
+    openLegacyWeaponFox(G,j)
   }else{
     ok(j.enter(pos(j.map.curtain.gate.trigger),0));ok(j.interact())
     ok(j.travel(1,pos(j.area(1).ports[0].cell),0))

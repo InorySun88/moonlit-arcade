@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {checkGreatsword} from './check-greatsword.mjs'
+import {checkWeaponPreviewScope} from './check-weapon-preview-scope.mjs'
 import {checkPhases} from './check-phases.mjs'
 import {checkChargeCounter} from './check-charge-counter.mjs'
 import {checkLotus} from './check-lotus.mjs'
@@ -12,7 +13,7 @@ import {buildMap} from './dist/area.js'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
 loadTestRules(input)
 const {G,createJourney,slot}=await import('./dist/rpg.js')
-const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingCharge}=await import('./dist/combos.js')
+const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingCharge,pendingAnswer}=await import('./dist/combos.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 // Keep scripted hands stable (in particular, whether 迅雷 is held).
 // The default run is required: fixed rules, then a short seeded walk checking the state after every card.
@@ -23,6 +24,10 @@ assert(Number.isInteger(samples)&&samples>0&&Number.isInteger(runSeed))
 const base=createJourney(world,map,null,seed)
 base.begin()
 const {cards}=G.getContent(),A=G.arsenal
+// Continue an old fight: a cached physical card must read the same as its deck entry.
+const {clauses}=await import('./dist/card-view.js')
+const crownFace=cards.katana_lotus_crown,oldFace={...crownFace,origin:crownFace.id,id:'saved_crown_uid',desc:'旧牌文'}
+assert.deepEqual(clauses(oldFace),clauses(crownFace));assert.equal(oldFace.desc,'旧牌文')
 const keys=Object.keys(A.mixed),schools=Object.keys(disciplines)
 const zones=b=>[...b.hand,...b.draw,...b.discard,...b.excluded]
 const definitions=s=>s.battle.hand.map(id=>G.definition(s,id))
@@ -154,7 +159,7 @@ function oboro(hand,foes=1){
   return s
 }
 const hitsOf=(b,id)=>b.events.filter(e=>e.type==='damage'&&e.skillOrigin==='katana_'+id)
-checkBook({G,battle,play,index,verifyPiles})
+checkBook({G,battle,play,index,verifyPiles,cardRule,forecast})
 const {checkBookGuards}=await import('./check-katana-book-guards.mjs')
 checkBookGuards({G,battle,journey:seed=>createJourney(world,map,null,seed,'all-cards')})
 {
@@ -555,6 +560,7 @@ for(const key of schools){
   assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
 }
 const {checkMirror}=await import('./check-mirror.mjs')
+checkWeaponPreviewScope({G,journey:seed=>createJourney(world,map,null,seed,'all-cards')})
 await checkGreatsword({G,battle,disciplines,index,player:base.state,journey:(seed=1,store=null)=>createJourney(world,map,store,seed,'all-cards')})
 const {checkBlade}=await import('./check-katana-spirit.mjs')
 checkBlade({G,battle,play,index,verifyPiles})
@@ -567,8 +573,9 @@ const {checkSwarm}=await import('./check-swarm.mjs')
 checkSwarm({G,battle,disciplines,verifyPiles,forecast,index})
 const {checkExpansion}=await import('./check-expansion.mjs')
 checkExpansion({G,world,battle,base,zones,verifyPiles,play,index,disciplines,cardRule})
-checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter),pendingCharge)
-checkChargeCounter(G,createJourney,world,map,slot,pendingCharge)
+checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter),pendingCharge,pendingAnswer)
+const {createSatchel}=await import('./dist/satchel.js')
+checkChargeCounter(G,createJourney,world,map,slot,pendingCharge,createSatchel)
 // Leave room for the planned swap or finisher when a move can push heat to its cap.
 // Keep the original route policy for other weapons. Only dagger counters and the queued sleeve
 // are active decisions, not end-of-round filler to cast merely because they have a vent cost.

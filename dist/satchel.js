@@ -1,3 +1,4 @@
+import {handDetail} from './spear-mark-preview.js'
 import {action,html,illustration,face,description,cardTone,cardSource,crest,ruleLine} from './card-view.js'
 export {html,illustration,face,description,crest,ruleLine}
 import {createDeckEditor} from './deck-editor.js'
@@ -44,7 +45,7 @@ function gem(key,g){
   return '<span class="slotSymbol'+(g?'':' vacant')+'"><img alt="" loading="lazy" src="'+art+'"></span>'
 }
 function masteryLine(m){
-  return m?.shifts?.map((id,i)=>'<span class="'+(i<m.stage?'learned':i===m.stage?'next':'')+'">'+html(catalog.cards[id].name)+'</span>').join('<i>›</i>')||''
+  return m?.shifts?.map((id,i)=>'<span class="'+(i<m.stage?'learned':i===m.stage?'next':'')+'">'+html(catalog.cards[id].name)+(i===2&&m.bonusCard?' + '+html(catalog.cards[m.bonusCard].name):'')+'</span>').join('<i>›</i>')||''
 }
 const title=g=>html(g.name)+(g.upgrade?' +'+g.upgrade:'')
 const counts=ids=>{const m=new Map();for(const i of ids)m.set(i,(m.get(i)||0)+1);return m}
@@ -95,10 +96,10 @@ export function feats(r,translate=(en,zh)=>zh){
   }
   const m=r.mastery
   if(m){
-    const steps=m.steps.map(({id,full},i)=>'<b>'+translate('Stage '+(m.stageBefore+i+1)+' done: ','第 '+(m.stageBefore+i+1)+' 段达成：')+
-      (full?translate(card(id)+' is full, 1 Soul Crystal instead',card(id)+'已满，改得魂晶'):translate('learned ','习得')+card(id))+'</b>').join(' ')
+    const steps=m.steps.map(({id,full,bonus},i)=>'<b>'+translate('Stage '+(m.stageBefore+i+1)+' done: ','第 '+(m.stageBefore+i+1)+' 段达成：')+
+      (full?translate(card(id)+' is full, 1 Soul Crystal instead',card(id)+'已满，改得魂晶'):translate('learned ','习得')+card(id))+(bonus?translate(' + bonus ','；额外习得')+card(bonus):'')+'</b>').join(' ')
     const gate=m.locked==='lord'?translate('after Scarlet Moon falls','需先击败绯月'):translate('after your bond deepens','需先提升好感')
-    const prize=m.nextFull?translate('1 Soul Crystal','魂晶'):card(m.next)
+    const prize=(m.nextFull?translate('1 Soul Crystal','魂晶'):card(m.next))+(m.nextBonus?translate(' + bonus ','，另得')+card(m.nextBonus):'')
     out.push('<p>'+(steps?steps+'<br>':'')+html(m.name)+'　'+(!m.next?translate('Mastery complete','熟练已满'):
       m.progress>=m.need?translate('Mastery full. Win once more'+(m.locked?' '+gate:'')+' for ','熟练已满，'+(m.locked?gate+'，':'')+'再胜一场可得')+prize:
       translate('Mastery +','熟练 +')+m.xp+'　·　'+m.progress+' / '+m.need+translate(', then ','，满后得')+prize+(m.locked?translate(' ('+gate+')','（'+gate+'）'):''))+'</p>')
@@ -235,7 +236,7 @@ export function createSatchel(trip,refresh,train){
     const btn=Object.entries(labels).map(([k,v])=>action('page '+k,k==='details'?v:v+' '+(b[k]?.length||0),k===page?'picked':'')).join('')
     if(page==='details'){
       const form=G.forms.byBoss[b.morph?.owner]
-      const foe=b.enemies[b.enemyIndex],intent=G.intent(s),m=G.imbalanceLimit(s,foe)
+      const foe=b.enemies[b.enemyIndex],intent=G.nextBlow(s,foe)||G.intent(s),m=G.imbalanceLimit(s,foe)
       const tasks=goals(b)
       const follow=G.court.pursuit(foe,b.turn),rate=coolingRate(s)
       const phase=foe.reflectionOf?'normal':G.bossArtPhase(s,foe,intent),limit=!foe.reflectionOf&&G.court.limit(b,foe),boss=!foe.reflectionOf&&b.monsterData[foe.monsterId]?.demoStats
@@ -245,10 +246,10 @@ export function createSatchel(trip,refresh,train){
         (foe.lotusSeeds||foe.lotusLayers?'<p>红莲种子 '+(foe.lotusSeeds||0)+' 枚　红莲 '+(foe.lotusLayers||0)+' 层　每击引燃 +'+(foe.lotusLayers||0)*G.combos.ignition+'%</p>':'')+
         '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+Math.round(G.enemyAttackStat(foe))+'　防御 '+G.bossDefense(s)+(foe.airborne?'（浮空减半）':'')+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
         (foe.stage?'<p class="stageInfo">'+Math.round(foe.stage.hp*100)+'%　'+html(foe.stage.title)+'　'+html(foe.stage.bonus)+'</p>':'')+
-        (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。'+(G.chargeHeld(b)?'现在结束回合不会触发，下回合结束前打破即可。':'当前所有蓄力合计预计 '+pendingCharge(s)+' 点伤害，未扣除我方护盾。')+'</p>':'')+
+        (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。'+(G.chargeHeld(b)?(foe.answer?'本回合不破盾，会先以「'+html(G.answerSkill(s,foe).name)+'」抢攻，这名首领预计造成 '+pendingCharge(s,b.heat,foe)+' 点伤害，未扣除我方护盾。':'')+'蓄力在下回合结束时放出，之前打破即可。':'本回合结束时，这名首领的蓄力连段预计造成 '+pendingCharge(s,b.heat,foe)+' 点伤害，未扣除我方护盾。')+'</p>':'')+
         (foe.shattered?'<p class="stageInfo">虚弱　蓄力已打断，本回合受到的伤害增加 '+G.court.vulnerability+'%。</p>':'')+
-        (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击，收招后依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
-        (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'反击牌可迎击单次蓄力。命中生盾按首领基础攻击计算。</p>':'')+
+        (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击。结束回合时'+(G.willAnswer(b,foe)?'它会以「'+html(G.answerSkill(s,foe).name)+'」抢攻，然后':'它会')+'依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
+        (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'反击牌可迎击抢攻或蓄力。命中生盾按首领基础攻击计算。</p>':'')+
         (boss?.bossRules&&boss.burstSkill&&foe.stage?.form!=='dying'?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
         (foe.reflectionOf?'<p>倒影　剩余 '+foe.turnsLeft+' 次出手　累计损失 '+foe.loss+' 点生命　预计返伤 '+Math.round(foe.loss*.15)+'</p>':'<p>下次行动　'+html(intent?.name)+'　'+html(intent?.description||'')+'</p>')+
         (!b.summon&&!foe.violet&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
@@ -264,7 +265,7 @@ export function createSatchel(trip,refresh,train){
     }
     const list=page==='hand'?b.hand.map((id,i)=>{
       const c=G.definition(s,id),p=(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-      return row(id,c,G.cardReason(s,i)||(p?[p.note,forecast(b,c,p),p.detail].filter(Boolean).join(' · '):'召唤技'),'',p)
+      return row(id,c,G.cardReason(s,i)||(p?[p.note,forecast(b,c,p),handDetail(b,c,p)].filter(Boolean).join(' · '):'召唤技'),'',p)
     }):[...counts((b[page]||[]).map(id=>actual(G.definition(s,id))))].map(([id,n])=>row(id,G.definition(s,id),'× '+n))
     return '<div class="strip">'+btn+'</div><div class="scroll codex">'+(list.join('')||'<p>这里没有卡牌。</p>')+'</div>'
   }
@@ -348,7 +349,7 @@ export function createSatchel(trip,refresh,train){
     menu.classList.toggle('editing',editing)
     const old=menu.querySelector('.scroll'),y=old?.scrollTop||0
     if(rows)old.replaceChildren() // detached rows must not retain the outgoing dialog subtree
-    const tabs=s.battle?'':Object.entries(list).map(([k,v])=>action('tab '+k,v,k===tab?'picked':'')).join('')
+    const tabs=s.battle?'':Object.entries(list).map(([k,v])=>action('tab '+k,v+(k==='deck'&&!editing&&editDeck.hasNew()?' <small>新</small>':''),k===tab?'picked':'')).join('')
     menu.innerHTML='<div class="strip tabs"><span>'+(s.battle?'牌库':'银绫')+'</span>'+tabs+action('close','关闭 ×','exit')+'</div>'+
       (editing?'<div id="deckEditor"></div>':(s.battle?reserve():wallet()+(tab==='bag'?locker():tab==='journal'?journal():gear(rows)))+'<div role="status" id="feedback"></div>')
     if(editing)return editDeck(menu.querySelector('#deckEditor'))
@@ -448,13 +449,17 @@ export function createSatchel(trip,refresh,train){
   }
   function finishVisit(){
     forgetRows()
+    editDeck.finishVisit()
     if(!seen.size)return
     // Clear the checkpoint copies too, but leave gear found after this visit alone.
     for(const items of [s.items,s.checkpoint?.items||[]])for(const g of items)if(seen.has(g.uid))delete g.fresh
     seen.clear()
   }
-  // A native close event can arrive after B has already reopened the dialog.
-  menu.addEventListener('close',()=>{if(!menu.open)finishVisit()})
+  // A native close event can arrive after B has already reopened the dialog, or not before
+  // the page is left. Capturing runs ahead of the listener that writes the last save.
+  const settle=()=>{if(!menu.open)finishVisit()}
+  menu.addEventListener('close',settle)
+  globalThis.addEventListener?.('pagehide',settle,true)
   return function open(name='gear'){
     if(name==='unsaved')return void(unsaved()&&quit())
     if(menu.open)return

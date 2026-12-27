@@ -3,7 +3,26 @@ import {rise} from './tower.js'
 
 // The masonry shader projects instanceMatrix * position (not modelMatrix).
 // Register only the castle's static vertex data, never other meshes using the same material.
-const batches=new WeakMap(),dry=new WeakMap(),depthDust=new WeakMap()
+const batches=new WeakMap(),dry=new WeakMap(),depthDust=new WeakMap(),chestColour=new WeakMap()
+// Only the chest's optional shader preparation uses this hook. It runs after the ordinary
+// colour pass, never during a mirror / shadow pass. Do not overwrite another owner's hook.
+export function installChestColourHook(scene,step){
+  if(Object.hasOwn(scene,'onAfterRender')||scene.onAfterRender!==T.Object3D.prototype.onAfterRender)return
+  function remove(){
+    if(chestColour.get(scene)===hook)chestColour.delete(scene)
+    if(scene.onAfterRender===hook)delete scene.onAfterRender
+  }
+  function hook(renderer,drawn,camera){
+    if(scene.onAfterRender!==hook){remove();return}
+    if(drawn===scene&&camera.layers.mask===1)step(renderer,camera)
+  }
+  chestColour.set(scene,hook);scene.onAfterRender=hook
+  return remove
+}
+function unknownSceneAfter(scene){
+  const after=scene.onAfterRender
+  return after!==T.Object3D.prototype.onAfterRender&&(!chestColour.has(scene)||after!==chestColour.get(scene))
+}
 // Only depthLimitDust's per-camera index selection has no effect outside its own points.
 // Capture the exact owner, objects and function; replacing any one falls back to drawing.
 export function registerDepthSortedDust(points){
@@ -87,7 +106,7 @@ export function groundReceiverTest(lights,vertex,fragment,texture,groundHook){
   }
   return (scene,camera,y,ordinaryWalk)=>{
     // Deck height is only a cheap rejection. It can never decide to skip a pass.
-    if(!ordinaryWalk||!Number.isFinite(y)||Math.abs(y-Math.round(y/rise)*rise)<=.71||!ordinaryWalk()||scene.overrideMaterial||scene.onBeforeRender!==groundHook||scene.onAfterRender!==T.Object3D.prototype.onAfterRender||scene.background===texture||scene.environment===texture)return false
+    if(!ordinaryWalk||!Number.isFinite(y)||Math.abs(y-Math.round(y/rise)*rise)<=.71||!ordinaryWalk()||scene.overrideMaterial||scene.onBeforeRender!==groundHook||unknownSceneAfter(scene)||scene.background===texture||scene.environment===texture)return false
     plane=y;mask=camera.layers.mask;possible=found=false;sceneRoot=scene;seen.clear()
     visit(scene)
     seen.clear();sceneRoot=null

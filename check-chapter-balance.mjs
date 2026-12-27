@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {spawn} from 'node:child_process'
+import {checkCrownRun,checkCrownCohorts} from './area01-crown-contract.mjs'
 import {gzipSync} from 'node:zlib'
 import {availableParallelism} from 'node:os'
 const path=process.argv[2]
@@ -78,5 +79,6 @@ function verify(rows){
   await Promise.all(Array.from({length:Math.min(6,availableParallelism())},worker))
   rows.sort((a,b)=>a.kind.localeCompare(b.kind)||a.seed-b.seed)
   verify(rows)
+  rows.forEach(checkCrownRun);checkCrownCohorts(rows)
   if(path)fs.writeFileSync(path,gzipSync(rows.map(r=>JSON.stringify(r)).join('\n')+'\n'))
 }

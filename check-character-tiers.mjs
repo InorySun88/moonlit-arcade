@@ -10,6 +10,7 @@ import {characterAssets,modelFile,packedLite,shippedFiles} from './dist/characte
 import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
 import {createFoe} from './dist/foes.js'
 import {practiceRoster,latestChoice} from './dist/practice-roster.js'
+import {guideWhip} from './dist/tsubaki-contact.js'
 globalThis.self??=globalThis
 let images=0
 globalThis.createImageBitmap=async b=>{const v=new Uint8Array(await b.slice(0,12).arrayBuffer());assert(v[0]===0xff&&v[1]===0xd8||v[0]===0x89&&v[1]===0x50||v[0]===0x52&&v[1]===0x49);images++;return {width:1,height:1,close(){}}}
@@ -24,14 +25,92 @@ const select=new EventTarget();select.value='1';bindModelQuality(select)
 const set=v=>{select.value=v;select.dispatchEvent(new Event('input'))}
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const until=async f=>{const end=Date.now()+30000;while(!f()){if(Date.now()>end)throw Error('timed out');await wait(20)}}
+// The standing tour drives facial expressions only. No steps or card motions.
+function checkSakuya(skin){
+  const faces=[],head=skin.scene.getObjectByName('Head')
+  skin.scene.traverse(o=>{if(o.morphTargetInfluences)faces.push(o)})
+  assert(skin.has('Idle')&&skin.has('Expressions')&&head&&faces.length)
+  const names=['Smile','Doubt','Stern','Rebuke','Surprise','Sorrow','Stillness']
+  for(const face of faces)assert.deepEqual(Object.keys(face.morphTargetDictionary),names)
+  for(let i=0;i<8;i++){
+    skin.sample('Expressions',i+.5)
+    for(const face of faces)assert.deepEqual(face.morphTargetInfluences,names.map((_,j)=>Number(i===j+1)))
+    if(i)assert(head.quaternion.angleTo(new T.Quaternion())>0,'Missing expression head pose '+i)
+  }
+  skin.sample('Idle',2.26)
+  for(const face of faces)assert.equal(face.morphTargetInfluences[6],1,'Idle blink')
+}
+// The standing tour drives facial expressions only. No steps or card motions.
+function checkMakoto(skin){
+  const face=skin.scene.getObjectByProperty('isSkinnedMesh',true),limbs=[]
+  skin.scene.traverse(o=>{if(o.isBone&&/^(Hand|Foot)[LR]$/.test(o.name))limbs.push(o)})
+  assert.equal(limbs.length,4)
+  const pose=()=>{skin.scene.updateMatrixWorld(true);return limbs.map(o=>o.matrixWorld.toArray())}
+  const still=pose()
+  for(let i=1;i<=8;i++){
+    const clip='E0'+i
+    assert(skin.has(clip));skin.sample(clip,0)
+    assert.deepEqual(face.morphTargetInfluences,Array.from({length:8},(_,j)=>Number(i>1&&j===i-1)),clip)
+    assert.deepEqual(pose(),still,clip+' changed the stance')
+  }
+  skin.sample('Blink',.12);assert.equal(face.morphTargetInfluences[face.morphTargetDictionary.Blink],1)
+  if(skin.tier==='lite')for(const name of ['10 • Broadcloth','16 • Silk']){
+    let map
+    skin.scene.traverse(o=>{if(o.material?.name===name)map=o.material.map})
+    assert(map?.isTexture,'Missing Lite texture: '+name)
+  }
+}
+// Juzo uses the post's Carry / Volley clock and the shared exit gait.
+function checkJuzo(skin){
+  const file='dist/art/cast/'+modelFile('juzo',skin.tier)
+  const bytes=readFileSync(new URL(file,import.meta.url))
+  assert(bytes.length<=(skin.tier==='lite'?5_000_000:25*1024**2),file+' exceeds its raw byte budget')
+  const glb=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert(glb.buffers.length===1&&!glb.buffers[0].uri&&glb.images.length===14&&glb.images.every(i=>i.bufferView!=null&&!i.uri))
+  assert.equal(glb.skins[0].joints.length,34)
+  const face=skin.scene.getObjectByName('Face_Portrait_Blink_R'),beard=skin.scene.getObjectByName('Beard_Iron_grey')
+  const names=['Blink_R','Blink_L','E02_Sure','E03_Listen','E04_Impatient','E05_Decision','E06_Focus','E07_Surprise','E08_Laugh']
+  for(const mesh of [face,beard])assert.deepEqual(Object.keys(mesh.morphTargetDictionary),names)
+  for(let i=1;i<=8;i++){
+    const clip='E0'+i
+    assert(skin.has(clip));skin.sample(clip,.72)
+    for(const mesh of [face,beard])assert.deepEqual(mesh.morphTargetInfluences,names.map((_,j)=>Number(i>1&&i===j)),clip)
+  }
+  skin.sample('Carry',.905)
+  assert(face.morphTargetInfluences.slice(0,2).every(w=>w>.95),'both eyelids close')
+  skin.sample('Carry',2.68);assert(face.morphTargetInfluences[3]>.75,'listens')
+  const bow=skin.scene.getObjectByName('Ballista'),back=bow.position.clone()
+  skin.sample('Volley',3.966)
+  assert(face.morphTargetInfluences[6]>.85&&bow.position.distanceTo(back)>.6,'aims with the bow off his back')
+  assert(Math.abs(skin.scene.animations.find(c=>c.name==='Volley').duration-6.6)<1e-5)
+}
+function checkTsubaki(skin){
+  const names=['Confused','Pain','Sorrow','Guarded','Shock','Remorse','Relief','Blink']
+  const faces=['Face_Wine_eyes','Lid_Lashes','Iris_Wine','Lacrimal_Glass'].map(name=>skin.scene.getObjectByName(name))
+  assert(skin.has('Expressions')&&skin.has('Return'))
+  for(const face of faces)assert.deepEqual(Object.keys(face.morphTargetDictionary),names)
+  for(let i=0;i<8;i++){
+    skin.sample('Expressions',i+.29)
+    for(const face of faces)assert.deepEqual(face.morphTargetInfluences,names.map((_,j)=>Number(i===j+1)),face.name+' expression '+i)
+  }
+  skin.sample('Idle',1.72)
+  for(const face of faces)assert.equal(face.morphTargetInfluences[7],1,face.name+' idle blink')
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
   for(const [v,tier] of [['1','lite'],['0','lite'],['2','full']]){
     set(v);assert(await skin.start());assert.equal(skin.tier,tier);assert.equal(group.children.length,1)
     let n=0,bone;skin.scene.traverse(o=>{if(o.isSkinnedMesh)n+=o.geometry.index?.count??o.geometry.attributes.position.count;if(o.isBone&&!bone)bone=o})
-    assert(n>0&&bone);const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
-    skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+    assert(n>0&&bone)
+    if(id==='sakuya')checkSakuya(skin)
+    else if(id==='makoto')checkMakoto(skin)
+    else if(id==='juzo')checkJuzo(skin)
+    else{
+      const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
+      skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+      if(id==='tsubaki')checkTsubaki(skin)
+    }
     if(v!=='0')size.push(n)
   }
   skin.stop();assert.equal(group.children.length,0);assert(size[1]>size[0],id);sizes[id]=size
@@ -39,6 +118,51 @@ for(const id of Object.keys(characterAssets)){
   globalThis.gc?.()
 }
 assert(images>=100)
+// The explicit technical preview is not a playable character or boss. Both
+// approved model tiers must fit the shared standing body exercises and the
+// diagnostic hand markers must track their skin, instead of the hidden driver.
+{
+  const [{createYinling},{standingCombatPreview},{readSkeleton}]=await Promise.all([
+    import('./dist/yinling.js'),import('./dist/standing-combat-preview.js'),import('./dist/locomotion.js')])
+  const hero=createYinling(),skin=characterModel('makoto',hero.root),preview=standingCombatPreview(skin,hero)
+  const mark=(side)=>hero.root.getObjectByName('Shared motion test · '+side+' hand')
+  const v=new T.Vector3(),w=new T.Vector3()
+  for(const [value,tier] of [['1','lite'],['2','full']]){
+    set(value);assert(await skin.start());assert.equal(skin.tier,tier)
+    const {bones}=readSkeleton(skin.scene)
+    const draw=(t,animate)=>{
+      skin.sample('E05',0);assert(preview.draw(t,animate))
+      hero.root.updateMatrixWorld(true)
+      for(const side of ['right','left'])assert(mark(side).getWorldPosition(v).distanceTo(bones[side+' hand'].getWorldPosition(w))<1e-6)
+      return bones['right hand'].getWorldPosition(v).clone()
+    }
+    // Sample the actual skinned vertices at the bench's floor. This is a
+    // shallow rehearsal only: full wind-up and fall are intentionally absent.
+    const floor=()=>{
+      let low=Infinity
+      skin.scene.traverse(o=>{
+        if(!o.isSkinnedMesh)return
+        for(let i=0;i<o.geometry.attributes.position.count;i++){
+          o.getVertexPosition(i,v);o.localToWorld(v);low=Math.min(low,v.y)
+        }
+      })
+      assert(low>=-.01,tier+' shared preview clipped the stage: '+low)
+    }
+    const idle=draw(0,false);floor()
+    preview.next(0)
+    assert(draw(1,false).distanceTo(idle)>.4)
+    for(const t of [0,.25,.5,.65,.75,.8,.85,1,1.35,1.75,2.1]){draw(t,true);floor()}
+    preview.next(0)
+    assert(draw(.4,false).distanceTo(idle)>.08)
+    for(const t of [0,.2,.4,.8,1.15]){draw(t,true);floor()}
+    preview.next(0)
+    assert(draw(0,false).distanceTo(idle)<1e-6)
+    assert(!skin.has('Attack')&&!skin.has('Recover'),'the release is still a standing skin')
+  }
+  preview.hide();assert.equal(mark('right').parent.visible,false)
+  preview.stop();skin.stop();assert(!mark('right')&&!mark('left'))
+  console.log('PASS: explicit shared-motion technical preview on both Makoto tiers; paired hand markers, shallow motion floor, release unchanged')
+}
 // A packed copy that is lost, damaged or not a model gets one try at its plain export. An actor that
 // has left, changed quality or simply loaded asks for nothing more.
 {
@@ -78,6 +202,30 @@ assert(images>=100)
   }finally{globalThis.fetch=serve}
 }
 function synthetic(label){const scene=new T.Group();scene.name=label;return {scene,animations:[new T.AnimationClip('Idle',1,[])]}}
+// A late parse after switching back or leaving must never replace the current body.
+for(const id of ['sakuya','makoto']){
+  const host=new T.Group(),requests=[]
+  const actor=characterModel(id,host,()=>{},()=>{},(_,tier,signal)=>new Promise((ok,bad)=>requests.push({tier,signal,ok,bad})))
+  set('2')
+  const first=actor.start(),full=synthetic('full')
+  requests[0].ok(full);assert(await first)
+  set('1');const failed=actor.refresh()
+  assert.deepEqual(host.children,[full.scene])
+  requests[1].bad(Error('503'));assert(!await failed)
+  assert.equal(actor.scene,full.scene)
+  const retry=actor.refresh()
+  set('0');assert.equal(requests.length,3)
+  set('2');assert(requests[2].signal.aborted)
+  set('1');const newer=actor.refresh()
+  requests[2].ok(synthetic('stale'));assert(!await retry)
+  assert.deepEqual(host.children,[full.scene])
+  requests[3].ok(synthetic('lite'));assert(await newer)
+  assert.equal(actor.tier,'lite');assert.equal(host.children.length,1)
+  set('2');const exit=actor.refresh()
+  actor.stop();assert(requests[4].signal.aborted)
+  requests[4].ok(synthetic('late'));assert(!await exit)
+  assert.equal(host.children.length,0)
+}
 const pending=[]
 set('1')
 const host=new T.Group(),skin=characterModel('sosuke',host,()=>{},()=>{},(_,level,signal)=>new Promise((ok,bad)=>pending.push({level,signal,ok,bad})))
@@ -232,6 +380,36 @@ let played=0,lent=0
         assert(step<.6,label+' snaps home: '+step.toFixed(2))
         played++
       }
+      if(who==='tsubaki'){
+        // Move the target off the authored line. Check the visible rig at each
+        // direct hit and give the uncorrected pose back to the mixer afterwards.
+        const guide=guideWhip(skin),tip=skin.scene.getObjectByName('Lash160'),mark=new T.Vector3(.25,1.18,2.73)
+        let direct=0
+        for(const {c} of strikes){
+          const play=age=>{
+            const card={...c,id:c.artId||c.id,age}
+            guide.play(clock+age,guide.sample(card,cardMotion(who,card,skin.has)))
+          }
+          guide.play(clock+=1,null);play(0)
+          for(const h of c.hits)if(!h.follow&&h.type==='damage'){
+            play(h.at)
+            const rest=tip.position.clone()
+            guide.aim(mark)
+            assert(tip.getWorldPosition(new T.Vector3()).distanceTo(mark)<.0005,tier+' '+c.id+' at '+h.at)
+            guide.restore();assert(tip.position.equals(rest))
+            direct++
+          }
+          if(c.id==='arts_briar_7'||c.id==='arts_coil_9'){
+            play(c.span)
+            const caught=tip.position.clone()
+            skin.sample(cardMotion(who,{...c,age:0},skin.has)[0],0,1)
+            assert(tip.position.distanceTo(caught)<1e-5,tier+' unfinished catch '+c.id)
+          }
+          clock+=c.span
+        }
+        // Single-card fixtures give Coil seven contacts and Storm one.
+        assert.equal(direct,29)
+      }
       // 万灯 deals her attacks of every other school.
       if(who==='akari')for(const id of Object.keys(catalog.cards)){
         const take=cardMotion(who,{id,move:catalog.cards[id].move?.kind||'cleave',age:.254,span:.6,hits:[{at:.254}]},skin.has)
@@ -313,6 +491,39 @@ let played=0,lent=0
     assert(meshes.every(o=>!o.frustumCulled))
     layer.children[0].removeFromParent()
   }
+  // Exercise the resident, not just a generic skin. Leaving its post must not fetch Full,
+  // dispose Lite, or make a late body revive a district that has been removed.
+  set('1')
+  const layer=new T.Group(),guide=fujino(layer,{hidden:true,style:{setProperty(){}}}),player={x:3,y:0,z:0}
+  const step=(room,walk=true)=>guide.update(room,false,player,eye,0,walk)
+  const cast=tier=>guide.stand.getObjectByName('Cast fujino '+tier)
+  const full='Fujino.glb',requested=()=>gets.filter(p=>p===full).length
+  await guide.arrive();step(post)
+  const lite=cast('lite'),prior=requested()
+  assert(lite&&guide.ready&&guide.dressed&&guide.stand.visible)
+  step(null);set('2');set('0');set('2')
+  assert(!guide.stand.visible);assert.equal(cast('lite'),lite);assert.equal(requested(),prior,'no off-room Full')
+  step(post);step(post);assert.equal(requested(),prior+1,'one visible return request')
+  assert.equal(cast('lite'),lite,'keep the old body until the replacement arrives')
+  await guide.arrive();assert(cast('full'));assert(!lite.parent)
+  step(null);set('1');assert(!cast('full'),'release Full immediately even off-room')
+  await until(()=>cast('lite'))
+  // A queued support can be prepared outside her room; temporary null posts during
+  // the duel must not park her again. An upgrade failure leaves the same Lite skin.
+  const fallback=cast('lite'),serve=globalThis.fetch
+  let misses=0
+  globalThis.fetch=async(u,o)=>String(u).endsWith('/'+full)?(++misses,new Response('',{status:503})):serve(u,o)
+  set('2');assert.equal(misses,0)
+  guide.prepare();step(null,false);await guide.arrive();assert.equal(misses,1);assert.equal(cast('lite'),fallback)
+  set('1');set('2');await guide.arrive();assert.equal(misses,2,'queued support follows the live preset')
+  guide.assist(hero,new T.Vector3(2,0,0),1.5,{entry:1,kind:'assist',hits:[]},0,0)
+  assert(guide.stand.visible&&guide.ready&&cast('lite')===fallback)
+  globalThis.fetch=serve
+  guide.stand.removeFromParent();assert(!guide.ready&&!guide.dressed)
+  const disposed=requested();set('1');set('2');assert.equal(requested(),disposed)
+  step(null,false);await guide.arrive()
+  assert(cast('full')&&!guide.stand.visible,'opening preload still dresses the offscreen guide')
+  guide.stand.removeFromParent()
   globalThis.fetch=models
 }
-console.log('PASS: 18 real lightweight/full pairs; 36 GLTF parses, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')
+console.log('PASS: '+Object.keys(sizes).length+' real lightweight/full pairs, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')

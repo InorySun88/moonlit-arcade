@@ -1,3 +1,4 @@
+import {handDetail} from './spear-mark-preview.js'
 import {action,html,illustration,face,description,cardTone,cardSource,crest,ruleLine} from './card-view.js'
 export {html,illustration,face,description,crest,ruleLine}
 import {createDeckEditor} from './deck-editor.js'
@@ -264,7 +265,7 @@ export function createSatchel(trip,refresh,train){
     }
     const list=page==='hand'?b.hand.map((id,i)=>{
       const c=G.definition(s,id),p=(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-      return row(id,c,G.cardReason(s,i)||(p?[p.note,forecast(b,c,p),p.detail].filter(Boolean).join(' · '):'召唤技'),'',p)
+      return row(id,c,G.cardReason(s,i)||(p?[p.note,forecast(b,c,p),handDetail(b,c,p)].filter(Boolean).join(' · '):'召唤技'),'',p)
     }):[...counts((b[page]||[]).map(id=>actual(G.definition(s,id))))].map(([id,n])=>row(id,G.definition(s,id),'× '+n))
     return '<div class="strip">'+btn+'</div><div class="scroll codex">'+(list.join('')||'<p>这里没有卡牌。</p>')+'</div>'
   }

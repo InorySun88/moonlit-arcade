@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {checkGreatsword} from './check-greatsword.mjs'
+import {checkWeaponPreviewScope} from './check-weapon-preview-scope.mjs'
 import {checkPhases} from './check-phases.mjs'
 import {checkChargeCounter} from './check-charge-counter.mjs'
 import {checkLotus} from './check-lotus.mjs'
@@ -559,6 +560,7 @@ for(const key of schools){
   assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
 }
 const {checkMirror}=await import('./check-mirror.mjs')
+checkWeaponPreviewScope({G,journey:seed=>createJourney(world,map,null,seed,'all-cards')})
 await checkGreatsword({G,battle,disciplines,index,player:base.state,journey:(seed=1,store=null)=>createJourney(world,map,store,seed,'all-cards')})
 const {checkBlade}=await import('./check-katana-spirit.mjs')
 checkBlade({G,battle,play,index,verifyPiles})

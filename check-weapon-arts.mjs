@@ -102,7 +102,7 @@ export function cast(s,id,{heat}={}){
   let r=perform(support,{n:3,chase:true})
   const one=Math.round(r.p.art.strikes[0].power)
   assert.match(r.p.note,new RegExp('追击 单体'+one+'%×3$'))
-  assert.match(perform(support,{n:2,all:true}).p.note,/追击 全体\d+%×2$/)
+  assert.match(perform(support,{n:2,all:true}).p.note,/追击 全体 · 当前目标\d+%×2$/)
   assert(!/追击/.test(perform(support).p.note||''))
   r=perform(curse,{n:1})
   assert.match(r.p.note,new RegExp('追击 单体'+Math.round(r.p.art.strikes[0].power*(1+cards[curse].move.mark/100))+'%$'),'its own opening counts')

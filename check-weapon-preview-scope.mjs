@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {handDetail} from './dist/spear-mark-preview.js'
 
 // Select ordinary field enemies or the Chapter I throne, equip legal 20-card
 // loadouts, then play what is actually dealt. No card searches or forced hits.
@@ -33,13 +34,14 @@ export function checkWeaponPreviewScope({G,journey}){
     const s=structuredClone(original),b=s.battle
     G.selectEnemy(s,selected)
     const i=at(s,name),d=G.definition(s,b.hand[i]),before=JSON.stringify(s)
-    const p=G.combos.plan(s,d,i)
+    const p=G.combos.plan(s,d,i),quote=JSON.stringify(p),detail=handDetail(b,d,p)
+    assert.equal(JSON.stringify(p),quote,'display mutated quote for '+name)
     assert.equal(JSON.stringify(s),before,'hover changed '+name+' battle state or RNG')
     const from=b.events.length,atk=G.actorAtk(s)
     ok(G.playCard(s,i))
     const hits=Array.from(b.events.slice(from)).filter(e=>e.type==='damage'&&e.skillId===d.id)
     const coeff=(enemy,follow=false)=>hits.filter(h=>h.target===b.enemies[enemy].instanceId&&!!h.follow===follow).map(h=>h.raw*100/atk)
-    return {p,b,coeff,hits}
+    return {p,b,coeff,hits,detail}
   }
   const field=1811730
   const sentry=setup('oath',1,['守门誓','狮心'],{deck:oath,boss:true})
@@ -82,6 +84,50 @@ export function checkWeaponPreviewScope({G,journey}){
       }
     }
   }
+  // Actual field movement, natural draw, two 探刺 and a capped selected target.
+  // Each 逐狐 light attack must describe the *spread* independently of its single main hit.
+  const feet=t=>({x:t.x,y:t.h,z:t.z})
+  function relayField(seed,deck){
+    const j=journey(seed);j.begin()
+    ok(j.dispatch({type:'armWeapon',family:'spear'}));ok(j.dispatch({type:'weaponDeck',family:'spear',cards:deck}))
+    ok(j.enter(feet(j.map.curtain.gate.trigger),0));ok(j.interact());ok(j.travel(1,feet(j.area(1).ports[0].cell),0))
+    const tile=j.map.zones.get(7).cells.at(-1),pos=feet(tile)
+    ok(j.enter(pos,0))
+    for(let step=0;step<2500&&!j.state.battle;step++){
+      const x=pos.x,z=pos.z,dx=x>=tile.x+.8?-.125:x<=tile.x-.8?.125:((step>>4)%2?-.125:.125)
+      j.map.walk(pos,dx,0);j.enter(pos,0);j.walkRisk(pos,0,Math.hypot(pos.x-x,pos.z-z))
+    }
+    assert(j.state.battle?.encounterContext.roaming)
+    for(let n=0;n<2;n++)ok(j.dispatch({type:'play',index:at(j.state,'weapon_spear')}))
+    assert.deepEqual(Array.from(j.state.battle.enemies,e=>e.spearMarks||0),[6,0])
+    return j.state
+  }
+  const relayDeck=pack({weapon_spear:3,arts_gale_3:3,arts_gale_6:3,arts_gale_7:3,arts_relay_1:3,arts_relay_2:3,arts_relay_6:2})
+  const relay=relayField(10,relayDeck)
+  function checkSpread(s,id,selected){
+    const enemies=s.battle.enemies,{p,b,coeff,detail:shown}=cast(s,id,selected),before=enemies.map(e=>e.spearMarks||0)
+    const peers=enemies.map((e,i)=>[e,i]).filter(([e,i])=>e.hp>0&&i!==selected)
+    const actual=i=>(b.enemies[i].spearMarks||0)-before[i]
+    assert.equal(p.targetMode,'single');assert(coeff(selected).length>0)
+    for(const [e,i] of peers){assert.equal(coeff(i).length,0);assert.equal(b.enemies[i].hp,e.hp)}
+    const detail=peers.length?'命中后，存活敌人枪标：'+['当前目标+'+actual(selected),...peers.map(([e,i])=>(i+1)+'号'+e.name+'+'+actual(i))].join('、'):
+      '命中后若目标存活，枪标+'+actual(selected)
+    assert.equal(shown.split(' · ')[0],detail)
+    return Array.from(b.enemies,(_,i)=>actual(i))
+  }
+  const red='arts_relay_1'
+  for(const selected of [0,1])assert.deepEqual(checkSpread(relay,red,selected),[0,2])
+  for(const n of [2,3,6,7]){
+    const id='arts_relay_'+n,deck=pack({weapon_spear:3,arts_gale_3:3,arts_gale_6:3,arts_gale_7:3,arts_relay_4:3,arts_relay_5:2,[id]:3})
+    const r=relayField(35,deck);for(const selected of [0,1])assert.deepEqual(checkSpread(r,id,selected),[0,2])
+  }
+  // Isolate cap boundaries, a dead slot, three live units (including duplicate names) and no peers.
+  const many=structuredClone(relay),units=many.battle.enemies
+  units.push({...structuredClone(units[1]),instanceId:'extra-live',spearMarks:4},{...structuredClone(units[1]),instanceId:'extra-dead',hp:0,spearMarks:3})
+  units[1].spearMarks=5
+  for(const selected of [0,1,2])assert.deepEqual(checkSpread(many,red,selected),[0,1,2,0])
+  units[1].spearMarks=units[2].spearMarks=6;assert.deepEqual(checkSpread(many,red,1),[0,0,0,0])
+  units[1].hp=units[2].hp=0;units[0].spearMarks=5;assert.deepEqual(checkSpread(many,red,0),[1,0,0,0])
   const partial=structuredClone(spear);partial.battle.enemies[0].spearMarks=5
   assert(cast(partial,'白鹤').p.detail.includes('命中后枪标+1'))
   const lone=structuredClone(spear);lone.battle.enemies[1].hp=0

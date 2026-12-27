@@ -89,10 +89,27 @@ round=practiceRound(normal.state,session,silver,round);assert.equal(round.actor,
     assert(live.turn>turn)
   }
   assert(all.events.length>128)
+  const checkReference=()=>{
+    // Compare the real-card run before and after the synthetic transport stress.
+    assert.equal(JSON.stringify(live.events),JSON.stringify(all.events.slice(-live.events.length)))
+    assert.equal(JSON.stringify(trial.state.logs),JSON.stringify(reference.logs))
+    assert.equal(JSON.stringify({...live,events:null}),JSON.stringify({...all,events:null}))
+  }
+  checkReference()
+  // Drive a real dispatch past the history limit without depending on card balance.
+  // Each marker is harmless, distinguishable, and expires at this endTurn.
+  const prefix='roster-batch-',markers=Array.from({length:129},(_,i)=>prefix+i)
+  for(const b of [live,all]){
+    const queue=b.triggerQueue??=[]
+    for(const id of markers)queue.push({action:{op:'state',target:'player',id,duration:1},ctx:{}})
+  }
+  apply({type:'endTurn'})
+  const batch=animation.at(-1)[0]
+  assert.deepEqual(Array.from(batch.filter(e=>e.type==='state'&&e.state.startsWith(prefix)),e=>e.state),markers)
+  assert.equal(live.events.length,64,'retain exactly the diagnostic tail after a long dispatch')
+  assert(!live.states.some(st=>st.id.startsWith(prefix)),'temporary transport markers must expire')
   assert(animation.some(([events])=>events.length>128),'include a single action larger than the retained buffer')
-  assert.equal(JSON.stringify(live.events),JSON.stringify(all.events.slice(-live.events.length)))
-  assert.equal(JSON.stringify(trial.state.logs),JSON.stringify(reference.logs))
-  assert.equal(JSON.stringify({...live,events:null}),JSON.stringify({...all,events:null}))
+  checkReference()
   trial.match('court_ember','repeat',1)
   assert.notEqual(trial.state.battle,live);assert.equal(trial.opening.type,'boss-phase')
   trial.choose('oboro');assert(trial.state.battle.freePractice)

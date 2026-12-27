@@ -63,6 +63,9 @@ export function installPassages(zones,w,arches,walls,block){
   shutter.ruinSheared=shutter.open=true // permanently collapsed to one side
  }
  for(const e of arches)rebar(e)
+ // Seven automatic gallery shutters now sit behind a real collapsed arch.
+ // They are no longer return passages, even after the old floor receipt.
+ for(const {shutters} of w.observatory)for(const g of shutters)if(g.edge.ruinBarrier)g.ruinBlocked=true
  for(const g of w.seals){rebar(g.edge,true);if(g.edge.ruinBarrier)g.ruinBlocked=true}
  // Ruined interior cross-walls keep their actual boundary/rail but lose their opaque upper
  // panels. Distant spaces are visible, not walkable. Far reward wings retain solid walls.

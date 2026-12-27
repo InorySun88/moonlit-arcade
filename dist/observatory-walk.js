@@ -48,7 +48,7 @@ export function syncObservatory(w,state){
     const circuit=w.observatory[i],seen=state.visited||{}
     below=below||!!seen['0:'+circuit.finish]||!!seen['0:'+circuit.below]
     for(const g of circuit.shutters){
-      const open=g.ruinSheared||below||!!state.roomExploration?.wallDoors?.[g.key]
+      const open=!g.ruinBlocked&&(g.ruinSheared||below||!!state.roomExploration?.wallDoors?.[g.key])
       if(g.open!==open){g.open=open;changed=true}
     }
   }

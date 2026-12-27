@@ -416,13 +416,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const b=incoming?{...s().battle,enemies:incoming,enemyIndex:0}:s().battle
     if(!b)return
     if(!incoming){
-      if(!b.encounterContext?.fieldPostAmbush&&actors.size&&!b.enemies.some(e=>actors.has(e.instanceId)))clearActors()
+      if(b.wave<=1&&actors.size&&!b.enemies.some(e=>actors.has(e.instanceId)))clearActors()
       buffs=buffsOf(b)
       clones.clear()
       for(const c of b.clones||[])clones.add(c.id)
       party.set([...clones])
     }
-    const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(incoming||b.encounterContext?.fieldPostAmbush?3:2,count-1)]
+    const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(incoming||b.waves?.length||b.wave>1?3:2,count-1)]
     let imageIndex=0
     for(const [i,e] of b.enemies.entries()){
       if(e.reflectionOf){

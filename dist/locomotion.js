@@ -27,9 +27,10 @@ const limits={
   lean:[-.15,.2,0],    // extra forward pitch of the back at full stride, radians
   turnout:[-.2,.35,0]  // extra outward angle of each boot, radians
 }
-export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=[],groundBoots=false,...style}={}){
+export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=[],groundBoots=false,bellSkirt=false,...style}={}){
   if(!hold.every(side=>side==='right'||side==='left'))throw Error(name+': hold lists right, left or both')
-  const gait={name,height,splay,cadence,hold,groundBoots,fight:{body:1,x:1,z:1,...fight}}
+  if(typeof bellSkirt!=='boolean')throw Error(name+': bellSkirt is a boolean')
+  const gait={name,height,splay,cadence,hold,groundBoots,bellSkirt,fight:{body:1,x:1,z:1,...fight}}
   for(const key of Object.keys(style))if(!limits[key])throw Error(`${name}: unknown gait setting "${key}". Use ${Object.keys(limits).join(', ')}`)
   for(const [key,[low,high,normal]] of Object.entries(limits)){
     const v=style[key]??normal
@@ -42,6 +43,7 @@ export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=
 // modelled into the right and left boot. fight: reach of the shared combat stance.
 // cadence 'hero': shares the hero's footsteps instead of stepping to her own leg length.
 // groundBoots: place each measured sole on the floor instead of preserving a tiny exported bind-pose gap.
+// bellSkirt: leave room for a wide, closed skirt and keep the boot under it on a flight.
 // hold: arms that carry a weapon and so stay on the model's own clip, on the same beat.
 export const gaits={
   yinling:defineGait('yinling'),
@@ -52,7 +54,7 @@ export const gaits={
   // A shorter step keeps her knees inside the long skirt.
   tsubaki:defineGait('tsubaki',{splay:[-.25,.307],stride:.9,hold:['right','left'],fight:{x:.88,z:.9}}),
   sosuke:defineGait('sosuke',{hold:['right']}),
-  yayoi:defineGait('yayoi',{hold:['right']}),
+  yayoi:defineGait('yayoi',{hold:['right'],bellSkirt:true}),
   yae:defineGait('yae',{hold:['right','left']})
 }
 
@@ -129,7 +131,7 @@ function performance(){
 }
 export const strideLength=run=>performance()[run?'Run':'Walk'].travel
 
-const X=V(1,0,0),Y=V(0,1,0),quat=()=>new T.Quaternion()
+const X=V(1,0,0),Y=V(0,1,0),Z=V(0,0,1),quat=()=>new T.Quaternion()
 const swing=/^(right|left) (arm|elbow|hand)$/
 // Put the authored walk or run on the solver's own bones. Returns the two footprints.
 function reference(driver,gait,stride){
@@ -293,7 +295,7 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
   })
   const scale=(legs[0].reach+legs[1].reach)/2/yinlingLeg
   const stride=gait.cadence==='hero'?1:scale*gait.stride
-  driver.setStride?.(stride)
+  driver.setStride?.(stride,gait.bellSkirt)
   const ref=lead?.ref||reference(driver,gait,stride)
   // Straight copies for the torso and anything that hangs from it. Arms follow the
   // direction of each segment, so an A-pose and a relaxed pose give the same swing.
@@ -310,6 +312,7 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
   limbs.sort((a,b)=>'arm elbow hand'.indexOf(a.from.name.split(' ')[1])-'arm elbow hand'.indexOf(b.from.name.split(' ')[1]))
   const height=gait.height??bind.pelvis.y,flat=[0,0]
   for(const [i,l] of legs.entries())flat[i]=gait.groundBoots?0:l.rest.y-l.boot.support(0)
+  const room=clips&&gait.bellSkirt,covers=room?['R_Mantle','L_Mantle'].map(k=>model.getObjectByName(k)):[]
   const world=(bone,top,out)=>{
     out.copy(bone.quaternion)
     for(let p=bone.parent;p&&p!==top;p=p.parent)out.premultiply(p.quaternion)
@@ -329,21 +332,60 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
   // angle, and let what is below the knee hang.
   const cloth=[],clipThigh=[quat(),quat()]
   if(clips)model.traverse(o=>{if(o.isBone&&/^Gore_/.test(o.name))cloth.push(o)})
-  function drape(){
+  // A pleat is parented to the pelvis or a joint on it. Work in pelvis space.
+  function pleatPoint({position,parent}){
+    v.copy(position)
+    if(parent!==pelvis)v.applyQuaternion(parent.quaternion).add(parent.position)
+    return v
+  }
+  function shiftPleat({position,parent},delta){
+    if(parent!==pelvis)delta.applyQuaternion(r.copy(parent.quaternion).invert())
+    position.add(delta)
+  }
+  function drape(wide,stairs){
     for(const [i,l] of legs.entries()){
       const extra=q.copy(l.thigh.quaternion).multiply(clipThigh[i].invert())
       if(extra.w<0)extra.set(-extra.x,-extra.y,-extra.z,-extra.w)
       const amount=fade(abs(extra.x),.02,.08),ahead=extra.x<0?1:-1
       if(!amount)continue
       for(const o of cloth){
-        const {parent}=o // the pelvis or a joint on it
-        v.copy(o.position);if(parent!==pelvis)v.applyQuaternion(parent.quaternion).add(parent.position)
-        const share=amount*fade(l.s*v.x,-.09,.04)*fade(ahead*v.z,-.06,.08)
+        const v=pleatPoint(o)
+        const share=(wide?fade(-v.y,.01,.086):1)*amount*fade(l.s*v.x,-.09,.04)*fade(ahead*v.z,-.06,.08)
         if(!share)continue
         v.sub(l.joint);v.multiplyScalar(min(1,l.upper/v.length()))
         at.copy(v).applyQuaternion(extra).sub(v).multiplyScalar(share)
-        if(parent!==pelvis)at.applyQuaternion(r.copy(parent.quaternion).invert())
-        o.position.add(at)
+        if(wide){
+          at.y*=.62
+          at.z+=.105*ahead*share*abs(extra.x)
+        }
+        shiftPleat(o,at)
+      }
+    }
+    // Open the hem ahead of the shin. Support the front pleats along each raised
+    // thigh, leaving the belt and its ornaments where the clip put them.
+    if(stairs>0){
+      for(const o of cloth){
+        const v=pleatPoint(o)
+        const forward=stairs*.025*fade(-v.y,.20,.35)*fade(v.z,.1,.22)
+        if(forward)shiftPleat(o,at.set(0,0,forward))
+      }
+      for(const l of legs){
+        knee.copy(l.down).applyQuaternion(l.thigh.quaternion).add(l.joint)
+        const strength=stairs*fade(knee.z,.15,.30),side=stairs*max(0,l.s*knee.x-.17)
+        if(!strength&&!side)continue
+        for(const o of cloth){
+          const v=pleatPoint(o)
+          if(side&&l.s*v.x>.10){
+            const across=side*fade(l.s*v.x,.10,.195)*fade(-v.y,.04,.16)*fade(abs(v.z-knee.z),.36,.14)
+            if(across)shiftPleat(o,at.set(l.s*across,0,0))
+          }
+          if(!strength)continue
+          const u=min(1,max(0,v.z/knee.z))
+          const gap=lerp(l.joint.y,knee.y,u)+.13-v.y
+          const mask=fade(v.z,.114,.168)*fade(v.z-.5*abs(v.x),.052,.115)*fade(v.z-knee.z,.129,.055)*fade(abs(v.x-lerp(l.joint.x,knee.x,u)),.225,.11)
+          const spread=l.s*.052*fade(knee.y,-.28,-.14)*fade(l.s*v.x,.038,.137)*fade(v.z,.108,.198)
+          if(mask>0)shiftPleat(o,at.set(spread,max(0,gap),0).multiplyScalar(strength*mask))
+        }
       }
     }
   }
@@ -364,7 +406,7 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
     }
   }
   // weight<1 blends from whatever idle pose the model is holding.
-  function fit(marks,weight,{body,x,z,bend}){
+  function fit(marks,weight,{body,x,z,bend},live=false){
     if(weight<1)heldLegs()
     if(cloth.length)for(const [i,l] of legs.entries())clipThigh[i].copy(l.thigh.quaternion)
     if(loose.length){world(bones.ribs,pelvis.parent,ribs).invert();place(pelvis.parent,ribsAt)}
@@ -376,11 +418,28 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
     v.copy(origin.position).multiplyScalar(.01);v.y-=.99
     v.multiplyScalar(body);v.y+=height
     pelvis.position.lerp(v,weight)
+    const flight=room&&live?driver.stride:null,stairs=(flight?.stairs||0)*fade(weight,.002,.35)
+    if(room&&live){
+      const changing=min(1,max(4*weight*(1-weight),1.7*(weight-ref.clock.move)))
+      for(const [i,l] of legs.entries()){
+        const held=gait.hold.includes(l.side)
+        const lower=held&&stairs?stairs*fade(-flight.climb,.04,.55):0
+        // Ease a held arm clear before the pelvis rolls onto the first boot.
+        const angle=l.s*(held?max(.28*changing,.15*sqrt(changing),.03*weight,.22*stairs+.30*lower):max(.32*changing,.26*stairs))
+        l.arm.quaternion.premultiply(q.setFromAxisAngle(Z,angle))
+        if(lower)l.arm.quaternion.premultiply(q.setFromAxisAngle(Y,-l.s*lower*.49))
+        if(covers[i]){
+          covers[i].quaternion.premultiply(q.setFromAxisAngle(Z,angle*.91))
+          covers[i].position.y+=.015*abs(angle)
+        }
+      }
+    }
+    const toe=stairs ? .074*stairs*fade(-flight.climb,-.135,.115) : 0
     let drop=0
     const base=min(marks[0].lift,marks[1].lift)
     for(const [i,l] of legs.entries()){
       const {hip,goal,boot,sole,fix}=l,{pitch,yaw,lift}=marks[i],roll=boot.roll(pitch)
-      goal.set(marks[i].x*x+roll*sin(yaw),boot.support(pitch)+flat[i]+lift,marks[i].z*z+roll*cos(yaw))
+      goal.set(marks[i].x*x+roll*sin(yaw),boot.support(pitch)+flat[i]+lift,marks[i].z*z+roll*cos(yaw)+toe)
       sole.setFromEuler(euler.set(pitch,yaw,0,'YXZ')).multiply(fix)
       l.pole.set(sin(yaw),0,cos(yaw))
       if(weight<1){
@@ -394,6 +453,8 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
       // Both legs share one pelvis. Lower it for a bearing boot, not for a free one.
       drop=max(drop,(hip.y-goal.y-reach)*(bend?1:fade(lift-base,.07,0)))
     }
+    // The flight solver has already balanced the hips over the supporting tread.
+    if(stairs)drop*=1-stairs
     pelvis.position.y-=drop
     for(const l of legs){
       const {hip,goal,sole,pole,upper,lower,reach,thigh,shin,foot,alongUpper,alongLower}=l
@@ -409,7 +470,7 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
       shin.quaternion.copy(q).invert().multiply(q.setFromUnitVectors(alongLower,at))
       foot.quaternion.copy(q).invert().multiply(sole)
     }
-    if(cloth.length)drape()
+    if(cloth.length)drape(live&&room,stairs)
     if(loose.length){
       world(bones.ribs,pelvis.parent,q).multiply(ribs);place(pelvis.parent,v)
       for(const o of loose){o.position.sub(ribsAt).applyQuaternion(q).add(v);o.quaternion.premultiply(q)}
@@ -417,7 +478,7 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
   }
   const walking={body:scale,x:1,z:1}
   // Every bone fit() writes.
-  const driven=[...new Set([pelvis,...links.map(l=>l.bone),...limbs.map(l=>l.bone),...legs.flatMap(l=>[l.thigh,l.shin,l.foot]),...loose,...cloth])]
+  const driven=[...new Set([pelvis,...links.map(l=>l.bone),...limbs.map(l=>l.bone),...legs.flatMap(l=>[l.thigh,l.shin,l.foot]),...loose,...cloth,...covers.filter(Boolean),...(room?legs.map(l=>l.arm):[])])]
   return {
     bones,legs,pelvis,scale,stride,gait,ref,driven,clock:ref.clock,ankle:max(...legs.map(l=>l.boot.support(0))),
     // Call after driver.pose(). Reads her inputs from the driver. under(clock) may put the
@@ -425,7 +486,7 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
     walk(weight=1,input,under){
       const marks=lead?ref.marks:ref.step(scale,input)
       under?.(ref.clock)
-      if(weight>.002)fit(marks,weight,walking)
+      if(weight>(room ? .0001 : .002))fit(marks,weight,walking,true)
     },
     fight(){ref.clock.reset();fit(ref.solved(),1,gait.fight)},
     at(run,phase){fit(ref.at(run,phase,scale),1,walking)},
@@ -505,7 +566,7 @@ export function dress(skin,driver,gait,lead){
       blend=lerp(blend,fade(speed,.035,.55),1-exp(-dt*(speed>.035?15:6)))
       const body=fitted()
       if(!body)return skin.sample(gaitClip(speed),t)
-      driver.setStride?.(body.stride)
+      driver.setStride?.(body.stride,gait.bellSkirt)
       body.walk(blend,input,({phase,run})=>skin.stride(t,phase,blend*(1-run),blend*run,body.driven))
     },
     // Give the driver its own step back.

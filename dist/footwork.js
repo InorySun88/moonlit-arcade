@@ -460,7 +460,7 @@ export function footwork(c){
   // Marks for a hand resting on the thigh, in the actor frame.
   const laps=c.laps={}
   if(seat)for(const s of sides)laps[s]=V()
-  return function stancePose(t,p,a,h,d,low,stage,m){
+  return function stancePose(t,p,a,h,d,low,stage,m,entryStride=0){
     const sway=sin(1.82*t+seed%13)
     const grounded=1-d,force=stage>1?1.21:1
     const prep=clamp(p*.71+a*.38)*force
@@ -525,7 +525,7 @@ export function footwork(c){
         const lifted=m?(forward?m.step:m.trail):flutter?(forward?.042:.157)+.033*sin(t*1.87+s):
           spin&&!forward?.226+.068*sway+.199*a:0
         const z=forward?depth+(m?.stride||0):-depth
-        ankleGoal.set(s*width,.096+lifted,z)
+        ankleGoal.set(s*width,.096+lifted+.11*max(0,s*entryStride),z+s*.19*entryStride)
         pole.set(s*(.034+spread*.91),0,1)
         let pitch=lifted?min(1.13,lifted*4):0,angleY=s*(.111+spread*.411)
         const plant=m?.recovering?(s===m.stepSide?m.frontFoot:m.backFoot):low

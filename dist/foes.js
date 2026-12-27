@@ -699,7 +699,7 @@ function assemble(id,tex,full,remesh){
         ball(kn,gold,0,0,0,.062)
         for(let i=0;i<5;i++)gem(kn,gold,s*.155,-.27-i*.068,d*.24+.042,.022,1.7)
         animations.push((t,p,a,h,d)=>{
-          leg.rotation.z=s*(.061*sin(t*2.41+j)+.37*h+.67*d+.51*p*(1-j*.34)-.61*a)
+          leg.rotation.z=s*(.061*sin(t*2.41+j)+.37*h+.67*d+.51*p*(1-j*.34)-.61*a)+(j%2?1:-1)*.21*entryStride
           kn.rotation.x=.08*cos(t*2+j)-.91*d-.74*a*(1-j*.46)
         })
       }
@@ -882,7 +882,7 @@ function assemble(id,tex,full,remesh){
         for(let k=-1;k<=1;k++)horn(foot,ivory,[.072*k,0,.134,.031],[.085*k,-.049,.228,.001])
         if(front)loop(leg,darkGold,s*.059,-.514,.089,.091,.021,PI*.5)
         animations.push((t,pre,a,h,d)=>{
-          leg.rotation.x=front?-.04*abs(sin(t*2.13))-.78*pre-.41*a-.531*h+.668*d:.09*sin(t*1.34)+.31*a+.87*d
+          leg.rotation.x=(front?-.04*abs(sin(t*2.13))-.78*pre-.41*a-.531*h+.668*d:.09*sin(t*1.34)+.31*a+.87*d)+s*(front?1:-1)*.47*entryStride
         })
       }
     }
@@ -944,8 +944,9 @@ function assemble(id,tex,full,remesh){
   // The GLB is a sibling, in the same metre-scale frame as the procedural body.
   const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{torso.visible=!on},battleMaterial):null
   skin?.start()
-  let previousLow=0,standingUp=false
-  function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null,progress=null){
+  let previousLow=0,standingUp=false,entryStride=0
+  function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null,progress=null,entry=null){
+    entryStride=entry==null?0:sin(tau*entry*1.5)*sin(PI*entry)
     pulse.value=h*h
     ash.value=max(dissolve,fade(d,.53,1))
     const low=downPose?max(ward,fade(d,0,.49),stun,frame?.low||0):0
@@ -970,7 +971,7 @@ function assemble(id,tex,full,remesh){
       iris.emissiveIntensity=accent+.18*power*(1+sin(t*4))
       light.color.set(energy).multiplyScalar(2.9*accent)
     }
-    stancePose?.(t,p,a,h,drop,low,stage,frame)
+    stancePose?.(t,p,a,h,drop,low,stage,frame,entryStride)
     motion?.apply(t,low)
     if(frame)post.pose(t,frame,low)
     rosePose?.(t,p,a,h,drop,low,stage,frame)
@@ -984,6 +985,12 @@ function assemble(id,tex,full,remesh){
       if(Math.abs(low-previousLow)>.0001)standingUp=low<previousLow
       previousLow=low
       if(low>.001)skin.sample('Recover',t,(standingUp?2.011-.751*low:.128+.656*low)/2.35)
+      else if(entry!=null){
+        // Use the actor's own approved locomotion when present. End on
+        // natural idle rather than snapping from a stride on the last step.
+        const weight=1-fade(entry,.65,1),run=skin.has('Run')?weight*(1-fade(entry,0,.65)):0
+        skin.stride(t,entry*1.5%1,weight-run,run,[])
+      }
       else if(move)skin.sample(move,t,progress)
       else skin.sample(frame&&!frame.dying?'Invitation':'Idle',t)
     }

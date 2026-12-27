@@ -361,6 +361,10 @@ try{
       await at(remind)
       const stopped=await raw()
       assert.equal(stopped.state.node,1);assert(stopped.state.altarPromise.walk)
+      assert.equal(stopped.state.roomExploration.rooms['0:1'].position,prize.state.roomExploration.rooms['0:1'].position,
+        'Fujino must call out at the combat tile, before reaching the junction or exit')
+      const outward=firstZ-stopped.place.z
+      assert(outward>.5&&outward<7.6,'stop within one tile of the actual battle, only after walking away')
       assert.equal(await p.locator(remind+' .who strong').innerText(),fujinoName)
       assert.equal(await p.locator(remind+' .storyText p').innerText(),altarScript[4][touch?1:2])
       assert.equal(await p.locator(remind+' .advance').innerText(),touch?'返回圣像':'Back to the statue')

@@ -101,21 +101,31 @@ function followAltarStory(j,mem,mode){
   // Asking Fujino during the physical walk must not reveal the later gate.
   for(const english of [false,true])assert.deepEqual(fujinoAdvice((en,zh)=>english?en:zh,j),
     [english?'Pray at the statue':'向圣像祈祷',altarScript[prayerPage][english?2:1]])
-  // Try each actual open arch out of the carpet rooms, including a Continue right on
-  // the rejected threshold. Bumping solid masonry is not a blocked quest exit.
-  const walk=(x,z,mark)=>{
+  // Exercise the outward edge of the actual combat tile, not just the distant room exits.
+  const lesson=j.map.at(pos.x,pos.z,pos.y)
+  assert.equal(lesson.id,1);assert.equal(lesson.cell,1)
+  const next=lesson.zone.cells.find(t=>t.cell===lesson.cell+1)
+  assert(next);const pairs=[[lesson,next],...[3,2].map(id=>{
+    const e=j.map.arches.find(e=>e.cell.id===1&&e.other.id===id||e.cell.id===id&&e.other.id===1)
+    return e.cell.id===1?[e.cell,e.other]:[e.other,e.cell]
+  })]
+  const walk=(x,z,mark,legacy=false)=>{
     const dx=x-pos.x,dz=z-pos.z,d=Math.hypot(dx,dz),step=Math.min(.085,d)/(d||1)
-    j.map.walk(pos,dx*step,dz*step,.29,(x,z,p)=>j.guardBoundary(x,z,p,mark))
+    // Older versions let a player walk the entire length of room 1 before the reminder.
+    // Recreate such a save with real map movement, then restore it under today's rule.
+    j.map.walk(pos,dx*step,dz*step,.29,(x,z,p)=>legacy?j.map.at(x,z,p.y)?.id!==1:j.guardBoundary(x,z,p,mark))
     j.enter(pos,Math.PI)
   }
-  for(const other of [3,2]){
-    const start=j.map.arches.find(e=>e.cell.id===1&&e.other.id===other||e.cell.id===other&&e.other.id===1)
-    const inside=start.cell.id===1?start.cell:start.other, outside=start.cell.id===1?start.other:start.cell
+  for(const [inside,outside] of pairs){
+    const legacy=inside!==lesson
     let probes=0,mark=(dx,dz)=>{assert((outside.x-inside.x)*dx+(outside.z-inside.z)*dz>0);probes++}
-    for(let i=0;i<600&&Math.hypot(pos.x-inside.x,pos.z-inside.z)>.03;i++)walk(inside.x,inside.z,mark)
+    for(let i=0;i<600&&Math.hypot(pos.x-inside.x,pos.z-inside.z)>.03;i++)walk(inside.x,inside.z,mark,legacy)
     assert.equal(probes,0);assert(Math.hypot(pos.x-inside.x,pos.z-inside.z)<.03)
+    if(legacy){j.save(pos,Math.PI);j=fresh();pos={...j.place};j.enter(pos,Math.PI)}
     for(let i=0;i<120&&!probes;i++)walk(outside.x,outside.z,mark)
     assert(probes);assert.equal(j.state.node,1)
+    assert.equal(j.map.at(pos.x,pos.z,pos.y).cell,inside.cell)
+    if(!legacy)assert(Math.hypot(pos.x-inside.x,pos.z-inside.z)<4,'stop on the first carpet tile, before either outer arch')
     j.save(pos,Math.PI);j=fresh();pos={...j.place};j.enter(pos,Math.PI);assert(j.waitingPrayer)
     const checkpoint=JSON.stringify(j.state.checkpoint),rng=j.state.rng,materials=j.state.materials
     probes=0;for(let i=0;i<8;i++)walk(outside.x,outside.z,mark)
@@ -160,7 +170,7 @@ function followAltarStory(j,mem,mode){
   for(let i=0;i<700&&j.state.node!==3;i++)walk(j.map.zones.get(3).cells[0].x,j.map.zones.get(3).cells[0].z,()=>{marked=true})
   assert.equal(j.state.node,3,'same outward route opens after genuine prayer');assert(!marked)
   assert.equal(j.prayerBackstep(pos,1/60),0)
-  console.log(mode+': two real exit arches, held/repeated input, unprayed Continue, physical return and normal post-prayer departure; chapter resumed before/after real chapel prayer; one checkpoint and story companion, no combat gift or replay.')
+  console.log(mode+': near-field combat tile and two legacy exit arches, held/repeated input, unprayed Continue, physical return and normal post-prayer departure; chapter resumed before/after real chapel prayer; one checkpoint and story companion, no combat gift or replay.')
 }
 assert.equal(altarTitle[0],'第一章：圣像前的约定')
 assert.deepEqual(altarPages.map(p=>p.step),[1,2,...Array.from({length:21},(_,n)=>n+4)])

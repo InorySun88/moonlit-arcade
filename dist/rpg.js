@@ -149,6 +149,30 @@ function saveProgress(state,live,patterns=[],lookup=new Map()){
   if(live)return {...state,roomExploration:{...log,cellarRevision,rooms}}
   return {...state,roomExploration:{...log,cellarRevision,rooms,patterns},checkpoint:saveProgress(state.checkpoint,saved,patterns,lookup)}
 }
+// Keep native JSON field order and omissions while substituting exactly one
+// known subtree. No marker strings are reserved in legacy or user-authored data.
+function withJsonField(object,key,raw){
+  let group=Object.create(null),out=''
+  const append=text=>{if(text)out+=(out?',':'')+text}
+  const flush=()=>append(JSON.stringify(group).slice(1,-1))
+  for(const k of Object.keys(object)){
+    if(k===key){flush();group=Object.create(null);append(JSON.stringify(k)+':'+raw)}
+    else group[k]=object[k]
+  }
+  flush()
+  return '{'+out+'}'
+}
+function saveText(data){
+  const s=data.state,b=s?.battle,m=b?.monsterData
+  // A subtree-level toJSON receives its actual parent key (and may return a
+  // scalar or omit itself). Only the native full-document walk can honor it.
+  if(!m||s.campaignMode==='challenge'||typeof s.toJSON==='function'||
+    typeof b.toJSON==='function'||typeof m.toJSON==='function'||typeof data.toJSON==='function')return JSON.stringify(data)
+  const raw=G._hooks.stringifyColdMonsters?.(m)
+  if(raw===undefined)return JSON.stringify(data)
+  const battle=withJsonField(b,'monsterData',raw)
+  return withJsonField(data,'state',withJsonField(s,'battle',battle))
+}
 export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
 export const enemyId=r=>r.type==='主Boss'?'lord_'+r.region:'secret_'+r.region+'_'+r.secretIndex
@@ -517,7 +541,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         return
       }
       if(already&&raw===null){storageError='存档已删除，请刷新后继续';suspend();return}
-      storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
+      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
       original=undefined
       already=true;storageError=''
       return true

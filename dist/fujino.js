@@ -140,6 +140,10 @@ export function fujino(layer,button){
     if(!offPost||modelTier!=='full')retainedTier=modelTier
     return retainedTier
   }
+  // The saved tier is the field's last request, not just its mounted body: a
+  // legitimate Full already decoding may finish; an arena-only upgrade may not start.
+  function parkForPractice(){offPost=true}
+  function reconnect(){if(!offPost&&skin)dressing=skin.refresh()}
   function wake(){
     if(!offPost)return
     offPost=false
@@ -150,12 +154,16 @@ export function fujino(layer,button){
     head=model.getObjectByName('head')
     mixer=rig
     skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})},undefined,undefined,quality)
+    globalThis.addEventListener?.('online',reconnect)
     dressing=skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
     mixer=head=site=fighter=dressing=retainedTier=null;turn=0;offPost=false
-  },()=>{skin?.stop();skin=null})
+  },()=>{
+    globalThis.removeEventListener?.('online',reconnect)
+    skin?.stop();skin=null
+  })
   const {stand,blocks}=loader,p=stand.position
   function prepare(retry=false){wake();return loader.prepare(retry)}
   function update(post,near,player,camera,dt,exploring=true){
@@ -225,7 +233,7 @@ export function fujino(layer,button){
   }
   // Her final model, or the first one if that is all there is.
   const arrive=async()=>{await prepare();await dressing}
-  return {stand,prepare,arrive,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene}}
+  return {stand,prepare,arrive,parkForPractice,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene}}
 }
 
 // Sample Yinling's pose before the duel poses her own body, just like a mirror

@@ -6,7 +6,20 @@
 
 [弥生的正、斜、侧、背四视图（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/blender/review/turn.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/blender/review/turn.png)
 
-## 参照和编辑
+## #305 · 弥生的游戏模型
+
+游戏入口为 `/?demo=yayoi`。流畅和均衡使用 `Yayoi-Field.glb`，电影使用 `Yayoi.glb`。下表以 `5fe05623` 为基准，绘制次数取游戏主画面中弥生本人的一次渲染。开启投影及倒影时，各自也从 44 次降为 32 次。
+
+| 档位 | 三角面 | 顶点 | 绘制次数 | GLB 字节 | 面部三角面 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Lite | 99,429 → 87,296 | 66,718 → 60,585 | 44 → 32 | 6,813,088 → 5,737,100 | 13,563 |
+| Full | 224,418 → 208,134 | 140,080 → 132,066 | 44 → 32 | 12,221,612 → 11,056,836 | 30,161 |
+
+按原持杖定稿、三视图和 E01 平静、E03 专注校正下颌、眼距、眼窝、鼻唇侧影与刘海。将睫线贴回眼皮的睁闭位置，保留 `Blink / Crease / Smile / Read`。发束向耳侧内收，两档提高黄铜刻度夹的保留比例。三张内嵌贴图、材质参数、逆砂和手部网格、94 根骨骼与 25 段动作采样均与基准一致。走跑和上下楼继续由 [共用步态](../../../../dist/locomotion.js) 驱动。
+
+在本机 #305 设计工作区中，`r5/Yayoi.blend` 与 `r5/Head.blend` 为本轮另存的全身及头肩，原件和参考图保留。用 Blender 5.2.2 后台执行本轮 `tools/read.py` 读取全身工程与脸部自定义法线，再用 `node tools/pack.mjs <读取目录> <空导出目录>` 导出两档。按部件减少内衬、衣袖和靴面等非面部网格，保留刘海末端及靴带。衣饰按同材质合批，形态键和武器分开处理，相同动画数据共用访问器。把批准导出和 `dist/art/cast/` 的同名文件同步后，由 `node prepare-character-assets.mjs --check` 核对。以下归档工程、离线预览与重导记录对应改动前版本。
+
+## 历史版本的参照和编辑
 
 按[持杖定稿](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/yayoi-front.png)、[三视与配件](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/yayoi-sheet.png)、[武器研究](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/studies/w01-astrolabe.png)及[原母模](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/model/Yayoi.glb)制作。星盘匠，24 岁，152 cm。本人左眉上是刻度夹，左腰挂钥匙。右手包住直径 25.2 mm 的握柄，握心离杖底 1 m，杖全长 1.45 m。左手拨动外环与游星。
 

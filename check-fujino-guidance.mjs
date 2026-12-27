@@ -483,7 +483,13 @@ function checkRavenWarlord(mode,key,raw){
   assert.equal(j.state.battle.monsterId,'secret_1_0')
   assert(!j.state.cleared['1:45'],'starting is not winning')
   const weapons=[...j.state.weaponTypesOwned],abilities={...j.state.explorationAbilities}
-  for(let n=0;j.state.battle&&n<180;n++)assert(j.dispatch({type:'auto'}).ok)
+  // This route arrives with the hand/RNG actually earned from the preceding
+  // encounters. Use the party assist earned on the way when its gauge is full.
+  for(let n=0;j.state.battle&&n<180;n++){
+    const role=G.partyAssists.active(j.state)?.id
+    const a=role&&!G.partyAssists.reason(j.state,role)?{type:'partyAssist',id:role}:{type:'auto'}
+    assert(j.dispatch(a).ok)
+  }
   assert.equal(j.receipt?.outcome,'win')
   const after=s=>{
     assert(s.cleared['1:45']);assert.deepEqual(fox(s),untouched)

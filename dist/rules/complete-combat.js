@@ -177,7 +177,7 @@ function damageTargets(s,e,ctx){const b=s.battle,selected=enemy(s);
   const targets=mode==='random_each'?choose():fixed;
   if(m?.school==='swarm'&&!targets.some(t=>t.hp>0))break;
   const visible=targets.filter(t=>t.hp>0);
-  if(visible.length&&b.encounterContext?.fieldPostAmbush)ctx.impactWave=b.wave;
+  if(visible.length)ctx.impactWave=b.wave;
   if(visible.length&&ctx.card&&!ctx.dot&&(!ctx.source||ctx.source==='player'||ctx.source===ctx.card.id||ctx.source===ctx.card.origin))record(s,'skill-impact',{skillId:ctx.card.id,skillOrigin:ctx.card.origin||ctx.card.effect||ctx.card.id,targetMode:T.mode(e),targets:visible.map(t=>t.instanceId),hit:e.cast||hit,attackEffect:FX.resolve(ctx.card)});
   for(const unit of targets){
    if(unit.hp<=0)continue;
@@ -199,8 +199,8 @@ function damageTargets(s,e,ctx){const b=s.battle,selected=enemy(s);
   }
   // Finish this impact against its original targets. Only *remaining* impacts
   // may hit reinforcements, never the same area attack or its overkill.
-  if(b.encounterContext?.fieldPostAmbush){
-   const swapped=advanceBreachWave(s);
+  if(b.waves.length||b.wave>1){
+   const swapped=advanceWave(s);
    if(!actorHP(s))break;
    if(hit<(e.hits||1)&&(swapped||!fixed.some(t=>t.hp>0))){
     if(!b.enemies[b.enemyIndex]?.hp){const next=b.enemies.findIndex(t=>t.hp>0);if(next>=0)G.selectEnemy(s,next);}
@@ -957,17 +957,20 @@ function settleBoss(s,b,e){const snapshot=b.monsterData[e.monsterId],cfg=snapsho
 }
 // Reinforcements belong to this battle and this action window. Swapping only
 // opponents keeps the hand, heat, gauges, queued cards, combo and actual ATB.
-function advanceBreachWave(s){
+function advanceWave(s){
  const b=s.battle;
- if(!b?.encounterContext?.fieldPostAmbush||!b.waves.length||b.arriving||b.enemies.some(e=>e.hp>0&&!e.reflectionOf))return false;
+ if(!b?.waves.length||b.arriving||b.enemies.some(e=>e.hp>0&&!e.reflectionOf))return false;
  b.arriving=true;
  try{
   G.mirror.settle(s); // remove defeated owners’ enemy images, never player companions
   resolveDeaths(s);
   if(actorHP(s)<=0||b.enemies.some(e=>e.hp>0))return false;
+  // Shield response windows belong to the outgoing enemies, not the new formation.
+  delete b.shieldTurn;delete b.shieldCarry;
   b.wave++;b.enemies=b.waves.shift().map(v=>makeEnemy(s,v));
   for(const e of b.enemies)markSeen(s,e);
   I.loadEnemy(s,0);
+  // Keep the shipped arrival cue so queued strikes and old replays use the same animation.
   record(s,'breach-wave',{wave:b.wave,units:b.enemies.map(({instanceId,monsterId,hp,maxhp})=>({instanceId,monsterId,hp,maxhp}))});
   G.log(s,'第'+b.wave+'波赶到，战斗继续。');return true;
  }finally{delete b.arriving;}
@@ -975,8 +978,7 @@ function advanceBreachWave(s){
 H.victory=s=>{const b=s.battle;if(!b)return no('没有进行中的战斗');resolveDeaths(s);if(actorHP(s)<=0){if(b.summon){leaveSummon(s,'death');if(actorHP(s)<=0)return G.defeat(s);}else return G.defeat(s);}if(b.enemies.some(e=>e.hp>0))return yes();
  // Do not return nextWave: an explicitly ended turn must still run enemy ATB
  // and the real turn start exactly once, even if a counter killed the last foe.
- if(advanceBreachWave(s))return yes({reinforcements:true});
- if(b.waves.length){delete b.shieldTurn;delete b.shieldCarry;finishPlayerEffects(s,b);if(actorHP(s)<=0){if(b.summon)leaveSummon(s,'death');else return G.defeat(s);}if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');finishHand(s);delete b.pendingSummonTurn;const wave=b.waves.shift();b.wave++;b.enemies=wave.map(v=>makeEnemy(s,v));for(const e of b.enemies)markSeen(s,e);I.loadEnemy(s,0);b.turn++;turnStart(s);G.log(s,'第'+b.wave+'波立即开始；生命与牌区继承。');return yes({nextWave:true});}
+ if(advanceWave(s))return yes({reinforcements:true});
  const rewardBefore=b.rewardStart||rewardSnapshot(s);if(b.summon)leaveSummon(s,'victory');const defeated=b.allDefeated.length?b.allDefeated:b.enemies,xp=defeated.reduce((sum,e)=>sum+monsterXP(s,e),0),masteryReward=awardKillMastery(s,defeated);let gold=0;
  for(const e of defeated){if(e.part)continue;const snapshot=b.monsterData[e.monsterId],cfg=snapshot?.demoStats||snapshot||{},record=s.bestiary[e.monsterId]??={seen:1,kills:0,misses:0};record.kills++;s.metrics.kills++;
  // Generated escorts count for the journal, with partial XP and no second loot roll.

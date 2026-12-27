@@ -83,3 +83,42 @@ for(const immediate of [false,true]){
   assert.equal(a.disposed,a.geos.size);assert.equal(a.shared,0)
 }
 console.log('Victory retires only hidden foes after the reward appears; defeat and immediate Continue retain their normal lifetimes.')
+
+// A field opponent and its battle copy can coexist. Count starts at the real
+// asset reader; stall only the network, so rapid changes and retirement are deterministic.
+{
+  const [{fieldEvents},{solidKit},{setModelQuality},{createFoe},{shippedFiles}]=await Promise.all([
+    import('./dist/field.js'),import('./dist/geometry.js'),import('./dist/character-model.js'),
+    import('./dist/foes.js'),import('./dist/character-assets.js')])
+  const scene=new T.Scene(),tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})
+  const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,221,'all-cards')
+  const pt=trip.begin({newGame:true,teach:true});trip.enter(pt,0)
+  const field=fieldEvents(scene,trip,solidKit(JSON.parse(read('sculta.json'))),tex)
+  const view=name=>field.update(name,1.25,pt,0),id='court_ember'
+  const first=tier=>shippedFiles(id,tier)[0],requests=[],native=globalThis.fetch
+  globalThis.fetch=(url,{signal})=>{
+    requests.push(url.pathname.split('/').at(-1))
+    return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))
+  }
+  let battle
+  try{
+    setModelQuality('1');const fieldActor=view('walk')
+    assert(fieldActor?.root.visible);assert.deepEqual(requests.splice(0),[first('lite')])
+    view('title');assert(!fieldActor.root.visible)
+    for(const v of ['2','1','2'])setModelQuality(v)
+    assert.deepEqual(requests,[],'the hidden field must not start any intermediate quality read')
+    view('walk');view('walk')
+    assert(fieldActor.root.visible);assert.deepEqual(requests.splice(0),[first('full')])
+    view('duel');battle=createFoe(id,tex)
+    assert.deepEqual(requests.splice(0),[first('full')],'normal battle warm-up still runs')
+    setModelQuality('1')
+    assert.deepEqual(requests.splice(0),[first('lite')],'the battle copy alone follows quality')
+    battle.release();battle=null;trip.skipOpeningLesson();field.retireLesson();view('walk')
+    await new Promise(resolve=>setImmediate(resolve))
+    assert(!fieldActor.root.parent);assert.deepEqual(requests,[],'a retired field waiter must not resume')
+  }finally{
+    battle?.release()
+    trip.skipOpeningLesson();field.retireLesson();trip.suspend();globalThis.fetch=native
+  }
+}
+console.log('Hidden field foes defer quality reads; the battle copy and first visible restore each load once.')

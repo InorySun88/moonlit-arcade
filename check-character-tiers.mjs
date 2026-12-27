@@ -84,6 +84,29 @@ function checkJuzo(skin){
   assert(face.morphTargetInfluences[6]>.85&&bow.position.distanceTo(back)>.6,'aims with the bow off his back')
   assert(Math.abs(skin.scene.animations.find(c=>c.name==='Volley').duration-6.6)<1e-5)
 }
+// Neutral plus seven authored expressions, with separate blink and calibration controls.
+function checkYayoi(skin){
+  const file=modelFile('yayoi',skin.tier),bytes=readFileSync(new URL('dist/art/cast/'+file,import.meta.url))
+  assert(bytes.length<=(skin.tier==='lite'?5_000_000:25*1024**2),file+' exceeds its raw byte budget')
+  const glb=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert(glb.buffers.length===1&&!glb.buffers[0].uri&&glb.images.length===11&&glb.images.every(i=>i.bufferView!=null&&!i.uri))
+  assert.equal(glb.animations.length,25)
+  assert(skin.has('Set the Star')&&skin.has('Run'))
+  const get=name=>skin.scene.getObjectByName(name)
+  const names=['Blink','Crease','Smile','Read','Calibrate','Sad','Listen','Startled','Hurt']
+  for(const name of ['Head_Plum_iris','R_Iris0','R_Iris2','Jaw_Edge','R_Alar']){
+    const mesh=get(name)
+    assert.deepEqual(Object.keys(mesh.morphTargetDictionary),names)
+    for(const target of mesh.geometry.morphAttributes.position)assert(target.array.some(v=>v!==0),name+' has an empty expression')
+  }
+  assert.equal(get('ReverseSand').parent,get('R_hand'))
+  for(const part of ['Outer','Middle','Inner','StarCore','IndexStar'])assert(get('ReverseSand').getObjectByName(part)?.isBone,part)
+  const weight=(name,key)=>get(name).morphTargetInfluences[get(name).morphTargetDictionary[key]]
+  skin.sample('Idle',118/60);assert(weight('Head_Plum_iris','Blink')>.99)
+  skin.sample('Set the Star',275/60)
+  assert(weight('L_Digits_Blush','IndexPress')>.9&&weight('R_Digits_Blush','Grip')>.99)
+  skin.sample('Set the Star',288/60);assert(weight('L_Digits_Blush','IndexGlide')>.75)
+}
 function checkTsubaki(skin){
   const names=['Confused','Pain','Sorrow','Guarded','Shock','Remorse','Relief','Blink']
   const faces=['Face_Wine_eyes','Lid_Lashes','Iris_Wine','Lacrimal_Glass'].map(name=>skin.scene.getObjectByName(name))
@@ -110,6 +133,7 @@ for(const id of Object.keys(characterAssets)){
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
       if(id==='tsubaki')checkTsubaki(skin)
+      if(id==='yayoi'&&v!=='0')checkYayoi(skin)
     }
     if(v!=='0')size.push(n)
   }
@@ -118,6 +142,22 @@ for(const id of Object.keys(characterAssets)){
   globalThis.gc?.()
 }
 assert(images>=100)
+// Reverting to Lite during the first texture batch keeps the visible actor and releases the upload.
+{
+  set('1')
+  const skin=characterModel('yayoi',new T.Group())
+  assert(await skin.start())
+  const current=skin.scene
+  let uploads=0,freed=0
+  setModelQuality('2',{initTexture(texture){
+    texture.addEventListener('dispose',()=>freed++)
+    if(++uploads===1)queueMicrotask(()=>set('1'))
+  }})
+  assert.equal(await skin.refresh(),false)
+  assert(uploads>0&&freed===uploads)
+  assert.equal(skin.scene,current);assert.equal(skin.tier,'lite')
+  skin.stop()
+}
 // The explicit technical preview is not a playable character or boss. Both
 // approved model tiers must fit the shared standing body exercises and the
 // diagnostic hand markers must track their skin, instead of the hidden driver.

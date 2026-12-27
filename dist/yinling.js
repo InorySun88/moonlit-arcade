@@ -1430,7 +1430,7 @@ export function createYinling(tex,kit){
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
   return {root,rig,footprints,pose,pray,climb,leap,combat,resetFlow,faceState:{gaze:eyes.value,expression:expression.value},get blink(){return eyes.value.z},
-    get bob(){return bob},get stride(){return {phase,stairs:climbing.state.weight,climb:grade,...input}},setStride(k){reachScale=k},grip,offhand:limbs[1].hand,head,firstPerson}
+    get bob(){return bob},get stride(){return {phase,stairs:climbing.state.weight,climb:grade,...input}},setStride(k,bellSkirt=false){reachScale=k;climbing.state.bellSkirt=bellSkirt},grip,offhand:limbs[1].hand,head,firstPerson}
 }
 
 // Speed to cadence, shared with dist/locomotion.js so that everyone's boots strike on the same beat.

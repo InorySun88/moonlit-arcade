@@ -67,7 +67,7 @@ const morphed=(n,...names)=>{
 }
 const tinted=new T.InstancedMesh(plain(),mat,2),posed=new T.InstancedMesh(plain(),mat,2)
 tinted.setColorAt(0,new T.Color(1,0,0));posed.morphTexture=new T.DataTexture(new Float32Array(4),1,1)
-const makers=[()=>new T.Mesh(plain(),mat),()=>new T.SkinnedMesh(plain(),mat),()=>new T.InstancedMesh(plain(),mat,2),()=>tinted,()=>posed,
+const makers=[()=>new T.Mesh(plain(),new T.MeshStandardMaterial()),()=>new T.Mesh(plain(),mat),()=>new T.SkinnedMesh(plain(),mat),()=>new T.InstancedMesh(plain(),mat,2),()=>tinted,()=>posed,
   ()=>new T.Mesh(morphed(1,'position'),mat),()=>new T.Mesh(morphed(2,'position'),mat),()=>new T.Mesh(morphed(2,'position','normal'),mat),
   ()=>new T.Mesh(morphed(2,'color'),mat),()=>new T.SkinnedMesh(morphed(1,'position'),mat)]
 const depths=makers.map(make=>make().customDepthMaterial)

@@ -1,0 +1,318 @@
+import * as T from './vendor/three.js'
+import {V,fade} from './geometry.js'
+
+// Gameplay owns the hit point. The authored braid is in the performer's
+// planted frame, so its tip needs the arena target after the root has moved.
+export function guideWhip(skin){
+  const bindings=new WeakMap()
+  let weight=0,elapsed=0
+  return {
+    restore(){
+      weight=elapsed=0
+      bindings.get(skin.scene)?.restore()
+    },
+    play(t,take){
+      const scene=skin.scene
+      if(!scene)return skin.play(t,take)
+      if(!bindings.has(scene)){
+        const strand=braid(scene)
+        bindings.set(scene,strand)
+        if(strand){
+          skin.sample('briar_01',0);strand.draw=strand.read()
+          skin.sample('Idle',0);strand.idle=strand.read()
+        }
+      }
+      const s=bindings.get(scene),name=take?.[0]||'Idle'
+      const entered=s&&name!==s.name
+      if(entered){
+        // A slow frame can skip the catch. Finish it before the idle blend
+        // takes its offset from the last rendered hands and cord.
+        if(s.name==='Return'&&!take)skin.play(t,['Return',6.6])
+        s.prev=s.name
+        s.name=name
+        s.start=t-elapsed
+        s.from=s.read()
+      }
+      // A new card can arrive halfway through gathering. The previous pose
+      // must come from the rendered coil before yielding to the mixer.
+      s?.restore()
+      // Frame one can already be 70 ms into the card. Start the blend
+      // at its scheduled time so the palm is free before release.
+      if(entered&&take&&elapsed>0)skin.play(s.start,[name,0])
+      skin.play(t,take)
+      if(!s||!s.prev||s.prev==='Return')return
+      const age=t-s.start,span=take ? .12 : .2
+      if(age>=0&&age<span)s.hold(s.from,take&&name!=='Return'?s.draw:s.idle,fade(age,0,span))
+    },
+    sample(c,take){
+      weight=0
+      elapsed=take?Math.min(.12,c.age):0
+      if(!take)return take
+      if(c.magic){
+        const at=c.span*.486
+        return [take[0],c.age<=at?1.93*fade(c.age,.121,at):1.93+4.67*fade(c.age,at,c.span*.74)]
+      }
+      if(!c.hits?.length)return take
+      let near=Infinity,first=Infinity,last=-Infinity
+      for(const h of c.hits)if(!h.follow&&h.type!=='heal'){
+        near=Math.min(near,Math.abs(c.age-h.at))
+        first=Math.min(first,h.at)
+        last=Math.max(last,h.at)
+      }
+      if(!Number.isFinite(first))return take
+      weight=fade(near,.044,0)
+      // The storm finisher can produce several direct strokes, but has one
+      // authored swing. Keep the wrist extended through the additional strokes.
+      if(take[0]==='storm_09'&&last>first&&c.age>first){
+        const hit=take[1]-(c.age-first)
+        if(c.age>=last)return [take[0],hit+c.age-last]
+        let left=first,right=last
+        for(const h of c.hits)if(!h.follow&&h.type!=='heal'){
+          if(h.at<=c.age)left=Math.max(left,h.at)
+          else right=Math.min(right,h.at)
+        }
+        const span=right-left
+        return [take[0],hit+span*Math.sin(2*Math.PI*(c.age-left)/span)/(2*Math.PI)]
+      }
+      // Coil has up to seven contacts. The shortest Briar heal also ends
+      // before the palm closes. Only retime recovery after the last direct hit.
+      const finish=take[0]==='coil_09' ? 2.957 : take[0]==='briar_07'&&c.span<1.092 ? 1.092 : 0
+      if(finish&&c.age>last&&c.span>last){
+        const dt=c.age-last
+        const phase=dt+(finish-c.span)*dt*fade(dt,0,.2)/(c.span-last)
+        weight=fade(phase,.042,0)
+        return [take[0],last+phase]
+      }
+      if(c.age<first&&first>.12)return [take[0],Math.max(0,take[1]-.12)*first/(first-.12)]
+      return take
+    },
+    aim(mark){
+      const scene=skin.scene
+      if(!scene?.visible)return
+      const s=bindings.get(scene)
+      if(weight&&mark)s?.bend(mark,weight)
+      if(s&&s.name!=='Idle'&&s.name!=='Return')s.release()
+    }
+  }
+}
+
+function braid(scene){
+  const curve=scene.getObjectByName('KaeritogeCurve')
+  if(!curve)return
+  const joints=curve.children.filter(b=>/^Lash\d+$/.test(b.name)&&+b.name.slice(4)>=3)
+    .sort((a,b)=>+a.name.slice(4)-(+b.name.slice(4)))
+  const sparse=joints.some(b=>b.scale.y===.5)
+  const rows=joints.filter(b=>!sparse||b.scale.y===.5).map(b=>({
+    b,id:+b.name.slice(4),u:(+b.name.slice(4)-3)/157,p:V(),axis:V(),q:new T.Quaternion(),wave:V(),base:V(),line:V()
+  }))
+  const n=rows.length-1
+  const end=rows.find(r=>r.id===46)
+  if(!end||rows[0].u!==0||rows[n].u!==1)return
+  const d=V(),e=V(),goal=V(),before=V(),after=V(),turn=new T.Quaternion()
+  let active=false
+  function length(scale){
+    let sum=0
+    for(let i=0;i<=n;i++){
+      const r=rows[i]
+      r.line.copy(r.base).addScaledVector(r.wave,scale)
+      if(i)sum+=r.line.distanceTo(rows[i-1].line)
+    }
+    return sum
+  }
+  const coil=gather(scene,rows,end,sparse)
+  function bend(mark,mix,from,to,t){
+    let rest=0
+    for(let i=0;i<=n;i++){
+      const {p,q,b}=rows[i]
+      p.copy(b.position);q.copy(b.quaternion)
+      if(i)rest+=p.distanceTo(rows[i-1].p)
+      rows[i].arc=rest
+    }
+    // Preserve the first four stations rigidly at the ferrule. Keep the
+    // animated deviations from the chord and solve their amplitude for length.
+    if(from){
+      coil.write(from,to,t)
+      rest=from.length+(to.length-from.length)*t
+      rows[0].b.position.copy(rows[0].base)
+    }else{
+      const a=rows[0].p,tip=rows[n].p
+      goal.lerpVectors(tip,curve.worldToLocal(e.copy(mark)),mix)
+      d.subVectors(tip,a)
+      e.subVectors(goal,a).clampLength(0,rest-.0001)
+      goal.addVectors(a,e)
+      turn.setFromUnitVectors(before.copy(d).normalize(),after.copy(e).normalize())
+      for(const r of rows){
+        r.wave.subVectors(r.p,a).addScaledVector(d,-r.u).applyQuaternion(turn)
+        r.base.lerpVectors(a,goal,r.u)
+      }
+      for(const r of rows)r.f=(1-mix)*r.arc/rest+mix*r.u
+      rest+=(3.81031847*157/160-rest)*Math.sqrt(mix)
+    }
+    let lo=from?-.7:0,hi=1
+    while(hi<8&&length(hi)<rest)hi*=2
+    for(let k=0;k<15;k++){
+      const s=(lo+hi)/2
+      if(length(s)<rest)lo=s
+      else hi=s
+    }
+    const size=length((lo+hi)/2)
+    let j=1,at=0
+    for(let i=1;i<=n;i++){
+      const {b,f:u}=rows[i]
+      if(from){b.position.copy(rows[i].line);continue}
+      let step=rows[j].line.distanceTo(rows[j-1].line)
+      while(at+step<u*size&&j<n){at+=step;j++;step=rows[j].line.distanceTo(rows[j-1].line)}
+      b.position.lerpVectors(rows[j-1].line,rows[j].line,(size*u-at)/Math.max(1e-9,step))
+    }
+    for(let i=1;i<=n;i++){
+      const prev=rows[i-1],next=rows[Math.min(i+1,n)]
+      before.subVectors(next.p,prev.p).normalize()
+      after.subVectors(next.b.position,prev.b.position).normalize()
+      if(from&&rows[i].id>=52){
+        before.set(0,1,0).applyQuaternion(rows[i].q)
+        after.copy(rows[i].tangent)
+      }
+      rows[i].b.quaternion.premultiply(turn.setFromUnitVectors(before,after)).normalize()
+    }
+    active=true
+  }
+  // Return the precise mixer output before sampling again. The mixer skips
+  // unchanged joints, including those at an action's final frame.
+  function restore(){
+    if(!active)return
+    for(const {p,q,b} of rows){b.position.copy(p);b.quaternion.copy(q)}
+    active=false
+  }
+  const solve=separate(rows,sparse)
+  function remember(){
+    if(active)return
+    for(const {b,p,q} of rows){p.copy(b.position);q.copy(b.quaternion)}
+    active=true
+  }
+  return {bend,restore,release:()=>solve(remember),read:coil.read,hold:(a,b,t)=>bend(null,0,a,b,t)}
+}
+
+// Station 59 on the idle and 67 on a throw both rest in the same palm.
+// Interpolate corresponding turns in hand space, then return to equal lengths.
+function gather(scene,rows,end,sparse){
+  const curve=scene.getObjectByName('KaeritogeCurve'),left=scene.getObjectByName('LeftHand'),right=scene.getObjectByName('RightHand')
+  const L=new T.Matrix4(),R=new T.Matrix4(),inv=new T.Matrix4(),local=V(),tmp=V(),next=V(),dir=V()
+  function hands(){
+    curve.updateWorldMatrix(true,false);left.updateWorldMatrix(true,false);right.updateWorldMatrix(true,false)
+    inv.copy(curve.matrixWorld).invert()
+    L.multiplyMatrices(inv,left.matrixWorld);R.multiplyMatrices(inv,right.matrixWorld)
+  }
+  function read(){
+    hands()
+    L.invert();R.invert()
+    const points=rows.map(({b,id})=>({
+      id,l:b.position.clone().applyMatrix4(L),r:b.position.clone().applyMatrix4(R),
+      dl:V(0,1,0).applyQuaternion(b.quaternion).transformDirection(L),
+      dr:V(0,1,0).applyQuaternion(b.quaternion).transformDirection(R)
+    }))
+    function close(from,to){
+      let best=1,at=from
+      for(let i=1;i<points.length;i++){
+        const a=points[i-1],b=points[i]
+        if(b.id<from||a.id>to)continue
+        tmp.subVectors(b.l,a.l)
+        const u=T.MathUtils.clamp(-a.l.dot(tmp)/tmp.lengthSq(),0,1)
+        const d=tmp.multiplyScalar(u).add(a.l).lengthSq()
+        if(d<best){best=d;at=a.id+(b.id-a.id)*u}
+      }
+      return at
+    }
+    return {points,length:points.slice(1).reduce((a,p,i)=>a+p.l.distanceTo(points[i].l),0),knots:[3,close(50,80),close(86,116),137,160]}
+  }
+  function lookup(out,{points},loc,direction){
+    let j=1
+    while(j+1<points.length&&points[j].id<loc)j++
+    const a=points[j-1],b=points[j],u=(loc-a.id)/(b.id-a.id)
+    direction.lerpVectors(a.dl,b.dl,u).transformDirection(L)
+    const k=u*u*(3-2*u),len=(b.id-a.id)*.02381449*.5,h=len*(2*u-k)
+    out.lerpVectors(a.r,b.r,k).addScaledVector(a.dr,(1-k)*h).addScaledVector(b.dr,k*(h-len)).applyMatrix4(R)
+    tmp.lerpVectors(a.l,b.l,k).addScaledVector(a.dl,(1-k)*h).addScaledVector(b.dl,k*(h-len)).applyMatrix4(L)
+    return out.lerp(tmp,fade(loc,9,49))
+  }
+  function write(from,to,t){
+    hands()
+    const knots=from.knots.map((a,i)=>a+(to.knots[i]-a)*t)
+    const lift=sparse ? .0095*Math.sin(Math.PI*Math.sqrt(t)/(Math.sqrt(t)+Math.sqrt(1-t))) : 0
+    let i=1
+    for(const r of rows){
+      while(i<4&&knots[i]<r.id)i++
+      const u=(r.id-knots[i-1])/(knots[i]-knots[i-1])
+      const at=({knots:k})=>k[i-1]+(k[i]-k[i-1])*u
+      r.tangent??=V()
+      lookup(r.base,from,at(from),r.tangent).lerp(lookup(next,to,at(to),dir),t)
+      r.tangent.lerp(dir,t).normalize()
+      if(lift&&r.id>46&&r.id<122){
+        r.base.addScaledVector(local.set(.25,0,1).transformDirection(L),lift*fade(r.id,46,57)*fade(r.id,122,107))
+      }
+      r.wave.set(0,0,0)
+    }
+    for(const r of rows){
+      if(r.id>=end.id)break
+      const u=(r.id-3)/(end.id-3)
+      r.wave.subVectors(r.base,local.lerpVectors(rows[0].base,end.base,u)).multiplyScalar(Math.sin(Math.PI*u))
+    }
+  }
+  return {read,write}
+}
+
+// A loop can pass another one between two authored samples. Check the *skinned*
+// cord, including the cubic spans between Lite controls, while it is free.
+function separate(rows,sparse){
+  const ray=new T.Ray(),edge=new T.Line3(),p=V(),q=V(),normal=V()
+  const tube=Array.from({length:161},(_,i)=>{
+    const u=i/160
+    return {v:V(),r:.01046*(1.083-.593*u-.362*fade(u,.947,1))}
+  })
+  const slots=[]
+  if(sparse)for(let j=1;j<rows.length;j++){
+    const a=rows[j-1],b=rows[j],n=b.id-a.id
+    for(let i=0;i<n;i++){
+      const u=i/n,k=Math.round(255*u*u*(3-2*u))/255,h=(2*u-k)*n
+      slots.push({a,b,k,out:tube[a.id+i].v,m:.011907245*(1-k)*h,w:.011907245*k*(h-n)})
+    }
+  }
+  function locate(){
+    if(!sparse){
+      for(const r of rows)tube[r.id].v=r.b.position
+      return
+    }
+    for(const r of rows)r.axis.set(0,1,0).applyQuaternion(r.b.quaternion)
+    for(const {a,b,k,out,m,w} of slots){
+      out.lerpVectors(a.b.position,b.b.position,k).addScaledVector(a.axis,m).addScaledVector(b.axis,w)
+    }
+    tube[160].v.copy(rows.at(-1).b.position)
+  }
+  return function release(save){
+    for(let pass=0;pass<8;pass++){
+      locate()
+      let worst=0,x,y
+      for(let i=3;i<157;i++){
+        const a=tube[i].v,b=tube[i+1].v
+        ray.origin.copy(a);ray.direction.subVectors(b,a)
+        const len=ray.direction.lengthSq()
+        ray.direction.normalize()
+        for(let j=i+3;j<160;j++){
+          const c=tube[j].v,d=tube[j+1].v
+          if(a.distanceToSquared(c)>.0064)continue
+          ray.distanceSqToSegment(c,d,p,q)
+          if(p.distanceToSquared(a)>len){p.copy(b);edge.set(c,d).closestPointToPoint(b,true,q)}
+          const delta=tube[i].r+tube[j].r+.0018-p.distanceTo(q)
+          if(delta<=worst)continue
+          worst=delta;x=i+.5;y=j+.5;normal.subVectors(p,q).normalize()
+        }
+      }
+      if(worst<.0002)break
+      if(!pass)save()
+      const width=Math.min(9,(y-x)*.73)
+      for(const r of rows)if(r.id>4&&r.id<160){
+        const push=fade(Math.abs(x-r.id),width,1)-fade(Math.abs(y-r.id),width,1)
+        r.b.position.addScaledVector(normal,.58*worst*push)
+      }
+    }
+  }
+}

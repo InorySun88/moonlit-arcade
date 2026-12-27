@@ -10,6 +10,7 @@ import {characterAssets,modelFile,packedLite,shippedFiles} from './dist/characte
 import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
 import {createFoe} from './dist/foes.js'
 import {practiceRoster,latestChoice} from './dist/practice-roster.js'
+import {guideWhip} from './dist/tsubaki-contact.js'
 globalThis.self??=globalThis
 let images=0
 globalThis.createImageBitmap=async b=>{const v=new Uint8Array(await b.slice(0,12).arrayBuffer());assert(v[0]===0xff&&v[1]===0xd8||v[0]===0x89&&v[1]===0x50||v[0]===0x52&&v[1]===0x49);images++;return {width:1,height:1,close(){}}}
@@ -59,6 +60,18 @@ function checkMakoto(skin){
     assert(map?.isTexture,'Missing Lite texture: '+name)
   }
 }
+function checkTsubaki(skin){
+  const names=['Confused','Pain','Sorrow','Guarded','Shock','Remorse','Relief','Blink']
+  const faces=['Face_Wine_eyes','Lid_Lashes','Iris_Wine','Lacrimal_Glass'].map(name=>skin.scene.getObjectByName(name))
+  assert(skin.has('Expressions')&&skin.has('Return'))
+  for(const face of faces)assert.deepEqual(Object.keys(face.morphTargetDictionary),names)
+  for(let i=0;i<8;i++){
+    skin.sample('Expressions',i+.29)
+    for(const face of faces)assert.deepEqual(face.morphTargetInfluences,names.map((_,j)=>Number(i===j+1)),face.name+' expression '+i)
+  }
+  skin.sample('Idle',1.72)
+  for(const face of faces)assert.equal(face.morphTargetInfluences[7],1,face.name+' idle blink')
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
@@ -71,6 +84,7 @@ for(const id of Object.keys(characterAssets)){
     else{
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+      if(id==='tsubaki')checkTsubaki(skin)
     }
     if(v!=='0')size.push(n)
   }
@@ -340,6 +354,36 @@ let played=0,lent=0
         }
         assert(step<.6,label+' snaps home: '+step.toFixed(2))
         played++
+      }
+      if(who==='tsubaki'){
+        // Move the target off the authored line. Check the visible rig at each
+        // direct hit and give the uncorrected pose back to the mixer afterwards.
+        const guide=guideWhip(skin),tip=skin.scene.getObjectByName('Lash160'),mark=new T.Vector3(.25,1.18,2.73)
+        let direct=0
+        for(const {c} of strikes){
+          const play=age=>{
+            const card={...c,id:c.artId||c.id,age}
+            guide.play(clock+age,guide.sample(card,cardMotion(who,card,skin.has)))
+          }
+          guide.play(clock+=1,null);play(0)
+          for(const h of c.hits)if(!h.follow&&h.type==='damage'){
+            play(h.at)
+            const rest=tip.position.clone()
+            guide.aim(mark)
+            assert(tip.getWorldPosition(new T.Vector3()).distanceTo(mark)<.0005,tier+' '+c.id+' at '+h.at)
+            guide.restore();assert(tip.position.equals(rest))
+            direct++
+          }
+          if(c.id==='arts_briar_7'||c.id==='arts_coil_9'){
+            play(c.span)
+            const caught=tip.position.clone()
+            skin.sample(cardMotion(who,{...c,age:0},skin.has)[0],0,1)
+            assert(tip.position.distanceTo(caught)<1e-5,tier+' unfinished catch '+c.id)
+          }
+          clock+=c.span
+        }
+        // Single-card fixtures give Coil seven contacts and Storm one.
+        assert.equal(direct,29)
       }
       // 万灯 deals her attacks of every other school.
       if(who==='akari')for(const id of Object.keys(catalog.cards)){

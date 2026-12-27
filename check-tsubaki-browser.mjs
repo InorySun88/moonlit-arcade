@@ -1,4 +1,4 @@
-// Optional real WebGL regression. Run with Playwright + Chromium, also with --touch.
+// Optional real WebGL regression. Run with Playwright + Chromium, also with --touch or --full.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {createServer} from 'node:http'
@@ -9,6 +9,7 @@ import {buildMap} from './dist/area.js'
 
 const {chromium}=createRequire(import.meta.url)('playwright')
 const touch=process.argv.includes('--touch'),dist=resolve(import.meta.dirname,'dist')
+const tier=process.argv.includes('--full')?'full':'lite'
 const read=file=>fs.readFileSync(resolve(dist,file),'utf8')
 loadTestRules(read)
 const {createJourney,saveSlot}=await import('./dist/rpg.js')
@@ -45,6 +46,7 @@ try{
     const js=await response.text()
     assert(js.includes(line))
     await route.fulfill({response,body:js.replace(line,line+`
+    if(hero.guest)window.castTier=hero.root.children.find(o=>o.visible&&o.userData.cast?.id==='tsubaki')?.userData.cast.tier
     if(hero.guest&&walkSpeed>1.55){
       const root=hero.root,foot=name=>root.worldToLocal(root.getObjectByName(name).getWorldPosition(V())).z
       const span=foot('RightFoot')-foot('LeftFoot')
@@ -60,7 +62,23 @@ try{
       const guest=model.getObjectByName('Tsubaki'),ferrule=guest.getObjectByName('RightHand').localToWorld(V(...guest.userData.outlet))
       const contact=motionPose&&Math.abs(motionPose.offset)<1e-6
       const open=guest.getObjectByName('LeftCup_Skin').morphTargetInfluences[0]
+      // The driver still aims the effects when the tiered GLB takes over.
+      // Measure the actual skinned tip on direct hits, excluding secondary effects.
+      const skin=model.children.find(o=>o.userData.cast?.id==='tsubaki'),part=name=>skin.getObjectByName(name)
+      model.updateMatrixWorld(true)
+      const grip=part('RightHand').localToWorld(V(...guest.userData.outlet))
+      const hit=clip.hits.find(h=>Math.abs(h.at-age)<1e-6&&h.type==='damage'&&!h.follow)
+      let miss=null
+      if(contact&&hit){
+        const lash=part('Kaeritoge_Lash'),pos=lash.geometry.attributes.position,tip=V()
+        let n=0
+        // Last cross-section of the 3.8103 m braid, in bind space.
+        for(let i=0;i<pos.count;i++)if(pos.getY(i)>3.8102){tip.add(lash.getVertexPosition(i,V()));n++}
+        miss=lash.localToWorld(tip.multiplyScalar(1/n)).distanceTo(contactPoint)
+      }
       ;(window.moves??=[]).push({id:clip.id,gap:ferrule.distanceTo(blade.start),cast,open,
+        tier:skin.visible&&model.visible&&skin.userData.cast.tier,hand:part('LeftCup_Skin').morphTargetInfluences[0],
+        grip:grip.distanceTo(part('Lash0').getWorldPosition(V())),strike:miss,at:hit?.at,
         miss:contact?blade.end.distanceTo(contactPoint):null,tip:blade.end.clone().project(camera).toArray()})
     }`)})
   })
@@ -77,8 +95,9 @@ try{
   console.log('Opened unsaved tour',p.url())
   await unchanged()
   await press('#configBtn')
-  await p.locator('#quality').selectOption('0')
+  await p.locator('#quality').selectOption(tier==='full'?'2':'0')
   await press('#resume')
+  await p.waitForFunction(t=>window.castTier===t,tier)
   if(touch){
     const pad=await p.locator('#stick').boundingBox(),x=pad.x+pad.width/2,y=pad.y+pad.height/2
     const cdp=await p.context().newCDPSession(p)
@@ -125,6 +144,11 @@ try{
   assert(hits.length>=21&&hits.every(h=>h.miss<.001))
   assert(frames.every(f=>f.gap<.001&&f.tip.every(n=>Math.abs(n)<=1)))
   assert(frames.some(f=>f.cast>.7)&&frames.some(f=>f.open>.95))
+  const direct=frames.filter(f=>f.strike!==null)
+  assert(frames.every(f=>f.tier===tier&&f.grip<.001)&&frames.some(f=>f.hand>.95),tier+' visible grip and release')
+  assert.equal(new Set(direct.map(f=>f.id+'@'+f.at)).size,26,tier+' direct hits')
+  assert(direct.every(f=>f.strike<.0005),tier+' skinned whip missed the target')
+  console.log(tier,'maximum tip error (mm)',1000*Math.max(...direct.map(f=>f.strike)))
   await press('[data-act=free]')
   assert.equal(await p.locator('#stylePick').inputValue(),schools.at(-1))
   await press('[data-act=exitPractice]')

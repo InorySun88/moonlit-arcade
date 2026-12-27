@@ -343,8 +343,10 @@ function observatoryGuide(w,id,p,txt){
 export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p){
   const cell=typeof p==='object'&&p&&'x' in p?(w.observatoryMap?.at(p.x,p.z,p.y??p.h)||p):p
   if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495))return observatoryGuide(w,id,p,txt)
-  const ladder=w.ladders.find(g=>g.foot.id===id)
-  if(ladder?.ruin)return ladder.open?ladder.name+'已开，可以往返':ladder.name+'从另一侧解锁'
+  // A locked or adjacent return ladder is not the mandatory path. Its exact
+  // interaction already explains the latch; the route sign must still point
+  // at the next actual landing (including a one-way fall).
+  const ladder=w.ladders.find(g=>!g.ruin&&g.foot.id===id)
   if(ladder)return ladder.open?'悬梯已放下，可沿梯上行':ladder.name+'收在高处　·　只能从上方放下'
   const tower=w.mirrors.find(g=>g.door===id||g.door+1===id)
   if(tower){

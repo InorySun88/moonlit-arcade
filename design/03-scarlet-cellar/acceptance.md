@@ -211,6 +211,8 @@ Apple M4 Pro，Chromium 151.0.7922.34，ANGLE Metal。960 × 540，DPR 1，画�
 
 ## 回归记录
 
+`check-cellar-journey.mjs` 及其 WebGL 回放记录的是 #87 当时的路线。旧脚本按旧版 `game.js` 抽取挂载函数，附加行程还假定未推进大道就能从王族墓穴首次进主塔；现行路线要求先从大道南扉入塔。不要为复跑旧记录放宽门禁。[现行检查](../../HANDBOOK.md#运行与检查)分别验证小地图和第二章门禁，不是这套历史全程的重放。
+
 | 检查 | 结果 |
 |---|---|
 | `npm run castle` | 遍历 13 区，257 胜，58 级。逐区重读，最大档 4,889,062 字节，按 JSON 字符串长度 × 2 计。这项回归会定位已发现的房间，不计入步行实测 |
@@ -219,7 +221,7 @@ Apple M4 Pro，Chromium 151.0.7922.34，ANGLE Metal。960 × 540，DPR 1，画�
 | [礼拜堂实走](../../check-chapel-walk.mjs) `--sweep --reverse` | 全卡、闯关各两趟，每趟覆盖 137 间、18 个奖励格、21 次领取、39 次过门或传镜。两扇门和悬梯不连动北窖 |
 | [地下水脉回归](../07-tides/check.mjs) | 更新已撤除的外墙绞盘检查。经正门到达大道后，独开 527、保留 534 闭锁，先试闸再泄压。核对水脉 3 处跨区门往返、7 处机关和逆潮闸读档 |
 | `node check-cellar-journey.mjs .` | 两模式，两种开闩顺序，新档步行、活首领、门禁、旧区释放、过门和重读 |
-| `WEBGL=1 node check-cellar-journey.mjs .` | 浏览器全程。用 `WEBGL=core` 单跑两版共有路段。工作树参数也可指向 main |
+| `WEBGL=1 node check-cellar-journey.mjs .` | 当时的浏览器全程；`WEBGL=core` 对照两棵历史工作树的共有路段 |
 | `PAIR_WITH=../main node bench-cellar-turn.mjs .` | 同站交错测量。`PHONE=1` 测手机横屏模拟，`PORTRAIT=1` 测窄窗口。独立启动与切区用 `node bench-cellar-turn.mjs .`，只对旧 main 启用 `EXPECT_MAIN_REFS=1` 断言已知的残留数量 |
 | `check-map.mjs`、`check-field-menu.mjs`、`check-minimap-recovery.mjs` | 143 间、19 层，B17、B23 和 7F 标记。中英文 320 × 568、375 × 812、1280 × 800 交互及两个 DPR 的小地图恢复 |
 | [全区图复用](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/bench-atlas-revisit.mjs) `node bench-atlas-revisit.mjs efd2649` | 对照本分支加入地图缓存前的版本。全城 13 区 143 次界面状态比对。固定存档版本计数，逐项切换与还原礼拜堂 7 个标记、北窖回水镜和两架悬梯，中英文各一次。另对两种模式验证已到访房间指路、远端门标和现场过门 |

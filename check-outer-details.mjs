@@ -1,3 +1,4 @@
+// Historical pre-ruins map contract; current runtime is separately checked by check-workshop-ruins.mjs.
 import './check-observatory-walk.mjs'
 import './check-foe-warmup.mjs'
 import './test-district-painters.mjs'
@@ -25,7 +26,7 @@ const read=name=>fs.readFileSync('dist/'+name,'utf8')
 loadTestRules(read)
 const {createJourney,restoreCell}=await import('./dist/rpg.js')
 const {fieldEvents}=await import('./dist/field.js')
-const map=buildMap(JSON.parse(read('area.json')))
+const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:false})
 const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347)
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
 const lights=lighting(scene,{})
@@ -560,7 +561,7 @@ for(const {cell,other,x,z,nx,nz} of map.arches){
 }
 // Rooms under a landing: closed towards it, and free of the rails overhead.
 {
-  const bare=buildMap(JSON.parse(read('area.json'))),holes=[],rails=[]
+  const bare=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:false}),holes=[],rails=[]
   const edges=new Set([...bare.walls,...bare.arches].flatMap(e=>[e.cell,e.other].map(t=>t&&[t.id,t.cell,t.x,t.z,t.h,e.x.toFixed(1),e.z.toFixed(1)].join())))
   for(const {cells} of bare.zones.values())for(const t of cells)for(const [a,b] of [[0,-1],[1,0],[0,1],[-1,0]])
     if(bare.at(t.x+7.6*a,t.z+7.6*b,t.h)?.id!==t.id&&!edges.has([t.id,t.cell,t.x,t.z,t.h,(t.x+3.8*a).toFixed(1),(t.z+3.8*b).toFixed(1)].join()))holes.push(t.id)
@@ -847,7 +848,7 @@ for(const t of caches.filter(run.unopened)){
 // furniture and field collisions active all the way through the throne room.
 globalThis.document={querySelector:()=>null}
 for(const mode of ['all-cards','challenge']){
-  const hall=buildMap(JSON.parse(read('area.json'))),stage=new T.Scene()
+  const hall=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:false}),stage=new T.Scene()
   const j=createJourney(JSON.parse(read('rules/world-map.json')),hall,null,782347,mode)
   buildCastle(stage,hall,kit,lighting(stage,{}))
   const texture=new T.Texture(),actors=fieldEvents(stage,j,kit,new Proxy({},{get:()=>texture}))
@@ -934,7 +935,7 @@ delete globalThis.document
 const point=t=>({x:t.x,y:t.h,z:t.z})
 for(const mode of ['challenge','all-cards']){
   const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
-  const open=()=>createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221,mode)
+  const open=()=>createJourney(JSON.parse(read('rules/world-map.json')),buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:false}),storage,221,mode)
   const j=open(),wall=j.map.curtain
   j.begin()
   const enter=t=>assert(j.enter(point(t),0)?.ok,t.zone.name)

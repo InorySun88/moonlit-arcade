@@ -314,6 +314,7 @@ function royalTurn(w,id,number,txt){
   let a=t,b=c.path.get(t)?.to
   while(b&&b.id===id){a=b;b=c.path.get(a)?.to}
   if(!b)return
+  if(Math.abs(b.h-a.h)> .01&&a.x===b.x&&a.z===b.z)return txt((b.h>a.h?'Go up to ':'Go down to ')+b.zone.en+'.',(b.h>a.h?'向上前往':'向下前往')+b.zone.name+'。')
   const [en,zh]=b.x>a.x?['East','东']:b.x<a.x?['West','西']:b.z>a.z?['South','南']:['North','北']
   return txt(en+' to '+b.zone.en+'.','向'+zh+'去'+b.zone.name+'。')
 }
@@ -331,6 +332,7 @@ function observatoryGuide(w,id,p,txt){
   let at=actual?.id===id?actual:z.cells.reduce((a,b)=>(way.get(b)?.steps??Infinity)<(way.get(a)?.steps??Infinity)?b:a)
   for(let next=way.get(at)?.to;next;next=way.get(at)?.to){
     if(at.id!==next.id){
+      if(Math.abs(next.h-at.h)>.01&&next.x===at.x&&next.z===at.z)return txt((next.h>at.h?'Go up to ':'Go down to ')+next.zone.en+'.',(next.h>at.h?'向上前往':'向下前往')+next.zone.name+'。')
       const east=next.x-at.x,south=next.z-at.z
       const dir=east>0?['East','东']:east<0?['West','西']:south>0?['South','南']:['North','北']
       return txt(dir[0]+' to '+next.zone.en+'.','向'+dir[1]+'走，前往'+next.zone.name+'。')

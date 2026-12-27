@@ -172,14 +172,14 @@ export function createSatchel(trip,refresh,train){
     const diff=change(g),up=diff.some(([,v])=>v>0),down=diff.some(([,v])=>v<0)
     return (up?'<span class="good" role="img" aria-label="有属性提升">▲</span>':'')+(down?'<span class="bad" role="img" aria-label="有属性下降">▼</span>':'')
   }
-  function gear(rows){
+  function gear(){
     const slots=Object.entries(G.SLOT_NAMES).map(([key,name])=>{
       const g=equipment(s,key)
       return action('slot '+key,gem(key,g)+'<span>'+name+'<b>'+(g?title(g):'未穿戴')+'</b></span>',filter===key?'picked':'')
     }).join('')
-    const inventory=rows||s.items.filter(g=>!filter||g.slot===filter)
-    if(!rows)for(const g of inventory)if(g.fresh)seen.add(g.uid)
-    const list=rows?'':inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':(g.fresh?'<em>新</em>':'')+hint(g)+' Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
+    const inventory=s.items.filter(g=>!filter||g.slot===filter)
+    for(const g of inventory)if(g.fresh)seen.add(g.uid)
+    const list=inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':(g.fresh?'<em>新</em>':'')+hint(g)+' Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
     return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+'</div><div class="gearList scroll">'+(inventory.length?list:'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+gearDetails()+'</section></div>'
   }
   function gearDetails(){
@@ -340,22 +340,35 @@ export function createSatchel(trip,refresh,train){
       if(b.className!==cls)b.className=cls
       rows.push(b)
     }
-    render('',rows)
+    // The open field menu pauses changes; mutations and reopen still render from state.
+    // Only filter selection, order, details and scroll are different here.
+    const rack=menu.querySelector('.gearList'),y=rack.scrollTop
+    const restartTab=document.activeElement!==menu&&menu.contains(document.activeElement)
+    // Repainting previously cleared sticky touch hover, even when focus was elsewhere.
+    const hovered=menu.querySelector('.tabs button:hover,.slots button:hover,.rack .strip button:hover')
+    if(hovered)hovered.replaceWith(hovered.cloneNode(true))
+    for(const b of menu.querySelectorAll('.slots button'))b.classList.toggle('picked',b.dataset.do==='slot '+filter)
+    menu.querySelector('.rack [data-do="all"]').classList.toggle('picked',!filter)
+    if(rows.length)rack.replaceChildren(...rows)
+    else rack.innerHTML='<p>尚未获得</p>'
+    menu.querySelector('.gearInfo').innerHTML=gearDetails()
+    menu.querySelector('#feedback').textContent=''
+    for(const panel of menu.querySelectorAll('.dress>section'))panel.scrollTo(0,0)
+    rack.scrollTop=y
+    if(restartTab){menu.focus({preventScroll:true});menu.blur()}
   }
-  function render(message='',rows){
-    if(!rows)forgetRows()
+  function render(message=''){
+    forgetRows()
     const list={gear:'装备',deck:'牌组',bag:'道具与契约',journal:'记录'}
     const editing=tab==='deck'&&!s.battle
     menu.classList.toggle('editing',editing)
     const old=menu.querySelector('.scroll'),y=old?.scrollTop||0
-    if(rows)old.replaceChildren() // detached rows must not retain the outgoing dialog subtree
     const tabs=s.battle?'':Object.entries(list).map(([k,v])=>action('tab '+k,v+(k==='deck'&&!editing&&editDeck.hasNew()?' <small>新</small>':''),k===tab?'picked':'')).join('')
     menu.innerHTML='<div class="strip tabs"><span>'+(s.battle?'牌库':'银绫')+'</span>'+tabs+action('close','关闭 ×','exit')+'</div>'+
-      (editing?'<div id="deckEditor"></div>':(s.battle?reserve():wallet()+(tab==='bag'?locker():tab==='journal'?journal():gear(rows)))+'<div role="status" id="feedback"></div>')
+      (editing?'<div id="deckEditor"></div>':(s.battle?reserve():wallet()+(tab==='bag'?locker():tab==='journal'?journal():gear()))+'<div role="status" id="feedback"></div>')
     if(editing)return editDeck(menu.querySelector('#deckEditor'))
     menu.querySelector('#feedback').textContent=message
     const sc=menu.querySelector('.scroll')
-    if(rows?.length)sc.append(...rows)
     if(sc)sc.scrollTop=y
   }
   // Every way out asks about an unsaved deck first. Practice uses the draft itself.

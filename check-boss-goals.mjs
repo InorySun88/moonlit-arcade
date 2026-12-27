@@ -58,7 +58,7 @@ function checkSettledCycle(mode){
   const rewards=s=>JSON.stringify([s.fragments,s.gold,s.xp,s.lv,s.items,s.materials,s.souls,s.equipmentMastery,s.permanent,s.lastBattle])
   assert(won.defeated&&won.targets.some(steals)&&!saved.state.permanent.stealUnlocked)
   // The historical v6 remains separate; prove rejection of the original.
-  const oldKey=saveSlot(mode).replace('.v7','.v6'),original=JSON.stringify(saved)
+  const oldKey=saveSlot(mode).replace('.v8','.v6'),original=JSON.stringify(saved)
   const contents=new Map([[oldKey,original]])
   const rejected=createJourney(world,map,{getItem:k=>contents.get(k)??null,setItem:()=>assert.fail('old saved fight must not be rewritten')},1,mode)
   assert(rejected.incompatible&&!rejected.saved);assert.equal(contents.get(oldKey),original)

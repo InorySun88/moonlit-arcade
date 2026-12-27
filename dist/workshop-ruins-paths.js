@@ -57,7 +57,7 @@ export function installPassages(zones,w,arches,walls,block){
  for(const local of ['973/977','937/938','912/915']){
   const shutter=arches.find(e=>pair(e.cell.id,e.other.id)===local)?.gate
   if(!shutter)throw Error('Missing historic return shutter '+local)
-  shutter.ruinSheared=shutter.open=true // visibly collapsed to one side; only in this test layout
+  shutter.ruinSheared=shutter.open=true // permanently collapsed to one side
  }
  for(const e of arches)rebar(e)
  for(const g of w.seals)rebar(g.edge,true)
@@ -70,8 +70,38 @@ export function installPassages(zones,w,arches,walls,block){
   // Open the external side of the early forge railway and the real observation balcony.
   if(a.id<870&&a.id>=840&&a.v>=39&&a.u>=51&&a.u<=58&&(!b||b.id>=840&&b.id<870)){e.ruinWindow=true}
  }
+ // Outer curtain faces are damaged selectively, rather than making every wall glass.
+ // Roofs and outer deck corners progressively fail on higher storeys. Keep all central
+ // aisles, authored event/shrine/cache cells and navigation edges. The retained stone
+ // perimeter and short guards are collidable with the same dimensions as the render.
+ const exterior=[],fractures=[]
+ for(const e of walls){
+   const t=e.cell,level=1+Math.round(t.h/8.96)
+   if(e.other||e.seal||!e.block||t.id<750||t.id>=990||noReveal.has(t.id))continue
+   const hard=t.zone.type==='通道'||t.zone.type==='楼梯'
+   const sight=t.id===967&&t.u===52&&t.v===51&&e.nx===-1
+   const oldVista=t.ruinBalcony||t.id===855
+   if(level<2||!hard&&!sight&&!oldVista)continue
+   if(!sight&&!oldVista&&((t.u*7+t.v*11+Math.round(e.angle*2))%7+7)%7>level)continue
+   e.ruinWindow=true;e.ruinExterior=true;e.block.top=1.18
+   t.ruinRoof=!t.above&&(level>=3||sight||oldVista);exterior.push(e)
+   if(level<3||!hard||t.cut||t.ruinCuts||t.ruinShaft||t.ruinFlights||t.ruinDrop||sight||
+      fractures.some(f=>f.t===t))continue
+   // One outward corner per damaged slab. Axes are preserved, as are all four door centres.
+   // The lower surviving deck and the exterior wall socket give this break real depth.
+   const sign=(t.u+t.v)%2?1:-1,depth=level===4?1.65:1.12,wide=level===4?2.45:1.72
+   const tangentA=sign>0?3.8-wide:-3.8,tangentB=sign>0?3.8:-3.8+wide,
+     inwardA=e.nx>0||e.nz>0?3.8-depth:-3.8,inwardB=e.nx>0||e.nz>0?3.8:-3.8+depth
+   const rect=e.nx?[inwardA,tangentA,inwardB,tangentB]:[tangentA,inwardA,tangentB,inwardB]
+   t.ruinCuts=[rect]; t.ruinBrokenDeck=true
+   const [a,b,c,d]=rect, rails=[]
+   const add=(x,z,w,h)=>{const r={x:t.x+x,z:t.z+z,rx:w/2,rz:h/2};rails.push(r);Object.assign(block(r.x,r.z,r.rx,r.rz,1.13),{layer:t.h,late:false})}
+   if(e.nx){add(e.nx>0?a:c,(b+d)/2,.10,d-b);add((a+c)/2,sign>0?b:d,c-a,.10)}
+   else {add((a+c)/2,e.nz>0?b:d,c-a,.10);add(sign>0?a:c,(b+d)/2,.10,d-b)}
+   fractures.push({t,rect,rails})
+ }
  for(const e of arches)if(e.cell.id>=750&&e.cell.id<990&&e.other.id>=750&&e.other.id<990&&e.h===e.base&&!noReveal.has(e.cell.id)&&!noReveal.has(e.other.id))e.ruinLintel=true
- return {flights,drops,broken,region,locate}
+ return {flights,drops,broken,region,locate,exterior,fractures}
 }
 export function surfaceY(t,x,z,y){
  for(const p of t?.ruinFlights||[]){const [lx,lz]=local(p,x,z),paths=p.path,vals=[]

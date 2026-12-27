@@ -24,7 +24,7 @@ const world=JSON.parse(read('./dist/rules/world-map.json')),data=JSON.parse(read
 const slots=gunzipSync(fs.readFileSync(new URL('./design/qa/campaign-v5-barracks.ndjson.gz',import.meta.url))).toString().trimEnd().split('\n')
 assert.equal(slots.length,8)
 const off=modes.indexOf(mode)*4,rooms=[18,647,643,639],key=saveSlot(mode),backup=key+'.backup'
-const other=saveSlot(modes[1-modes.indexOf(mode)]),old=key.replace('.v7','.v5'),otherOld=other.replace('.v7','.v5')
+const other=saveSlot(modes[1-modes.indexOf(mode)]),old=key.replace('.v8','.v5'),otherOld=other.replace('.v8','.v5')
 assert.notEqual(old,key)
 const records=new Map(),writes=[]
 const store={getItem:k=>records.get(k)??null,setItem:(k,v)=>{writes.push(k);records.set(k,v)},removeItem:k=>{writes.push(k);records.delete(k)}}
@@ -94,14 +94,14 @@ for(const copied of [false,true]){
   }
   assert(j.active&&j.saved&&!j.awakening&&!j.incompatible)
   assert.deepEqual(writes,[key]);const fresh=JSON.parse(records.get(key))
-  assert.equal(fresh.wallRevision,4)
+  assert.equal(fresh.wallRevision,5)
   for(const s of [fresh.state,fresh.state.checkpoint]){
     assert.equal(s.node,0);assert(s.worldState.flags.awakening_read&&!s.regionMarks.key_wing)
     assert.equal(s.items.find(i=>i.uid===s.equipment.weapon).templateId,'solo_katana_01')
   }
   for(const [k,v] of original)assert.equal(records.get(k),v)
   const resume=run();assert(resume.saved&&!resume.incompatible);resume.begin()
-  // A stale v5 tab can still rewrite its own generation, never this v7 slot.
+  // A stale v5 tab can still rewrite its own generation, never this v8 slot.
   const live=records.get(key);store.setItem(old,slots[off]);assert.equal(records.get(key),live)
   store.setItem(backup,live);const kept=new Map(records);kept.delete(key);kept.delete(backup)
   events.get('pageshow')()
@@ -118,4 +118,4 @@ for(const copied of [false,true]){
   assert(restart.active&&restart.saved);const continued=run();assert(continued.saved&&!continued.awakening)
   continued.begin();assert(continued.active);continued.suspend();restart.suspend()
 }
-console.log(mode+': four authentic v5 positions rejected from primary/backup/copied slot; original bytes held until handover, both prologue controls, scoped Delete, stale writers, fresh v7 and Continue passed.')
+console.log(mode+': four authentic v5 positions rejected from primary/backup/copied slot; original bytes held until handover, both prologue controls, scoped Delete, stale writers, fresh v8 and Continue passed.')

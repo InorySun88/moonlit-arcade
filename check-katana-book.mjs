@@ -208,7 +208,7 @@ export function checkBook({G,battle,play,index,verifyPiles,cardRule,forecast}){
     const {s,b}=setup('lotus',[lotus('spark')]);const base=b.events.length
     take(s,b.hand[0]);const ev=b.events.slice(base)
     assert(ev.some(e=>e.type==='book-send'&&e.from==='draw'&&e.source===lotus('spark')))
-    assert(evt(b,lotus('spark')).some(h=>h.raw===s.atk*1.28))
+    assert(evt(b,lotus('spark')).some(h=>Math.abs(h.raw-s.atk*1.28*(1+s.card))<1e-9))
     assert(!b.enemies[0].lotusSeeds);verifyPiles(s)
   }
   for(const k of ['rain','graft']){

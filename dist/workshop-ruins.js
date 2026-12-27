@@ -1,5 +1,5 @@
 import {installPassages,ruinLinks,fallPose,fallProx} from './workshop-ruins-paths.js'
-// Opt-in Chapter 01 greybox. Keep the real room/cell IDs, original actors, events and guards.
+// Chapter 01 ruined workshop layout. Keep the real room/cell IDs, original actors, events and guards.
 // This file is map data and geometry only: no story, encounters, save or battle mutation.
 export const ruinsVersion='02'
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
@@ -15,7 +15,7 @@ export function cutPanels(x,z,half=3.8){
   return s
 }
 export function installRuins(zones,arches,w,block,walls){
-  const {flights,drops,broken,region,locate}=installPassages(zones,w,arches,walls,block),shafts=[],lifts=[]
+  const {flights,drops,broken,region,locate,exterior,fractures}=installPassages(zones,w,arches,walls,block),shafts=[],lifts=[]
   for(const {name,u,v,ids,low,high,reverse,color,material,bu,bv} of [
     {name:'城墙观景廊回梯',u:54,v:37,ids:[751,789,820,851],low:828,high:859,bu:57,bv:39,reverse:true,color:0xf7b567,material:'forge'},
     {name:'星图厅检修梯',u:53,v:55,ids:[881,905,940,973],low:940,high:973,bu:53,bv:55,reverse:true,color:0x83dbe7,material:'clock'}
@@ -37,7 +37,8 @@ export function installRuins(zones,arches,w,block,walls){
     lifts.push(lift);w.ladders.push(lift);w.devices.push(lift)
   }
   const lookout=locate(855,57,41),galleryGlimpse=locate(828,57,38);lookout.ruinBalcony=true;galleryGlimpse.ruinGlimpse=true
-  const far=[489,491,495].map(id=>zones.get(id).cells[0]);w.ruins={shafts,drops,flights,lifts,broken,region,lookout,galleryGlimpse,landmarks:far}
+  const starView=locate(967,52,51);starView.ruinExteriorLook=true;
+  const far=[489,491,495].map(id=>zones.get(id).cells[0]);w.ruins={shafts,drops,flights,lifts,broken,region,lookout,galleryGlimpse,starView,landmarks:far,exterior,fractures}
   return w.ruins
 }
 // The run-up ramps start flush from any side. A continuous bevel prevents one-step spikes;
@@ -46,6 +47,7 @@ export const reachableLip=fallProx
 export const ruinArrival=d=>fallPose(d,1)
 export function ruinLookout(t){
   if(t?.ruinBalcony)return {en:'Look across the broken outer wall',zh:'眺望断垣、城门楼与对岸工坊',target:{ruin:true,eye:{x:t.x+.1,y:t.h+1.68,z:t.z+.08},x:1.65,focus:35,z:-372.4}}
+  if(t?.ruinExteriorLook)return {en:'Look back over the outer gate and fallen wall',zh:'透过占星工坊断墙回望外城',target:{ruin:true,eye:{x:t.x-3.08,y:t.h+1.68,z:t.z-1.25},x:-36.2,focus:34.56,z:-372.4}}
   if(t?.ruinGlimpse)return {en:'Sight the opposite gable through the fallen gallery',zh:'从三层断廊再看对面的占星工坊',target:{ruin:true,eye:{x:t.x+.1,y:t.h+1.68,z:t.z+.08},x:38.65,focus:33.78,z:-372.3}}
   const s=t?.ruinShaft;if(!s)return
   const {x,z,cells,material}=s,clock=material==='clock'

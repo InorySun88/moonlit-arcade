@@ -80,7 +80,7 @@ for(const [tweak,part] of [[null,'本轮挑战 · 碎片 +7 '],[b=>{b.challengeS
   const mode='challenge',key=saveSlot(mode),gear='corridor_stillwater_blade',next='link_random_hot'
   files.clear()
   const original=gunzipSync(fs.readFileSync(new URL('./design/qa/stillwater-before-scarlet-moon-v6.json.gz',import.meta.url))).toString()
-  const oldKey=key.replace('.v7','.v6')
+  const oldKey=key.replace('.v8','.v6')
   files.set(oldKey,original);const rejected=open(mode)
   assert(rejected.incompatible&&!rejected.saved);assert.equal(files.get(oldKey),original)
   // Regression fixture only: adapt the already-earned boss and mastery state

@@ -1,3 +1,4 @@
+// Historical pre-ruins map contract; current runtime is separately checked by check-workshop-ruins.mjs.
 // Room IDs are the authored event/save IDs. No test map or substitute geometry.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -5,7 +6,7 @@ import {buildMap} from './dist/area.js'
 import {wallDirections,wallGuide} from './dist/outer-wall-plan.js'
 import {syncObservatory,retainObservatoryPassage} from './dist/observatory-walk.js'
 
-const map=buildMap(JSON.parse(fs.readFileSync(new URL('./dist/area.json',import.meta.url))))
+const map=buildMap({...JSON.parse(fs.readFileSync(new URL('./dist/area.json',import.meta.url))),ruinedWorkshops:false})
 const w=map.curtain,point=t=>({x:t.x,y:t.h,z:t.z}),zh=(_,s)=>s
 const table=[
   // from, destination, tile steps, numbered interior rooms, same-layer landmarks

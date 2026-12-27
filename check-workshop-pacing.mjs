@@ -1,3 +1,4 @@
+// Historical pre-ruins map contract; current runtime is separately checked by check-workshop-ruins.mjs.
 // Narrow real-journey integration: the ordinary eligibility gate and v7 save
 // codec are exercised in both modes. Coordinates start each test in a named
 // fixture room; first-pass campaign routes are verified by chapter:balance.
@@ -13,7 +14,7 @@ const near=(a,b)=>assert(Math.abs(a-b)<1e-7,a+' ≠ '+b)
 for(const mode of ['all-cards','challenge']){
   const key=saveSlot(mode),db=new Map()
   const store={getItem:key=>db.get(key)??null,setItem:(key,value)=>db.set(key,value)}
-  const open=()=>createJourney(world,buildMap(area),store,37,mode)
+  const open=()=>createJourney(world,buildMap({...area,ruinedWorkshops:false}),store,37,mode)
   let j=open();j.begin()
   let p,t
   function enter(room,cell){t=j.map.zones.get(room).cells.find(t=>t.cell===cell)

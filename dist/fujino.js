@@ -10,7 +10,25 @@ import {gaits,wear,strideLength} from './locomotion.js'
 export function resident(layer,id,ready,remove,releaseView=()=>{}){
   const stand=new T.Group(),p=stand.position
   stand.visible=false
-  let loading,task,state='idle',skin,shade
+  let loading,task,state='idle',skin,shade,practiceTier=null
+  // A disposable drill cannot call the post gunner. Keep his current body for
+  // the return to the post, including offline; only defer upgrades, not downgrades.
+  function fieldTier(){
+    if(practiceTier&&modelTier==='full')return practiceTier
+    if(practiceTier)practiceTier=modelTier
+    return modelTier
+  }
+  function parkForPractice(){
+    // Keep the tier the field already requested, even if it has not mounted yet.
+    if(skin&&!practiceTier)practiceTier=modelTier
+  }
+  function resume(retry=false){
+    if(practiceTier){
+      practiceTier=null
+      skin?.refresh() // joins a pending load, or retries a failed field upgrade
+    }
+    return prepare(retry)
+  }
   stand.addEventListener('removed',()=>{
     loading?.abort();releaseView()
     // mount() has already collected the district geometry and materials.
@@ -30,7 +48,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     globalThis.removeEventListener?.('online',reconnect)
     skin.stop(district)
     if(!district){shade?.geometry.dispose();shade?.material.dispose()}
-    skin=shade=null
+    skin=shade=practiceTier=null
   }
   // Permanent departure and leaving the loading radius do not unload the district.
   function retire(){
@@ -39,6 +57,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     stand.removeFromParent()
   }
   function reconnect(){
+    if(practiceTier&&modelTier==='full')return // retry the hidden upgrade back at the post
     if(state==='failed')prepare(true)
     else if(state==='ready')skin?.refresh()
   }
@@ -61,7 +80,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
           shade.scale.set(1.9,1.21,1);shade.position.y=.016
           stand.add(shade)
           state='ready'
-        })
+        },undefined,undefined,fieldTier)
         await skin.start()
         if(!signal.aborted&&!skin.scene)state='failed'
         return
@@ -94,7 +113,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     const d=(x-p.x)**2+(z-p.z)**2
     return d<.55**2&&d<(from.x-p.x)**2+(from.z-p.z)**2
   }
-  return {stand,prepare,retire,blocks,get loadState(){return state}}
+  return {stand,prepare:resume,parkForPractice,retire,blocks,get loadState(){return state}}
 }
 
 export function fujino(layer,button){
@@ -121,6 +140,10 @@ export function fujino(layer,button){
     if(!offPost||modelTier!=='full')retainedTier=modelTier
     return retainedTier
   }
+  // The saved tier is the field's last request, not just its mounted body: a
+  // legitimate Full already decoding may finish; an arena-only upgrade may not start.
+  function parkForPractice(){offPost=true}
+  function reconnect(){if(!offPost&&skin)dressing=skin.refresh()}
   function wake(){
     if(!offPost)return
     offPost=false
@@ -131,12 +154,16 @@ export function fujino(layer,button){
     head=model.getObjectByName('head')
     mixer=rig
     skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})},undefined,undefined,quality)
+    globalThis.addEventListener?.('online',reconnect)
     dressing=skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
     mixer=head=site=fighter=dressing=retainedTier=null;turn=0;offPost=false
-  },()=>{skin?.stop();skin=null})
+  },()=>{
+    globalThis.removeEventListener?.('online',reconnect)
+    skin?.stop();skin=null
+  })
   const {stand,blocks}=loader,p=stand.position
   function prepare(retry=false){wake();return loader.prepare(retry)}
   function update(post,near,player,camera,dt,exploring=true){
@@ -206,7 +233,7 @@ export function fujino(layer,button){
   }
   // Her final model, or the first one if that is all there is.
   const arrive=async()=>{await prepare();await dressing}
-  return {stand,prepare,arrive,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene}}
+  return {stand,prepare,arrive,parkForPractice,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene}}
 }
 
 // Sample Yinling's pose before the duel poses her own body, just like a mirror

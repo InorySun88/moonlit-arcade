@@ -114,7 +114,7 @@ async function boot(){
   // while the title's sheets and Yinling are still downloading.
   const [data,parts,source]=await Promise.all([json('area'),json('sculta'),json('rules/world-map')])
   const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
-  const origin=buildMap({...data,ruinedWorkshops:params.get('workshop')==='ruins'}),world={},layer=new T.Group()
+  const origin=buildMap(data),world={},layer=new T.Group()
   const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
   scene.add(layer)
   const fieldAirMaterials={}
@@ -171,17 +171,8 @@ async function boot(){
   let storage
   // The guest tour has no campaign storage, even when opened from a challenge title.
   if(!demo)try{
-    const disk=window.localStorage
-    storage=params.get('workshop')==='ruins'?{
-      getItem:k=>disk.getItem('workshop-ruins-preview-v2:'+k),
-      setItem:(k,v)=>disk.setItem('workshop-ruins-preview-v2:'+k,v),
-      removeItem:k=>disk.removeItem('workshop-ruins-preview-v2:'+k)
-    }:disk
+    storage=window.localStorage
   }catch{}
-  if(params.get('workshop')==='ruins'){
-    // Switching between all-cards and campaign may not silently leave the preview sandbox.
-    $('modeChallenge').href='?workshop=ruins&mode=challenge';$('modeAll').href='?workshop=ruins'
-  }
   const saveKey=saveSlot(mode)
   const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode)
   addEventListener('storage',e=>{

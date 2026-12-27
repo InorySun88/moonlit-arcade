@@ -17,7 +17,7 @@ import {installCurtain,registerRoyalGuide} from './outer-wall-plan.js'
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
-export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[],ruinedWorkshops=false}){
+export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[],ruinedWorkshops=true}){
   const additions=[belfries,west,crown,clock]
   if(!region){
     rooms=rooms.concat(vaultPlan.rooms,...additions.map(a=>a.rooms))

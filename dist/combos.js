@@ -270,7 +270,7 @@ function chemistry(tint,added){
 }
 // The same read-only preview drives the card, the recommendation and actual resolution.
 // One loss per attacking card regardless of hit count or number of targets.
-export function plan(s,d,i,choice){
+export function plan(s,d,i,choice,source='player'){
   const b=s.battle,m=d.move
   const uid=b.hand[i]
   if(uid&&uid!==d.id&&G.katana.origin(s,uid)===d.id)d=G.definition(s,uid)
@@ -291,7 +291,9 @@ export function plan(s,d,i,choice){
   // The physical card decides the price; a copied face or a later hit cannot open it.
   const blade=spirit.native(b,d)&&spirit.quote(s,d,fee(b,d))
   const view=blade?.open?{...s,battle:{...b,heat:0,heatUsed:0,heatCap:b.heatCap+blade.capacity,bladeVent:venting(b,d)}}:s
-  const p=planMove(view,d,skill,pick,i,blade,b.heat)
+  // No equipment bonus for copied faces, grave replays or automatically borrowed cards.
+  const gear=uid===d.id&&skill===d?G.equipmentCardScale(s,source):1
+  const p=planMove(view,d,skill,pick,i,blade,b.heat,gear)
   if(great.native(b,d)&&!p.as){
     p.swordOverflow=great.overflow(b)
     if(m.school==='lastlight'&&b.heat>=b.heatCap){
@@ -332,6 +334,7 @@ export function plan(s,d,i,choice){
   if(p.sync!=null)p.note='全体 '+p.hits+'轮（首轮100%，之后80%） · '+(p.sync?'本体＋'+p.sync+'具分身':'仅本体')+' · 每名敌人'+p.hits*(1+p.sync)+'击'
   if(skill.move?.shatter)p.note=p.hits?'全体 · 引爆'+p.hits+'具 · 基础'+p.hits*p.base+'%':'没有可引爆的分身'
   if(blade?.rank)p.detail=[blade.open?'开刃 · '+spirit.ranks[blade.rank]:spirit.ranks[blade.rank],blade.bonus?'本招增伤+'+blade.bonus+'%':'',blade.hpFee?'实扣生命 '+blade.hpFee:blade.drain?'吸血 '+Math.round(blade.drain*100)+'%':'',blade.images?'同步镜像 ×'+blade.images:'',p.detail].filter(Boolean).join(' · ')
+  if(gear!==1&&p.power&&p.hits>0&&!p.fizzle)p.detail=[p.detail,'装备主击 +'+Number(((gear-1)*100).toFixed(2))+'%（防御前）'].filter(Boolean).join(' · ')
   if(skill.move?.sleeve&&choice!=null){
     // Check the entire order, including nested draws, before touching the live piles or RNG.
     const path=(Array.isArray(choice)?choice:[choice]).slice(pick?.discard.length||0)
@@ -347,8 +350,8 @@ export function plan(s,d,i,choice){
   }
   return p
 }
-function planMove(s,d,skill,pick,i,blade,activationHeat=s.battle.heat){
-  const b=s.battle,m=d.move,p=calculate(s,skill,i,pick,blade)
+function planMove(s,d,skill,pick,i,blade,activationHeat=s.battle.heat,gear=1){
+  const b=s.battle,m=d.move,p=calculate(s,skill,i,pick,blade,gear)
   if(pick)p.choice=pick
   if(pick?.borrowed){
     // Keep each move's normal hit plan, but waive all activation payments.
@@ -376,7 +379,7 @@ function planMove(s,d,skill,pick,i,blade,activationHeat=s.battle.heat){
   }
   return p
 }
-function calculate(s,d,i,pick,blade){
+function calculate(s,d,i,pick,blade,gear=1){
   const source=pick?.source||d
   const b=s.battle,foe=enemy(b),m=d.move,copied=source!==d
   if(d.link){
@@ -413,7 +416,6 @@ function calculate(s,d,i,pick,blade){
     note:p.note||mix,breath,bond,targetMode,vent,payment:payment(s,d),reduction:warmth-amount})
   if(m.book){p.bookAir=!!foe.airborne;if(m.school==='oboro')p.heldThunder=b.hand.filter(id=>G.definition(s,id).move?.book==='thunder')}
   if(!m.book&&d.schoolId==='oboro'&&!m.pursuit)p.pursuits=b.hand.filter(uid=>G.definition(s,uid).move?.pursuit)
-  if(m.use&&m.book!=='link'&&price.mode==='vent'&&price.amount<=available(b)&&!p.detail)p.detail='排热后强攻+'+useBonus({gate:true},heatUsed)+'% · 终结+'+useBonus({finish:true},heatUsed)+'%'
   if(copied)p.as=d
   if(blade){p.blade=blade;p.openingBlade=blade.open}
   if(m.school==='lotus'&&!m.book)planLotus(s,d,p)
@@ -430,7 +432,10 @@ function calculate(s,d,i,pick,blade){
   const x=d.aspect&&b.morph?G.forms.preview(b,m):null
   if(x){p.aspect=x;p.detail=x.info}
   if(!m.power){
-    if(!pick&&!copied)arted(s,d,p,{rate:b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)*(1+b.focus/100)})
+    const art=!pick&&!copied&&arted(s,d,p,{rate:b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)*(1+b.focus/100)})
+    // An overclock refund has already restored the support card's final heat budget.
+    const detail=moveDetail(b,m,p,art?.refund?p.heatUsed:heatUsed)
+    if(art||detail)p.detail=[detail,art?.note].filter(Boolean).join(' · ')
     return p
   }
   const vortex=m.vortex&&foe.airborne,burst=m.finalCut&&b.enemies.some(floating)
@@ -450,11 +455,13 @@ function calculate(s,d,i,pick,blade){
   const rate=factor*(1+(blade?.bonus||0)/100)*(x?.mult||1)*(1+(bond?.amp||0)/100)
   const swings=p.hits??p.casts??((p.seedHits||0)+(bond?.hits||0)+(channel?channel.frames.length-1:form===5?3:vortex?5:burst?4:p.sunHits||m.hits||1)+(x?.hits||0))
   const art=!pick&&!copied&&arted(s,d,p,{base,hits:swings,total:base*weight(channel,swings),channel,boosted,all:targetMode==='all',lift:!p.slam&&!!(m.lift||bond?.air),rate})
-  const power=base*rate*(1+(art?.bonus||0)/100),hits=art?.hits||swings
+  // The card face and native attack use this same rate. Art follow-ups above,
+  // ignition, fixed slam and delayed counters keep their own calculations.
+  const primaryRate=rate*gear,power=base*primaryRate*(1+(art?.bonus||0)/100),hits=art?.hits||swings
   if(m.ignition&&hits>1&&b.heat<50&&price.mode!=='cool')p.hotPower=power*1.2
   if(m.ignition&&hits>1&&price.mode==='cool'&&b.heatUsed<50&&b.heat-(hits-1)*m.heat<50)p.coldPower=power/1.2
-  if(burst)p.finalPower=m.finalCut*rate
-  if(targetMode==='all'&&m.when==='air'&&!bond?.trigger)p.airBonus=m.plus*rate
+  if(burst)p.finalPower=m.finalCut*primaryRate
+  if(targetMode==='all'&&m.when==='air'&&!bond?.trigger)p.airBonus=m.plus*primaryRate
   const target=m.scatter?'随机':p.targetMode==='all'?allScope(b):'单体'
   const defense=weakness(foe),sure=!!(bond?.crit||x?.crit||boosted&&m.crit)
   // Only a single-target move inherits its selected prey's guarantee. A sweep resolves it per enemy.
@@ -463,7 +470,7 @@ function calculate(s,d,i,pick,blade){
   const rawPreview=(power+(p.ignition||0))*defense,preview=Math.round(rawPreview)
   let text=target+hitText(rawPreview,hits,channel)+(sure?' · 必暴击':preyCrit?broad?' · 仅追踪目标必暴':' · 必暴击':'')
   if(m.ramp){
-    p.ramp=m.ramp*rate
+    p.ramp=m.ramp*primaryRate
     text='单体'+hits+'击 · 连中 '+Array.from({length:hits},(_,i)=>Math.round((power+p.ramp*i)*defense)+'%').join(' → ')
   }
   if(m.drain)text+=(p.forceCrit?' · 必暴击':'')+(p.lifesteal?' · 吸血'+p.lifesteal*100+'%':'')
@@ -482,7 +489,11 @@ function calculate(s,d,i,pick,blade){
   const slamPreview=m.sword==='dawn'||foe.airborne&&(p.slam||m.slam||m.sword==='twin')
   const slamAmount=slamPreview?(m.sword?great.slamDamage(b,foe):G.katana.slamDamage(foe,foe.oboroMarks||0)):null
   return {...p,base,form,spent,hits,bonus,power,scale,boosted,repeated,note:text,
-    detail:[art?.note,p.detail,boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',slamAmount!=null?'砸落 +'+slamAmount:'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
+    detail:[art?.note,moveDetail(b,m,p,heatUsed),boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',slamAmount!=null?'砸落 +'+slamAmount:'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
+}
+function moveDetail(b,m,p,used){
+  if(p.detail||!m.use||m.book==='link'||p.price.mode!=='vent'||p.price.amount>available(b))return p.detail
+  return '排热后强攻+'+useBonus({gate:true},used)+'% · 终结+'+useBonus({finish:true},used)+'%'
 }
 // The number beside a sweep is based on the selected foe, not shared by its peers.
 const allScope=(b,label='全体')=>b.enemies.filter(e=>e.hp>0).length>1?label+' · 当前目标':label
@@ -507,7 +518,6 @@ function arted(s,d,p,q){
     if(p.channel)p.channel={...p.channel,frames:p.channel.frames.map(f=>({...f,heat:b.heat,heatUsed:b.heatUsed}))}
   }
   if(!d.move.power){
-    p.detail=[p.detail,art.note].filter(Boolean).join(' · ')
     // A support card has no main hit to print, so its follow-up strikes are the whole attack.
     // Its own 破绽 is already open when they land.
     const foe=enemy(b),extra=volley(b,art,weakness({...foe,exposed:Math.max(foe.exposed||0,d.move.mark||0)}),{scope:true})

@@ -77,7 +77,7 @@ export function minimap(trip){
   // The first two districts share one sample grid between neighbouring views: 16 samples
   // from one cell centre to the next. Keep each such patch until a gate or the map changes.
   const indices=new WeakMap(),patches=new Map(),ahead=[],blank=new Int16Array(256).fill(-1)
-  let plan,lastBlock,shutters,needAhead,footX,footZ
+  let plan,lastBlock,shutters,needAhead,footX,footZ,aheadBudget=2
   function keepPatches(map){
     let state=map.blocks.length+(map.curtain?.tree.open?'+':'-')
     for(const {gate} of map.blocks)if(gate)state+=gate.open?1:0
@@ -105,15 +105,52 @@ export function minimap(trip){
   function lookAhead(map,level,cx,cz){
     ahead.length=0
     const c=Math.round(cx/span),r=Math.round(cz/span)
-    const want=(l,col,row)=>{if(!patches.has(l+'/'+col+'/'+row))ahead.push([l,col,row])}
+    const requested=new Set()
+    const want=(l,col,row)=>{const key=l+'/'+col+'/'+row;if(!patches.has(key)&&!requested.has(key)){ahead.push([l,col,row]);requested.add(key)}}
     for(let k=-4;k<4;k++){want(level,c+k,r-5);want(level,c+k,r+4);want(level,c-5,r+k);want(level,c+4,r+k)}
     const h=(level-1)*rise
-    for(const s of map.at(cx,cz,h)?.steps||[]){
+    const tile=map.at(cx,cz,h)
+    for(const s of tile?.steps||[]){
       const down=Math.abs(s.h-h)<.1,side=down?-1:1,to=1+Math.round((down?s.base:s.h)/rise)
       if(to===level)continue
       for(let j=-4;j<4;j++)for(let i=-4;i<4;i++)want(to,c+side*Math.round(s.dx)+i,r+side*Math.round(s.dz)+j)
     }
+    const nearby=[]
+    for(const flight of tile?.ruinFlights||[])nearby.push(tile===flight.low?flight.high:flight.low)
+    if(tile?.ruinDrop)nearby.push(tile.ruinDrop.to)
+    for(const l of map.curtain?.ruins?.lifts||[])if(l.open&&(tile===l.low||tile===l.high))nearby.push(tile===l.low?l.high:l.low)
+    for(const t of nearby){
+      const to=1+Math.round(t.h/rise),x=Math.round(t.x/span),z=Math.round(t.z/span)
+      if(to!==level)for(let j=-4;j<4;j++)for(let i=-4;i<4;i++)want(to,x+i,z+j)
+    }
+    aheadBudget=nearby.length?Math.max(2,Math.min(4,Math.ceil(ahead.length/48))):2
     ahead.reverse()
+  }
+  // In the lower towers and wine cellar each cell spans eight samples; a one-cell step
+  // leaves fifteen sixteenths of the collision footprint unchanged. Keep only the
+  // previous viewport's room IDs; discovery, tint and markers are still drawn live.
+  let towerWindow
+  function towerSamples(map,level,cx,cz,gates,density){
+    const revision=map.collisionRevision(),devices=map.survey.devices.reduce((n,g)=>n|(g.open?g.bit:0),0)
+    const prev=towerWindow,col=Math.round(cx/span),row=Math.round(cz/span),h=(level-1)*rise
+    const reuse=prev&&prev.map===map&&prev.level===level&&prev.revision===revision&&prev.gates===gates&&prev.devices===devices
+    const dx=reuse?col-prev.col:16,dz=reuse?row-prev.row:16,near=[]
+    for(let j=0;j<16;j++)for(let i=0;i<16;i++){
+      const u=i+dx,v=j+dz
+      let patch=u>=0&&u<16&&v>=0&&v<16?prev.near[v*16+u]:null
+      if(!patch){
+        patch=blank
+        for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+          const px=cx+(i*8+x-63.5)/density,pz=cz+(j*8+y-63.5)/density,tile=map.at(px,pz,h)
+          if(floorAt(map,tile,px,pz,h)!==level||!map.clear(px,pz,.29,0,h))continue
+          if(patch===blank)patch=new Int16Array(64).fill(-1)
+          patch[y*8+x]=tile.tower?-2:tile.id
+        }
+      }
+      near.push(patch)
+    }
+    towerWindow={map,level,revision,gates,devices,col,row,near}
+    return near
   }
   // A restored 2D canvas has a blank bitmap and default drawing state.
   // The player may be stationary when either backing store returns.
@@ -124,10 +161,12 @@ export function minimap(trip){
     const gw=ground.width,gh=ground.height,width=canvas.width,height=canvas.height
     const base=[map.area.id,room,level,cx,cz,gates,trip.minimapRevision??trip.revision,gw,gh].join('/')
     const onFoot=focus===player,frame=[base,x,z,onFoot,player?.x,player?.y,player?.z,heading,yaw,width,height].join('/')
+    // A quality change can rebuild collision under a stationary player.
+    if(towerWindow?.map===map&&towerWindow.revision!==map.collisionRevision())cache=previous=null
     if(map===indexedMap&&frame===previous&&tree===route)return
     if(map!==indexedMap){
       if(!indices.has(map))indices.set(map,roomIndex(map))
-      index=indices.get(map);indexedMap=map;cache=null
+      index=indices.get(map);indexedMap=map;cache=null;towerWindow=null
     }
     previous=frame;route=tree
     const actor=!onFoot&&player?map.at(player.x,player.z,player.y):null
@@ -138,7 +177,7 @@ export function minimap(trip){
     // of those is a step. Compare scalars: the game mutates its player vector.
     if(onFoot&&footX!==undefined&&(x!==footX||z!==footZ)&&cache===key&&map===plan){
       if(needAhead){lookAhead(map,level,cx,cz);needAhead=false}
-      for(let n=0;n<2&&ahead.length;n++)patch(map,...ahead.pop())
+      for(let n=0;n<aheadBudget&&ahead.length;n++)patch(map,...ahead.pop())
     }
     footX=onFoot?x:undefined;footZ=onFoot?z:undefined
     // Cover the wider cellar halls with the same number of ground samples.
@@ -176,6 +215,7 @@ export function minimap(trip){
         keepPatches(map)
         for(let k=0;k<64;k++)near.push(patch(map,level,col+k%8,row+(k>>3)))
       }
+      const tower=(map.keep||map.foundry||map.vintage)&&towerSamples(map,level,cx,cz,gates,density)
       for(let j=0;j<128;j++){
         const v=cz+(j-63.5)/density
         let start=0,colour=null
@@ -183,6 +223,9 @@ export function minimap(trip){
           let next=null
           if(shared&&i<128){
             const id=near[(j>>4)*8+(i>>4)][(j&15)*16+(i&15)]
+            if(id!==-1)next=colourOf(id)
+          }else if(tower&&i<128){
+            const id=tower[(j>>3)*16+(i>>3)][(j&7)*8+(i&7)]
             if(id!==-1)next=colourOf(id)
           }else if(i<128){
             const u=cx+(i-63.5)/density,t=map.at(u,v,h)

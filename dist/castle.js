@@ -518,7 +518,7 @@ export function buildCastle(scene,layout,kit,lights){
     city=true
     wallSkyline(parts)
     // The follow camera can still be under an arch as the player steps outside.
-    if(layout.curtain.ruins)openViews.add(layout.curtain.ruins.lookout.zone)
+    if(layout.curtain.ruins){openViews.add(layout.curtain.ruins.lookout.zone);for(const e of layout.curtain.ruins.exterior)openViews.add(e.cell.zone)}
     for(const {cell,other} of layout.arches){
       if(!cell.zone.inside)openViews.add(other.zone)
       if(!other.zone.inside)openViews.add(cell.zone)

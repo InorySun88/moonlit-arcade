@@ -102,7 +102,7 @@ function checkpointLoss(s){
 
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
-const storyVersion=13,wallRevision=4,cellarRevision=4
+const storyVersion=13,wallRevision=5,cellarRevision=4
 // The room grid is rebuilt by exploration.record. Persist the rolls, including
 // empty cells, so revisiting a quiet spot can never turn it into a chest.
 const packed=new WeakMap()
@@ -186,7 +186,11 @@ export function restoreCell(map,p){
   if(!p||![p.x,p.y,p.z].every(Number.isFinite))return
   const tile=map.at(p.x,p.z,p.y)
   if(!tile||tile.log&&!tile.log.open)return
-  if(Math.abs(map.floor(p.x,p.z,false,p.y)-p.y)<.001&&map.clear(p.x,p.z,.29,0,p.y,p))return tile
+  // The replaced workshops have no legacy pose migration. A late obstacle's
+  // escape allowance is for someone already moving, not an entitlement to load
+  // a saved foot position through a railing or in the middle of a missing slab.
+  const strict=map.curtain?.ruins&&tile.id>=750&&tile.id<990
+  if(Math.abs(map.floor(p.x,p.z,false,p.y)-p.y)<.001&&map.clear(p.x,p.z,.29,0,p.y,strict?undefined:p))return tile
 }
 
 export function createJourney(world,entry,storage,seed,mode='all-cards'){
@@ -378,13 +382,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(!Number.isInteger(at.zone)||!Number.isInteger(at.node)||!room(at.node,at.zone)||!Number.isFinite(p?.yaw))return false
     const target=area(at.zone)
     restoreGates(at)
-    // The greybox raises two formerly flat departure lips. In an earned v7 save on
-    // precisely that old plane, keep x/z, cell and story receipts; shift only the feet.
-    const before=target.curtain?.ruins&&p&&target.at(p.x,p.z,p.y)
-    if(before?.ruinDrop&&before.id===at.node&&Math.abs(p.y-before.h)<.001){
-      const h=target.floor(p.x,p.z,false,p.y)
-      if(h>p.y&&target.clear(p.x,p.z,.29,0,h,p))p.y=h
-    }
     const tile=restoreCell(target,p)
     return tile?.id===at.node&&(!rollback||at.safe&&safeSpot(target,tile,room(at.node,at.zone)))
   }
@@ -431,7 +428,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       for(const [at,pose] of [[state.checkpoint,data.checkpoint],[state,data.place]]){
         // Never infer progress from a bad saved location. Limit compatibility
         // strictly to a prior pose in one of the newly gated, flat doorways.
-        if(at.zone===0&&at.node>=870&&at.node<990){
+        if(!wall.ruins&&at.zone===0&&at.node>=870&&at.node<990){
           syncObservatory(wall,at)
           retainObservatoryPassage(wall,at,pose)
         }

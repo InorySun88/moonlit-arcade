@@ -96,6 +96,13 @@ export function ruinsScenery({scene,layout,put,box,cube,m,stage}){
     for(const z of [-1.45,.17])pl(2.71,z,mid+.32,.10,.66,.12,0xad9474)
     pl(2.74,-.65,mid+.66,.08,.09,1.79,0xbb9d72);pl(2.04,1.92,p.low.h+.036,1.72,.065,.24,0xccad83)
   }
+  for(const {t,rails} of w.fractures){
+    for(const q of rails){
+      box(q.x,t.h+.16,q.z,2*q.rx,.31,2*q.rz,m.stone,0x877b70,0,110)
+      box(q.x,t.h+1.06,q.z,2*q.rx,.10,2*q.rz,m.bronze,0x746966,0,110)
+      for(const sign of [-1,1])box(q.x+(q.rx>q.rz?q.rx*.85*sign:0),t.h+.57,q.z+(q.rz>q.rx?q.rz*.85*sign:0),.14,1.08,.14,m.trim,0x8b8072,0,110)
+    }
+  }
   for(const q of w.broken){
     const e=q.edge,c=e.nx?1:0,rot=e.angle
     box(q.x,q.h+.40,q.z,4.88,.82,1.0,m.stone,0x857b71,rot,145)

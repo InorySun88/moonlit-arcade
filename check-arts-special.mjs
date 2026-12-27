@@ -5,6 +5,35 @@ export default function({G,battle,cast,give,quote,arts}){
   cast(s,'weapon_special',{heat:0});cast(s,'arts_clock_3');const heat=b.heat
   let r=cast(s,'arts_clock_7')
   assert(r.p.art.over);assert.deepEqual([r.main.length,r.follow.length],[2,2]);assert.equal(b.heat,heat);assert.equal(b.gear,0)
+  // Real hands: the detail must match the amount still spent AFTER the clock's refund,
+  // including a partial balance from a previous card and the regular unrefunded aids.
+  for(const [seed,sequence,refund,spent,next] of [
+    [1,['刻痕','时差','怀表'],true,0,'秘械·回流'],
+    [2,['秒针','时差','摆钟'],true,0,'秘械·回流'],
+    [2,['秒针','时差','摆钟','时差','怀表','怀表'],true,20,'秘械·回流'],
+    [2,['秒针','时差','时差','秘械·点火','怀表','摆钟'],true,20,'秘械·回流'],
+    [1,['刻痕','时差','秘械·回流','刻痕','怀表'],false,20,'沙海'],
+    [2,['秒针','时差','时差','秘械·回流','时差','秘械·点火','摆钟'],false,10,'时轮·永昼']
+  ]){
+    const live=G.newGame(seed,'all-cards')
+    assert(G.dispatch(live,{type:'armWeapon',family:'special'}).ok)
+    assert(G.dispatch(live,{type:'katanaPreset',family:'special',key:'clock'}).ok)
+    assert(G.startBattle(live,{zone:0,node:43,type:'主Boss'}).ok)
+    const z=live.battle,held=name=>{
+      const i=z.hand.findIndex((id,i)=>G.definition(live,id).name===name&&!G.cardReason(live,i))
+      assert(i>=0,name+' must be legally dealt and playable');return i
+    }
+    for(const name of sequence.slice(0,-1))assert(G.playCard(live,held(name)).ok)
+    const i=held(sequence.at(-1)),p=quote(live,z.hand[i]),before=[z.heat,z.heatUsed]
+    assert.equal(p.art.refund,refund)
+    assert(G.playCard(live,i).ok)
+    assert.equal(z.heatUsed,spent)
+    assert.equal(z.heat,before[0]);if(refund)assert.equal(z.heatUsed,before[1])
+    const strong=4*Math.floor(spent/10),finish=2*strong
+    assert(p.detail.includes('排热后强攻+'+strong+'% · 终结+'+finish+'%'),p.detail)
+    const uid=z.hand[held(next)]
+    assert.equal(quote(live,uid).bonus,G.definition(live,uid).move.finish?finish:strong)
+  }
   // An overclocked aid doubles its shield and sand. Six sand sends 永昼 at everyone.
   const t=battle('special'),c=t.battle
   c.gear=2;cast(t,'arts_clock_4',{heat:20})

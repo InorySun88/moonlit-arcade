@@ -69,7 +69,7 @@ assert.equal(open(readOnly.href,readOnly.saved).english(),false)
 assert.equal(new URL(readOnly.route('challenge'),root).searchParams.get('lang'),'zh')
 
 // Run the standalone manager's real startup, including its warning/focus and return link.
-const current=saveSlot('challenge'),legacy='eclipse.moonlit.rpg.v6'
+const current=saveSlot('challenge'),legacy='eclipse.moonlit.rpg.v6',retired='eclipse.moonlit.rpg.v7'
 function manager(href,saved,{entries=[[current,'current challenge progress']],blocked=false}={}){
   const slots=new Map([[key,saved],...entries]),changes=[]
   const nodes=new Map(),el=id=>nodes.get(id)??nodes.set(id,{focus(){},querySelector:()=>el('image')}).get(id)
@@ -88,20 +88,31 @@ for(const [query,saved,lang,title] of [['','en','en','Challenge · Delete this l
 }
 // Confirming deletion removes this mode's current slot and backup, not its legacy or the other mode.
 const keep=[[legacy+'.challenge','v6 progress'],[legacy+'.challenge.backup','v6 backup'],
+  ...['','workshop-ruins-preview:','workshop-ruins-preview-v2:'].flatMap(prefix=>
+    ['', '.backup','.challenge','.challenge.backup'].map(suffix=>[prefix+retired+suffix,'old archive '+prefix+suffix])),
   [saveSlot('all-cards'),'other progress'],[saveSlot('all-cards')+'.backup','other backup']]
 const live=manager(root+'save/?mode=challenge','en',{entries:[...keep,[current,'current progress'],[current+'.backup','current backup']]})
 assert.equal(live.remove.hidden,false);live.remove.onclick()
 assert.equal(live.title,'Challenge · Save deleted');assert.equal(live.remove.hidden,true)
 assert.deepEqual(live.slots,new Map([[key,'en'],...keep]))
 
-// A v6 primary OR a backup alone is evidence of an incompatible save. Never offer deletion or migrate it.
-for(const mode of ['challenge','all-cards'])for(const suffix of ['','.backup'])for(const lang of ['zh','en']){
-  const other=saveSlot(mode==='challenge'?'all-cards':'challenge'),oldKey=legacy+(mode==='challenge'?'.challenge':'')+suffix
+// A v6 or v7 primary OR a backup alone is evidence of an incompatible save.
+// The manager must not offer to erase it here or migrate it: the separately tested
+// campaign-entry consent screen is the only place to authorize retired v7 cleanup.
+for(const oldVersion of [legacy,retired])for(const mode of ['challenge','all-cards'])for(const suffix of ['','.backup'])for(const lang of ['zh','en']){
+  const other=saveSlot(mode==='challenge'?'all-cards':'challenge'),oldKey=oldVersion+(mode==='challenge'?'.challenge':'')+suffix
   const entries=[[oldKey,'unchanged old bytes'],[other,'other progress']]
   const v=manager(root+'save/?mode='+mode,lang,{entries})
   const en=lang==='en',name=mode==='challenge'?(en?'Challenge':'闯关档'):(en?'All Cards':'全卡档')
   assert.equal(v.title,name+' · '+(en?'Incompatible save':'存档不兼容'))
-  assert.equal(v.detail,en?'Your old save is unchanged. Return to the title to start a new game.':'旧版存档已保留，请返回标题页开始新游戏。')
+  assert.equal(v.detail,en?'Old saves have not been deleted here. Return to the title to check for incompatible retired saves before entering the game.':'此处没有删除旧档。请返回标题页，进入游戏前检查不兼容的已停用存档。')
+  assert.equal(v.remove.hidden,true);assert.deepEqual(v.slots,new Map([[key,lang],...entries]))
+}
+// Preview-only archives are also never removed by the current-save manager.
+for(const prefix of ['workshop-ruins-preview:','workshop-ruins-preview-v2:'])for(const mode of ['challenge','all-cards'])for(const suffix of ['', '.backup'])for(const lang of ['zh','en']){
+  const other=saveSlot(mode==='challenge'?'all-cards':'challenge'),oldKey=prefix+retired+(mode==='challenge'?'.challenge':'')+suffix
+  const entries=[[oldKey,'unchanged preview bytes'],[other,'other progress']]
+  const v=manager(root+'save/?mode='+mode,lang,{entries})
   assert.equal(v.remove.hidden,true);assert.deepEqual(v.slots,new Map([[key,lang],...entries]))
 }
 const denied=manager(root+'save/?mode=challenge&lang=en','zh',{blocked:true})

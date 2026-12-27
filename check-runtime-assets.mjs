@@ -20,7 +20,10 @@ const audio=/\.(?:mp3|m4a|wav|ogg|flac|aac|aiff|mid|midi|opus)$/i
 const reviewPath=/(?:^|\/)(?:review|reviews|review-media|renders?|screenshots?|boards?|plates?|previews?)(?:\/|$)/i
 const workingPath=/(?:^|\/)(?:backup|backups|cache|\.qa|intermediate|intermediates)(?:\/|$)/i
 const modelPath=/\.glb(?:\.gz(?:\.\d+)?)?$/i
-const htmlPath=/\.html?$/i
+const htmlPath=/\.html?$/i,htmlLimit=512*1024
+// A literal embedded image URL (HTML/CSS/JS), not a remote/relative link or a
+// mention of the data:image syntax. Never parse/execute the page or fetch a URL.
+const embeddedImage=/(?:["'`(,]\s*|\s(?:src(?:set)?|href|poster|data|background|content)\s*=\s*)data:image\/[a-z0-9][\w.+-]*(?:;[\w.%+=-]+)*,(?:[a-z0-9+/%_~-]|<svg\b)/i
 const offlinePath=/(?:^|[-_\/])(?:offline|embedded)(?:[-_\.]|$)/i
 // Derive the actual packaging contract, rather than allow arbitrary look-alike
 // source/output names. Node in CI supports DecompressionStream; otherwise
@@ -83,6 +86,11 @@ function makeManifest(rows){
 const regular=entry=>entry?.type==='blob'&&['100644','100755'].includes(entry.mode)
 const missingSize=(entry,sizeOf)=>entry.size??(sizeOf?sizeOf(entry.sha):null)
 const hashBlob=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')
+function htmlReason(entry,bytes){
+  if(!Buffer.isBuffer(bytes)||bytes.length!==entry.size||bytes.length>htmlLimit||hashBlob(bytes)!==entry.sha)throw Error('HTML bytes differ from pinned Git blob: '+entry.path)
+  const encoding=bytes[0]===255&&bytes[1]===254?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8'
+  return embeddedImage.test(new TextDecoder(encoding).decode(bytes))?'non-runtime HTML contains embedded image data; keep the offline page local':null
+}
 function checkModelPair(pair,next,prior,{sizeOf=null,readBlob=null}={}){
   const source=next.get(pair.source),plain=pair.raw||(!pair.packed?pair.outputs[0]:null)
   if(pair.pin){
@@ -137,7 +145,7 @@ function policyReason(path,entry,next,prior){
   if(!runtime&&htmlPath.test(path)){
     const size=entry.size
     if(!Number.isSafeInteger(size)||size<0)throw Error('Missing exact blob size for '+JSON.stringify(path))
-    if(size>512*1024||offlinePath.test(path))return 'offline/embedded-asset HTML is local-only (non-runtime HTML limit: 512 KiB)'
+    if(size>htmlLimit||offlinePath.test(path))return 'offline/embedded-asset HTML is local-only (non-runtime HTML limit: 512 KiB)'
   }
   if(modelPath.test(path)&&!modelPaths.has(path))return 'unregistered/noncanonical model export or runtime copy; keep unused models local'
   if(runtime)return null // Actual portraits, textures, music and application code retain their normal checks.
@@ -151,7 +159,7 @@ function policyReason(path,entry,next,prior){
   }
   return null
 }
-function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null}={}){
+function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null,queueHtml=null}={}){
   const failures=[],touched=new Map()
   for(const [path,value] of next){
     // On a merge commit, anything inherited unchanged from any parent is
@@ -159,7 +167,12 @@ function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null}={}
     if(prior.some(old=>same(old.get(path),value))||base&&same(base.get(path),value))continue
     const entry={...value}
     if((/^design\//i.test(path)||!/^dist\//i.test(path)&&htmlPath.test(path))&&entry.size==null&&entry.type==='blob'&&sizeOf)entry.size=sizeOf(entry.sha)
-    const why=policyReason(path,entry,next,prior)
+    let why=policyReason(path,entry,next,prior)
+    if(!why&&regular(entry)&&htmlPath.test(path)&&!/^dist\//i.test(path)){
+      if(queueHtml)queueHtml.push({label,path,entry}) // sparse Actions checkout: inspect the exact object, including intermediate versions
+      else if(readBlob)why=htmlReason(entry,readBlob(path,entry))
+      else throw Error('No content reader for changed non-runtime HTML: '+path)
+    }
     if(why)failures.push({label,path,why})
     if(!why&&modelPaths.has(path)){
       const pair=modelPaths.get(path)
@@ -286,7 +299,7 @@ async function githubComparison(pins,api,localTree,readBlob=(path)=>readFileSync
   }
   if(await commitTree(pins.head)!==localTree)throw Error('GitHub preview tree does not match the checked-out HEAD tree')
   const base=await treeManifest(await commitTree(pins.base)),head=await treeManifest(localTree)
-  const issues=diffPolicy([base],head,{label:'merged result',readBlob})
+  const queueHtml=[],issues=diffPolicy([base],head,{label:'merged result',readBlob,queueHtml})
   // Also reject transient prohibited files committed and later deleted on
   // this branch. A normal merge would carry their blobs into main history.
   // Pin the API's current PR commit list to the exact event head and count;
@@ -311,8 +324,21 @@ async function githubComparison(pins,api,localTree,readBlob=(path)=>readFileSync
       const current=await treeManifest(await commitTree(item.sha))
       const parents=[]
       for(const parent of item.parents)parents.push(await treeManifest(await commitTree(parent.sha)))
-      issues.push(...diffPolicy(parents,current,{base,label:'commit '+item.sha.slice(0,8)}))
+      issues.push(...diffPolicy(parents,current,{base,label:'commit '+item.sha.slice(0,8),queueHtml}))
     }
+  }
+  // Normal/size/name checks already discarded links, large pages and forbidden
+  // paths. Scope reads to these small changed HTML blobs in this repository.
+  const verdicts=new Map()
+  for(const {label,path,entry} of queueHtml){
+    if(!verdicts.has(entry.sha)){
+      const file=await api('git/blobs/'+entry.sha)
+      if(file.sha!==entry.sha||file.size!==entry.size||file.encoding!=='base64'||typeof file.content!=='string')throw Error('Invalid pinned HTML blob: '+path)
+      verdicts.set(entry.sha,{size:entry.size,why:htmlReason(entry,Buffer.from(file.content,'base64'))})
+    }
+    const {size,why}=verdicts.get(entry.sha)
+    if(size!==entry.size)throw Error('Inconsistent pinned HTML blob size: '+path)
+    if(why)issues.push({label,path,why})
   }
   return issues
 }
@@ -512,6 +538,36 @@ async function selfTest(){
   const badReader=path=>path===frPath+'.gz.1'?Buffer.from('wrong local bytes'):reader(path)
   assert((await githubComparison(comparisonPins({env,event,head:H,parents:[A,C]}),api,T,badReader)).some(i=>i.why.includes('pinned Git tree')))
 
+  // Tiny inert pages only. One version exists solely in PR history; checkout
+  // bytes cannot be used for it. The same final blob is fetched only once.
+  const note='design/qa/notes.html',text=Buffer.from('<p>The data:image syntax; no inline media.</p><img src="https://example.invalid/photo.png">'),inline=Buffer.from('<img src="data:image/png;base64,QQ==">'),doc=row(note,text),picture=row(note,inline)
+  const runtimePage=row('dist/play.html',inline),huge=fake('large.html',95,htmlLimit+1)
+  const fixtureReads=[],fixtureApi=async route=>{
+    if(route.startsWith('git/blobs/')){
+      fixtureReads.push(route);const bytes=route==='git/blobs/'+picture.sha?inline:text
+      return {sha:hashBlob(bytes),size:bytes.length,encoding:'base64',content:bytes.toString('base64')}
+    }
+    return api(route)
+  }
+  response['git/trees/'+TB+'?recursive=1']=tree(TB,[])
+  response['git/trees/'+T+'?recursive=1']=tree(T,[doc,runtimePage,huge])
+  response['git/trees/'+TH+'?recursive=1']=tree(TH,[picture])
+  const findings=await githubComparison(comparisonPins({env,event,head:H,parents:[A,C]}),fixtureApi,T,()=>assert.fail('HTML must not use unchecked working-tree paths'))
+  assert.deepEqual(findings.filter(x=>x.why.includes('embedded image data')).map(x=>[x.label,x.path]),[['commit '+B.slice(0,8),note]])
+  assert(findings.filter(x=>x.path!==huge.path&&x.path!==note).length===0&&findings.some(x=>x.path===huge.path))
+  assert.deepEqual(fixtureReads.sort(),[doc,picture].map(e=>'git/blobs/'+e.sha).sort())
+  const htmlCheck=(markup,name=note,prior=[])=>{
+    const bytes=Buffer.from(markup),entry=row(name,bytes),reads=[]
+    const findings=diffPolicy([map(...prior)],map(entry),{readBlob:path=>{reads.push(path);return bytes}})
+    return [reads.length,findings.length]
+  }
+  assert.deepEqual(htmlCheck(inline),[1,1]);assert.deepEqual(htmlCheck(inline,note,[doc]),[1,1])
+  assert.deepEqual(htmlCheck(text),[1,0]);assert.deepEqual(htmlCheck(inline,note,[picture]),[0,0])
+  assert.deepEqual(htmlCheck(inline,'dist/play.html'),[0,0]);assert.deepEqual(htmlCheck(text,'root.htm'),[1,0])
+  assert.deepEqual(htmlCheck('<style>.card{background:url(data:image/svg+xml,%3Csvg%3E)}</style>'),[1,1])
+  assert.deepEqual(htmlCheck('<img SRC=DATA:IMAGE/PNG;BASE64,QQ==>'),[1,1]);assert.deepEqual(htmlCheck(Buffer.from('\ufeff<img src="data:image/png;base64,QQ==">','utf16le')),[1,1])
+  assert.throws(()=>htmlReason(picture,text),/pinned Git blob/)
+
   console.log('Runtime asset policy self-tests: real tree diff, history, ignored legacy, rename, size/asset guards and pinned GitHub fixture passed.')
 }
 async function main(){
@@ -522,7 +578,7 @@ async function main(){
     const env=process.env,event=JSON.parse(readFileSync(env.GITHUB_EVENT_PATH,'utf8'))
     const head=validSha(git('rev-parse','HEAD').trim(),'checkout HEAD'),parents=checkedParents(),localTree=validSha(git('rev-parse','HEAD^{tree}').trim(),'checkout tree')
     const pins=comparisonPins({env,event,head,parents})
-    console.log('Runtime asset policy comparison (metadata plus changed runtime model checks): '+pins.base+' -> '+pins.head)
+    console.log('Runtime asset policy comparison (metadata, changed non-runtime HTML and runtime model checks): '+pins.base+' -> '+pins.head)
     logResult(await githubComparison(pins,apiClient(env),localTree))
     return
   }

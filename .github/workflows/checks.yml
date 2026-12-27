@@ -123,30 +123,30 @@ jobs:
           SUITE: ${{ needs.node_retired.outputs.suite }}
           RETIRED: ${{ needs.node_retired.outputs.retired }}
           QUOTA: ${{ needs.quota_browser.outputs.quota }}
-          CANCELLED: ${{ cancelled() }}
         run: |
           import os
           from itertools import product
 
-          def gate(jobs, steps, cancelled):
-              return jobs == ("success",) * 3 and steps == ("success",) * 4 and cancelled == "false"
+          def gate(jobs, steps):
+              return jobs == ("success",) * 3 and steps == ("success",) * 4
 
           # Negative controls exercise the same predicate as this run, including absent results.
           jobs_ok, steps_ok = ("success",) * 3, ("success",) * 4
           possible = ("success", "failure", "cancelled", "skipped", "")
           for row in product(possible, repeat=3):
-              assert gate(row, steps_ok, "false") == all(x == "success" for x in row)
+              assert gate(row, steps_ok) == all(x == "success" for x in row)
           for row in product(possible, repeat=4):
-              assert gate(jobs_ok, row, "false") == all(x == "success" for x in row)
-          assert not any(gate(jobs_ok, steps_ok, flag) for flag in ("true", ""))
+              assert gate(jobs_ok, row) == all(x == "success" for x in row)
 
           def results(names):
               return tuple(os.environ.get(key, "") for key in names.split())
           jobs = results("ASSET_JOB NODE_JOB QUOTA_JOB")
           steps = results("POLICY SUITE RETIRED QUOTA")
-          cancelled = os.environ.get("CANCELLED", "")
-          print(f"asset/node/quota jobs={jobs}; policy/suite/retired/quota steps={steps}; cancelled={cancelled}")
-          raise SystemExit(0 if gate(jobs, steps, cancelled) else 1)
+          print(f"asset/node/quota jobs={jobs}; policy/suite/retired/quota steps={steps}")
+          raise SystemExit(0 if gate(jobs, steps) else 1)
+      - name: 拒绝已取消的工作流
+        if: ${{ cancelled() }}
+        run: exit 1
 
   known-failing:
     name: 已知失败（只提示）

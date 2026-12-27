@@ -14,8 +14,9 @@ const ting={play:'deflect'}
 // A splinter of crystal driven out of the floor beside the mark.
 const spike=(t,x,z,size,o={})=>[t,'crystal',{on:'floor',x,z,size,life:.95,turn:x*3+z,...o}]
 const toll=(t,o={})=>[t,'bell',{on:'floor',size:2.75,life:.95,swing:.13,...o}]
-// The last stroke breaks the bell: it is gone with the blow, and its gold flies out from where it stood.
-const shatter=[[0,'burst',{size:2.6,life:.4,color:0xffc861}],...[.35,1.1,1.9].map((y,i)=>[.01*i,'scatter',{on:'floor',y,n:22,from:.55-.12*i,speed:6.5,size:.13,shape:'shard',color:i%2?0xfff0b8:0xffb648,spin:6,fall:3.2,life:1.3}])]
+// The last stroke breaks the bell on whoever it hits: gone with the blow, its gold flies out from there.
+// Dodged, the bell only fades.
+const shatter=[[0,'burst',{landed:true,size:2.6,life:.4,color:0xffc861}],...[.35,1.1,1.9].map((y,i)=>[.01*i,'scatter',{on:'floor',landed:true,y,n:22,from:.55-.12*i,speed:6.5,size:.13,shape:'shard',color:i%2?0xfff0b8:0xffb648,spin:6,fall:3.2,life:1.3}])]
 // Points in a ring round the mark. Those between her and the lens stay low, or they would hide the blow.
 const ring=(n,r,size,o={})=>Array.from({length:n},(_,i)=>{
   const a=i*tau/n+.4,x=Math.sin(a)*r,z=Math.cos(a)*r
@@ -178,7 +179,7 @@ export default {
       go:{z:[[-1.18,0],[-.78,-1.15,'out'],[-.5,-1.15],[-.02,.05,'io'],[.7,.05]],turn:[[-.52,0],[0,2*tau,'in']]},trace:[[-.46,.2]],
       cam:shot([-.7,{yaw:.85,pitch:-.14,dist:3.3,fov:46,at:.3,up:.2,roll:.06}],[-.12,{yaw:1.25,pitch:-.04,dist:3.4,fov:54,at:.45,up:.2,roll:.03}],[0,{yaw:1.05,pitch:.02,dist:3.8,fov:68,at:.55,roll:-.07},'in'],[.7,{yaw:.9,pitch:.16,dist:4.3,fov:46,roll:0,up:.1}]),
       fx:[[-1.12,'dust',{on:'feet',size:1.5}],[-.74,'bell',{on:'floor',size:3,life:.78,swing:.03,firm:true}],[-.3,'dust',{on:'feet',size:1.8}],...shatter,[0,'rush',{life:.5}],...quake(2.4),
-        [0,'ring',{size:2,face:0,away:3}],[.05,'ring',{on:'floor',flat:true,size:3,life:.7}],[.16,'ring',{on:'floor',flat:true,size:4.4,life:.8}],[.27,'ring',{on:'floor',flat:true,size:6,life:.9}],[.12,'ring',{flat:true,size:3.6,life:.7}],[0,'scatter',{on:'all',n:40,speed:7,life:1.2,size:.08}]]},
+        [0,'ring',{size:2,face:0,away:3}],[.05,'ring',{on:'floor',flat:true,size:3,life:.7}],[.16,'ring',{on:'floor',flat:true,size:4.4,life:.8}],[.27,'ring',{on:'floor',flat:true,size:6,life:.9}],[.12,'ring',{flat:true,size:3.6,life:.7}],[0,'scatter',{on:'all',landed:true,n:40,speed:7,life:1.2,size:.08}]]},
     {extra:true,gap:.5,s:tap,strike:.13,stop:.1,shake:.05,knock:{push:.05,pop:.2,tilt:.28},arc:{size:2.2},cam:shot([-.12,{up:.4,yaw:1.1}],[0,{up:.2,roll:-.05,pitch:.03},'in']),fx:[toll(0,{size:3,swing:.1,life:1}),...quake(1.3)]},
     {extra:true,gap:.46,s:level(-1.15,{wind:{y:18}}),strike:.13,stop:.07,knock:{push:.08,tilt:.24},arc:{size:1.5},go:{turn:[[-.3,0],[-.08,tau]]},trace:[[-.24,-.1]],cam:shot([0,{yaw:1.35,roll:.05}]),fx:[toll(0,{size:3,swing:.18,life:1}),[0,'ring',{size:1.8,face:0,away:2.4}]]},
     {extra:true,gap:.44,s:cut(.9,.8,{out:{y:8}}),strike:.13,stop:.07,knock:{push:.08,pop:.15,tilt:.24},arc:{size:1.8},cam:shot([0,{yaw:1.1,roll:-.05}]),fx:[toll(0,{size:3,swing:-.18,life:1.4}),[0,'ring',{size:2,face:0,away:2.4}]]}]},

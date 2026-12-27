@@ -126,7 +126,33 @@ for(const id of ['sakuya','makoto']){
   const far=watch(avatar,'juzo','lite')
   actor.update(true,new T.Vector3(60,0,0),.016,null)
   assert.equal(actor.loadState,'idle');await released('juzo out of range',far)
-  setModelQuality('2');await actor.prepare();wall.open=true
+  // Room 12 lies below the post, well inside its horizontal loading radius.
+  const gets=[],fetchModel=globalThis.fetch
+  globalThis.fetch=(url,options)=>{
+    const name=String(url.href??url.url??url).split('/').at(-1)
+    if(/^Juzo(?:-Field)?\.glb$/.test(name))gets.push({name,signal:options.signal})
+    return fetchModel(url,options)
+  }
+  const place=(y,here=true,shot=null,party=false)=>actor.update(here,new T.Vector3(15.2,y,0),.016,shot,party)
+  place(0);await arrive(avatar,'juzo','lite');place(0)
+  const floor=watch(avatar,'juzo','lite')
+  for(const y of [-4.1,-3.95,-4.2]){place(y);assert(actor.ready,'stair lip stays warm')}
+  place(-8.96,false);assert(actor.ready,'battle owns its prepared assist')
+  place(-8.96,true,{offscreen:true,t:0});assert(actor.ready,'never interrupt a volley')
+  place(-8.96,true,null,true);assert(actor.ready,'never interrupt the staged party')
+  place(0);setModelQuality('2')
+  assert.deepEqual(gets.map(g=>g.name),['Juzo-Field.glb','Juzo.glb'])
+  place(-4.48);assert.equal(actor.loadState,'idle');assert(!layer.children.length)
+  assert(gets[1].signal.aborted,'going downstairs cancels the in-flight upgrade')
+  await released('juzo on another floor',floor)
+  for(const [y,q] of [[-8.96,'0'],[-8.96,'2'],[8.96,'0'],[4.2,'2']]){
+    place(y);setModelQuality(q)
+  }
+  await turn();assert.equal(actor.loadState,'idle');assert.equal(gets.length,2,'no requests while away')
+  place(3.95);place(0);await arrive(avatar,'juzo','full');place(0)
+  assert.deepEqual(gets.slice(2).map(g=>g.name),['Juzo.glb'],'on return load only the selected tier, once')
+  assert(mounted(avatar,'juzo','full').parent.visible)
+  globalThis.fetch=fetchModel;wall.open=true
   actor.update(true,at,.1,null)
   const leaving=watch(avatar,'juzo','full')
   let exited=false

@@ -36,7 +36,8 @@ export const spear={
       q.note=q.marks?'引爆枪标 ×'+q.marks:'没有枪标'
     }else{
       q.plant=1+(m.school==='relay'&&!!cards[last]?.move&&last!==(d.origin||d.id))
-      q.note='枪标+'+(q.plant+(m.school==='gale'&&air(foe)?2:0))
+      const gain=Math.min(Math.max(0,markCap-marks(foe)),q.plant+(m.school==='gale'&&air(foe)?2:0))
+      q.note=(all&&b.enemies.some(e=>e!==foe&&e.hp>0)?'当前目标':'')+'命中后枪标+'+gain
     }
     return q
   },

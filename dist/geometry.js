@@ -240,8 +240,10 @@ Object.defineProperty(T.Mesh.prototype,'customDepthMaterial',{
     const {position,normal,color}=this.geometry.morphAttributes
     const kind=(position||normal||color||'').length*128+(position?64:0)+(normal?32:0)+(color?16:0)+
       (this.isSkinnedMesh?8:0)+(this.isInstancedMesh?4+(this.instanceColor?2:0)+(this.morphTexture?1:0):0)
-    let depth=shadowDepths.get(kind)
-    if(!depth)shadowDepths.set(kind,depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}))
+    // Unmapped draws must not reuse the sampler of a retired textured caster.
+    const key=kind*2+Number(!!mat.map)
+    let depth=shadowDepths.get(key)
+    if(!depth)shadowDepths.set(key,depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}))
     return depth
   },
   set(value){Object.defineProperty(this,'customDepthMaterial',{value,writable:true,configurable:true,enumerable:true})}

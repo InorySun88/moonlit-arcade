@@ -6,7 +6,7 @@
 
 [全城方位](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.html) · [步行与塔井](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/approach.svg) · [六层平面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/routes.svg) · [轴测与纵剖](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/structure.svg) · [施工尺寸](construction.md) · [原版实机验收](acceptance.md) · [109 室五视图与实机对照](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/index.html) · [逐室验收记录](rooms/README.md)
 
-在柱列门厅抽开折剑楼的南扉，再从大道西墙经镜楼进来，王座悬在半空。近处有守卫，头顶有一圈能走的高廊，井壁深处还能看到青灯。眼前的王座就是以后从城主之间放下来的梯笼。
+发现礼拜堂北扉的双封印后，从大道西墙经折剑楼南扉进入柱列门厅，能看见悬在半空的王座。近处有守卫，头顶有一圈能走的高廊，井壁深处还能看到青灯。眼前的王座就是以后从城主之间放下来的梯笼。
 
 [柱列门厅仰看囚王梯笼（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/review/w0.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/review/0.jpg)
 
@@ -31,7 +31,7 @@
 
 | 地点 | 初次抵达 | 开启以后 |
 |---|---|---|
-| [02 折剑楼南扉](../02-triumphal-avenue/citadel.md) ↔ 05 柱列门厅 | 镜楼可先访。门闩只在 05 的 00/16 | 穿过 20 沿走廊到 270，进镜回大道西墙 |
+| [02 折剑楼南扉](../02-triumphal-avenue/citadel.md) ↔ 05 柱列门厅 | 镜楼可先访；发现双封印后可经南扉进入下层。旧门闩在 05 的 00/16 | 穿过 20 沿走廊到 270，进镜回大道西墙 |
 | 银针飞廊 21/13 ↔ 02 银针归镜 336 | 经塔内 7F 到归镜 | 从 94 放梯回 92，或往南到一区 508 |
 | 05 升降井前 ↔ 13 主塔上层 | 下层只可查看。沿 02 → 04 → 09 → 10 → 11 → 12 → 13 登顶 | 在 13 放梯后双向通行。时计塔仍单独放梯 |
 | 05 守陵道 ↔ 08 王族墓穴 | 现已接通 | 由墓穴也能步行到柱列门厅开闩 |

@@ -23,7 +23,8 @@ jobs:
     name: 必须通过
     runs-on: ubuntu-latest
     # Existing Node suite plus two bounded native browser fixture steps.
-    timeout-minutes: 25
+    # Run #985's first quota scenario alone took 6m04s; leave time for all three.
+    timeout-minutes: 40
     steps:
       # design 主要是角色图，只取检查要读的目录；往 test 里加 design 下的检查时，这里也要加上
       - uses: actions/checkout@v7
@@ -64,7 +65,7 @@ jobs:
       - name: 退役后配额告警与恢复真实浏览器验收
         if: ${{ always() && !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' && steps.assets.outcome == 'success' }}
         run: node check-retired-save-webdriver.mjs --quota
-        timeout-minutes: 8
+        timeout-minutes: 20
 
   known-failing:
     name: 已知失败（只提示）

@@ -1,3 +1,4 @@
+import {K,sample} from './dist/kata.js'
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
 import {loadTestRules} from './load-test-rules.mjs'
@@ -1140,8 +1141,11 @@ duel.begin({beat(c){
   if(!strike)return
   const {x,y}=hero.head.getWorldPosition(new T.Vector3()).project(camera)
   assert(Math.max(Math.abs(x),Math.abs(y))<.9,strike.id+' outside frame')
-  if(grips[strike.family]){
-    const [near,far,length]=grips[strike.family]
+  // A routine may let go with the left hand or twirl the weapon out of the line of the grip.
+  const row=strike.stage&&sample(strike.track,q*strike.span),free=row&&['solo','spin','choke'].some(k=>row[K[k]])
+  if(grips[strike.family]&&!free){
+    // Staged, the spear is also held in the middle, like a staff.
+    const [near,far,length]=strike.stage&&strike.family==='spear'?[-20,161,161]:grips[strike.family]
     const handle=z=>hero.grip.localToWorld(new T.Vector3(1.67,-6.52,1.47+z))
     const palm=hero.offhand.localToWorld(new T.Vector3(-1.67,-6.52,1.47))
     // The hand may slide along the shaft, but must stay on it.

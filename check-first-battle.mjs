@@ -256,7 +256,8 @@ for(const mode of ['all-cards','challenge']){
     assert.equal(swing.hits.length,move.hits)
     if(move.hits){
       const events=move.events.map(e=>e.source==='fujino'?{...e,source:'player'}:e)
-      const player=cues(events,{type:'play'}).find(c=>c.kind==='strike')
+      // She fights with the plain strokes, not with Yinling's staged ones.
+      const player=cues(events,{type:'play'},null,null,null,false).find(c=>c.kind==='strike')
       assert.equal(swing.family,'greatsword');assert.equal(swing.move,player.move)
       assert.deepEqual(swing.hits.map(h=>h.at),player.hits.map(h=>h.at))
     }else {assert.equal(swing.drawSword,i===0);if(i===0)assert(swing.entry>1&&swing.span>swing.entry)}

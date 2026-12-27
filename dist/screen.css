@@ -8,8 +8,25 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 body,#cover,#loading,#battle,#journey{height:100dvh}
 body{background:#080e17;color:var(--ivory);font:400 1rem var(--body);user-select:none;-webkit-user-select:none}
 /* Keep this live region mounted outside both HUDs. A warning never takes input. */
-#saveWarning{position:fixed;z-index:7;pointer-events:none;top:max(.4rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2 * var(--cutout) - 1rem);text-align:center}
+#saveWarning{position:fixed;z-index:7;pointer-events:none;top:max(.4rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2 * var(--cutout) - 1rem);text-align:center;overflow-wrap:anywhere;text-wrap:balance}
 #saveWarning:not(:empty){padding:.3rem .65rem;border:1px solid #e4bd77;border-radius:.35rem;background:#281d16;color:#fff0d2;font:600 clamp(12px,1.05vw,16px)/1.35 var(--body)}
+/* The warning owns its own row. The header and upper exploration HUD move
+   below it; lower controls and the game canvas keep their normal coordinates. */
+body:has(#saveWarning:not(:empty)) :is(#top,#minimap,#wallGuide,#tourTools,#toast){translate:0 var(--save-warning-space,0px)}
+body:has(#saveWarning:not(:empty)) #journey :is(.file,.fieldMenu,.guide){translate:0 var(--save-warning-space,0px)}
+body:has(#saveWarning:not(:empty)) #battle #skill:not(.portrait,.illustrated){translate:0 var(--save-warning-space,0px)}
+body:has(#saveWarning:not(:empty)) #battle #battleLesson{top:max(31%,calc(var(--top) + 3.9em))}
+body:has(#saveWarning:not(:empty)) #battle #explain{max-height:calc(var(--reader-room,100%) - max(5px,env(safe-area-inset-top)) - var(--save-warning-space,0px))}
+@media(orientation:landscape) and (min-width:771px),(max-height:609px) and (orientation:landscape){
+  body:has(#saveWarning:not(:empty)) #battle #resolution{top:calc(50% + var(--save-warning-space,0px) / 2);max-height:min(90dvh,calc(100dvh - var(--save-warning-space,0px) - 1rem))}
+}
+
+@media(max-height:520px) and (orientation:landscape){
+  body:has(#saveWarning:not(:empty)) #battle #battleLesson{top:max(28%,calc(var(--top) + 3.9em))}
+  body[data-view=title]:has(#saveWarning:not(:empty)) #title{top:calc(49% + var(--save-warning-space,0px) / 2)}
+  body[data-view=title]:has(#saveWarning:not(:empty)) h1{font-size:min(11vh,7.5vw)}
+}
+
 #game,#cover,#loading{position:fixed;inset:0;width:100%}
 #game{height:100%;height:100dvh;display:block;outline:none;touch-action:none}
 body:not([data-view=title]) #game{cursor:grab}

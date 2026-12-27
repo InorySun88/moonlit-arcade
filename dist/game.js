@@ -173,10 +173,23 @@ async function boot(){
   if(!demo)try{
     storage=window.localStorage
   }catch{}
+  const saveWarning=$('saveWarning')
+  // Reserve the actual wrapped banner height, not a guessed number of lines.
+  // This is UI-only; leave saves and the 3D viewport/input coordinates alone.
+  function reserveSaveWarning(){
+    const space=saveWarning.textContent?Math.ceil(saveWarning.getBoundingClientRect().height)+8:0
+    const size=space+'px'
+    if(body.style.getPropertyValue('--save-warning-space')!==size)body.style.setProperty('--save-warning-space',size)
+  }
+  if(window.ResizeObserver)new ResizeObserver(reserveSaveWarning).observe(saveWarning)
+  else addEventListener('resize',reserveSaveWarning)
   function showSaveNotice(message){
     if(demo)return // Guest tours intentionally have no campaign storage.
-    const banner=$('saveWarning'),line=message?txt(...message):''
-    if(banner.textContent!==line)banner.textContent=line
+    const line=message?txt(...message):''
+    if(saveWarning.textContent!==line){
+      saveWarning.textContent=line
+      reserveSaveWarning()
+    }
   }
   const saveKey=saveSlot(mode)
   const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice)

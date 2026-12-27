@@ -199,7 +199,7 @@ function damageTargets(s,e,ctx){const b=s.battle,selected=enemy(s);
   }
   // Finish this impact against its original targets. Only *remaining* impacts
   // may hit reinforcements, never the same area attack or its overkill.
-  if(b.waves.length||b.wave>1){
+  if(b.waves?.length||b.wave>1){
    const swapped=advanceWave(s);
    if(!actorHP(s))break;
    if(hit<(e.hits||1)&&(swapped||!fixed.some(t=>t.hp>0))){
@@ -959,7 +959,7 @@ function settleBoss(s,b,e){const snapshot=b.monsterData[e.monsterId],cfg=snapsho
 // opponents keeps the hand, heat, gauges, queued cards, combo and actual ATB.
 function advanceWave(s){
  const b=s.battle;
- if(!b?.waves.length||b.arriving||b.enemies.some(e=>e.hp>0&&!e.reflectionOf))return false;
+ if(!b?.waves?.length||b.arriving||b.enemies.some(e=>e.hp>0&&!e.reflectionOf))return false;
  b.arriving=true;
  try{
   G.mirror.settle(s); // remove defeated owners’ enemy images, never player companions

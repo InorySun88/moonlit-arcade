@@ -61,13 +61,31 @@ for(const c of [4,5,6]){
  assert.equal(m.at(pos.x,pos.z,pos.y).id,56)
 }
 const s=j.state,log=s.roomExploration,r=log.chapterTwoSealRoute
+// Polling or pressing a locked, as-yet-unvisited south door must not even
+// wire up the destination tower. The next block covers the real opened pair.
+for(const [z,ends] of [[10,route.doors.keep],[11,route.doors.clock]]){
+ const p=m.ports.find(p=>p.to===z),post=m.avenuePlan.mirrors.find(g=>g.area===z)
+ assert.equal('1:'+p.cell.id+':'+p.cell.cell,ends[0]);assert.equal(p.dest,0)
+ assert(!post.returnCell,'closed south door wired up its destination tower')
+ j.enter(point(p.cell),0)
+ const before=JSON.stringify(r)
+ for(let i=0;i<2;i++){
+   assert.equal(j.prompt(),'请先沿大道调查礼拜堂北扉。')
+   assert.equal(j.passage(),undefined)
+   assert.deepEqual(j.interact(),{ok:false,reason:'请先沿大道调查礼拜堂北扉。'})
+ }
+ assert.equal(JSON.stringify(r),before);assert(!post.returnCell,'closed south door wired up its destination tower')
+}
 r.step=7 // isolated consumer fixture, not a real upstream win
 const a=cell(m,43,1),b=cell(j.area(2),1,2)
 j.enter(point(a),0);assert(!j.passage());assert(!j.travel(2,point(b),0,'paired').ok)
 log.keepWindSeal=true;assert(!j.passage());assert(!j.travel(2,point(b),0,'paired').ok)
 for(const z of [10,11]){
- const p=m.ports.find(p=>p.to===z).cell,e=j.area(z).ports.find(p=>p.to===1).cell
- j.enter(point(p),0);assert.equal(j.passage()?.to,z);assert(!j.travel(z,point(e),0,'atlas').ok)
+ const p=m.ports.find(p=>p.to===z).cell,ends=z===10?route.doors.keep:route.doors.clock
+ j.enter(point(p),0)
+ const opened=j.passage(),e=j.area(z).ports.find(p=>p.to===1).cell
+ assert.equal(opened?.to,z);assert.equal(opened.end,e)
+ assert.equal(z+':'+e.id+':'+e.cell,ends[1]);assert(!j.travel(z,point(e),0,'atlas').ok)
  assert(j.travel(z,point(e),0,'paired').ok);assert(j.state.roomExploration.chapterTwoSealRoute.towerMask&(z===10?1:2))
  assert.equal(j.area(z).avenuePost.open,false);assert(j.passage()?.to===1)
  assert(!j.travel(1,point(p),0,'atlas').ok);assert(j.travel(1,point(p),0,'paired').ok)

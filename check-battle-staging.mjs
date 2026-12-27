@@ -83,6 +83,7 @@ function play(family,school,card,air,as,opts={}){
   }
   for(const i of [opts.evade??[]].flat())b.enemies[i].states.push({id:'evasion',chance:1,remaining:2})
   hand(card,...(opts.extra||[]))
+  if(opts.fullBrew)b.brew=5 // Fully mixed elixir cards reach every enemy.
   const start=roots.map(o=>o.position.y),result=trip.dispatch(action)
   assert(result.ok,card+' '+result.reason)
   // One blow turned into a dodge.
@@ -136,6 +137,23 @@ function play(family,school,card,air,as,opts={}){
   }
   return {start,low,early,end,hit,floats,observed,lowDuring,beforeContact,ids,pushed,lifted,tilted,aftermath}
 }
+// Molten Gold paints the ground at every target even if all four fit in one rules beat.
+// Observe the first visible frame: a three-slot ring would overwrite an earlier target before drawing.
+for(const motion of [true,false]){
+  let cracks,coverage
+  const r=play('special','elixir','arts_elixir_8',false,null,{motion,fullBrew:true,
+    monsters:['mob_0_0','mob_0_1','mob_0_2','mob_0_0'],probe:{id:'arts_elixir_8',last:1},
+    each(scene,roots){
+      if(coverage)return
+      if(!cracks){cracks=[];scene.traverse(o=>{if(o.name==='crack')cracks.push(o)})}
+      const active=cracks.filter(o=>o.visible)
+      if(!active.length)return
+      coverage=roots.map(r=>active.filter(o=>Math.hypot(o.position.x-r.position.x,o.position.z-r.position.z)<.4&&Math.abs(o.position.y-.026)<.001).length)
+    }})
+  assert.equal(new Set(r.observed.map(h=>h[1])).size,4,'流金 reaches all four combatants')
+  assert.deepEqual(coverage,[1,1,1,1],'流金 needs a separate first-frame floor crack at every target')
+}
+
 const cards=[['katana','oboro','katana_swallow'],['katana','lotus','katana_lotus_pluck','katana_lotus_crown'],['katana','lotus','katana_lotus_pluck','katana_mirror_shatter'],['katana','lotus','katana_lotus_pluck','katana_mirror_thousand'],
   ['greatsword','oath','arts_oath_9'],['greatsword','zenith','arts_zenith_9'],['greatsword','zenith','arts_zenith_7'],['greatsword','lastlight','arts_lastlight_9'],
   ['hammer','bells','arts_bells_9'],['spear','banner','arts_banner_9'],['daggers','twilight','arts_twilight_9'],['bow','focus','arts_focus_9'],['whip','coil','arts_coil_9'],['special','clock','arts_clock_9']]

@@ -101,7 +101,8 @@ export function juzo(layer,wall){
       const end=performance.now()+3
       let waiting=!!rehearse&&!due&&!exposed(player,map,cam)&&waited++<600
       stand.visible=true;draw(false)
-      try{for(let i=3;waiting&&i--&&performance.now()<end;)waiting=stand.children.some(o=>rehearse(o))}
+      // Treat a deferred sibling as unfinished, even if the preceding child just completed.
+      try{for(let i=3;waiting&&i--&&performance.now()<end;)waiting=stand.children.some(o=>performance.now()>=end||rehearse(o))}
       catch(error){waiting=false;console.warn('重藏模型未能提前准备',error)}
       primed=!waiting
       if(primed){draw(true);waited=0}

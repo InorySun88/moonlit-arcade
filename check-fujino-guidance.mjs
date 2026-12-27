@@ -518,6 +518,30 @@ async function checkJuzoArrival(){
     map.at=(...args)=>{time+=4;return tileAt(...args)}
     try{assert.deepEqual(at(hidden),[0,false],'started GPU work after visibility checks exhausted the frame');present()}finally{map.at=tileAt}
     assert.deepEqual(at(hidden),[3,false],'did not resume when the next frame had time')
+    // The model and contact shadow are siblings. Finishing the model's scan must not
+    // start work for the shadow if the shared frame budget has already been consumed.
+    await load()
+    const seen=[],beginning=time
+    let charged=false
+    map.at=(...args)=>{if(!charged){time+=2.9;charged=true}return tileAt(...args)}
+    const camera={position:{...hidden,y:hidden.y+1.8}}
+    const tick=()=>{
+      actor.update(true,hidden,.016,undefined,false,false,true,false,false,root=>{
+        seen.push([root===stand.children[0]?'model':'contact-shadow',+(time-beginning).toFixed(2)])
+        time+=.2;return false
+      },map,camera)
+    }
+    try{tick();assert.deepEqual(seen,[['model',2.9]],'started contact shadow after the model exhausted the frame');assert(!drawn(),'deferred contact shadow was mistaken for completion')}
+    finally{map.at=tileAt}
+    tick();assert.deepEqual(seen,[['model',2.9],['model',3.1],['contact-shadow',3.3]]);assert(drawn(),'both siblings completed but actor stayed hidden')
+    tick();assert.equal(seen.length,3)
+    // Completing the *last* sibling may cross the budget without deferring any other work.
+    await load();seen.length=0
+    const second=time
+    charged=false
+    map.at=(...args)=>{if(!charged){time+=2.7;charged=true}return tileAt(...args)}
+    try{tick();assert(drawn(),'last completed sibling must not defer the picture');assert.equal(+(time-second).toFixed(2),3.1)}
+    finally{map.at=tileAt}
     // Optional work: he still turns up if a link never finishes or a step fails.
     at(out);left=Infinity;let frames=1;while(!at(hidden)[1])assert(++frames<=601)
     at(out);left=NaN;const warn=console.warn;let warned=0;console.warn=()=>warned++
@@ -575,7 +599,13 @@ function checkRavenWarlord(mode,key,raw){
   assert.equal(j.state.battle.monsterId,'secret_1_0')
   assert(!j.state.cleared['1:45'],'starting is not winning')
   const weapons=[...j.state.weaponTypesOwned],abilities={...j.state.explorationAbilities}
-  for(let n=0;j.state.battle&&n<180;n++)assert(j.dispatch({type:'auto'}).ok)
+  // This route arrives with the hand/RNG actually earned from the preceding
+  // encounters. Use the party assist earned on the way when its gauge is full.
+  for(let n=0;j.state.battle&&n<180;n++){
+    const role=G.partyAssists.active(j.state)?.id
+    const a=role&&!G.partyAssists.reason(j.state,role)?{type:'partyAssist',id:role}:{type:'auto'}
+    assert(j.dispatch(a).ok)
+  }
   assert.equal(j.receipt?.outcome,'win')
   const after=s=>{
     assert(s.cleared['1:45']);assert.deepEqual(fox(s),untouched)

@@ -103,7 +103,7 @@ async function attemptPainter({saved=false,zone=0,checkpoint=0,search='',reject=
     readPainter:id=>{events.push('read:'+id);return pending.promise}
   }).then(()=>null,e=>e.message)
   const expected=[...(saved&&!params.has('map')?['hint:'+zone+'/'+checkpoint]:[]),'read:'+zone,'read:'+checkpoint]
-  if(!['sakuya','makoto'].includes(params.get('demo'))&&/^\d+$/.test(params.get('room')||''))expected.push('read:'+(regions.find(r=>r.number===params.get('map'))?.id))
+  if(!Object.hasOwn(standingGuests,params.get('demo'))&&/^\d+$/.test(params.get('room')||''))expected.push('read:'+(regions.find(r=>r.number===params.get('map'))?.id))
   assert.deepEqual(events,expected,'initial read order')
   if(reject)pending.reject(Error('painter failed'));else pending.resolve()
   assert.equal(await result,reject?'painter failed':null)
@@ -114,5 +114,5 @@ await attemptPainter({saved:true,zone:0,checkpoint:3,reject:true})
 await attemptPainter({saved:true,zone:9,checkpoint:0,search:'map=04&room=2'})
 await attemptPainter({saved:false})
 await attemptPainter({saved:false,search:'demo=akari&map=04&room=2'})
-for(const id of ['sakuya','makoto'])await attemptPainter({saved:false,search:'demo='+id+'&map=04&room=2'})
+for(const id of Object.keys(standingGuests))await attemptPainter({saved:false,search:'demo='+id+'&map=04&room=2'})
 console.log('Painter gate: same original read order, valid-save hints only, temporary nodes released on success and failure.')

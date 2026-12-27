@@ -1,0 +1,222 @@
+// CI-only native browser adapter for the existing retired-save matrix.
+// Requires the hosted runner's PREINSTALLED Chrome + matching ChromeDriver.
+// No dependency installation, external media fetch, or player profile.
+import assert from 'node:assert/strict'
+import http from 'node:http'
+import {spawn,spawnSync} from 'node:child_process'
+import {createReadStream,readFileSync,realpathSync,statSync} from 'node:fs'
+import {resolve,sep,extname,join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {loadTestRules} from './load-test-rules.mjs'
+import {buildMap} from './dist/area.js'
+import {checkRetiredSaveEntry,retiredSaveGameSource,retiredSavePeerPath} from './check-retired-saves.mjs'
+
+const dist=realpathSync(fileURLToPath(new URL('./dist',import.meta.url)))
+const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css',
+  '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg',
+  '.woff2':'font/woff2','.glb':'model/gltf-binary'}
+let deniedAudio=0
+export function allowedVisualPath(path){
+  // Only local game source, visual assets and the two known scene-model bundles.
+  if(/(?:^|\/)(?:music|audio|sfx|sounds)(?:\/|$)/i.test(path))return false
+  if(Object.hasOwn(types,extname(path).toLowerCase()))return true
+  return /^\/art\/[\w/-]+\.glb\.gz\.[12]$/i.test(path)
+    || /^\/art\/awakening\/(?:fujino|juzo)\.bin$/.test(path)
+}
+const server=http.createServer((req,res)=>{
+  try{
+    const pathname=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname)
+    if(pathname===retiredSavePeerPath)return res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><title>Retired save test</title>')
+    const path=pathname.endsWith('/')?pathname+'index.html':pathname
+    if(!allowedVisualPath(path)){if(/\.(?:mp3|ogg|opus|m4a|wav|flac|aac)$/i.test(path))deniedAudio++;return res.writeHead(404).end()}
+    const file=realpathSync(resolve(dist,'.'+path))
+    if(!file.startsWith(dist+sep)||!statSync(file).isFile())return res.writeHead(404).end()
+    const type=types[extname(file).toLowerCase()]||'application/octet-stream'
+    if(path==='/game.js')return res.writeHead(200,{'Content-Type':type}).end(retiredSaveGameSource(readFileSync(file,'utf8')))
+    res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'})
+    createReadStream(file).on('error',()=>res.destroy()).pipe(res)
+  }catch(error){
+    if(error.code==='ENOENT')return res.writeHead(404).end()
+    console.error('Fixture server',error.message);res.writeHead(500).end()
+  }
+})
+const listen=s=>new Promise((ok,no)=>{s.once('error',no);s.listen(0,'127.0.0.1',ok)})
+const close=s=>new Promise(ok=>s.close(ok))
+const until=async(fn,timeout=120_000)=>{
+  const end=Date.now()+timeout
+  let error
+  do{try{const value=await fn();if(value)return value}catch(e){error=e}await sleep(100)}while(Date.now()<end)
+  throw Error('Browser wait timed out'+(error?': '+error.message:''))
+}
+const chrome=process.env.CHROME_BIN||'google-chrome'
+const driverPath=process.env.CHROMEWEBDRIVER
+const driver=driverPath?(statSync(driverPath).isDirectory()?join(driverPath,'chromedriver'):driverPath):'chromedriver'
+function version(bin){
+  const r=spawnSync(bin,['--version'],{encoding:'utf8'})
+  assert.equal(r.status,0,'Required PREINSTALLED binary unavailable: '+bin)
+  console.log(r.stdout.trim())
+  const major=r.stdout.match(/\b(\d+)\.\d+\./)?.[1]
+  assert(major,'Could not read preinstalled browser/driver version')
+  return major
+}
+
+const W3C='element-6066-11e4-a52e-4f735466cecf'
+const keyCode={Enter:'\uE007',Escape:'\uE00C',Space:'\uE00D'}
+class DriverBrowser{
+  constructor(base){this.base=base}
+  async request(method,path,body){
+    const r=await fetch(this.base+path,{method,headers:body===undefined?{}:{'Content-Type':'application/json'},
+      body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(185_000)})
+    const {value}=await r.json()
+    if(!r.ok||value?.error)throw Error('WebDriver '+method+' '+path+': '+(value?.message||r.status))
+    return value
+  }
+  async newContext({viewport,isMobile,hasTouch,deviceScaleFactor}){
+    const {width,height}=viewport
+    const args=['--headless=new','--disable-dev-shm-usage','--enable-webgl','--enable-unsafe-swiftshader',
+      '--use-gl=angle','--use-angle=swiftshader','--mute-audio','--no-first-run','--no-default-browser-check',
+      '--disable-background-networking','--disable-component-update','--disable-sync',
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--window-size='+width+','+height]
+    const options={args}
+    if(process.env.CHROME_BIN)options.binary=chrome
+    if(isMobile)options.mobileEmulation={deviceMetrics:{width,height,pixelRatio:deviceScaleFactor||1,touch:!!hasTouch,mobile:true}}
+    const session=await this.request('POST','/session',{capabilities:{alwaysMatch:{browserName:'chrome',pageLoadStrategy:'eager',
+      'goog:chromeOptions':options}}})
+    const context=new DriverContext(this,session.sessionId,{width,height,isMobile,hasTouch})
+    await context.command('POST','/timeouts',{implicit:0,pageLoad:150_000,script:120_000})
+    return context
+  }
+}
+class DriverContext{
+  constructor(browser,id,viewport){this.browser=browser;this.id=id;this.viewport=viewport;this.pages=[];this.selected=null}
+  command(method,path,body){return this.browser.request(method,'/session/'+this.id+path,body)}
+  async select(handle){
+    if(this.selected!==handle){await this.command('POST','/window',{handle});this.selected=handle}
+  }
+  async newPage(){
+    const handle=this.pages.length?(await this.command('POST','/window/new',{type:'tab'})).handle:await this.command('GET','/window')
+    const page=new DriverPage(this,handle);this.pages.push(page)
+    await this.select(handle)
+    if(this.viewport.isMobile){
+      const {width,height,hasTouch}=this.viewport
+      await page.cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true,
+        screenOrientation:{type:'landscapePrimary',angle:90}})
+      await page.cdp('Emulation.setTouchEmulationEnabled',{enabled:!!hasTouch,maxTouchPoints:5})
+    }else{
+      const {width,height}=this.viewport
+      await page.cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
+    }
+    await page.cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
+    await page.addInitScript(()=>{
+      window.__retiredBrowserErrors=[]
+      addEventListener('error',e=>{if(e instanceof ErrorEvent)window.__retiredBrowserErrors.push(e.message)})
+      addEventListener('unhandledrejection',e=>window.__retiredBrowserErrors.push(String(e.reason)))
+    })
+    return page
+  }
+  async close(){
+    let errors=[]
+    try{for(const page of this.pages){await page.drain();errors.push(...page.errors)}}
+    finally{await this.command('DELETE','')}
+    assert.deepEqual(errors,[],'Uncaught browser errors in isolated fixture')
+  }
+}
+class DriverPage{
+  constructor(context,handle){
+    this.context=context;this.handle=handle;this.timeout=120_000;this.errors=[];this.listeners=[]
+    this.keyboard={press:async key=>{
+      const value=keyCode[key]||key
+      await this.command('POST','/actions',{actions:[{type:'key',id:'native-keyboard',actions:[
+        {type:'keyDown',value},{type:'keyUp',value}]}]})
+      await this.drain()
+    }}
+  }
+  async command(method,path,body){await this.context.select(this.handle);return this.context.command(method,path,body)}
+  cdp(cmd,params){return this.command('POST','/goog/cdp/execute',{cmd,params})}
+  setDefaultTimeout(timeout){this.timeout=timeout}
+  on(name,fn){assert.equal(name,'pageerror');this.listeners.push(fn)}
+  addInitScript(fn,arg){return this.cdp('Page.addScriptToEvaluateOnNewDocument',{source:'('+fn.toString()+')('+JSON.stringify(arg??null)+')'})}
+  raw(fn,arg){return this.command('POST','/execute/sync',{script:'return ('+fn.toString()+')(arguments[0])',args:[arg??null]})}
+  async drain(){
+    const errors=await this.raw(()=>window.__retiredBrowserErrors?.splice(0)||[])
+    for(const message of errors){this.errors.push(message);for(const listener of this.listeners)listener(Error(message))}
+  }
+  async evaluate(fn,arg){const value=await this.raw(fn,arg);await this.drain();return value}
+  async goto(url){await this.drain();await this.command('POST','/url',{url});await this.drain()}
+  waitForFunction(fn,arg,options){return until(()=>this.evaluate(fn,arg),options?.timeout??this.timeout)}
+  locator(selector){
+    const p=this,query=(operation,arg)=>p.evaluate(({selector,arg,operation})=>{
+      const el=document.querySelector(selector)
+      if(operation==='visible')return !!el&&el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})
+      if(operation==='attribute')return el?.getAttribute(arg)??null
+      if(operation==='text')return el?.innerText??null
+      if(operation==='focus'){el.focus();return document.activeElement===el}
+      if(operation==='box'){
+        if(!el)return null
+        const r=el.getBoundingClientRect()
+        return {x:r.x,y:r.y,width:r.width,height:r.height}
+      }
+      throw Error('Unknown native locator operation')
+    },{selector,arg,operation})
+    const visible=()=>query('visible')
+    const element=()=>until(async()=>{
+      if(!await visible())return false
+      const value=await p.command('POST','/element',{using:'css selector',value:selector})
+      return value[W3C]
+    },p.timeout)
+    const click=async touch=>{
+      const id=await element()
+      if(touch)await p.command('POST','/actions',{actions:[{type:'pointer',id:'native-touch',parameters:{pointerType:'touch'},actions:[
+        {type:'pointerMove',duration:0,origin:{[W3C]:id},x:0,y:0},{type:'pointerDown',button:0},{type:'pointerUp',button:0}]}]})
+      else await p.command('POST','/element/'+id+'/click',{})
+      await p.drain()
+    }
+    return {
+      click:()=>click(false),tap:()=>click(true),focus:async()=>{await element();assert(await query('focus'))},
+      isVisible:visible,isHidden:async()=>!await visible(),
+      waitFor:({state}={state:'visible'})=>{assert.equal(state,'visible');return until(visible,p.timeout)},
+      count:()=>p.evaluate(s=>document.querySelectorAll(s).length,selector),
+      getAttribute:key=>query('attribute',key),
+      innerText:()=>query('text'),
+      boundingBox:()=>query('box')
+    }
+  }
+}
+
+async function main(){
+  assert.equal(version(chrome),version(driver),'Preinstalled Chrome/ChromeDriver major versions mismatch')
+  const read=file=>readFileSync(resolve(dist,file),'utf8')
+  loadTestRules(read)
+  const {createJourney,saveSlot}=await import('./dist/rpg.js')
+  const world=JSON.parse(read('rules/world-map.json')),data=JSON.parse(read('area.json'))
+  const samples={}
+  for(const [mode,seed,yaw] of [['all-cards',221,.15],['challenge',421,.45]]){
+    const memory=new Map(),store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
+    const journey=createJourney(world,buildMap(data),store,seed,mode)
+    journey.begin()
+    const tile=journey.map.zones.get(0).cells[0]
+    journey.enter({x:tile.x,y:tile.h,z:tile.z},yaw);assert(journey.interact().rest)
+    samples[mode]=memory.get(saveSlot(mode));assert(samples[mode]);journey.suspend()
+  }
+  await listen(server)
+  const portProbe=http.createServer();await listen(portProbe);const port=portProbe.address().port;await close(portProbe)
+  const child=spawn(driver,['--port='+port,'--allowed-ips=127.0.0.1'],{stdio:['ignore','ignore','pipe']})
+  let driverError
+  child.on('error',error=>driverError=error)
+  child.stderr.on('data',chunk=>process.stderr.write(chunk))
+  const base='http://127.0.0.1:'+port,url='http://127.0.0.1:'+server.address().port
+  try{
+    await until(async()=>{if(driverError)throw driverError;return (await fetch(base+'/status',{signal:AbortSignal.timeout(1000)})).ok},10_000)
+    await checkRetiredSaveEntry(new DriverBrowser(base),url,saveSlot,samples,{serverRoutes:true})
+    console.log('Native Chrome browser gate: both modes passed, denied audio requests:',deniedAudio)
+  }finally{child.kill();await close(server)}
+}
+
+if(process.argv.includes('--check-static')){
+  for(const p of ['/index.html','/dist/game.js','/art/yinling/Yinling.glb.gz.1','/art/awakening/fujino.bin','/textures/night.webp'])assert(allowedVisualPath(p))
+  for(const p of ['/music/B02.mp3','/audio/a.wav','/sound.mp3','/art/not-a-scene.bin','/random.gz','/music/catalog.json'])assert(!allowedVisualPath(p))
+  const original=readFileSync(resolve(dist,'game.js'),'utf8'),instrumented=retiredSaveGameSource(original)
+  assert(instrumented.includes('window.starts=0')&&!instrumented.endsWith('requestAnimationFrame(animate)\n}'))
+  console.log('Static browser fixture routes/instrumentation passed (no browser was run)')
+}else await main()

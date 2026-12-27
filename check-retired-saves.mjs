@@ -139,24 +139,30 @@ export async function checkRetiredGateController(){
 /** Real browser test of both campaign entry paths. Uses fresh, disposable
  * contexts and synthetic current saves from the campaign test. No player data.
  */
-export async function checkRetiredSaveEntry(browser,url,saveSlot,currentSaves){
-  const path='/retired-saves-test-peer'
+export const retiredSavePeerPath='/retired-saves-test-peer'
+export function retiredSaveGameSource(source){
+  // The game still boots and runs its real handlers. Avoid perpetual software GPU drawing.
+  const marker='  bindInput()\n  requestAnimationFrame(animate)'
+  assert(source.includes(marker))
+  return source.replace(marker,`  bindInput()
+    window.starts=0
+    const begin=trip.begin
+    trip.begin=(...args)=>{starts++;return begin(...args)}`)
+}
+export async function checkRetiredSaveEntry(browser,url,saveSlot,currentSaves,{serverRoutes=false}={}){
+  const path=retiredSavePeerPath
   for(const [mode,mobile,lang] of [['all-cards',false,'zh'],['challenge',true,'en']]){
     const context=await browser.newContext({viewport:mobile?{width:844,height:390}:{width:1280,height:720},
       isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,reducedMotion:'reduce'})
     try{
-      await context.route('**'+path,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Retired save test</title>'}))
-      await context.route(/\.(mp3|ogg|opus|m4a|wav|flac)(\?|$)/i,r=>r.abort())
-      // Exercise the game boot and real handlers, without perpetual software GPU drawing.
-      await context.route('**/game.js',async route=>{
-        const response=await route.fetch(),source=await response.text()
-        const marker='  bindInput()\n  requestAnimationFrame(animate)'
-        assert(source.includes(marker))
-        await route.fulfill({response,body:source.replace(marker,`  bindInput()
-          window.starts=0
-          const begin=trip.begin
-          trip.begin=(...args)=>{starts++;return begin(...args)}`)})
-      })
+      if(!serverRoutes){
+        await context.route('**'+path,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Retired save test</title>'}))
+        await context.route(/\.(mp3|ogg|opus|m4a|wav|flac)(\?|$)/i,r=>r.abort())
+        await context.route('**/game.js',async route=>{
+          const response=await route.fetch()
+          await route.fulfill({response,body:retiredSaveGameSource(await response.text())})
+        })
+      }
       const page=await context.newPage(),peer=await context.newPage(),separate=await context.newPage()
       page.setDefaultTimeout(120_000)
       const errs=[]
@@ -197,7 +203,10 @@ export async function checkRetiredSaveEntry(browser,url,saveSlot,currentSaves){
       }
       const enter=()=>mobile?play.tap():play.click()
       const confirm=()=>mobile?erase.tap():erase.click()
-      await enter()
+      assert.match(await play.innerText(),/继续冒险|Continue/)
+      await play.focus()
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'play')
+      await page.keyboard.press('Enter') // Real Continue activation, not a script click
       assert(await gate.isVisible())
       assert.equal(await page.locator('#retiredSaveList li').count(),1)
       assert.match(await page.locator('#retiredSaveList').innerText(),/灰盒初版|preview 1/)
@@ -246,7 +255,11 @@ export async function checkRetiredSaveEntry(browser,url,saveSlot,currentSaves){
         localStorage.setItem(old,'backup-only again')
       },{key,old:retired[5]})
       await ready()
-      await enter();assert(await gate.isVisible())
+      assert.match(await play.innerText(),/开始新游戏|扮演银绫|New game|Enter as Yinling/)
+      await play.focus()
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'play')
+      await page.keyboard.press('Space') // Real New Game activation; keep later touch/click too
+      assert(await gate.isVisible())
       await cancel.click();await stay()
       assert.equal((await snapshot())[retired[5]],'backup-only again')
       await enter();await confirm()

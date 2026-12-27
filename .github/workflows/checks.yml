@@ -50,6 +50,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node check-runtime-assets.mjs --github
       - run: node run-checks.mjs --skip $KNOWN_FAILING
+      # The hosted runner already has Chrome/ChromeDriver. Do not install a browser
+      # or download any media through this test. Reuse the real campaign-entry matrix.
+      - name: 退役旧档真实浏览器门禁
+        run: node check-retired-save-webdriver.mjs
+        timeout-minutes: 8
 
   known-failing:
     name: 已知失败（只提示）

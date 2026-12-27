@@ -50,7 +50,6 @@ const json=async name=>{
 // Everything the title view samples. The other sheets start loading after it.
 const titleMaps=['night','vesper','wall','slate','carving','glass','banner','velvet']
 const params=new URLSearchParams(location.search)
-bindModelQuality($('quality'))
 const requested=params.get('demo')
 // A standing appearance in the non-saving tour, outside the playable roster.
 const standing=Object.hasOwn(standingGuests,requested)
@@ -89,6 +88,7 @@ else boot().catch(fail)
 async function boot(){
   // Only the full-screen colour pass draws on the canvas; the scene keeps its depth in its own target.
   const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,depth:false,preserveDrawingBuffer:true})
+  bindModelQuality($('quality'),renderer)
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
   load.value=14

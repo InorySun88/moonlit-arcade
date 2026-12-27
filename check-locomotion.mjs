@@ -97,6 +97,18 @@ function live(name,actor,model){
   let time=0,v=0,last,sunk=0,jump=0,twitch=0,where='',held
   const tour=[[0,.5,0],[1.69,2,0],[0,.7,0],[4.15,1.5,0],[1.69,1,.6],[0,.5,0],[4.15,1.2,-.7],[0,.8,0]]
   const watched=['pelvis','head','right foot','left foot','right hand','left hand']
+  // A clear boot is not enough on the descent. Track the metal at the base of Reverse Sand.
+  const staff=model.getObjectByName('ReverseSand'),tip=[],point=V()
+  if(staff){
+    model.traverse(m=>{
+      if(!m.isSkinnedMesh)return
+      const index=m.skeleton.bones.indexOf(staff),{position,skinIndex,skinWeight}=m.geometry.attributes
+      if(index<0)return
+      for(let i=0;i<position.count;i++)if(position.getY(i)<.05&&skinIndex.getX(i)===index&&skinWeight.getX(i)>.98)
+        tip.push(V().fromBufferAttribute(position,i).applyMatrix4(m.bindMatrix).applyMatrix4(m.skeleton.boneInverses[index]))
+    })
+    assert(tip.length,name+' has a staff tip')
+  }
   function run(tour,ground,height,limit){
     for(const [wish,seconds,turn] of tour)for(let i=0;i<seconds*60;i++){
       v+=(wish-v)*(1-Math.exp(-13*dt));root.rotation.y+=turn*dt*2.4
@@ -107,6 +119,10 @@ function live(name,actor,model){
       root.updateMatrixWorld(true)
       for(const {bone,rows:r} of rows){
         for(const p of r){const q=p.clone().applyMatrix4(bone.matrixWorld);sunk=Math.max(sunk,height(q.z)-q.y)}
+      }
+      for(const p of tip){
+        point.copy(p).applyMatrix4(staff.matrixWorld)
+        assert(point.y>=height(point.z)-1e-5,name+' staff clips the floor at '+time.toFixed(3)+' s')
       }
       const now=watched.map(k=>root.worldToLocal(actor.bones[k].getWorldPosition(V())))
       if(last)now.forEach((p,k)=>{jump=Math.max(jump,p.distanceTo(last[k])/(k<2?.09:.42))})
@@ -122,6 +138,11 @@ function live(name,actor,model){
   run(tour,false,()=>0,.012);const flat=sunk
   root.position.set(0,0,-1.5);root.rotation.y=0;v=0;last=held=null;sunk=0
   run([[0,.4,0],[1.69,3.6,0]],true,floor,.055)
+  if(staff){
+    root.position.set(0,.16*n,n*tread+1.5);root.rotation.y=Math.PI;v=0;last=held=null
+    run([[0,.4,0],[1.69,4.6,0]],true,floor,.020)
+    root.rotation.y=0
+  }
   console.log(`${name}: starts, stops and turns within ${cm(flat)}, stairs within ${cm(sunk)}`)
 }
 // Idle, a card, then the walk again must leave each clip exactly as authored, and both hands

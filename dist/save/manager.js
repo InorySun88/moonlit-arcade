@@ -1,5 +1,5 @@
 import {wantsEnglish,campaignQuery} from '../language.js'
-import {saveSlot,hasSave,hasLegacySave,eraseSave} from '../save-slots.js'
+import {saveSlot,hasSave,hasLegacySave,eraseSave,retiredSlots,eraseConfirmedRetired} from '../save-slots.js'
 
 const $=id=>document.getElementById(id)
 const caption=(id,s)=>$(id).textContent=s
@@ -40,7 +40,7 @@ function manageSave(panel,params,backToTitle,afterErase){
       if(!hasSave(localStorage,mode)){
         if(hasLegacySave(localStorage,mode)){
           show(deleted?txt('Save deleted','存档已删除'):txt('Incompatible save','存档不兼容'),
-            txt('Your old save is unchanged. Return to the title to start a new game.','旧版存档已保留，请返回标题页开始新游戏。'))
+            txt('Old saves have not been deleted here. Return to the title to check for incompatible retired saves before entering the game.','此处没有删除旧档。请返回标题页，进入游戏前检查不兼容的已停用存档。'))
           return true
         }
         show(deleted?txt('Save deleted','存档已删除'):txt('No save on this browser','此浏览器没有存档'),
@@ -105,4 +105,107 @@ export function bindTitleSave(link,prefs,dialog,afterErase){
   addEventListener('popstate',sync)
   // A browser Forward while upright must not show Delete above the rotate prompt.
   gate.addEventListener('close',sync)
+}
+
+/** Campaign-entry gate. Run only on a player's normal attempt to enter; browsing
+ * the title, settings, save-manager and tours does not authorize removal.
+ */
+export function bindRetiredSaveGate(dialog,txt,getStorage,onCancel){
+  const title=$('retiredSaveTitle'),detail=$('retiredSaveDetail'),list=$('retiredSaveList')
+  const cancel=$('cancelRetiredSave'),retry=$('retryRetiredSave'),remove=$('eraseRetiredSave')
+  let pending=null,confirmed=[]
+  const label=key=>{
+    const group=key.startsWith('workshop-ruins-preview-v2:')?txt('Workshop preview 2','工坊灰盒第二版'):
+      key.startsWith('workshop-ruins-preview:')?txt('Workshop preview 1','工坊灰盒初版'):txt('v7 campaign','正式 v7')
+    const mode=key.includes('.challenge')?txt('Challenge','闯关档'):txt('All Cards','全卡档')
+    return group+' · '+mode
+  }
+  function focusCancel(){
+    if(!dialog.open)dialog.showModal()
+    cancel.focus({preventScroll:true})
+  }
+  function refreshLabels(){
+    dialog.lang=document.documentElement.lang
+    title.textContent=txt('Old saves must be deleted','必须删除不兼容的旧档')
+    cancel.textContent=txt('Cancel','取消')
+    list.setAttribute('aria-label',txt('Old entries to delete','待删除的旧档'))
+    retry.textContent=txt('Check again','重新检查')
+    remove.textContent=txt('Permanently delete old saves','永久删除旧档')
+  }
+  function show(keys,changed=false){
+    confirmed=keys
+    refreshLabels()
+    detail.textContent=(changed?txt('The list has changed. Please confirm again. ','检测到旧档清单变化，请重新确认。 '):'')+
+      txt(keys.length+' incompatible entries (saves and backups) must be removed to enter this version. Deletion cannot be undone. Current v8 saves, their backups and settings are not erased. Cancel to stay at the title.',
+      '进入本版本必须清除 '+keys.length+' 项不兼容的旧档（主档及备份）。删除后无法恢复；不会删除现行 v8 存档、备份或设置。取消则留在标题页。')
+    const groups=new Map()
+    for(const key of keys){
+      const name=label(key),kind=key.endsWith('.backup')?txt('backup','备份'):txt('save','主档')
+      if(!groups.has(name))groups.set(name,[])
+      groups.get(name).push(kind)
+    }
+    list.replaceChildren(...Array.from(groups,([name,kinds])=>{
+      const li=document.createElement('li')
+      li.textContent=name+' · '+kinds.join(txt(' / ',' / '))
+      return li
+    }))
+    detail.setAttribute('role','status')
+    retry.hidden=true
+    list.hidden=false
+    remove.hidden=false
+    focusCancel()
+  }
+  function failure(possibleDeletion){
+    confirmed=[]
+    refreshLabels()
+    detail.textContent=possibleDeletion?
+      txt('Deletion could not be verified. Some confirmed old entries may already be gone. Your current v8 saves and settings were not targeted. Check again or cancel.','未能确认删除完成。部分已确认的旧档可能已清除；现行 v8 存档和设置不在删除范围内。请重新检查或取消。'):
+      txt('Could not check the browser’s local storage. Allow this site to access local storage and check again, or cancel.','无法检查浏览器本地存储。请允许本站访问本地存储后重新检查，或取消。')
+    detail.setAttribute('role','alert')
+    list.replaceChildren()
+    list.hidden=remove.hidden=true
+    retry.hidden=false
+    focusCancel()
+  }
+  function finish(){
+    const resume=pending
+    pending=null;confirmed=[]
+    dialog.close()
+    resume?.()
+  }
+  cancel.onclick=()=>{
+    pending=null;confirmed=[];dialog.close();onCancel?.()
+  }
+  dialog.addEventListener('cancel',e=>{e.preventDefault();cancel.click()})
+  dialog.addEventListener('close',()=>{
+    if(!dialog.open){pending=null;confirmed=[]}
+  })
+  retry.onclick=()=>{
+    let keys
+    try{keys=retiredSlots(getStorage())}catch{return failure(false)}
+    if(!keys.length)return finish()
+    show(keys)
+  }
+  remove.onclick=()=>{
+    if(!pending||!confirmed.length)return
+    let result
+    try{result=eraseConfirmedRetired(getStorage(),confirmed)}
+    catch{return failure(true)}
+    if(result.changed){
+      if(!result.remaining.length)return finish()
+      return show(result.remaining,true)
+    }
+    finish()
+  }
+  return {
+    get needed(){try{return retiredSlots(getStorage()).length!==0}catch{return true}},
+    allow(resume){
+      if(dialog.open)return false
+      let keys
+      try{keys=retiredSlots(getStorage())}catch{pending=resume;failure(false);return false}
+      if(!keys.length)return true
+      pending=resume;show(keys)
+      return false
+    }
+  }
 }

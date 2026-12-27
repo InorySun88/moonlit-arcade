@@ -68,12 +68,14 @@ export async function checkBattleSaveNotice(browser,url,run,saveSlot){
     fixtures[mode]={approach,battle:store.get(key)};journey.suspend()
   }
 
-  // Archive values are generated fixtures. v8 must neither read their contents
-  // to make room nor change them; same data in two isolated modes exercises both keys.
+  // Archive values are generated fixtures in protected v6 main/backup slots.
+  // Unlike the 12 explicitly retired slots, these are excluded from the new
+  // consent screen; quota still fails with unrelated retained data. v8 must
+  // neither discard these bytes nor change them to make room.
   const retained={'eclipse.moonlit.camera.distance':'5','eclipse.moonlit.wet-reflections':'off'}
   for(const [mode,{battle,approach}] of Object.entries(fixtures)){
-    const old=saveSlot(mode).replace('.v8','.v7')
-    retained[old]=battle;retained['workshop-ruins-preview-v2:'+old]=approach
+    const old=saveSlot(mode).replace('.v8','.v6')
+    retained[old]=battle;retained[old+'.backup']=approach
   }
   for(const [mode,{approach}] of Object.entries(fixtures)){
     const ctx=await browser.newContext({viewport:{width:864,height:414},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})

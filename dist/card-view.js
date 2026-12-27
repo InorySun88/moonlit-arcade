@@ -11,7 +11,9 @@ export function illustration(id,phase='normal'){
   const suffix=phase!=='normal'&&catalog.monsters[base]?.phases?.[phase]?.art?'_'+phase:''
   return './art/'+encodeURIComponent(base+suffix)+'.webp'
 }
-export const description=c=>c.desc||c.description||''
+// An in-progress battle can contain a physical UID with yesterday's printed
+// text. Show the current 天华 rules without migrating or mutating that save.
+export const description=c=>(c.move?.book==='crown'&&!c.aspect&&catalog.cards[c.origin||c.id]?.desc)||c.desc||c.description||''
 // 太刀和大剑的①②是整个流派共用的规则，③才是这张牌的效果。返回 [本招效果, 共用规则]
 export function clauses(c){
   const text=description(c),at=text.indexOf('\n③ ')

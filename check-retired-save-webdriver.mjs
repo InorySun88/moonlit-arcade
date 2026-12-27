@@ -11,6 +11,9 @@ import {setTimeout as sleep} from 'node:timers/promises'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 import {checkRetiredSaveEntry,retiredSaveGameSource,retiredSavePeerPath} from './check-retired-saves.mjs'
+import {checkBattleSaveNotice,quotaFixturePath} from './check-save-warning-browser.mjs'
+
+const quotaOnly=process.argv.includes('--quota')
 
 const dist=realpathSync(fileURLToPath(new URL('./dist',import.meta.url)))
 const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css',
@@ -27,13 +30,13 @@ export function allowedVisualPath(path){
 const server=http.createServer((req,res)=>{
   try{
     const pathname=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname)
-    if(pathname===retiredSavePeerPath)return res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><title>Retired save test</title>')
+    if(pathname===retiredSavePeerPath||pathname===quotaFixturePath)return res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><title>Fresh storage test origin</title>')
     const path=pathname.endsWith('/')?pathname+'index.html':pathname
     if(!allowedVisualPath(path)){if(/\.(?:mp3|ogg|opus|m4a|wav|flac|aac)$/i.test(path))deniedAudio++;return res.writeHead(404).end()}
     const file=realpathSync(resolve(dist,'.'+path))
     if(!file.startsWith(dist+sep)||!statSync(file).isFile())return res.writeHead(404).end()
     const type=types[extname(file).toLowerCase()]||'application/octet-stream'
-    if(path==='/game.js')return res.writeHead(200,{'Content-Type':type}).end(retiredSaveGameSource(readFileSync(file,'utf8')))
+    if(path==='/game.js'&&!quotaOnly)return res.writeHead(200,{'Content-Type':type}).end(retiredSaveGameSource(readFileSync(file,'utf8')))
     res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'})
     createReadStream(file).on('error',()=>res.destroy()).pipe(res)
   }catch(error){
@@ -125,12 +128,12 @@ class DriverContext{
 class DriverPage{
   constructor(context,handle){
     this.context=context;this.handle=handle;this.timeout=120_000;this.errors=[];this.listeners=[]
-    this.keyboard={press:async key=>{
+    const keyboard=async(key,types)=>{
       const value=keyCode[key]||key
-      await this.command('POST','/actions',{actions:[{type:'key',id:'native-keyboard',actions:[
-        {type:'keyDown',value},{type:'keyUp',value}]}]})
+      await this.command('POST','/actions',{actions:[{type:'key',id:'native-keyboard',actions:types.map(type=>({type,value}))}]})
       await this.drain()
-    }}
+    }
+    this.keyboard={press:key=>keyboard(key,['keyDown','keyUp']),down:key=>keyboard(key,['keyDown']),up:key=>keyboard(key,['keyUp'])}
   }
   async command(method,path,body){await this.context.select(this.handle);return this.context.command(method,path,body)}
   cdp(cmd,params){return this.command('POST','/goog/cdp/execute',{cmd,params})}
@@ -144,6 +147,13 @@ class DriverPage{
   }
   async evaluate(fn,arg){const value=await this.raw(fn,arg);await this.drain();return value}
   async goto(url){await this.drain();await this.command('POST','/url',{url});await this.drain()}
+  async reload(){await this.drain();await this.command('POST','/refresh',{});await this.drain()}
+  async setViewportSize({width,height}){
+    const mobile=this.context.viewport.isMobile
+    await this.cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile,
+      ...(mobile?{screenOrientation:{type:width>height?'landscapePrimary':'portraitPrimary',angle:width>height?90:0}}:{})})
+    await this.drain()
+  }
   waitForFunction(fn,arg,options){return until(()=>this.evaluate(fn,arg),options?.timeout??this.timeout)}
   locator(selector){
     const p=this,query=(operation,arg)=>p.evaluate(({selector,arg,operation})=>{
@@ -151,6 +161,7 @@ class DriverPage{
       if(operation==='visible')return !!el&&el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})
       if(operation==='attribute')return el?.getAttribute(arg)??null
       if(operation==='text')return el?.innerText??null
+      if(operation==='content')return el?.textContent??null
       if(operation==='focus'){el.focus();return document.activeElement===el}
       if(operation==='box'){
         if(!el)return null
@@ -178,7 +189,9 @@ class DriverPage{
       waitFor:({state}={state:'visible'})=>{assert.equal(state,'visible');return until(visible,p.timeout)},
       count:()=>p.evaluate(s=>document.querySelectorAll(s).length,selector),
       getAttribute:key=>query('attribute',key),
-      innerText:()=>query('text'),
+      innerText:()=>query('text'),textContent:()=>query('content'),
+      evaluate:async fn=>{await element();const value=await p.command('POST','/execute/sync',{
+        script:'return ('+fn.toString()+')(document.querySelector(arguments[0]))',args:[selector]});await p.drain();return value},
       boundingBox:()=>query('box')
     }
   }
@@ -190,10 +203,11 @@ async function main(){
   loadTestRules(read)
   const {createJourney,saveSlot}=await import('./dist/rpg.js')
   const world=JSON.parse(read('rules/world-map.json')),data=JSON.parse(read('area.json'))
+  const run=(mode,seed,store)=>createJourney(world,buildMap(data),store,seed,mode)
   const samples={}
-  for(const [mode,seed,yaw] of [['all-cards',221,.15],['challenge',421,.45]]){
+  if(!quotaOnly)for(const [mode,seed,yaw] of [['all-cards',221,.15],['challenge',421,.45]]){
     const memory=new Map(),store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
-    const journey=createJourney(world,buildMap(data),store,seed,mode)
+    const journey=run(mode,seed,store)
     journey.begin()
     const tile=journey.map.zones.get(0).cells[0]
     journey.enter({x:tile.x,y:tile.h,z:tile.z},yaw);assert(journey.interact().rest)
@@ -208,8 +222,10 @@ async function main(){
   const base='http://127.0.0.1:'+port,url='http://127.0.0.1:'+server.address().port
   try{
     await until(async()=>{if(driverError)throw driverError;return (await fetch(base+'/status',{signal:AbortSignal.timeout(1000)})).ok},10_000)
-    await checkRetiredSaveEntry(new DriverBrowser(base),url,saveSlot,samples,{serverRoutes:true})
-    console.log('Native Chrome browser gate: both modes passed, denied audio requests:',deniedAudio)
+    const browser=new DriverBrowser(base)
+    if(quotaOnly)await checkBattleSaveNotice(browser,url,run,saveSlot,{serverRoutes:true})
+    else await checkRetiredSaveEntry(browser,url,saveSlot,samples,{serverRoutes:true})
+    console.log(quotaOnly?'Native Chrome quota warning/recovery passed':'Native Chrome browser gate: both modes passed','; denied audio requests:',deniedAudio)
   }finally{child.kill();await close(server)}
 }
 

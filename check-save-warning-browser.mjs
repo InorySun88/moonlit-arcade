@@ -51,7 +51,8 @@ async function fillStorage(page,{retained,key,approach,pad,spare}){
   },{retained,key,approach,pad,spare})
 }
 
-export async function checkBattleSaveNotice(browser,url,run,saveSlot){
+export const quotaFixturePath='/quota-fixture'
+export async function checkBattleSaveNotice(browser,url,run,saveSlot,{serverRoutes=false}={}){
   const fixtures={}
   // Walk two real new games up to the tutorial encounter; no hand, HP, battle or save injected into game code.
   for(const mode of ['challenge','all-cards']){
@@ -93,8 +94,8 @@ export async function checkBattleSaveNotice(browser,url,run,saveSlot){
           catch(e){if(watched)qaSave.errors.push(e.name);throw e}
         }
       },key)
-      await page.route('**/quota-fixture',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Fresh save-test origin</title>'}))
-      await page.goto(url+'/quota-fixture')
+      if(!serverRoutes)await page.route('**'+quotaFixturePath,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Fresh save-test origin</title>'}))
+      await page.goto(url+quotaFixturePath)
       await fillStorage(page,{retained,key,approach,pad,spare:65536})
 
       const zh=mode==='challenge',warning=page.locator('#saveWarning'),keyState=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).state,key)
@@ -144,8 +145,8 @@ export async function checkBattleSaveNotice(browser,url,run,saveSlot){
   try{
     const page=await ctx.newPage(),key=saveSlot(mode),pad='qa.save-notice.temporary-space'
     page.setDefaultTimeout(120000)
-    await page.route('**/quota-fixture',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Fresh save-test origin</title>'}))
-    await page.goto(url+'/quota-fixture')
+    if(!serverRoutes)await page.route('**'+quotaFixturePath,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Fresh save-test origin</title>'}))
+    await page.goto(url+quotaFixturePath)
     await fillStorage(page,{retained,key,approach:null,pad,spare:0})
     await page.goto(url+'/?mode='+mode+'&lang=en',{waitUntil:'domcontentloaded'})
     await page.locator('body.ready #play').click()

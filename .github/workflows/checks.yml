@@ -22,7 +22,8 @@ jobs:
   required:
     name: 必须通过
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Existing Node suite plus two bounded native browser fixture steps.
+    timeout-minutes: 25
     steps:
       # design 主要是角色图，只取检查要读的目录；往 test 里加 design 下的检查时，这里也要加上
       - uses: actions/checkout@v7
@@ -50,10 +51,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node check-runtime-assets.mjs --github
       - run: node run-checks.mjs --skip $KNOWN_FAILING
+        timeout-minutes: 15
       # The hosted runner already has Chrome/ChromeDriver. Do not install a browser
       # or download any media through this test. Reuse the real campaign-entry matrix.
       - name: 退役旧档真实浏览器门禁
         run: node check-retired-save-webdriver.mjs
+        timeout-minutes: 8
+      - name: 退役后配额告警与恢复真实浏览器验收
+        run: node check-retired-save-webdriver.mjs --quota
         timeout-minutes: 8
 
   known-failing:

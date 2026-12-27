@@ -7,6 +7,9 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 :root{--cutout:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));--home:env(safe-area-inset-bottom,0px)}
 body,#cover,#loading,#battle,#journey{height:100dvh}
 body{background:#080e17;color:var(--ivory);font:400 1rem var(--body);user-select:none;-webkit-user-select:none}
+/* Keep this live region mounted outside both HUDs. A warning never takes input. */
+#saveWarning{position:fixed;z-index:7;pointer-events:none;top:max(.4rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2 * var(--cutout) - 1rem);text-align:center}
+#saveWarning:not(:empty){padding:.3rem .65rem;border:1px solid #e4bd77;border-radius:.35rem;background:#281d16;color:#fff0d2;font:600 clamp(12px,1.05vw,16px)/1.35 var(--body)}
 #game,#cover,#loading{position:fixed;inset:0;width:100%}
 #game{height:100%;height:100dvh;display:block;outline:none;touch-action:none}
 body:not([data-view=title]) #game{cursor:grab}

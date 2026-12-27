@@ -194,7 +194,19 @@ export function restoreCell(map,p){
   if(Math.abs(map.floor(p.x,p.z,false,p.y)-p.y)<.001&&map.clear(p.x,p.z,.29,0,p.y,strict?undefined:p))return tile
 }
 
-export function createJourney(world,entry,storage,seed,mode='all-cards'){
+// A write failure is not necessarily a quota failure. Only promise an earlier
+// save when this attempt actually read one from the current mode's slot.
+const saveProblems={
+  quotaKept:['Storage is full. Latest progress not saved; your previous save is unchanged.','存储空间不足，无法保存最新进度。原档已保留。'],
+  quota:['Storage is full. Latest progress not saved. Keep this page open.','存储空间不足，无法保存最新进度。请先不要关闭页面。'],
+  writeKept:['Latest progress could not be saved. Your previous save is unchanged.','本机无法保存最新进度。原档已保留。'],
+  write:['Latest progress could not be saved. Keep this page open.','本机无法保存最新进度。请先不要关闭页面。'],
+  foreign:['This save belongs to another mode. It has not been overwritten.','存档模式不匹配，未覆盖原档'],
+  read:['Could not read the save safely. Nothing was overwritten.','存档无法安全读取，未覆盖原档'],
+  changed:['The save changed. Reload before continuing.','存档已变更，请刷新后继续'],
+  deleted:['The save was deleted. Reload before continuing.','存档已删除，请刷新后继续']
+}
+export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNotice){
   const key=saveSlot(mode),backup=key+'.backup'
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
   // Outdoor maps 0/1 index their cells directly. Survey map setup only needs counts.
@@ -214,7 +226,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(id&&r.type==='战斗'&&r.defaultEvents!==false)r.patrol=patrol++
     }
   }
-  let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError='',already=false,location=null,foreignSave=false,lastFeet=null
+  let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError=null,already=false,location=null,foreignSave=false,lastFeet=null
   let blocked=false,runGeneration=0
   function area(id){
     if(!maps[id]){
@@ -487,8 +499,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         return false
       }
       blocked=true
-      storageError=foreignSave?'存档模式不匹配，未覆盖原档':'存档无法安全恢复，原档已保留'
-      console.warn(storageError,e)
+      storageError=foreignSave?saveProblems.foreign:saveProblems.read
+      console.warn(storageError[1],e)
       return false
     }
   }
@@ -505,7 +517,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function afterErase(legacy){
     suspend()
     map=area(0);location=armed=null;alertAt=null;closing=false
-    original=null;storageError=''
+    original=null
+    if(storageError){storageError=null;onSaveNotice?.(null)}
     already=blocked=foreignSave=false;incompatible=legacy;awakening=true
     fresh();minimapRevision=++revision
   }
@@ -534,29 +547,32 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     clearTimeout(pendingSave)
     pendingSave=null
     lastSave=Date.now()
+    const before=storageError
+    let raw
     try{
-      if(foreignSave){storageError='存档模式不匹配，未覆盖原档';return}
+      if(foreignSave){storageError=saveProblems.foreign;return}
       if(!storage)throw Error()
       // The title and opening can stay open in another tab for a long time.
-      const raw=storage.getItem(key)??null
+      raw=storage.getItem(key)??null
       if(original!==undefined&&raw!==original){
         blocked=true
-        storageError='存档已变更，请刷新后继续'
+        storageError=saveProblems.changed
         suspend()
         return
       }
-      if(already&&raw===null){storageError='存档已删除，请刷新后继续';suspend();return}
+      if(already&&raw===null){storageError=saveProblems.deleted;suspend();return}
       storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
       original=undefined
-      already=true;storageError=''
+      already=true;storageError=null
       return true
-    }catch{
-      storageError='本机无法保存，关闭页面会丢失进度'
-      if(original!=null){
-        blocked=true
-        storageError='本机无法保存，原档已保留，请检查存储空间后刷新。'
-        suspend()
-      }
+    }catch(error){
+      const quota=error?.name==='QuotaExceededError'||error?.name==='NS_ERROR_DOM_QUOTA_REACHED'
+      storageError=quota?(raw!=null?saveProblems.quotaKept:saveProblems.quota):(raw!=null?saveProblems.writeKept:saveProblems.write)
+      if(original!=null){blocked=true;suspend()}
+    }finally{
+      // Includes coalesced saves while drawing is parked. Repeated failures
+      // neither redraw the HUD nor announce the same warning over and over.
+      if(before!==storageError)onSaveNotice?.(storageError)
     }
   }
   function begin({newGame=false,teach=false}={}){
@@ -1548,7 +1564,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     settle()
   }
   function dispatch(a){
-    if(!ready||blocked)return {ok:false,reason:storageError||'请先进入游戏'}
+    if(!ready||blocked)return {ok:false,reason:storageError?.[1]||'请先进入游戏'}
     if(G.partyAssists.pending(s)&&!['partyAssist','selectEnemy','loadCheckpoint'].includes(a.type))return {ok:false,reason:G.partyAssists.prompt}
     const b=s.battle,n=b?.events?.length||0,prev=before()
     const lesson=b?.worldEventId===openingEnemy&&s.openingLesson
@@ -1596,11 +1612,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(editingAssist){
         if(oldChoice===undefined)delete s.assistChoice;else s.assistChoice=oldChoice
         if(oldBuilds===undefined)delete s.assistBuilds;else s.assistBuilds=oldBuilds
-        return {ok:false,reason:storageError||'助战配置未写入存档，请重试。'}
+        return {ok:false,reason:storageError?.[1]||'助战配置未写入存档，请重试。'}
       }
       s.loadouts[deckKey]=oldList
       s.deck=oldDeck
-      return {ok:false,reason:storageError||'牌组未写入存档，请重试。'}
+      return {ok:false,reason:storageError?.[1]||'牌组未写入存档，请重试。'}
     }
     return {ok:true,events}
   }
@@ -1615,7 +1631,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return place
   }
   return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
-    get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
+    get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},
     get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node)},

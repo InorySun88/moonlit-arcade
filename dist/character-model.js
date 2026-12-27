@@ -109,12 +109,14 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   let request,attempt,tier,view,mixer,clips,action,shown=true,last=['Idle',0,null]
   let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
   let settle=null // between two clips of a card battle
+  let joints=null,reeled=[] // the bones that give way when she is struck
   const turned=new T.Quaternion(),boots=new WeakMap()
   const standing=id==='juzo'||Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
     if(!view)return
+    upright()
     if(gait||settle){lift();unsettle();mixer.stopAllAction();gait=settle=action=null}
     const clip=clips.get(name)||clips.get(idle)||view.animations[0]
     if(!clip)return
@@ -122,6 +124,54 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     const duration=clip.duration||1
     action.time=progress===null?(Math.max(0,t)%duration):Math.max(0,Math.min(1,progress))*duration
     mixer.update(0)
+  }
+  // A blow travels up the body: hips and knees give, the back bends, the head comes last. Call it
+  // after sample(), every frame it lasts. back, side and twist are radians for the whole trunk, in
+  // the frame of the model. A hand that holds no weapon is thrown out.
+  function upright(){
+    for(const [bone,p,q] of reeled){bone.position.copy(p);bone.quaternion.copy(q)}
+    reeled=[]
+  }
+  function reel(back,side,twist,late=1){
+    if(!view)return
+    if(!joints||joints.view!==view)joints=limbs()
+    const {spine,ribs,neck,head,pelvis}=joints
+    if(!spine||!head)return
+    const root=view.scene,size=Math.min(1,Math.hypot(back,side)*2.2)
+    root.updateWorldMatrix(true,true)
+    const frame=root.getWorldQuaternion(new T.Quaternion()),undo=frame.clone().invert(),e=new T.Euler(),r=new T.Quaternion(),up=new T.Quaternion()
+    // Turn a bone about the axes of the model, whatever its own axes are.
+    const turn=(bone,x,y,z)=>{
+      if(!bone)return
+      reeled.push([bone,bone.position.clone(),bone.quaternion.clone()])
+      bone.parent.getWorldQuaternion(up).premultiply(undo)
+      r.setFromEuler(e.set(x,y,z)).premultiply(up.clone().invert()).multiply(up)
+      bone.quaternion.premultiply(r);bone.updateWorldMatrix(false,true)
+    }
+    const bend=.3*size
+    turn(pelvis,-.12*back,.2*twist,-.1*side)
+    pelvis&&(pelvis.position.y-=.5*bend*bend*joints.leg)
+    for(const [thigh,knee,foot] of joints.legs){turn(thigh,-bend+.12*back,-.2*twist,.1*side);turn(knee,2*bend,0,0);turn(foot,-bend,0,0)}
+    turn(spine,-.42*back,.4*twist,-.42*side)
+    turn(ribs,-.42*back,.4*twist,-.42*side)
+    turn(neck,-.3*back*late,-.1*twist,-.2*side*late)
+    turn(head,-.42*back*late,-.35*twist*late,-.3*side*late)
+    for(const [arm,elbow,s] of joints.free){turn(arm,-.5*size,-.35*size*s,.75*size*s);turn(elbow,-.45*size,0,0)}
+  }
+  function limbs(){
+    const by={},plain=o=>(o.userData.name||o.name).toLowerCase().replace(/[^a-z]/g,'')
+    view.scene.traverse(o=>{if(o.isBone)by[plain(o)]??=o})
+    const at=o=>o.getWorldPosition(new T.Vector3()),part=(side,...names)=>names.map(n=>by[side+n]||by[side[0]+n]||by[n+side[0]]).find(Boolean)
+    view.scene.updateWorldMatrix(true,true)
+    const weapon=by.blade||by.spear||by.staff||by.bow,legs=[],free=[]
+    for(const [i,side] of ['right','left'].entries()){
+      const leg=[part(side,'thigh'),part(side,'knee','shin'),part(side,'foot')],hand=part(side,'hand'),arm=part(side,'arm')
+      if(leg.every(Boolean))legs.push(leg)
+      if(arm&&hand&&weapon&&at(hand).distanceTo(at(weapon))>.3*view.scene.getWorldScale(new T.Vector3()).x)free.push([arm,part(side,'elbow'),i?1:-1])
+    }
+    const long=legs.length?at(legs[0][0]).distanceTo(at(legs[0][2])):0,pelvis=by.pelvis
+    return {view,spine:by.spine,ribs:by.ribs,neck:by.neck,head:by.head,pelvis,legs,free,
+      leg:pelvis?long/pelvis.parent.getWorldScale(new T.Vector3()).y:0}
   }
   // The lower of the two feet: its ankle, or with `soles` the lowest point of the boot itself.
   function low(){
@@ -233,7 +283,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   function clear(district=false){
     if(!view)return
     view.scene.removeFromParent();mixer.stopAllAction();mixer.uncacheRoot(view.scene)
-    discard(view,district);view=mixer=clips=action=tier=gait=settle=null;under=[];covered=false;changed(false)
+    discard(view,district);view=mixer=clips=action=tier=gait=settle=joints=null;under=[];reeled=[];covered=false;changed(false)
   }
   async function refresh(renderer){
     const next=quality()
@@ -317,7 +367,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     },
     stop(district=false){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear(district===true)},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
-    refresh,sample,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
+    refresh,sample,reel,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }
 export const gaitClip=speed=>speed>2.6?'Run':speed>.08?'Walk':'Idle'

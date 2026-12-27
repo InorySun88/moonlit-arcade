@@ -92,7 +92,7 @@ export function regalia(grip,offhand,scene){
     const filigree=new T.Mesh(join([1,-1].map(k=>tube([[1.45*s,k*.87,1.6],[s*1.62,k*1.6,4.7],[s*1.81,0,7.2],[s*1.55,k*1.94,9.8]],.134,7))),gold)
     scabbard.add(filigree)
   }
-  const start=V(),end=V(),joint=V()
+  const start=V(),end=V(),joint=V(),held=root.position.clone()
   let family='katana',worn=0
   function equip(next,color){
     family=next;root.visible=next==='katana'
@@ -107,14 +107,15 @@ export function regalia(grip,offhand,scene){
     halo.color.set(color)
     steel.emissive.set(0xb4d7ff).multiplyScalar(.219)
     equip('katana',color)
-  },pose(t,drive,fall,sheath,pivot,g,mark){
-    if(family!=='katana'){gears.pose(t,g,mark,start,end);return}
+  },pose(t,drive,fall,sheath,pivot,g,mark,trick,offTrick,flow){
+    if(family!=='katana'){gears.pose(t,g,mark,start,end,trick,offTrick,flow);return}
     scabbard.visible=pivot>.77
     if(scabbard.visible){
       scabbard.position.z=9.03+42.8*sheath
       scabbard.scale.setScalar(fade(pivot,.77,1))
     }
     root.rotation.set((-.024-.032*sin(t*2)+.28*fall)*(1-pivot),-.004*(1-pivot),lerp(.016+.34*drive,1.554,pivot))
+    gears.loosen(root,held,trick)
     halo.opacity=.006+.009*sin(t*3.4)**2+drive*.12
     root.updateWorldMatrix(true,false)
     start.set(0,0,9).applyMatrix4(root.matrixWorld)
@@ -456,7 +457,7 @@ export function magic(scene,blade){
         gl_FragColor=vec4(color*(glow+lines)*2.1+vec3(3.1*lines+.86*glow),power*(1.-smoothstep(.27,.49,d)));
       }`}))
   edgeLight.visible=false;edgeLight.renderOrder=8;effects.add(edgeLight)
-  function update(dt,camera,bladeOn,color,g){
+  function update(dt,camera,bladeOn,color,g,staged=0){
     flash+=dt;lifetime+=dt;fall+=dt;shockAge+=dt
     shockwave.visible=shockAge<.446
     if(shockwave.visible){
@@ -496,6 +497,11 @@ export function magic(scene,blade){
       glint.material.uniforms.amount.value=(g?.eyeView?.442:.705)*max(0,1-flash*3)**2
     }
     sparks.intensity=(click?.144:impact?3.21:1.24)*max(0,1-flash*4.18)**2*(g?.eyeView?.51:1)
+    // A staged attack carries its own light: the blade picks her out of the dark before it lands.
+    if(staged&&flash>.16){
+      sparks.position.lerpVectors(blade.start,blade.end,.4);sparks.position.z+=.3;sparks.position.y+=.25
+      sparks.color.set(color).lerp(hot,.45);sparks.intensity=1.5*staged
+    }
     rune.visible=lifetime<.72
     if(rune.visible){
       rune.material.uniforms.age.value=lifetime/.72
@@ -524,12 +530,12 @@ export function magic(scene,blade){
       edgeLight.position.copy(g.family==='bow'||g.family==='whip'?blade.start:blade.end)
       edgeLight.quaternion.copy(camera.quaternion)
       edgeLight.rotateZ(.24+power*.68)
-      edgeLight.scale.setScalar((g.family==='whip'?.861:g.ultimate?1.75:1.24)*power)
+      edgeLight.scale.setScalar((g.family==='whip'?.861:g.shots?.78:g.ultimate?1.75:1.24)*power)
       edgeLight.material.uniforms.color.value.set(color)
       edgeLight.material.uniforms.power.value=power*.74
     }
     const twin=g?.family==='daggers',paired=twin&&(bladeOn<1||g.single&&(g.move==='cross'||g.ultimate))
-    const scale=(twin?1.84:blade.family==='hammer'?2.19:blade.family==='whip'?1.06:1.43)*(g?.eyeView?.795:g?.ultimate?1.17:1)
+    const scale=(twin?1.84:blade.family==='hammer'?2.19:blade.family==='whip'?1.06:1.43)*(g?.eyeView?.795:g?.ultimate?1.17:1)*(staged?.72:1)
     if(g?.eyeView)bladeOn*=.72
     trail(ribbon,path,blade,dt,(!twin||paired||Math.abs(g.beat)<.125)?bladeOn:0,color,scale)
     if(blade.second)trail(leftRibbon,leftPath,blade.second,dt,twin&&(paired||Math.abs(g.offBeat)<.124)?bladeOn:0,0xffcf8c,scale)

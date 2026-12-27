@@ -205,7 +205,9 @@ function navigation(stack,bridge,blocks,east,north){
     blocks.push(b);return b
   }
   const obstacles=new Map()
+  let collisionRevision=0
   function index(){
+    collisionRevision++
     obstacles.clear()
     for(const b of blocks){
       const r=hypot(b.rx,b.rz)+1
@@ -252,7 +254,7 @@ function navigation(stack,bridge,blocks,east,north){
       move(pos.x,pos.z+dz/n)
     }
   }
-  return {at,floor,walk,block,clear,index}
+  return {at,floor,walk,block,clear,index,collisionRevision:()=>collisionRevision}
 }
 
 // Dijkstra over the measured runs. The two endpoints of the lifting bridge

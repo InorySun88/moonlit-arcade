@@ -111,6 +111,32 @@ export function minimap(trip){
     }
     ahead.reverse()
   }
+  // In the two lower towers each cell spans eight samples, and a one-cell step
+  // leaves fifteen sixteenths of the collision footprint unchanged. Keep only the
+  // previous viewport's room IDs; discovery, tint and markers are still drawn live.
+  let towerWindow
+  function towerSamples(map,level,cx,cz,gates,density){
+    const revision=map.collisionRevision(),devices=map.survey.devices.reduce((n,g)=>n|(g.open?g.bit:0),0)
+    const prev=towerWindow,col=Math.round(cx/span),row=Math.round(cz/span),h=(level-1)*rise
+    const reuse=prev&&prev.map===map&&prev.level===level&&prev.revision===revision&&prev.gates===gates&&prev.devices===devices
+    const dx=reuse?col-prev.col:16,dz=reuse?row-prev.row:16,near=[]
+    for(let j=0;j<16;j++)for(let i=0;i<16;i++){
+      const u=i+dx,v=j+dz
+      let patch=u>=0&&u<16&&v>=0&&v<16?prev.near[v*16+u]:null
+      if(!patch){
+        patch=blank
+        for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+          const px=cx+(i*8+x-63.5)/density,pz=cz+(j*8+y-63.5)/density,tile=map.at(px,pz,h)
+          if(floorAt(map,tile,px,pz,h)!==level||!map.clear(px,pz,.29,0,h))continue
+          if(patch===blank)patch=new Int16Array(64).fill(-1)
+          patch[y*8+x]=tile.tower?-2:tile.id
+        }
+      }
+      near.push(patch)
+    }
+    towerWindow={map,level,revision,gates,devices,col,row,near}
+    return near
+  }
   // A restored 2D canvas has a blank bitmap and default drawing state.
   // The player may be stationary when either backing store returns.
   ground.addEventListener('contextrestored',()=>{cache=previous=null})
@@ -120,10 +146,12 @@ export function minimap(trip){
     const gw=ground.width,gh=ground.height,width=canvas.width,height=canvas.height
     const base=[map.area.id,room,level,cx,cz,gates,trip.minimapRevision??trip.revision,gw,gh].join('/')
     const onFoot=focus===player,frame=[base,x,z,onFoot,player?.x,player?.y,player?.z,heading,yaw,width,height].join('/')
+    // A quality change can rebuild collision under a stationary player.
+    if(towerWindow?.map===map&&towerWindow.revision!==map.collisionRevision())cache=previous=null
     if(map===indexedMap&&frame===previous&&tree===route)return
     if(map!==indexedMap){
       if(!indices.has(map))indices.set(map,roomIndex(map))
-      index=indices.get(map);indexedMap=map;cache=null
+      index=indices.get(map);indexedMap=map;cache=null;towerWindow=null
     }
     previous=frame;route=tree
     const actor=!onFoot&&player?map.at(player.x,player.z,player.y):null
@@ -172,6 +200,7 @@ export function minimap(trip){
         keepPatches(map)
         for(let k=0;k<64;k++)near.push(patch(map,level,col+k%8,row+(k>>3)))
       }
+      const tower=(map.keep||map.foundry)&&towerSamples(map,level,cx,cz,gates,density)
       for(let j=0;j<128;j++){
         const v=cz+(j-63.5)/density
         let start=0,colour=null
@@ -179,6 +208,9 @@ export function minimap(trip){
           let next=null
           if(shared&&i<128){
             const id=near[(j>>4)*8+(i>>4)][(j&15)*16+(i&15)]
+            if(id!==-1)next=colourOf(id)
+          }else if(tower&&i<128){
+            const id=tower[(j>>3)*16+(i>>3)][(j&7)*8+(i&7)]
             if(id!==-1)next=colourOf(id)
           }else if(i<128){
             const u=cx+(i-63.5)/density,t=map.at(u,v,h)

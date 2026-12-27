@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
 import {lighting,pipeline} from './dist/light.js'
+import {outerChestViews} from './dist/outer-chest-view.js'
 import {registerGroundBatch,registerDepthSortedDust} from './dist/ground-reflection.js'
 
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(),lights=lighting(scene,{})
@@ -26,6 +27,27 @@ try{
   }
   frame(1);registerGroundBatch(tile);frame(1);registerGroundBatch(sigil)
   frame(0);const regular=scene.onBeforeRender;scene.onBeforeRender=()=>{};frame(1);scene.onBeforeRender=regular;frame(0)
+  // A real outer-wall chest queues background shader preparation. While it is queued, a dry
+  // stair still skips the mirror. Only that exact scene's colour-only callback is eligible.
+  function armChest(){
+    const box=new T.Group().add(new T.Mesh(geometry,new T.MeshStandardMaterial()))
+    const view=outerChestViews(scene,box),cell={x:0,z:0,h:0}
+    view.update({area:{id:0},curtain:{revision:0},at:()=>cell},cell,{x:0,y:0,z:0},{revision:0})
+  }
+  {
+    const own=Object.hasOwn(scene,'onAfterRender'),idle=scene.onAfterRender
+    armChest();const job=scene.onAfterRender
+    assert.notEqual(job,idle)
+    const waiting={extensions:{has:()=>true},getContext:()=>({isContextLost:()=>false})}
+    for(let i=0;i<4;i++){frame(0);job(waiting,scene,camera)}
+    // A replacement callback is not trusted; stale completion must not delete it. An existing
+    // third-party callback takes priority over optional shader preparation.
+    const foreign=()=>{};scene.onAfterRender=foreign;frame(1)
+    job({extensions:{has:()=>false}},scene,camera);assert.equal(scene.onAfterRender,foreign)
+    armChest();assert.equal(scene.onAfterRender,foreign);frame(1)
+    if(own)scene.onAfterRender=idle;else delete scene.onAfterRender
+    frame(0)
+  }
   frame(1,{height:0});frame(1,{eligible:null});frame(1,{eligible:()=>false})
   let calls=0;const watch=()=>{calls++;return true}
   frame(0,{wet:false,eligible:watch});frame(0,{q:0,eligible:watch});frame(0,{eye:2.24,eligible:watch});frame(1,{height:0,eligible:watch})

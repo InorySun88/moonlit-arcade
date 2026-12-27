@@ -119,7 +119,7 @@ function badge(c){
   if(c.mantle)return '魂'
   if(c.link)return c.link.reset?'轮回':c.link.keep?'热切':'冷切'
   if(!m)return c.rarity
-  if(shadow(m))return cardRule(c).badge
+  if(shadow(m)||m.book==='link')return cardRule(c).badge
   if(m.finish)return finishTypes[m.finish].badge
   if(m.counter)return '反击'
   return m.use?'排'+m.use:'+'+m.heat

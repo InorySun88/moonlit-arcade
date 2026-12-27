@@ -25,6 +25,8 @@ const names={
 }
 const gear=catalog.equipment
 const collection={},sources={}
+// 闯关档的蓄阳是三把日影武器的额外第三段奖，不占原有三段奖。
+const sunMasteryWeapons=['relic_daggers_1','relic_daggers_4','relic_daggers_7']
 delete gear.corridor_weapon
 const firstLoot={solo_katana_01:'沉钟葬堂 · 藤乃赠刀',corridor_stillwater_blade:'西塔三层厅宝箱',corridor_mist_blade:'西侧瞭望台宝箱'}
 const keepsakes={daggers:'缺月双生',greatsword:'石狮垂首',hammer:'鸣铁',spear:'青羽',bow:'归巢',whip:'响藤',special:'窥星镜'}
@@ -67,6 +69,7 @@ for(const k of keys){
     for(const card of shifts)(sources[card]??=[]).push(id)
   }
 }
+sources[sunStrike]=sunMasteryWeapons.slice()
 catalog.progression.acquisition.masteryThresholds=[12,25,45]
 
 function vault(zone,index){
@@ -74,4 +77,4 @@ function vault(zone,index){
   const k=keys.find(k=>catalog.arsenal.groups[k]?.[0]===catalog.arsenal.route[zone])
   return gear[collection[k][zone*2+1-index]]
 }
-G.relics={collection,sources,vault}
+G.relics={collection,sources,vault,sunMastery:{id:sunStrike,weapons:sunMasteryWeapons}}

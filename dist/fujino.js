@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {V,PI,clamp,fade,sin} from './geometry.js'
-import {characterModel,assistClip,behind} from './character-model.js'
+import {characterModel,assistClip,behind,modelTier} from './character-model.js'
 import {contact} from './magic.js'
 import {arcAt,footwork,gesture} from './strikes.js'
 import {weaponArms} from './yinling.js'
@@ -10,9 +10,11 @@ import {gaits,wear,strideLength} from './locomotion.js'
 export function resident(layer,id,ready,remove,releaseView=()=>{}){
   const stand=new T.Group(),p=stand.position
   stand.visible=false
-  let loading,task,state='idle'
+  let loading,task,state='idle',skin,shade
   stand.addEventListener('removed',()=>{
     loading?.abort();releaseView()
+    // mount() has already collected the district geometry and materials.
+    if(skin)releaseSkin(true)
     const owned=new Set()
     stand.traverse(o=>{
       if(o.skeleton)owned.add(o.skeleton)
@@ -24,6 +26,22 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     loading=task=null;state='idle'
     remove()
   })
+  function releaseSkin(district){
+    globalThis.removeEventListener?.('online',reconnect)
+    skin.stop(district)
+    if(!district){shade?.geometry.dispose();shade?.material.dispose()}
+    skin=shade=null
+  }
+  // Permanent departure and leaving the loading radius do not unload the district.
+  function retire(){
+    if(!skin)return
+    releaseSkin(false)
+    stand.removeFromParent()
+  }
+  function reconnect(){
+    if(state==='failed')prepare(true)
+    else if(state==='ready')skin?.refresh()
+  }
   function prepare(retry=false){
     if(task&&!(retry&&state==='failed'))return task
     state='loading'
@@ -33,6 +51,21 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
   }
   async function load(signal){
     try{
+      if(id==='juzo'&&modelTier){
+        if(!skin)globalThis.addEventListener?.('online',reconnect)
+        skin??=characterModel(id,stand,on=>{
+          if(!on||signal.aborted)return
+          const model=skin.scene
+          ready(model,new T.AnimationMixer(model))
+          shade??=contact()
+          shade.scale.set(1.9,1.21,1);shade.position.y=.016
+          stand.add(shade)
+          state='ready'
+        })
+        await skin.start()
+        if(!signal.aborted&&!skin.scene)state='failed'
+        return
+      }
       const r=await fetch('./art/awakening/'+id+'.bin',{signal,...behind})
       if(signal.aborted)return
       if(!r.ok)throw Error(r.status)
@@ -61,7 +94,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     const d=(x-p.x)**2+(z-p.z)**2
     return d<.55**2&&d<(from.x-p.x)**2+(from.z-p.z)**2
   }
-  return {stand,prepare,blocks,get loadState(){return state}}
+  return {stand,prepare,retire,blocks,get loadState(){return state}}
 }
 
 export function fujino(layer,button){
@@ -81,21 +114,35 @@ export function fujino(layer,button){
     }
   }
   let mixer,head,turn=0,site,fighter,skin,dressing
+  // Across rooms keep the current body. Lower presets still release Full immediately; a
+  // higher preset waits until her next post, scene or support call. Never refetch per step.
+  let offPost=false,retainedTier=null
+  function quality(){
+    if(!offPost||modelTier!=='full')retainedTier=modelTier
+    return retainedTier
+  }
+  function wake(){
+    if(!offPost)return
+    offPost=false
+    if(skin)dressing=skin.refresh()
+  }
   const loader=resident(layer,'fujino',(model,rig)=>{
     if(!model.animations.length||!['head','pelvis','Lionheart','right arm','left arm','right elbow','left elbow','right hand','left hand'].every(k=>model.getObjectByName(k)))throw Error('藤乃助战骨架不完整')
     head=model.getObjectByName('head')
     mixer=rig
-    skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})})
+    skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})},undefined,undefined,quality)
     dressing=skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
-    mixer=head=site=fighter=null;turn=0
+    mixer=head=site=fighter=dressing=retainedTier=null;turn=0;offPost=false
   },()=>{skin?.stop();skin=null})
-  const {stand,prepare,blocks}=loader,p=stand.position
-  function update(post,near,player,camera,dt){
+  const {stand,blocks}=loader,p=stand.position
+  function prepare(retry=false){wake();return loader.prepare(retry)}
+  function update(post,near,player,camera,dt,exploring=true){
     stand.visible=!!post&&!!mixer
     if(!post){
+      if(exploring)offPost=true
       if(!button.hidden)button.hidden=true
       return
     }
@@ -125,6 +172,7 @@ export function fujino(layer,button){
     }
   }
   function assist(hero,target,height,clip,t,clock){
+    wake()
     site=null;button.hidden=true;stand.visible=true;cullable(false)
     if(!fighter){
       head.rotation.y-=turn;turn=0

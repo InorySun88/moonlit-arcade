@@ -21,9 +21,11 @@ const reviewPath=/(?:^|\/)(?:review|reviews|review-media|renders?|screenshots?|b
 const workingPath=/(?:^|\/)(?:backup|backups|cache|\.qa|intermediate|intermediates)(?:\/|$)/i
 const modelPath=/\.glb(?:\.gz(?:\.\d+)?)?$/i
 const htmlPath=/\.html?$/i,htmlLimit=512*1024
+// Explicit review-only directories stay non-runtime even inside dist/.
+const nonRuntimeHtml=path=>htmlPath.test(path)&&(!/^dist\//i.test(path)||reviewPath.test(path))
 // A literal embedded image URL (HTML/CSS/JS), not a remote/relative link or a
 // mention of the data:image syntax. Never parse/execute the page or fetch a URL.
-const embeddedImage=/(?:["'`(,]\s*|\s(?:src(?:set)?|href|poster|data|background|content)\s*=\s*)data:image\/[a-z0-9][\w.+-]*(?:;[\w.%+=-]+)*,(?:[a-z0-9+/%_~-]|<svg\b)/i
+const embeddedImage=/(?:["'`(,]\s*|\s(?:src(?:set)?|href|poster|data|background|content)\s*=\s*)data:image\/[a-z0-9][\w.+-]*(?:;[\w.%+=-]+)*,(?:[ \t\r\n\f]|\\(?:\r\n?|\n|\f))*(?:[a-z0-9+/%_~-]|<svg\b)/i
 const offlinePath=/(?:^|[-_\/])(?:offline|embedded)(?:[-_\.]|$)/i
 // Derive the actual packaging contract, rather than allow arbitrary look-alike
 // source/output names. Node in CI supports DecompressionStream; otherwise
@@ -142,7 +144,7 @@ function policyReason(path,entry,next,prior){
   if(backup.test(path)||workingPath.test(path))return 'backup, cache, archive or intermediate artifact belongs only in the local workspace'
   if((design||runtime)&&!regular(entry))return 'asset/validation trees require regular files, not links or submodules'
   if(reviewPath.test(path)&&(raster.test(path)||video.test(path)||audio.test(path)))return 'non-runtime review image or review video/audio is local-only'
-  if(!runtime&&htmlPath.test(path)){
+  if(nonRuntimeHtml(path)){
     const size=entry.size
     if(!Number.isSafeInteger(size)||size<0)throw Error('Missing exact blob size for '+JSON.stringify(path))
     if(size>htmlLimit||offlinePath.test(path))return 'offline/embedded-asset HTML is local-only (non-runtime HTML limit: 512 KiB)'
@@ -166,9 +168,9 @@ function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null,que
     // not newly introduced. Deletions never appear in the new tree.
     if(prior.some(old=>same(old.get(path),value))||base&&same(base.get(path),value))continue
     const entry={...value}
-    if((/^design\//i.test(path)||!/^dist\//i.test(path)&&htmlPath.test(path))&&entry.size==null&&entry.type==='blob'&&sizeOf)entry.size=sizeOf(entry.sha)
+    if((/^design\//i.test(path)||nonRuntimeHtml(path))&&entry.size==null&&entry.type==='blob'&&sizeOf)entry.size=sizeOf(entry.sha)
     let why=policyReason(path,entry,next,prior)
-    if(!why&&regular(entry)&&htmlPath.test(path)&&!/^dist\//i.test(path)){
+    if(!why&&regular(entry)&&nonRuntimeHtml(path)){
       if(queueHtml)queueHtml.push({label,path,entry}) // sparse Actions checkout: inspect the exact object, including intermediate versions
       else if(readBlob)why=htmlReason(entry,readBlob(path,entry))
       else throw Error('No content reader for changed non-runtime HTML: '+path)
@@ -541,21 +543,35 @@ async function selfTest(){
   // Tiny inert pages only. One version exists solely in PR history; checkout
   // bytes cannot be used for it. The same final blob is fetched only once.
   const note='design/qa/notes.html',text=Buffer.from('<p>The data:image syntax; no inline media.</p><img src="https://example.invalid/photo.png">'),inline=Buffer.from('<img src="data:image/png;base64,QQ==">'),doc=row(note,text),picture=row(note,inline)
-  const runtimePage=row('dist/play.html',inline),huge=fake('large.html',95,htmlLimit+1)
+  // Generated 1x1 black PNG (69 bytes), including a wrapped data URL as
+  // produced by offline screenshot exporters. No user art in the fixture.
+  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'
+  const wrapped=Buffer.from('<img src="data:image/png;base64,\r\n  '+png.slice(0,48)+'\n'+png.slice(48)+'">')
+  const preview=row('dist/preview/capture.html',wrapped),nestedPreview=row('dist/art/nested/REVIEW/capture.HTM',wrapped)
+  const runtimePages=['dist/index.html','dist/save/index.html'].map(path=>row(path,wrapped)),huge=fake('large.html',95,htmlLimit+1)
+  const hugePreview=fake('dist/art/reviews/large.html',96,htmlLimit+1)
+  const smallBlobs=new Map([text,inline,wrapped].map(bytes=>[hashBlob(bytes),bytes]))
   const fixtureReads=[],fixtureApi=async route=>{
     if(route.startsWith('git/blobs/')){
-      fixtureReads.push(route);const bytes=route==='git/blobs/'+picture.sha?inline:text
+      fixtureReads.push(route);const bytes=smallBlobs.get(route.slice('git/blobs/'.length));assert(bytes,'unexpected HTML read '+route)
       return {sha:hashBlob(bytes),size:bytes.length,encoding:'base64',content:bytes.toString('base64')}
     }
     return api(route)
   }
   response['git/trees/'+TB+'?recursive=1']=tree(TB,[])
-  response['git/trees/'+T+'?recursive=1']=tree(T,[doc,runtimePage,huge])
-  response['git/trees/'+TH+'?recursive=1']=tree(TH,[picture])
+  response['git/trees/'+T+'?recursive=1']=tree(T,[doc,...runtimePages,preview,huge,hugePreview])
+  response['git/trees/'+TH+'?recursive=1']=tree(TH,[picture,nestedPreview])
   const findings=await githubComparison(comparisonPins({env,event,head:H,parents:[A,C]}),fixtureApi,T,()=>assert.fail('HTML must not use unchecked working-tree paths'))
-  assert.deepEqual(findings.filter(x=>x.why.includes('embedded image data')).map(x=>[x.label,x.path]),[['commit '+B.slice(0,8),note]])
-  assert(findings.filter(x=>x.path!==huge.path&&x.path!==note).length===0&&findings.some(x=>x.path===huge.path))
-  assert.deepEqual(fixtureReads.sort(),[doc,picture].map(e=>'git/blobs/'+e.sha).sort())
+  const keyed=x=>x.label+' '+x.path
+  const transient='commit '+B.slice(0,8),finalCommit='commit '+C.slice(0,8)
+  assert.deepEqual(findings.filter(x=>x.why.includes('embedded image data')).map(keyed).sort(),[
+    'merged result '+preview.path,transient+' '+note,transient+' '+nestedPreview.path,finalCommit+' '+preview.path
+  ].sort())
+  assert.deepEqual(findings.filter(x=>x.why.includes('512 KiB')).map(keyed).sort(),[
+    'merged result '+huge.path,'merged result '+hugePreview.path,finalCommit+' '+huge.path,finalCommit+' '+hugePreview.path
+  ].sort())
+  assert.equal(findings.length,8)
+  assert.deepEqual(fixtureReads.sort(),[doc,picture,preview].map(e=>'git/blobs/'+e.sha).sort())
   const htmlCheck=(markup,name=note,prior=[])=>{
     const bytes=Buffer.from(markup),entry=row(name,bytes),reads=[]
     const findings=diffPolicy([map(...prior)],map(entry),{readBlob:path=>{reads.push(path);return bytes}})
@@ -563,7 +579,16 @@ async function selfTest(){
   }
   assert.deepEqual(htmlCheck(inline),[1,1]);assert.deepEqual(htmlCheck(inline,note,[doc]),[1,1])
   assert.deepEqual(htmlCheck(text),[1,0]);assert.deepEqual(htmlCheck(inline,note,[picture]),[0,0])
-  assert.deepEqual(htmlCheck(inline,'dist/play.html'),[0,0]);assert.deepEqual(htmlCheck(text,'root.htm'),[1,0])
+  for(const {path} of runtimePages)assert.deepEqual(htmlCheck(wrapped,path),[0,0])
+  assert.deepEqual(htmlCheck(text,'root.htm'),[1,0]);assert.deepEqual(htmlCheck(text,preview.path),[1,0])
+  assert.deepEqual(htmlCheck(wrapped),[1,1]);assert.deepEqual(htmlCheck(wrapped,preview.path),[1,1])
+  assert.deepEqual(htmlCheck(wrapped,nestedPreview.path),[1,1]);assert.deepEqual(htmlCheck(wrapped,nestedPreview.path,[nestedPreview]),[0,0])
+  assert.deepEqual(htmlCheck('<img src="data:image/png;base64,'+png+'">'),[1,1])
+  assert.deepEqual(htmlCheck('<style>.card{background:url(\n "data:image/png;base64,'+png+'"\n)}</style>'),[1,1])
+  assert.deepEqual(htmlCheck('<style>.card{background:url("data:image/png;base64,\\\n'+png+'")}</style>'),[1,1])
+  const plain='<p>Use data:image URLs locally only.</p><svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg><img src="../icon.svg"><a href="https://example.invalid/help">Guide</a>'
+  assert.deepEqual(htmlCheck(plain),[1,0]);assert.deepEqual(htmlCheck(plain,nestedPreview.path),[1,0])
+  assert.deepEqual(htmlCheck(plain.padEnd(htmlLimit),preview.path),[1,0]);assert.deepEqual(htmlCheck(plain.padEnd(htmlLimit+1),preview.path),[0,1])
   assert.deepEqual(htmlCheck('<style>.card{background:url(data:image/svg+xml,%3Csvg%3E)}</style>'),[1,1])
   assert.deepEqual(htmlCheck('<img SRC=DATA:IMAGE/PNG;BASE64,QQ==>'),[1,1]);assert.deepEqual(htmlCheck(Buffer.from('\ufeff<img src="data:image/png;base64,QQ==">','utf16le')),[1,1])
   assert.throws(()=>htmlReason(picture,text),/pinned Git blob/)

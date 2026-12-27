@@ -173,7 +173,7 @@ async function boot(){
   if(!demo)try{
     storage=window.localStorage
   }catch{}
-  const saveWarning=$('saveWarning')
+  let saveWarning
   // Reserve the actual wrapped banner height, not a guessed number of lines.
   // This is UI-only; leave saves and the 3D viewport/input coordinates alone.
   function reserveSaveWarning(){
@@ -181,11 +181,15 @@ async function boot(){
     const size=space+'px'
     if(body.style.getPropertyValue('--save-warning-space')!==size)body.style.setProperty('--save-warning-space',size)
   }
-  if(window.ResizeObserver)new ResizeObserver(reserveSaveWarning).observe(saveWarning)
-  else addEventListener('resize',reserveSaveWarning)
   function showSaveNotice(message){
     if(demo)return // Guest tours intentionally have no campaign storage.
     const line=message?txt(...message):''
+    if(!saveWarning){
+      if(!line)return // A clean boot needs neither a DOM lookup nor an observer.
+      saveWarning=$('saveWarning')
+      if(window.ResizeObserver)new ResizeObserver(reserveSaveWarning).observe(saveWarning)
+      else addEventListener('resize',reserveSaveWarning)
+    }
     if(saveWarning.textContent!==line){
       saveWarning.textContent=line
       reserveSaveWarning()

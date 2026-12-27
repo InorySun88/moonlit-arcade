@@ -759,6 +759,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     lights.waveLanterns=!!b?.encounterContext?.fieldPostAmbush
     const lead=b?.enemies[b.enemyIndex]
     if(shouldWarmGuide(s(),trip===campaign))warmGuide()
+    else if(trip!==campaign)guide?.parkForPractice?.()
     if(G.partyAssists.pending(s()))prepareAssist('juzo')
     else if(trip!==campaign)postGunner?.parkForPractice?.()
     fieldBoss=!trip.style&&!!catalog.monsters[lead?.monsterId]?.fieldBoss

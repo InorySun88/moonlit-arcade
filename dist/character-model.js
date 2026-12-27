@@ -280,7 +280,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
       finally{
         if(request===controller){
           request=null
-          if(standing)attempt=tier // A failed selection can be requested again.
+          if(standing||id==='fujino')attempt=tier // The field can retry a failed selection without toggling quality.
         }
       }
     })()

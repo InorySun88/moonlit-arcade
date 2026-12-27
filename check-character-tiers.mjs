@@ -524,6 +524,56 @@ let played=0,lent=0
   step(null,false);await guide.arrive()
   assert(cast('full')&&!guide.stand.visible,'opening preload still dresses the offscreen guide')
   guide.stand.removeFromParent()
+  // A training duel parks the *field* rig, never the selected training avatar.
+  // A field Full already in flight still belongs to this rig when it returns.
+  for(const path of ['deferred','inflight','503','downgrade']){
+    set('1');await guide.arrive();step(post)
+    const original=cast('lite');let calls=0,release,signal
+    assert(original)
+    const hold=new Promise(r=>{release=r})
+    globalThis.fetch=async(u,o)=>{
+      if(String(u).endsWith('/'+full)){
+        calls++;signal=o.signal
+        if(path!=='deferred'&&calls===1){
+          await hold
+          if(path==='503')return new Response('',{status:503})
+        }
+      }
+      return serve(u,o)
+    }
+    if(path!=='deferred'){set('2');assert.equal(calls,1)}
+    let arena
+    if(path==='deferred'){
+      // Exercise begin() too: leaving the field for the real disposable round is
+      // what must park her; simply calling the resident hook would miss broken wiring.
+      const {practice}=await import('./dist/practice.js'),{G}=await import('./dist/rpg.js'),{createDuel}=await import('./dist/duel.js')
+      const campaign={state:G.newGame(178,'all-cards')},round=practice(campaign.state),scene=new T.Scene(),noop=()=>{}
+      round.match('mob_1_0')
+      arena=createDuel({trip:campaign,scene,hero,guide,camera:eye,distance:{valueAsNumber:1.62},world:{stages:[172,268]},
+        lights:{sky:{material:{uniforms:{stage:{value:0}}}}},motion:{checked:false},audio:{effect:noop},
+        tex:new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})})
+      arena.begin(new Proxy({},{get:()=>noop}),round)
+    }else guide.parkForPractice()
+    step(null,false)
+    if(path==='deferred'){
+      set('2');assert.equal(calls,0);assert.equal(cast('lite'),original)
+    }else{
+      if(path==='downgrade'){set('1');assert(signal.aborted);set('2')}
+      release()
+      if(path==='inflight')await until(()=>cast('full'))
+      else{
+        // Drain the failed/aborted promise before the post becomes visible.
+        await new Promise(r=>setImmediate(r))
+        assert.equal(cast('lite'),original)
+      }
+      assert.equal(calls,1,'no second hidden request')
+    }
+    arena?.close()
+    step(post);step(post);await guide.arrive();await until(()=>cast('full'))
+    assert(guide.stand.visible&&!original.parent)
+    assert.equal(calls,['503','downgrade'].includes(path)?2:1,path+' request count')
+    globalThis.fetch=serve;guide.stand.removeFromParent()
+  }
   globalThis.fetch=models
 }
 console.log('PASS: '+Object.keys(sizes).length+' real lightweight/full pairs, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')

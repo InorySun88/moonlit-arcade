@@ -59,6 +59,30 @@ function checkMakoto(skin){
     assert(map?.isTexture,'Missing Lite texture: '+name)
   }
 }
+// Juzo uses the post's Carry / Volley clock and the shared exit gait.
+function checkJuzo(skin){
+  const file='dist/art/cast/'+modelFile('juzo',skin.tier)
+  const bytes=readFileSync(new URL(file,import.meta.url))
+  assert(bytes.length<=(skin.tier==='lite'?5_000_000:25*1024**2),file+' exceeds its raw byte budget')
+  const glb=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert(glb.buffers.length===1&&!glb.buffers[0].uri&&glb.images.length===14&&glb.images.every(i=>i.bufferView!=null&&!i.uri))
+  assert.equal(glb.skins[0].joints.length,34)
+  const face=skin.scene.getObjectByName('Face_Portrait_Blink_R'),beard=skin.scene.getObjectByName('Beard_Iron_grey')
+  const names=['Blink_R','Blink_L','E02_Sure','E03_Listen','E04_Impatient','E05_Decision','E06_Focus','E07_Surprise','E08_Laugh']
+  for(const mesh of [face,beard])assert.deepEqual(Object.keys(mesh.morphTargetDictionary),names)
+  for(let i=1;i<=8;i++){
+    const clip='E0'+i
+    assert(skin.has(clip));skin.sample(clip,.72)
+    for(const mesh of [face,beard])assert.deepEqual(mesh.morphTargetInfluences,names.map((_,j)=>Number(i>1&&i===j)),clip)
+  }
+  skin.sample('Carry',.905)
+  assert(face.morphTargetInfluences.slice(0,2).every(w=>w>.95),'both eyelids close')
+  skin.sample('Carry',2.68);assert(face.morphTargetInfluences[3]>.75,'listens')
+  const bow=skin.scene.getObjectByName('Ballista'),back=bow.position.clone()
+  skin.sample('Volley',3.966)
+  assert(face.morphTargetInfluences[6]>.85&&bow.position.distanceTo(back)>.6,'aims with the bow off his back')
+  assert(Math.abs(skin.scene.animations.find(c=>c.name==='Volley').duration-6.6)<1e-5)
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
@@ -68,6 +92,7 @@ for(const id of Object.keys(characterAssets)){
     assert(n>0&&bone)
     if(id==='sakuya')checkSakuya(skin)
     else if(id==='makoto')checkMakoto(skin)
+    else if(id==='juzo')checkJuzo(skin)
     else{
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))

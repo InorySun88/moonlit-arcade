@@ -89,6 +89,12 @@ async function layout(){
       await page.waitForTimeout(1500)
       await page.keyboard.press('KeyB')
       await page.waitForSelector('#satchel[open]')
+      if(mobile&&width>height){
+        const filter=page.locator('#satchel [data-do="slot weapon"]')
+        await filter.tap()
+        assert(!await filter.evaluate(b=>b.matches(':hover')),'touch filter kept the old hover highlight')
+        await page.locator('#satchel [data-do="all"]').tap()
+      }
       const result=await page.evaluate(uid=>{
         const $=q=>document.querySelector('#satchel '+q),press=code=>$('[data-do="'+code+'"]').click()
         const seen=code=>{
@@ -96,6 +102,18 @@ async function layout(){
           const hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)
           return {ok:b.bottom<=clip.bottom+1&&hit?.closest('button')?.dataset.do===code,box:[b.left,b.top,b.right,b.bottom]}
         }
+        // Read-only filters keep the equipment shell and its original inventory rows.
+        // State changes still redraw the wallet and outfit, as tested in the engine path.
+        const shell=['.tabs','.wallet','.slots','.gearList'].map($)
+        const rows=[...shell[3].querySelectorAll('button')]
+        press('slot weapon')
+        if(shell.some(n=>!n.isConnected)||!$('.slots [data-do="slot weapon"]').classList.contains('picked')||
+          $('.rack [data-do="all"]').classList.contains('picked')||!$('.gearList [data-do="view '+uid+'"]'))
+          throw Error('filter replaced its shell or lost the weapon selection')
+        press('all')
+        const all=[...$('.gearList').querySelectorAll('button')]
+        if(all.length!==rows.length||rows.some((r,i)=>all[i]!==r)||!$('.rack [data-do="all"]').classList.contains('picked'))
+          throw Error('unfilter must restore the same inventory rows in the same order')
         press('slot weapon');press('view '+uid)
         const equip=seen('equip '+uid),dismantle=seen('break '+uid)
         press('break '+uid)

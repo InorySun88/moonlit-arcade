@@ -10,7 +10,25 @@ import {gaits,wear,strideLength} from './locomotion.js'
 export function resident(layer,id,ready,remove,releaseView=()=>{}){
   const stand=new T.Group(),p=stand.position
   stand.visible=false
-  let loading,task,state='idle',skin,shade
+  let loading,task,state='idle',skin,shade,practiceTier=null
+  // A disposable drill cannot call the post gunner. Keep his current body for
+  // the return to the post, including offline; only defer upgrades, not downgrades.
+  function fieldTier(){
+    if(practiceTier&&modelTier==='full')return practiceTier
+    if(practiceTier)practiceTier=modelTier
+    return modelTier
+  }
+  function parkForPractice(){
+    // Keep the tier the field already requested, even if it has not mounted yet.
+    if(skin&&!practiceTier)practiceTier=modelTier
+  }
+  function resume(retry=false){
+    if(practiceTier){
+      practiceTier=null
+      skin?.refresh() // joins a pending load, or retries a failed field upgrade
+    }
+    return prepare(retry)
+  }
   stand.addEventListener('removed',()=>{
     loading?.abort();releaseView()
     // mount() has already collected the district geometry and materials.
@@ -30,7 +48,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     globalThis.removeEventListener?.('online',reconnect)
     skin.stop(district)
     if(!district){shade?.geometry.dispose();shade?.material.dispose()}
-    skin=shade=null
+    skin=shade=practiceTier=null
   }
   // Permanent departure and leaving the loading radius do not unload the district.
   function retire(){
@@ -39,6 +57,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     stand.removeFromParent()
   }
   function reconnect(){
+    if(practiceTier&&modelTier==='full')return // retry the hidden upgrade back at the post
     if(state==='failed')prepare(true)
     else if(state==='ready')skin?.refresh()
   }
@@ -61,7 +80,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
           shade.scale.set(1.9,1.21,1);shade.position.y=.016
           stand.add(shade)
           state='ready'
-        })
+        },undefined,undefined,fieldTier)
         await skin.start()
         if(!signal.aborted&&!skin.scene)state='failed'
         return
@@ -94,7 +113,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     const d=(x-p.x)**2+(z-p.z)**2
     return d<.55**2&&d<(from.x-p.x)**2+(from.z-p.z)**2
   }
-  return {stand,prepare,retire,blocks,get loadState(){return state}}
+  return {stand,prepare:resume,parkForPractice,retire,blocks,get loadState(){return state}}
 }
 
 export function fujino(layer,button){

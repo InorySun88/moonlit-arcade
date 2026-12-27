@@ -128,3 +128,5 @@ for(const [tweak,part] of [[null,'本轮挑战 · 碎片 +7 '],[b=>{b.challengeS
 }
 
 console.log('Rewards explained: treasure potion, boss goals and fragments, mastery stages, full cards, locked and newly unlocked switch mastery, next eligible victory, reload and old receipts.')
+
+await import('./check-sun-mastery.mjs')

@@ -370,6 +370,7 @@ function migrate(s){
   if(s.campaignMode===chapter.mode){
     migrateDaggerCycle(s.battle)
     chapter.win(s)
+    G.restoreSunMastery(s)
     unlock(s)
     refresh(s)
     if(s.checkpoint)migrate(s.checkpoint)

@@ -83,7 +83,36 @@ function canAcquireCardDrop(s,id){const d=definition(s,id),policy=acquisitionRul
 function killMasteryRules(s){const a=acquisitionRules(s);return {enabled:a.weaponCards==='equipment_mastery'&&a.masteryMode!=='card_use'&&(!s.battle||s.battle.killMasteryPolicyVersion===2||a.masteryMode==='victory_kills'),thresholds:a.masteryThresholds||[100,150,250],xp:a.masteryXP||{normal:12,elite:30,boss:75,hidden:90},experience:a.experienceMultipliers||(s.battle&&!s.battle.killMasteryPolicyVersion?{normal:1,elite:1,boss:1,hidden:1}:{normal:.5,elite:.7,boss:1,hidden:1})};}
 function masteryCard(t,stage){return t.mastery.shifts?.[Math.min(stage,2)]||t.mastery.cardId;}
 function masteryProgress(s,t){const old=s.equipmentMastery?.[t.mastery.key||t.id];if(old?.version===2)return {...old};const stage=old?.claimed?Math.min(3,t.mastery.amount??1):0;return {version:2,stage,xp:old?.claimed?0:Math.max(0,old?.xp||0),claimed:stage===3};}
-function equipmentMasteryInfo(s,g){if(g?.loan)return null;const t=E.masteryTemplate(content(),g);if(!t?.mastery)return null;const rules=killMasteryRules(s);if(rules.enabled){const p=masteryProgress(s,t),done=p.stage>=3,cardId=masteryCard(t,p.stage);return {id:t.id,name:t.name,cardId,shifts:t.mastery.shifts,amount:1,stage:p.stage,thresholds:[...rules.thresholds],xp:done?rules.thresholds[2]:p.xp,xpRequired:rules.thresholds[Math.min(2,p.stage)],claimed:done,mode:'victory_kills',cardName:content().cards[cardId]?.name||cardId};}const p=s.equipmentMastery?.[t.id]||{xp:0,claimed:false};return {id:t.id,name:t.name,...t.mastery,amount:t.mastery.amount??1,xp:p.claimed?t.mastery.xpRequired:Math.min(p.xp,t.mastery.xpRequired),claimed:!!p.claimed,cardName:content().cards[t.mastery.cardId]?.name||t.mastery.cardId};}
+// Only Challenge can earn these additional cards. The All Cards collection
+// already has them, and its original mastery rewards remain unchanged.
+function sunMasteryEligible(s){return s.campaignMode==='challenge'&&!G.chapterOne.active(s)&&s.weaponTypesOwned.includes('双匕首')&&!!s.loadouts?.daggers?.length;}
+function sunMasteryBonus(s,id){const m=G.relics?.sunMastery;return sunMasteryEligible(s)&&m?.weapons.includes(id)?m.id:null;}
+function earnedSunMastery(s){
+ const m=G.relics?.sunMastery;if(!m||!sunMasteryEligible(s))return [];
+ return m.weapons.filter(id=>{const p=s.equipmentMastery[id];return p?.version===2&&p.stage===3&&p.claimed===true&&p.xp===0;});
+}
+function grantSunMastery(s,weaponId){
+ const id=sunMasteryBonus(s,weaponId),earned=earnedSunMastery(s);
+ if(!id||!earned.includes(weaponId)||(s.souls.red[id]||0)>=earned.length)return false;
+ const name=content().equipment[weaponId].name;
+ return grantCard(s,id,1,{type:'equipment_mastery',equipmentId:weaponId,stage:3,label:name+'熟练度第3段额外奖励'}).ok;
+}
+// A version-2, completed third stage is the permanent receipt, including
+// weapons subsequently salvaged. A partial/legacy track is not such evidence.
+// Top up to the number of earned copies; never replace an owned copy or deck.
+function restoreSunMastery(s){
+ const earned=earnedSunMastery(s);if(!earned.length)return;
+ const id=G.relics.sunMastery.id,old=s.souls.red[id]||0,b=s.battle,sources=b?.rewardSources,sourceCount=sources?.length||0;
+ for(const weaponId of earned.slice(old))grantSunMastery(s,weaponId);
+ // Continue during combat must not report a migrated inventory as that fight's loot.
+ const gain=(s.souls.red[id]||0)-old;
+ if(gain&&s.battle?.rewardStart?.counts){
+  const counts=s.battle.rewardStart.counts,key='red:'+id;
+  counts[key]=(counts[key]||0)+gain;
+ }
+ if(gain&&b){if(sources)sources.length=sourceCount;else delete b.rewardSources;}
+}
+function equipmentMasteryInfo(s,g){if(g?.loan)return null;const t=E.masteryTemplate(content(),g);if(!t?.mastery)return null;const rules=killMasteryRules(s);if(rules.enabled){const p=masteryProgress(s,t),done=p.stage>=3,cardId=masteryCard(t,p.stage);return {id:t.id,name:t.name,cardId,shifts:t.mastery.shifts,...(sunMasteryBonus(s,t.id)&&{bonusCard:sunMasteryBonus(s,t.id)}),amount:1,stage:p.stage,thresholds:[...rules.thresholds],xp:done?rules.thresholds[2]:p.xp,xpRequired:rules.thresholds[Math.min(2,p.stage)],claimed:done,mode:'victory_kills',cardName:content().cards[cardId]?.name||cardId};}const p=s.equipmentMastery?.[t.id]||{xp:0,claimed:false};return {id:t.id,name:t.name,...t.mastery,amount:t.mastery.amount??1,xp:p.claimed?t.mastery.xpRequired:Math.min(p.xp,t.mastery.xpRequired),claimed:!!p.claimed,cardName:content().cards[t.mastery.cardId]?.name||t.mastery.cardId};}
 function masteryFull(s,id){return (s.souls.red[id]||0)>=(id==='link_reset'?1:3);}
 // Read-only: the next prize can change while this victory's other rewards settle.
 function nextMasteryPrize(s,next){return {nextFull:masteryFull(s,next),locked:G.chapterOne?.cardAllowed(s,definition(s,next))===false&&(G.chapterOne.active(s)?'lord':'bond')};}
@@ -91,7 +120,7 @@ function awardKillMastery(s,defeated){const b=s.battle,r=killMasteryRules(s),t=b
  if(G.chapterOne?.cardAllowed(s,definition(s,id))===false){p.xp=r.thresholds[p.stage];break;}
  p.xp-=r.thresholds[p.stage++];const full=masteryFull(s,id);steps.push({id,full});
  if(!full)grantCard(s,id,1,{type:'equipment_mastery',equipmentId:t.id,stage:p.stage,label:t.name+'熟练度第'+p.stage+'段奖励'});
- else {s.materials++;G.log(s,t.name+' · '+definition(s,id).name+'已满，魂晶 +1');}}p.claimed=p.stage>=3;if(p.claimed)p.xp=0;(s.equipmentMastery??={})[t.mastery.key||t.id]=p;G.log(s,t.name+' · 战斗熟练度 +'+gain+'（'+p.stage+'/3段）');const next=p.claimed?null:masteryCard(t,p.stage);return {equipmentId:t.id,name:t.name,xp:gain,stageBefore:before,stageAfter:p.stage,steps,...(next&&{next,...nextMasteryPrize(s,next),progress:p.xp,need:r.thresholds[p.stage]})};}
+ else {s.materials++;G.log(s,t.name+' · '+definition(s,id).name+'已满，魂晶 +1');}}p.claimed=p.stage>=3;if(p.claimed)p.xp=0;(s.equipmentMastery??={})[t.mastery.key||t.id]=p;if(p.claimed&&grantSunMastery(s,t.id))steps.at(-1).bonus=G.relics.sunMastery.id;G.log(s,t.name+' · 战斗熟练度 +'+gain+'（'+p.stage+'/3段）');const next=p.claimed?null:masteryCard(t,p.stage);return {equipmentId:t.id,name:t.name,xp:gain,stageBefore:before,stageAfter:p.stage,steps,...(next&&{next,...nextMasteryPrize(s,next),...(p.stage===2&&sunMasteryBonus(s,t.id)&&{nextBonus:sunMasteryBonus(s,t.id)}),progress:p.xp,need:r.thresholds[p.stage]})};}
 function monsterXP(s,e){
  if(e.part)return 0;
  const rank=e.rewardKind||e.kind, factor=killMasteryRules(s).experience[rank]??1;
@@ -1029,7 +1058,7 @@ H.dispatch=(s,a)=>{profile(s);if(s.gameOver&&a.type!=='loadCheckpoint')return no
 // Guests can trigger the same phase, shield and reward checks as normal cards,
 // but the owner's hand and turn must not restart in the middle of a demonstration.
 const settleGuestCard=s=>afterAction(s);
-Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,setThreat,answerSkill,willAnswer,nextBlow,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,nextMasteryPrize,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
+Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,setThreat,answerSkill,willAnswer,nextBlow,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,nextMasteryPrize,restoreSunMastery,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
 if(typeof module==='object'&&module.exports)require('./katana-combat.js')(G);else globalThis.installKatanaCombat(G);
 G.applyContent(G.getContent());
 if(typeof module==='object'&&module.exports)require('./room-exploration.js')(G);else if(globalThis.installRoomExploration)globalThis.installRoomExploration(G);

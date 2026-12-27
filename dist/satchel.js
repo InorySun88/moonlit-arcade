@@ -44,7 +44,7 @@ function gem(key,g){
   return '<span class="slotSymbol'+(g?'':' vacant')+'"><img alt="" loading="lazy" src="'+art+'"></span>'
 }
 function masteryLine(m){
-  return m?.shifts?.map((id,i)=>'<span class="'+(i<m.stage?'learned':i===m.stage?'next':'')+'">'+html(catalog.cards[id].name)+'</span>').join('<i>›</i>')||''
+  return m?.shifts?.map((id,i)=>'<span class="'+(i<m.stage?'learned':i===m.stage?'next':'')+'">'+html(catalog.cards[id].name)+(i===2&&m.bonusCard?' + '+html(catalog.cards[m.bonusCard].name):'')+'</span>').join('<i>›</i>')||''
 }
 const title=g=>html(g.name)+(g.upgrade?' +'+g.upgrade:'')
 const counts=ids=>{const m=new Map();for(const i of ids)m.set(i,(m.get(i)||0)+1);return m}
@@ -95,10 +95,10 @@ export function feats(r,translate=(en,zh)=>zh){
   }
   const m=r.mastery
   if(m){
-    const steps=m.steps.map(({id,full},i)=>'<b>'+translate('Stage '+(m.stageBefore+i+1)+' done: ','第 '+(m.stageBefore+i+1)+' 段达成：')+
-      (full?translate(card(id)+' is full, 1 Soul Crystal instead',card(id)+'已满，改得魂晶'):translate('learned ','习得')+card(id))+'</b>').join(' ')
+    const steps=m.steps.map(({id,full,bonus},i)=>'<b>'+translate('Stage '+(m.stageBefore+i+1)+' done: ','第 '+(m.stageBefore+i+1)+' 段达成：')+
+      (full?translate(card(id)+' is full, 1 Soul Crystal instead',card(id)+'已满，改得魂晶'):translate('learned ','习得')+card(id))+(bonus?translate(' + bonus ','；额外习得')+card(bonus):'')+'</b>').join(' ')
     const gate=m.locked==='lord'?translate('after Scarlet Moon falls','需先击败绯月'):translate('after your bond deepens','需先提升好感')
-    const prize=m.nextFull?translate('1 Soul Crystal','魂晶'):card(m.next)
+    const prize=(m.nextFull?translate('1 Soul Crystal','魂晶'):card(m.next))+(m.nextBonus?translate(' + bonus ','，另得')+card(m.nextBonus):'')
     out.push('<p>'+(steps?steps+'<br>':'')+html(m.name)+'　'+(!m.next?translate('Mastery complete','熟练已满'):
       m.progress>=m.need?translate('Mastery full. Win once more'+(m.locked?' '+gate:'')+' for ','熟练已满，'+(m.locked?gate+'，':'')+'再胜一场可得')+prize:
       translate('Mastery +','熟练 +')+m.xp+'　·　'+m.progress+' / '+m.need+translate(', then ','，满后得')+prize+(m.locked?translate(' ('+gate+')','（'+gate+'）'):''))+'</p>')

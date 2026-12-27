@@ -63,7 +63,7 @@
 | [全城巡游](../../check-castle.mjs) | 13 区共 2,142 间、105,835 格、2,936 处门洞、19 对常规入口。自动战斗 208 场，逐区存读档。最大写入 4,577,956 字节。 |
 | `node check-campaign-modes.mjs --browser` | 使用 Playwright 和 Chromium 复测双模式标题、开场交接、继续、取消覆盖、空间不足、自由镜头和删档隔离。设置 `BARRACKS_CAPTURES` 可保存标题截图。 |
 | `node check-outer-details.mjs` | 整段保持模型请求未完成，核对无隐形碰撞、瞄点、飞行弩箭、命中前封墙和单次开墙。 |
-| `node check-chapel-walk.mjs --reverse` 和 `node check-cellar-journey.mjs` | 闯关档从外墙五处宝箱取得徽片，击败绯月后向藤乃交到好感 5 级，再检查后区大剑宝箱。 |
+| `node check-chapel-walk.mjs --reverse` | 当时与旧版 `check-cellar-journey.mjs` 配合，闯关档从外墙五处宝箱取得徽片，击败绯月后向藤乃交到好感 5 级，再检查后区大剑宝箱。后者是 [#87 历史验收](../03-scarlet-cellar/acceptance.md#回归记录)，不作为现行门禁测试。 |
 | [跨区与机关](../../check-wall.mjs) | 21 道机关状态可读回，两座悬梯需从上方放下。地下道经北窖到逆潮闸，回程可原路或升桥。 |
 | `npm test` | 野外遇敌、场景、RPG 和[连招检查](../../check-combos.mjs)通过。红莲流三个回合均为 6/6，覆盖 18 条路线。 |
 

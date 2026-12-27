@@ -362,6 +362,16 @@ function sheet(z){
   if(d===6&&z.level!==1)return z.level<1?12:13
   return d
 }
+// Keep the native picker complete before showing the dialog (including to assistive
+// technology). Reopening the same district need not replace hundreds of option nodes.
+// Check the actual labels/ids, not just the district: language, seed or names can change.
+function fillRoomPicker(picker,prompt,rooms,label){
+  const options=picker.options
+  const same=options.length===rooms.length+1&&options[0].value===''&&options[0].textContent===prompt&&
+    rooms.every((room,i)=>options[i+1].value===String(room.id)&&options[i+1].textContent===label(room,i))
+  if(!same)picker.replaceChildren(new Option(prompt,''),...rooms.map((room,i)=>new Option(label(room,i),String(room.id))))
+  if(picker.selectedIndex!==0)picker.selectedIndex=0
+}
 export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin,initialRegion},reveal){
   const nav=$('regions'),container=$('rooms'),picker=$('roomPicker'),places=$('landmarks'),floors=$('floors'),routes=$('routes')
   const visited=trip.state.visited,active=map.area.id
@@ -397,7 +407,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     $('visited').textContent=txt('Explored ','已探索 ')+count+' / '+all.length+'　·　'+txt('Castle ','全城 ')+Object.keys(visited).length
     $('chartTitle').textContent=title(area.area)
     tab.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id)))
-    for(const el of [container,picker,places,floors,routes])el.replaceChildren()
+    for(const el of [container,places,floors,routes])el.replaceChildren()
     container.classList.toggle('cellar',!!area.survey)
     // Keeps the tabs in one row on every floor, with or without a gold-road room.
     container.classList.toggle('procession',!!road)
@@ -426,7 +436,6 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     }
     const prompt=txt('Go to a room…','选择房间前往…')
     picker.setAttribute('aria-label',prompt)
-    picker.add(new Option(prompt,''))
     picker.onchange=()=>{if(picker.value)jump(area,area.zones.get(+picker.value))}
     const locate=(type,en,zh,room,cell,aim)=>{
       const z=room??all.find(z=>z.type===type)
@@ -631,10 +640,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     // Wall and avenue sheets show one floor at a time: draw a room when its
     // floor is first shown. The journey cannot change while the map is open.
     const drawnRooms=[]
-    for(const [i,z] of all.entries()){
-      picker.add(new Option(labelOf(z,i),String(z.id)))
-      if(area.survey)draw(z,i)
-    }
+    fillRoomPicker(picker,prompt,all,labelOf)
+    if(area.survey)for(const [i,z] of all.entries())draw(z,i)
     let overview=true,deck=local?currentFloor:1
     const tower=document.createElement('button')
     function filter(level,room){

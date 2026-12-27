@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {buildMap,span} from './dist/area.js'
-import {minimap,floorAt} from './dist/atlas.js'
+import {minimap,floorAt,atlas} from './dist/atlas.js'
 import {buildCastle} from './dist/castle.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
@@ -100,3 +100,47 @@ for(const g of gates){
 }
 assert(repainted>5,'closed gates must show: '+repainted)
 console.log('Minimap: '+cells+' cells on foot match a new map; no floor samples when crossing.')
+
+// The complete named list must be usable in the reveal callback, without later work.
+{
+  const node=()=>{
+    const own={},list=[],anything=new Proxy(()=>anything,{get:(o,k)=>k===Symbol.toPrimitive?()=>0:k===Symbol.iterator?()=>[].values():anything})
+    return new Proxy(list,{
+      get:(o,k)=>k in own?own[k]:k==='length'||k===Symbol.iterator||typeof k==='string'&&+k>=0?o[k]:
+        k==='add'||k==='append'?(...a)=>{o.push(...a)}:k==='replaceChildren'?(...a)=>{o.splice(0,Infinity,...a)}:
+        k==='querySelector'?()=>null:k==='querySelectorAll'?()=>[]:k==='children'||k==='options'?o:anything,
+      set:(o,k,v)=>{own[k]=v;return true}
+    })
+  }
+
+  const nodes={}
+  let made=0
+  globalThis.Option=function(text,value){this.textContent=text;this.value=value;made++}
+  globalThis.document={getElementById:id=>nodes[id]??=node(),createElement:node}
+  globalThis.innerHeight=390
+  try{
+    let locale='zh',revealCount=0
+    const rooms=[...area.zones.values()],open=()=>atlas({trip:journey,map:area,currentRoom:0,currentFloor:1,
+      txt:(en,zh)=>locale==='zh'?zh:en,preview:()=>false},()=>{
+      assert.deepEqual(Array.from(nodes.roomPicker).slice(1).map(o=>o.value),rooms.map(z=>String(z.id)))
+      assert.equal(nodes.roomPicker.selectedIndex,0)
+      revealCount++
+    })
+    open()
+    const built=made,initial=nodes.roomPicker[1]
+    assert.equal(built,rooms.length+1)
+    nodes.roomPicker.selectedIndex=3;open()
+    assert.equal(made,built,'reopening a matching list should allocate no room options')
+    assert.equal(nodes.roomPicker[1],initial)
+    locale='en';open()
+    assert.notEqual(nodes.roomPicker[1].textContent,initial.textContent)
+    const renamed=rooms[0],original=renamed.en
+    try{
+      renamed.en='Changed <room> & name';open()
+      assert(nodes.roomPicker[1].textContent.endsWith(renamed.en))
+    }finally{renamed.en=original}
+    assert.equal(revealCount,4)
+  }finally{
+    for(const k of ['document','Option','innerHeight'])delete globalThis[k]
+  }
+}

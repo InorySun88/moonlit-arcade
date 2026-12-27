@@ -174,3 +174,5 @@ for(const [family,style,card] of [['katana','oboro','katana_basic'],['greatsword
  assert(b.events.some(e=>e.type==='great-charge'))
 }
 console.log('Breach and ordinary wave handoff, weapon heat/gauges/piles, one payout, actual end-turn and save resume passed.')
+// The same CI gate also checks the 3D arrival, including contacts after a multi-wave AoE.
+await import('./check-wave-entry.mjs')

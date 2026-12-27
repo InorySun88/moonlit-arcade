@@ -378,6 +378,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(!Number.isInteger(at.zone)||!Number.isInteger(at.node)||!room(at.node,at.zone)||!Number.isFinite(p?.yaw))return false
     const target=area(at.zone)
     restoreGates(at)
+    // The greybox raises two formerly flat departure lips. In an earned v7 save on
+    // precisely that old plane, keep x/z, cell and story receipts; shift only the feet.
+    const before=target.curtain?.ruins&&p&&target.at(p.x,p.z,p.y)
+    if(before?.ruinDrop&&before.id===at.node&&Math.abs(p.y-before.h)<.001){
+      const h=target.floor(p.x,p.z,false,p.y)
+      if(h>p.y&&target.clear(p.x,p.z,.29,0,h,p))p.y=h
+    }
     const tile=restoreCell(target,p)
     return tile?.id===at.node&&(!rollback||at.safe&&safeSpot(target,tile,room(at.node,at.zone)))
   }
@@ -947,7 +954,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(target.mirror?.high&&!s.roomExploration.rooms[id+':'+target.id]?.visited[target.cell])return '请从后区高处步行到归镜'
     const ladder=(next.curtain||next.avenuePlan||next.vintage||next.chapel)?.ladders.find(g=>g.trigger===target||target.returnMirror?.ladder===g)
-    if(ladder&&!ladder.open)return next.vintage||next.chapel?'悬梯只能从后区高处的归镜放下':'悬梯只能从后区七层的归镜放下'
+    if(ladder?.ruin&&!ladder.open&&!s.roomExploration.rooms[id+':'+target.id]?.visited[target.cell])return '首次须沿废墟步行，从另一端解锁。'
+    if(ladder&&!ladder.open&&!ladder.ruin)return next.vintage||next.chapel?'悬梯只能从后区高处的归镜放下':'悬梯只能从后区七层的归镜放下'
     if(target.bolt&&!target.bolt.open&&target===target.bolt.trigger&&!s.visited[id+':'+target.id])return '须从塔内打开南扉'
     if((id===1||id===10||id===11)&&!s.visited[id+':'+target.id])
       return id===1?'初访请沿路标步行':'请先从后区进入塔内'
@@ -1242,6 +1250,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
     }
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
+    if(location?.ruinDrop)return '沿斜面抵达断口 · '+location.ruinDrop.name+'（单向）'
     if(location?.drop)return '跳下城墙 · 占星工坊天台（单向）'
     if(location?.rear&&!location.rear.open&&location===location.rear.trigger)return '抽开'+location.rear.bolt+'门闩'
     const route=chapterDoor()
@@ -1258,7 +1267,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(raisedLift())return map.foundry||map.keep?'查看升降井':'放下'+(s.zone===7?'时计塔':'主塔')+'升降梯'
     if(location?.bolt&&!location.bolt.open)return location===location.bolt.lock?'查看南扉':'抽开'+location.bolt.name+'南扉门闩'
     const ladder=atLadder()
-    if(ladder&&(location===ladder.trigger||p.rewardClaimed)){
+    if(ladder&&(ladder.ruin||location===ladder.trigger||p.rewardClaimed)){
+      if(ladder.ruin)return ladder.open?(location===ladder.low?'沿检修梯上行':'沿检修梯下行'):location===ladder.trigger?'解开'+ladder.name:'查看锁住的检修梯'
       if(ladder.open)return location===ladder.foot?'沿悬梯上行':'沿悬梯下行'
       return location===ladder.trigger?'放下'+ladder.name:'查看悬梯'
     }
@@ -1330,8 +1340,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     const g=mechanism()
     const ladder=atLadder()
+    if(ladder?.ruin&&!ladder.open&&location!==ladder.trigger)return {ok:false,reason:'检修梯在另一端锁住了。'}
     if(ladder&&!ladder.open&&location===ladder.foot&&record().rewardClaimed)return {ok:false,reason:'悬梯收在上站，须从后区高处放下。'}
-    if(ladder?.open&&(location===ladder.trigger||record().rewardClaimed))return {ok:true,ladder:location===ladder.foot?ladder.trigger:ladder.foot}
+    if(ladder?.open&&(ladder.ruin||location===ladder.trigger||record().rewardClaimed))return {ok:true,ladder:location===ladder.foot?ladder.trigger:ladder.foot}
     if(map.vintage&&ladder&&!ladder.open&&location===ladder.trigger){
       ladder.open=true
       s.roomExploration.cellar|=ladder.bit

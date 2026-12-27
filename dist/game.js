@@ -9,6 +9,7 @@ import {fujino} from './fujino.js'
 import {juzo} from './juzo.js'
 import {volleyCaption} from './field-post-story.js'
 import {awakening} from './awakening.js'
+import {ladderAxis,reachableLip,ruinArrival,ruinLookout} from './workshop-ruins.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
@@ -112,7 +113,7 @@ async function boot(){
   // while the title's sheets and Yinling are still downloading.
   const [data,parts,source]=await Promise.all([json('area'),json('sculta'),json('rules/world-map')])
   const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
-  const origin=buildMap(data),world={},layer=new T.Group()
+  const origin=buildMap({...data,ruinedWorkshops:params.get('workshop')==='ruins'}),world={},layer=new T.Group()
   const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
   scene.add(layer)
   const fieldAirMaterials={}
@@ -168,7 +169,18 @@ async function boot(){
   }
   let storage
   // The guest tour has no campaign storage, even when opened from a challenge title.
-  if(!demo)try{storage=window.localStorage}catch{}
+  if(!demo)try{
+    const disk=window.localStorage
+    storage=params.get('workshop')==='ruins'?{
+      getItem:k=>disk.getItem('workshop-ruins-preview:'+k),
+      setItem:(k,v)=>disk.setItem('workshop-ruins-preview:'+k,v),
+      removeItem:k=>disk.removeItem('workshop-ruins-preview:'+k)
+    }:disk
+  }catch{}
+  if(params.get('workshop')==='ruins'){
+    // Switching between all-cards and campaign may not silently leave the preview sandbox.
+    $('modeChallenge').href='?workshop=ruins&mode=challenge';$('modeAll').href='?workshop=ruins'
+  }
   const saveKey=saveSlot(mode)
   const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode)
   addEventListener('storage',e=>{
@@ -737,7 +749,7 @@ async function boot(){
     const {to,steps}=path
     if(t.drop===to||t.transfer?.to===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
       aimGuide(null)
-      const tag=t.drop===to?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?.end===to?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
+      const tag=t.ruinDrop?.to===to?txt('Drop to the marked landing',t.ruinDrop.name):t.drop===to?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?.end===to?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
       if(tag!==targetName.textContent)targetName.textContent=tag
       return
     }
@@ -759,6 +771,7 @@ async function boot(){
     if(t?.id!==id)return
     if(map.curtain){
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
+      const vistaRuin=ruinLookout(t);if(vistaRuin)return {label:txt(vistaRuin.en,vistaRuin.zh),target:vistaRuin.target}
       const shot=wallLookout(t.zone)
       if(shot)return {label:txt(shot.en,'眺望'+shot.name),target:shot.target}
       return
@@ -1033,7 +1046,7 @@ async function boot(){
       if(vista.ledge)camera.position.set(0,player.y+1.68,-451.2)
       // Look between the two lower petals. At the parapet the ribs hide the avenue.
       if(vista.rose)camera.position.set(0,player.y+1.68,-330.5)
-      camera.fov=vista.shaft?(mobile?69:54):vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
+      camera.fov=vista.ruin?(mobile?54:46):vista.shaft?(mobile?69:54):vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
       camera.lookAt(vista.x,vista.focus,vista.z)
     }
     if(entrance){
@@ -1721,6 +1734,20 @@ async function boot(){
       if(ride)return
       release()
       leaveLookout()
+      const ruin=map.at(player.x,player.z,player.y)?.ruinDrop
+      if(ruin&&ruin.to===to){
+        if(!reachableLip(ruin,player.x,player.z)){hint(txt('Walk up to the broken lip first.','先走到斜面尽头的断口。'));return}
+        const start=player.clone(),end=ruinArrival(ruin),{dx,dz}=ruin
+        const across=wrap(Math.atan2(dx,dz));heading=across;portrait=false;entrance=null
+        hero.root.visible=true;body.classList.add('riding')
+        let time=0
+        ride=(dt,p,cam)=>{time+=motion.checked?dt:1;const t=clamp(time/.73)
+          p.set(lerp(start.x,end.x,t),lerp(start.y,end.y,t*t)+.27*sin(PI*t),lerp(start.z,end.z,t))
+          ride.air=sin(PI*t);ride.bend=0
+          cam.position.set(p.x-dx*2.65+dz*1.0,p.y+2.2,p.z-dz*2.65-dx*1.0)
+          cam.lookAt(p.x+dx*.5,p.y+.85,p.z+dz*.5);cam.updateMatrixWorld();return t>=1}
+        ride.drop=to;return
+      }
       const start=player.clone(),lip=map.curtain.jump.edge.x-.7
       heading=PI/2;portrait=false;entrance=null
       hero.root.visible=true
@@ -1744,6 +1771,19 @@ async function boot(){
       if(ride)return
       release()
       const start=player.clone(),up=to.h>start.y
+      const ru=map.curtain?.ruins?.lifts.find(g=>g.open&&(g.high===to||g.low===to)&&
+        (map.at(start.x,start.z,start.y)===g.high||map.at(start.x,start.z,start.y)===g.low))
+      if(ru){
+        const a=ladderAxis(ru),dest={x:to.x,y:to.h,z:to.z},distance=Math.abs(to.h-start.y),duration=1.6+distance/3.3
+        let time=0;heading=0;portrait=false;entrance=null;hero.root.visible=true;body.classList.add('riding')
+        ride=(dt,p,cam)=>{time+=motion.checked?dt:duration;const t=clamp(time/duration),
+          walk=fade(t,0,.14),board=fade(t,.14,.23),on=fade(t,.23,.76),off=fade(t,.76,.86),land=fade(t,.86,1)
+          const sx=lerp(start.x,a.nearX,walk),sz=lerp(start.z,a.nearZ,walk)
+          p.set(lerp(lerp(sx,a.x,board),dest.x,land),lerp(start.y,dest.y,on),lerp(lerp(lerp(sz,a.z,board),a.nearZ,off),dest.z,land))
+          ride.grip=board*(1-off);cam.position.set(p.x-.98,p.y+1.6,p.z-1.52)
+          cam.lookAt(p.x,p.y+.8,p.z);cam.updateMatrixWorld();return t>=1}
+        ride.base=ru.low.h;ride.up=up;ride.landing=to;return
+      }
       const side=map.curtain||map.vintage?1:-1
       const rail=to.z+side*(up?4.64:-2.96)
       heading=side===1?PI:0;portrait=false;entrance=null

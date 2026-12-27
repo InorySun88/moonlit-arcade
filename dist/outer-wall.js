@@ -30,7 +30,7 @@ export function buildOuterWall(parts){
   buildVotives(parts)
   const actions=[observatoryGrilles(parts),outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
     hardware(parts,winch,winch.exit),hardware(parts,winch,winch.west),...layout.curtain.devices
-    .filter(g=>g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach).map(g=>hardware(parts,g))].filter(Boolean)
+    .filter(g=>!g.ruin&&(g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach)).map(g=>hardware(parts,g))].filter(Boolean)
   return (dt,pos)=>{for(const tick of actions)tick(dt,pos)}
 }
 
@@ -168,13 +168,13 @@ function stonework(parts){
     const {x,z}=zone.cells[0],top=height(zone.cells[0])
     const midX=(zone.v-46+(zone.d-1)/2)*7.6,midZ=(1-zone.u-(zone.w-1)/2)*7.6
     // Where two floors coincide, the cut slab above is already the ceiling.
-    if(zone.cells.length===zone.w*zone.d&&!zone.cells.some(t=>t.above))
+    if(zone.cells.length===zone.w*zone.d&&!zone.cells.some(t=>t.above||t.ruinShaft))
       box(midX,top+.23,midZ,7.6*zone.d+.76,.46,7.6*zone.w+.76,m.stone,slate,0,104)
-    else for(const t of zone.cells)if(!t.above)
+    else for(const t of zone.cells)if(!t.above&&!t.ruinShaft)
       box(t.x,top+.23,t.z,8.36,.46,8.36,m.stone,slate,0,104)
     if(!decor[zone.id])continue
     for(const t of zone.cells){
-      if(t.above?.cut)continue
+      if(t.above?.cut||t.ruinShaft)continue
       for(const a of sides)box(t.x,top-.13,t.z,10.72,.26,.25,m.trim,ash,PI*.25*a,33)
       put(k.abacus,m.bronze,t.x,top-.49,t.z,.44,.43,.44,gold)
     }
@@ -216,13 +216,13 @@ function stonework(parts){
       }
     }
   }
-  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble)portal(e)
+  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.ruinDrop)portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
     if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
     if(e.seal){portal(e);continue}
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue
-    const high=layout.curtain.ladders.some(g=>g.trigger===cell&&nz===1||g.foot===cell&&nz===-1)
+    const high=layout.curtain.ladders.some(g=>!g.ruin&&(g.trigger===cell&&nz===1||g.foot===cell&&nz===-1))
     if(high)continue
     if(!other){
       // Short skirts above the wine cellar never pierce its ceiling.

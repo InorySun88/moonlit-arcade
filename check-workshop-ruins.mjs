@@ -1,0 +1,97 @@
+import './check-workshop-ruins-geometry.mjs'
+// Real game traversal, both modes. Can be run standalone. The old fixture is earned by
+// walking, fighting and speaking to Juzo; do not fabricate a "post-wall" save or unlock bit.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {buildMap} from './dist/area.js'
+import {wallDirections} from './dist/outer-wall-plan.js'
+import {loadTestRules} from './load-test-rules.mjs'
+import {reachableLip,ruinArrival} from './dist/workshop-ruins.js'
+const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
+loadTestRules(read)
+const{createJourney,saveSlot}=await import('./dist/rpg.js')
+const data=JSON.parse(read('area.json')),world=JSON.parse(read('rules/world-map.json'))
+const pos=t=>({x:t.x,y:t.h,z:t.z}),code=t=>t.id+':'+t.cell
+const plain=m=>id=>m.zones.get(id).cells[0]
+const dirs=(m,a,b)=>wallDirections(m,b).get(a)?.steps
+export function drive(j,p){
+ const m=j.map;let time=0,walked=0,exposure=0,roaming=0;const encounters=[]
+ const at=()=>m.at(p.x,p.z,p.y)
+ function settle(){
+   if(!j.state.battle)j.fieldContact(p,0,time)
+   if(j.state.battle){
+     encounters.push(j.state.battle.worldEventId||j.state.battle.scenario||j.state.node)
+     for(let n=0;j.state.battle&&n<180;n++)assert(j.dispatch({type:'auto'}).ok)
+     assert.equal(j.receipt?.outcome,'win','actual battle '+j.state.node);j.leave();j.enter(p,0)
+   }
+ }
+ function move(x,z){
+   for(let k=0;k<260;k++){
+     const dx=x-p.x,dz=z-p.z,len=Math.hypot(dx,dz);if(len<.012)return
+     const old={...p},f=Math.min(1,.115/len);m.walk(p,dx*f,dz*f,.29,j.guardBoundary);j.enter(p,0)
+     if(!j.state.battle){
+       const log=j.state.roomExploration,dist=log.fieldRisk?.distance||0,target=log.fieldRisk?.target||0
+       j.walkRisk(p,0,Math.hypot(p.x-old.x,p.z-old.z))
+       exposure+=Math.max(0,(j.state.battle?target:log.fieldRisk?.distance||0)-dist)
+       if(j.state.battle)roaming++
+     }
+     walked+=Math.hypot(p.x-old.x,p.z-old.z,p.y-old.y);settle();time+=.05
+     assert(k<259,'blocked '+code(at())+' @ '+[p.x,p.y,p.z]+' towards '+[x,z]+'; '+j.prompt())
+   }
+ }
+ const close=(a,b)=>Math.abs(a-b)<.01
+ function reach(goal){
+   const from=at(),way=wallDirections(m,goal);assert(way.has(from),'no path '+code(from)+'→'+code(goal))
+   for(let t=at();t!==goal;t=at()){
+     const next=way.get(t)?.to;assert(next,'stale guide '+code(t))
+     if(t.drop===next){
+       const d=t.ruinDrop
+       if(d){move(d.edge.x-d.dx*.75,d.edge.z-d.dz*.75);assert(reachableLip(d,p.x,p.z));assert(p.y>t.h+1.31)}
+       const res=j.interact();assert.equal(res.drop,next,'real drop interaction '+j.prompt())
+       Object.assign(p,d?ruinArrival(d):pos(next));j.enter(p,0);settle();move(next.x,next.z)
+     }else if(t.h!==next.h&&close(t.x,next.x)&&close(t.z,next.z)){
+       const l=m.curtain.ruins.lifts.find(l=>l.open&&[l.high,l.low].includes(t)&&[l.high,l.low].includes(next));assert(l)
+       const res=j.interact();assert.equal(res.ladder,next,'only the earned ladder links these stacked cells')
+       Object.assign(p,pos(next));j.enter(p,0);settle()
+     }else move(next.x,next.z)
+     assert.equal(at(),next,'unexpected physical endpoint')
+   }
+ }
+ j.enter(p,0);settle();return {at,reach,move,encounters,get walked(){return walked},metrics(){return [walked,exposure,roaming]}}
+}
+export function testMode(mode,earned,onSave=()=>{}){
+ const key=saveSlot(mode),memory=new Map([[key,earned]]),store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
+ const load=(enabled=true)=>{const j=createJourney(world,buildMap({...data,ruinedWorkshops:enabled}),store,221,mode)
+   const p=j.begin();assert(j.saved&&!j.replacing&&!j.blocked,'not a playable legacy save');return {j,p,d:drive(j,p)}}
+ let {j,p,d}=load(),m=j.map,w=m.curtain
+ const get=(id)=>plain(m)(id),reach=t=>d.reach(t)
+ function reload(note){const tile=code(d.at()),doors={...j.state.roomExploration.wallDoors},receipts=JSON.stringify(j.state.worldState?.receipts)
+   assert(j.save(p,0));onSave(note,memory.get(key));({j,p,d}=load());m=j.map;w=m.curtain
+   assert.equal(code(d.at()),tile);assert.deepEqual({...j.state.roomExploration.wallDoors},doors)
+   assert.equal(JSON.stringify(j.state.worldState?.receipts),receipts);assert.equal(j.state.campaignMode??'all-cards',mode)}
+ for(const [n,b] of [22,92].entries()){
+   const l=w.ruins.lifts[n],r=w.ruins.shafts[n],before=dirs(m,l.foot,l.trigger)
+   assert(!l.open);assert(before>12)
+   if(n===0){reach(get(38));reload('breach');reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
+     assert(!w.outer.open&&!w.tree.open&&!w.clock.open)
+     reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open)
+   }else{assert(j.clearedBoss(m.zones.get(840).bossTile));reach(w.jump.from);assert.equal(j.interact().drop,w.jump.to);Object.assign(p,pos(w.jump.to));j.enter(p,0);reload('roof')}
+   if(n===1){reach(w.ruins.shafts[1].cells.at(-1));reload('star')}
+   // Reload replaces the map; use affordances belonging to the new instance.
+   const lift=w.ruins.lifts[n];reach(lift.foot)
+   assert(!j.interact().ok,'cannot open from wrong side');assert(!lift.open)
+   if(n===0)reload('forge');else reload('bell')
+   const gate=w.ruins.lifts[n],beforeM=d.walked;reach(gate.trigger);const via=d.walked-beforeM;assert(j.interact().cut&&gate.open,'from back');assert(j.state.roomExploration.wallDoors[gate.key]);assert(!w.clock.open&&!w.tree.open)
+   assert.equal(dirs(m,gate.foot,gate.trigger),1);assert.equal(dirs(m,gate.trigger,gate.foot),1)
+   reach(gate.foot);reach(gate.trigger);reload(n?'east-unlocked':'west-unlocked');assert(w.ruins.lifts[n].open)
+   reach(n?w.ruins.shafts[1].cells[0]:w.ruins.shafts[0].cells.at(-1));reload(n?'armillary':'hoist');reach(get(b));if(n===0)assert(j.clearedBoss(m.zones.get(840).bossTile))
+   else{assert(j.clearedBoss(m.zones.get(37).bossTile));reach(w.clock.trigger);assert(j.interact().ok&&w.clock.open);assert(!w.tree.open)
+     reach(w.tree.trigger);assert(j.interact().ok&&w.tree.open);reach(w.tree.back);reach(w.outer.back);reload('camp');assert(w.tree.open&&w.royal.open&&w.clock.open&&w.outer.open);reach(get(33));assert.equal(d.at().id,33);reach(get(43));assert.equal(d.at().id,43)}
+   console.log(mode,'loop',n+1,before,'→1; true guard receipt, rollback and reload',r.material, 'walked over ground before shortcut',via.toFixed(1),'m (scripted small drop excluded); ladder rise',Math.abs(l.high.h-l.low.h).toFixed(2),'m')
+ }
+}
+if(import.meta.url==='file://'+process.argv[1]){
+ const{storyCases}=await import('./check-fujino-guidance.mjs')
+ for(const c of storyCases)testMode(c.mode,c.assistReady)
+}
+

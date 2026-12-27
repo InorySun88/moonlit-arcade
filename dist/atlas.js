@@ -30,7 +30,8 @@ function roomIndex(map){
   const passages=new Map(),stairs=new Map(),docks=new Map(),blockOwners=new WeakMap()
   const add=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v)}
   const link=(from,to,gate)=>{if(from.id!==to.id)add(passages,from.id,{from,to,gate})}
-  const door=({cell:a,other:b,gate,seal})=>{
+  const door=({cell:a,other:b,gate,seal,ruinDrop})=>{
+    if(ruinDrop){link(ruinDrop.from,ruinDrop.to);return}
     const g=gate||seal
     // Tide wards block entry, not escape from the inside. Ordinary doors block both ways.
     const barrier=from=>g?.outward&&from===g.back?null:g

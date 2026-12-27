@@ -1,3 +1,4 @@
+import {ruinEdges,installRuins,lipLevel,moveRuinPacing} from './workshop-ruins.js'
 import {districts,thresholds} from './districts.js'
 import {cellarFloor} from './cellar-floor.js'
 import {cellar,cellarGates} from './cellar-plan.js'
@@ -15,7 +16,7 @@ import {installCurtain,registerRoyalGuide} from './outer-wall-plan.js'
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
-export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[]}){
+export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[],ruinedWorkshops=false}){
   const additions=[belfries,west,crown,clock]
   if(!region){
     rooms=rooms.concat(vaultPlan.rooms,...additions.map(a=>a.rooms))
@@ -28,6 +29,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   const area=regions[region],lift=spire(area,span),deckHeight=lift.height
   const tiles=new Map(),zones=new Map(),walls=[],arches=[],posts=new Map(),steps=[],blocks=[]
   const links=new Set(doors.map(([a,b])=>pair(a,b)))
+  if(!region&&ruinedWorkshops)ruinEdges(links,pair)
   const key=(u,v)=>u+','+v
   // A shaft may cross both a street and a roof. Follow the nearest deck continuously.
   function atLevel(u,v,y){
@@ -202,6 +204,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     }
   }
   const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts),arches,west.reserveDoors):null
+  if(curtain&&ruinedWorkshops)installRuins(zones,arches,curtain,block,walls)
   // Keep the two warded pockets separate in walk and campaign-map checks.
   if(curtain)for(const [id,,,,,,,,,level] of west.rooms){
     if(level<0)zones.get(id).tideWing='depth'
@@ -262,12 +265,13 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     const deck=deckHeight(x,z,y,tread)
     if(deck!==undefined)return deck
     const tile=baseAt(x,z,y)
+    if(tile?.ruinDrop)return lipLevel(tile.ruinDrop,x,z)
     if(tile?.steps)for(const step of tile.steps){
       const {x:sx,z:sz,dx,dz,length,base}=step
       const forward=(sx-x)*dx+(sz-z)*dz,across=abs((sx-x)*dz-(sz-z)*dx)
       if(forward>=-.01&&forward<length&&across<=step.width*.5){
         const t=clamp(forward/length)
-        return lerp(step.h,base,tread&&!step.rubble?Math.floor(t*step.count)/step.count:t)
+        return lerp(step.h,base,tread&&!step.rubble&&!step.ruinRamp?Math.floor(t*step.count)/step.count:t)
       }
     }
     return tile?.h??0
@@ -322,7 +326,7 @@ export function areaMap(compiled,id,entry,north,chapel){
       zone.focus={x:anchor.x,z:anchor.z}
     }
   }
-  if(id===0)markRoyalAscent(map.zones)
+  if(id===0){markRoyalAscent(map.zones);if(map.curtain.ruins)moveRuinPacing(map.zones)}
   // Leave the room centre for its scripted encounter, vault or rest point.
   if(spec&&!map.keep)for(const g of map.survey.devices){
     const r=compiled[id].nodes[g.id]

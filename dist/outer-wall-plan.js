@@ -239,6 +239,7 @@ export function operateWall(wall,g,inside=false){
     g===wall.clock?'占星工坊正门已开。西侧的老树向裂谷倾斜。':
     g===wall.tree?'老树横倒在地裂上，可以沿树干往返外城门和内城门了。':
     g===wall.breach?'重藏轰开了北墙。穿过缺口就是王家工坊。':
+    g.ruin?g.name+'已解锁，可以往返。':
     g.foot?g.name+'已放下，可沿梯往返。':
     g.name+'已开。穿门可回到'+g.back.zone.name+'。'
   return {ok:true,cut:true,event:{text}}
@@ -255,7 +256,8 @@ export function wallDirections(layout,destination,shortcuts=true){
     doors.get(a).push(b)
   }
   const seals=layout.curtain?.seals||[]
-  for(const {cell:a,other:b,gate} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
+  for(const {cell:a,other:b,gate,ruinDrop} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
+    if(ruinDrop){link(ruinDrop.to,ruinDrop.from);continue}
     // The fixed carpet traces the completed main road. Live routes always
     // honour the shutters and the wall, including when inspecting a landmark.
     if(gate&&(gate.observatory?!shortcuts||!gate.open:!gate.open&&(shortcuts||!layout.curtain))){
@@ -337,6 +339,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p){
   const cell=typeof p==='object'&&p&&'x' in p?(w.observatoryMap?.at(p.x,p.z,p.y??p.h)||p):p
   if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495))return observatoryGuide(w,id,p,txt)
   const ladder=w.ladders.find(g=>g.foot.id===id)
+  if(ladder?.ruin)return ladder.open?ladder.name+'已开，可以往返':ladder.name+'从另一侧解锁'
   if(ladder)return ladder.open?'悬梯已放下，可沿梯上行':ladder.name+'收在高处　·　只能从上方放下'
   const tower=w.mirrors.find(g=>g.door===id||g.door+1===id)
   if(tower){

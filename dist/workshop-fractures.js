@@ -37,7 +37,7 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
     }
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   }
-  function rafter(place,u,y,d,len,tilt,binding,face=1,forge=false){
+  function rafter(place,u,y,d,len,tilt,binding,forge=false){
     const part=(g,mat,a,b,k,w,h,s,color,roll=0,range=95)=>place(g,mat,
       u+cos(tilt)*a-sin(tilt)*b,y+sin(tilt)*a+cos(tilt)*b,d+k,w,h,s,color,0,0,roll+tilt,range)
     part(timber,m.fracture,0,0,0,len,.46,.39,forge?0xb57953:0xb69479)
@@ -49,11 +49,9 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
       for(const gap of [.259,.335])part(sleeve,m.bronze,binding+sign*gap,0,0,.532,.042,.50,brass,-PI/2,54)
       if(forge)part(kit.crownMark,m.bronze,binding,-.127,sign*.24+.022,.173,.268,.045,0xffc273,0,28)
       else part(kit.star,m.bronze,binding,0,sign*.242,.16,.18,.19,0xffcc80,0,28)
-    }
-    for(const side of forge?[-1,1]:[face]){
-      const offset=(forge?.283:.262)*side
+      const offset=(forge?.283:.262)*sign
       place(forge?kit.crownMark:kit.star,m.bronze,u+cos(tilt)*binding-sin(tilt)*offset,y+sin(tilt)*binding+cos(tilt)*offset,
-        d+(forge?.13:0),.156,forge?.26:.16,forge?.045:.18,0xffcf76,-PI/2,tilt-(forge?side:1)*PI/2,PI/2,28)
+        d+(forge?.13:0),.156,forge?.26:.16,forge?.045:.18,0xffcf76,-PI/2,tilt-(forge?sign:1)*PI/2,PI/2,28)
     }
     for(let j=0;j<7;j++){
       const h=(j-3)*.054
@@ -135,7 +133,7 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
     arc(top,-3.02,1.63,-.24,1.11,-.18)
     top(spall,m.fracture,-2.66,2.49,-.11,.52,.61,.49,ash,.19,0,-.39)
     top(course,m.fracture,-2.44,2.81,-.09,.56,.40,.59,slate,.11,0,-.61)
-    rafter(top,2.37,1.37,-.19,2.11,.167,-.14,-1)
+    rafter(top,2.37,1.37,-.19,2.11,.167,-.14)
     const edge=z-end
     // A jagged soffit and a chipped wearing course share each surviving guard.
     function parapet(p,length,count,outer=false,sharedEnds=false){
@@ -185,27 +183,36 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
     for(let i=0;i<=posts;i++){
       const x=a+w*i,h=i&&i<posts?.84+.2*rand():1.06
       if(detail||i&&i<posts){
-        p(scantling,m.fracture,x,h*.5,0,.079,h+.04,.079,metal,.11,0,0,98)
+        p(scantling,m.fracture,x,h*.5,0,.079,h+.04,.079,metal,.11,0,0,detail?92:50)
         p(stud,m.bronze,x,h+.035,0,.146,.156,.146,forge?0xdc9459:0xc8ad81,.5,0,0,20)
       }
-      if(i)p(scantling,m.fracture,x-w*.5,(y+h)*.5,0,Math.hypot(w,h-y)+.055,.071,.08,metal,0,0,Math.atan2(h-y,w),96)
+      if(i)p(scantling,m.fracture,x-w*.5,(y+h)*.5,0,Math.hypot(w,h-y)+.055,.071,.08,metal,0,0,Math.atan2(h-y,w),detail?89:47)
       y=h
     }
   }
-  // A narrow fringe is keyed into the slab face. Keep even the high points
-  // below foot level on the flight and drop apertures.
+  // Stagger joints along the slab face. Keep only shallow flakes above the tread.
   function lip(p,a,b,d,forge,guarded){
-    const n=Math.ceil((b-a)/.69),w=(b-a)/n
+    const n=Math.ceil((b-a)/.69),step=(b-a)/n
+    let start=a
     for(let i=0;i<n;i++){
-      const u=a+(i+.5)*w
-      p(spall,m.fracture,u,-.31,d,w*1.36,.51+.19*rand(),.23+rand()*.30,rubble(forge),.33*rand(),0,.38*rand()-.19,48)
-      const h=guarded?.12+.15*rand():.048+.08*rand()
-      p(guarded?course:bond,m.fracture,u,h*.24,d,w*1.08,h,.22+.16*rand(),rubble(forge),-.23*rand(),0,.12*rand()-.06,34)
+      const end=i===n-1?b:a+(i+.76+.48*weather())*step,u=(start+end)/2,w=end-start
+      p(spall,m.fracture,u,-.35,d,w*1.36,.46+.24*rand(),.19+rand()*.34,rubble(forge),.48*rand()-.24,0,.44*rand()-.22,43)
+      const h=guarded?.10+.18*rand():.03+.068*rand()
+      const cap=guarded?course:weather()<.32?scree:bond
+      p(cap,m.fracture,u,h*.21,d,w*1.08,h,.17+.23*rand(),rubble(forge),.39*rand()-.19,0,.14*rand()-.07,29)
+      start=end
     }
   }
   const cuts=new Map(fractures.map(f=>[f.t,f]))
   const below=new Map()
   for(const t of layout.tiles.values())if(t.above?.ruinBrokenDeck)below.set(t.above,t)
+  // When the corners on both sides are lost, carry the post on a short tie
+  // spanning the opening. Test just inside each bay, off the shared boundary.
+  function bearing(p,e,u){
+    if(cuts.has(e.cell)&&cuts.has(e.other)&&[e.cell,e.other].every(t=>
+      unsupported(t,e.x+u*e.nz+.02*(t.x-e.x),e.z-u*e.nx+.02*(t.z-e.z),t.h)))
+      p(scantling,m.fracture,u,-.19,0,.42,.43,5.51,0x90664d,0,0,0,103)
+  }
   for(const e of layout.walls){
     if(!e.ruinWindow||e===sample.wall)continue
     const {x,z,base:h,cell:t,nx,nz}=e,yaw=Math.atan2(nx,nz),forge=x<0
@@ -234,6 +241,11 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
         foot(spall,m.fracture,u,.031,-.91,1.21,.16,.68,rubble(forge),side*.37,0,-.04,36)
         foot(timber,m.fracture,u-.23*side,.022,-1.24,1.46,.102,.25,forge?0xa56648:0x896a52,-side*.52,0,0,32)
         foot(scree,m.fracture,u+.47*side,.036,-.73,.79,.15,.64,tone(),side*.26,0,0,33)
+        // Stacked losses shed an extra broken end onto the first intact floor.
+        if(t.above?.ruinBrokenDeck){
+          foot(course,m.fracture,u-.91*side,.018,-1.03,1.09,.147,.58,ash,-side*.61,0,.08,34)
+          foot(timber,m.fracture,u+.17*side,.041,-1.78,1.96,.134,.21,forge?0x8a573d:0x7f6960,side*.35,0,0,32)
+        }
         chips(foot,u,-.57,2.14,1.43,13)
       }
     }
@@ -245,16 +257,17 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
     const n=view?11:outside?7:3,w=(b-a)/n
     for(let i=0;i<n;i++){
       const dy=.095+rand()*(outside?.26:.12)
-      p(view?course:bond,m.fracture,a+(i+.5)*w,dy*.34,0,w*1.10,dy,outside?.67:.46,rubble(forge),rand()*.09-.045,0,.08*rand()-.04,80)
+      p(view?course:bond,m.fracture,a+(i+.5)*w,dy*.34,0,w*1.10,dy,outside?.67:.46,rubble(forge),rand()*.09-.045,0,.08*rand()-.04,outside?68:32)
     }
     guard(p,a+(a===-3.8?.55:0),b-(b===3.8?.55:0),forge,outside||view?3:2,outside||view)
     for(const s of sides){
       if(s<0?a>-3.8:b<3.8)continue
       const u=s*3.28
+      bearing(p,e,u)
       if(!outside&&!window){
         const dy=.98+.33*rand()
-        p(bond,m.fracture,u,dy*.5,0,.44,dy+.12,.46,rubble(forge),0,0,0,98)
-        p(spall,m.fracture,u,dy+.018,0,.48,.26+.18*rand(),.51,tone(),s*.16,0,s*.32,45)
+        p(bond,m.fracture,u,dy*.5,0,.44,dy+.12,.46,rubble(forge),0,0,0,55)
+        p(spall,m.fracture,u,dy+.018,0,.48,.26+.18*rand(),.51,tone(),s*.16,0,s*.32,30)
         continue
       }
       const blocks=gallery&&t.ruinBalcony&&s<0?2:3+Math.floor(rand()*(h>24?2:4))
@@ -268,7 +281,7 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
       p(spall,m.fracture,u-.54*s,.27,-.09,.82,.75,.72,tone(),s*.18,0,s*.48,67)
       if(!t.ruinCuts&&!t.ruinHole&&!t.cut)chips(p,u-.65*s,-.31,1.88,.95,view?17:4)
       if(view&&s===-1&&!t.ruinBalcony)arc(p,u,y-.26,-.2,gallery?.81:1.03,-.14)
-      if(view&&s===1&&!t.ruinBalcony)rafter(p,2.52,Math.min(y-.12,1.57),-.16,1.92,.22,-.11,-1,forge)
+      if(view&&s===1&&!t.ruinBalcony)rafter(p,2.52,Math.min(y-.12,1.57),-.16,1.92,.22,-.11,forge)
     }
   }
   // The original heraldry hangs on the jambs in the Forge and above the
@@ -278,18 +291,16 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
     const p=front(put,e.x,e.base,e.z,Math.atan2(e.nx,e.nz)),forge=e.x<0
     for(const s of sides){
       const u=2.985*s,h=forge?1.92+rand()*.21:6.66
-      // At a double loss (846/852) the surviving jamb bears on a tie beam.
-      if([e.cell,e.other].every(t=>unsupported(t,e.x+u*e.nz+.02*(t.x-e.x),e.z-u*e.nx+.02*(t.z-e.z),t.h)))
-        p(scantling,m.fracture,u,-.19,0,.42,.43,5.51,0x90664d,0,0,0,98)
-      p(scantling,m.edge,u,h/2,0,forge?.31:.21,h,forge?.37:.25,forge?0x927569:blue,0,0,0,73)
-      p(bond,m.fracture,u,.14,0,.93,.37,.79,rubble(forge),0,0,0,51)
+      bearing(p,e,u)
+      p(scantling,m.edge,u,h/2,0,forge?.31:.21,h,forge?.37:.25,forge?0x927569:blue,0,0,0,forge?50:62)
+      p(bond,m.fracture,u,.14,0,.93,.37,.79,rubble(forge),0,0,0,34)
       if(forge){
         p(scantling,m.fracture,u,1.81,0,.167,.168,1.265,iron,0,0,0,38)
         p(spall,m.fracture,u,h-.09,0,.44,.36,.48,rubble(true),s*.39,0,s*.17,42)
       }
     }
     if(!forge){
-      p(scantling,m.edge,0,6.56,0,6.46,.32,.53,blue,0,0,0,70)
+      p(scantling,m.edge,0,6.56,0,6.46,.32,.53,blue,0,0,0,56)
       p(drum,m.edge,0,6.56,0,.678,1.01,.678,slate,0,PI/2,0,30)
     }
   }
@@ -329,7 +340,7 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
       }
     }
     if(detail){
-      rafter(p,royal?.39:0,1.62,-.03,s?3.73:4.29,pitch,royal?.74:.15,1,forge)
+      rafter(p,royal?.39:0,1.62,-.03,s?3.73:4.29,pitch,royal?.74:.15,forge)
       if(!forge)arc(p,-1.61,.07,-.411,.74,-.21)
     }else{
       p(timber,m.fracture,0,1.51,0,4.62,.51,.55,forge?0xbb794f:0x95857b,0,0,pitch,112)
@@ -347,10 +358,14 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
     for(const d of [-2.55,-.65,.65,2.87])lip(deck,.65,3.2,d,forge,false)
     for(const x of [.65,3.2]){
       const edge=front(deck,x,0,0,-PI/2)
-      lip(edge,-2.55,-.65,0,forge,false)
+      // Leave the launch point clear of overhanging stones.
+      if(x===.65){
+        lip(edge,-2.55,-2,0,forge,false)
+        lip(edge,-1.04,-.65,0,forge,false)
+      }else lip(edge,-2.55,-.65,0,forge,false)
       lip(edge,.65,2.87,0,forge,false)
     }
-    if(high.id===859||high.id===987)rafter(deck,1.98,-.49,-2.28,2.81,.092,.20,-1,forge)
+    if(high.id===859||high.id===987)rafter(deck,1.98,-.49,-2.28,2.81,.092,.20,forge)
     else deck(timber,m.fracture,1.97,-.54,-2.46,2.95,.32,.31,0xab7955,0,0,.06,69)
     if(high.id===859){
       deck(sleeve,m.bronze,3.29,-.72,-2.64,.081,.58,.081,brass)
@@ -360,8 +375,9 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
       lanterns.push(V(light.x,light.y,light.z))
     }
     shelf(cube,m.trim,1.79,-.12,-.61,1.84,.24,1.73,0xc59b6e,0,0,0,132)
-    deck(scantling,m.bronze,.43,.039,-1.56,.17,.10,1.35,metal,0,0,0,83)
-    for(const z of [-2.16,-.96])deck(stud,m.bronze,.43,.098,z,.103,.083,.103,brass,0,0,0,22)
+    const [takeoff,at]=drop.path[0]
+    deck(scantling,m.bronze,takeoff,.022,at,.17,.062,1.35,metal,0,0,0,83)
+    for(const s of sides)deck(stud,m.bronze,takeoff,.063,at+s*.60,.103,.083,.103,brass,0,0,0,22)
     for(const z of [-1.44,.16]){
       shelf(timber,m.fracture,1.88,-.28,z,2.17,.23,.22,forge?0xc08657:0x977865,0,0,0,135)
       const dx=.66,dy=delta/2+.13
@@ -376,6 +392,8 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
     floor(scantling,m.bronze,2.04,.021,1.92,1.72,.065,.24,metal,0,0,0,83)
     chips(floor,1.92,2.88,2.51,.69,14)
     floor(spall,m.fracture,2.84,.018,2.71,.74,.128,.46,tone(),.6,0,0,30)
+    chips(deck,1.87,-2.77,2.31,.63,11)
+    chips(deck,2.36,3.58,1.87,.48,7)
   }
-  return {...pieces,lip}
+  return {...pieces,lip,chips}
 }

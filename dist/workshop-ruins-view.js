@@ -31,7 +31,7 @@ export function ruinsFlight({put,box,cube,m},{x,z,base,h,dx,dz,length,width,kind
 }
 export function ruinsScenery(parts){
   const {scene,layout,put,box,cube,m,stage}=parts
-  const {sleeve,stud,scantling,course,bond,spall,timber,lip}=workshopFractures(parts)
+  const {sleeve,stud,scantling,course,bond,spall,timber,lip,chips}=workshopFractures(parts)
   const {shafts,lifts}=layout.curtain.ruins,items=[]
   for(const shaft of shafts){
     const {x,z,cells,color,material}=shaft,{lo,hi}=opening,mid=(lo+hi)/2,w=hi-lo,top=cells.at(-1).h,bottom=cells[0].h
@@ -49,6 +49,7 @@ export function ruinsScenery(parts){
           }
         }
         for(const r of [lo,hi])lip(deck,u,v,r,forge,false)
+        chips(deck,(u+v)/2,.49,2.56,.53,8)
         cross(u,v,hi)
         // The clock ladder boards on the west side of the double opening.
         if(!forge&&u<0){cross(u,-2.87,lo);cross(-1.53,v,lo)}
@@ -81,39 +82,60 @@ export function ruinsScenery(parts){
   }
   const w=layout.curtain.ruins
   // Geometry, floor sampling and the playtest route use identical real endpoints.
-  const plank=(p,a,b,width,height,material,tint,offset=-.10,g=cube)=>{
+  const plank=(p,a,b,width,height,material,tint,offset=-.10,g=cube,range=90)=>{
     const A=worldPoint(p,a[0],a[1],a[2]),B=worldPoint(p,b[0],b[1],b[2]),dx=B.x-A.x,dy=B.y-A.y,dz=B.z-A.z,f=Math.hypot(dx,dz),s=Math.atan2(dy,f)
-    put(g,material,(A.x+B.x)/2,(A.y+B.y)/2+offset,(A.z+B.z)/2,Math.hypot(f,dy)+.07,height,width,tint,turn(dx,dz),0,s,g===cube?135:90)
+    put(g,material,(A.x+B.x)/2,(A.y+B.y)/2+offset,(A.z+B.z)/2,Math.hypot(f,dy)+.07,height,width,tint,turn(dx,dz),0,s,range)
   }
   for(const p of w.flights){
     const stone=p.kind==='slope',wood=p.kind==='beam',forge=p.w==='w'
-    // p.holes already use world axes, unlike p.path.
-    const metal=forge?0xe29b5f:0x70c0c5,deck=front(put,p.high.x,p.high.h,p.high.z)
-    for(const [l,z,r,d] of p.holes)lip(deck,l,r,z<0?z:d,forge,false)
+    const metal=forge?0xe29b5f:0x70c0c5,deck=front(put,p.high.x,p.high.h,p.high.z,-p.rot*Math.PI/2)
+    const cornerRise=.99*(p.path[1][2]-p.path[0][2])/(p.path[1][0]-p.path[0][0])
+    // Follow the two long sides and the crosswalk of the U in flight-local
+    // coordinates. Leave the upper threshold clear for the sloping tread.
+    for(const [l,z,r,d] of [[-2.72,-2.82,3.32,-.99],[-2.34,.97,3.32,2.86]]){
+      for(const edge of [z,d]){
+        lip(deck,l,-.65,edge,forge,false)
+        lip(deck,.65,Math.abs(edge)>2?r:1.63,edge,forge,false)
+      }
+      // Keep the underside flush above the head of the descending flight.
+      if(z<0)lip(front(deck,-.65,0,0,-Math.PI/2),z,d,0,forge,false)
+      lip(front(deck,.65,0,0,-Math.PI/2),z,d,0,forge,false)
+    }
     for(let i=1;i<p.path.length;i++){
       const a=p.path[i-1],b=p.path[i],n=Math.hypot(b[0]-a[0],b[1]-a[1]),ox=(a[1]-b[1])/n,oz=(b[0]-a[0])/n
-      plank(p,a,b,1.93,.21,stone?m.stone:m.edge,stone?0x998776:wood?0x866248:0xb7ac9d)
-      if(wood)for(let j=-3;j<=3;j++){
-        const board=v=>[v[0]+ox*j*.263,v[1]+oz*j*.263,v[2]]
-        plank(p,board(a),board(b),.257,.09,m.fracture,j%2?0xbb855c:0x946647,-.012,scantling)
+      const on=(t,across,q=0)=>[a[0]+(b[0]-a[0])*t+ox*across,a[1]+(b[1]-a[1])*t+oz*across,a[2]+(b[2]-a[2])*t+q]
+      // The inside half of the flat landing fits between the slopes. The
+      // outside half wraps both turns, without a slab across the rising lane.
+      const width=i===2?.965:1.93,boards=i===2?4:7
+      for(const s of i===2?[-1,1]:[0]){
+        const start=s*width/n,u=s*width/2
+        plank(p,on(start,u),on(1-start,u),width,.21,stone?m.stone:m.edge,stone?0x998776:wood?0x866248:0xb7ac9d,-.10,cube,i===2?126:135)
+        if(wood)for(let j=0;j<boards;j++){
+          const v=u+width*((j+.5)/boards-.5)
+          plank(p,on(start,v),on(1-start,v),width/boards-.008,.09,m.fracture,j%2?0x946647:0xbb855c,-.012,scantling)
+        }
       }
       for(const side of [-1,1]){
-        // Stop the inside rails at the elbow rather than across the next flight.
-        const on=(t,q)=>[a[0]+(b[0]-a[0])*t+side*ox*.99,a[1]+(b[1]-a[1])*t+side*oz*.99,a[2]+(b[2]-a[2])*t+q]
-        const from=side>0&&i>1?.99/n:0,to=side>0&&i<3?1-.99/n:1
-        plank(p,on(from,0),on(to,0),.18,.27,m.fracture,wood?0xb48267:0x92725d,-.155,timber)
-        plank(p,on(from,.67),on(to,.67),.074,.086,m.fracture,wood?0x8b6239:0x9c8975,0,scantling)
-        const A=on(from,.32),B=on(to,.32)
+        const u=side*.99,inset=i===2||side>0?u/n:0
+        const from=i===1?0:inset,to=i===3?1:1-inset
+        const rail=(a,b)=>{
+          plank(p,a,b,.18,.27,m.fracture,wood?0xb48267:0x92725d,-.155,timber)
+          plank(p,[a[0],a[1],a[2]+.67],[b[0],b[1],b[2]+.67],.074,.086,m.fracture,wood?0x8b6239:0x9c8975,0,scantling)
+        }
+        rail(on(from,u),on(to,u))
+        if(i===2&&side<0)for(const t of [from,to])rail(on(t,u),on(t,0))
+        const A=on(from,u,.32),B=on(to,u,.32)
         for(const t of [0,.5,1]){
           const q=worldPoint(p,A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t)
-          put(sleeve,m.fracture,q.x,q.y,q.z,.10,.71,.10,0x9f8565,0,0,0,95)
+          const joint=side>0&&i>1&&t===0?cornerRise:0
+          put(sleeve,m.fracture,q.x,q.y-joint/2,q.z,.10,.71+joint,.10,0x9f8565,0,0,0,95)
           put(stud,m.bronze,q.x,q.y+.39,q.z,.16,.14,.16,metal,0,0,0,26)
           if(!wood)put(spall,m.fracture,q.x,q.y-.43,q.z,.40,.34,.37,0xc0aba0,t,0,0,37)
         }
       }
       if(p.kind==='stair'&&i!==2)for(let j=0;j<20;j++){
         const f=(j+.5)/20,L=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]
-        plank(p,[L[0]-.80*ox,L[1]-.80*oz,L[2]],[L[0]+.80*ox,L[1]+.80*oz,L[2]],.058,.045,m.bronze,metal,.018)
+        plank(p,[L[0]-.80*ox,L[1]-.80*oz,L[2]],[L[0]+.80*ox,L[1]+.80*oz,L[2]],.058,.045,m.bronze,metal,.018,cube,46)
       }
     }
   }

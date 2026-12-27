@@ -2,6 +2,7 @@ import * as T from './vendor/three.js'
 import {V,clamp,lerp,fade,sin,cos,PI,tau} from './geometry.js'
 import {characterModel} from './character-model.js'
 import {cardMotion} from './card-motions.js'
+import {guideWhip} from './tsubaki-contact.js'
 import {locomotion,dress,gaits} from './locomotion.js'
 
 export async function tsubaki(){
@@ -52,6 +53,7 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
   // Tsubaki has her own avatar/root rather than borrowing the player's rig.
   root.addEventListener('added',()=>skin.start())
   root.addEventListener('removed',()=>skin.stop())
+  const guide=guideWhip(skin)
   const skirt=drape(model,motion),lash=kaeritoge(model,right.hand,left.hand)
   const cup=model.children.filter(m=>m.name.startsWith('LeftCup_'))
   const body=model.children.filter(m=>m.isMesh&&!/^(arms_|Kaeritoge_|RightGrip_|LeftCup_|body_(Sleeve|Cuff))/.test(m.name))
@@ -108,6 +110,7 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
     hide(){lash.cord.emissive.setHex(0)},
     pose(t,drive,fall,sheath,pivot,g,mark){
       lash.bend(t,release,g,mark)
+      guide.aim(mark)
       lash.joints[0].getWorldPosition(this.start)
       lash.joints.at(-1).getWorldPosition(this.end)
     }
@@ -118,14 +121,19 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
     guest:{name:'椿',family:'whip',style:'coil',portrait:model.userData.portrait},
     firstPerson(on){ownEyes=on;skin.visible(!on);for(const m of body)if(on)m.layers.disable(0);else m.layers.enable(0)},
     pose(t,...args){
+      guide.restore()
       const step=motion.pose(t,...args);stride.walk(t,args[0],args[1])
       carry()
       lash.bend(t,0)
       return step
     },
     combat(t,p){
+      // Idle is shared with the walking mixer. Hand it back at full weight
+      // before sampling combat, even when the player entered at a sprint.
+      if(stride.gait){stride.stop();stride.walk(t,0,0)}
       motion.combat(t,p);carry(p)
-      const c=p.castAction;skin.play(t,c?cardMotion('tsubaki',c,skin.has):null)
+      const c=p.castAction,take=c?cardMotion('tsubaki',c,skin.has):null
+      guide.play(t,guide.sample(c,take))
     }
   }
 }

@@ -146,17 +146,24 @@ function settleVictory(j){
   if(id===840){
     const g=map.curtain.seals.find(g=>g.key==='840-843')
     assert.equal(other,g.trigger);assert.equal(other.cell,2)
-    assert(!g.open);assert.equal(run.prompt(),'解开花房回门')
-    const crosses=(a,b,open)=>{
+    // The old intra-workshop return is permanently filled with debris in the
+    // approved replacement. Its visible obstruction is not an operable lock.
+    assert(g.ruinBlocked&&g.edge.ruinBarrier&&!g.open)
+    assert.doesNotMatch(run.prompt(),/解开花房回门/)
+    const crosses=(a,b)=>{
       const q=pos(a)
       for(let n=0;n<100;n++)map.walk(q,(b.x-a.x)/100,(b.z-a.z)/100)
-      assert.equal(map.at(q.x,q.z,q.y),open?b:a)
+      assert.equal(map.at(q.x,q.z,q.y),a)
     }
-    crosses(g.trigger,g.back,false);crosses(g.back,g.trigger,false)
-    assert(run.interact().cut&&g.open)
-    assert(!run.guardPost&&!run.state.battle,'opening the return latch does not resurrect the guard')
-    assert.equal(JSON.parse(mem[slot]).state.roomExploration.wallDoors[g.key],true)
-    crosses(g.trigger,g.back,true);crosses(g.back,g.trigger,true)
+    crosses(g.trigger,g.back);crosses(g.back,g.trigger)
+    assert(!run.interact().cut&&!g.open)
+    assert(!JSON.parse(mem[slot]).state.roomExploration.wallDoors?.[g.key])
+    const replacement=map.curtain.ruins.lifts[0]
+    run.enter(pos(replacement.trigger),0)
+    assert(run.interact().cut&&replacement.open)
+    assert(run.clearedBoss(p)&&!run.guardPost&&!run.state.battle,'real back ladder does not resurrect the guard')
+    assert(JSON.parse(mem[slot]).state.roomExploration.wallDoors[replacement.key])
+    crosses(g.trigger,g.back);crosses(g.back,g.trigger)
   }else assert.equal(run.prompt(),'')
   run.enter(pos(p),0)
   assert(run.clearedBoss(p)&&!run.guardPost&&!run.state.battle)

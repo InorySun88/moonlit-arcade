@@ -10,7 +10,7 @@ import {juzo} from './juzo.js'
 import {volleyCaption} from './field-post-story.js'
 import {awakening} from './awakening.js'
 import {ladderAxis,reachableLip,ruinArrival,ruinLookout} from './workshop-ruins.js'
-import {fallPose,worldPoint} from './workshop-ruins-paths.js'
+import {fallPose,worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
@@ -739,14 +739,15 @@ async function boot(){
       return
     }
     const {to,steps}=path
-    const crossing=t.ruinFlights?.find(p=>p.low===to||p.high===to)
-    if(crossing){const a=t===crossing.low?crossing.path[0]:crossing.path.at(-1),goal=worldPoint(crossing,a[0],a[1],a[2])
+    const segment=flightGuide(t,to,player)
+    if(segment){const {flight:crossing,point:goal}=segment
       aimGuide(Math.atan2(goal.x-player.x,player.z-goal.z)-yaw)
       const tag=txt('Follow the marked gallery',crossing.kind==='stair'?'贴墙行走 · 双折便道':'沿断梁或斜坡行走')
       if(tag!==targetName.textContent)targetName.textContent=tag;return
     }
     if(t.drop===to||t.transfer?.to===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
-      aimGuide(null)
+      const lip=dropGuide(t,to,player)
+      aimGuide(lip&&Math.hypot(lip.x-player.x,lip.z-player.z)>.12?Math.atan2(lip.x-player.x,player.z-lip.z)-yaw:null)
       const tag=t.ruinDrop?.to===to?txt('Drop to the marked landing',t.ruinDrop.name):t.drop===to?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?.end===to?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
       if(tag!==targetName.textContent)targetName.textContent=tag
       return
@@ -1620,7 +1621,7 @@ async function boot(){
         aim=area.survey.views[zone.id]?.[0]??0
       }
       if(!cell&&area.curtain){
-        const device=area.curtain.devices.find(g=>g.trigger.id===zone.id)
+        const device=area.curtain.devices.find(g=>!g.ruinBlocked&&g.trigger.id===zone.id)
         cell=device?.trigger
         if(cell)aim=device?.outward?Math.atan2(device.back.x-cell.x,cell.z-device.back.z):zone.id===534?-PI/2:0
         else if(!preview()&&zone.caches)cell=zone.caches.find(trip.unopened)

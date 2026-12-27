@@ -40,14 +40,20 @@ function verify(rows){
         if(r.shrines)assert(new Set(r.shrines).size>=3)
         else assert.equal(new Set(r.altars).size,22)
         const west=r.royalReturnGates??0 // archived cohorts predate the Royal Works return latches
-        if(Object.hasOwn(r,'royalReturnGates'))assert.equal(west,6)
-        assert.equal(r.shortcuts-west,r.deferredCampChests?20:21) // the name-register shutter is in the reserve
+        if(r.ruinsLayout){
+          assert.equal(west,0);assert.equal(r.retiredRuinsGates,10);assert.equal(r.ruinReturnLadders,2)
+          assert.equal(r.shortcuts,16) // original operating seals minus the ten physically ruined doors
+        }else{
+          if(Object.hasOwn(r,'royalReturnGates'))assert.equal(west,6)
+          assert.equal(r.shortcuts-west,r.deferredCampChests?20:21)
+        }
       }else{
         if(Object.hasOwn(r,'westApproachSteps')&&Object.hasOwn(r,'eastDescentSteps')){
           // West and east are independently measured; the original remainder is neither.
           assert.equal(r.royalReturnGates,0)
-          assert.equal(r.westApproachSteps,[136,136,166][r.route])
-          assert.equal(r.eastDescentSteps,147)
+          assert.equal(r.westApproachSteps,(r.ruinsLayout?[93,93,121]:[136,136,166])[r.route])
+          assert.equal(r.eastDescentSteps,r.ruinsLayout?80:147)
+          if(r.ruinsLayout){assert.equal(r.retiredRuinsGates,10);assert.equal(r.ruinReturnLadders,0)}
           assert.equal(r.steps-r.westApproachSteps-r.eastDescentSteps,[65,67,71][r.route])
           if(r.route===2)assert.deepEqual(r.royalWell,{room:773,extra:8})
           else assert(!Object.hasOwn(r,'royalWell'),'only the well route spends those eight steps')

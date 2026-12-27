@@ -36,6 +36,12 @@ export function installRuins(zones,arches,w,block,walls){
       low:a,high:b,ruin:s,open:false}
     lifts.push(lift);w.ladders.push(lift);w.devices.push(lift)
   }
+  // The old statue stood on the new upper switchback. Keep the same shrine
+  // room and blessing; put its actual model, prompt and pin on the neighbouring
+  // supported bay of the same courtyard, not on either broken flight.
+  zones.get(858).shrine=locate(858,56,32)
+  // Keep the east resting place clear of the landing from the broken deck.
+  zones.get(910).shrine=locate(910,55,53)
   const lookout=locate(855,57,41),galleryGlimpse=locate(828,57,38);lookout.ruinBalcony=true;galleryGlimpse.ruinGlimpse=true
   const starView=locate(967,52,51);starView.ruinExteriorLook=true;
   const far=[489,491,495].map(id=>zones.get(id).cells[0]);w.ruins={shafts,drops,flights,lifts,broken,region,lookout,galleryGlimpse,starView,landmarks:far,exterior,fractures}

@@ -9,6 +9,7 @@ import {buildCastle} from './dist/castle.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
+import {fallPose,fallProx,worldPoint} from './dist/workshop-ruins-paths.js'
 const read=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 const box=vm.createContext({console,structuredClone})
 for(const [,file] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(file),box,{filename:file})
@@ -118,8 +119,9 @@ function campaign(seed,kind,route){
     if(t.kind==='lord'){assert(s.bosses['0:43']);done=true;return}
     j.leave();const r=j.enter(p,0);assert(r?.ok!==false,r?.reason);pack()
   }
-  function step(t){
-    const target=point(t),dx=target.x-p.x,dz=target.z-p.z,dist=Math.hypot(dx,dz)
+  function step(t){return stepPoint(point(t),t)}
+  function stepPoint(target,t){
+    const dx=target.x-p.x,dz=target.z-p.z,dist=Math.hypot(dx,dz)
     if(dist<1e-8)return
     const n=Math.ceil(dist/(walkSpeed*frameSeconds)),dt=dist/(n*walkSpeed)
     for(let i=0;i<n&&!stopped;i++){
@@ -133,7 +135,7 @@ function campaign(seed,kind,route){
       if(stopped)return
       if(arrived){visits.add(s.node);if(!s.safe)restUntil=-1;else camp()}
     }
-    assert(Math.hypot(p.x-target.x,p.z-target.z,p.y-target.y)<.05,'blocked edge for '+t.id+'/'+t.cell)
+    assert(Math.hypot(p.x-target.x,p.z-target.z,p.y-target.y)<.05,'blocked edge for '+t.id+'/'+t.cell+' from '+JSON.stringify(p)+' toward '+JSON.stringify(target)+' clear='+j.map.clear(target.x,target.z,.29,0,target.y)+' nearby='+JSON.stringify(j.map.blocks.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<3&&Math.abs((b.layer??0)-p.y)<9).map(b=>[b.x,b.z,b.rx,b.rz,b.layer,b.top,b.gate?.key,b.late])))
   }
   const tile=(id,cell)=>{const z=j.map.zones.get(id);assert(z,'unknown '+id);return cell==null?z.cells[0]:z.cells.find(t=>t.cell===cell)}
   function reach(t){
@@ -143,11 +145,25 @@ function campaign(seed,kind,route){
     step(here)
     while(!stopped&&here!==t){
       const next=way.get(here).to
-      if(here.drop===next){
+      const flight=here.ruinFlights?.find(f=>next===f.high||next===f.low)
+      const ladder=j.map.curtain?.ruins?.lifts.find(g=>g.open&&(g.low===here&&g.high===next||g.high===here&&g.low===next))
+      if(flight){
+        const path=here===flight.low?flight.path:flight.path.slice().reverse(),a=path[0],b=path.at(-1)
+        for(const [x,z,h]of [[-3.11,a[1]*.23,here.h],...path,[-3.11,b[1]*.23,next.h],[0,0,next.h]]){
+          stepPoint(worldPoint(flight,x,z,h),next);if(stopped)break
+        }
+        if(stopped)return
+        assert.equal(j.map.at(p.x,p.z,p.y),next);steps++
+      }else if(here.drop===next){
+        const drop=here.ruinDrop
+        if(drop){stepPoint(fallPose(drop,0),here);if(stopped)return;assert(fallProx(drop,p.x,p.z))}
         assert.equal(j.interact().drop,next)
-        p=point(next);steps++
+        p=drop?fallPose(drop,1):point(next);steps++
         assert(j.enter(p,0).ok)
+        if(drop)step(next)
         visits.add(s.node);camp()
+      }else if(ladder){
+        assert.equal(j.interact().ladder,next);p=point(next);assert(j.enter(p,0).ok);steps++;visits.add(s.node);camp()
       }else if(here.mirror?.end===next){
         const gate=j.passage()
         assert(gate?.end===next&&j.travel(gate.to,point(next),gate.yaw).ok)
@@ -207,7 +223,8 @@ function campaign(seed,kind,route){
     unlock(w.tree)
     // Collect neighboring vaults together. Each opened grille can shorten
     // the next walk. Use the same walkable edges as the player's compass.
-    const targets=new Set(w.seals.filter(g=>!g.open&&!j.depthReason(0,g.trigger)).map(g=>g.trigger))
+    const devices=[...w.seals.filter(g=>!g.ruinBlocked),...(w.ruins?.lifts||[])]
+    const targets=new Set(devices.filter(g=>!g.open&&!j.depthReason(0,g.trigger)).map(g=>g.trigger))
     for(const [id,z] of j.map.zones){
       if(j.depthReason(0,z.cells[0]))continue // unopened tide wings belong to a later return
       const r=j.room(id)
@@ -218,11 +235,11 @@ function campaign(seed,kind,route){
     }
     while(targets.size&&!stopped){
       const from=j.map.at(p.x,p.z,p.y)
-      const t=[...wallDirections(j.map,from).keys()].find(c=>targets.has(c))
+      const t=[...targets].map(t=>[t,wallDirections(j.map,t).get(from)?.steps??Infinity]).sort((a,b)=>a[1]-b[1]).find(([,d])=>Number.isFinite(d))?.[0]
       assert(t,'remaining rewards or grilles unreachable')
       targets.delete(t)
       reach(t);if(stopped)break
-      const gate=w.seals.find(g=>g.trigger===t)
+      const gate=devices.find(g=>g.trigger===t&&!g.open)
       if(gate&&!gate.open){
         assert(j.interact().cut&&gate.open,gate.name)
         continue
@@ -264,7 +281,7 @@ function campaign(seed,kind,route){
   assert(done||stopped)
   const royalReturnGates=w.seals.filter(g=>['774-766','776-773','791-795','819-823','817-820','840-843'].includes(g.key)&&g.open).length
   const westMetrics=kind==='normal'?{westApproachSteps,royalReturnGates}:{royalReturnGates}
-  const result={...westMetrics,seed,kind,route:route%3,win:done,steps,...(kind==='normal'?{eastDescentSteps,...(royalWell?{royalWell}:{})}:{}),metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
+  const result={...westMetrics,ruinsLayout:!!w.ruins,ruinReturnLadders:w.ruins?.lifts.filter(g=>g.open).length??0,retiredRuinsGates:w.seals.filter(g=>g.ruinBlocked).length,seed,kind,route:route%3,win:done,steps,...(kind==='normal'?{eastDescentSteps,...(royalWell?{royalWell}:{})}:{}),metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
     deferredDepthChests:[...j.map.zones.values()].filter(z=>z.tideWing==='depth'&&z.type==='宝箱').map(z=>z.id),
     deferredCampChests:[...j.map.zones.values()].filter(z=>z.tideWing==='reserve'&&z.type==='宝箱').map(z=>z.id),
     shortcuts:j.map.curtain.seals.filter(g=>g.open).length,starter,chests,shrines:s.permanent.prayerShrines||[],acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,

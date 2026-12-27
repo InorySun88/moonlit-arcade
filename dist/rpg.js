@@ -18,6 +18,7 @@ import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
 import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
+import {fallPose} from './workshop-ruins-paths.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
 import {birth,postGuards,operateWall,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
@@ -213,7 +214,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(id&&r.type==='战斗'&&r.defaultEvents!==false)r.patrol=patrol++
     }
   }
-  let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError='',already=false,location=null,foreignSave=false
+  let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError='',already=false,location=null,foreignSave=false,lastFeet=null
   let blocked=false,runGeneration=0
   function area(id){
     if(!maps[id]){
@@ -368,7 +369,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     wall.revision++
     const curtain=state.roomExploration?.outerWall||0
     for(const g of [...wall.devices,...wall.mirrors])
-      g.open=g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
+      g.open=g.ruinBlocked?false:g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
     syncObservatory(wall,state)
     for(const a of maps)if(a?.survey)restoreSurvey(a,state)
     const mask=state.roomExploration?.avenueGates||0
@@ -799,6 +800,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const tile=map.at(pos.x,pos.z,pos.y??pos.h)
     if(!ready||!tile||s.battle||receipt||s.gameOver)return
     if(location===tile){
+      if(tile.ruinDrop){
+        const before=!!dropAction()
+        if(lastFeet){lastFeet.x=pos.x;lastFeet.z=pos.z}else lastFeet={x:pos.x,z:pos.z}
+        if(before!==!!dropAction())return {ok:true,dropPrompt:true}
+      }
       // A threshold can be approached without crossing a grid boundary.
       if(map===entry&&!wall.winch.open&&!s.roomExploration.barracksDiscovery&&
           (tile===wall.winch.exit.cell||tile===wall.winch.trigger)){
@@ -818,7 +824,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const needleStep=map.foundry&&!transferred&&walkNeedleMark(s.roomExploration,location,tile)
     const sameRoom=location?.zone===tile.zone
     const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
-    location=tile;armed=null;alertAt=null;closing=false
+    location=tile;lastFeet=tile.ruinDrop?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id),key=s.zone+':'+tile.id
     const freshWorkshop=tile.zone.workshopPace&&!s.visited[key]
@@ -1074,7 +1080,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(tower&&!(s.roomExploration.towerLifts&1<<tower))return tower
   }
   const lockedExit=()=>map.ports.some(p=>p.cell===location&&portLocked(p))
-  const atVotive=()=>s.safe&&!!location&&(map.avenuePlan||map.chapel||map.vintage?location===location.zone.shrine:map.curtain&&location===location.zone.cells[0])
+  const atVotive=()=>s.safe&&!!location&&(map.avenuePlan||map.chapel||map.vintage?location===location.zone.shrine:map.curtain&&location===(location.zone.shrine||location.zone.cells[0]))
   // Only the real statue interaction calls this. The first recorded site is
   // the crystal receipt; both it and the old three-site counter survive NG+.
   function blessStatue(){
@@ -1152,9 +1158,18 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(ladder&&!ladder.open&&ladder.trigger===location)return ladder
     }
     if(map.survey)return map.survey.devices.find(g=>!g.open&&g.trigger===location)
-    if(map.curtain)return wall.devices.find(g=>!g.open&&g!==wall.breach&&!g.outward&&g.trigger===location)
+    if(map.curtain)return wall.devices.find(g=>!g.open&&!g.ruinBlocked&&g!==wall.breach&&!g.outward&&g.trigger===location)
     if(map.outerGate&&!wall.gate.open&&location===map.ports[0].cell)return wall.gate
     if(map.avenuePlan)return avenue.devices.find(g=>!g.open&&g.trigger===location)
+  }
+  // A surviving shutter and a new drop can share one floor tile. At its
+  // centre keep the original lever; the actual lip has the drop action.
+  function dropAction(){
+    if(!location?.drop)return
+    const d=location.ruinDrop
+    if(!d||!mechanism())return location.drop
+    const p=lastFeet||place||location,q=fallPose(d,0)
+    if(Math.hypot(p.x-q.x,p.z-q.z)<.82)return location.drop
   }
   function tideReason(){
     const need=[]
@@ -1247,8 +1262,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
     }
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
-    if(location?.ruinDrop)return '沿斜面抵达断口 · '+location.ruinDrop.name+'（单向）'
-    if(location?.drop)return '跳下城墙 · 占星工坊天台（单向）'
+    if(location?.ruinDrop&&dropAction())return '沿斜面抵达断口 · '+location.ruinDrop.name+'（单向）'
+    if(location?.drop&&dropAction())return '跳下城墙 · 占星工坊天台（单向）'
     if(location?.rear&&!location.rear.open&&location===location.rear.trigger)return '抽开'+location.rear.bolt+'门闩'
     const route=chapterDoor()
     if(route?.decision==='south')return ''
@@ -1308,7 +1323,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const talk=barracksTalk()
     if(talk)return {ok:true,talk}
     if(isLord(r)||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight()
-    if(location?.drop)return {ok:true,drop:location.drop}
+    if(dropAction())return {ok:true,drop:dropAction()}
     const route=chapterDoor()
     if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep))return route.decision==='deny-seals'?{ok:true,event:{text:chapterTwo.sealText(s)+' · 请分别前往主塔与时计塔下层。',en:'Two seals guard the chapel. Visit the lower Keep and Clock Tower separately.'}}:{ok:false,reason:'请先沿大道调查礼拜堂北扉。'}
     if(chapterOne(s)&&[10,11].includes(s.zone)&&location?.mirror?.to===1)return {ok:false,reason:'可沿原路返回大道南门。'}

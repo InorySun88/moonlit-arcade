@@ -30,7 +30,8 @@ function source(j,index){
 }
 const collect=(j,index)=>{
   const t=source(j,index),s=j.state,count=status(s,'fujino').held
-  assert(wallDirections(j.map,j.map.at(j.place.x,j.place.z,j.place.y),false).has(t))
+  const from=j.map.at(j.place.x,j.place.z,j.place.y)
+  assert(wallDirections(j.map,t,false).has(from),'no lawful nominal route for covenant source '+index+' '+from?.id+'→'+t.id)
   visit(j,t)
   assert.equal(status(s,'fujino').held,count)
   assert.equal(j.prompt(),'开启宝箱')
@@ -156,7 +157,7 @@ for(const mode of ['challenge','all-cards']){
   const initialArts=s.souls.red.arts_oath_8||0,potions=s.potions
   assert(j.offer('fujino',0).ok);assert.equal(s.potions,potions+1)
   assert.equal(status(s,'fujino').held,0);assert(!j.offer('fujino',0).ok)
-  for(const i of [1,2,3,4])collect(j,i)
+  for(const i of [1,3,2,4])collect(j,i)
   meet(j)
   for(const level of [2,3,4]){
     const item=def.ranks[level-1],key={material:'materials',potion:'potions'}[item.resource],balance=s[key]
@@ -346,7 +347,7 @@ for(const {mode,key,assistReady} of storyCases){
     if([10,15].includes(level)){const id=level===10?'arts_oath_8':'arts_oath_9'
       assert(s.souls.red[id]>0&&A.choices(s,ally).flat().includes(id),'real rank and learned art')}
   }
-  for(let i=0;i<5;i++){collect(j,i);if(i<4)claim(i+1)}
+  for(const [n,i] of [0,1,3,2,4].entries()){collect(j,i);if(n<4)claim(n+1)}
   if(mode==='challenge'){assert.equal(j.offer('fujino',4,true).reason,'chapter');beatScarlet(j,j.map.zones.get(0).cells[0]);visit(j,j.map.zones.get(0).cells[0])}
   claim(5);assert(s.items.some(g=>g.templateId==='weapon_greatsword'&&!g.loan))
   collectLater(j,level=>{assert.equal(s.zone,level<=12?1:2);claim(level)})
@@ -359,7 +360,7 @@ if(browser){
     // A second legitimate field route banks all twenty unopened offerings, so
     // the browser can start from Continue and hand them in on one live game.
     const db=storage(),j=create(mode,db);j.begin()
-    for(let i=0;i<5;i++)collect(j,i)
+    for(const i of [0,1,3,2,4])collect(j,i)
     if(mode==='challenge')beatScarlet(j)
     collectLater(j);j.save()
     const key=saveSlot(mode)
@@ -385,7 +386,7 @@ if(browser){
     rewards:Object.fromEntries(Array.from({length:20},(_,i)=>[i+1,{kind:'supply',resource:'gold',amount:1}]))}
   const db=storage(),first=create('challenge',db)
   first.begin()
-  for(let i=0;i<5;i++)collect(first,i)
+  for(const i of [0,1,3,2,4])collect(first,i)
   meet(first);assert(first.offer('fujino',0).ok)
   beatScarlet(first);first.save()
   let j=reload('challenge',db),s=j.state

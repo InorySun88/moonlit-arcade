@@ -49,3 +49,34 @@ for(const [id,from,exit] of [[840,38,22],[37,495,92]]){
  }
 }
 console.log('No alternate branch / released return ladder bypasses either original guard.')
+
+// Actual UI guide must point along each physically reachable elbow, including the
+// instant the nearest deck changes half way up/down. The original reproducible
+// HUD failure was a valid uphill pose pointing back toward the lower entry.
+const {flightGuide,fallPose,fallProx}=await import('./dist/workshop-ruins-paths.js')
+const T=await import('./dist/vendor/three.js'),{buildCastle}=await import('./dist/castle.js'),{solidKit}=await import('./dist/geometry.js'),{lighting}=await import('./dist/light.js')
+const stage=new T.Scene();buildCastle(stage,m,solidKit(JSON.parse(fs.readFileSync(new URL('./dist/sculta.json',import.meta.url),'utf8'))),lighting(stage,{}))
+const tf=m.curtain.ruins.flights.find(f=>f.low.id===751&&f.high.id===792)
+const sample={x:-54.63,y:1.12,z:-404.70}
+assert(flightGuide(tf.low,tf.high,sample).point.x>sample.x+.5,'HUD pointed back towards the first elbow')
+for(const f of m.curtain.ruins.flights)for(const [from,to]of [[f.low,f.high],[f.high,f.low]]){
+  let q={x:from.x,y:from.h,z:from.z},n=0
+  while(Math.hypot(q.x-to.x,q.z-to.z,q.y-to.h)>.05&&n++<650){
+    const floor=m.at(q.x,q.z,q.y),next=floor===from?to:{x:to.x+7.6,z:to.z,id:-1,h:to.h}
+    const target=flightGuide(floor,next,q)?.point||{x:to.x,z:to.z}
+    const dx=target.x-q.x,dz=target.z-q.z,L=Math.hypot(dx,dz),scale=Math.min(1,.10/(L||1))
+    m.walk(q,dx*scale,dz*scale)
+  }
+  assert(Math.hypot(q.x-to.x,q.z-to.z,q.y-to.h)<.05,'Compass stuck on flight '+from.id+'→'+to.id+' at '+JSON.stringify(q))
+}
+console.log('All real switchbacks steer both directions from each foot, through the mid-deck and along the elbows.')
+
+for(const d of m.curtain.ruins.drops){
+  const lip=fallPose(d,0),land=fallPose(d,1),q=p(d.high);
+  assert(move(q,lip.x,lip.z,150),'blocked approach to drop '+d.high.id+'→'+d.low.id)
+  assert(fallProx(d,q.x,q.z),'lip is not active')
+  assert(m.clear(land.x,land.z,.29,0,d.low.h),'drop landing is obstructed '+d.low.id)
+  const l={...land,y:d.low.h}
+  assert(move(l,d.low.x,d.low.z,150),'blocked departure from drop '+d.high.id+'→'+d.low.id)
+}
+console.log('All authored single-direction ledges have a real collision-clear run-up, landing and departure.')

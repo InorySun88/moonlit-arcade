@@ -9,6 +9,7 @@ import {buildCastle} from './dist/castle.js'
 import {span} from './dist/area.js'
 import {avenueSurvey} from './dist/avenue-map.js'
 import {birth,wallOffset,wallDirections,wallAim} from './dist/outer-wall-plan.js'
+import {flightGuide,dropGuide,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
 import {procession,towerSite} from './dist/avenue-plan.js'
 import {lighting} from './dist/light.js'
 import {openAisle} from './dist/votive.js'
@@ -27,11 +28,18 @@ function walk(map,start,end,arrive){
   assert(Math.hypot(p.x-end.x,p.z-end.z,p.y-end.y)<.04,
     map.area.name+' blocked between '+[start.x,start.z,start.y]+' and '+[end.x,end.z,end.y])
 }
+function crossFlight(map,f,from,to,position=point(from)){
+  const path=f.low===from?f.path:f.path.slice().reverse(),a=path[0],b=path.at(-1),pts=[[-3.11,a[1]*.23,from.h],...path,[-3.11,b[1]*.23,to.h],[0,0,to.h]]
+  let p=position
+  for(const [x,z,h]of pts){const next=worldPoint(f,x,z,h);walk(map,p,next);p=next}
+  assert.equal(map.at(p.x,p.z,p.y),to);return p
+}
 function walkRooms(map){
   const entrance=map.area.id===1?map.ports[0].cell:map.zones.get(0).cells[0]
   const reached=new Map([[entrance,0]]),queue=[entrance]
   for(const t of queue){
     if(t.drop&&!reached.has(t.drop)){reached.set(t.drop,reached.get(t)+1);queue.push(t.drop)}
+    for(const f of t.ruinFlights||[]){const dest=t===f.low?f.high:f.low;crossFlight(map,f,t,dest);if(!reached.has(dest)){reached.set(dest,reached.get(t)+1);queue.push(dest)}}
     if(t.mirror?.to===map.area.id&&t.mirror.gate?.open!==false&&!reached.has(t.mirror.end)){reached.set(t.mirror.end,reached.get(t)+1);queue.push(t.mirror.end)}
     if(map.survey){
       const link=t.transfer
@@ -53,7 +61,7 @@ function walkRooms(map){
     for(const [dx,dz] of [[span,0],[-span,0],[0,span],[0,-span]]){
       const portal=map.curtain&&map.arches.find(e=>e.cell===t&&dx*e.nx+dz*e.nz===span||e.other===t&&dx*e.nx+dz*e.nz===-span)
       const dest=portal?(portal.cell===t?portal.other:portal.cell):map.at(t.x+dx,t.z+dz,t.h)
-      if(!dest||t.partition?.has(dest))continue
+      if(!dest||portal?.ruinBarrier||t.partition?.has(dest)||map.curtain?.seals.some(g=>g.ruinBlocked&&(g.trigger===t&&g.back===dest||g.back===t&&g.trigger===dest)))continue
       if(dest.id!==t.id&&!map.curtain?.seals.some(g=>g.open&&(g.trigger===t&&g.back===dest||g.back===t&&g.trigger===dest))&&!map.arches.some(({cell:a,other:b,promenade,gate})=>{
         const matches=(u,v)=>u===v||promenade&&u.id===v.id
         return (!gate||gate.open)&&(matches(a,t)&&matches(b,dest)||matches(a,dest)&&matches(b,t))
@@ -287,8 +295,8 @@ function explore(map,kit){
         const trail=[]
         for(let c=t;c;c=tree.get(c)?.to)trail.push(c)
         if(mask<5){
-          assert.equal(trail.indexOf(w.jump.to),162,'approach to the Observatory')
-          assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),147,'first four-floor descent')
+          assert.equal(trail.indexOf(w.jump.to),w.ruins?119:162,'approach to the Observatory')
+          assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),w.ruins?80:147,'first four-floor descent')
           assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),7,'front gate to the lord')
         }else{
           assert(!trail.includes(w.jump.to)&&!trail.includes(w.clock.trigger))
@@ -297,12 +305,12 @@ function explore(map,kit){
       }
       const limit=Math.ceil((tree.get(t).steps+1)*span/.11)
       for(let i=0;t!==boss&&i<limit;i++){
-        const {to}=tree.get(t),aim=w?wallAim(p,t,to):to,dx=aim.x-p.x,dz=aim.z-p.z,k=.11/Math.hypot(dx,dz)
-        if(t.drop===to)Object.assign(p,point(to))
+        const {to}=tree.get(t),segment=flightGuide(t,to,p),aim=segment?.point||(w?wallAim(p,t,to):to),dx=aim.x-p.x,dz=aim.z-p.z,k=Math.min(1,.11/(Math.hypot(dx,dz)||1))
+        if(t.drop===to){if(t.ruinDrop){const lip=fallPose(t.ruinDrop,0);if(Math.hypot(p.x-lip.x,p.z-lip.z)>.12){const q=dropGuide(t,to,p),dx=q.x-p.x,dz=q.z-p.z,f=Math.min(1,.11/(Math.hypot(dx,dz)||1));map.walk(p,dx*f,dz*f);continue}const a=fallPose(t.ruinDrop,1);walk(map,a,point(to))}Object.assign(p,point(to))}
         else map.walk(p,dx*k,dz*k)
         t=map.at(p.x,p.z,p.y)
       }
-      assert(t===boss,'Guide stuck at '+t.zone.name+'/'+t.cell)
+      assert(t===boss,'Guide stuck at '+t.zone.name+'/'+t.cell+' pose '+JSON.stringify(p)+' → '+tree.get(t)?.to?.id+' mask '+mask)
     }
     for(const gate of gates)gate.open=false
   }
@@ -310,7 +318,7 @@ function explore(map,kit){
     checkViews(map,scene,castle)
     for(const g of map.curtain.tideSeals)g.open=true // full late-game traversal
     for(const g of map.curtain.seals)g.open=true
-    assert.equal(walkRooms(map),map.tiles.size-map.curtain.ladders.length)
+    assert.equal(walkRooms(map),map.tiles.size-map.curtain.ladders.filter(g=>!g.ruin).length)
     for(const g of map.curtain.seals)g.open=false
     for(const g of map.curtain.tideSeals)g.open=false
     map.curtain.winch.open=map.curtain.breach.open=false
@@ -640,7 +648,7 @@ export function checkCastle(newRun,world,slot,G){
     }
     if(!z.id){
       royalDoors=map.arches.filter(e=>[e.cell,e.other].every(t=>t.id>=750&&t.id<870)).length
-      assert.equal(royalDoors,141)
+      assert.equal(royalDoors,map.curtain.ruins?156:141)
     }
     doors+=map.arches.length;tiles+=map.tiles.size;rooms+=map.zones.size;stops+=map.lift.stops.length
     if(!z.id)continue
@@ -666,7 +674,7 @@ export function checkCastle(newRun,world,slot,G){
   }
   const insideObservatory=t=>t.id>=870&&t.id<990
   const eastArches=trip.area(0).arches.filter(e=>insideObservatory(e.cell)&&insideObservatory(e.other)).length
-  assert.equal(eastArches,145) // Five physical doorways above the original 140.
+  assert.equal(eastArches,trip.area(0).curtain.ruins?166:145) // Authored extra same-floor bays; historical count remains explicit.
   assert.deepEqual([rooms,tiles,doors-eastArches-royalDoors,links,stops],[2142,105835,2939-140-152,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)

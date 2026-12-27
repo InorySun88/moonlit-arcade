@@ -63,7 +63,7 @@ function checkSettledCycle(mode){
   const rejected=createJourney(world,map,{getItem:k=>contents.get(k)??null,setItem:()=>assert.fail('old saved fight must not be rewritten')},1,mode)
   assert(rejected.incompatible&&!rejected.saved);assert.equal(contents.get(oldKey),original)
   // Test-fixture setup only, to retain the independent boss cooldown check.
-  for(const at of [saved.state,saved.state.checkpoint])at.storySaveVersion=13
+  assert.equal(saved.wallRevision,4);saved.wallRevision=5;for(const at of [saved.state,saved.state.checkpoint])at.storySaveVersion=13
   contents.set(saveSlot(mode),JSON.stringify(saved))
   const storage={getItem:k=>contents.get(k)??null,setItem:(k,v)=>contents.set(k,v)}
   const resume=()=>{const j=createJourney(world,map,storage,1,mode);assert(j.saved&&!j.incompatible);j.begin();return j}

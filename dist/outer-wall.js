@@ -30,7 +30,7 @@ export function buildOuterWall(parts){
   buildVotives(parts)
   const actions=[observatoryGrilles(parts),outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
     hardware(parts,winch,winch.exit),hardware(parts,winch,winch.west),...layout.curtain.devices
-    .filter(g=>!g.ruin&&(g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach)).map(g=>hardware(parts,g))].filter(Boolean)
+    .filter(g=>!g.ruin&&!g.ruinBlocked&&(g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach)).map(g=>hardware(parts,g))].filter(Boolean)
   return (dt,pos)=>{for(const tick of actions)tick(dt,pos)}
 }
 

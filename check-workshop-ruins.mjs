@@ -7,11 +7,21 @@ import {buildMap} from './dist/area.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {fallProx,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
+import * as T from './dist/vendor/three.js'
+import {buildCastle} from './dist/castle.js'
+import {solidKit} from './dist/geometry.js'
+import {lighting} from './dist/light.js'
+import {votiveAt} from './dist/votive.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
 loadTestRules(read)
 const{createJourney,saveSlot}=await import('./dist/rpg.js')
 const data=JSON.parse(read('area.json')),world=JSON.parse(read('rules/world-map.json'))
 const pos=t=>({x:t.x,y:t.h,z:t.z}),code=t=>t.id+':'+t.cell
+const kit=solidKit(JSON.parse(read('sculta.json')))
+function mount(m){
+ if(m.baseBlocks!=null)return
+ const scene=new T.Scene();buildCastle(scene,m,kit,lighting(scene,{}));scene.clear()
+}
 const plain=m=>id=>m.zones.get(id).cells[0]
 const dirs=(m,a,b)=>wallDirections(m,b).get(a)?.steps
 export function drive(j,p,sample){
@@ -76,6 +86,7 @@ export function testMode(mode,earned,onSave=()=>{}){
    resumed.suspend();sampled=true;console.log(mode,'real half-flight supported pose restored')
  };
  const load=()=>{const j=createJourney(world,buildMap(data),store,221,mode)
+   mount(j.map);assert(j.checkArrival(mount),'actual furnished room rejects legitimate saved pose');
    const p=j.begin();assert(j.saved&&!j.replacing&&!j.blocked,'not a playable legacy save');return {j,p,d:drive(j,p,sample)}}
  let {j,p,d}=load(),m=j.map,w=m.curtain
  const get=(id)=>plain(m)(id),reach=t=>d.reach(t)
@@ -106,6 +117,14 @@ export function testMode(mode,earned,onSave=()=>{}){
      const q=w.ruins.fractures.find(q=>q.t.id===973);assert(q);reach(q.t);
      const [a,c,b0,d0]=q.rect;rejectedPose({x:q.t.x+(a+b0)/2,z:q.t.z+(c+d0)/2,y:q.t.h});
      reload('damaged-deck-valid');
+     // The surviving wind shutter shares 987 with the broken deck. Both
+     // affordances remain distinct and the visible prompt updates on foot.
+     const wind=w.seals.find(g=>g.key==='987-981'),ledge=wind.trigger.ruinDrop
+     reach(wind.trigger);assert(!wind.open&&j.prompt()==='解开'+wind.name)
+     const lip=fallPose(ledge,0);d.move(lip.x,lip.z);assert(j.prompt().includes('单向'))
+     d.move(wind.trigger.x,wind.trigger.z);assert.equal(j.prompt(),'解开'+wind.name)
+     assert(j.interact().cut&&wind.open);assert(j.state.roomExploration.wallDoors[wind.key]);
+     reload('wind-shutter')
    }
    // Reload replaces the map; use affordances belonging to the new instance.
    const lift=w.ruins.lifts[n];reach(lift.foot)
@@ -120,7 +139,18 @@ export function testMode(mode,earned,onSave=()=>{}){
    const id=n?959:839,cache=m.zones.get(id).caches[0];
    reach(cache);assert(j.unopened(cache));const claimed=j.interact();assert(claimed.ok);assert(!j.unopened(cache),'reward not claimed');
    reload(n?'east-cache':'west-cache');assert(!j.unopened(m.zones.get(id).caches[0]),'reload repeated reward');
-   reach(n?w.ruins.shafts[1].cells[0]:w.ruins.shafts[0].cells.at(-1));reload(n?'armillary':'hoist');reach(get(b));if(n===0)assert(j.clearedBoss(m.zones.get(840).bossTile))
+   // The moved statues must retain the real room receipt and the exact
+   // furnished model position. Original centre may still be a through-aisle.
+   const shrine=m.zones.get(n?910:858)
+   reach(shrine.shrine);assert.equal(j.prompt(),'向圣像祈祷 · 存档')
+   const prayed=j.interact();assert(prayed.ok&&prayed.rest);assert.deepEqual(prayed.prayer,votiveAt(shrine))
+   assert(j.state.permanent.prayerShrines.includes('0:'+shrine.id))
+   const received=j.state.materials,sites=j.state.permanent.prayerShrines.slice()
+   assert(j.interact().ok);assert.equal(j.state.materials,received);assert.deepEqual(j.state.permanent.prayerShrines,sites)
+   reload(n?'clock-prayer':'forge-prayer')
+   assert(j.state.permanent.prayerShrines.includes('0:'+shrine.id))
+   reach(n?w.ruins.shafts[1].cells[0]:w.ruins.shafts[0].cells.at(-1));reload(n?'armillary':'hoist');
+   reach(get(b));if(n===0)assert(j.clearedBoss(m.zones.get(840).bossTile))
    else{assert(j.clearedBoss(m.zones.get(37).bossTile));reach(w.clock.trigger);assert(j.interact().ok&&w.clock.open);assert(!w.tree.open)
      reach(w.tree.trigger);assert(j.interact().ok&&w.tree.open);reach(w.tree.back);reach(w.outer.back);reload('camp');assert(w.tree.open&&w.royal.open&&w.clock.open&&w.outer.open);reach(get(33));assert.equal(d.at().id,33);reach(get(43));assert.equal(d.at().id,43)}
    assert(sampled,'actual mid-flight save must be exercised');console.log(mode,'loop',n+1,before,'→1; true guard receipt, reverse-side unlock and reload',r.material, 'walked over ground before shortcut',via.toFixed(1),'m including fall arc; ladder rise',Math.abs(l.high.h-l.low.h).toFixed(2),'m')

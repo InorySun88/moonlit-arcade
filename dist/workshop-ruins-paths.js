@@ -46,11 +46,14 @@ export function installPassages(zones,w,arches,walls,block){
  const rebar=(e,closedGate=false)=>{
   if(!e.other)return
   if(!blocks(e.cell.id,e.other.id))return
+  // The two original east stair galleries remain explorable blind branches:
+  // their lower portals are intact, the next higher flight visibly collapses.
+  if(e.stair&&[e.cell,e.other].some(t=>[89,90].includes(t.id)&&t.h===e.h))return
   const wall=e.ruinBarrier={kind:e.stair?'stair fall':'arch fall',edge:e};broken.push(wall)
-  const at=e.stair?e.h:e.base
-  // Put the obstruction at the landing beyond the climb, not at the foot. Old stair
-  // geometry and the traversable first half remain. Flat arches receive a visible pile.
-  const cx=e.stair?e.stair.x:e.x,cz=e.stair?e.stair.z:e.z
+  const s=e.stair,offset=s?1.35:0,at=s?s.h-offset*(s.h-s.base)/s.length:e.base
+  // Stand the rubble just inside the upper flight, rather than on the central
+  // transverse aisle of the upper room. The old stairs stop before the landing.
+  const cx=s?s.x-offset*s.dx:e.x,cz=s?s.z-offset*s.dz:e.z
   wall.x=cx;wall.z=cz;wall.h=at
   Object.assign(block(cx,cz,e.nx?.38:2.36,e.nx?2.36:.38,2.26),{layer:at,late:true})
  }
@@ -60,7 +63,7 @@ export function installPassages(zones,w,arches,walls,block){
   shutter.ruinSheared=shutter.open=true // permanently collapsed to one side
  }
  for(const e of arches)rebar(e)
- for(const g of w.seals)rebar(g.edge,true)
+ for(const g of w.seals){rebar(g.edge,true);if(g.edge.ruinBarrier)g.ruinBlocked=true}
  // Ruined interior cross-walls keep their actual boundary/rail but lose their opaque upper
  // panels. Distant spaces are visible, not walkable. Far reward wings retain solid walls.
  for(const e of walls){
@@ -131,4 +134,48 @@ export function slabPanels(t){
  if(!rs.length)return null
  const X=[...new Set([-3.8,3.8,...rs.flatMap(r=>[r[0],r[2]])])].sort((a,b)=>a-b),Z=[...new Set([-3.8,3.8,...rs.flatMap(r=>[r[1],r[3]])])].sort((a,b)=>a-b),out=[]
  for(let i=1;i<X.length;i++)for(let j=1;j<Z.length;j++){const x=(X[i]+X[i-1])/2,z=(Z[j]+Z[j-1])/2;if(!rs.some(([a,b,c,d])=>a<x&&x<c&&b<z&&z<d))out.push([x+t.x,z+t.z,X[i]-X[i-1],Z[j]-Z[j-1]])}return out
+}
+
+
+// Physical compass route through a U flight. A room ID flips at mid-height;
+// the inclination and current world pose, not the room centre, locate the next bend.
+function flightPoints(f){
+ const a=f.path[0],b=f.path.at(-1),p=(x,z,y)=>worldPoint(f,x,z,y)
+ return [p(0,0,f.low.h),p(-3.11,a[1]*.23,f.low.h),...f.path.map(([x,z,h])=>p(x,z,h)),p(-3.11,b[1]*.23,f.high.h),p(0,0,f.high.h)]
+}
+function projection(path,pose){
+ let best
+ for(let i=0;i<path.length-1;i++){
+  const a=path[i],b=path[i+1],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,len=dx*dx+dy*dy+dz*dz
+  const f=range(0,1,((pose.x-a.x)*dx+(pose.y-a.y)*dy+(pose.z-a.z)*dz)/len)
+  const dist=Math.hypot(pose.x-a.x-dx*f,pose.y-a.y-dy*f,pose.z-a.z-dz*f)
+  if(!best||dist<best.dist-1e-7||(Math.abs(dist-best.dist)<1e-7&&i+f>best.i+best.f))best={i,f,dist}
+ }
+ return best
+}
+export function flightGuide(tile,to,pose){
+ const flights=tile?.ruinFlights||[],requested=flights.find(f=>to===f.low||to===f.high)
+ // A player half way through the previous flight must finish it, even if the new
+ // nearest-deck cell already has a route into another flight or a flat corridor.
+ const active=flights.map(f=>{const points=flightPoints(f);return {f,points,at:projection(points,pose)}}).filter(q=>Math.abs(pose.y-tile.h)>.045?q.at.dist<1.05:
+   q.at.dist<.19&&q.at.i>0&&q.at.i<q.points.length-2&&Math.hypot(pose.x-tile.x,pose.z-tile.z)>.80).sort((a,b)=>a.at.dist-b.at.dist)[0]?.f
+ const f=active||requested;if(!f)return
+ const up=f===requested?to===f.high:tile===f.high,points=flightPoints(f);if(!up)points.reverse()
+ const at=projection(points,pose)
+ // The approach starts on the ordinary central passage. Once on the actual
+ // segment, project onto its 3D centreline and aim at the NEXT physical elbow.
+ let i=Math.min(points.length-1,at.i+1)
+ if(at.dist<.23&&at.f>.965)i=Math.min(points.length-1,i+1)
+ if(!requested&&i===points.length-1&&Math.hypot(pose.x-points[i].x,pose.z-points[i].z)<.12)return
+ return {flight:f,point:points[i],up}
+}
+
+// Lead into an authored lip along its clear centre approach instead of cutting
+// the corner through a broken floor when the player just enters the tile.
+export function dropGuide(t,to,pose){
+ const d=t?.ruinDrop;if(!d||d.to!==to)return
+ const a={x:t.x,y:t.h,z:t.z},b=fallPose(d,0),dx=b.x-a.x,dz=b.z-a.z
+ const f=range(0,1,((pose.x-a.x)*dx+(pose.z-a.z)*dz)/(dx*dx+dz*dz))
+ const side=Math.hypot(pose.x-a.x-f*dx,pose.z-a.z-f*dz)
+ return side<.20?b:a
 }

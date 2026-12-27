@@ -86,7 +86,7 @@ for(const [tweak,part] of [[null,'本轮挑战 · 碎片 +7 '],[b=>{b.challengeS
   // Regression fixture only: adapt the already-earned boss and mastery state
   // to the current test generation to exercise reward rules independently
   // from story. Production code never upgrades this old save.
-  const snapshot=JSON.parse(original);for(const at of [snapshot.state,snapshot.state.checkpoint])at.storySaveVersion=13
+  const snapshot=JSON.parse(original);assert.equal(snapshot.wallRevision,4);snapshot.wallRevision=5;for(const at of [snapshot.state,snapshot.state.checkpoint])at.storySaveVersion=13
   files.set(key,JSON.stringify(snapshot))
   const resume=()=>{const j=open(mode);assert(j.saved&&!j.incompatible);j.begin();return j}
   const balance=s=>JSON.stringify([s.rng,s.gold,s.xp,s.lv,s.potions,s.materials,s.souls,s.fragments,s.items,s.equipmentMastery])

@@ -521,7 +521,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       const post=fujinoPost(area,trip.state)
       for(const room of [0,84,18,637,642,5,38,750,85,840,491,495,37,92,26,33,43,56,490,39,509,501]){
         const z=area.zones.get(room)
-        const device=area.curtain.devices.find(g=>(g.foot||g.doorway||g.trigger).id===room)
+        const device=area.curtain.devices.find(g=>!g.ruinBlocked&&(g.foot||g.doorway||g.trigger).id===room)
         const mirror=area.curtain.mirrors.find(g=>g.source===room)
         const mark=device?.open?' ✓':mirror?' ◈':''
         if(device===area.curtain.breach){
@@ -665,7 +665,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         for(const t of z.cells)if(t.mirror||t.returnMirror)mark(drawn,b,t.u+.82,t.v+.78,'gate')
       }
       if(!id){
-        for(const g of area.curtain.devices)if(g.trigger.zone===z&&(g!==winch&&g!==area.curtain.royal||discovered(g)))
+        for(const g of area.curtain.devices)if(!g.ruinBlocked&&g.trigger.zone===z&&(g!==winch&&g!==area.curtain.royal||discovered(g)))
           mark(drawn,b,g.trigger.u+.5,g.trigger.v+.5,'horn'+(g.open?' raised':''))
         if(z.type==='休息'||z.type==='入口')mark(drawn,b,z.cells[0].u+.45,z.cells[0].v+.25,'votive')
         for(const t of z.caches||[])if(trip.unopened(t))mark(drawn,b,t.u+.78,t.v+.23,'cache')

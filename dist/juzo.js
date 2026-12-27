@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
 import {clamp,fade} from './geometry.js'
+import {rise} from './tower.js'
 import {resident} from './fujino.js'
 import {gaits,flatRun} from './locomotion.js'
 import {breachBlast,blastLight} from './breach-blast.js'
@@ -83,9 +84,12 @@ export function juzo(layer,wall){
     else if(!leaving)stand.position.set(post.x-1.28,0,post.z-.74)
     if(!shot)clearBlast()
     const distance=Math.hypot(player.x-post.x,player.z-post.z)
-    const near=here&&Math.abs(player.y)<4&&distance<43
+    const height=Math.abs(player.y),near=here&&height<4&&distance<43
     if(near)prepare()
-    else if(here&&distance>53&&!shot&&!party)loader.retire()
+    // A different floor can be directly below the post. Unsubscribe there,
+    // but keep the stair lip (4 m to one full storey) and horizontal buffer warm.
+    // Outside field play the same resident belongs to the pending/playing assist.
+    else if(here&&!shot&&!party&&(height>=rise||distance>53))loader.retire()
     stand.visible=near&&!!mixer&&stand.children.length>0&&!shot?.offscreen
     shown=stand.visible
     if(!stand.visible)return

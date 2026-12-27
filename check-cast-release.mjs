@@ -11,6 +11,7 @@ import {solidKit} from './dist/geometry.js'
 import {createYinling,portraitMaps} from './dist/yinling.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
 import {practiceRoster} from './dist/practice-roster.js'
+import {juzo} from './dist/juzo.js'
 
 setFlagsFromString('--expose-gc')
 const gc=globalThis.gc??runInNewContext('gc'),file=f=>readFileSync(new URL('dist/'+f,import.meta.url))
@@ -100,6 +101,39 @@ for(const id of ['sakuya','makoto']){
   const last=watch(hero,id,'lite')
   model.stop()
   await released(id+', exit',last)
+}
+// The resident is shared between the post and its temporary assist, outside the roster.
+{
+  const layer=new T.Group(),avatar={root:layer},at=new T.Vector3(),wall={trigger:at,edge:{x:1,z:-3}}
+  const actor=juzo(layer,wall)
+  const pose=tier=>{
+    const body=mounted(avatar,'juzo',tier),node=name=>body.getObjectByName(name)
+    assert(body.parent.visible)
+    return [...node('Face_Portrait_Blink_R').morphTargetInfluences,...node('head').quaternion.toArray(),
+      ...node('right_hand').quaternion.toArray(),...node('Ballista').position.toArray()]
+  }
+  setModelQuality('1');await actor.prepare();assert(actor.ready)
+  actor.update(true,at,2.68,null)
+  for(const [from,quality,to] of [['lite','2','full'],['full','0','lite']]){
+    if(from==='full')actor.assist(hero,new T.Vector3(6,0,2),3.966)
+    const old=watch(avatar,'juzo',from),held=pose(from)
+    assert(from==='full'?held[6]>.85:held[3]>.75)
+    setModelQuality(quality);assert.deepEqual(pose(from),held,'keep the current pose while loading')
+    await arrive(avatar,'juzo',to)
+    assert.deepEqual(pose(to),held,'preserve head, expression, hand and bow on a switch')
+    assert(!mounted(avatar,'juzo',from));await released('juzo '+from+', swapped',old)
+  }
+  const far=watch(avatar,'juzo','lite')
+  actor.update(true,new T.Vector3(60,0,0),.016,null)
+  assert.equal(actor.loadState,'idle');await released('juzo out of range',far)
+  setModelQuality('2');await actor.prepare();wall.open=true
+  actor.update(true,at,.1,null)
+  const leaving=watch(avatar,'juzo','full')
+  let exited=false
+  actor.afterDeparture(done=>exited=done)
+  for(let i=0;i<100&&!exited;i++)actor.update(true,at,.05,null,false,false,true,true,true)
+  assert(exited&&!layer.children.length);assert.equal(actor.loadState,'idle')
+  await released('juzo departed',leaving)
 }
 globalThis.fetch=native.fetch;globalThis.createImageBitmap=native.bitmap;T.ObjectLoader.prototype.parseImagesAsync=native.images
 assert(!faults.length,'A model outlives its visit:\n'+faults.join('\n'))

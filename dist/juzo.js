@@ -9,19 +9,33 @@ import {breachBlast,blastLight} from './breach-blast.js'
 export function juzo(layer,wall){
   const post=wall.trigger
   let mixer,clips,active,head,lookTime=0,nod=0,blast,body,shown=false,leaving=0,exitDone,exitProgress
+  let cold=false
   const loader=resident(layer,'juzo',(model,rig)=>{
-    if(!model.getObjectByProperty('isMesh',true)||
-      ['Carry','Volley','Unarmed'].some((name,i)=>model.animations[i]?.name!==name))throw Error('重藏模型或动作缺失')
-    clips=model.animations.map(clip=>rig.clipAction(clip))
+    const takes=['Carry','Volley','Unarmed'].map(name=>T.AnimationClip.findByName(model.animations,name))
+    if(!model.getObjectByProperty('isMesh',true)||takes.some(clip=>!clip))throw Error('重藏模型或动作缺失')
+    const previous=active?clips.indexOf(active):-1,t=active?.time
+    if(mixer){mixer.stopAllAction();mixer.uncacheRoot(mixer.getRoot())}
+    body=null;cold=true
+    clips=takes.map(clip=>rig.clipAction(clip))
     clips[1].setLoop(T.LoopOnce,1).clampWhenFinished=true
     mixer=rig;head=model.getObjectByName('head')
+    if(previous>=0){
+      active=clips[previous].reset().play()
+      mixer.setTime(t)
+      if(head&&nod)head.rotation.x+=nod
+    }
   },()=>{mixer=clips=active=head=body=null;lookTime=nod=leaving=0;shown=false})
   const {stand,prepare,blocks}=loader
   stand.position.set(post.x-1.28,0,post.z-.74)
-  // The same approved actor and Volley clip used in his story. No borrowed
-  // character, new model, or permanent combat roster registration.
+  // Prepare the hidden resident in short slices while a resumed battle opens.
+  function rehearse(step){
+    if(!cold||!mixer||stand.visible)return
+    const start=performance.now()
+    for(let i=0;i<3&&cold&&performance.now()-start<2;i++)cold=step(stand)
+  }
   function assist(hero,target,t){
     if(!mixer||loader.loadState!=='ready')return
+    cold=false
     const mark=hero.root.position
     stand.position.set(mark.x-1.45,mark.y,mark.z-.30)
     stand.rotation.y=Math.atan2(target.x-stand.position.x,target.z-stand.position.z)
@@ -36,6 +50,7 @@ export function juzo(layer,wall){
   }
   function finishDeparture(played=false){
     body=null;shown=stand.visible=false
+    loader.retire()
     const done=exitDone;exitDone=exitProgress=null;done?.(played)
   }
   function clearBlast(){blast?.dispose();blast=null}
@@ -54,7 +69,7 @@ export function juzo(layer,wall){
       if(leaving>=dist){finishDeparture(true);return}
       // Matching skeleton but no baked run: use the shared gait, never a
       // different character or a sliding unanimated model.
-      try{body??=flatRun(stand.children[0],gaits.juzo)}
+      try{body??=flatRun(mixer.getRoot(),gaits.juzo)}
       catch{finishDeparture();return}
       if(active!==clips[0]){active?.stop();active=clips[0].reset().play()}
       mixer.update(dt);body(leaving)
@@ -67,11 +82,14 @@ export function juzo(layer,wall){
     if(!here){stand.visible=false;shown=false}
     else if(!leaving)stand.position.set(post.x-1.28,0,post.z-.74)
     if(!shot)clearBlast()
-    const near=here&&Math.abs(player.y)<4&&Math.hypot(player.x-post.x,player.z-post.z)<43
+    const distance=Math.hypot(player.x-post.x,player.z-post.z)
+    const near=here&&Math.abs(player.y)<4&&distance<43
     if(near)prepare()
+    else if(here&&distance>53&&!shot&&!party)loader.retire()
     stand.visible=near&&!!mixer&&stand.children.length>0&&!shot?.offscreen
     shown=stand.visible
     if(!stand.visible)return
+    cold=false
     const next=clips[shot?1:wall.open?2:0]
     if(active!==next){
       active?.stop()
@@ -154,5 +172,5 @@ export function juzo(layer,wall){
     blast=breachBlast(layer,wall,motion)
     return shot
   }
-  return {blocks,update,frame,volley,afterDeparture,assist,prepare,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'}}
+  return {blocks,update,frame,volley,afterDeparture,assist,rehearse,prepare,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'}}
 }

@@ -32,7 +32,20 @@
 
 [背负正面。右手扣带，左手拢住门牌，素面弩臂从右肩后露出。（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/juzo-front.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/juzo-front.png)
 
-## 三维角色
+## 旧军邮站运行模型
+
+第一章邮站、弩炮破墙和临时助战共用同一个 `juzo` 实例。流畅、均衡加载 [Juzo-Field.glb](../../../dist/art/cast/Juzo-Field.glb)，电影加载 [Juzo.glb](../../../dist/art/cast/Juzo.glb)。画质切换保留当前动作时间与侧耳、瞄准姿势。退场使用 `gaits.juzo` 的共用跑步，双手随 `Carry` 持武。对话继续使用原有半身像。
+
+| 档位 | 文件字节 | 三角面 | 顶点 | 主视图绘制次数 |
+| --- | ---: | ---: | ---: | ---: |
+| Lite | 4,471,612 | 49,917 | 36,847 | 29 |
+| Full | 21,825,396 | 397,739 | 248,915 | 29 |
+
+两档均内嵌 14 张贴图、34 根骨骼和 13 段动作。脸和短须同步使用两侧眨眼与七个表情形态键，平静脸为基础形状。`E01` 至 `E08` 可单独播放，`Expressions` 连续展示全部表情。
+
+在本机从可编辑母版工程导出两档减面模型，分别放入 [blender/](blender/)。在仓库根目录通过 `node prepare-character-assets.mjs` 同步到 `dist/art/cast/`，用 `node prepare-character-assets.mjs --check` 检查两处字节一致。角色检查见 `check-character-tiers.mjs`、`check-locomotion.mjs` 与 `check-cast-release.mjs`。实战读档和助攻检查使用 `node check-fujino-guidance.mjs --post-trial`。
+
+## 早期三维设计归档
 
 [离线 viewer.html](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/model/viewer.html)　·　[完整模型 Juzo.glb](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/model/Juzo.glb)　·　[硬表面部件 Juzo.sculta](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/model/Juzo.sculta)　·　[桌面截图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/model/viewer-desktop.jpg)　·　[手机横屏截图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/juzo/model/viewer-mobile.jpg)
 

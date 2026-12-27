@@ -111,6 +111,21 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 .buttons{margin-top:1.63rem;gap:2rem}
 .buttons .primary{height:3rem;min-width:8rem}
 #manageSave,#keepSave{color:var(--gold);text-underline-offset:.36em;padding-block:.72rem}
+#retiredSaveGate{width:min(42rem,94%);padding:clamp(.8rem,3vw,1.5rem)}
+#retiredSaveGate h2{font-size:clamp(1.25rem,4vw,1.7rem);margin:0 0 .6rem}
+#retiredSaveDetail{font-size:.96rem;line-height:1.45;margin:0 0 .7rem}
+#retiredSaveList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.25rem .9rem;list-style:none;margin:0;padding:0;font-size:.86rem;line-height:1.42}
+#retiredSaveList li{padding:.3rem .4rem;border:1px solid var(--rule);overflow-wrap:anywhere}
+#retiredSaveGate .buttons{justify-content:flex-end;gap:.65rem;margin-top:.8rem;flex-wrap:wrap}
+#retiredSaveGate .buttons button{min-height:2.75rem;padding:.4rem .85rem;border:1px solid var(--rule);height:auto}
+#retiredSaveGate #cancelRetiredSave{margin-right:auto}
+@media(max-height:440px){
+  #retiredSaveGate{padding:.7rem 1rem}
+  #retiredSaveDetail{line-height:1.35;margin-bottom:.45rem}
+  #retiredSaveList{gap:.2rem .65rem}
+  #retiredSaveList li{padding:.2rem .3rem}
+  #retiredSaveGate .buttons{margin-top:.5rem}
+}
 #titleSave{inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0}
 #saveManager{height:100%;display:grid;place-items:center;overflow:auto;box-sizing:border-box;padding:1rem;background:linear-gradient(#02061461,#060c18c9),url(textures/night.webp) center/cover}
 #saveManager>div{width:min(31rem,100%);padding:clamp(1.15rem,5vw,2.4rem);border:1px solid var(--rule);background:linear-gradient(130deg,#142034f7,#080c14fa);box-shadow:0 18px 76px #01040caa}

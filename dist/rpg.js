@@ -661,9 +661,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     // point IN this post for one frame, never launch in the next room/deck.
     const next=map.at(x,z,from.y),prior=map.at(from.x,from.z,from.y)
     if(prior&&next&&prior!==next&&chapterTwo.walkReason(s,cellKey(s.zone,prior),cellKey(s.zone,next)))return true
-    if(waitingPrayer()&&map===entry){
-      const to=map.at(x,z,from.y)
-      if(to&&to.id!==0&&to.id!==1){
+    if(waitingPrayer()&&map===entry&&next){
+      // Call out as the player leaves the combat tile along the altar carpet.
+      // The chapel side stays open. Keep the outer arches for pre-change Continues.
+      const pastLesson=prior===openingTile&&next!==prior&&next.zone===openingTile.zone
+      if(pastLesson||next.id!==0&&next.id!==openingTile.id){
         onPrayerExit?.(x-from.x,z-from.z) // report the rejected axis, never open a scene inside a collision probe
         return true
       }
@@ -681,7 +683,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     closing=true
     return true
   }
-  // Walk back from the doorway to the centre of the last legal carpet tile.
+  // Walk back from the boundary to the centre of the last legal carpet tile.
   // Use the ordinary resolver (including physical obstacles), never place or heal the player.
   function prayerBackstep(pos,dt,blocked=guardBoundary){
     if(!ready||!waitingPrayer()||map!==entry||!(dt>0))return 0

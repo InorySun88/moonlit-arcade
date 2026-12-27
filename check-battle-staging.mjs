@@ -152,3 +152,17 @@ for(const options of [{},{motion:false},{firstPerson:true}]){
   }
   if(report)console.log('流火雨: 3 hits + 3 evades',options,'before final contact',r.beforeContact,'lowest',r.lowDuring)
 }
+
+// This finisher cannot be played from hand. Have 焚苑 actually discard 天华 at
+// nonlethal HP and with heat room, instead of substituting its ID on another card.
+for(const evade of [0,null]){
+  const r=play('katana','lotus','katana_lotus_blaze',true,null,
+    {extra:['katana_lotus_crown'],evade,motion:false,probe:{id:'katana_lotus_crown',last:1}})
+  const [a]=r.ids
+  assert.deepEqual(r.observed.map(h=>h.slice(0,3)),[[evade==null?'damage':'evade',a,1]])
+  assert(r.floats.every(Boolean)&&r.end.every(y=>y>1),'天华 does not slam A or B')
+  assert(r.beforeContact[0]>1.119&&r.lowDuring[1]>1.119,'天华: first contact only, and never the bystander')
+  if(evade==null)assert(r.lowDuring[0]<.9&&r.lowDuring[0]>.55,'天华: successful hit still dips A')
+  else assert(r.lowDuring[0]>1.119,'天华: no-contact A must remain at full float height: '+r.lowDuring[0])
+  if(report)console.log('焚苑 → 天华',evade==null?'hit':'evade','before contact',r.beforeContact,'lowest',r.lowDuring)
+}

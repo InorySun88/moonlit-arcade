@@ -3,6 +3,7 @@ import {slot} from './dist/save-slots.js'
 import {cellarDirections} from './dist/cellar-floor.js'
 import {wallDirections,wallOffset,crossed} from './dist/outer-wall-plan.js'
 import {avenueSurvey,mainRoad} from './dist/avenue-map.js'
+import {worldPoint,fallPose,fallProx} from './dist/workshop-ruins-paths.js'
 
 const point=t=>({x:t.x,y:t.h,z:t.z})
 const store=()=>({getItem(k){return this[k]},setItem(k,v){this[k]=v}})
@@ -51,9 +52,10 @@ function journey(j,route,walk){
     const m=j.map,way=m.vintage?cellarDirections(t,false):wallDirections(m,t)
     let here=m.at(p.x,p.z,p.y)
     assert(way.has(here),'No route to '+t.zone.name)
-    const step=q=>{
+    const step=q=>stepPoint(point(q))
+    const stepPoint=q=>{
       let x=p.x,z=p.z
-      walk(m,p,point(q),v=>{
+      walk(m,p,q,v=>{
         const entry=j.enter(v,0),risk=j.walkRisk(v,0,Math.hypot(v.x-x,v.z-z)),change=entry||risk
         x=v.x;z=v.z
         if(change){
@@ -82,16 +84,28 @@ function journey(j,route,walk){
             assert(j.interact().rest)
         }
       })
-      p=point(q)
+      p={...q}
     }
     step(here)
     while(here!==t){
       const next=way.get(here).to
-      if(here.drop===next){
+      const flight=here.ruinFlights?.find(f=>next===f.low||next===f.high)
+      if(flight){
+        const path=here===flight.low?flight.path:flight.path.slice().reverse(),a=path[0],b=path.at(-1)
+        for(const [x,z,h] of [[-3.11,a[1]*.23,here.h],...path,[-3.11,b[1]*.23,next.h],[0,0,next.h]])
+          stepPoint(worldPoint(flight,x,z,h))
+        assert.equal(m.at(p.x,p.z,p.y),next,'real switchback endpoint')
+      }else if(here.drop===next){
+        const drop=here.ruinDrop
+        if(drop){
+          stepPoint(fallPose(drop,0))
+          assert(fallProx(drop,p.x,p.z),'actual ledge before dropping')
+        }
         assert.equal(j.interact().drop,next)
-        p=point(next)
+        p=drop?fallPose(drop,1):point(next)
         assert(j.enter(p,0).ok)
-        assert(j.interact().rest)
+        if(drop)step(next)
+        else assert(j.interact().rest) // original roof has its own rest interaction
       }else if(here.mirror?.end===next)p=through(j)
       else if(Math.abs(here.h-next.h)>4.49){
         if(j.prompt()==='开启宝箱')assert(j.interact().ok)
@@ -417,7 +431,20 @@ export function checkWall(newRun,walk){
     m.walk(p,far.x-near.x,far.z-near.z)
     assert.equal(m.at(p.x,p.z,p.y),near)
     const detour=wallDirections(m,far).get(near)
-    assert(!detour||detour.steps>=7,g.name)
+    // The approved new interior bays give these five surviving gates shorter
+    // real detours, but the still-closed opening itself remains impassable.
+    const revised={'762-758':3,'788-791':5,'886-897':5,'925-924':5,'987-981':3}
+    if(w.ruins&&Object.hasOwn(revised,g.key))assert.equal(detour?.steps,revised[g.key],g.name)
+    else assert(!detour||detour.steps>=7,g.name)
+    if(g.ruinBlocked){
+      assert(!g.open&&g.edge.ruinBarrier)
+      assert.notEqual(detour?.to,far)
+      const reverse=point(far);m.walk(reverse,near.x-far.x,near.z-far.z)
+      assert.equal(m.at(reverse.x,reverse.z,reverse.y),far)
+      assert(!m.clear(g.edge.x,g.edge.z,.29,0,g.edge.base))
+      assert(!j.state.roomExploration.wallDoors?.[g.key])
+      continue // only intact hardware has a lever or opening to test
+    }
     if(j.depthReason(0,g.trigger)){
       // The barracks depths stay shut until lord_5 falls. check-barracks-depth
       // earns that on foot. Here, simulate the later return.
@@ -432,13 +459,18 @@ export function checkWall(newRun,walk){
   }
   enter(cell(33))
   assert(j.interact().prayer)
-  for(const g of w.ladders){
+  for(const g of [...w.ladders.filter(g=>g.ruin),...w.ladders.filter(g=>!g.ruin)]){
     enter(g.foot)
-    assert.equal(j.prompt(),'开启宝箱')
-    assert(j.interact().loot.items.length)
-    assert(!j.interact().ok&&!g.open)
-    assert(j.travelReason(0,point(g.trigger)))
-    assert(!wallDirections(m,g.foot).has(g.trigger))
+    if(g.ruin){
+      assert(!j.interact().ok&&!g.open)
+      assert((wallDirections(m,g.trigger).get(g.foot)?.steps??Infinity)>1)
+    }else{
+      assert.equal(j.prompt(),'开启宝箱')
+      assert(j.interact().loot.items.length)
+      assert(!j.interact().ok&&!g.open)
+      assert(j.travelReason(0,point(g.trigger)))
+      assert(!wallDirections(m,g.foot).has(g.trigger))
+    }
     // Arrival from a future district, simulated on the upper control.
     enter(g.trigger)
     assert(j.interact().cut&&g.open)
@@ -450,7 +482,7 @@ export function checkWall(newRun,walk){
   const resumed=newRun(16,storage)
   resumed.enter(resumed.begin(),0)
   assert(resumed.map.curtain.ladders.every(g=>g.open))
-  assert(resumed.map.curtain.seals.every(g=>g.open))
+  assert(resumed.map.curtain.seals.every(g=>g.open===!g.ruinBlocked))
   assert.equal(resumed.interact().ladder.id,502)
   // The atlas keeps the gold road between openings, but never past a gate change.
   assert.deepEqual([...mainRoad(m)],[...mainRoad(resumed.map)])

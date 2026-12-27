@@ -303,7 +303,7 @@ async function checkLegacyGateTitle(browser,url,{mode,key},slots){
     const ctx=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
     try{
       const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message))
-      const old=key.replace('.v7','.v6')+(stage==='post'?'.backup':'')
+      const old=key.replace('.v8','.v6')+(stage==='post'?'.backup':'')
       await p.goto(url+'/moon.svg')
       await p.evaluate(([k,v])=>localStorage.setItem(k,v),[old,slots[stage]])
       await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready',{timeout:150000})

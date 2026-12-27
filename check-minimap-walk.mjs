@@ -81,7 +81,10 @@ for(let t=area.zones.get(0).cells[0];t;t=path.get(t).to){
     const dx=next.x-t.x,dz=next.z-t.z,scale=Math.max(span,Math.abs(dx),Math.abs(dz))
     for(let i=1;i<50;i++){
       const f=span*.49*i/(49*scale)
-      walked(t,{x:t.x+dx*f,z:t.z+dz*f})
+      // The physical switchback/ladder changes floor at the same map cell. The
+      // player moves along the flight, so the x/z input is not stationary.
+      const stacked=dx===0&&dz===0&&next.h!==t.h
+      walked(t,{x:t.x+(stacked?1.6:dx)*f,z:t.z+(stacked?.8:dz)*f})
     }
   }
   if(next&&next.zone.level!==t.zone.level)floors++

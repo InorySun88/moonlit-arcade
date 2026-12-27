@@ -3,6 +3,8 @@ import {districtPainter} from './district-painters.js'
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {rise} from './tower.js'
+import {slabPanels} from './workshop-ruins-paths.js'
+import {ruinsScenery,ruinsFlight} from './workshop-ruins-view.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers,wallSkyline} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
@@ -415,7 +417,8 @@ export function buildCastle(scene,layout,kit,lights){
     put(cube,m.bronze,(x+X)/2,(y+Y)/2+1.056,(z+Z)/2,Math.hypot(length,dy),.021,.134,brass,r,0,slope,32)
   }
   let screeBed
-  function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large,rubble}){
+  function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large,rubble,ruinRamp}){
+    if(ruinRamp)return ruinsFlight({put,box,cube,m},{x,z,base,h,dx,dz,length,width,kind:ruinRamp})
     if(rubble){
       // The terrace's collapsed bank has one worn line, not a paved slab
       // between two kerbs. This seed is local: no other dressing or loot moves.
@@ -515,6 +518,7 @@ export function buildCastle(scene,layout,kit,lights){
     city=true
     wallSkyline(parts)
     // The follow camera can still be under an arch as the player steps outside.
+    if(layout.curtain.ruins){openViews.add(layout.curtain.ruins.lookout.zone);for(const e of layout.curtain.ruins.exterior)openViews.add(e.cell.zone)}
     for(const {cell,other} of layout.arches){
       if(!cell.zone.inside)openViews.add(other.zone)
       if(!other.zone.inside)openViews.add(cell.zone)
@@ -523,6 +527,7 @@ export function buildCastle(scene,layout,kit,lights){
   }else if(region===1){
     towers(parts)
   }
+  const animateRuins=layout.curtain?.ruins&&ruinsScenery(parts)
   const animateGate=region===1&&innerGate(parts)
   const mirrors=buildMirrors(parts)
   const animateDistrict=heart?paint.finish(parts,heart):paint?paint.build(parts):avenue&&buildOuterWall(parts)
@@ -531,9 +536,11 @@ export function buildCastle(scene,layout,kit,lights){
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
     ['宝箱','精英','休息'].includes(z.type)||[2,3,4,7].includes(region)&&z.type!=='楼梯'&&z.type!=='连接').map(z=>z.id))
   const wind=random(409)
-  if(!layout.survey)for(const {id,x,z,h,u,v,cut,log} of layout.tiles.values()){
+  if(!layout.survey)for(const tile of layout.tiles.values()){
+    const {id,x,z,h,u,v,cut,log}=tile
     if(log)continue
-    if(!cut)slab(x,h,z,span,span)
+    const rp=slabPanels(tile);if(rp){for(const [cx,cz,w,d] of rp)slab(cx,h,cz,w,d)}
+    else if(!cut)slab(x,h,z,span,span)
     else{
       // Three floor pieces leave the upper half of the stair uncovered.
       const {dx,dz,width:w,inset:k}=cut,side=(span-w)*.5
@@ -1027,6 +1034,7 @@ export function buildCastle(scene,layout,kit,lights){
       (layout.curtain||layout.avenuePlan)&&!stage.value?min(1,max(0,-plane/8.96)):0
     if(animateGate)animateGate(dt,pos,camera)
     if(animateDistrict)animateDistrict(dt,pos)
+    if(animateRuins)animateRuins(dt,pos)
     if(mirrors)mirrors(dt,pos)
     const view=avenue&&camera
     if(view){

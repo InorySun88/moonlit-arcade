@@ -9,6 +9,8 @@ import {fujino} from './fujino.js'
 import {juzo} from './juzo.js'
 import {volleyCaption} from './field-post-story.js'
 import {awakening} from './awakening.js'
+import {ladderAxis,reachableLip,ruinArrival,ruinLookout} from './workshop-ruins.js'
+import {fallPose,worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
@@ -168,7 +170,9 @@ async function boot(){
   }
   let storage
   // The guest tour has no campaign storage, even when opened from a challenge title.
-  if(!demo)try{storage=window.localStorage}catch{}
+  if(!demo)try{
+    storage=window.localStorage
+  }catch{}
   const saveKey=saveSlot(mode)
   const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode)
   addEventListener('storage',e=>{
@@ -735,9 +739,16 @@ async function boot(){
       return
     }
     const {to,steps}=path
+    const segment=flightGuide(t,to,player)
+    if(segment){const {flight:crossing,point:goal}=segment
+      aimGuide(Math.atan2(goal.x-player.x,player.z-goal.z)-yaw)
+      const tag=txt('Follow the marked gallery',crossing.kind==='stair'?'贴墙行走 · 双折便道':'沿断梁或斜坡行走')
+      if(tag!==targetName.textContent)targetName.textContent=tag;return
+    }
     if(t.drop===to||t.transfer?.to===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
-      aimGuide(null)
-      const tag=t.drop===to?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?.end===to?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
+      const lip=dropGuide(t,to,player)
+      aimGuide(lip&&Math.hypot(lip.x-player.x,lip.z-player.z)>.12?Math.atan2(lip.x-player.x,player.z-lip.z)-yaw:null)
+      const tag=t.ruinDrop?.to===to?txt('Drop to the marked landing',t.ruinDrop.name):t.drop===to?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?.end===to?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
       if(tag!==targetName.textContent)targetName.textContent=tag
       return
     }
@@ -759,6 +770,7 @@ async function boot(){
     if(t?.id!==id)return
     if(map.curtain){
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
+      const vistaRuin=ruinLookout(t);if(vistaRuin)return {label:txt(vistaRuin.en,vistaRuin.zh),target:vistaRuin.target}
       const shot=wallLookout(t.zone)
       if(shot)return {label:txt(shot.en,'眺望'+shot.name),target:shot.target}
       return
@@ -1033,7 +1045,7 @@ async function boot(){
       if(vista.ledge)camera.position.set(0,player.y+1.68,-451.2)
       // Look between the two lower petals. At the parapet the ribs hide the avenue.
       if(vista.rose)camera.position.set(0,player.y+1.68,-330.5)
-      camera.fov=vista.shaft?(mobile?69:54):vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
+      camera.fov=vista.ruin?(mobile?54:46):vista.shaft?(mobile?69:54):vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
       camera.lookAt(vista.x,vista.focus,vista.z)
     }
     if(entrance){
@@ -1609,7 +1621,7 @@ async function boot(){
         aim=area.survey.views[zone.id]?.[0]??0
       }
       if(!cell&&area.curtain){
-        const device=area.curtain.devices.find(g=>g.trigger.id===zone.id)
+        const device=area.curtain.devices.find(g=>!g.ruinBlocked&&g.trigger.id===zone.id)
         cell=device?.trigger
         if(cell)aim=device?.outward?Math.atan2(device.back.x-cell.x,cell.z-device.back.z):zone.id===534?-PI/2:0
         else if(!preview()&&zone.caches)cell=zone.caches.find(trip.unopened)
@@ -1721,6 +1733,18 @@ async function boot(){
       if(ride)return
       release()
       leaveLookout()
+      const ruin=map.at(player.x,player.z,player.y)?.ruinDrop
+      if(ruin&&ruin.to===to){
+        if(!reachableLip(ruin,player.x,player.z)){hint(txt('Walk up to the broken lip first.','先走到斜面尽头的断口。'));return}
+        const start=player.clone(),first=fallPose(ruin,0),end=ruinArrival(ruin),facing=Math.atan2(end.x-first.x,end.z-first.z)
+        heading=facing;portrait=false;entrance=null;hero.root.visible=true;body.classList.add('riding')
+        let time=0
+        ride=(dt,p,cam)=>{time+=motion.checked?dt:3;const t=clamp(time/2.25),q=fallPose(ruin,clamp((t-.11)/.89)),arr=fade(t,0,.11)
+          p.set(lerp(start.x,q.x,arr),lerp(start.y,q.y,arr),lerp(start.z,q.z,arr))
+          ride.air=t<.11?0:Math.max(0,sin(4*PI*(t-.11)/.89));ride.bend=0
+          cam.position.set(p.x-2.1,p.y+2.30,p.z-1.8);cam.lookAt(p.x,p.y+.70,p.z);cam.updateMatrixWorld();return t>=1}
+        ride.drop=to;return
+      }
       const start=player.clone(),lip=map.curtain.jump.edge.x-.7
       heading=PI/2;portrait=false;entrance=null
       hero.root.visible=true
@@ -1744,6 +1768,19 @@ async function boot(){
       if(ride)return
       release()
       const start=player.clone(),up=to.h>start.y
+      const ru=map.curtain?.ruins?.lifts.find(g=>g.open&&(g.high===to||g.low===to)&&
+        (map.at(start.x,start.z,start.y)===g.high||map.at(start.x,start.z,start.y)===g.low))
+      if(ru){
+        const a=ladderAxis(ru),dest={x:to.x,y:to.h,z:to.z},distance=Math.abs(to.h-start.y),duration=1.6+distance/3.3
+        let time=0;heading=0;portrait=false;entrance=null;hero.root.visible=true;body.classList.add('riding')
+        ride=(dt,p,cam)=>{time+=motion.checked?dt:duration;const t=clamp(time/duration),
+          walk=fade(t,0,.14),board=fade(t,.14,.23),on=fade(t,.23,.76),off=fade(t,.76,.86),land=fade(t,.86,1)
+          const sx=lerp(start.x,a.nearX,walk),sz=lerp(start.z,a.nearZ,walk)
+          p.set(lerp(lerp(sx,a.x,board),dest.x,land),lerp(start.y,dest.y,on),lerp(lerp(lerp(sz,a.z,board),a.nearZ,off),dest.z,land))
+          ride.grip=board*(1-off);cam.position.set(p.x-.98,p.y+1.6,p.z-1.52)
+          cam.lookAt(p.x,p.y+.8,p.z);cam.updateMatrixWorld();return t>=1}
+        ride.base=ru.low.h;ride.up=up;ride.landing=to;return
+      }
       const side=map.curtain||map.vintage?1:-1
       const rail=to.z+side*(up?4.64:-2.96)
       heading=side===1?PI:0;portrait=false;entrance=null

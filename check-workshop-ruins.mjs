@@ -1,0 +1,177 @@
+import './check-workshop-ruins-geometry.mjs'
+// Real game traversal, both modes. Can be run standalone. The old fixture is earned by
+// walking, fighting and speaking to Juzo; do not fabricate a "post-wall" save or unlock bit.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {buildMap} from './dist/area.js'
+import {wallDirections} from './dist/outer-wall-plan.js'
+import {loadTestRules} from './load-test-rules.mjs'
+import {fallProx,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
+import * as T from './dist/vendor/three.js'
+import {buildCastle} from './dist/castle.js'
+import {solidKit} from './dist/geometry.js'
+import {lighting} from './dist/light.js'
+import {votiveAt} from './dist/votive.js'
+const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
+loadTestRules(read)
+const{createJourney,saveSlot}=await import('./dist/rpg.js')
+const data=JSON.parse(read('area.json')),world=JSON.parse(read('rules/world-map.json'))
+const pos=t=>({x:t.x,y:t.h,z:t.z}),code=t=>t.id+':'+t.cell
+const kit=solidKit(JSON.parse(read('sculta.json')))
+function mount(m){
+ if(m.baseBlocks!=null)return
+ const scene=new T.Scene();buildCastle(scene,m,kit,lighting(scene,{}));scene.clear()
+}
+const plain=m=>id=>m.zones.get(id).cells[0]
+const dirs=(m,a,b)=>wallDirections(m,b).get(a)?.steps
+export function drive(j,p,sample){
+ const m=j.map;let time=0,walked=0,exposure=0,roaming=0;const encounters=[]
+ const at=()=>m.at(p.x,p.z,p.y)
+ function settle(){
+   if(!j.state.battle)j.fieldContact(p,0,time)
+   if(j.state.battle){
+     encounters.push(j.state.battle.worldEventId||j.state.battle.scenario||j.state.node)
+     for(let n=0;j.state.battle&&n<180;n++)assert(j.dispatch({type:'auto'}).ok)
+     assert.equal(j.receipt?.outcome,'win','actual battle '+j.state.node);j.leave();j.enter(p,0)
+   }
+ }
+ function move(x,z){
+   for(let k=0;k<260;k++){
+     const dx=x-p.x,dz=z-p.z,len=Math.hypot(dx,dz);if(len<.012)return
+     const old={...p},f=Math.min(1,.115/len);m.walk(p,dx*f,dz*f,.29,j.guardBoundary);j.enter(p,0)
+     if(!j.state.battle){
+       const log=j.state.roomExploration,dist=log.fieldRisk?.distance||0,target=log.fieldRisk?.target||0
+       j.walkRisk(p,0,Math.hypot(p.x-old.x,p.z-old.z))
+       exposure+=Math.max(0,(j.state.battle?target:log.fieldRisk?.distance||0)-dist)
+       if(j.state.battle)roaming++
+     }
+     walked+=Math.hypot(p.x-old.x,p.z-old.z,p.y-old.y);settle();sample?.(j,p);time+=.05
+     assert(k<259,'blocked '+code(at())+' @ '+[p.x,p.y,p.z]+' towards '+[x,z]+'; '+j.prompt())
+   }
+ }
+ const close=(a,b)=>Math.abs(a-b)<.01
+ function reach(goal){
+   const from=at(),way=wallDirections(m,goal);assert(way.has(from),'no path '+code(from)+'→'+code(goal))
+   for(let t=at();t!==goal;t=at()){
+     const next=way.get(t)?.to;assert(next,'stale guide '+code(t))
+     const f=t.ruinFlights?.find(p=>next===p.low||next===p.high)
+     if(f){
+       const arr=t===f.low?f.path:f.path.slice().reverse(),A=arr[0],E=arr.at(-1)
+       let q=worldPoint(f,-3.11,A[1]*.23);move(q.x,q.z)
+       for(const [x,z,h]of arr){q=worldPoint(f,x,z,h);move(q.x,q.z);assert(Math.abs(p.y-h)<.22,'physical stair height on '+t.id)}
+       q=worldPoint(f,-3.11,E[1]*.23);move(q.x,q.z);move(next.x,next.z)
+     }else if(t.drop===next){
+       const drop=t.ruinDrop
+       if(drop){const q=fallPose(drop,0);move(q.x,q.z);assert(fallProx(drop,p.x,p.z))}
+       const res=j.interact();assert.equal(res.drop,next,'actual drop interaction '+j.prompt())
+       if(drop){let last={...p};for(let k=1;k<=90;k++){const q=fallPose(drop,k/90);walked+=Math.hypot(q.x-last.x,q.z-last.z,q.y-last.y);last=q}Object.assign(p,last)}
+       else Object.assign(p,pos(next))
+       j.enter(p,0);settle();move(next.x,next.z)
+     }else if(t.h!==next.h&&close(t.x,next.x)&&close(t.z,next.z)){
+       const l=m.curtain.ruins.lifts.find(l=>l.open&&[l.high,l.low].includes(t)&&[l.high,l.low].includes(next));assert(l)
+       const res=j.interact();assert.equal(res.ladder,next,'only the earned ladder links these stacked cells')
+       Object.assign(p,pos(next));j.enter(p,0);settle()
+     }else move(next.x,next.z)
+     assert.equal(at(),next,'unexpected physical endpoint')
+   }
+ }
+ j.enter(p,0);settle();return {at,reach,move,encounters,get walked(){return walked},metrics(){return [walked,exposure,roaming]}}
+}
+export function testMode(mode,earned,onSave=()=>{}){
+ const key=saveSlot(mode),memory=new Map([[key,earned]]),store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
+ let sampled=false;
+ const sample=(j,p)=>{const m=j.map,t=m.at(p.x,p.z,p.y);if(sampled||!t?.ruinFlights||Math.abs(p.y-t.h)<.65||j.state.battle)return
+   assert(t.h>0||p.y>0);assert(j.save(p,0));const raw=memory.get(key),copy={getItem:n=>n===key?raw:null,setItem(){}};
+   const resumed=createJourney(world,buildMap(data),copy,221,mode);assert(resumed.saved,'real on-foot mid-flight Continue rejected');const next=resumed.begin();assert(Math.hypot(p.x-next.x,p.y-next.y,p.z-next.z)<.001);
+   resumed.suspend();sampled=true;console.log(mode,'real half-flight supported pose restored')
+ };
+ const load=()=>{const j=createJourney(world,buildMap(data),store,221,mode)
+   mount(j.map);assert(j.checkArrival(mount),'actual furnished room rejects legitimate saved pose');
+   const p=j.begin();assert(j.saved&&!j.replacing&&!j.blocked,'not a playable legacy save');return {j,p,d:drive(j,p,sample)}}
+ let {j,p,d}=load(),m=j.map,w=m.curtain
+ const get=(id)=>plain(m)(id),reach=t=>d.reach(t)
+ function reload(note){const tile=code(d.at()),doors={...j.state.roomExploration.wallDoors},receipts=JSON.stringify(j.state.worldState?.receipts)
+   assert(j.save(p,0));onSave(note,memory.get(key));({j,p,d}=load());m=j.map;w=m.curtain
+   assert.equal(code(d.at()),tile);assert.deepEqual({...j.state.roomExploration.wallDoors},doors)
+   assert.equal(JSON.stringify(j.state.worldState?.receipts),receipts);assert.equal(j.state.campaignMode??'all-cards',mode)}
+ for(const [n,b] of [22,92].entries()){
+   const l=w.ruins.lifts[n],r=w.ruins.shafts[n],before=dirs(m,l.foot,l.trigger)
+   assert(!l.open);assert(before>=10)
+   assert(!j.clearedBoss(m.zones.get(n===0?840:37).bossTile),'first visit guard must be unearned');
+   if(n===0){reach(get(38));reload('breach');reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
+     assert(!w.outer.open&&!w.tree.open&&!w.clock.open)
+     reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open);reach(w.ruins.lookout);reload('vista')
+   }else{assert(j.clearedBoss(m.zones.get(840).bossTile));reach(w.jump.from);assert.equal(j.interact().drop,w.jump.to);Object.assign(p,pos(w.jump.to));j.enter(p,0);reload('roof')}
+   if(n===1){
+     reach(w.ruins.starView);reload('star-exterior');reach(w.ruins.shafts[1].cells.at(-1));reload('star');
+     // Negative control uses an earned current-v8 save, changes only the live coordinates
+     // into each actual hole, and proves the exact unchanged bytes cannot become Continue.
+     function rejectedPose(bad){
+       assert(j.save(p,0));const before=memory.get(key),data=JSON.parse(before);data.place={...data.place,...bad}
+       assert(!m.clear(data.place.x,data.place.z,.29,0,data.place.y),'negative pose must be actually unsupported')
+       const bytes=JSON.stringify(data),files=new Map([[key,bytes]]),badStore={getItem:n=>files.get(n)??null,setItem:()=>assert.fail('bad pose was written over')};
+       const invalid=createJourney(world,buildMap(JSON.parse(read('area.json'))),badStore,221,mode);
+       assert(!invalid.saved&&invalid.incompatible&&invalid.replacing,'invalid v8 stood on missing slab');invalid.begin();invalid.save();assert.equal(files.get(key),bytes)
+     }
+     let target=d.at();rejectedPose({x:target.x+2,z:target.z+2,y:target.h});
+     const q=w.ruins.fractures.find(q=>q.t.id===973);assert(q);reach(q.t);
+     const [a,c,b0,d0]=q.rect;rejectedPose({x:q.t.x+(a+b0)/2,z:q.t.z+(c+d0)/2,y:q.t.h});
+     reload('damaged-deck-valid');
+     // The surviving wind shutter shares 987 with the broken deck. Both
+     // affordances remain distinct and the visible prompt updates on foot.
+     const wind=w.seals.find(g=>g.key==='987-981'),ledge=wind.trigger.ruinDrop
+     reach(wind.trigger);assert(!wind.open&&j.prompt()==='解开'+wind.name)
+     const lip=fallPose(ledge,0);d.move(lip.x,lip.z);assert(j.prompt().includes('单向'))
+     d.move(wind.trigger.x,wind.trigger.z);assert.equal(j.prompt(),'解开'+wind.name)
+     assert(j.interact().cut&&wind.open);assert(j.state.roomExploration.wallDoors[wind.key]);
+     reload('wind-shutter')
+   }
+   // Reload replaces the map; use affordances belonging to the new instance.
+   const lift=w.ruins.lifts[n];reach(lift.foot)
+   assert(!j.interact().ok,'cannot open from wrong side');assert(!lift.open)
+   if(n===0)reload('gallery');else reload('bell')
+   const gate=w.ruins.lifts[n],beforeM=d.walked;reach(gate.trigger);const via=d.walked-beforeM;assert(j.interact().cut&&gate.open,'from back');assert(j.state.roomExploration.wallDoors[gate.key]);assert(!w.clock.open&&!w.tree.open)
+   assert.equal(dirs(m,gate.foot,gate.trigger),1);assert.equal(dirs(m,gate.trigger,gate.foot),1)
+   reach(gate.foot);reach(gate.trigger);reload(n?'east-unlocked':'west-unlocked');assert(w.ruins.lifts[n].open)
+   if(!n){reach(w.ruins.galleryGlimpse);reload('return-vista')}
+   // A real off-spine cache remains optional and pays once after Continue. Do not
+   // use a fabricated ledger or payout; the player follows the same directed route.
+   const id=n?959:839,cache=m.zones.get(id).caches[0];
+   reach(cache);assert(j.unopened(cache));const claimed=j.interact();assert(claimed.ok);assert(!j.unopened(cache),'reward not claimed');
+   reload(n?'east-cache':'west-cache');assert(!j.unopened(m.zones.get(id).caches[0]),'reload repeated reward');
+   // The moved statues must retain the real room receipt and the exact
+   // furnished model position. Original centre may still be a through-aisle.
+   const shrine=m.zones.get(n?910:858)
+   reach(shrine.shrine);assert.equal(j.prompt(),'向圣像祈祷 · 存档')
+   const prayed=j.interact();assert(prayed.ok&&prayed.rest);assert.deepEqual(prayed.prayer,votiveAt(shrine))
+   assert(j.state.permanent.prayerShrines.includes('0:'+shrine.id))
+   const received=j.state.materials,sites=j.state.permanent.prayerShrines.slice()
+   assert(j.interact().ok);assert.equal(j.state.materials,received);assert.deepEqual(j.state.permanent.prayerShrines,sites)
+   reload(n?'clock-prayer':'forge-prayer')
+   assert(j.state.permanent.prayerShrines.includes('0:'+shrine.id))
+   reach(n?w.ruins.shafts[1].cells[0]:w.ruins.shafts[0].cells.at(-1));reload(n?'armillary':'hoist');
+   reach(get(b));if(n===0)assert(j.clearedBoss(m.zones.get(840).bossTile))
+   else{assert(j.clearedBoss(m.zones.get(37).bossTile));reach(w.clock.trigger);assert(j.interact().ok&&w.clock.open);assert(!w.tree.open)
+     reach(w.tree.trigger);assert(j.interact().ok&&w.tree.open);reach(w.tree.back);reach(w.outer.back);reload('camp');assert(w.tree.open&&w.royal.open&&w.clock.open&&w.outer.open);reach(get(33));assert.equal(d.at().id,33);reach(get(43));assert.equal(d.at().id,43)}
+   assert(sampled,'actual mid-flight save must be exercised');console.log(mode,'loop',n+1,before,'→1; true guard receipt, reverse-side unlock and reload',r.material, 'walked over ground before shortcut',via.toFixed(1),'m including fall arc; ladder rise',Math.abs(l.high.h-l.low.h).toFixed(2),'m')
+ }
+}
+if(import.meta.url==='file://'+process.argv[1]){
+ const{storyCases}=await import('./check-fujino-guidance.mjs')
+ for(const c of storyCases){testSaveNamespaces(c.mode,c.assistReady);testMode(c.mode,c.assistReady)}
+}
+
+
+export function testSaveNamespaces(mode,earned,legacyBytes){
+  const k=saveSlot(mode),legacy=k.replace('.v8','.v7'),preview='workshop-ruins-preview-v2:'+legacy,other=saveSlot(mode==='challenge'?'all-cards':'challenge');
+  const archive=legacyBytes??JSON.stringify({...JSON.parse(earned),wallRevision:4}),db=new Map(),writes=[];
+  const st={getItem:n=>db.get(n)??null,setItem(n,v){writes.push(n);db.set(n,v)},removeItem(n){writes.push(n);db.delete(n)}};
+  const load=()=>createJourney(world,buildMap(data),st,115,mode);
+  db.set(preview,archive);let j=load();assert(!j.incompatible&&!j.saved&&j.awakening);assert(!writes.length);
+  db.set(legacy+'.backup',archive);db.set(other,'independent mode bytes');db.set('quality','1');const initial=new Map(db);
+  j=load();assert(j.incompatible&&!j.replacing&&!j.blocked&&!j.saved);j.begin();j.save();assert(!j.dispatch({type:'loadCheckpoint'}).ok);assert.deepEqual(db,initial);
+  j.begin({newGame:true});assert(JSON.parse(db.get(k)).wallRevision===5);for(const [n,v] of initial)assert.equal(db.get(n),v);
+  assert(load().saved);j.suspend();
+  db.set(k,archive);writes.length=0;j=load();assert(j.incompatible&&j.replacing&&!j.saved);j.begin();j.save();assert.deepEqual(writes,[]);assert.equal(db.get(k),archive);
+  j.suspend();console.log(mode,'normal v8 vs old v7 and preview slots; no silent migration or erasure');
+}

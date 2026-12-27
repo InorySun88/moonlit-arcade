@@ -1,3 +1,4 @@
+// Historical pre-ruins map contract; current runtime is separately checked by check-workshop-ruins.mjs.
 import './check-story-actions.mjs'
 // node check-fujino-guidance.mjs [--browser]
 import assert from 'node:assert/strict'
@@ -461,7 +462,7 @@ function checkOpeningNames(j){
 // path the rest of this campaign test is checking.
 function checkRavenWarlord(mode,key,raw){
   const saves=new Map([[key,raw]]),storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
-  const load=()=>createJourney(world,buildMap(layout),storage,221,mode)
+  const load=()=>createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode)
   let j=load()
   assert(j.saved)
   const start=j.begin(),m=j.map
@@ -508,7 +509,7 @@ function checkRavenWarlord(mode,key,raw){
 }
 function checkRoute(mode){
   const saved=new Map(),key=saveSlot(mode),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
-  const load=()=>createJourney(world,buildMap(layout),storage,221,mode)
+  const load=()=>createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode)
   const j=load(),{map,state:s}=j,w=map.curtain,gate=w.outer.back,a=j.area(1),entry=a.ports.find(p=>p.room===68)
   checkOpeningNames(j)
   checkFieldPostSightlines(map)
@@ -593,7 +594,7 @@ function continuePost({mode,key,atPost}){
   // A real Continue at the post: before the introduction, the late route
   // shouldn't reveal a name. Afterwards, replaying the interaction is brief.
   const saves=new Map([[key,atPost]]),storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
-  const j=createJourney(world,buildMap(layout),storage,221,mode);assert(j.saved);const pos=j.begin();assert(j.enter(pos,0).ok)
+  const j=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode);assert(j.saved);const pos=j.begin();assert(j.enter(pos,0).ok)
   const s=j.state,w=j.map.curtain,met=mode==='all-cards',scene=met?'listen':'breach'
   assert.equal(!!s.worldState.flags.met_juzo_with_fujino,met);assert.equal(knowsJuzo(s),met)
   assert.equal(j.barracksTalk,scene);assert.equal(/重藏/.test(j.prompt()),met)
@@ -604,7 +605,7 @@ function continuePost({mode,key,atPost}){
     reach(w.winch.trigger);assert(j.interact().cut&&w.winch.open)
     reach(w.breach.trigger);checkJuzoRepeat(j,zh)
     j.save(p,0)
-    const resumed=createJourney(world,buildMap(layout),storage,221,mode);assert(resumed.saved)
+    const resumed=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode);assert(resumed.saved)
     assert(resumed.enter(resumed.begin(),0).ok&&resumed.map.curtain.winch.open)
     checkJuzoRepeat(resumed,en);resumed.suspend()
   }else{
@@ -624,15 +625,15 @@ assert.equal(oldGate.source,'92096e960453ed7f8be5206233015d4d2cf236d9')
 // the new title or attempting Continue must never deserialize or rewrite them.
 for(const [mode,slots] of Object.entries(oldGate.saves))for(const raw of Object.values(slots)){
   if(typeof raw!=='string')continue
-  const key=saveSlot(mode),old=key.replace('.v7','.v6'),other=saveSlot(mode==='challenge'?'all-cards':'challenge')
+  const key=saveSlot(mode),old=key.replace('.v8','.v6'),other=saveSlot(mode==='challenge'?'all-cards':'challenge')
   for(const older of [[[old,raw]],[[old+'.backup',raw]],[[old,raw],[old+'.backup',raw]]]){
     const files=new Map([...older,[other,'other current save'],[other+'.backup','other current backup']]),before=new Map(files)
     const storage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)}
-    const j=createJourney(world,buildMap(layout),storage,221,mode)
+    const j=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode)
     assert(j.incompatible&&!j.saved&&!j.replacing);j.begin();j.save()
     assert.deepEqual(files,before,'old title/Continue is inert')
     const pos=j.begin({newGame:true,teach:false});assert(j.enter(pos,0).ok)
-    assert(files.has(key),'new run writes only v7')
+    assert(files.has(key),'new run writes only v8')
     for(const [k,v] of before)assert.equal(files.get(k),v)
     j.suspend()
   }
@@ -644,7 +645,7 @@ console.log('Old signed saves: incompatible and preserved, both modes and backup
 function checkRoyalWorksLoop({mode,key,assistReady}){
   const saves=new Map([[key,assistReady]])
   const storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
-  const load=()=>createJourney(world,buildMap(layout),storage,221,mode),j=load(),s=j.state,m=j.map,w=m.curtain,g=w.royal
+  const load=()=>createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode),j=load(),s=j.state,m=j.map,w=m.curtain,g=w.royal
   const {p,reach:walk}=walkFrom(j,j.begin())
   const inside=g.doorway,outside=g.back,lever=g.trigger
   assert.deepEqual([inside.id,outside.id,lever.id,g.key],[750,85,773,'750-85'])
@@ -688,7 +689,7 @@ function checkRoyalWorksLoop({mode,key,assistReady}){
 export const storyCases=['all-cards','challenge'].map(checkRoute)
 for(const c of storyCases){
   const {mode,key}=c,saves=new Map([[key,c.assistReady]]),storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
-  const load=()=>createJourney(world,buildMap(layout),storage,221,mode)
+  const load=()=>createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode)
   const j=load(),pos=j.begin(),{map,state:s}=j,w=map.curtain,{p,reach}=walkFrom(j,pos)
   const snapshot=k=>{c[k]=saves.get(key);const again=load(),p=again.begin();assert(again.enter(p,p.yaw).ok)
     assert.equal(fujinoPost(again.map,again.state),null);assert(again.canPartyTalk)
@@ -706,12 +707,12 @@ for(const c of storyCases){
 const cases=storyCases
 for(const c of cases){
   checkRoyalWorksLoop(c)
-  checkRoyalCircuitCampaign(c,{loadTrip:(storage,mode)=>createJourney(world,buildMap(layout),storage,221,mode),walkFrom})
+  checkRoyalCircuitCampaign(c,{loadTrip:(storage,mode)=>createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode),walkFrom})
 }
 for(const {mode,key,trial,spentTrial} of cases){
   for(const [raw,spent] of [[trial,false],[spentTrial,true]]){
     assert(raw);const files=new Map([[key,raw]]),storage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)}
-    const j=createJourney(world,buildMap(layout),storage,221,mode);assert(j.saved);j.begin()
+    const j=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode);assert(j.saved);j.begin()
     const s=j.state,b=s.battle,A=G.partyAssists
     assert.equal(A.active(s).id,'juzo');assert.equal(A.value(b),spent?0:100)
     if(spent)assert(!j.dispatch({type:'partyAssist',id:'juzo'}).ok)
@@ -724,7 +725,7 @@ for(const {mode,key,trial,spentTrial} of cases){
 for(const {mode,key,departure} of cases){
   assert(departure)
   const saves=new Map([[key,departure]]),storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
-  const j=createJourney(world,buildMap(layout),storage,221,mode)
+  const j=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode)
   const pos=j.begin();assert(j.enter(pos,pos.yaw).ok)
   assert.equal(j.barracksTalk,'recovery');assert(j.state.worldState.flags.field_post_juzo_departed)
   assert(!j.state.worldState.flags.fujino_assist_token)
@@ -738,7 +739,7 @@ for(const {mode,key,grilleSaves} of cases){
   const first=mode==='all-cards'?'grille':'mechanism'
   for(const [stage,raw] of Object.entries(grilleSaves)){
     const saves=new Map([[key,raw]]),storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
-    const j=createJourney(world,buildMap(layout),storage,221,mode);assert(j.saved)
+    const j=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode);assert(j.saved)
     const pos=j.begin(),res=j.enter(pos,pos.yaw)
     assert(res?.ok&&!res.grilleHint,stage+': Continue must not reopen a seen line')
     const isKnown=stage==='afterHint'||stage==='afterOpen'||stage==='beforeMechanism'&&first==='grille'
@@ -749,7 +750,7 @@ for(const {mode,key,grilleSaves} of cases){
 cases.forEach(continuePost)
 for(const {mode,key,beforeImpact,afterImpact} of cases)for(const [raw,stage] of [[beforeImpact,'volley'],[afterImpact,'after']]){
   const saved=new Map([[key,raw]]),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
-  const resume=()=>{const j=createJourney(world,buildMap(layout),storage,221,mode);assert(j.saved);const p=j.begin();assert(j.enter(p,0).ok);return j}
+  const resume=()=>{const j=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode);assert(j.saved);const p=j.begin();assert(j.enter(p,0).ok);return j}
   const j=resume(),w=j.map.curtain;assert.equal(j.interact().talk,stage);assert.equal(w.breach.open,stage==='after')
   if(stage==='volley'){
     assert.deepEqual(readPost(j,'volley'),[],'Continue skips the completed 17 lines')
@@ -762,7 +763,7 @@ for(const {mode,key,beforeImpact,afterImpact} of cases)for(const [raw,stage] of 
   assert.equal(j.barracksTalk,'after');assert(!j.finishBarracks('breach'),'cannot fire twice after impact')
   assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
   assert(j.state.battle?.encounterContext.fieldPostAmbush);j.suspend()
-  const done=createJourney(world,buildMap(layout),storage,221,mode);done.begin()
+  const done=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode);done.begin()
   assert(done.map.curtain.breach.open);assert.equal(done.barracksTalk,undefined,'no repeated aftermath on Continue')
   assert.deepEqual([done.state.battle.wave,done.state.battle.enemies.length,...done.state.battle.waves.map(w=>w.length)],[1,2,3,4])
   done.suspend()
@@ -778,10 +779,14 @@ for(const [family,style,plays] of [
   // Higher-rank earlier guards legitimately advance the live RNG differently;
   // keep this exact two-weapon hand regression reproducible without inventing
   // cards, forcing a draw, rewinding RNG or depending on upstream enemy damage.
-  const afterImpact=gunzipSync(readFileSync(new URL('./design/qa/area01-pre-ranks-post-impact.json.gz',import.meta.url))).toString()
+  const archival=JSON.parse(gunzipSync(readFileSync(new URL('./design/qa/area01-pre-ranks-post-impact.json.gz',import.meta.url))))
+  assert.equal(archival.wallRevision,4)
+  // Test-only reconstruction of the exact signed pre-workshop battle, not a Continue/migration claim.
+  // The workshop layout change is beyond this pose; cards, flags, receipt and RNG are untouched.
+  const afterImpact=JSON.stringify({...archival,wallRevision:5})
   const saved=new Map([[key,afterImpact]]),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
-  const resume=()=>{const j=createJourney(world,buildMap(layout),storage,221,mode);j.begin();return j}
-  let j=createJourney(world,buildMap(layout),storage,221,mode);const pos=j.begin();assert(j.enter(pos,pos.yaw).ok)
+  const resume=()=>{const j=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode);j.begin();return j}
+  let j=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode);const pos=j.begin();assert(j.enter(pos,pos.yaw).ok)
   assert(j.dispatch({type:'armWeapon',family}).ok)
   assert(j.dispatch({type:'katanaPreset',family,key:style}).ok)
   assert(!j.finishBarracks('after'),'a saved first page cannot launch the ambush')
@@ -824,7 +829,7 @@ for(const [family,style,plays] of [
   delete modelJSON.images;delete modelJSON.textures
   for(const m of modelJSON.materials)for(const key in m)if(/map$/i.test(key))delete m[key]
   const bytes=gzipSync(JSON.stringify(modelJSON)),fetch=globalThis.fetch
-  const wall=buildMap(layout).curtain.breach,layer=new Group(),actor=juzo(layer,wall)
+  const wall=buildMap({...layout,ruinedWorkshops:false}).curtain.breach,layer=new Group(),actor=juzo(layer,wall)
   globalThis.fetch=async url=>{assert.equal(url,'./art/awakening/juzo.bin');return new Response(bytes)}
   try{
     await actor.prepare();assert(actor.ready)

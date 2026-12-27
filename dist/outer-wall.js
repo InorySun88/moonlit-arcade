@@ -30,7 +30,7 @@ export function buildOuterWall(parts){
   buildVotives(parts)
   const actions=[observatoryGrilles(parts),outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
     hardware(parts,winch,winch.exit),hardware(parts,winch,winch.west),...layout.curtain.devices
-    .filter(g=>g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach).map(g=>hardware(parts,g))].filter(Boolean)
+    .filter(g=>!g.ruin&&!g.ruinBlocked&&(g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach)).map(g=>hardware(parts,g))].filter(Boolean)
   return (dt,pos)=>{for(const tick of actions)tick(dt,pos)}
 }
 
@@ -168,13 +168,13 @@ function stonework(parts){
     const {x,z}=zone.cells[0],top=height(zone.cells[0])
     const midX=(zone.v-46+(zone.d-1)/2)*7.6,midZ=(1-zone.u-(zone.w-1)/2)*7.6
     // Where two floors coincide, the cut slab above is already the ceiling.
-    if(zone.cells.length===zone.w*zone.d&&!zone.cells.some(t=>t.above))
+    if(zone.cells.length===zone.w*zone.d&&!zone.cells.some(t=>t.above||t.ruinShaft||t.ruinRoom||t.ruinBalcony||t.ruinRoof))
       box(midX,top+.23,midZ,7.6*zone.d+.76,.46,7.6*zone.w+.76,m.stone,slate,0,104)
-    else for(const t of zone.cells)if(!t.above)
+    else for(const t of zone.cells)if(!t.above&&!t.ruinShaft&&!t.ruinRoom&&!t.ruinBalcony&&!t.ruinRoof)
       box(t.x,top+.23,t.z,8.36,.46,8.36,m.stone,slate,0,104)
     if(!decor[zone.id])continue
     for(const t of zone.cells){
-      if(t.above?.cut)continue
+      if(t.above?.cut||t.ruinShaft||t.ruinRoof)continue
       for(const a of sides)box(t.x,top-.13,t.z,10.72,.26,.25,m.trim,ash,PI*.25*a,33)
       put(k.abacus,m.bronze,t.x,top-.49,t.z,.44,.43,.44,gold)
     }
@@ -216,13 +216,35 @@ function stonework(parts){
       }
     }
   }
-  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble)portal(e)
+  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.ruinDrop&&!e.ruinLintel&&!e.ruinBarrier)portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
     if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
+    if(e.ruinWindow){
+      const foot=e.base
+      // The collapsed masonry sill is knee-low. The surviving open iron guard is
+      // visually impassable, but does not hide the other hall's floor behind an opaque
+      // waist-high panel. Hidden reward wings still have their original solid walls.
+      box(x,foot+.115,z,7.64,.23,.65,m.stone,ash,r,125)
+      for(const sign of [-1,1])box(x+sign*nz*3.20,foot+.88,z-sign*nx*3.20,.42,1.76,.52,m.trim,slate,r,104)
+      box(x,foot+1.06,z,6.45,.095,.13,m.bronze,slate,r,125)
+      for(const u of [-1.05,1.05])box(x+u*nz,foot+.53,z-u*nx,.13,1.07,.14,m.trim,slate,r,96)
+      if(e.ruinExterior){
+        // A surviving wall skirt supports this balcony above the actual exterior, not empty sky.
+        const drop=cell.overpass?.50:3.35
+        box(x,foot-drop/2-.18,z,7.61,drop,.81,m.stone,slate,r,144)
+        for(const sign of [-1,1]){
+          if(cell.id===855)continue
+          const H=cell.h>24?1.65:2.86
+          put(cube,m.stone,x+sign*nz*3.27,foot+H/2,z-sign*nx*3.27,.96,H,.86,ash,r,0,sign*.06,132)
+          put(cube,m.trim,x+sign*nz*3.04,foot+H-.18,z-sign*nx*3.04,1.10,.36,.89,slate,r,0,-sign*.18,128)
+        }
+      }
+      continue
+    }
     if(e.seal){portal(e);continue}
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue
-    const high=layout.curtain.ladders.some(g=>g.trigger===cell&&nz===1||g.foot===cell&&nz===-1)
+    const high=layout.curtain.ladders.some(g=>!g.ruin&&(g.trigger===cell&&nz===1||g.foot===cell&&nz===-1))
     if(high)continue
     if(!other){
       // Short skirts above the wine cellar never pierce its ceiling.

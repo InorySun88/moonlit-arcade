@@ -5,6 +5,8 @@ import {songOrder} from './dist/music-box.js'
 import * as T from './dist/vendor/three.js'
 import {buildMap,span} from './dist/area.js'
 import {syncObservatory} from './dist/observatory-walk.js'
+import {wallDirections} from './dist/outer-wall-plan.js'
+import {worldPoint,fallPose,fallProx} from './dist/workshop-ruins-paths.js'
 import {cellarFloor} from './dist/cellar-floor.js'
 import {floorAt} from './dist/atlas.js'
 import {rise} from './dist/tower.js'
@@ -51,35 +53,75 @@ for(const [i,card] of ['bells_4','falcon_2','clock_6','lastlight_1'].entries()){
 const castle=buildCastle(scene,area,kit,lighting(scene,{}))
 assert(area.zones.size>=510)
 const visited=new Set(),queue=[area.zones.get(0).cells[0]]
-for(const g of [...area.curtain.seals,area.curtain.winch,area.curtain.breach,...area.curtain.tideSeals])g.open=true
-// Universal traversal tests an opened castle. First check all 16 real
-// shutters block their former passages, then let the normal progress sync
-// open them before the same two-way traversal and continuity assertions.
+for(const g of [...area.curtain.seals,area.curtain.winch,area.curtain.breach,...area.curtain.tideSeals])g.open=!g.ruinBlocked
+// Preserve the old 16-shutter contract on the actual historical floor data,
+// and separately test every original fixture in the production ruined map.
+const original=buildMap({...data,ruinedWorkshops:false})
+const oldReturns=original.curtain.observatory.flatMap(c=>c.shutters)
+assert.equal(oldReturns.length,16)
+for(const g of oldReturns){
+  const {x,z,base}=g.edge
+  assert(!g.open&&!original.clear(x,z,.29,0,base),'historical locked '+g.key)
+}
+syncObservatory(original.curtain,{visited:{'0:92':true},roomExploration:{}})
+assert(oldReturns.every(g=>g.open&&original.clear(g.edge.x,g.edge.z,.29,0,g.edge.base)))
 const returns=area.curtain.observatory.flatMap(c=>c.shutters)
 assert.equal(returns.length,16)
+assert.deepEqual(returns.filter(g=>g.ruinSheared).map(g=>g.key),['observatory-977-973','observatory-938-937','observatory-915-912'])
+assert.deepEqual(returns.filter(g=>g.ruinBlocked).map(g=>g.key),['observatory-944-943','observatory-939-945','observatory-950-941','observatory-905-909','observatory-910-905','observatory-881-887','observatory-889-887'])
 for(const g of returns){
   const {x,z,base}=g.edge
-  assert(!g.open&&!area.clear(x,z,.29,0,base),'locked '+g.key)
+  assert.equal(g.open,!!g.ruinSheared,g.key)
+  assert.equal(area.clear(x,z,.29,0,base),!!g.ruinSheared,'actual shutter '+g.key)
 }
-syncObservatory(area.curtain,{visited:{'0:92':true},roomExploration:{}})
-assert(returns.every(g=>g.open&&area.clear(g.edge.x,g.edge.z,.29,0,g.edge.base)))
+// A completed floor can lift the six surviving shutters, but cannot mend a
+// collapsed arch; even an explicit saved old-open flag is not a route.
+const oldOpen=Object.fromEntries(returns.filter(g=>g.ruinBlocked).map(g=>[g.key,true]))
+syncObservatory(area.curtain,{visited:{'0:92':true},roomExploration:{wallDoors:oldOpen}})
+for(const g of returns){
+  assert.equal(g.open,!g.ruinBlocked,'completed shutter '+g.key)
+  assert.equal(area.clear(g.edge.x,g.edge.z,.29,0,g.edge.base),!g.ruinBlocked,g.key)
+}
 const edges=area.arches.concat(area.curtain.seals.map(g=>g.edge))
-let routes=0,closedPartitions=0
+let routes=0,closedPartitions=0,ruinedDirections=0,flights=0,drops=0
+const point=t=>({x:t.x,y:t.h,z:t.z})
+function reach(p,q){
+  const dx=q.x-p.x,dz=q.z-p.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.055))
+  for(let i=0;i<n;i++){
+    const y=p.y;area.walk(p,dx/n,dz/n)
+    assert(Math.abs(y-p.y)<.075,'discontinuous step')
+  }
+  assert(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<.04,'ruin approach blocked '+JSON.stringify(q))
+}
 while(queue.length){
   const c=queue.pop()
   if(visited.has(c))continue
   visited.add(c)
   if(c.mirror)queue.push(c.mirror.end)
-  if(c.drop)queue.push(c.drop)
+  if(c.drop){
+    if(c.ruinDrop){
+      const d=c.ruinDrop,p=point(c),lip=fallPose(d,0),land=fallPose(d,1)
+      reach(p,lip);assert(fallProx(d,p.x,p.z))
+      assert(area.clear(land.x,land.z,.29,0,d.low.h))
+      reach({...land,y:d.low.h},point(d.low))
+      assert(c.drop===d.low&&d.low.drop!==c);drops++
+    }
+    queue.push(c.drop)
+  }
+  for(const f of c.ruinFlights||[]){
+    const dest=c===f.low?f.high:f.low,path=c===f.low?f.path:f.path.slice().reverse(),a=path[0],b=path.at(-1),p=point(c)
+    for(const [x,z,h] of [[-3.11,a[1]*.23,c.h],...path,[-3.11,b[1]*.23,dest.h],[0,0,dest.h]])reach(p,worldPoint(f,x,z,h))
+    assert.equal(area.at(p.x,p.z,p.y),dest)
+    queue.push(dest);flights++
+  }
   assert(c.zone.en&&area.clear(c.x,c.z,.29,0,c.h),c.zone.name)
   for(const [dx,dz] of [[span,0],[-span,0],[0,span],[0,-span]]){
     const door=edges.find(a=>a.cell===c&&a.nx*dx+a.nz*dz===span||a.other===c&&a.nx*dx+a.nz*dz===-span)
     const next=door?(door.cell===c?door.other:door.cell):area.at(c.x+dx,c.z+dz,c.h)
-    const p={x:c.x,z:c.z,y:c.h}
-    // An interior screen is a real wall even though both bays share a room ID.
-    const divided=c.partition?.has(next)
+    const p=point(c)
+    const divided=c.partition?.has(next),ruined=door?.ruinBarrier
     if(divided){assert(next.partition.has(c)&&!door);closedPartitions++}
-    const allowed=next&&(c.id===next.id&&!divided||door)
+    const allowed=next&&(c.id===next.id&&!divided||door&&!ruined)
     for(let i=0;i<100;i++){
       const y=p.y
       area.walk(p,dx/100,dz/100)
@@ -87,13 +129,22 @@ while(queue.length){
     }
     const exit=area.walls.find(w=>w.cell===c&&w.exit&&dx===span*w.nx&&dz===span*w.nz)
     if(exit){assert(area.at(p.x,p.z,p.y)?.tower);continue}
-    assert(area.at(p.x,p.z,p.y)===(allowed?next:c),'Traversal from '+c.id+' to '+next?.id+' at '+[c.x,c.z]+' via '+[dx,dz])
+    if(ruined){
+      // The remaining stair may climb onto its broken landing, but may not
+      // cross the debris into the opposite room's actual centre.
+      assert(Math.hypot(p.x-next.x,p.z-next.z,p.y-next.h)>.30,'Collapsed edge still traversable '+c.id+'→'+next.id)
+      assert(!area.clear(ruined.x,ruined.z,.29,0,ruined.h),'collapsed geometry is decorative only')
+      assert.notEqual(wallDirections(area,next).get(c)?.to,next,'guide suggests collapsed route')
+      ruinedDirections++
+    }else assert(area.at(p.x,p.z,p.y)===(allowed?next:c),'Traversal from '+c.id+' to '+next?.id+' at '+[c.x,c.z]+' via '+[dx,dz])
     if(door)routes++
     if(allowed)queue.push(next)
   }
 }
-assert.equal(visited.size,area.tiles.size-area.curtain.ladders.length)
+assert.equal(visited.size,area.tiles.size-area.curtain.ladders.filter(g=>!g.ruin).length)
 assert.equal(routes,2*edges.length)
+assert.equal(ruinedDirections,2*edges.filter(e=>e.ruinBarrier).length)
+assert.equal(flights,18);assert.equal(drops,9)
 assert.equal(closedPartitions,6,'both directions of the three furnace screens stay solid')
 assert.equal(area.walls.filter(w=>w.exit).length,0)
 assert(area.steps.length>=27&&area.steps.every(s=>s.large))

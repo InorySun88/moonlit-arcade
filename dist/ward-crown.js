@@ -406,7 +406,9 @@ export function buildWing({layout,put,kit:k,m,cube,drum,disc,ring}){
   for(let i=0;i<8;i++)ram(drum,m.bronze,0,6.27+i*.412,0,.85,.134,.85,brass)
 
   // Trial of the smiths. One pan carries a billet, the other a crown.
-  const scale=crossing(760,53,10,2.66,1.12)
+  // The new stair uses the old scale bay's northwest corner; keep the same scale
+  // and its collision on the next forge-room crossing, clear of the physical elbow.
+  const scale=crossing(760,layout.curtain?.ruins?54:53,10,2.66,1.12)
   scale(k.plinth,m.edge,0,0,0,1.09,.45,1.06,obsidian)
   scale(k.clusteredPier,m.bronze,0,.43,0,.256,5.47,.27,brass)
   scale(k.slab,m.bronze,0,5.42,0,4.36,.16,.19,gold,0,0,.214)

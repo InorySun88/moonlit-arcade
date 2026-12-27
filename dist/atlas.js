@@ -30,7 +30,9 @@ function roomIndex(map){
   const passages=new Map(),stairs=new Map(),docks=new Map(),blockOwners=new WeakMap()
   const add=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v)}
   const link=(from,to,gate)=>{if(from.id!==to.id)add(passages,from.id,{from,to,gate})}
-  const door=({cell:a,other:b,gate,seal})=>{
+  const door=({cell:a,other:b,gate,seal,ruinDrop,ruinBarrier})=>{
+    if(ruinBarrier)return
+    if(ruinDrop){link(ruinDrop.from,ruinDrop.to);return}
     const g=gate||seal
     // Tide wards block entry, not escape from the inside. Ordinary doors block both ways.
     const barrier=from=>g?.outward&&from===g.back?null:g
@@ -48,6 +50,8 @@ function roomIndex(map){
       for(const s of t.steps||[])add(stairs,s,t)
   }
   const ward=map.curtain||map.avenuePlan||map.survey
+  for(const p of ward?.ruins?.flights||[]){link(p.low,p.high);link(p.high,p.low)}
+  for(const p of ward?.ruins?.drops||[])link(p.from,p.to)
   if(ward?.jump)link(ward.jump.from,ward.jump.to)
   for(const g of ward?.ladders||[]){link(g.foot,g.trigger,g);link(g.trigger,g.foot,g)}
   for(const w of map.walls)if(w.exit)add(docks,w.cell.zone.level,w.cell.id)
@@ -73,7 +77,7 @@ export function minimap(trip){
   // The first two districts share one sample grid between neighbouring views: 16 samples
   // from one cell centre to the next. Keep each such patch until a gate or the map changes.
   const indices=new WeakMap(),patches=new Map(),ahead=[],blank=new Int16Array(256).fill(-1)
-  let plan,lastBlock,shutters,needAhead,footX,footZ
+  let plan,lastBlock,shutters,needAhead,footX,footZ,aheadBudget=2
   function keepPatches(map){
     let state=map.blocks.length+(map.curtain?.tree.open?'+':'-')
     for(const {gate} of map.blocks)if(gate)state+=gate.open?1:0
@@ -101,14 +105,25 @@ export function minimap(trip){
   function lookAhead(map,level,cx,cz){
     ahead.length=0
     const c=Math.round(cx/span),r=Math.round(cz/span)
-    const want=(l,col,row)=>{if(!patches.has(l+'/'+col+'/'+row))ahead.push([l,col,row])}
+    const requested=new Set()
+    const want=(l,col,row)=>{const key=l+'/'+col+'/'+row;if(!patches.has(key)&&!requested.has(key)){ahead.push([l,col,row]);requested.add(key)}}
     for(let k=-4;k<4;k++){want(level,c+k,r-5);want(level,c+k,r+4);want(level,c-5,r+k);want(level,c+4,r+k)}
     const h=(level-1)*rise
-    for(const s of map.at(cx,cz,h)?.steps||[]){
+    const tile=map.at(cx,cz,h)
+    for(const s of tile?.steps||[]){
       const down=Math.abs(s.h-h)<.1,side=down?-1:1,to=1+Math.round((down?s.base:s.h)/rise)
       if(to===level)continue
       for(let j=-4;j<4;j++)for(let i=-4;i<4;i++)want(to,c+side*Math.round(s.dx)+i,r+side*Math.round(s.dz)+j)
     }
+    const nearby=[]
+    for(const flight of tile?.ruinFlights||[])nearby.push(tile===flight.low?flight.high:flight.low)
+    if(tile?.ruinDrop)nearby.push(tile.ruinDrop.to)
+    for(const l of map.curtain?.ruins?.lifts||[])if(l.open&&(tile===l.low||tile===l.high))nearby.push(tile===l.low?l.high:l.low)
+    for(const t of nearby){
+      const to=1+Math.round(t.h/rise),x=Math.round(t.x/span),z=Math.round(t.z/span)
+      if(to!==level)for(let j=-4;j<4;j++)for(let i=-4;i<4;i++)want(to,x+i,z+j)
+    }
+    aheadBudget=nearby.length?Math.max(2,Math.min(4,Math.ceil(ahead.length/48))):2
     ahead.reverse()
   }
   // In the lower towers and wine cellar each cell spans eight samples; a one-cell step
@@ -162,7 +177,7 @@ export function minimap(trip){
     // of those is a step. Compare scalars: the game mutates its player vector.
     if(onFoot&&footX!==undefined&&(x!==footX||z!==footZ)&&cache===key&&map===plan){
       if(needAhead){lookAhead(map,level,cx,cz);needAhead=false}
-      for(let n=0;n<2&&ahead.length;n++)patch(map,...ahead.pop())
+      for(let n=0;n<aheadBudget&&ahead.length;n++)patch(map,...ahead.pop())
     }
     footX=onFoot?x:undefined;footZ=onFoot?z:undefined
     // Cover the wider cellar halls with the same number of ground samples.
@@ -506,7 +521,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       const post=fujinoPost(area,trip.state)
       for(const room of [0,84,18,637,642,5,38,750,85,840,491,495,37,92,26,33,43,56,490,39,509,501]){
         const z=area.zones.get(room)
-        const device=area.curtain.devices.find(g=>(g.foot||g.doorway||g.trigger).id===room)
+        const device=area.curtain.devices.find(g=>!g.ruinBlocked&&(g.foot||g.doorway||g.trigger).id===room)
         const mirror=area.curtain.mirrors.find(g=>g.source===room)
         const mark=device?.open?' ✓':mirror?' ◈':''
         if(device===area.curtain.breach){
@@ -650,7 +665,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         for(const t of z.cells)if(t.mirror||t.returnMirror)mark(drawn,b,t.u+.82,t.v+.78,'gate')
       }
       if(!id){
-        for(const g of area.curtain.devices)if(g.trigger.zone===z&&(g!==winch&&g!==area.curtain.royal||discovered(g)))
+        for(const g of area.curtain.devices)if(!g.ruinBlocked&&g.trigger.zone===z&&(g!==winch&&g!==area.curtain.royal||discovered(g)))
           mark(drawn,b,g.trigger.u+.5,g.trigger.v+.5,'horn'+(g.open?' raised':''))
         if(z.type==='休息'||z.type==='入口')mark(drawn,b,z.cells[0].u+.45,z.cells[0].v+.25,'votive')
         for(const t of z.caches||[])if(trip.unopened(t))mark(drawn,b,t.u+.78,t.v+.23,'cache')

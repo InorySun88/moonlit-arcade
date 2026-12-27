@@ -1,0 +1,184 @@
+import {sectors,reopen} from './workshop-ruins-plan.js'
+const region=new Map(Object.entries(sectors).flatMap(([s,rooms])=>rooms.map(id=>[id,s])))
+// The two halves of the fourth-floor star gallery meet only at the real instrument overlook.
+for(let i=975;i<990;i++)region.set(i,'e0b')
+const split=(a,b)=>region.has(a)&&region.has(b)&&region.get(a)!==region.get(b)
+const blocks=(a,b)=>a===855&&b===859||a===859&&b===855||split(a,b)&&!(a===973&&b===977||b===973&&a===977)
+const pair=(a,b)=>Math.min(a,b)+'/'+Math.max(a,b)
+const range=(a,b,t)=>Math.max(a,Math.min(b,t)),snap=Math.abs
+// All flight endpoints are real coincident floor tiles. Centres stay legal at both levels.
+// U-shaped stairs/gantries are traversed with the player's movement resolver, never by teleport.
+const survey=[
+ [54,39,751,792,0,'stair'],[54,40,791,819,1,'stair'],[54,41,819,850,3,'stair'],
+ [56,39,823,859,3,'drop'],[55,39,795,823,1,'drop'],[56,37,796,820,2,'beam'],
+ [57,33,805,830,0,'drop'],[58,37,778,807,2,'drop'],[53,35,760,789,1,'slope'],
+ [52,36,786,814,3,'beam'],[56,31,827,858,1,'stair'],
+ [58,57,956,987,1,'drop'],[56,53,915,944,0,'drop'],[53,59,906,936,3,'beam'],
+ [54,52,910,937,2,'drop'],[54,54,881,910,0,'drop'],[58,57,899,922,1,'stair'],
+ [59,53,892,924,3,'drop']]
+export const noReveal=new Set([758,779,784,794,835,836,838,839,864,865,868,869,
+ 873,877,896,897,903,904,928,954,958,959,983,988,989])
+export function ruinLinks(set,key){for(const [a,b]of reopen)set.add(key(a,b));set.add(key(751,754))}
+export function axis(p,x,z){switch(p.rot){case 0:return [x,z];case 1:return [-z,x];case 2:return [-x,-z];default:return [z,-x]}}
+export function worldPoint(p,x,z,y){const [a,b]=axis(p,x,z);return {x:p.low.x+a,z:p.low.z+b,y}}
+function local(p,x,z){const a=x-p.low.x,b=z-p.low.z;switch(p.rot){case 0:return [a,b];case 1:return [b,-a];case 2:return [-a,-b];default:return [-b,a]}}
+export function installPassages(zones,w,arches,walls,block){
+ const locate=(id,u,v)=>zones.get(id)?.cells.find(t=>t.u===u&&t.v===v),flights=[],drops=[],broken=[]
+ for(const [u,v,lo,hi,rot,kind]of survey){
+  const low=locate(lo,u,v),high=locate(hi,u,v);if(!low||!high||high.h-low.h<8)throw Error('Unaligned historic floors '+lo+':'+hi)
+  const p={low,high,rot,kind,w:lo<870?'w':'e'};p.path=[];p.holes=[];p.rect=(x1,z1,x2,z2)=>{const[a,b]=axis(p,x1,z1),[c,d]=axis(p,x2,z2);p.holes.push([Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)])}
+  if(kind==='drop'){
+   p.from=high;p.to=low;p.name=lo<870?'沿破棚落至下层':'沿折板落至下层';p.delta=high.h-low.h
+   p.rect(.63,-2.55,3.2,2.87)
+   p.path=[[.12,-1.55,high.h],[1.82,-1.1,low.h+p.delta*.5],[2.02,.02,low.h+p.delta*.5],[2.05,1.86,low.h]]
+   high.ruinDrop=p;high.drop=low;drops.push(p)
+  }else{
+   p.rect(-2.72,-2.82,3.32,-.99);p.rect(1.63,-1.02,3.32,2.86);p.rect(-2.34,.97,1.66,2.86)
+   const mid=(low.h+high.h)*.5;p.path=[[-2.73,-1.90,low.h],[2.47,-1.90,mid],[2.47,1.90,mid],[-2.73,1.90,high.h]]
+   ;(low.ruinFlights??=[]).push(p);(high.ruinFlights??=[]).push(p);flights.push(p)
+  }
+  // A visible 1.30 m stone/iron footbridge crosses the void at the original
+  // central axes; the traversable elbow goes underneath it, with 2.35 m+
+  // headroom. Normal legacy rooms and adjacent door approaches stay walkable.
+  p.holes=p.holes.flatMap(([a,b,c,d])=>[ [a,Math.min(c,-.65)], [Math.max(a,.65),c] ].flatMap(([x0,x1])=>[[b,Math.min(d,-.65)],[Math.max(b,.65),d]].filter(([z0,z1])=>z1>z0&&x1>x0).map(([z0,z1])=>[x0,z0,x1,z1])))
+  ;(high.ruinCuts??=[]).push(...p.holes);low.ruinRoom=high.ruinRoom=true
+ }
+ const rebar=(e,closedGate=false)=>{
+  if(!e.other)return
+  if(!blocks(e.cell.id,e.other.id))return
+  // The two original east stair galleries remain explorable blind branches:
+  // their lower portals are intact, the next higher flight visibly collapses.
+  if(e.stair&&[e.cell,e.other].some(t=>[89,90].includes(t.id)&&t.h===e.h))return
+  const wall=e.ruinBarrier={kind:e.stair?'stair fall':'arch fall',edge:e};broken.push(wall)
+  const s=e.stair,offset=s?1.35:0,at=s?s.h-offset*(s.h-s.base)/s.length:e.base
+  // Stand the rubble just inside the upper flight, rather than on the central
+  // transverse aisle of the upper room. The old stairs stop before the landing.
+  const cx=s?s.x-offset*s.dx:e.x,cz=s?s.z-offset*s.dz:e.z
+  wall.x=cx;wall.z=cz;wall.h=at
+  Object.assign(block(cx,cz,e.nx?.38:2.36,e.nx?2.36:.38,2.26),{layer:at,late:true})
+ }
+ for(const local of ['973/977','937/938','912/915']){
+  const shutter=arches.find(e=>pair(e.cell.id,e.other.id)===local)?.gate
+  if(!shutter)throw Error('Missing historic return shutter '+local)
+  shutter.ruinSheared=shutter.open=true // permanently collapsed to one side
+ }
+ for(const e of arches)rebar(e)
+ // Seven automatic gallery shutters now sit behind a real collapsed arch.
+ // They are no longer return passages, even after the old floor receipt.
+ for(const {shutters} of w.observatory)for(const g of shutters)if(g.edge.ruinBarrier)g.ruinBlocked=true
+ for(const g of w.seals){rebar(g.edge,true);if(g.edge.ruinBarrier)g.ruinBlocked=true}
+ // Ruined interior cross-walls keep their actual boundary/rail but lose their opaque upper
+ // panels. Distant spaces are visible, not walkable. Far reward wings retain solid walls.
+ for(const e of walls){
+  if(e.seal||e.other?.zone.grotto)continue
+  const a=e.cell,b=e.other
+  if(a.id>=750&&a.id<990&&b?.id>=750&&b.id<990&&a.h===b.h&&!noReveal.has(a.id)&&!noReveal.has(b.id)){e.ruinWindow=true}
+  // Open the external side of the early forge railway and the real observation balcony.
+  if(a.id<870&&a.id>=840&&a.v>=39&&a.u>=51&&a.u<=58&&(!b||b.id>=840&&b.id<870)){e.ruinWindow=true}
+ }
+ // Outer curtain faces are damaged selectively, rather than making every wall glass.
+ // Roofs and outer deck corners progressively fail on higher storeys. Keep all central
+ // aisles, authored event/shrine/cache cells and navigation edges. The retained stone
+ // perimeter and short guards are collidable with the same dimensions as the render.
+ const exterior=[],fractures=[]
+ for(const e of walls){
+   const t=e.cell,level=1+Math.round(t.h/8.96)
+   if(e.other||e.seal||!e.block||t.id<750||t.id>=990||noReveal.has(t.id))continue
+   const hard=t.zone.type==='通道'||t.zone.type==='楼梯'
+   const sight=t.id===967&&t.u===52&&t.v===51&&e.nx===-1
+   const oldVista=t.ruinBalcony||t.id===855
+   if(level<2||!hard&&!sight&&!oldVista)continue
+   if(!sight&&!oldVista&&((t.u*7+t.v*11+Math.round(e.angle*2))%7+7)%7>level)continue
+   e.ruinWindow=true;e.ruinExterior=true;e.block.top=1.18
+   t.ruinRoof=!t.above&&(level>=3||sight||oldVista);exterior.push(e)
+   if(level<3||!hard||t.cut||t.ruinCuts||t.ruinShaft||t.ruinFlights||t.ruinDrop||sight||
+      fractures.some(f=>f.t===t))continue
+   // One outward corner per damaged slab. Axes are preserved, as are all four door centres.
+   // The lower surviving deck and the exterior wall socket give this break real depth.
+   const sign=(t.u+t.v)%2?1:-1,depth=level===4?1.65:1.12,wide=level===4?2.45:1.72
+   const tangentA=sign>0?3.8-wide:-3.8,tangentB=sign>0?3.8:-3.8+wide,
+     inwardA=e.nx>0||e.nz>0?3.8-depth:-3.8,inwardB=e.nx>0||e.nz>0?3.8:-3.8+depth
+   const rect=e.nx?[inwardA,tangentA,inwardB,tangentB]:[tangentA,inwardA,tangentB,inwardB]
+   t.ruinCuts=[rect]; t.ruinBrokenDeck=true
+   const [a,b,c,d]=rect, rails=[]
+   const add=(x,z,w,h)=>{const r={x:t.x+x,z:t.z+z,rx:w/2,rz:h/2};rails.push(r);Object.assign(block(r.x,r.z,r.rx,r.rz,1.13),{layer:t.h,late:false})}
+   if(e.nx){add(e.nx>0?a:c,(b+d)/2,.10,d-b);add((a+c)/2,sign>0?b:d,c-a,.10)}
+   else {add((a+c)/2,e.nz>0?b:d,c-a,.10);add(sign>0?a:c,(b+d)/2,.10,d-b)}
+   fractures.push({t,rect,rails})
+ }
+ for(const e of arches)if(e.cell.id>=750&&e.cell.id<990&&e.other.id>=750&&e.other.id<990&&e.h===e.base&&!noReveal.has(e.cell.id)&&!noReveal.has(e.other.id))e.ruinLintel=true
+ return {flights,drops,broken,region,locate,exterior,fractures}
+}
+export function surfaceY(t,x,z,y){
+ for(const p of t?.ruinFlights||[]){const [lx,lz]=local(p,x,z),paths=p.path,vals=[]
+  for(let i=1;i<paths.length;i++){
+   const [a,b,h]=paths[i-1],[c,d,j]=paths[i],dx=c-a,dz=d-b,n=dx*dx+dz*dz,t0=((lx-a)*dx+(lz-b)*dz)/n,f=range(0,1,t0)
+   const lateral=Math.hypot(lx-a-f*dx,lz-b-f*dz);if(lateral<=.88&&t0>=-.075&&t0<=1.075)vals.push([lateral,h+f*(j-h)])
+  }
+  for(const [,v] of vals.sort((a,b)=>a[0]-b[0]||snap(a[1]-y)-snap(b[1]-y)))if(snap(v-y)<.23)return v
+ }
+}
+export function unsupported(t,x,z,y){
+ if(!t?.ruinCuts||!Number.isFinite(y)||snap(y-t.h)>.13)return false
+ const lx=x-t.x,lz=z-t.z
+ // The game and the visible cut share the same rectangles. The old surface can be
+ // exited by legacy occupants but cannot be entered afresh through the side rails.
+ if(!t.ruinCuts.some(([a,b,c,d])=>lx>a+.01&&lx<c-.01&&lz>b+.01&&lz<d-.01))return false
+ return surfaceY(t,x,z,y)===undefined
+}
+export function fallProx(d,x,z){const p=worldPoint(d,...d.path[0].slice(0,2),d.from.h);return Math.hypot(p.x-x,p.z-z)<1.83}
+export function fallPose(d,t){
+ t=range(0,1,t)
+ const frame=i=>{const[a,b,h]=d.path[i];return worldPoint(d,a,b,h)}
+ const i=t<.40?0:t<.57?1:2,a=frame(i),b=frame(i+1),f=range(0,1,(t-[0,.40,.57][i])/[.40,.17,.43][i]);return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*(i===1?f:f*f)+(i===1?0:.08*Math.sin(Math.PI*f)),z:a.z+(b.z-a.z)*f}
+}
+export function slabPanels(t){
+ const rs=[...(t.ruinCuts||[])];if(t.ruinHole)rs.push([-3.48,.55,-.55,3.48],[.55,.55,3.48,3.48])
+ if(!rs.length)return null
+ const X=[...new Set([-3.8,3.8,...rs.flatMap(r=>[r[0],r[2]])])].sort((a,b)=>a-b),Z=[...new Set([-3.8,3.8,...rs.flatMap(r=>[r[1],r[3]])])].sort((a,b)=>a-b),out=[]
+ for(let i=1;i<X.length;i++)for(let j=1;j<Z.length;j++){const x=(X[i]+X[i-1])/2,z=(Z[j]+Z[j-1])/2;if(!rs.some(([a,b,c,d])=>a<x&&x<c&&b<z&&z<d))out.push([x+t.x,z+t.z,X[i]-X[i-1],Z[j]-Z[j-1]])}return out
+}
+
+
+// Physical compass route through a U flight. A room ID flips at mid-height;
+// the inclination and current world pose, not the room centre, locate the next bend.
+function flightPoints(f){
+ const a=f.path[0],b=f.path.at(-1),p=(x,z,y)=>worldPoint(f,x,z,y)
+ return [p(0,0,f.low.h),p(-3.11,a[1]*.23,f.low.h),...f.path.map(([x,z,h])=>p(x,z,h)),p(-3.11,b[1]*.23,f.high.h),p(0,0,f.high.h)]
+}
+function projection(path,pose){
+ let best
+ for(let i=0;i<path.length-1;i++){
+  const a=path[i],b=path[i+1],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,len=dx*dx+dy*dy+dz*dz
+  const f=range(0,1,((pose.x-a.x)*dx+(pose.y-a.y)*dy+(pose.z-a.z)*dz)/len)
+  const dist=Math.hypot(pose.x-a.x-dx*f,pose.y-a.y-dy*f,pose.z-a.z-dz*f)
+  if(!best||dist<best.dist-1e-7||(Math.abs(dist-best.dist)<1e-7&&i+f>best.i+best.f))best={i,f,dist}
+ }
+ return best
+}
+export function flightGuide(tile,to,pose){
+ const flights=tile?.ruinFlights||[],requested=flights.find(f=>to===f.low||to===f.high)
+ // A player half way through the previous flight must finish it, even if the new
+ // nearest-deck cell already has a route into another flight or a flat corridor.
+ const active=flights.map(f=>{const points=flightPoints(f);return {f,points,at:projection(points,pose)}}).filter(q=>Math.abs(pose.y-tile.h)>.045?q.at.dist<1.05:
+   q.at.dist<.19&&q.at.i>0&&q.at.i<q.points.length-2&&Math.hypot(pose.x-tile.x,pose.z-tile.z)>.80).sort((a,b)=>a.at.dist-b.at.dist)[0]?.f
+ const f=active||requested;if(!f)return
+ const up=f===requested?to===f.high:tile===f.high,points=flightPoints(f);if(!up)points.reverse()
+ const at=projection(points,pose)
+ // The approach starts on the ordinary central passage. Once on the actual
+ // segment, project onto its 3D centreline and aim at the NEXT physical elbow.
+ let i=Math.min(points.length-1,at.i+1)
+ if(at.dist<.23&&at.f>.965)i=Math.min(points.length-1,i+1)
+ if(!requested&&i===points.length-1&&Math.hypot(pose.x-points[i].x,pose.z-points[i].z)<.12)return
+ return {flight:f,point:points[i],up}
+}
+
+// Lead into an authored lip along its clear centre approach instead of cutting
+// the corner through a broken floor when the player just enters the tile.
+export function dropGuide(t,to,pose){
+ const d=t?.ruinDrop;if(!d||d.to!==to)return
+ const a={x:t.x,y:t.h,z:t.z},b=fallPose(d,0),dx=b.x-a.x,dz=b.z-a.z
+ const f=range(0,1,((pose.x-a.x)*dx+(pose.z-a.z)*dz)/(dx*dx+dz*dz))
+ const side=Math.hypot(pose.x-a.x-f*dx,pose.z-a.z-f*dz)
+ return side<.20?b:a
+}

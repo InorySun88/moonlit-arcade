@@ -239,6 +239,7 @@ export function operateWall(wall,g,inside=false){
     g===wall.clock?'占星工坊正门已开。西侧的老树向裂谷倾斜。':
     g===wall.tree?'老树横倒在地裂上，可以沿树干往返外城门和内城门了。':
     g===wall.breach?'重藏轰开了北墙。穿过缺口就是王家工坊。':
+    g.ruin?g.name+'已解锁，可以往返。':
     g.foot?g.name+'已放下，可沿梯往返。':
     g.name+'已开。穿门可回到'+g.back.zone.name+'。'
   return {ok:true,cut:true,event:{text}}
@@ -255,10 +256,12 @@ export function wallDirections(layout,destination,shortcuts=true){
     doors.get(a).push(b)
   }
   const seals=layout.curtain?.seals||[]
-  for(const {cell:a,other:b,gate} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
+  for(const {cell:a,other:b,gate,ruinDrop,ruinBarrier} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
+    if(ruinBarrier)continue
+    if(ruinDrop){link(ruinDrop.to,ruinDrop.from);continue}
     // The fixed carpet traces the completed main road. Live routes always
     // honour the shutters and the wall, including when inspecting a landmark.
-    if(gate&&(gate.observatory?!shortcuts||!gate.open:!gate.open&&(shortcuts||!layout.curtain))){
+    if(gate&&!gate.ruinSheared&&(gate.observatory?(!shortcuts?!layout.curtain?.ruins:!gate.open):!gate.open&&(shortcuts||!layout.curtain))){
       if(gate.outward)link(gate.trigger,gate.back) // reverse tree: old saves can walk OUT
       continue
     }
@@ -267,6 +270,8 @@ export function wallDirections(layout,destination,shortcuts=true){
   }
   const ward=layout.curtain||layout.avenuePlan
   // The tree is built backwards. Only the west parapet can lead to the roof.
+  for(const p of ward?.ruins?.flights||[]){link(p.low,p.high);link(p.high,p.low)}
+  for(const p of ward?.ruins?.drops||[])link(p.to,p.from)
   if(ward?.jump)link(ward.jump.to,ward.jump.from)
   for(const {origin,landing} of ward?.mirrors||[]){
     link(origin,landing);link(landing,origin)
@@ -309,6 +314,7 @@ function royalTurn(w,id,number,txt){
   let a=t,b=c.path.get(t)?.to
   while(b&&b.id===id){a=b;b=c.path.get(a)?.to}
   if(!b)return
+  if(Math.abs(b.h-a.h)> .01&&a.x===b.x&&a.z===b.z)return txt((b.h>a.h?'Go up to ':'Go down to ')+b.zone.en+'.',(b.h>a.h?'向上前往':'向下前往')+b.zone.name+'。')
   const [en,zh]=b.x>a.x?['East','东']:b.x<a.x?['West','西']:b.z>a.z?['South','南']:['North','北']
   return txt(en+' to '+b.zone.en+'.','向'+zh+'去'+b.zone.name+'。')
 }
@@ -326,6 +332,7 @@ function observatoryGuide(w,id,p,txt){
   let at=actual?.id===id?actual:z.cells.reduce((a,b)=>(way.get(b)?.steps??Infinity)<(way.get(a)?.steps??Infinity)?b:a)
   for(let next=way.get(at)?.to;next;next=way.get(at)?.to){
     if(at.id!==next.id){
+      if(Math.abs(next.h-at.h)>.01&&next.x===at.x&&next.z===at.z)return txt((next.h>at.h?'Go up to ':'Go down to ')+next.zone.en+'.',(next.h>at.h?'向上前往':'向下前往')+next.zone.name+'。')
       const east=next.x-at.x,south=next.z-at.z
       const dir=east>0?['East','东']:east<0?['West','西']:south>0?['South','南']:['North','北']
       return txt(dir[0]+' to '+next.zone.en+'.','向'+dir[1]+'走，前往'+next.zone.name+'。')
@@ -336,7 +343,10 @@ function observatoryGuide(w,id,p,txt){
 export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p){
   const cell=typeof p==='object'&&p&&'x' in p?(w.observatoryMap?.at(p.x,p.z,p.y??p.h)||p):p
   if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495))return observatoryGuide(w,id,p,txt)
-  const ladder=w.ladders.find(g=>g.foot.id===id)
+  // A locked or adjacent return ladder is not the mandatory path. Its exact
+  // interaction already explains the latch; the route sign must still point
+  // at the next actual landing (including a one-way fall).
+  const ladder=w.ladders.find(g=>!g.ruin&&g.foot.id===id)
   if(ladder)return ladder.open?'悬梯已放下，可沿梯上行':ladder.name+'收在高处　·　只能从上方放下'
   const tower=w.mirrors.find(g=>g.door===id||g.door+1===id)
   if(tower){

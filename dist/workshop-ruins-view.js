@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js'
 import {worldPoint} from './workshop-ruins-paths.js'
 import {opening,openings,ladderAxis} from './workshop-ruins.js'
+import {headwindBreak} from './workshop-fractures.js'
 // Opaque slabs use the same height sampler and footprint as movement. No textures, art
 // downloads, physics actor, transparent sorting, or geometry allocated inside the frame loop.
 function surface(nx,nz,point){
@@ -27,7 +28,9 @@ export function ruinsFlight({put,box,cube,m},{x,z,base,h,dx,dz,length,width,kind
     put(cube,western?m.stone:m.bronze,x-dx*t*length-dz*side*(width*.5+.24),h-t*rise+.07,z-dz*t*length+dx*side*(width*.5+.24),
       western?.51:1.2,western?.17:.10,w,bright,rot,0,slant,75)}
 }
-export function ruinsScenery({scene,layout,put,box,cube,m,stage}){
+export function ruinsScenery(parts){
+  const {scene,layout,put,box,cube,m,stage}=parts
+  const bay=parts.headwind=headwindBreak(parts)
   const {shafts,drops,lifts}=layout.curtain.ruins,items=[]
   for(const shaft of shafts){
     const {x,z,cells,color,material}=shaft,{lo,hi}=opening,mid=(lo+hi)/2,w=hi-lo,top=cells.at(-1).h,bottom=cells[0].h
@@ -97,6 +100,7 @@ export function ruinsScenery({scene,layout,put,box,cube,m,stage}){
     pl(2.74,-.65,mid+.66,.08,.09,1.79,0xbb9d72);pl(2.04,1.92,p.low.h+.036,1.72,.065,.24,0xccad83)
   }
   for(const {t,rails} of w.fractures){
+    if(t===bay?.t)continue
     for(const q of rails){
       box(q.x,t.h+.16,q.z,2*q.rx,.31,2*q.rz,m.stone,0x877b70,0,110)
       box(q.x,t.h+1.06,q.z,2*q.rx,.10,2*q.rz,m.bronze,0x746966,0,110)
@@ -104,6 +108,7 @@ export function ruinsScenery({scene,layout,put,box,cube,m,stage}){
     }
   }
   for(const q of w.broken){
+    if(q===bay?.fall)continue
     const e=q.edge,c=e.nx?1:0,rot=e.angle
     box(q.x,q.h+.40,q.z,4.88,.82,1.0,m.stone,0x857b71,rot,145)
     for(let j=0;j<6;j++){let off=(j-2.5)*.72;put(cube,m.stone,q.x+e.nz*off,q.h+.95+(j%3)*.24,q.z-e.nx*off,1.12,.86,1.17,0x85808b,rot+(j%2?.23:-.22),.17,.09*j,132)}

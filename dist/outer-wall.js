@@ -175,7 +175,11 @@ function stonework(parts){
     if(!decor[zone.id])continue
     for(const t of zone.cells){
       if(t.above?.cut||t.ruinShaft||t.ruinRoof)continue
-      for(const a of sides)box(t.x,top-.13,t.z,10.72,.26,.25,m.trim,ash,PI*.25*a,33)
+      for(const a of sides){
+        // Stop the diagonal at the broken slab instead of spanning the open corner.
+        const inset=a===-1&&parts.headwind&&t.above===parts.headwind.t ? parts.headwind.depth/2 : 0
+        box(t.x-inset,top-.13,t.z-inset,10.72-inset*Math.SQRT2*2,.26,.25,m.trim,ash,PI*.25*a,33)
+      }
       put(k.abacus,m.bronze,t.x,top-.49,t.z,.44,.43,.44,gold)
     }
     if(zone.type==='隐藏Boss'){
@@ -221,6 +225,7 @@ function stonework(parts){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
     if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
     if(e.ruinWindow){
+      if(e===parts.headwind?.wall)continue
       const foot=e.base
       // The collapsed masonry sill is knee-low. The surviving open iron guard is
       // visually impassable, but does not hide the other hall's floor behind an opaque

@@ -53,6 +53,7 @@ function play(family,school,card,air,as,opts={}){
   let clip=null,frames=0
   duel.begin(new Proxy({beat(c){clip=c},hit(h){
     if(h.type==='damage'&&h.target)shown.push(h.target)
+    if(h.target&&clip?.kind==='strike')opts.seen?.(h,ids.indexOf(h.target))
     if(h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0)){hurt.add(h.target);hurtAt=clock}
     if(probe&&clip?.kind==='strike'&&clip.id===probe.id){
       observed.push(signature(h))
@@ -84,6 +85,8 @@ function play(family,school,card,air,as,opts={}){
   hand(card,...(opts.extra||[]))
   const start=roots.map(o=>o.position.y),result=trip.dispatch(action)
   assert(result.ok,card+' '+result.reason)
+  // One blow turned into a dodge.
+  if(opts.turn)result.events=result.events.map(h=>h.type==='damage'&&opts.turn(h,ids.indexOf(h.target))?{...h,type:'evade',hp:0,shield:0,violet:0}:h)
   // Hit first, dodged from then on.
   if(opts.dodgeAfter)result.events=result.events.map(h=>h.type==='damage'&&h.hit>opts.dodgeAfter?{...h,type:'evade',hp:0,shield:0,violet:0}:h)
   const hit=b.enemies.map(e=>result.events.some(h=>h.type==='damage'&&h.target===e.instanceId))

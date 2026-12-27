@@ -10,6 +10,7 @@ import {characterAssets,modelFile,packedLite,shippedFiles} from './dist/characte
 import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
 import {createFoe} from './dist/foes.js'
 import {practiceRoster,latestChoice} from './dist/practice-roster.js'
+import {guideWhip} from './dist/tsubaki-contact.js'
 globalThis.self??=globalThis
 let images=0
 globalThis.createImageBitmap=async b=>{const v=new Uint8Array(await b.slice(0,12).arrayBuffer());assert(v[0]===0xff&&v[1]===0xd8||v[0]===0x89&&v[1]===0x50||v[0]===0x52&&v[1]===0x49);images++;return {width:1,height:1,close(){}}}
@@ -59,6 +60,42 @@ function checkMakoto(skin){
     assert(map?.isTexture,'Missing Lite texture: '+name)
   }
 }
+// Juzo uses the post's Carry / Volley clock and the shared exit gait.
+function checkJuzo(skin){
+  const file='dist/art/cast/'+modelFile('juzo',skin.tier)
+  const bytes=readFileSync(new URL(file,import.meta.url))
+  assert(bytes.length<=(skin.tier==='lite'?5_000_000:25*1024**2),file+' exceeds its raw byte budget')
+  const glb=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert(glb.buffers.length===1&&!glb.buffers[0].uri&&glb.images.length===14&&glb.images.every(i=>i.bufferView!=null&&!i.uri))
+  assert.equal(glb.skins[0].joints.length,34)
+  const face=skin.scene.getObjectByName('Face_Portrait_Blink_R'),beard=skin.scene.getObjectByName('Beard_Iron_grey')
+  const names=['Blink_R','Blink_L','E02_Sure','E03_Listen','E04_Impatient','E05_Decision','E06_Focus','E07_Surprise','E08_Laugh']
+  for(const mesh of [face,beard])assert.deepEqual(Object.keys(mesh.morphTargetDictionary),names)
+  for(let i=1;i<=8;i++){
+    const clip='E0'+i
+    assert(skin.has(clip));skin.sample(clip,.72)
+    for(const mesh of [face,beard])assert.deepEqual(mesh.morphTargetInfluences,names.map((_,j)=>Number(i>1&&i===j)),clip)
+  }
+  skin.sample('Carry',.905)
+  assert(face.morphTargetInfluences.slice(0,2).every(w=>w>.95),'both eyelids close')
+  skin.sample('Carry',2.68);assert(face.morphTargetInfluences[3]>.75,'listens')
+  const bow=skin.scene.getObjectByName('Ballista'),back=bow.position.clone()
+  skin.sample('Volley',3.966)
+  assert(face.morphTargetInfluences[6]>.85&&bow.position.distanceTo(back)>.6,'aims with the bow off his back')
+  assert(Math.abs(skin.scene.animations.find(c=>c.name==='Volley').duration-6.6)<1e-5)
+}
+function checkTsubaki(skin){
+  const names=['Confused','Pain','Sorrow','Guarded','Shock','Remorse','Relief','Blink']
+  const faces=['Face_Wine_eyes','Lid_Lashes','Iris_Wine','Lacrimal_Glass'].map(name=>skin.scene.getObjectByName(name))
+  assert(skin.has('Expressions')&&skin.has('Return'))
+  for(const face of faces)assert.deepEqual(Object.keys(face.morphTargetDictionary),names)
+  for(let i=0;i<8;i++){
+    skin.sample('Expressions',i+.29)
+    for(const face of faces)assert.deepEqual(face.morphTargetInfluences,names.map((_,j)=>Number(i===j+1)),face.name+' expression '+i)
+  }
+  skin.sample('Idle',1.72)
+  for(const face of faces)assert.equal(face.morphTargetInfluences[7],1,face.name+' idle blink')
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
@@ -68,9 +105,11 @@ for(const id of Object.keys(characterAssets)){
     assert(n>0&&bone)
     if(id==='sakuya')checkSakuya(skin)
     else if(id==='makoto')checkMakoto(skin)
+    else if(id==='juzo')checkJuzo(skin)
     else{
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+      if(id==='tsubaki')checkTsubaki(skin)
     }
     if(v!=='0')size.push(n)
   }
@@ -341,6 +380,36 @@ let played=0,lent=0
         assert(step<.6,label+' snaps home: '+step.toFixed(2))
         played++
       }
+      if(who==='tsubaki'){
+        // Move the target off the authored line. Check the visible rig at each
+        // direct hit and give the uncorrected pose back to the mixer afterwards.
+        const guide=guideWhip(skin),tip=skin.scene.getObjectByName('Lash160'),mark=new T.Vector3(.25,1.18,2.73)
+        let direct=0
+        for(const {c} of strikes){
+          const play=age=>{
+            const card={...c,id:c.artId||c.id,age}
+            guide.play(clock+age,guide.sample(card,cardMotion(who,card,skin.has)))
+          }
+          guide.play(clock+=1,null);play(0)
+          for(const h of c.hits)if(!h.follow&&h.type==='damage'){
+            play(h.at)
+            const rest=tip.position.clone()
+            guide.aim(mark)
+            assert(tip.getWorldPosition(new T.Vector3()).distanceTo(mark)<.0005,tier+' '+c.id+' at '+h.at)
+            guide.restore();assert(tip.position.equals(rest))
+            direct++
+          }
+          if(c.id==='arts_briar_7'||c.id==='arts_coil_9'){
+            play(c.span)
+            const caught=tip.position.clone()
+            skin.sample(cardMotion(who,{...c,age:0},skin.has)[0],0,1)
+            assert(tip.position.distanceTo(caught)<1e-5,tier+' unfinished catch '+c.id)
+          }
+          clock+=c.span
+        }
+        // Single-card fixtures give Coil seven contacts and Storm one.
+        assert.equal(direct,29)
+      }
       // 万灯 deals her attacks of every other school.
       if(who==='akari')for(const id of Object.keys(catalog.cards)){
         const take=cardMotion(who,{id,move:catalog.cards[id].move?.kind||'cleave',age:.254,span:.6,hits:[{at:.254}]},skin.has)
@@ -422,6 +491,39 @@ let played=0,lent=0
     assert(meshes.every(o=>!o.frustumCulled))
     layer.children[0].removeFromParent()
   }
+  // Exercise the resident, not just a generic skin. Leaving its post must not fetch Full,
+  // dispose Lite, or make a late body revive a district that has been removed.
+  set('1')
+  const layer=new T.Group(),guide=fujino(layer,{hidden:true,style:{setProperty(){}}}),player={x:3,y:0,z:0}
+  const step=(room,walk=true)=>guide.update(room,false,player,eye,0,walk)
+  const cast=tier=>guide.stand.getObjectByName('Cast fujino '+tier)
+  const full='Fujino.glb',requested=()=>gets.filter(p=>p===full).length
+  await guide.arrive();step(post)
+  const lite=cast('lite'),prior=requested()
+  assert(lite&&guide.ready&&guide.dressed&&guide.stand.visible)
+  step(null);set('2');set('0');set('2')
+  assert(!guide.stand.visible);assert.equal(cast('lite'),lite);assert.equal(requested(),prior,'no off-room Full')
+  step(post);step(post);assert.equal(requested(),prior+1,'one visible return request')
+  assert.equal(cast('lite'),lite,'keep the old body until the replacement arrives')
+  await guide.arrive();assert(cast('full'));assert(!lite.parent)
+  step(null);set('1');assert(!cast('full'),'release Full immediately even off-room')
+  await until(()=>cast('lite'))
+  // A queued support can be prepared outside her room; temporary null posts during
+  // the duel must not park her again. An upgrade failure leaves the same Lite skin.
+  const fallback=cast('lite'),serve=globalThis.fetch
+  let misses=0
+  globalThis.fetch=async(u,o)=>String(u).endsWith('/'+full)?(++misses,new Response('',{status:503})):serve(u,o)
+  set('2');assert.equal(misses,0)
+  guide.prepare();step(null,false);await guide.arrive();assert.equal(misses,1);assert.equal(cast('lite'),fallback)
+  set('1');set('2');await guide.arrive();assert.equal(misses,2,'queued support follows the live preset')
+  guide.assist(hero,new T.Vector3(2,0,0),1.5,{entry:1,kind:'assist',hits:[]},0,0)
+  assert(guide.stand.visible&&guide.ready&&cast('lite')===fallback)
+  globalThis.fetch=serve
+  guide.stand.removeFromParent();assert(!guide.ready&&!guide.dressed)
+  const disposed=requested();set('1');set('2');assert.equal(requested(),disposed)
+  step(null,false);await guide.arrive()
+  assert(cast('full')&&!guide.stand.visible,'opening preload still dresses the offscreen guide')
+  guide.stand.removeFromParent()
   globalThis.fetch=models
 }
 console.log('PASS: '+Object.keys(sizes).length+' real lightweight/full pairs, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')

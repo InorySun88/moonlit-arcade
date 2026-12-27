@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {checkGreatsword} from './check-greatsword.mjs'
+import {checkWeaponPreviewScope} from './check-weapon-preview-scope.mjs'
 import {checkPhases} from './check-phases.mjs'
 import {checkChargeCounter} from './check-charge-counter.mjs'
 import {checkLotus} from './check-lotus.mjs'
@@ -23,6 +24,10 @@ assert(Number.isInteger(samples)&&samples>0&&Number.isInteger(runSeed))
 const base=createJourney(world,map,null,seed)
 base.begin()
 const {cards}=G.getContent(),A=G.arsenal
+// Continue an old fight: a cached physical card must read the same as its deck entry.
+const {clauses}=await import('./dist/card-view.js')
+const crownFace=cards.katana_lotus_crown,oldFace={...crownFace,origin:crownFace.id,id:'saved_crown_uid',desc:'旧牌文'}
+assert.deepEqual(clauses(oldFace),clauses(crownFace));assert.equal(oldFace.desc,'旧牌文')
 const keys=Object.keys(A.mixed),schools=Object.keys(disciplines)
 const zones=b=>[...b.hand,...b.draw,...b.discard,...b.excluded]
 const definitions=s=>s.battle.hand.map(id=>G.definition(s,id))
@@ -154,7 +159,7 @@ function oboro(hand,foes=1){
   return s
 }
 const hitsOf=(b,id)=>b.events.filter(e=>e.type==='damage'&&e.skillOrigin==='katana_'+id)
-checkBook({G,battle,play,index,verifyPiles})
+checkBook({G,battle,play,index,verifyPiles,cardRule,forecast})
 const {checkBookGuards}=await import('./check-katana-book-guards.mjs')
 checkBookGuards({G,battle,journey:seed=>createJourney(world,map,null,seed,'all-cards')})
 {
@@ -555,6 +560,7 @@ for(const key of schools){
   assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
 }
 const {checkMirror}=await import('./check-mirror.mjs')
+checkWeaponPreviewScope({G,journey:seed=>createJourney(world,map,null,seed,'all-cards')})
 await checkGreatsword({G,battle,disciplines,index,player:base.state,journey:(seed=1,store=null)=>createJourney(world,map,store,seed,'all-cards')})
 const {checkBlade}=await import('./check-katana-spirit.mjs')
 checkBlade({G,battle,play,index,verifyPiles})

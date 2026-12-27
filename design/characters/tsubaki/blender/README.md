@@ -1,5 +1,20 @@
 # 椿　/　返棘
 
+## 当前游戏模型 · #303
+
+| 档位 | 打包输入 | GLB 字节 | 三角面 | 其中面部表情 | 图元 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 电影 | [Tsubaki.glb](Tsubaki.glb) | 21,611,772 | 358,776 | 47,114 | 29 |
+| 流畅、均衡 | [Tsubaki-Field.glb](Tsubaki-Field.glb) | 4,482,932 | 49,941 | 9,265 | 28 |
+
+两档均含贴图、270 根骨骼和 26 段动画。保留原有 25 段动作和骨骼名称，新增鞭扣控制点 `KeeperPivot`。在 `Expressions` 第 0.29 至 7.29 秒每隔一秒采样，依次得到静定和七种表情。脸、眼睑、虹膜和泪光同步形变，待机另有眨眼。双手沿用独立的 `Relax` 控制。
+
+探索沿用共用步态。演武时 [返棘驱动](../../../../dist/tsubaki-contact.js) 读取原有命中时刻和目标，在角色移动后校正可见鞭梢，按左右手位置收放余长。追击与法术沿用原效果。
+
+从仓库根目录执行 `node prepare-character-assets.mjs --check` 核对电影档的两段 gzip 和轻量档原文件。`node check-character-tiers.mjs` 覆盖两档表情。安装 Playwright 和 Chromium 的环境可用 `node check-tsubaki-browser.mjs` 检查 `?demo=tsubaki`、演武场和三流派的实际握点及鞭梢，附加 `--full` 或 `--touch` 切换电影档或模拟触控。
+
+## 历史版本
+
 > 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
 [全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/Tsubaki.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/Head.blend) · [近景](Tsubaki.glb) · [战斗](Tsubaki-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/viewer.html) · [26 秒短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/motion.mp4) · [原版](../README.md)

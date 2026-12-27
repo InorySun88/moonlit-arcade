@@ -1,3 +1,4 @@
+import {handDetail} from './spear-mark-preview.js'
 import {avenueGuide,sealTextEn} from './chapter-two-route.js'
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
 import {farewell,lessonCard,sameCard} from './first-battle.js'
@@ -450,6 +451,26 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       images.map((e,i)=>chip(e,'<b>倒影 '+(i+1)+'</b>　'+e.hp+' HP　余 '+e.turnsLeft+' 次'+airTag(e)+lotusTag(e))).join('')+'</div>')
     restoreImageTarget($('adversaries').lastElementChild,previousTop)
   }
+  // During a handoff rules already know the *final* enemies (a single card can
+  // clear two waves). Never interpret a dying enemy button's numeric index in
+  // that new roster. Show only the staged wave, without peeking at its HP.
+  function wave(n){
+    const list=$('adversaries')
+    if(!n){list.inert=true;return}
+    const badge=$('turn').querySelector('em')||$('turn').appendChild(document.createElement('em'))
+    badge.textContent=translate('Wave '+n,'第 '+n+' 波')
+    const notice=document.createElement('small')
+    notice.setAttribute('role','status')
+    notice.textContent=translate('Reinforcements arriving…','增援正在进场…')
+    list.inert=false;list.replaceChildren(notice);$('order').hidden=true
+  }
+  function markTargets(){
+    for(const el of $('adversaries').querySelectorAll('[data-act^="target "]')){
+      const selected=el.dataset.act==='target '+s.battle.enemyIndex
+      el.classList.toggle('marked',selected)
+      el.setAttribute('aria-pressed',String(selected))
+    }
+  }
   function status(reuseHand=false){
     const b=s.battle
     if(!b)return
@@ -486,7 +507,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       $('order').innerHTML=gauges.map(u=>'<div><span>'+html(u.name)+'</span>'+bar(u.atb,1000,'atb')+'</div>').join('')
       $('order').hidden=gauges.length<3
     }
-    imageTargets(b,previousTop)
+    imageTargets(b,previousTop);markTargets()
     $('arenaTools').innerHTML=button('speed','× '+speed)+(trip.style?button('exitPractice','退出演武'):button('auto',auto?'停止托管':'自动',auto?'on':''))+
       button('view',duel.shoulder?'主观':'全景','angleSwitch')+button('sound','','voice')+
       button('settings',symbol('config'),'voice')
@@ -580,6 +601,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const p=next&&handPlan(s,next,best)
     const foe=b.enemies[b.enemyIndex]
     const cue=next?.mantle?'化身就绪 · 清空热量':
+      p?.linkVent!=null?p.note+' · 排热'+p.linkVent+'%'+(p.blade?.open?' · 开刃':''):
       p?.lanterns?p.note:
       p?.price?.mode==='cool'?'热量 '+b.heat+'% → '+p.heat+'%':
       p?.blade?.open?'开刃 · '+G.combos.spirit.ranks[p.blade.rank]:
@@ -775,7 +797,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const c=G.definition(s,id),reason=G.cardReason(s,i)
     const p=handPlan(s,c,i),rule=cardRule(c,p)
     const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id),[own,shared]=clauses(c)
-    const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
+    const hints=[!reason&&handDetail(b,c,p),c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
       practiceGateHint(b)].filter(Boolean)
     box.dataset.i=i
     box.classList.toggle('touchRead',tapped)
@@ -806,7 +828,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     notice(card?translate('Play the highlighted card, or skip guidance.','请打出高亮的牌，或跳过教学。'):translate('Finish this step, or skip guidance.','请先完成当前步骤，或跳过教学。'))
   }
   function act(action,releaseRect){
-    if(!s.battle||teaching())return
+    if(!s.battle||teaching()||action.type==='selectEnemy'&&duel.waveHandoff)return
     if(duel.locked){
       if(!canLink())return
       if(action.type==='play'){
@@ -830,7 +852,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(action.type==='selectEnemy'){
       if(!duel.locked)status()
       else{
-        for(const button of $('adversaries').querySelectorAll('button'))button.classList.toggle('marked',button.dataset.act==='target '+action.index)
+        markTargets()
         const last=$('adversaries').lastElementChild
         if(last?.classList.contains('imageList'))restoreImageTarget(last)
         drawHand()
@@ -1197,6 +1219,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     duel.run(resuming&&trip.receipt?move.events.filter(e=>e.type==='card-start'):move.events,{type:'assist'})
   }
   function complete(){
+    $('adversaries').inert=false
     opening=false;keys.settle()
     if(playingBeat!==null){trip.finishBeat(playingBeat);playingBeat=null}
     const reuseHand=!!preparedHand&&preparedHand===s.battle
@@ -1256,6 +1279,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function begin(){
     if(duel.active)return
     preparedHand=null
+    $('adversaries').inert=false
     release()
     selection=-1
     $('comboGuide').hidden=true
@@ -1286,7 +1310,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     opening=true
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
-    duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,assistChanged,insert:on=>hud.classList.toggle('insert',on)},trip)
+    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
   function end(switching=false){
     tutor.clear()
@@ -1492,7 +1516,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(e.target===hand||drag)return
     const button=e.target.closest('[data-act]')
     if(button)return command(button.dataset.act)
-    if(!canLink())return
+    if(!canLink()||duel.waveHandoff)return
     if(selection>=0)command('cancel')
     const target=duel.pick(e.clientX/hud.clientWidth,e.clientY/hud.clientHeight)
     if(target>=0&&(!trip.style||s.battle.enemies.length>1))command('target '+target)

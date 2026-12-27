@@ -53,6 +53,19 @@ const enemyLayout=[
   [[0,0,-.733],[-1.32,0,-1.713],[1.32,0,-1.728]],
   [[-.76,0,-.79],[.76,0,-.94],[-1.59,0,-2.12],[1.59,0,-2.14]]
 ]
+// Presentation only: the rules already resolved the new wave and its targets.
+// Lanes approach from the rear of the arena; the prior roster is not retained.
+const entryDuration=.62,entryStagger=.055
+const waveTime=count=>entryDuration+Math.max(0,count-1)*entryStagger
+const waveStep=(elapsed,lane)=>Math.min(1,Math.max(0,(elapsed-lane*entryStagger)/entryDuration))
+function stageArrival(a,center){
+  const q=a.entryQ,back=(1-q)*(1-q)*(1+.65*q)
+  const side=Math.sign(a.home.x-center)||(a.entryLane%2?1:-1)
+  a.root.position.z-=1.72*back
+  a.root.position.x+=side*.28*back
+  if(a.lift>0||a.style?.flying)a.root.position.y+=.28*back
+  else if(a.id==='mob_0_0')a.root.position.x+=side*.085*Math.sin(3*Math.PI*q)*Math.sin(Math.PI*q)
+}
 // A clone volley runs alongside the body, without adding extra swings to its animation.
 function mirrorBeats(c){
   const echo=c.repeat
@@ -349,9 +362,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     return id==='fujino'?(guide?.loadState||'failed'):failedSpirit===id?'failed':'ready'
   }
   function warmGuide(retry=false){
-    if(!guide||guide.ready)return
+    if(!guide)return
+    // A ready field body can be parked between rooms. Wake its chosen quality for the queued assist.
     const task=guide.prepare(retry)
-    if(!task||task===watchedGuide)return
+    if(guide.ready||!task||task===watchedGuide)return
     watchedGuide=task
     // Model completion only refreshes the current control. Never enqueue a cast:
     // selection, turn, or even the entire journey may have changed meanwhile.
@@ -371,7 +385,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       return assistState(id)==='failed'?'ready':assistState(id)
     }
     if(id==='fujino'){
-      if(!guide?.ready)warmGuide(assistState(id)==='failed')
+      warmGuide(assistState(id)==='failed')
       return assistState(id)
     }
     // Lords are synchronous authored rigs. Instantiate the exact selected one
@@ -406,11 +420,37 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   // Rule results arrive before animation. Keep tiny arrival rosters until their
   // first visible impact, including when a single card clears the final wave.
   const arrivals=new Map()
+  let entry=null,waveHandoff=false
   function showArrival(target){
-    const units=arrivals.get(target)
-    if(!units)return
+    const wave=arrivals.get(target)
+    if(!wave||entry)return
+    const units=wave.units
     for(const u of units)arrivals.delete(u.instanceId)
     placeEnemies(units)
+    ui.wave?.(wave.wave)
+    entry={time:0,span:waveTime(units.length),members:units.map(u=>actors.get(u.instanceId))}
+    for(const [i,a] of entry.members.entries()){
+      a.entryLane=i;a.entryQ=0
+      // first() may be called after the last pose update of this frame. Never
+      // expose the freshly allocated model at its final mark for that frame.
+      stageArrival(a,home)
+      a.shadow.visible=false
+      a.pose(clock,0,0,0,0,0,1)
+    }
+  }
+  function advanceEntry(dt){
+    if(!entry)return
+    entry.time+=dt
+    for(const [i,a] of entry.members.entries())a.entryQ=waveStep(entry.time,i)
+    if(entry.time>=entry.span){
+      for(const a of entry.members){a.entryQ=null;if(!a.gone&&!a.hiddenForCut)a.shadow.visible=true}
+      entry=null
+    }
+  }
+  function forgetEntries(){
+    arrivals.clear()
+    if(entry)for(const a of entry.members)a.entryQ=null
+    entry=null
   }
   function placeEnemies(incoming){
     const b=incoming?{...s().battle,enemies:incoming,enemyIndex:0}:s().battle
@@ -502,8 +542,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       poise=clip.ready
       latched=clip.form===5
     }
+    // A lethal last hit may have no later cue addressing the next party.
+    // Present it before restoring the hand (or displaying the result).
+    if(arrivals.size&&(!queue.length||queue[0].kind==='end'))
+      queue.unshift({kind:'arrival',target:arrivals.keys().next().value,span:.001})
     if(!queue.length){
-      locked=false;clip=rest;age=0
+      waveHandoff=false;locked=false;clip=rest;age=0
       outcome=trip.receipt?.outcome||''
       placeEnemies()
       if(trip===campaign&&outcome==='win'&&!s().battle&&!trip.receipt.altarPromise&&actors.size)rewardFrames=2
@@ -513,6 +557,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     clip=queue.shift();age=0;clip.cursor=0;clip.spent=false
     showArrival(clip.hits?.[0]?.target||clip.target)
+    if(clip.kind==='enemy')showArrival(clip.source)
     if(clip.kind==='strike'&&clip.family){
       if(clip.family!==blade.family)poise=null
       blade.equip(clip.family,clip.tint)
@@ -611,8 +656,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function run(events,action){
     if(locked)return
-    arrivals.clear()
-    for(const e of events)if(e.type==='breach-wave')for(const u of e.units)arrivals.set(u.instanceId,e.units)
+    forgetEntries()
+    for(const e of events)if(e.type==='breach-wave')for(const u of e.units)arrivals.set(u.instanceId,e)
+    waveHandoff=arrivals.size>0
+    if(waveHandoff)ui.wave?.(0)
     queue=cues(events,action,lord,actors,trip.actor)
     // A later stagger can also end during an enemy turn without a phase change.
     for(const e of s().battle?.enemies||[]){
@@ -633,12 +680,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
     }
     if(trip.receipt&&action.type!=='assist')queue.push({kind:'end',outcome:trip.receipt.outcome,span:trip.receipt.outcome==='lose'?1.56:1.07})
-    if(!queue.length){placeEnemies();ui.complete();return}
+    if(!queue.length&&!arrivals.size){placeEnemies();ui.complete();return}
     locked=true;first()
   }
   function pick(x,y){
     const b=active&&s().battle
-    if(!b)return -1
+    if(!b||waveHandoff)return -1
     const nx=x*2-1,ny=1-y*2,hit=new T.Raycaster()
     hit.setFromCamera(new T.Vector2(nx,ny),camera)
     const actor=e=>{
@@ -723,8 +770,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   function close(){
     rewardFrames=0
     lights.waveLanterns=false
-    arrivals.clear()
-    watchedGuide=watchedPost=null;active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
+    forgetEntries()
+    waveHandoff=false;watchedGuide=watchedPost=null;active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
     trip.actor?.sheathe?.()
     trip=campaign
     hero.firstPerson(false)
@@ -736,6 +783,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function skip(){
     if(!locked)return
+    forgetEntries()
     for(const a of actors.values())if(trip.receipt?.outcome==='win')a.shadow.visible=a.root.visible=false
     if(inCombo(s().battle)){
       const finalStrike=queue.findLast(c=>c.kind==='strike'&&!c.magic)
@@ -773,10 +821,18 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     // At normal speed show the exact contact pose even on a slow frame.
     // Time already spent after contact counts towards hit stop.
     const impacts=clip.impacts||clip.hits
-    const contactAt=clip.kind==='strike'&&!clip.magic||clip.kind==='assist'||clip.kind==='enemy'?impacts[clip.cursor]?.at:0
-    const overrun=speed<=1&&contactAt>age?max(0,age+delta-contactAt):0
-    if(overrun)delta=contactAt-age
-    clock+=delta;age+=delta
+    const nextImpact=impacts?.[clip.cursor]
+    // A single card may strike several different waves. Start the approach
+    // as soon as the outgoing hits have played; its next contact waits only
+    // if the new party has not reached its marks. Never replay the card.
+    if(arrivals.size&&nextImpact)showArrival(nextImpact.target)
+    const wait=entry?max(0,entry.span-entry.time):0
+    const contactAt=clip.kind==='strike'&&!clip.magic||clip.kind==='assist'||clip.kind==='enemy'?nextImpact?.at:0
+    const step=entry&&nextImpact?min(delta,max(0,nextImpact.at-age)+max(0,delta-wait)):delta
+    const overrun=speed<=1&&contactAt>age?max(0,age+step-contactAt):0
+    if(overrun)delta-=overrun
+    advanceEntry(delta)
+    clock+=delta;age=overrun?contactAt:age+step
     const k=clip.kind,span=clip.span,q=clamp(age/span)
     if(k==='cooling')ui.cooling?.(lerp(clip.thermal.from,clip.thermal.to,q))
     const portrait=k==='portrait',isMe=clip.source==='player'||!!clip.assistant,attack=k==='strike',enemy=k==='enemy'
@@ -959,6 +1015,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           audio.effect('sweep')
         }
       }
+      if(a.entryQ!=null){
+        stageArrival(a,home)
+        a.shadow.visible=!a.hiddenForCut&&a.entryQ>.08
+      }
       a.shadow.position.copy(a.root.position);a.shadow.position.y=.009
     }
     // Aim a melee swing at the front leg (or the shell), a projectile at the chest.
@@ -988,9 +1048,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           clip.swish=next.step;audio.effect(clip.ranged?'release':clip.heavy?'sweep':'swish')
         }
       }
-      while(clip.cursor<impacts.length&&impacts[clip.cursor].at<=age){
+      while(!entry&&clip.cursor<impacts.length&&impacts[clip.cursor].at<=age){
+        // Equal-time AoE impacts may straddle a wave boundary. Leave the
+        // cursor intact; the next frame stages that roster before its hit.
+        if(arrivals.has(impacts[clip.cursor].target))break
         const h=impacts[clip.cursor++]
-        showArrival(h.target)
         const a=actors.get(h.target)
         const friendly=h.target==='player'||!a
         const heal=h.type==='heal',miss=h.type==='miss'||h.type==='dodge'||h.type==='evade'
@@ -1071,7 +1133,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(overrun)freeze=max(0,freeze-overrun)
     const aimAt=actors.get(s().battle?.enemies[s().battle?.enemyIndex]?.instanceId)
-    selector.visible=!!(aimAt?.root.visible&&(!locked||inCombo(s().battle))&&!cutIn&&!detail&&s().battle.enemies.filter(e=>e.hp>0).length>1)
+    selector.visible=!!(!waveHandoff&&aimAt?.root.visible&&(!locked||inCombo(s().battle))&&!cutIn&&!detail&&s().battle.enemies.filter(e=>e.hp>0).length>1)
     if(selector.visible){
       selector.position.copy(aimAt.home);selector.position.y=.037
       selector.scale.setScalar(max(.416,aimAt.shade*1.22))
@@ -1127,8 +1189,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       let death=dying?fade(q,.02,.981):0
       if(ending==='win')death=1
       const fracture=a===source&&clip.rupture?q:1
-      a.pose(clock+(a.key.endsWith('1')?2.62:0),acting?prep:0,acting?lunge:0,struck,death,a.down&&a.kneel,0,acting&&clip.id||'',acting?beat:0,
-        acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,acting?q:null)
+      a.pose(clock+(a.key.endsWith('1')?2.62:0),acting?prep:0,acting?lunge:0,struck,death,a.down&&a.kneel,a.entryQ==null?0:1-fade(a.entryQ,0,.24),acting&&clip.id||'',acting?beat:0,
+        acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,acting?q:null,a.entryQ)
       if(death>.84)a.shadow.visible=false
       if(death>=1)a.root.visible=false
       else if(dying&&q>.524&&!clip.spent){
@@ -1369,9 +1431,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       else if(drift&&!pov&&age>.08&&(spin||clip.dive))tracing=.48
     }
     fx.update(delta,camera,tracing,clip.tint||weapon,motionPose)
-    if(locked&&age>=span)first()
+    if(locked&&!entry&&age>=span&&!arrivals.has(impacts?.[clip.cursor]?.target))first()
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }
-  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},assistState,prepareAssist,equip,begin,update,run,skip,close,pick}
+  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,equip,begin,update,run,skip,close,pick}
 }

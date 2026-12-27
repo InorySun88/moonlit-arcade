@@ -111,6 +111,20 @@ function artsFight(family,style){
  assert.equal(b.enemies[0].states.find(s=>s.id==='荆棘')?.stacks,1)
  assert(b.enemies.slice(1).every(e=>e.hp===e.maxhp&&!e.states.length))
 }
+// 莲华 buys the entire chain once; reinforcement cannot repay/reclaim or drop the last hit.
+{
+ const s=artsFight('katana','lotus'),b=s.battle,[first,last]=b.enemies
+ const name='katana_lotus_link';stageHand(s,[name])
+ const grave=b.draw.splice(-5);b.discard.push(...grave);b.spent.push(...grave)
+ b.heat=40;b.heatUsed=0;first.hp=0;last.hp=1;G.loadEnemy(s,1)
+ const from=b.events.length;play(s,name)
+ const ev=b.events.slice(from),payments=ev.filter(e=>e.type==='book-link')
+ assert.deepEqual(Array.from(payments,p=>[p.returned,p.vent]),[[2,30]])
+ const hits=damage(b,from).filter(e=>e.skillOrigin===name)
+ assert.deepEqual(Array.from(hits,e=>e.target),[last.instanceId,b.enemies[0].instanceId])
+ assert.deepEqual([b.wave,b.turn,b.heat,b.heatUsed],[2,1,40,30])
+ assert.equal(grave.filter(uid=>b.discard.includes(uid)).length,3)
+}
 // One lethal relay thrust is not an attack on the next formation. No
 // collateral spear marks, status, or ATB loss may appear in its former slots.
 {
@@ -174,3 +188,5 @@ for(const [family,style,card] of [['katana','oboro','katana_basic'],['greatsword
  assert(b.events.some(e=>e.type==='great-charge'))
 }
 console.log('Breach and ordinary wave handoff, weapon heat/gauges/piles, one payout, actual end-turn and save resume passed.')
+// The same CI gate also checks the 3D arrival, including contacts after a multi-wave AoE.
+await import('./check-wave-entry.mjs')

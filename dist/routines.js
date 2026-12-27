@@ -202,10 +202,9 @@ export function direct(c){
     const own=go.lift
     go.lift=own?[...own,...up].sort((a,b)=>a[0]-b[0]).map(([t,,e])=>[t,max(at(own,t),at(up,t)),e]):up
   }
-  // A last cut that falls on the mark from above takes along whoever it hits, and nobody else. The
-  // rules say who lands (slam); the others dip under the blow and keep floating.
-  const falls=melee&&marks.at(-1).dir[1]<-.8&&at(go.lift,last-.3)-at(go.lift,last+.08)>.6
-  const drive=falls?{at:last-.03,on:new Set(c.hits.filter(h=>h.target&&(h.step??0)===(c.hits.at(-1).step??0)).map(h=>h.target))}:null
+  // This descending beat can dip a floating target. Who actually takes it and when
+  // are decided as the stage plays each contact, not from the list of would-be targets.
+  marks.at(-1).drives=melee&&marks.at(-1).dir[1]<-.8&&at(go.lift,last-.3)-at(go.lift,last+.08)>.6
   for(const k in go){
     const rows=go[k].sort((a,b)=>a[0]-b[0])
     if(k==='f'||k==='drawn')continue
@@ -247,7 +246,7 @@ export function direct(c){
   const quiver=family==='bow'&&!r.gesture?[...marks.filter(({b})=>b.arrow!==null&&(b.arrow||b.s)),
     ...marks.flatMap(({b,at})=>(b.more||[]).map(([d,travel,arrow])=>({at:at+d,travel,b:{arrow}}))),
     ...late.map((h,i)=>({at:h.at,travel:.24,b:{arrow:flock[i%flock.length]}}))]:null
-  c.stage={go,cam,lash,drive,slow,trace,marks,quiver,draw:r.draw||.42,fx:fx.sort((a,b)=>a.at-b.at),routine:r,cursor:0}
+  c.stage={go,cam,lash,slow,trace,marks,quiver,draw:r.draw||.42,fx:fx.sort((a,b)=>a.at-b.at),routine:r,cursor:0}
   return true
 }
 import {at} from './staging.js'

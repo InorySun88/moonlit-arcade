@@ -14,7 +14,7 @@ globalThis.document??={querySelector:()=>null}
 const world=JSON.parse(read('rules/world-map.json')),area=JSON.parse(read('area.json'))
 
 // `as`: the rules play one card and the stage shows another. Some finishers only follow others.
-function play(family,school,card,air,as){
+function play(family,school,card,air,as,opts={}){
   const trip=createJourney(world,buildMap(area),null,221,'all-cards')
   trip.begin();const s=trip.state;G.awardXP(s,1e7)
   assert(G.dispatch(s,{type:'armWeapon',family}).ok)
@@ -23,30 +23,70 @@ function play(family,school,card,air,as){
   const b=s.battle
   for(const e of b.enemies){e.hp=e.maxhp=1e6;e.airborne=air}
   G.loadEnemy(s,0)
-  b.draw.push(...b.hand.splice(0));const at=b.draw.findIndex(k=>G.katana.origin(s,k)===card)
-  assert(at>=0,card+' is in the deck');b.hand.push(b.draw.splice(at,1)[0])
+  function hand(...cards){
+    b.draw.push(...b.hand.splice(0))
+    for(const id of cards){
+      const i=b.draw.findIndex(k=>G.katana.origin(s,k)===id)
+      assert(i>=0,id+' is in the deck');b.hand.push(b.draw.splice(i,1)[0])
+    }
+  }
   Object.assign(b,{heat:120,heatCap:300,sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
   const scene=new T.Scene(),tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),hero=createYinling(null)
   scene.add(hero.root)
   const duel=createDuel({scene,hero,trip,tex,camera:new T.PerspectiveCamera(46,1.62,.035,180),
-    distance:{valueAsNumber:1.62},world:{stages:[172,268]},motion:{checked:true},
+    distance:{valueAsNumber:1.62},world:{stages:[172,268]},motion:{checked:opts.motion!==false},
     lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})
   const prior=new Set(scene.children)
-  let clip=null;const shown=[]
-  duel.begin(new Proxy({beat(c){clip=c},hit(h){if(h.type==='damage'&&h.target)shown.push(h.target)}},{get:(o,k)=>o[k]??noop}),trip);duel.skip()
+  // Observe the real presentation boundary, not the routine's predicted target list.
+  const probe=opts.probe,shown=[],observed=[],lowDuring=[Infinity,Infinity],beforeContact=[Infinity,Infinity]
+  const ids=b.enemies.map(e=>e.instanceId),contacts=new Set()
+  const signature=h=>[h.type,h.target,h.hit,h.hp||0,h.shield||0,h.violet||0,!!h.slam]
+  let clip=null,frames=0
+  duel.begin(new Proxy({beat(c){clip=c},hit(h){
+    if(h.type==='damage'&&h.target)shown.push(h.target)
+    if(probe&&clip?.kind==='strike'&&clip.id===probe.id){
+      observed.push(signature(h))
+      if(h.type==='damage'&&h.hit===probe.last)contacts.add(h.target)
+    }
+  }},{get:(o,k)=>o[k]??noop}),trip);duel.skip()
+  if(opts.firstPerson)duel.switchView()
   const parts=o=>{let n=0;o.traverse(()=>n++);return n}
   const roots=scene.children.filter(o=>!prior.has(o)&&o.isGroup).sort((a,b)=>parts(b)-parts(a)).slice(0,2).sort((a,b)=>scene.children.indexOf(a)-scene.children.indexOf(b))
   let clock=0
   const step=()=>duel.update(clock+=1/120,1/120)
-  for(let i=0;i<180;i++)step()
-  const start=roots.map(o=>o.position.y),action={type:'play',index:0},result=trip.dispatch(action)
+  assert.equal(roots.length,2,'two enemy models on stage')
+  const settle=()=>{for(let i=0;i<180;i++)step()}
+  settle()
+  const action={type:'play',index:0}
+  if(opts.launchBoth){
+    for(const [i,id] of ids.entries()){
+      G.selectEnemy(s,i);hand('arts_zenith_1')
+      const launched=trip.dispatch(action)
+      assert(launched.ok&&launched.events.some(e=>e.type==='damage'&&e.launch&&e.target===id),'晨星 must launch '+id)
+      duel.run(launched.events,action)
+      for(let frame=0;duel.locked&&frame<2400;frame++)step()
+      assert(!duel.locked);settle()
+    }
+    G.selectEnemy(s,0);shown.length=0
+  }
+  if(opts.evade!=null)b.enemies[opts.evade].states.push({id:'evasion',chance:1,remaining:2})
+  hand(card,...(opts.extra||[]))
+  const start=roots.map(o=>o.position.y),result=trip.dispatch(action)
   assert(result.ok,card+' '+result.reason)
   const hit=b.enemies.map(e=>result.events.some(h=>h.type==='damage'&&h.target===e.instanceId))
   const rules=JSON.stringify(s)
   duel.run(as?result.events.map(e=>e.id===card?{...e,id:as}:e):result.events,action)
   const low=[9,9],early=[9,9];let first=null
   for(let i=0;duel.locked&&i<2400;i++){
+    const watching=probe&&clip?.kind==='strike'&&clip.id===probe.id
     step()
+    if(watching){
+      frames++
+      for(const [k,o] of roots.entries()){
+        lowDuring[k]=Math.min(lowDuring[k],o.position.y)
+        if(!contacts.has(ids[k]))beforeContact[k]=Math.min(beforeContact[k],o.position.y)
+      }
+    }
     for(const [k,o] of roots.entries()){
       low[k]=Math.min(low[k],o.position.y)
       if(!first)early[k]=Math.min(early[k],o.position.y)
@@ -59,7 +99,17 @@ function play(family,school,card,air,as){
   for(let i=0;i<180;i++)step()
   const end=roots.map(o=>o.position.y),floats=b.enemies.map(e=>!!e.airborne)
   duel.close()
-  return {start,low,early,end,hit,floats}
+  if(probe){
+    let watch=false
+    const expected=[]
+    for(const h of result.events){
+      if(h.type==='card-start')watch=h.id===probe.id
+      if(watch&&['damage','evade','miss','dodge'].includes(h.type))expected.push(signature(h))
+    }
+    assert(frames>20&&expected.length,probe.id+' must actually play')
+    assert.deepEqual(observed,expected,probe.id+' must show the original targets, order, HP, shields and slams')
+  }
+  return {start,low,early,end,hit,floats,observed,lowDuring,beforeContact,ids}
 }
 const cards=[['katana','oboro','katana_swallow'],['katana','lotus','katana_lotus_pluck','katana_lotus_crown'],['katana','lotus','katana_lotus_pluck','katana_mirror_shatter'],['katana','lotus','katana_lotus_pluck','katana_mirror_thousand'],
   ['greatsword','oath','arts_oath_9'],['greatsword','zenith','arts_zenith_9'],['greatsword','zenith','arts_zenith_7'],['greatsword','lastlight','arts_lastlight_9'],
@@ -86,3 +136,19 @@ for(const [family,school,rule,as] of cards)for(const air of [true,false]){
 assert(bystanders>3,'some cards hit one of the two')
 assert(slams>0,'a real slam lands')
 console.log(`Staged cards: ${played} plays, ${bystanders} floating bystanders untouched, ${slams} slammed to the floor by the rules.`)
+
+// Two real launches, then three AoE passes. No part of any evaded pass may drive B
+// down; A's last, successful contact still has its own dip (never in the wind-up).
+for(const options of [{},{motion:false},{firstPerson:true}]){
+  const r=play('greatsword','zenith','arts_zenith_8',false,null,
+    {launchBoth:true,evade:1,probe:{id:'arts_zenith_8',last:3},...options})
+  const [a,b]=r.ids
+  assert.deepEqual(r.observed.map(h=>h.slice(0,3)),[1,2,3].flatMap(i=>[['damage',a,i],['evade',b,i]]))
+  assert(r.floats.every(Boolean)&&r.end.every(y=>y>1),'流火雨 does not slam either enemy')
+  assert(r.lowDuring[1]>1.07,'流火雨: three evades must keep B at full float height: '+r.lowDuring[1])
+  if(!options.firstPerson){
+    assert(r.lowDuring[0]<.90&&r.lowDuring[0]>.55,'流火雨: landed finisher dips A without grounding it')
+    assert(r.beforeContact[0]>(options.motion===false?1.119:1.07),'流火雨: no wind-up dip before A’s final hit: '+r.beforeContact[0])
+  }
+  if(report)console.log('流火雨: 3 hits + 3 evades',options,'before final contact',r.beforeContact,'lowest',r.lowDuring)
+}

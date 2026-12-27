@@ -1240,7 +1240,8 @@ async function boot(){
       !!trip.state.worldState?.flags?.field_post_juzo_departed,atPost()&&story.dataset.postCue==='depart')
     const post=staged&&(postParty||trip.state.roomExploration.gateTalk)?map.curtain.breach.trigger:
       barracks&&!ride?fujinoPost(map,trip.state):null
-    guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt)
+    guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt,
+      view==='walk'&&!duel.active&&!staged&&!ride&&!vista&&!trip.awakening)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=duel.position

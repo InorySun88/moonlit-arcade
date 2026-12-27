@@ -80,7 +80,7 @@ class DriverBrowser{
     const args=['--headless=new','--disable-dev-shm-usage','--enable-webgl','--enable-unsafe-swiftshader',
       '--use-gl=angle','--use-angle=swiftshader','--mute-audio','--no-first-run','--no-default-browser-check',
       '--disable-background-networking','--disable-component-update','--disable-sync',
-      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--window-size='+width+','+height]
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--window-size='+width+','+height]
     const options={args}
     if(process.env.CHROME_BIN)options.binary=chrome
     if(isMobile)options.mobileEmulation={deviceMetrics:{width,height,pixelRatio:deviceScaleFactor||1,touch:!!hasTouch,mobile:true}}

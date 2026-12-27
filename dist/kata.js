@@ -1,5 +1,6 @@
 import {PI,tau,clamp,fade,lerp,max,min,sin,abs} from './geometry.js'
 import {footwork} from './strikes.js'
+import {travel} from './staging.js'
 
 // Yinling's own battle motion. Guests keep the shared pose in yinling.js; only a clip
 // composed here carries a track. Hit times and clip lengths still come from strikes.js.
@@ -8,7 +9,11 @@ import {footwork} from './strikes.js'
 // Pelvis: x y(drop) z, turn lean tilt. Torso: coil bow bend. Head: gaze nod.
 // Hands, from the pelvis: a = right, b = left (position, then pitch yaw roll of the weapon).
 // slide: where the left hand holds a haft. Feet: r and l (x z, lift, pitch, yaw). shift: a side step.
-const names='x y z turn lean tilt coil bow bend gaze nod ax ay az ap aw ar bx by bz bp bw br slide rx rz ry rp rw lx lz ly lp lw shift'.split(' ')
+// spin: a twirl of the weapon about the grip. solo: the left hand lets go of a haft. w: how far a
+// thrown weapon is from the hand. twirl and vx vy vz do the same for the blade in her left hand.
+// choke: how far the haft has slid back through the right hand, so a staff twirls about its middle
+// (51 on the spear) and the butt can reach.
+const names='x y z turn lean tilt coil bow bend gaze nod ax ay az ap aw ar bx by bz bp bw br slide rx rz ry rp rw lx lz ly lp lw shift spin solo wx wy wz twirl vx vy vz choke'.split(' ')
 export const K=Object.fromEntries(names.map((k,i)=>[k,i]))
 const size=names.length
 export function pose(base,...over){
@@ -18,7 +23,8 @@ export function pose(base,...over){
 }
 const flipped=['x','turn','tilt','coil','bend','gaze','shift']
 const pairs=[['ax','bx',-1],['ay','by',1],['az','bz',1],['ap','bp',1],['aw','bw',-1],['ar','br',-1],
-  ['rx','lx',-1],['rz','lz',1],['ry','ly',1],['rp','lp',1],['rw','lw',-1]].map(([a,b,s])=>[K[a],K[b],s])
+  ['rx','lx',-1],['rz','lz',1],['ry','ly',1],['rp','lp',1],['rw','lw',-1],
+  ['spin','twirl',1],['wx','vx',-1],['wy','vy',1],['wz','vz',1]].map(([a,b,s])=>[K[a],K[b],s])
 // The same cut from the other hand, with the other foot leading.
 export function mirror(v){
   const out=Float64Array.from(v)
@@ -31,7 +37,7 @@ export function mix(out,to,w){
   return out
 }
 // Feet for a stance. The trailing heel comes up, both boots open away from the lead.
-function feet(lead,front,back,wide=10,heel=.3){
+export function feet(lead,front,back,wide=10,heel=.3){
   return lead==='r'?{rx:-wide,rz:front,ry:0,rp:0,rw:-.12,lx:wide*1.1,lz:-back,ly:0,lp:heel,lw:.58}:
     {lx:wide,lz:front,ly:0,lp:0,lw:.12,rx:-wide*1.1,rz:-back,ry:0,rp:heel,rw:-.58}
 }
@@ -118,7 +124,7 @@ export const stances={guard:guards,block:rest(blocks),cast:rest(casts),win:rest(
 
 // ---------------------------------------------------------------- strokes
 // strike: seconds from the end of the wind-up to contact. hold: how long she waits, coiled.
-const make={
+export const make={
   katana:{strike:.092,hold:.075,cy:37,wx:29,wy:27,wz:14,ox:41,oy:33,oz:18,hz:49,wa:2.15,wp:2.2,oa:2.05,op:.92,low:.8,turn:.52,coil:.62,dip:16,front:47,back:45},
   daggers:{strike:.066,hold:.035,cy:35,wx:27,wy:22,wz:12,ox:32,oy:27,oz:15,hz:50,wa:1.7,wp:1.9,oa:1.8,op:1.1,low:.9,turn:.62,coil:.72,dip:19,front:36,back:36},
   greatsword:{strike:.165,hold:.06,cy:35,wx:27,wy:29,wz:14,ox:34,oy:29,oz:18,hz:43,wa:2.2,wp:2.5,oa:2.1,op:.86,low:.62,turn:.74,coil:.66,dip:24,front:51,back:48},
@@ -127,7 +133,7 @@ const make={
   whip:{strike:.158,hold:.03,cy:40,wx:31,wy:25,wz:5,ox:39,oy:29,oz:17,hz:49,wa:1.8,wp:2.3,oa:1.8,op:1.0,low:.7,turn:.6,coil:.74,dip:13,front:38,back:35}
 }
 const haft=/greatsword|hammer|spear/
-const cut=(dx,dy,o={})=>family=>{
+export const cut=(dx,dy,o={})=>family=>{
   const f=make[family],n=Math.hypot(dx,dy),u=dx/n,v=dy/n,g=guards[family]
   // Lead with the edge: its plane stays on the line of the cut from wind-up to follow-through.
   const edge=clamp(Math.atan2(-u,-v),-2,2)*(haft.test(family)?.55:.8)
@@ -148,7 +154,7 @@ const cut=(dx,dy,o={})=>family=>{
   return {dir:[dx,dy],wind,hit,out,...o.flags}
 }
 // The point travels in a straight line. Hips and back leg give the reach.
-const thrust=(o={})=>family=>{
+export const thrust=(o={})=>family=>{
   const g=guards[family],spear=family==='spear',lead=o.lead||'r'
   const wind=pose(g,feet(lead,17,33,11,.1),{y:21,z:-13,x:-3,turn:-.72,coil:-.5,lean:.14,bow:.05,
     ax:spear?-25:-28,ay:spear?27:31,az:spear?-26:-15,ap:.02,aw:.12,ar:spear?.4:.85,slide:.56,bx:11,by:39,bz:44,bp:.5,bw:-.4,br:.5},o.wind)
@@ -280,7 +286,7 @@ const volleys={
 }
 
 const built=new Map()
-function stroke(family,name,left){
+export function stroke(family,name,left=false){
   const key=family+name+left
   if(!built.has(key)){
     const s=strokes[family][name](family)
@@ -295,7 +301,7 @@ function stroke(family,name,left){
   }
   return built.get(key)
 }
-function shot(family,name){
+export function shot(family,name){
   const key=family+name
   if(!built.has(key)){
     const o=shots[family][name],draw=pose(drawn[family],o.draw)
@@ -364,7 +370,7 @@ export function compose(c){
 }
 // Monotone cubic through every key: an arm arrives, waits and leaves without overshooting the pose,
 // and passes through contact at full speed.
-function slopes(keys){
+export function slopes(keys){
   const n=keys.length,out=keys.map(()=>new Float64Array(size))
   for(let k=1;k<n-1;k++){
     const h0=keys[k].t-keys[k-1].t,h1=keys[k+1].t-keys[k].t
@@ -402,6 +408,7 @@ function advance(c,t){
 }
 // Same fields as footwork() in strikes.js, so the duel's camera and root keep one contract.
 export function steps(c,t,g){
+  if(c.stage)return travel(c,t)
   const base=footwork(c,t,g)
   if(!c.track)return base
   const {list,beats}=c.track

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {PI,clamp,fade,sin} from './geometry.js'
+import {PI,clamp,sin} from './geometry.js'
 import {arcAt,gesture,footwork} from './strikes.js'
 import {steps} from './kata.js'
 
@@ -57,7 +57,7 @@ export function reflection(owner){
 }
 
 export function mirrorParty(scene,hero,blade){
-  const cast=new Map()
+  const cast=new Map(),upward=new T.Vector3(0,1,0)
   function clear(){
     for(const actor of cast.values())actor.release()
     cast.clear()
@@ -75,7 +75,7 @@ export function mirrorParty(scene,hero,blade){
       scene.add(actor.root)
     }
   }
-  function draw(t,age,clip,home,hidden,pov,pose){
+  function draw(t,age,clip,home,hidden,pov,pose,mark=null){
     if(!cast.size)return
     for(const actor of cast.values())actor.root.visible=!hidden
     if(hidden)return
@@ -104,6 +104,16 @@ export function mirrorParty(scene,hero,blade){
         (side?1.26:.94)+row*.83-(pov?.52:0)-advance*.94)
       obj.rotation.set(0,synced?body.rotation.y:PI+side*.32+(move&&feet?.turn||0),0)
       obj.scale.setScalar(.78)
+      if(mark){
+        // In a staged attack the images stand around the mark, each a reflection of her from the
+        // other side, and answer every step. One that takes no part leaves the picture.
+        actor.root.visible=!!synced&&age>.07&&age<clip.span-.09
+        const turn=2*PI*(slot+1)/(cast.size+1),c=Math.cos(turn),q=sin(turn)
+        const x=body.position.x-mark.x,z=body.position.z-mark.z
+        obj.position.set(mark.x+x*c+z*q,body.position.y,mark.z+z*c-x*q)
+        obj.quaternion.setFromAxisAngle(upward,turn).multiply(body.quaternion)
+        obj.scale.setScalar(.98)
+      }
       if(move||!echo&&!sync)actor.pose()
     }
     if(arm!==original)blade.equip(original,clip.tint||0xba94ff)

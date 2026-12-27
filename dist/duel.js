@@ -8,6 +8,10 @@ import {reflection,mirrorParty} from './mirror-actors.js'
 import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,footwork,formName,choreography,closing,drawLength,gesture} from './strikes.js'
 import {compose,steps} from './kata.js'
+import {direct} from './routines.js'
+import {lens,tempo,tracing,lashing} from './staging.js'
+import {stagecraft} from './stagecraft.js'
+import {motifs} from './motifs.js'
 import {foxPace,foxFlight} from './fox-motion.js'
 
 const rest={kind:'idle',span:Infinity}
@@ -95,7 +99,8 @@ function mirrorBeats(c){
 }
 // Keep event order and per-hit damage. The engine may replace the battle on the last hit.
 const riseSpan=(form,seconds=1)=>form==='dying'?1.27*seconds+.37:.91*seconds
-export function cues(events,action,lord,actors,guest){
+// staged: whether she plays her full routines. First person keeps the plain strokes.
+export function cues(events,action,lord,actors,guest,staged=true){
   const clips=[]
   function add(kind,name,source,id,target){
     const c={kind,name,source,id,target,hits:[],falls:[],gains:[]}
@@ -116,7 +121,7 @@ export function cues(events,action,lord,actors,guest){
       const effect=e.effectId||e.id
       if(effect==='katana_basic')c.form=e.form||1
       const d=catalog.cards[effect]||G.forms.skills[effect]
-      c.id=effect
+      c.id=c.effect=effect
       choreography(c,d,catalog.arsenal.styles)
       // 万灯 borrows attacks, never the other weapon or its grip.
       if(guest&&c.family!==guest.family)guest.borrow?.(c)
@@ -124,6 +129,7 @@ export function cues(events,action,lord,actors,guest){
       if(e.effectId)c.label='复制 · '+d.name
       c.aspect=d?.aspect||d?.mantle
       c.awakening=!!d?.mantle
+      c.kit=d?.link?'swap':d?.move?'aid':null
       c.tint=skillTint(e.id,c.style,c.family)
       c.instance=e.instanceId
       c.self=e.targetSide==='self'
@@ -260,7 +266,7 @@ export function cues(events,action,lord,actors,guest){
     }
     if(strike&&!clip.magic){
       score(clip)
-      if(!guest)compose(clip)
+      if(!guest&&!(staged&&direct(clip)))compose(clip)
     }
     else{
       clip.impact=kind==='status'?.047:(contractId(id)||summonedBy(id)) ? .566:clip.stance||id==='katana_sheathe'?.382:strike?.258:.522
@@ -272,6 +278,7 @@ export function cues(events,action,lord,actors,guest){
       clip.last=hits.at(-1)?.at||clip.impact
       clip.span=kind==='turn'?.29:clip.last+(kind==='status'?.304:enemy?.516:.273)
     }
+    if(clip.magic&&!guest&&staged)direct(clip)
     if(clip.repeat||clip.sync||clip.shadows)mirrorBeats(clip)
     out.push(clip)
     if(falls.length)out.push({kind:'vanish',falls,span:1.27})
@@ -302,7 +309,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     return weapons.get(fighter)
   }
   let blade=weaponFor(hero),party=mirrorParty(scene,hero,blade)
-  const fx=magic(scene,blade),shadow=contact()
+  const fx=magic(scene,blade),stagefx=stagecraft(fx.effects),shadow=contact()
   function fighter(next){
     if(next===hero)return
     if(hero!==resident)hero.root.removeFromParent()
@@ -634,9 +641,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     ui.beat(clip,actor?.id,motion.checked)
     if(clip.kind==='strike'){
       if(clip.bond){
+        // Smaller in a staged attack, where it would cover the wind-up.
+        const size=clip.stage?.45:1
         point.copy(hero.root.position);point.y+=.81
-        fx.flourish(point,clip.style,clip.tint,1,true,.82)
-        if(clip.rank===2)fx.flourish(point,clip.style,clip.tint,-1,true,-.82)
+        fx.flourish(point,clip.style,clip.tint,1,true,.82,size)
+        if(clip.rank===2)fx.flourish(point,clip.style,clip.tint,-1,true,-.82,size)
       }
       if(clip.stance)boost('player','counter',1)
       if(clip.counter)boost('player','counter',1,true)
@@ -660,7 +669,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     for(const e of events)if(e.type==='breach-wave')for(const u of e.units)arrivals.set(u.instanceId,e)
     waveHandoff=arrivals.size>0
     if(waveHandoff)ui.wave?.(0)
-    queue=cues(events,action,lord,actors,trip.actor)
+    queue=cues(events,action,lord,actors,trip.actor,shoulder&&!s().battle?.morph&&!s().battle?.summon)
     // A later stagger can also end during an enemy turn without a phase change.
     for(const e of s().battle?.enemies||[]){
       const a=actors.get(e.instanceId)
@@ -754,7 +763,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     hero.root.position.copy(basePoint);anchor.copy(basePoint)
     retreat=stance=0;poise=null
     shadow.scale.set(1.81,.935,1)
-    fx.clear();placeEnemies()
+    fx.clear();stagefx.clear();stagefx.prime();lensAt.live=false;placeEnemies()
     const b=s().battle
     lights.waveLanterns=!!b?.encounterContext?.fieldPostAmbush
     const lead=b?.enemies[b.enemyIndex]
@@ -778,7 +787,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     trip=campaign
     hero.firstPerson(false)
     hero.root.visible=true
-    clearActors();fx.clear()
+    clearActors();fx.clear();stagefx.clear()
     blade.hide()
     fighter(resident)
     fx.effects.visible=shadow.visible=selector.visible=false
@@ -793,7 +802,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(finalStrike||clip.kind==='strike'&&!clip.magic){anchor.copy(landing);stance=.32}
     }
     for(const a of actors.values())a.post?.reset()
-    queue=[];glow={};shake=freeze=0;fx.clear();first()
+    queue=[];glow={};shake=freeze=0;fx.clear();stagefx.clear();first()
   }
   let rewardFrames=0
   // The result camera still needs each combatant’s position, size and shadow.
@@ -811,10 +820,91 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         release:()=>root.removeFromParent()})
     }
   }
+  const lensAt={live:false,clip:null,since:-9,pos:V(),target:V(),from:V(),to:V(),fov:42,wide:42}
+  // The mark gives way along the blow, by the weight of the weapon.
+  function strikeMark(a,beat,where,facing,staged){
+    const {knock,dir:[dx,dy],b}=beat,mass=a.style?.heavy?.55:1
+    if(knock&&motion.checked){
+      a.struckAt=clock
+      const side=-dx*.42,push=knock.push*mass
+      a.jolt={at:clock,push:max(.001,Math.abs(push)),wasX:a.jolt?.ox||0,wasZ:a.jolt?.oz||0,x:push*(-sin(facing)+side*cos(facing)),z:push*(-cos(facing)-side*sin(facing)),
+        pop:knock.pop+(dy>.6?.05:0),tilt:knock.tilt*mass,bank:.5*knock.tilt*mass*-dx,hold:knock.hold??.05,span:knock.span??(knock.push>.25?.62:.36)}
+      // The body bends the way the blow runs. twist: the shoulders follow the edge across.
+      a.bend={at:clock,power:clamp(knock.tilt*mass*3.6,.35,1),tilt:min(.8,knock.tilt*mass*2),x:a.jolt.x/a.jolt.push,z:a.jolt.z/a.jolt.push,twist:-dx*min(.5,.22+knock.tilt),span:.34+min(.6,knock.tilt*mass*1.1)+(knock.hold||0)}
+    }
+    if(b.plain)return
+    // Driven down with the blow, she takes it at the height she lands at.
+    if(staged.go.down&&beat===staged.marks.at(-1))where.y=min(where.y,a.height*.6)
+    const m=motifs[clip.style],big=clip.ultimate&&beat===staged.marks.at(-1)
+    stagefx.play('burst',where,clip.tint||gold,{size:big?1.9:clip.heavy?1.15:clip.family==='daggers'?.62:.86,life:big?.46:.28})
+    if(m)stagefx.scatter(where,m.color,{shape:m.shape,second:m.second,n:big?46:clip.family==='daggers'?5:11,speed:big?5.2:3,size:m.size*(big?1.3:1),
+      life:big?1.2:.8,fall:m.fall,rise:.5,swirl:m.swirl})
+  }
+  // Snaps into the bend, hangs there, and comes back a little past upright.
+  function bent(a){
+    const j=a.bend,u=j?clock-j.at:9
+    if(!j||u>j.span||a.down){a.bend=null;return null}
+    const v=u/j.span,w=(fade(u,0,.045)*(1-fade(v,.3,.86))-.12*sin(PI*fade(v,.72,1)))*(a.lordScale?.55:1)
+    const c=cos(a.root.rotation.y),q=sin(a.root.rotation.y)
+    return {power:max(0,w)*j.power,back:-w*j.tilt*(j.x*q+j.z*c),side:w*j.tilt*(j.x*c-j.z*q),twist:w*j.twist,late:fade(u,.02,.1)*1.25}
+  }
+  // Where an effect belongs. Points are read after the body and the blade have moved.
+  const spot=V(),fly=V()
+  function playStage(stage,facing){
+    while(stage.cursor<stage.fx.length&&stage.fx[stage.cursor].at<=age){
+      const {name,o}=stage.fx[stage.cursor++]
+      const foeAt=actors.get(clip.hits?.[0]?.target||clip.target)
+      if(o.on==='hero'){spot.copy(hero.root.position);spot.y+=o.y??1}
+      else if(o.on==='feet'){spot.copy(hero.root.position);spot.y=.03+(o.y||0)}
+      else if(o.on==='tip')spot.copy(blade.end)
+      else if(o.on==='off')spot.copy(blade.second.end)
+      else if(o.on==='hilt')spot.copy(blade.start)
+      else if(o.on==='hand')hero.offhand?.getWorldPosition(spot)
+      else if(o.on==='floor'){spot.copy(contactPoint);spot.y=.03+(o.y||0)}
+      else {spot.copy(contactPoint);spot.y+=o.y||0}
+      // all: the same effect on every enemy the card reaches.
+      if(o.on==='all')for(const key of new Set(clip.hits.map(h=>h.target))){
+        const a=actors.get(key)
+        if(!a||a===foeAt)continue
+        point.copy(a.root.position);point.y+=o.floor?.03:a.height*a.root.scale.y*.6+(o.y||0)
+        if(name==='scatter')stagefx.scatter(point,o.color??motifs[clip.style]?.color??clip.tint,{...motifs[clip.style],...o})
+        else stagefx.play(name,point,o.color??clip.tint??gold,{...o,face:facing+PI+(o.face||0)})
+      }
+      if(o.on==='all'&&o.floor)spot.y=.03
+      const c=cos(facing),q=sin(facing)
+      if(o.x||o.z){spot.x+=(o.x||0)*c-(o.z||0)*q;spot.z-=(o.x||0)*q+(o.z||0)*c}
+      const color=o.color??(o.tone==='second'?motifs[clip.style]?.second:null)??(clip.tint||gold)
+      if(name==='shake'){shake=max(shake,(o.size??.03)*(motion.checked?1:0));continue}
+      if(name==='sound'){audio.effect(o.play);continue}
+      if(name==='tap'){
+        // A feint that still touches: sparks and a flinch, no number.
+        fx.bang(spot,color)
+        if(foeAt)strikeMark(foeAt,{knock:{push:.05,pop:0,tilt:.07,...o.knock},dir:[o.dx??1,0],b:{plain:true}},spot,facing,stage)
+        continue
+      }
+      const options={...o,face:o.face===null?undefined:facing+PI+(o.face||0)}
+      if(name==='lance')options.line=(o.line?V(o.line[0]*c-o.line[2]*q,o.line[1],-o.line[0]*q-o.line[2]*c):blade.end.clone().sub(blade.start)).normalize()
+      if(o.away){options.fly=V(-q*o.away,o.lift||0,-c*o.away)}
+      if(name==='beam'&&o.dir)options.dir=[o.dir[0]*c-o.dir[2]*q,o.dir[1],-o.dir[0]*q-o.dir[2]*c]
+      if(o.ride)options.hub=hero.root.position
+      if(o.to)options.goal=contactPoint.clone().add(fly.set(o.to[0]*c-o.to[2]*q,o.to[1],-o.to[0]*q-o.to[2]*c))
+      if(name==='scatter'){
+        const m=motifs[clip.style]||{}
+        if(o.along)options.along=fly.set(o.along[0]*c-o.along[2]*q,o.along[1],-o.along[0]*q-o.along[2]*c).clone()
+        stagefx.scatter(spot,o.color??m.color??color,{shape:m.shape,second:m.second,size:m.size,fall:m.fall,...options})
+      }else{
+        if((name==='ring'||name==='sigil')&&o.face===undefined)options.face=undefined
+        if(!motion.checked&&name==='rush')continue
+        stagefx.play(name,spot,color,options)
+      }
+    }
+  }
   function update(t,dt,speed=1){
     // Present the reward first. An immediate Continue uses close() as usual.
     if(rewardFrames&&!--rewardFrames)retireRewardModels()
     let delta=dt*speed
+    const staged=clip.kind==='strike'&&clip.stage||null
+    if(staged&&motion.checked)delta*=tempo(clip,age)
     if(freeze>0){
       const pause=min(delta,freeze)
       freeze-=pause
@@ -856,15 +946,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const thrust=clip.form===4,finish=clip.form===5
     const arc=strike&&!finish?arcAt(clip,age):null
     const motionPose=arc?gesture(clip,age):null
-    const feet=strike?(clip.track?steps:footwork)(clip,age,motionPose):null
+    const feet=strike||staged?(clip.track?steps:footwork)(clip,age,motionPose):null
     if(arc)arc.aim=clamp(((foe?.height||1.84)*(foe?.root.scale.x||1)*.609+(foe?.hoverY||0)-1.125-feet.lift)*.83,-.89,foe?.airborne ? .55 : .21)
     if(motionPose)Object.assign(motionPose,{aim:arc.aim,x:arc.x,y:arc.y,reach:arc.reach})
     const t0=age-firstAt,t1=age-lastAt
     // Alternate the swing on each beat of a flurry, in sync with the hit timestamps.
     const beat=enemy&&(source?.style||source?.motion)?min(max(0,t0),max(0,lastAt-firstAt))/(clip.cadence||.206):0
     const wind=(feet?.wind??(portrait&&isMe?.29*sin(PI*q):0))*(clip.ranged?.19:1)
-    const stanceCast=attack&&magic&&/katana_(sheathe|isshin|zanshin)/.test(clip.id)
-    const drawCut=strike&&clip.move==='draw'&&clip.family==='katana'
+    const ownDraw=!!clip.stage?.go.sheath
+    const stanceCast=attack&&magic&&!ownDraw&&/katana_(sheathe|isshin|zanshin)/.test(clip.id)
+    const drawCut=strike&&!ownDraw&&clip.move==='draw'&&clip.family==='katana'
     const gather=drawCut?flourish(age,0,firstAt*.284,firstAt-.143,firstAt-.023):0
     let retained=0
     if(latched){
@@ -886,16 +977,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     const spring=retreat?sin(PI*retreat/.379):0
     const charge=lerp(stance,1,arc?feet.forward*max(arc.weight,feet.sink)*(clip.ranged?.211:1):0)
-    const sheath=finish?drawLength(age):gather?.073+.927*fade(age,firstAt-.147,firstAt-.045):stanceCast||retained?1-pivot:null
+    const sheath=finish?drawLength(age):gather?.073+.927*fade(age,firstAt-.147,firstAt-.045):ownDraw&&feet?.pivot?feet.drawn:stanceCast||retained?1-pivot:null
     const slash=clip.ranged?0:arc?.reach||0
     const follow=arc?flourish(t1,-.021,.11,.148,span-lastAt):0
-    const cast=attack&&magic?flourish(q,0,.32,.58,1):0
+    const cast=attack&&magic&&!staged?flourish(q,0,.32,.58,1):0
     const evadeHit=enemy&&clip.hits.some(h=>['dodge','miss','evade'].includes(h.type))
     const dodge=evade?flourish(q,.382,.642,.69,1):evadeHit?flourish(q,.153,.41,.611,1):0
     const lunge=enemy?flourish(age,.201,.497,lastAt+.071,span):0
     const prep=k==='warning'?flourish(q,0,.33,.74,1):enemy?flourish(age,.01,.263,.297,.52):0
     const ward=clip.move==='guard'||clip.move==='ward'||/ward|veil|isshin|sheathe/.test(clip.id)
-    const guard=enemy&&(clip.hits||[]).some(h=>h.shield>0||h.type==='parry')||attack&&ward&&magic?flourish(q,.18,.37,.74,1):0
+    const guard=enemy&&(clip.hits||[]).some(h=>h.shield>0||h.type==='parry')||attack&&ward&&magic&&!staged?flourish(q,.18,.37,.74,1):0
     const drift=motion.checked?1:0,model=hero.root,r=camera.aspect
     const narrow=1-fade(r,.48,1.31),mobile=r<.94
     const rising=k==='rise'&&source
@@ -910,7 +1001,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(hide&&a.root.visible){a.hiddenForCut=true;a.root.visible=a.shadow.visible=false}
       if(!hide&&a.hiddenForCut){a.hiddenForCut=false;a.root.visible=a.shadow.visible=!a.gone}
     }
-    const wide=shoulder||ally||cover||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
+    const wide=shoulder||staged||ally||cover||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
     const pov=!ending&&!cutIn&&!wide&&!landingCut&&!riseCut
     hero.firstPerson(pov)
     if(motionPose)motionPose.eyeView=pov
@@ -919,12 +1010,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const facing=Math.atan2(anchor.x-(mark?.x??home),anchor.z-(mark?.z??-1.35))
     // The planted leg drives the last part of the lunge even at melee range.
     const reach=feet?.brace||0
-    const load=(thrust?.84:clip.pierce?.48:drawCut?.414:clip.heavy?.237:clip.near?.107:.177)*wind+
+    const load=staged?0:(thrust?.84:clip.pierce?.48:drawCut?.414:clip.heavy?.237:clip.near?.107:.177)*wind+
       .38*dodge+(feet?.slip||0)-(clip.pierce?.149:clip.heavy?.077:.043)*reach
     const sidestep=(feet?.side||0)*(hero.sideStep??trip.actor?.sideStep??1)
     model.position.copy(anchor)
-    model.position.x+=sin(facing)*load-(finish||retained?.154*pivot:0)+cos(facing)*sidestep
-    model.position.z+=cos(facing)*load-sin(facing)*sidestep
+    const ahead=feet?.ahead||0
+    model.position.x+=sin(facing)*(load-ahead)-(finish||retained?.154*pivot:0)+cos(facing)*sidestep
+    model.position.z+=cos(facing)*(load-ahead)-sin(facing)*sidestep
+    // Both fighters shiver while a heavy contact is held.
+    const shiver=freeze>.02&&drift?min(.02,freeze*.16)*sin(t*151):0
+    model.position.x+=.45*shiver
     model.position.y=(feet?.lift||0)+.091*dodge+.116*spring
     model.rotation.y=lerp(PI+facing+(pov?0:.194*(1-charge)),.438,finish||retained?pivot:0)+(feet?.turn||0)
     if(cutIn&&isMe)model.rotation.y=.905
@@ -1000,13 +1095,20 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         a.root.position.z-=prep*(a.style.heavy ? .166:.086)+sin(beat*PI)**2*.119
       }
       // Keep the model above its ground shadow until the same target lands in combat.
-      const lift=a.airborne?(lord ? .78 : 1.12)+drift*.043*sin(clock*4.3):0
-      a.hoverY=lerp(a.hoverY||0,lift,1-Math.exp(-delta*(a.airborne?12:19)))
+      const down=staged?feet?.down||0:0
+      const lift=a.airborne?((lord ? .78 : 1.12)+drift*.043*sin(clock*4.3))*(1-down):0
+      a.hoverY=lerp(a.hoverY||0,lift,1-Math.exp(-delta*(down?40:a.airborne?12:19)))
       a.root.position.y+=a.hoverY
       highestLift=max(highestLift,a.hoverY)
       const angle=ally&&a===foe?-.94:Math.atan2(dx,dz)
       a.root.rotation.y=a.lordScale?lerp(.374*angle+.23,angle,rush):angle-.132*intro+(lord?-.087:0)
       if(m)a.root.rotation.y+=m.turn
+      // She turns after a target that has gone past her, and not before the blow is over.
+      if(!strike&&!m){
+        const want=a.root.rotation.y,gap=Math.atan2(sin(want-(a.yaw??want)),cos(want-(a.yaw??want)))
+        a.yaw=Math.abs(gap)<.02||!motion.checked||!(staged||a.turning)?want:a.yaw+gap*(1-Math.exp(-delta*(staged&&clock-(a.struckAt??-9)<.26?.8:8)))
+        a.turning=a.yaw!==want;a.root.rotation.y=a.yaw
+      }
       if(strike){
         a.root.rotation.y=lerp(a.root.rotation.y,angle,strike.aim)+strike.turn
         a.root.position.y+=strike.jump*a.root.scale.x
@@ -1023,6 +1125,22 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
       a.shadow.position.copy(a.root.position);a.shadow.position.y=.009
     }
+    // A struck body goes with the blow and comes back. Giants only shudder.
+    for(const a of actors.values()){
+      const j=a.jolt
+      if(!j||!a.root.visible)continue
+      const u=clock-j.at
+      if(u>j.span){a.jolt=null;a.root.rotation.x=a.root.rotation.z=0;continue}
+      const w=u<.06?u/.06:1-fade(u,.06+j.hold,j.span),size=a.lordScale?.35:1
+      // A second blow takes the body over from wherever the first one had carried it.
+      const kept=max(0,1-u/.06)
+      j.ox=j.x*w+j.wasX*kept;j.oz=j.z*w+j.wasZ*kept
+      a.root.position.x+=(j.ox+shiver)*size;a.root.position.z+=j.oz*size
+      if(!a.airborne)a.root.position.y+=j.pop*w*size
+      else a.root.position.y+=j.pop*2.4*sin(PI*clamp(u/j.span))
+      const c=cos(a.root.rotation.y),q=sin(a.root.rotation.y),lean=w*size*(1-(a.kneel||0))
+      a.root.rotation.x=-lean*.7*j.tilt*(j.x*q+j.z*c)/max(.001,j.push);a.root.rotation.z=lean*.7*j.tilt*(j.x*c-j.z*q)/max(.001,j.push)+lean*j.bank
+    }
     // Aim a melee swing at the front leg (or the shell), a projectile at the chest.
     contactPoint.copy(foe?.root.position||model.position)
     const giant=foe?.lordScale
@@ -1030,7 +1148,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const close=strike&&!clip.ranged,angle=facing
       const surface=foe.sealed?(close?1.83:2.49):close?.84:.56
       contactPoint.x+=sin(angle)*surface;contactPoint.z+=cos(angle)*surface
-      contactPoint.y+=close?1.32+model.position.y:foe.height*giant*.618
+      contactPoint.y+=close?1.32+model.position.y:foe.height*giant*(staged?.44:.618)
     }else contactPoint.y+=(foe?.height||1.84)*(foe?.root.scale.x||1)*.618
     if(cover)postGunner?.assist(hero,foe.home,age)
     else if(ally)guide.assist(hero,foe.home,contactPoint.y,clip,age,clock)
@@ -1046,7 +1164,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
       if(arc||k==='assist'){
         const next=impacts[clip.cursor]
-        if(next&&age>=next.at-(clip.travel||.119)&&clip.swish!==next.step){
+        if(next&&age>=next.at-(clip.stage?.quiver?.find(m=>m.hit===next.step)?.travel||clip.travel||.119)&&clip.swish!==next.step){
           clip.swish=next.step;audio.effect(clip.ranged?'release':clip.heavy?'sweep':'swish')
         }
       }
@@ -1060,7 +1178,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         const heal=h.type==='heal',miss=h.type==='miss'||h.type==='dodge'||h.type==='evade'
         const parry=h.type==='parry'
         if(a&&h.launch)a.airborne=true
-        if(a&&h.slam){a.airborne=false;a.hoverY=0;fx.shock(a.home,gold,true)}
+        if(a&&h.slam){a.airborne=false;a.hoverY=0;if(!staged)fx.shock(a.home,gold,true)}
         const blocked=a&&h.violet>0
         const heavy=clip.special||h.critical||thrust||clip.heavy||finish&&h.step===2
         const color=h.shadow?violet:h.refund?blue:blocked?violet:heal?0x69ffbb:miss?0xffffff:parry||h.shield&&!h.hp?blue:enemy?source?.energy||red:finish?0x9eeeff:clip.tint||gold
@@ -1084,6 +1202,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
             shake=.052;freeze=.081
           }
         }
+        const beat=staged&&!friendly&&!h.shadow&&!h.refund?staged.marks.find(m=>m.hit===h.step):null
+        if(beat&&!miss&&!heal&&!h.follow)strikeMark(a,beat,point,facing,staged)
         if(h.shield>0)boost(h.target,'shield',h.shield,true)
         if(miss&&buffs[h.target]?.evasion)boost(h.target,'evasion',1,true)
         if(k==='status'&&buffs[h.target]?.[h.skillId])boost(h.target,h.skillId,h.hp,true)
@@ -1091,16 +1211,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           point.y+=.29
           fx.flourish(point,'mirror',color,-1,true,h.angle,.8)
         }else if(!miss){
-          fx.bang(point,color,heavy,heal?'floor':parry||h.shield?'ward':false)
-          if(!parry&&!heal&&!clip.pierce&&!finish&&k!=='status'&&!blocked){
+          fx.bang(point,beat?.b.tint??color,heavy,heal?'floor':parry||h.shield?'ward':false)
+          if(!parry&&!heal&&!clip.pierce&&!finish&&k!=='status'&&!blocked&&!beat){
             const draw=!clip.ranged&&!(enemy&&(source?.style?.ranged??spell.test(source?.id)))&&!!h.hp
             const scale=enemy?1:pov?.93:clip.ultimate?1.86:clip.heavy||clip.counter?1.56:clip.family==='daggers'?1.084:1.312
             fx.flourish(point,enemy?source?.style?.key||source?.id:clip.id,color,enemy?-1:1,draw,h.angle,scale)
           }
           if((h.hp||h.violet)&&(clip.heavy||clip.ultimate||clip.dive||clip.counter||enemy&&source?.style?.heavy)){
             const tone=clip.hot?0xff933d:color
-            if(clip.heavy&&arc?.slope<-.59&&!blocked)clip.slam={at:h.at,color:tone}
-            else fx.shock(point,tone,clip.ultimate)
+            if(clip.heavy&&!beat&&arc?.slope<-.59&&!blocked)clip.slam={at:h.at,color:tone}
+            else if(!beat)fx.shock(point,tone,clip.ultimate)
           }
         }
         if(!heal&&!miss&&h.hp){
@@ -1109,8 +1229,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
             a.recoil=clock+.311
             if(a.frame)a.post.hit(clock,heavy?1.22:1)
           }
-          shake=heavy?.034:.014
-          freeze=clip.heavy?.104:heavy?.078:finish?.027:clip.family==='daggers'?.024:.041
+          shake=beat?.b.shake??(heavy?.034:.014)
+          freeze=beat?.b.stop??(clip.heavy?.104:heavy?.078:finish?.027:clip.family==='daggers'?.024:.041)
         }
         if(!h.shadow&&!h.refund)audio.effect(parry?'guard':miss?'swish':heal?'heal':blocked?h.violetLeft?'deflect':'rift':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
         pending??=[]
@@ -1148,15 +1268,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const hold=ready?min(1,stance/.32)*(1-(arc?.weight??max(cast,pivot)))*(1-win-fall):0
     const drive=clamp(slash+.87*wind+.8*cast+.3*intro+.56*charge)
     const pose={family:blade.family,motionPose,ward,wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath,feet:spring||stanceCast||retained||gather?{...feet,spring,pivot}:feet,thrust,ready,hold}
-    if(!hero.guest&&!trip.actor)pose.kata={clip:strike?clip:null,age,key:clip,distance:start.distanceTo(landing),crouch:stanceCast&&/isshin/.test(clip.id)}
-    if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
+    if(!hero.guest&&!trip.actor)pose.kata={clip:strike||staged?clip:null,age,key:clip,distance:start.distanceTo(landing),crouch:stanceCast&&/isshin/.test(clip.id)}
+    if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose,staged&&contactPoint)
     if(trip.actor)pose.castAction=attack&&clip.source==='player'?{id:clip.artId||clip.id,move:clip.move,magic,age,span,hits:clip.hits,lands:clip.lands}:null
     hero.combat(clock,pose)
     if(trip.actor?.combat){
       if(locked||!trip.actor.previewGesture?.(clock,dt))trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
-    }else blade.pose(clock,drive,fall,sheath,pivot,motionPose,contactPoint)
+    }else blade.pose(clock,drive,fall,sheath,pivot,motionPose,contactPoint,pose.trick,pose.offTrick,staged&&lashing(clip,age))
+    if(staged)playStage(staged,facing)
     trip.actor?.drawCast?.(clock,pose)
-    if(clones.size&&clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
+    if(clones.size&&clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose,staged&&contactPoint)
     // Follow the head of a descending blow to the floor, after the body hit.
     if(clip.slam&&(blade.end.y<.41||age>clip.slam.at+.117)){
       point.lerpVectors(blade.start,blade.end,clip.family==='hammer'?.56:1)
@@ -1172,7 +1293,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       audio.effect('sheathe')
       fx.bang(blade.start,0xbbeaff,false,'click')
     }
-    if(clip.pierce&&motionPose&&motionPose.step!==clip.pierced&&motionPose.offset>=-.063){
+    if(clip.pierce&&!staged&&motionPose&&motionPose.step!==clip.pierced&&motionPose.offset>=-.063){
       clip.pierced=motionPose.step
       fx.thrust(clip.form===4?weapon:clip.tint)
     }
@@ -1187,6 +1308,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const dying=k==='vanish'&&clip.falls.includes(a.key)
       const acting=a===source&&(enemy||k==='warning')
       const struck=clamp(((a.recoil||0)-clock)/.311)
+      a.reel?.(bent(a))
       if(!a.frame)a.root.position.z-=struck*.194*(1-a.kneel)
       let death=dying?fade(q,.02,.981):0
       if(ending==='win')death=1
@@ -1377,6 +1499,31 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       depth=blend===1?pos.distanceTo(focus.copy(model.position).add(V(0,y+.174,0))):0
       camera.fov=38
     }
+    const shot=staged&&drift&&!ally&&!detail?lens(clip,age):null
+    if(shot){
+      const big=giant?clip.ranged?2.05:1.62:1,crowd=count>1||mirrors
+      focus.copy(model.position);focus.y+=1.02+.12*(1-shot.at)
+      point.copy(foe?.root.position||focus);point.y+=(foe?.height||1.8)*(foe?.root.scale.x||1)*(giant?.42:.54)
+      focus.lerp(point,shot.at*(giant?.8:1));focus.y+=shot.up
+      const yaw=facing+shot.yaw*(crowd?.72:1),back=shot.dist*big*max(1,1.42/r)*(crowd?1.12:1)
+      dir.set(sin(yaw)*cos(shot.pitch),sin(shot.pitch),cos(yaw)*cos(shot.pitch))
+      from.copy(focus).addScaledVector(dir,back)
+      // Stay inside the ring of columns, above the floor.
+      from.x=clamp(from.x,home-3.5,home+3.5);from.z=clamp(from.z,-4.4,6.4);from.y=max(.24,from.y)
+      to.set(cos(yaw),0,-sin(yaw)).multiplyScalar(shot.shift)
+      // The hand of cards covers the bottom of the frame: keep the fight above it.
+      const w=shot.w;focus.add(to);focus.y-=back*.085
+      pos.lerp(from.add(to),w);target.lerp(focus,w);camera.fov=lerp(camera.fov,shot.fov+max(0,1.42/r-1)*9,w)
+    }
+    // A cut between two cards is never a jump: the lens keeps moving from where it was.
+    if(lensAt.live&&clip.kind!=='portrait'){
+      if(lensAt.clip!==clip){lensAt.from.copy(lensAt.pos);lensAt.to.copy(lensAt.target);lensAt.wide=lensAt.fov;lensAt.since=clock;lensAt.clip=clip}
+      const left=1-fade(clock,lensAt.since,lensAt.since+.2)
+      if(left>0){pos.lerp(lensAt.from,left);target.lerp(lensAt.to,left);camera.fov=lerp(camera.fov,lensAt.wide,left)}
+    }
+    lensAt.live=!!shot||lensAt.live&&clock-lensAt.since<.2&&k!=='portrait'
+    lensAt.pos.copy(pos);lensAt.target.copy(target);lensAt.fov=camera.fov
+    if(!shot&&!lensAt.live)lensAt.clip=null
     if(shake>.001){
       pos.x+=sin(t*154)*shake*drift;pos.y+=cos(t*134)*shake*.8*drift
       shake*=Math.exp(-17*dt)
@@ -1385,6 +1532,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(detail)camera.rotateZ(age>=closing.detail?.117:.042)
     else if(cutIn)camera.rotateZ((isMe?-1:1)*(.097-.034*q))
     else if(landingCut)camera.rotateZ(.037-.059*q)
+    else if(shot)camera.rotateZ(shot.roll*shot.w)
     else if(arc&&drift&&!giant){
       const bank=pov?-.034*arc.x*arc.weight:(.026*wind-.018*reach)*(clip.heavy||clip.dive?1:spin?-.81:0)
       camera.rotateZ(bank)
@@ -1411,7 +1559,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov)
     if(clip.family==='special'&&motionPose&&foe){
-      fx.cast(camera,blade.end,contactPoint,motionPose.flight,clip.tint,clip.ultimate||clip.id.startsWith('monster_')?1:0)
+      // A staged beat may tint its comet, throw it higher (loft) or do without one.
+      const comet=staged?.marks.find(m=>m.hit===motionPose.step)?.b.comet
+      fx.cast(camera,comet?.on==='hand'?hero.offhand.getWorldPosition(from):blade.end,contactPoint,comet===false?0:motionPose.flight,comet?.color??clip.tint,clip.ultimate||clip.id.startsWith('monster_')?1:0,comet?.loft)
     }else if((contract||summon&&echo?.style?.ranged)&&attack&&foe&&echo&&!clip.self){
       echo.hand.getWorldPosition(from)
       to.copy(contactPoint)
@@ -1427,12 +1577,15 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const flight=t0<=0?(age-launch)/(firstAt-launch):t1<0?beat%1:1
       fx.cast(camera,from,to,flight,source.energy,swirl,source.style?.arc)
     }else fx.cast(camera,from,to,0,0)
-    let tracing=0
+    let lit=0
     if(arc&&!clip.pierce&&!clip.ranged&&gather<.31&&t1<.168){
-      if(t0>-(clip.heavy?.213:.153))tracing=1
-      else if(drift&&!pov&&age>.08&&(spin||clip.dive))tracing=.48
+      if(t0>-(clip.heavy?.213:.153))lit=1
+      else if(drift&&!pov&&age>.08&&(spin||clip.dive))lit=.48
     }
-    fx.update(delta,camera,tracing,clip.tint||weapon,motionPose)
+    // The lash draws its own light.
+    if(staged)lit=blade.family==='whip'?0:tracing(clip,age)
+    fx.update(delta,camera,lit*(staged?.86:1),clip.tint||weapon,motionPose,staged?1-.6*fade(age,span-.3,span):0)
+    stagefx.update(delta,camera)
     if(locked&&!entry&&age>=span&&!arrivals.has(impacts?.[clip.cursor]?.target))first()
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}

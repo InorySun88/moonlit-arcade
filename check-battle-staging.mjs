@@ -53,6 +53,7 @@ function play(family,school,card,air,as,opts={}){
   let clip=null,frames=0
   duel.begin(new Proxy({beat(c){clip=c},hit(h){
     if(h.type==='damage'&&h.target)shown.push(h.target)
+    if(h.target&&clip?.kind==='strike')opts.seen?.(h,ids.indexOf(h.target))
     if(h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0)){hurt.add(h.target);hurtAt=clock}
     if(probe&&clip?.kind==='strike'&&clip.id===probe.id){
       observed.push(signature(h))
@@ -82,8 +83,11 @@ function play(family,school,card,air,as,opts={}){
   }
   for(const i of [opts.evade??[]].flat())b.enemies[i].states.push({id:'evasion',chance:1,remaining:2})
   hand(card,...(opts.extra||[]))
+  if(opts.fullBrew)b.brew=5 // Fully mixed elixir cards reach every enemy.
   const start=roots.map(o=>o.position.y),result=trip.dispatch(action)
   assert(result.ok,card+' '+result.reason)
+  // One blow turned into a dodge.
+  if(opts.turn)result.events=result.events.map(h=>h.type==='damage'&&opts.turn(h,ids.indexOf(h.target))?{...h,type:'evade',hp:0,shield:0,violet:0}:h)
   // Hit first, dodged from then on.
   if(opts.dodgeAfter)result.events=result.events.map(h=>h.type==='damage'&&h.hit>opts.dodgeAfter?{...h,type:'evade',hp:0,shield:0,violet:0}:h)
   const hit=b.enemies.map(e=>result.events.some(h=>h.type==='damage'&&h.target===e.instanceId))
@@ -133,6 +137,23 @@ function play(family,school,card,air,as,opts={}){
   }
   return {start,low,early,end,hit,floats,observed,lowDuring,beforeContact,ids,pushed,lifted,tilted,aftermath}
 }
+// Molten Gold paints the ground at every target even if all four fit in one rules beat.
+// Observe the first visible frame: a three-slot ring would overwrite an earlier target before drawing.
+for(const motion of [true,false]){
+  let cracks,coverage
+  const r=play('special','elixir','arts_elixir_8',false,null,{motion,fullBrew:true,
+    monsters:['mob_0_0','mob_0_1','mob_0_2','mob_0_0'],probe:{id:'arts_elixir_8',last:1},
+    each(scene,roots){
+      if(coverage)return
+      if(!cracks){cracks=[];scene.traverse(o=>{if(o.name==='crack')cracks.push(o)})}
+      const active=cracks.filter(o=>o.visible)
+      if(!active.length)return
+      coverage=roots.map(r=>active.filter(o=>Math.hypot(o.position.x-r.position.x,o.position.z-r.position.z)<.4&&Math.abs(o.position.y-.026)<.001).length)
+    }})
+  assert.equal(new Set(r.observed.map(h=>h[1])).size,4,'流金 reaches all four combatants')
+  assert.deepEqual(coverage,[1,1,1,1],'流金 needs a separate first-frame floor crack at every target')
+}
+
 const cards=[['katana','oboro','katana_swallow'],['katana','lotus','katana_lotus_pluck','katana_lotus_crown'],['katana','lotus','katana_lotus_pluck','katana_mirror_shatter'],['katana','lotus','katana_lotus_pluck','katana_mirror_thousand'],
   ['greatsword','oath','arts_oath_9'],['greatsword','zenith','arts_zenith_9'],['greatsword','zenith','arts_zenith_7'],['greatsword','lastlight','arts_lastlight_9'],
   ['hammer','bells','arts_bells_9'],['spear','banner','arts_banner_9'],['daggers','twilight','arts_twilight_9'],['bow','focus','arts_focus_9'],['whip','coil','arts_coil_9'],['special','clock','arts_clock_9']]
@@ -218,13 +239,42 @@ for(const [monsters,evade,air] of [[null,[0,1],true],[null,0,true],[null,1,true]
     const name=`大祷, ${r.hit.length} enemies, enemy ${k}`
     assert.equal(hit,!dodged.includes(k),name)
     assert(bells[k]!=null&&Math.abs(bells[k]-bells[0])<.02,name+' stands under a bell on the ground')
-    // In a crowd a piece or two already flies past the neighbour.
-    if(!hit)assert(near[k]<(monsters?4:1),name+' dodged and its bell broke')
+    // In a crowd a few pieces already fly past the neighbour, so there the sum below decides.
+    if(!hit){if(!monsters)assert.equal(near[k],0,name+' dodged and its bell broke')}
     else {
       assert(near[k]>=5,name+': its bell breaks in the very frame of the blow, '+near[k])
       assert(Math.abs(height[k]-height.find(Number.isFinite))<.35,name+': the pieces start where the others do, '+height)
     }
   }
+  // Every broken bell sheds the same share. One more bell would show as one share more.
+  const broken=r.hit.filter(Boolean).length
+  assert.equal(near.reduce((a,b)=>a+b),broken*Math.ceil(22*Math.min(1,1.3/broken)),'only the bells over the ones who were hit break')
+}
+
+// 霜羽 opens with the bow itself. Its limb reaches the body at the first hit, whoever she picked.
+const corner=new T.Vector3()
+const solid=m=>m.isMesh&&![m.material].flat().some(x=>x.transparent||x.isShaderMaterial)
+function skin(root,most){
+  const out=[]
+  root.traverseVisible(m=>{
+    if(!solid(m))return
+    const n=m.geometry.attributes.position.count,step=Math.max(1,Math.floor(n/most))
+    for(let i=0;i<n;i+=step)out.push(m.getVertexPosition(i,corner).clone().applyMatrix4(m.matrixWorld))
+  })
+  return out
+}
+for(const air of [false,true])for(const pick of [0,1]){
+  let frame=0,gap=9
+  play('bow','falcon','arts_falcon_3',air,null,{pick,each(scene,roots){
+    // The first hit lands 0.46 s in.
+    if(++frame<54||frame>56)return
+    scene.updateMatrixWorld(true)
+    let bow;scene.traverse(o=>{if(/· bow$/.test(o.name))bow=o})
+    const body=skin(roots[pick],2500)
+    for(const a of skin(bow,1200))for(const b of body)gap=Math.min(gap,a.distanceTo(b))
+  }})
+  if(report)console.log('霜羽',air?'floating':'standing','enemy',pick,'bow to body',gap)
+  assert(gap<.06,'霜羽: the bow does not reach '+(air?'floating':'standing')+' enemy '+pick+': '+gap)
 }
 
 // These routines touch the mark between their real blows. Nobody is pushed or lifted before this card
@@ -252,3 +302,35 @@ for(const [family,school,card] of [['hammer','forge','arts_forge_9'],['hammer','
 }
 assert(dodges>=touches.length*2,'both enemies dodge whole cards')
 console.log(`Touches between blows: ${touches.length} cards, ${dodges} enemies who were not hurt stayed where they were.`)
+
+// The whip may lie on the floor but never sinks into it, however wildly the line jumps.
+for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false]){
+  let deepest=9,drawn=0
+  play('whip',card.split('_')[1],card,true,null,{evade:1,motion,each(scene){
+    scene.traverse(o=>{
+      if(o.name!=='whip line'||!o.visible)return
+      drawn++
+      const p=o.geometry.attributes.position
+      for(let i=0;i<p.count;i++)deepest=Math.min(deepest,p.getY(i))
+    })
+  }})
+  if(report)console.log(card,'lowest point of the line',deepest)
+  assert(drawn>60&&deepest>0,card+' the line goes through the floor: '+deepest)
+}
+
+// 深渊 hauls its mark up just before the last blow. Dodging the blow before that is enough to stay out of it.
+{
+  let now=0,dodged=0,again=0,top=0,dive=0
+  play('whip','coil','arts_coil_9',true,null,{turn:(h,k)=>k===0&&h.hit===11,
+    seen(h,k){if(k)return;if(h.type==='evade')dodged=now;else if(dodged&&h.type==='damage')again||=now},
+    each(scene,roots){
+      now+=1/120
+      const y=roots[0].position.y
+      if(!dodged)dive=Math.max(dive,y)
+      // The recoil of the tenth blow has half a second to settle.
+      else if(!again&&now-dodged>.5)top=Math.max(top,y)
+    }})
+  if(report)console.log('深渊, eleventh blow dodged',{dodged,again,dive,top})
+  assert(dodged&&again>dodged+1&&dive>1.3,'深渊 lifts A, misses once and hits again')
+  assert(top>1&&top<1.2,'深渊 lifts an enemy that has just dodged: '+top)
+}

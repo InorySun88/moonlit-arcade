@@ -945,9 +945,12 @@ function assemble(id,tex,full,remesh,readModel){
   const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{torso.visible=!on},battleMaterial,readModel):null
   skin?.start()
   let previousLow=0,standingUp=false,entryStride=0
+  // How a staged blow bends the body: {power,back,side,twist,late}, or null. Set every frame.
+  let blow=null
   function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null,progress=null,entry=null){
     entryStride=entry==null?0:sin(tau*entry*1.5)*sin(PI*entry)
     pulse.value=h*h
+    if(blow)h=max(h,blow.power)
     ash.value=max(dissolve,fade(d,.53,1))
     const low=downPose?max(ward,fade(d,0,.49),stun,frame?.low||0):0
     temper.value=frame?(1-low)*(1-d)*(frame.dying?-frame.exhausted:.39+.12*sin(6*t)+.27*frame.push):0
@@ -993,6 +996,7 @@ function assemble(id,tex,full,remesh,readModel){
       }
       else if(move)skin.sample(move,t,progress)
       else skin.sample(frame&&!frame.dying?'Invitation':'Idle',t)
+      if(blow&&low<.05&&d<.05&&entry==null)skin.reel(blow.back,blow.side,blow.twist,blow.late)
     }
   }
   function release(){
@@ -1003,5 +1007,5 @@ function assemble(id,tex,full,remesh,readModel){
     for(const mat of materials)mat.dispose()
     root.removeFromParent()
   }
-  return {root,pose,post,motion,height,lift,shade,energy,hand,release,style,face,lordScale}
+  return {root,pose,reel(b){blow=b},post,motion,height,lift,shade,energy,hand,release,style,face,lordScale}
 }

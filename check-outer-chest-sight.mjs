@@ -126,6 +126,81 @@ assert(map.clear(side.x,side.z,.43,0,side.y))
 assert.equal(map.at(side.x,side.z,side.y),gate.trigger)
 f.paint(side,10.3);assert(!f.seen(target),'peeking through the wall beside an open latch')
 
+// The shaders of the first chest are linked ahead, a step at a time, and nothing of it may show.
+{
+  const {scene,group,paint,cell}=fixture(),view=new T.PerspectiveCamera(),mirror=new T.PerspectiveCamera()
+  const compiled=[],uploads=[],read=[],programs=new Map();let ready=false
+  const renderer={extensions:{has:()=>true},getContext:()=>({isContextLost:()=>false}),
+    compile(o,c,s){assert(c===view&&s===scene);compiled.push(o);programs.set(o.material,{program:{},isReady:()=>ready,getUniforms(){assert(ready);read.push(this)}})},
+    properties:{get:m=>({currentProgram:programs.get(m)})},initTexture(t){uploads.push(t)}}
+  const idle=T.Object3D.prototype.onAfterRender,frames=n=>{
+    for(let i=0;i<n;i++){
+      const before=compiled.length+uploads.length+read.length
+      scene.onAfterRender(renderer,scene,mirror);scene.onAfterRender(renderer,scene,view)
+      assert(compiled.length+uploads.length+read.length-before<=1,'more than one step in a frame')
+      assert(!group.visible&&group.children.every(o=>!o.count))
+    }
+  }
+  mirror.layers.set(2)
+  assert.equal(scene.onAfterRender,idle);paint(pos(cell(0,1)));assert.notEqual(scene.onAfterRender,idle)
+  frames(80)
+  assert.deepEqual(compiled.slice(0,3),group.children)
+  assert(compiled.length===6&&compiled.slice(3).every(o=>!o.isInstancedMesh&&programs.has(o.material)))
+  assert.equal(read.length,0,'must not wait for a program that is still linking')
+  assert.equal(uploads.length,0,'an upload can wait for the links still pending: leave it to the first real draw')
+  ready=true;frames(40);assert.equal(read.length,6,'every live program is read after, not before, readiness')
+  assert.equal(scene.onAfterRender,idle,'the preparation must end')
+}
+// Without parallel linking nothing may start early: no batch, compile, upload or read, only the
+// ordinary draws, and the first chest in sight still gets its batches then.
+{
+  const {scene,group,paint,cell,enter,seen,spot}=fixture(),view=new T.PerspectiveCamera(),mirror=new T.PerspectiveCamera(),asked=[]
+  const no=name=>()=>{throw Error(name+' without parallel linking')}
+  const renderer={extensions:{has:k=>{asked.push(k);return false}},getContext:no('context'),compile:no('compile'),initTexture:no('upload'),properties:{get:no('program')}}
+  mirror.layers.set(2);paint(pos(cell(0,1)))
+  scene.onAfterRender(renderer,scene,mirror);assert.equal(asked.length,0)
+  scene.onAfterRender(renderer,scene,view);assert.deepEqual(asked,['KHR_parallel_shader_compile'])
+  assert.equal(scene.onAfterRender,T.Object3D.prototype.onAfterRender,'the hook must go with the first colour frame')
+  assert.equal(group.children.length,0);enter(1,2);assert.equal(group.children.length,3);assert(seen(spot(2,1)))
+  assert.equal(scene.onAfterRender,T.Object3D.prototype.onAfterRender)
+}
+
+// These handles are generation-owned, like Three's WebGLProgram. A stale call is
+// observable even if optional preparation catches the exception. No real GPU needed here.
+for(const mode of ['restore','lost','retire','never-ready','throws']){
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(),box=new T.Group()
+  for(let i=0;i<3;i++)box.add(new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial()))
+  const ctl=outerChestViews(scene,box),tile=cell(0,1),idle=T.Object3D.prototype.onAfterRender
+  let generation=0,lost=false,stale=0,polls=0,reads=0,warnings=0
+  const handles=[],cache=new Map(),registry=()=>({get:m=>({currentProgram:cache.get(m)})})
+  const gl={isContextLost:()=>lost},renderer={extensions:{has:()=>true},getContext:()=>gl,properties:registry(),initTexture(){},
+    compile(o){
+      const born=generation,check=handle=>{if(born!==generation||!handle.program){stale++;throw Error('stale program')}}
+      const h={program:{},isReady(){check(this);polls++;return mode!=='never-ready'},getUniforms(){
+        check(this);reads++;if(mode==='throws')throw Error('test-only optional shader failure')
+      }}
+      handles.push(h);cache.set(o.material,h)
+    }}
+  ctl.update(map,tile,pos(tile),trip)
+  const draw=n=>{for(let i=0;i<n;i++)scene.onAfterRender(renderer,scene,cam)}
+  draw(16);assert.equal(handles.length,3,'interrupt mid-preparation after all three far compiles')
+  if(mode==='restore'){generation++;renderer.properties=registry()} // no draw between loss and restoration
+  if(mode==='lost')lost=true
+  if(mode==='retire')handles[0].program=undefined
+  // Capture the deliberately injected failure only. No global warning suppression in other cases.
+  const warn=console.warn
+  try{
+    if(mode==='throws')console.warn=(message,error)=>{assert.match(message,/chest/);assert.match(error.message,/test-only/);warnings++}
+    draw(800)
+  }finally{console.warn=warn}
+  assert.equal(stale,0,mode+': queried an obsolete handle');assert.equal(scene.onAfterRender,idle,mode+': job did not end')
+  if(mode==='restore'||mode==='lost'){assert.equal(reads,0);assert.equal(polls,0)}
+  if(mode==='retire')assert.equal(reads,5)
+  if(mode==='never-ready'){assert.equal(reads,0);assert(polls>0&&polls<=120)}
+  if(mode==='throws'){assert.equal(warnings,1);assert.equal(reads,1)}
+  assert(!scene.getObjectByName('Outer wall closed caches').visible)
+}
+
 if(process.argv.includes('--bench')){
   // Incremental CPU cost of the new renderer only, not GPU, FPS or phone time.
   const run=(name,p,move)=>{

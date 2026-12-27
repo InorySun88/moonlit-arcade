@@ -2,7 +2,7 @@ import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {phone,phoneRotation} from './phone-rotation.js'
 import {wantsEnglish,rememberLanguage,campaignQuery} from './language.js'
-import {bindTitleSave} from './save/manager.js'
+import {bindTitleSave,bindRetiredSaveGate} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {trackFoeSheets} from './foe-sheets.js'
 import {fujino} from './fujino.js'
@@ -444,8 +444,9 @@ async function boot(){
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner})
   let play,conversation,stopAtPrayerExit
-  const titleSave=$('titleSave')
-  const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
+  const titleSave=$('titleSave'),retiredDialog=$('retiredSaveGate')
+  const retiredGate=bindRetiredSaveGate(retiredDialog,txt,()=>window.localStorage,()=>$('play').focus({preventScroll:true}))
+  const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open||retiredDialog.open
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
@@ -616,11 +617,14 @@ async function boot(){
     wake()
   }
   function cover(){
-    $('play').disabled=trip.blocked
-    $('play').lastElementChild.textContent=trip.blocked?txt('Save protected','已保护存档'):trip.incompatible?txt('New game','开始新游戏'):
+    $('play').disabled=trip.blocked&&!trip.readFailed
+    const needRetired=!demo&&retiredGate.needed
+    $('play').lastElementChild.textContent=trip.readFailed?txt('Check saves','检查存档'):trip.blocked?txt('Save protected','已保护存档'):trip.incompatible?txt('New game','开始新游戏'):
       trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
-    $('campaignModeDetail').classList.toggle('incompatible',trip.incompatible||trip.blocked)
-    caption('campaignModeDetail',trip.blocked?txt(...trip.saveNotice):
+    $('campaignModeDetail').classList.toggle('incompatible',trip.incompatible||trip.blocked||needRetired)
+    caption('campaignModeDetail',trip.blocked&&!trip.readFailed?txt(...trip.saveNotice):
+      needRetired?txt('Check and remove incompatible old saves before entering.','进入前须检查并删除不兼容旧档。'):
+      trip.readFailed?txt('Local save could not be read. Check storage access and retry.','无法读取本机存档，请检查存储权限后重试。'):
       trip.replacing?txt('Incompatible save. In a new game, taking the blade or skipping replaces it.','存档不兼容。开始新游戏后，接刀或跳过开场将覆盖此档。'):
       trip.incompatible?
       txt('Old save kept. Cannot continue. Choose New game.','旧档不兼容，已保留。请选择「开始新游戏」。'):
@@ -654,6 +658,17 @@ async function boot(){
     return true
   }
   function enter(){
+    // Recheck right before each normal entry (including an art-loading resume).
+    // Preview/tour routes don't enter or write a campaign.
+    if(!demo){
+      if(trip.blocked&&!trip.readFailed)return
+      if(!retiredGate.allow(enter))return
+      // A failed initial native storage read must be retried through normal boot,
+      // not by starting a journey which captured an unavailable/stale store.
+      if(!storage||trip.readFailed)return location.reload()
+      try{trip.refreshLegacyNotice()}catch{return location.reload()}
+      cover()
+    }
     if(trip.blocked||(!trip.awakening||art?.failed)&&waitForArt(enter))return
     if(!trip.checkArrival(mount))return title()
     if(trip.replacing&&!window.confirm(txt(
@@ -1971,7 +1986,8 @@ async function boot(){
         if(e.code==='KeyV'){free();return}
         if(!['Enter','Space','KeyW','KeyS','KeyA','KeyD'].includes(e.code))return
         e.preventDefault()
-        if(trip.incompatible||trip.blocked)return $('play').focus({preventScroll:true})
+        if((trip.incompatible||trip.blocked)&&!(!demo&&retiredGate.needed&&(e.code==='Enter'||e.code==='Space')))
+          return $('play').focus({preventScroll:true})
         enter()
         if(paused())return
       }

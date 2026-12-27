@@ -164,6 +164,16 @@ vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vestments votive ward-
     <div id="musicList"></div>
   </div>
 </dialog>
+<dialog id="retiredSaveGate" aria-labelledby="retiredSaveTitle" aria-describedby="retiredSaveDetail">
+  <h2 id="retiredSaveTitle">必须删除不兼容的旧档</h2>
+  <p id="retiredSaveDetail" role="status"></p>
+  <ul id="retiredSaveList" aria-label="待删除的旧档"></ul>
+  <div class="buttons">
+    <button id="cancelRetiredSave" type="button" autofocus>取消</button>
+    <button id="retryRetiredSave" type="button" hidden>重新检查</button>
+    <button id="eraseRetiredSave" type="button" class="primary" hidden>永久删除旧档</button>
+  </div>
+</dialog>
 <dialog id="titleSave" aria-labelledby="saveTitle"><section id="saveManager" hidden></section></dialog>
 <dialog id="preferences" aria-labelledby="settingsTitle">
   <form method="dialog"><button class="circle close" aria-label="Close"><svg><use href="#close"/></svg></button></form>

@@ -227,7 +227,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
   }
   let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError=null,already=false,location=null,foreignSave=false,lastFeet=null
-  let blocked=false,runGeneration=0
+  let blocked=false,storageReadFailed=false,runGeneration=0
   function area(id){
     if(!maps[id]){
       const a=maps[id]=areaMap(zones,id,entry,cellarMap,chapel)
@@ -499,6 +499,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         return false
       }
       blocked=true
+      storageReadFailed=original==null&&!foreignSave
       storageError=foreignSave?saveProblems.foreign:saveProblems.read
       console.warn(storageError[1],e)
       return false
@@ -512,6 +513,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     pendingSave=null
     ready=false
   }
+  // Old campaign/preview deletion never resets or rewrites the current journey.
+  // Refresh only the notice derived from old-slot presence for a new journey.
+  function refreshLegacyNotice(){
+    if(original===null&&!already&&!blocked)
+      incompatible=!!storage&&(hasLegacySave(storage,mode)||storage.getItem(backup)!=null)
+  }
   // The phone title stays mounted while a confirmed deletion is displayed.
   // Reuse the HUD's state reference, disarm pending saves, and never write here.
   function afterErase(legacy){
@@ -519,7 +526,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     map=area(0);location=armed=null;alertAt=null;closing=false
     original=null
     if(storageError){storageError=null;onSaveNotice?.(null)}
-    already=blocked=foreignSave=false;incompatible=legacy;awakening=true
+    already=blocked=foreignSave=storageReadFailed=false;incompatible=legacy;awakening=true
     fresh();minimapRevision=++revision
   }
   function save(pos,yaw,walking=false){
@@ -1631,7 +1638,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return place
   }
   return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
-    get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
+    get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get readFailed(){return storageReadFailed},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},
     get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node)},
@@ -1639,5 +1646,5 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
-    get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,setback,leave}
+    get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,refreshLegacyNotice,checkArrival,prompt,bossReason,interact,offer,dispatch,setback,leave}
 }

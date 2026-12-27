@@ -200,7 +200,7 @@ export function gesture(c,t){
   // A staged bow keeps its own list: every beat may choose its draw, its flight and its arrows.
   const quiver=c.stage?.quiver,shots=quiver?.flatMap((m,index)=>{
     const release=t-m.at+m.travel,o=m.b.arrow
-    pull=max(pull,m.b.s?fade(release,-m.draw,-.037)*(1-fade(release,0,.079)):0)
+    pull=max(pull,m.b.s?fade(release,-m.draw,-(m.full??.037))*(1-fade(release,0,.079)):0)
     recoil=max(recoil,m.b.s?fade(release,0,.069)*(1-fade(release,.083,.261)):0)
     return release<-(m.b.s?m.draw:o?.hang||0)||release>m.travel+max(.13,o?.stay||0,o?.line||0)?[]:[{m,release,index}]
   })

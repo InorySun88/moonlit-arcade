@@ -23,8 +23,8 @@ import special from './routines/special.js'
 //   fx     [seconds from contact, effect, options], see stagecraft.js
 //   lash   how a whip's line flies, see lashing() in staging.js. A routine's own lash holds plain numbers
 //   mute   a flourish or a feint: it carries no damage and shows no number
-//   go.down  0: a floating mark stays up, 1: it is on the floor. Written when the last cut falls with her
 //   dir    where the cut runs, for a hit that shows after the blade has passed and has no stroke
+//   whole  (on the routine) while she is high in the air the lens keeps the mark on the floor in frame too
 //   solo   the beat for a card that lands only once. extra: only used when the card lands more
 //          hits than it usually does, so a one-hit card can answer a bonus hit with another cut.
 //          Both together: the version for a single hit of a card that usually lands many
@@ -37,8 +37,6 @@ import special from './routines/special.js'
 //          stick (stay) or leave their path drawn (line), how long they wait in the air first (hang)
 //          and where they start and end ([x,y,z] from the mark, or from her own feet with self)
 //   more   arrows nobody draws: [[seconds from contact, travel, arrow], ...]
-//
-// ground:true on a routine: she fights on the floor even when the mark floats. It comes down to her first.
 //
 // A card that deals no damage takes {gesture:true}: its last beat is the moment the effect appears.
 // aid.<weapon> is the gesture of every support card without its own, swap.<weapon> the way that
@@ -57,7 +55,7 @@ export const routineOf=c=>{
   const id=(c.effect||c.id)+(c.form?'#'+c.form:'')
   return [book[id],book[id+'.answer'],c.kit&&!c.stance?book[c.kit+'.'+c.family]:null].find(r=>r?.family===c.family&&!!r.gesture===!!c.magic)||null
 }
-const channels=['f','z','side','lift','turn','flip','roll','down','sheath','drawn'],shotKeys=['w','yaw','pitch','dist','fov','roll','at','up','shift']
+const channels=['f','z','side','lift','turn','flip','roll','sheath','drawn'],shotKeys=['w','yaw','pitch','dist','fov','roll','at','up','shift']
 const heavy=/greatsword|hammer/,haft=/greatsword|hammer|spear/
 export const weights={ // how the mark takes a hit from each weapon: metres back and up, radians of tilt
   katana:{push:.13,pop:0,tilt:.13},daggers:{push:.06,pop:0,tilt:.08},greatsword:{push:.3,pop:.05,tilt:.24},hammer:{push:.34,pop:.1,tilt:.28},
@@ -121,6 +119,7 @@ export function direct(c){
     const {b,at}=mark,from=i?marks[i-1].at:0,room=at-from,next=(marks[i+1]?.at??Infinity)-at
     const s=mark.s=!b.s?null:typeof b.s==='string'?(c.ranged?shot(family,b.s):stroke(family,b.s,!!b.left)):own(b,family)
     mark.travel=b.travel??c.travel;mark.draw=b.draw??r.draw??min(.42,room*.6)
+    mark.full=max(.037,min(b.wait??.16,room*.3))
     if(s&&c.ranged){
       const release=at-mark.travel
       rows.push([release-min(b.wait??.16,room*.3),s.draw],[release-.012,s.set,1],[release+.075,s.loose])
@@ -196,18 +195,20 @@ export function direct(c){
   const reach=marks.find(m=>m.s)?.at??beats[0]
   if(!go.f)go.f=c.ranged||r.gesture?[[0,0]]:[[reach*(heavy.test(family)?.12:.3),0],[reach*.97,1,heavy.test(family)?'io':'out']]
   const melee=!c.ranged&&!r.gesture
-  if(c.air&&r.ground&&melee)go.down??=[[0,0],[min(.24,beats[0]*.6),1,'in']]
-  else if(c.air&&!r.aerial&&melee){
-    // The mark is in the air: go up to it, stay there while the cuts last, then come down.
-    const top=.86,up=[[max(0,beats[0]-.34),0],[beats[0]-.03,top,'out'],[last+.12,top*.94],[min(span-.04,last+.4),0,'in']]
-    go.lift=go.lift?go.lift.map(([t,v,e])=>[t,max(v,at(up,t)),e]):up
-    if(go.lift!==up)go.lift.push([min(span-.04,last+.4),0,'in'])
+  if(c.air&&!r.aerial&&melee){
+    // The mark is in the air: go up to it before the first swing, feints included, stay there while
+    // the cuts last, then come down.
+    const top=.86,up=[[max(0,reach-.34),0],[max(.05,reach-.03),top,'out'],[last+.12,top*.94],[min(span-.04,last+.4),0,'in']]
+    const own=go.lift
+    go.lift=own?[...own,...up].sort((a,b)=>a[0]-b[0]).map(([t,,e])=>[t,max(at(own,t),at(up,t)),e]):up
   }
-  // A cut that comes down with her from above drives a floating mark into the floor.
-  if(melee&&!go.down&&marks.at(-1).dir[1]<-.8&&at(go.lift,last-.3)-at(go.lift,last+.08)>.6)go.down=[[last-.07,0],[last+.04,1,'in']]
+  // A last cut that falls on the mark from above takes along whoever it hits, and nobody else. The
+  // rules say who lands (slam); the others dip under the blow and keep floating.
+  const falls=melee&&marks.at(-1).dir[1]<-.8&&at(go.lift,last-.3)-at(go.lift,last+.08)>.6
+  const drive=falls?{at:last-.03,on:new Set(c.hits.filter(h=>h.target&&(h.step??0)===(c.hits.at(-1).step??0)).map(h=>h.target))}:null
   for(const k in go){
     const rows=go[k].sort((a,b)=>a[0]-b[0])
-    if(k==='f'||k==='drawn'||k==='down')continue // a mark on the floor rises again when the card is over
+    if(k==='f'||k==='drawn')continue
     // Whatever she did, she ends on her own mark, upright. A whole turn may stay a whole turn.
     const end=rows.at(-1)[1],whole=/turn|flip|roll/.test(k)?Math.round(end/(2*PI))*2*PI:0
     if(rows[0][0]>0)rows.unshift([0,0])
@@ -246,7 +247,7 @@ export function direct(c){
   const quiver=family==='bow'&&!r.gesture?[...marks.filter(({b})=>b.arrow!==null&&(b.arrow||b.s)),
     ...marks.flatMap(({b,at})=>(b.more||[]).map(([d,travel,arrow])=>({at:at+d,travel,b:{arrow}}))),
     ...late.map((h,i)=>({at:h.at,travel:.24,b:{arrow:flock[i%flock.length]}}))]:null
-  c.stage={go,cam,lash,slow,trace,marks,quiver,draw:r.draw||.42,fx:fx.sort((a,b)=>a.at-b.at),routine:r,cursor:0}
+  c.stage={go,cam,lash,drive,slow,trace,marks,quiver,draw:r.draw||.42,fx:fx.sort((a,b)=>a.at-b.at),routine:r,cursor:0}
   return true
 }
 import {at} from './staging.js'

@@ -40,22 +40,23 @@ export function apparitions(pool){
     if(!k)mesh.rotation.set(o.lean||0,(o.face||0)+(o.turn||0),0,'YXZ')
   })
   // A great bell hung over the spot. swing: how far it tolls. drop: it comes down from that high.
+  // firm: it stays whole to the end of its life, for a blow that breaks it.
   const wall=[[.5,0],[.475,.035],[.425,.1],[.36,.22],[.315,.38],[.29,.56],[.272,.7],[.235,.8],[.15,.875],[.055,.9],[.055,.955],[0,.965]]
   pool('bell',3,grid(40,33,(u,v)=>{
     const k=v*11,i=min(10,Math.floor(k)),[a,b]=wall[i],[c,d]=wall[i+1],r=a+(c-a)*(k-i)
     return [sin(u*tau)*r,b+(d-b)*(k-i)-1,cos(u*tau)*r]
-  },true),{vertexShader:lit,fragmentShader:`varying vec2 st;varying vec3 n,eye;uniform vec3 tint;uniform float age,seed,power,toll;${noise}
+  },true),{vertexShader:lit,fragmentShader:`varying vec2 st;varying vec3 n,eye;uniform vec3 tint;uniform float age,seed,power,toll,firm;${noise}
     void main(){
       float f=pow(1.-abs(dot(normalize(n),normalize(eye))),2.6),v=st.y;
       float band=exp(-260.*abs(v-.1))+exp(-260.*abs(v-.2))+.8*exp(-260.*abs(v-.56))+.8*exp(-260.*abs(v-.61))+1.4*exp(-120.*v);
       float rib=smoothstep(.9,1.,cos(st.x*50.27))*step(.22,v)*step(v,.55)*.35;
       float glyph=step(.52,noise(vec2(st.x*72.,v*90.)))*step(.115,v)*step(v,.185)*.8;
       float hum=.5+.5*sin(v*46.-age*60.),flash=toll*exp(-age*9.);
-      float gone=smoothstep(.45,1.,age),left=smoothstep(gone*1.2-.2,gone*1.2,noise(vec2(st.x*14.+seed,v*9.))*.8+.2*(1.-v));
+      float gone=smoothstep(mix(.45,.96,firm),1.,age),left=smoothstep(gone*1.2-.2,gone*1.2,noise(vec2(st.x*14.+seed,v*9.))*.8+.2*(1.-v));
       vec3 bronze=tint*vec3(1.,.72,.42),c=bronze*(.05+.95*f+rib)+tint*(.85*band+glyph)+(bronze+.25)*flash*(.2+.7*hum*f+band);
-      gl_FragColor=vec4(c,power*left*min(1.,age*14.+toll));}`,uniforms:{toll:{value:0}}},6,(s,k)=>{
+      gl_FragColor=vec4(c,power*left*min(1.,age*14.+toll));}`,uniforms:{toll:{value:0},firm:{value:0}}},6,(s,k)=>{
     const {o,mesh}=s,t=k*s.life,size=o.size||2.4
-    s.u.toll.value=o.swing?1:0
+    s.u.toll.value=o.swing?1:0;s.u.firm.value=o.firm?1:0
     if(!k)s.foot=mesh.position.y
     mesh.scale.setScalar(size)
     mesh.position.y=s.foot+size+(o.drop||0)*(1-clamp(t/(o.fall||.3)))**2

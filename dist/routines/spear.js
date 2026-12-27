@@ -155,7 +155,7 @@ const relay={
   arts_relay_7:{family,tail:.5,beats:[
     {mute:true,gap:.36,wait:.03,strike:.08,s:thrust({wind:{y:24,ax:-20,ay:40,az:-8,ap:.1,spin:PI,choke:85,slide:.3},hit:{spin:PI,choke:85,slide:.3,ay:38,az:40,lead:'l'},out:{spin:PI,choke:85,slide:.3}}),
       go:{f:[[-.3,0],[0,1,'out']],side:[[-.3,0],[0,.3],[.3,0]]},
-      cam:eye(.34,{yaw:1.1,pitch:.02,dist:2.8,fov:46,at:.4,roll:.05},{yaw:1.2,dist:2.8,fov:50,at:.6}),fx:[[0,'tap'],[0,'ring',{size:.5,face:0,life:.22}]]},
+      cam:eye(.34,{yaw:1.1,pitch:.02,dist:2.8,fov:46,at:.4,roll:.05},{yaw:1.2,dist:2.8,fov:50,at:.6}),fx:[[0,'ring',{size:.5,face:0,life:.22}]]},
     {gap:.32,wait:.05,strike:.09,stop:.08,shake:.03,knock:{push:.32,tilt:.3},s:thrust({wind:{spin:tau,ay:62,az:-12,ap:-.1,y:12},hit:{spin:tau,ay:41,ap:-.06,y:30,rz:56},out:{spin:tau}}),
       go:{turn:[[-.28,0],[-.06,-tau]],z:[[-.2,0],[-.1,-.35,'out'],[0,0,'in']]},
       cam:shot([-.12,{yaw:1.3,dist:2.7,at:.4}],[.01,{yaw:1.25,dist:3.1,fov:58,at:.65,roll:-.06},'in'],[.35,{roll:0,fov:46}]),

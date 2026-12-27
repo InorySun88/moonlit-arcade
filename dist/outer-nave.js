@@ -91,15 +91,17 @@ export function buildNave(parts){
   }
   const inlay=join(pattern)
   const hem=join(sides.map(s=>plane.clone().scale(.046,2.62,1).translate(s*.983,0,0)))
-  function runner({x,z,h,steps},r,...joins){
+  function runner({x,z,h,steps,ruinHole,ruinRoom,ruinCuts},r,...joins){
     if(steps)return
-    put(plane,m.carpet,x,h+.014,z,2.36,7.6,1,0xffb2b0,r,-quarter,0,64)
-    put(inlay,m.bronze,x,h+.022,z,1,1,1,gold,r,-quarter,0,48)
+    // Keep the sword and both hems on the surviving central strip, clear of the void.
+    const w=ruinHole?1.06:ruinRoom&&ruinCuts?1.26:2.36
+    put(plane,m.carpet,x,h+.014,z,w,7.6,1,0xffb2b0,r,-quarter,0,64)
+    put(inlay,m.bronze,x,h+.022,z,w/2.36,1,1,gold,r,-quarter,0,48)
     put(k.star,m.glow,x-sin(r)*1.56,h+.026,z-cos(r)*1.56,.054,.39,.014,amber,r,-quarter)
     for(const a of joins){
-      const u=x-sin(a)*2.49,v=z-cos(a)*2.49
-      put(plane,m.carpet,u,h+.014,v,2.36,2.62,1,0xffb2b0,a,-quarter,0,64)
-      put(hem,m.bronze,u,h+.022,v,1,1,1,gold,a,-quarter,0,48)
+      const d=3.8-w/2,u=x-sin(a)*(3.8-d/2),v=z-cos(a)*(3.8-d/2)
+      put(plane,m.carpet,u,h+.014,v,w,d,1,0xffb2b0,a,-quarter,0,64)
+      put(hem,m.bronze,u,h+.022,v,w/2.36,d/2.62,1,gold,a,-quarter,0,48)
     }
   }
   const route=wallDirections(layout,layout.zones.get(43).cells[1],false)

@@ -10,3 +10,19 @@ for(const s of map.curtain.ruins.shafts) for(const t of [s.cells[0],s.cells.at(-
  assert(hits[0]?.object.geometry.name?.startsWith(s.material==='clock'?'Ruins observatory':'Ruins forge'),'opaque cover or wrong sightline')
 }
 
+
+// The three landmarks are real destination-mounted geometry from one normal standing
+// balcony. A wall in front of any one, or moving it out of this same frame, is a failure.
+{
+ for(const t of [map.curtain.ruins.lookout,map.curtain.ruins.galleryGlimpse]){ const o=ruinLookout(t).target,eye=new T.Vector3().copy(o.eye)
+ const cam=new T.PerspectiveCamera(54,16/9,.035,180);cam.position.copy(eye);cam.lookAt(o.x,o.focus,o.z);cam.updateMatrixWorld()
+ const foot={x:t.x,y:t.h,z:t.z};for(let step=0;step<120;step++){const dx=eye.x-foot.x,dz=eye.z-foot.z,f=Math.min(1,.11/(Math.hypot(dx,dz)||1));map.walk(foot,dx*f,dz*f,.29)}
+ assert(Math.hypot(eye.x-foot.x,eye.z-foot.z)<.02,'viewpoint not reachable on foot')
+ model.update(eye,.1,cam,t.h);scene.updateMatrixWorld();const objs=[];scene.traverseVisible(v=>{if(v.isMesh&&v.layers.test(cam.layers))objs.push(v)})
+ for(const s of t.ruinGlimpse?map.curtain.ruins.silhouettes.slice(2):map.curtain.ruins.silhouettes){const target=new T.Vector3(s.x,s.y,s.z),screen=target.clone().project(cam)
+  assert(Math.abs(screen.x)<.94&&Math.abs(screen.y)<.88,'not in frame: '+s.name)
+  const hits=new T.Raycaster(eye,target.clone().sub(eye).normalize(),.035,eye.distanceTo(target)+1.95).intersectObjects(objs,false)
+  assert.equal(hits[0]?.object.geometry.name,s.name,'foreground obstruction to '+s.name)
+  console.log('confirmed from',t.id,'height',t.h,s.name,'distance',hits[0].distance.toFixed(1))
+ }}
+}

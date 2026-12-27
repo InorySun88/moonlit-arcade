@@ -256,11 +256,12 @@ export function wallDirections(layout,destination,shortcuts=true){
     doors.get(a).push(b)
   }
   const seals=layout.curtain?.seals||[]
-  for(const {cell:a,other:b,gate,ruinDrop} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
+  for(const {cell:a,other:b,gate,ruinDrop,ruinBarrier} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
+    if(ruinBarrier)continue
     if(ruinDrop){link(ruinDrop.to,ruinDrop.from);continue}
     // The fixed carpet traces the completed main road. Live routes always
     // honour the shutters and the wall, including when inspecting a landmark.
-    if(gate&&(gate.observatory?!shortcuts||!gate.open:!gate.open&&(shortcuts||!layout.curtain))){
+    if(gate&&!gate.ruinSheared&&(gate.observatory?(!shortcuts?!layout.curtain?.ruins:!gate.open):!gate.open&&(shortcuts||!layout.curtain))){
       if(gate.outward)link(gate.trigger,gate.back) // reverse tree: old saves can walk OUT
       continue
     }
@@ -269,6 +270,8 @@ export function wallDirections(layout,destination,shortcuts=true){
   }
   const ward=layout.curtain||layout.avenuePlan
   // The tree is built backwards. Only the west parapet can lead to the roof.
+  for(const p of ward?.ruins?.flights||[]){link(p.low,p.high);link(p.high,p.low)}
+  for(const p of ward?.ruins?.drops||[])link(p.to,p.from)
   if(ward?.jump)link(ward.jump.to,ward.jump.from)
   for(const {origin,landing} of ward?.mirrors||[]){
     link(origin,landing);link(landing,origin)

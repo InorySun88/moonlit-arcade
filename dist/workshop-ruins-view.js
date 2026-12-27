@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
-import {opening,openings,ladderAxis,lipLevel} from './workshop-ruins.js'
+import {worldPoint} from './workshop-ruins-paths.js'
+import {opening,openings,ladderAxis} from './workshop-ruins.js'
 // Opaque slabs use the same height sampler and footprint as movement. No textures, art
 // downloads, physics actor, transparent sorting, or geometry allocated inside the frame loop.
 function surface(nx,nz,point){
@@ -65,18 +66,53 @@ export function ruinsScenery({scene,layout,put,box,cube,m,stage}){
       box(x+mid,top+.16,z+hi,3.57,.18,.29,m.trim,0x8f9eac,-.13,120)
     }
   }
-  for(const d of drops){
-    const {from,dx,dz,edge}=d
-    // Sample world X/Z (not a rendered fake incline over a flat collision plane).
-    const x0=Math.min(edge.x,edge.x-6*dx)-(dz?2:0),z0=Math.min(edge.z,edge.z-6*dz)-(dx?2:0),w=dx?6:4,l=dz?6:4
-    const g=surface(20,20,(u,v)=>[u*w,lipLevel(d,x0+u*w,z0+v*l)-from.h+.011,v*l])
-    put(g,m.stone,x0,from.h,z0,1,1,1,d.material==='forge'?0xa69b85:0x849aa3,0,0,0,110)
-    const r=turn(dx,dz)
-    box(edge.x-.24*dx,from.h+d.height-.06,edge.z-.24*dz,.25,.18,1.25,m.trim,0xc9a675,r,100)
-    box(edge.x,from.h+.55,edge.z,.18,1.1,2.45,m.stone,0x8f877e,r,100)
-    const t=d.to
-    for(const s of [-1,1])box(edge.x+dx*1.75-s*dz*1.22,t.h+.012,edge.z+dz*1.75+s*dx*1.22,.67,.055,.13,m.trim,0xdfbe86,r,75)
+  const w=layout.curtain.ruins
+  // Geometry, floor sampling and the playtest route use identical real endpoints.
+  const plank=(p,a,b,width,height,material,tint,offset=-.10)=>{
+    const A=worldPoint(p,a[0],a[1],a[2]),B=worldPoint(p,b[0],b[1],b[2]),dx=B.x-A.x,dy=B.y-A.y,dz=B.z-A.z,f=Math.hypot(dx,dz),s=Math.atan2(dy,f)
+    put(cube,material,(A.x+B.x)/2,(A.y+B.y)/2+offset,(A.z+B.z)/2,Math.hypot(f,dy)+.07,height,width,tint,turn(dx,dz),0,s,135)
   }
+  for(const p of w.flights){
+    const stone=p.kind==='slope',wood=p.kind==='beam', tint=stone?0x998776:wood?0xab8460:0xa39b8c
+    for(let i=1;i<p.path.length;i++){
+      const a=p.path[i-1],b=p.path[i],n=Math.hypot(b[0]-a[0],b[1]-a[1]),ox=(a[1]-b[1])/n,oz=(b[0]-a[0])/n
+      plank(p,a,b,1.93,.21,stone?m.stone:wood?m.bronze:m.trim,tint)
+      for(const side of [-1,1]){
+        const on=(v,q)=>[v[0]+side*ox*.99,v[1]+side*oz*.99,v[2]+q]
+        plank(p,on(a,.67),on(b,.67),.074,.086,m.edge,wood?0x8b6239:0x9c8975,0)
+        for(const t of [0,.5,1]){const A=on(a,.32),B=on(b,.32),q=worldPoint(p,A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t);box(q.x,q.y,q.z,.10,.66,.10,m.edge,0x9f8565,0,95)}
+      }
+      if(p.kind==='stair'&&i!==2)for(let j=0;j<20;j++){
+        const f=(j+.5)/20,L=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]
+        plank(p,[L[0]-.80*ox,L[1]-.80*oz,L[2]],[L[0]+.80*ox,L[1]+.80*oz,L[2]],.058,.045,m.edge,0xb79d77,.018)
+      }
+    }
+  }
+  for(const p of drops){
+    // The full storey is broken into two short drops with a visible intermediate roof;
+    // the interaction boards it and settles on it before traversing the second lip.
+    const mid=p.low.h+p.delta/2,pl=(x,z,h,dx,dh,dz,tint)=>{const q=worldPoint(p,x,z,h);put(cube,m.trim,q.x,q.y,q.z,dx,dh,dz,tint,p.rot%2?Math.PI/2:0,0,0,132)}
+    pl(1.79,-.61,mid-.12,1.84,.24,1.73,0xc59b6e);pl(.43,-1.56,p.high.h+.054,.17,.10,1.35,0xd7b78a)
+    for(const z of [-1.45,.17])pl(2.71,z,mid+.32,.10,.66,.12,0xad9474)
+    pl(2.74,-.65,mid+.66,.08,.09,1.79,0xbb9d72);pl(2.04,1.92,p.low.h+.036,1.72,.065,.24,0xccad83)
+  }
+  for(const q of w.broken){
+    const e=q.edge,c=e.nx?1:0,rot=e.angle
+    box(q.x,q.h+.40,q.z,4.88,.82,1.0,m.stone,0x857b71,rot,145)
+    for(let j=0;j<6;j++){let off=(j-2.5)*.72;put(cube,m.stone,q.x+e.nz*off,q.h+.95+(j%3)*.24,q.z-e.nx*off,1.12,.86,1.17,0x85808b,rot+(j%2?.23:-.22),.17,.09*j,132)}
+    put(cube,m.edge,q.x,q.h+1.88,q.z,5.12,.56,.51,0x8c7359,rot,.07,.21,132)
+  }
+  // Give the actual distant roofs distinct ruin silhouettes, not UI icons/impostor cards.
+  // Their mounts remain on 489,491,495 and are observable and approachable again later.
+  const feature=(name,id,offsetY,pieces,mat,tint)=>{
+    const t=w.landmarks.find(t=>t.id===id),g=cube.clone();g.name=name
+    for(const [dx,dy,dz,sx,sy,sz,rz] of pieces)put(g,mat,t.x+dx,t.h+offsetY+dy,t.z+dz,sx,sy,sz,tint,0,0,rz||0,180)
+    return {x:t.x+pieces[0][0],y:t.h+offsetY+pieces[0][1],z:t.z+pieces[0][2],name}
+  }
+  w.silhouettes=[
+   feature('Ruins sight · fallen wall course',489,1.80,[[1.8,1.4,0,4.1,1.50,1.28,-.38],[-1.1,.30,0,2.4,1.25,1.52,.26]],m.stone,0xc6a991),
+   feature('Ruins sight · outer gate merlon',491,2.05,[[.78,2.20,.95,1.26,4.40,1.15],[-1.44,1.47,.97,1.05,3.08,1.07],[.18,4.51,.95,2.56,.36,1.31]],m.trim,0xb3b2af),
+   feature('Ruins sight · observatory gable',495,4.90,[[.65,2.0,.10,4.16,.45,1.66,.58],[3.86,2.0,.10,4.16,.45,1.66,-.58],[2.15,3.13,.05,.32,1.1,.36],[-.79,-1.86,.08,.34,5.72,.42],[5.28,-1.86,.08,.34,5.72,.42]],m.bronze,0x8ab7b9)]
   for(const g of lifts){
     const {x,z}=ladderAxis(g),d=g.high.h-g.low.h,H=g.low.h
     // One small instanced batch per ladder, not one draw call per rung.

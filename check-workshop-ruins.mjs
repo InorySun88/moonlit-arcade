@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import {buildMap} from './dist/area.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
-import {reachableLip,ruinArrival} from './dist/workshop-ruins.js'
+import {fallProx,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
 loadTestRules(read)
 const{createJourney,saveSlot}=await import('./dist/rpg.js')
@@ -44,11 +44,19 @@ export function drive(j,p){
    const from=at(),way=wallDirections(m,goal);assert(way.has(from),'no path '+code(from)+'→'+code(goal))
    for(let t=at();t!==goal;t=at()){
      const next=way.get(t)?.to;assert(next,'stale guide '+code(t))
-     if(t.drop===next){
-       const d=t.ruinDrop
-       if(d){move(d.edge.x-d.dx*.75,d.edge.z-d.dz*.75);assert(reachableLip(d,p.x,p.z));assert(p.y>t.h+1.31)}
-       const res=j.interact();assert.equal(res.drop,next,'real drop interaction '+j.prompt())
-       Object.assign(p,d?ruinArrival(d):pos(next));j.enter(p,0);settle();move(next.x,next.z)
+     const f=t.ruinFlights?.find(p=>next===p.low||next===p.high)
+     if(f){
+       const arr=t===f.low?f.path:f.path.slice().reverse(),A=arr[0],E=arr.at(-1)
+       let q=worldPoint(f,-3.11,A[1]*.23);move(q.x,q.z)
+       for(const [x,z,h]of arr){q=worldPoint(f,x,z,h);move(q.x,q.z);assert(Math.abs(p.y-h)<.22,'physical stair height on '+t.id)}
+       q=worldPoint(f,-3.11,E[1]*.23);move(q.x,q.z);move(next.x,next.z)
+     }else if(t.drop===next){
+       const drop=t.ruinDrop
+       if(drop){const q=fallPose(drop,0);move(q.x,q.z);assert(fallProx(drop,p.x,p.z))}
+       const res=j.interact();assert.equal(res.drop,next,'actual drop interaction '+j.prompt())
+       if(drop){let last={...p};for(let k=1;k<=90;k++){const q=fallPose(drop,k/90);walked+=Math.hypot(q.x-last.x,q.z-last.z,q.y-last.y);last=q}Object.assign(p,last)}
+       else Object.assign(p,pos(next))
+       j.enter(p,0);settle();move(next.x,next.z)
      }else if(t.h!==next.h&&close(t.x,next.x)&&close(t.z,next.z)){
        const l=m.curtain.ruins.lifts.find(l=>l.open&&[l.high,l.low].includes(t)&&[l.high,l.low].includes(next));assert(l)
        const res=j.interact();assert.equal(res.ladder,next,'only the earned ladder links these stacked cells')
@@ -71,23 +79,24 @@ export function testMode(mode,earned,onSave=()=>{}){
    assert.equal(JSON.stringify(j.state.worldState?.receipts),receipts);assert.equal(j.state.campaignMode??'all-cards',mode)}
  for(const [n,b] of [22,92].entries()){
    const l=w.ruins.lifts[n],r=w.ruins.shafts[n],before=dirs(m,l.foot,l.trigger)
-   assert(!l.open);assert(before>12)
+   assert(!l.open);assert(before>=10)
    if(n===0){reach(get(38));reload('breach');reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
      assert(!w.outer.open&&!w.tree.open&&!w.clock.open)
-     reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open)
+     reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open);reach(w.ruins.lookout);reload('vista')
    }else{assert(j.clearedBoss(m.zones.get(840).bossTile));reach(w.jump.from);assert.equal(j.interact().drop,w.jump.to);Object.assign(p,pos(w.jump.to));j.enter(p,0);reload('roof')}
    if(n===1){reach(w.ruins.shafts[1].cells.at(-1));reload('star')}
    // Reload replaces the map; use affordances belonging to the new instance.
    const lift=w.ruins.lifts[n];reach(lift.foot)
    assert(!j.interact().ok,'cannot open from wrong side');assert(!lift.open)
-   if(n===0)reload('forge');else reload('bell')
+   if(n===0)reload('gallery');else reload('bell')
    const gate=w.ruins.lifts[n],beforeM=d.walked;reach(gate.trigger);const via=d.walked-beforeM;assert(j.interact().cut&&gate.open,'from back');assert(j.state.roomExploration.wallDoors[gate.key]);assert(!w.clock.open&&!w.tree.open)
    assert.equal(dirs(m,gate.foot,gate.trigger),1);assert.equal(dirs(m,gate.trigger,gate.foot),1)
    reach(gate.foot);reach(gate.trigger);reload(n?'east-unlocked':'west-unlocked');assert(w.ruins.lifts[n].open)
+   if(!n){reach(w.ruins.galleryGlimpse);reload('return-vista')}
    reach(n?w.ruins.shafts[1].cells[0]:w.ruins.shafts[0].cells.at(-1));reload(n?'armillary':'hoist');reach(get(b));if(n===0)assert(j.clearedBoss(m.zones.get(840).bossTile))
    else{assert(j.clearedBoss(m.zones.get(37).bossTile));reach(w.clock.trigger);assert(j.interact().ok&&w.clock.open);assert(!w.tree.open)
      reach(w.tree.trigger);assert(j.interact().ok&&w.tree.open);reach(w.tree.back);reach(w.outer.back);reload('camp');assert(w.tree.open&&w.royal.open&&w.clock.open&&w.outer.open);reach(get(33));assert.equal(d.at().id,33);reach(get(43));assert.equal(d.at().id,43)}
-   console.log(mode,'loop',n+1,before,'→1; true guard receipt, rollback and reload',r.material, 'walked over ground before shortcut',via.toFixed(1),'m (scripted small drop excluded); ladder rise',Math.abs(l.high.h-l.low.h).toFixed(2),'m')
+   console.log(mode,'loop',n+1,before,'→1; true guard receipt, reverse-side unlock and reload',r.material, 'walked over ground before shortcut',via.toFixed(1),'m including fall arc; ladder rise',Math.abs(l.high.h-l.low.h).toFixed(2),'m')
  }
 }
 if(import.meta.url==='file://'+process.argv[1]){

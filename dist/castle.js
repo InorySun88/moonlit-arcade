@@ -3,7 +3,7 @@ import {districtPainter} from './district-painters.js'
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {rise} from './tower.js'
-import {cutPanels} from './workshop-ruins.js'
+import {slabPanels} from './workshop-ruins-paths.js'
 import {ruinsScenery,ruinsFlight} from './workshop-ruins-view.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers,wallSkyline} from './outer-crown.js'
@@ -518,6 +518,7 @@ export function buildCastle(scene,layout,kit,lights){
     city=true
     wallSkyline(parts)
     // The follow camera can still be under an arch as the player steps outside.
+    if(layout.curtain.ruins)openViews.add(layout.curtain.ruins.lookout.zone)
     for(const {cell,other} of layout.arches){
       if(!cell.zone.inside)openViews.add(other.zone)
       if(!other.zone.inside)openViews.add(cell.zone)
@@ -535,9 +536,10 @@ export function buildCastle(scene,layout,kit,lights){
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
     ['宝箱','精英','休息'].includes(z.type)||[2,3,4,7].includes(region)&&z.type!=='楼梯'&&z.type!=='连接').map(z=>z.id))
   const wind=random(409)
-  if(!layout.survey)for(const {id,x,z,h,u,v,cut,log,ruinHole} of layout.tiles.values()){
+  if(!layout.survey)for(const tile of layout.tiles.values()){
+    const {id,x,z,h,u,v,cut,log}=tile
     if(log)continue
-    if(ruinHole){for(const [cx,cz,w,d] of cutPanels(x,z))slab(cx,h,cz,w,d)}
+    const rp=slabPanels(tile);if(rp){for(const [cx,cz,w,d] of rp)slab(cx,h,cz,w,d)}
     else if(!cut)slab(x,h,z,span,span)
     else{
       // Three floor pieces leave the upper half of the stair uncovered.

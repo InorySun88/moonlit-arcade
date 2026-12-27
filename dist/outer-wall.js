@@ -168,9 +168,9 @@ function stonework(parts){
     const {x,z}=zone.cells[0],top=height(zone.cells[0])
     const midX=(zone.v-46+(zone.d-1)/2)*7.6,midZ=(1-zone.u-(zone.w-1)/2)*7.6
     // Where two floors coincide, the cut slab above is already the ceiling.
-    if(zone.cells.length===zone.w*zone.d&&!zone.cells.some(t=>t.above||t.ruinShaft))
+    if(zone.cells.length===zone.w*zone.d&&!zone.cells.some(t=>t.above||t.ruinShaft||t.ruinRoom||t.ruinBalcony))
       box(midX,top+.23,midZ,7.6*zone.d+.76,.46,7.6*zone.w+.76,m.stone,slate,0,104)
-    else for(const t of zone.cells)if(!t.above&&!t.ruinShaft)
+    else for(const t of zone.cells)if(!t.above&&!t.ruinShaft&&!t.ruinRoom&&!t.ruinBalcony)
       box(t.x,top+.23,t.z,8.36,.46,8.36,m.stone,slate,0,104)
     if(!decor[zone.id])continue
     for(const t of zone.cells){
@@ -216,10 +216,21 @@ function stonework(parts){
       }
     }
   }
-  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.ruinDrop)portal(e)
+  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.ruinDrop&&!e.ruinLintel&&!e.ruinBarrier)portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
     if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
+    if(e.ruinWindow){
+      const foot=e.base
+      // The collapsed masonry sill is knee-low. The surviving open iron guard is
+      // visually impassable, but does not hide the other hall's floor behind an opaque
+      // waist-high panel. Hidden reward wings still have their original solid walls.
+      box(x,foot+.115,z,7.64,.23,.65,m.stone,ash,r,125)
+      for(const sign of [-1,1])box(x+sign*nz*3.20,foot+.88,z-sign*nx*3.20,.42,1.76,.52,m.trim,slate,r,104)
+      box(x,foot+1.06,z,6.45,.095,.13,m.bronze,slate,r,125)
+      for(const u of [-1.05,1.05])box(x+u*nz,foot+.53,z-u*nx,.13,1.07,.14,m.trim,slate,r,96)
+      continue
+    }
     if(e.seal){portal(e);continue}
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue
     const high=layout.curtain.ladders.some(g=>!g.ruin&&(g.trigger===cell&&nz===1||g.foot===cell&&nz===-1))

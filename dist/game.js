@@ -10,6 +10,7 @@ import {juzo} from './juzo.js'
 import {volleyCaption} from './field-post-story.js'
 import {awakening} from './awakening.js'
 import {ladderAxis,reachableLip,ruinArrival,ruinLookout} from './workshop-ruins.js'
+import {fallPose,worldPoint} from './workshop-ruins-paths.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
@@ -172,9 +173,9 @@ async function boot(){
   if(!demo)try{
     const disk=window.localStorage
     storage=params.get('workshop')==='ruins'?{
-      getItem:k=>disk.getItem('workshop-ruins-preview:'+k),
-      setItem:(k,v)=>disk.setItem('workshop-ruins-preview:'+k,v),
-      removeItem:k=>disk.removeItem('workshop-ruins-preview:'+k)
+      getItem:k=>disk.getItem('workshop-ruins-preview-v2:'+k),
+      setItem:(k,v)=>disk.setItem('workshop-ruins-preview-v2:'+k,v),
+      removeItem:k=>disk.removeItem('workshop-ruins-preview-v2:'+k)
     }:disk
   }catch{}
   if(params.get('workshop')==='ruins'){
@@ -747,6 +748,12 @@ async function boot(){
       return
     }
     const {to,steps}=path
+    const crossing=t.ruinFlights?.find(p=>p.low===to||p.high===to)
+    if(crossing){const a=t===crossing.low?crossing.path[0]:crossing.path.at(-1),goal=worldPoint(crossing,a[0],a[1],a[2])
+      aimGuide(Math.atan2(goal.x-player.x,player.z-goal.z)-yaw)
+      const tag=txt('Follow the marked gallery',crossing.kind==='stair'?'贴墙行走 · 双折便道':'沿断梁或斜坡行走')
+      if(tag!==targetName.textContent)targetName.textContent=tag;return
+    }
     if(t.drop===to||t.transfer?.to===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
       aimGuide(null)
       const tag=t.ruinDrop?.to===to?txt('Drop to the marked landing',t.ruinDrop.name):t.drop===to?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?.end===to?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
@@ -1737,15 +1744,13 @@ async function boot(){
       const ruin=map.at(player.x,player.z,player.y)?.ruinDrop
       if(ruin&&ruin.to===to){
         if(!reachableLip(ruin,player.x,player.z)){hint(txt('Walk up to the broken lip first.','先走到斜面尽头的断口。'));return}
-        const start=player.clone(),end=ruinArrival(ruin),{dx,dz}=ruin
-        const across=wrap(Math.atan2(dx,dz));heading=across;portrait=false;entrance=null
-        hero.root.visible=true;body.classList.add('riding')
+        const start=player.clone(),first=fallPose(ruin,0),end=ruinArrival(ruin),facing=Math.atan2(end.x-first.x,end.z-first.z)
+        heading=facing;portrait=false;entrance=null;hero.root.visible=true;body.classList.add('riding')
         let time=0
-        ride=(dt,p,cam)=>{time+=motion.checked?dt:1;const t=clamp(time/.73)
-          p.set(lerp(start.x,end.x,t),lerp(start.y,end.y,t*t)+.27*sin(PI*t),lerp(start.z,end.z,t))
-          ride.air=sin(PI*t);ride.bend=0
-          cam.position.set(p.x-dx*2.65+dz*1.0,p.y+2.2,p.z-dz*2.65-dx*1.0)
-          cam.lookAt(p.x+dx*.5,p.y+.85,p.z+dz*.5);cam.updateMatrixWorld();return t>=1}
+        ride=(dt,p,cam)=>{time+=motion.checked?dt:3;const t=clamp(time/2.25),q=fallPose(ruin,clamp((t-.11)/.89)),arr=fade(t,0,.11)
+          p.set(lerp(start.x,q.x,arr),lerp(start.y,q.y,arr),lerp(start.z,q.z,arr))
+          ride.air=t<.11?0:Math.max(0,sin(4*PI*(t-.11)/.89));ride.bend=0
+          cam.position.set(p.x-2.1,p.y+2.30,p.z-1.8);cam.lookAt(p.x,p.y+.70,p.z);cam.updateMatrixWorld();return t>=1}
         ride.drop=to;return
       }
       const start=player.clone(),lip=map.curtain.jump.edge.x-.7

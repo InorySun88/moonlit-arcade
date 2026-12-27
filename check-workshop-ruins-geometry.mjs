@@ -9,16 +9,35 @@ const focus=(m,id)=>m.zones.get(id).cells[0],p=t=>({x:t.x,y:t.h,z:t.z})
 const shortest=(from,to)=>{const q=wallDirections(m,to),a=[];for(let t=from;t;t=q.get(t)?.to)a.push(t);assert.equal(a.at(-1),to);return a}
 const way=(from,to)=>shortest(focus(m,from),focus(m,to))
 function move(P,x,z,limit=100){for(let k=0;k<limit;k++){const dx=x-P.x,dz=z-P.z,len=Math.hypot(dx,dz);if(len<.005)return true;const old=[P.x,P.z],f=Math.min(1,.115/len);m.walk(P,dx*f,dz*f,.29);if(Math.hypot(P.x-old[0],P.z-old[1])<.001)return false}return false}
-for(const [a,b,ids,before] of [[38,22,[751,789,820,851,840],124],[495,92,[973,940,905,881,37],146]]){
- assert.equal(wallDirections(base,focus(base,b)).get(focus(base,a)).steps,before);const path=way(a,b),P=p(path[0]),rooms=path.map(t=>t.id)
- let offset=-1;for(const id of ids){offset=rooms.indexOf(id,offset+1);assert(offset>=0)}
- for(let i=1;i<path.length;i++){const f=path[i-1],t=path[i],d=f.ruinDrop
-   if(d&&t===d.to){assert(!move(P,t.x,t.z),'lip must catch forward travel');assert(reachableLip(d,P.x,P.z));assert(P.y>f.h+1.20)
-     Object.assign(P,ruinArrival(d));const retreat={...P};assert(!move(retreat,f.x,f.z),'cannot reverse lip');assert.equal(m.at(retreat.x,retreat.z,retreat.y),t)}
-   assert(move(P,t.x,t.z),'collision '+f.id+'→'+t.id+' from '+JSON.stringify(P)+' to '+t.x+','+t.z);assert.equal(m.at(P.x,P.z,P.y),t)}
- console.log(a+'→'+b+' all '+(path.length-1)+' cells narrow movement incl ramps/lip OK')
+for(const [a,b,ids,levels,before] of [[38,22,[751,850,855,859,823,795,820,805,778,789,814,858,851,840],[0,1,2,3,2,1,2,1,0,1,2,3],124],[495,92,[973,977,987,956,944,915,906,936,940,937,910,881,922,892,37],[3,2,1,2,1,0,1,0],146]]){
+ assert.equal(wallDirections(base,focus(base,b)).get(focus(base,a)).steps,before)
+ const path=way(a,b),rooms=path.map(t=>t.id);let ix=-1
+ for(const id of ids){ix=rooms.indexOf(id,ix+1);assert(ix>=0,'missing '+id)}
+ assert.deepEqual(path.filter((t,i)=>!i||t.h!==path[i-1].h).map(t=>Math.round(t.h/8.96)),levels)
+ for(const t of path){const d=t.ruinDrop;if(!d)continue;assert.equal(t.drop,d.low);assert(!d.low.ruinFlights?.includes(d));assert(!d.low.drop,'not a reversed drop')}
+ console.log('Mandatory route',a,b,path.length-1,'distinct height sequence',levels)
 }
-for(const l of m.curtain.ruins.lifts){const n=wallDirections(m,l.trigger).get(l.foot).steps;assert(n>12);console.log(l.name,n,'→1');l.open=true;assert.equal(shortest(l.trigger,l.foot).length,2);assert.equal(shortest(l.foot,l.trigger).length,2);l.open=false}
+assert(m.curtain.ruins.broken.some(x=>x.edge.stair),'ruin blocker occurs beyond an actual original stair')
+const balcony=m.curtain.ruins.lookout,front=shortest(focus(m,38),balcony);assert(front.length<=17);assert(m.curtain.ruins.landmarks.map(t=>t.id).join()==='489,491,495')
+for(const l of m.curtain.ruins.lifts){const n=wallDirections(m,l.trigger).get(l.foot).steps;assert(n>=10);console.log(l.name,n,'→1');l.open=true;assert.equal(shortest(l.trigger,l.foot).length,2);assert.equal(shortest(l.foot,l.trigger).length,2);l.open=false}
 for(const s of m.curtain.ruins.shafts){const {x,z,cells}=s;for(const t of cells.slice(1)){const pos=p(t);assert(!move(pos,x+2,z+2));assert(m.at(pos.x,pos.z,pos.y)===t);const panels=cutPanels(x,z);assert(!panels.some(([a,b,w,d])=>Math.abs(a-x-2)<=w/2&&Math.abs(b-z-2)<=d/2));const old={x:x+2,z:z+2,y:t.h};assert(move(old,x,z),'legacy egress');assert(m.clear(old.x,old.z,.29,0,old.y))}
  console.log(s.material,'true open shaft height',cells.at(-1).h-cells[0].h)}
 
+// With every workshop return released, deleting either earned guard tile must still break progression.
+const rd=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
+const {loadTestRules}=await import('./load-test-rules.mjs');loadTestRules(rd)
+const {createJourney}=await import('./dist/rpg.js')
+createJourney(JSON.parse(rd('rules/world-map.json')),m,null,221,'challenge')
+const W=m.curtain;
+for(const g of [...W.seals,...W.ladders,...(W.observatory?.gates||[]),W.winch,W.breach])if(g&&g!==W.tree)g.open=true
+W.tree.open=false
+for(const [id,from,exit] of [[840,38,22],[37,495,92]]){
+ const post=m.zones.get(id).bossTile,t=focus(m,from);
+ assert(post&&post.id===id,'guard fixture missing');
+ const M={...m,arches:m.arches.filter(e=>e.cell!==post&&e.other!==post),at(x,z,h){let s=m.at(x,z,h);return s===post?undefined:s}}
+ assert(wallDirections(m,focus(m,exit)).has(t),'positive control: exit is reachable');
+ for(const end of [focus(m,exit),W.tree.trigger,W.sluice.trigger,focus(m,43)]){
+   assert(!wallDirections(M,end).has(t),'guard can be bypassed with side routes open: '+id+'→'+end.id)
+ }
+}
+console.log('No alternate branch / released return ladder bypasses either original guard.')

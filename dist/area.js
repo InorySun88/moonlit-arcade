@@ -1,4 +1,5 @@
-import {ruinEdges,installRuins,lipLevel,moveRuinPacing} from './workshop-ruins.js'
+import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
+import {surfaceY,unsupported} from './workshop-ruins-paths.js'
 import {districts,thresholds} from './districts.js'
 import {cellarFloor} from './cellar-floor.js'
 import {cellar,cellarGates} from './cellar-plan.js'
@@ -106,7 +107,10 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
       const broadStair=region===1&&i===0&&abs(x)<8&&u>=33&&u<40
       const offset=other&&offsets.get(pair(id,other.id))
-      const portal=bay==='portal'||other&&(offset==null||offset===(nx?u:v-46))&&links.has(pair(id,other.id))&&
+      // A narrow service door reconnects the old distinct outer gallery (765/773) to
+      // its original floor; it cannot cross any progression partition.
+      const shoulderExit=!region&&ruinedWorkshops&&id===763&&other?.id===765&&u===54&&v===41
+      const portal=shoulderExit||bay==='portal'||other&&(offset==null||offset===(nx?u:v-46))&&links.has(pair(id,other.id))&&
         (broadStair||!found.has(pair(id,other.id)))
       const edge={x:cx,z:cz,h:max(h,other?.h??h),base:min(h,other?.h??h),nx,nz,angle:-i*Math.PI/2,cell,other}
       const before=blocks.length
@@ -229,6 +233,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   // A flight overhead has its rails on the landing, not in the outer wall's room below.
   const overhead=region?rise+.01:rise*.75
   function clear(x,z,r,eye=0,y,from){
+    if(curtain?.ruins&&eye<.001&&unsupported(baseAt(x,z,y),x,z,y)&&!(from&&unsupported(baseAt(from.x,from.z,from.y),from.x,from.z,from.y)))return false
     if(curtain&&baseAt(x,z,y)?.log&&(!curtain.tree.open||abs(x)+r>1.36))return false
     if(deckHeight(x,z,y)!==undefined){
       for(const [a,b] of dirs){
@@ -265,7 +270,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     const deck=deckHeight(x,z,y,tread)
     if(deck!==undefined)return deck
     const tile=baseAt(x,z,y)
-    if(tile?.ruinDrop)return lipLevel(tile.ruinDrop,x,z)
+    if(tile?.ruinFlights){const h=surfaceY(tile,x,z,y);if(h!==undefined)return h}
     if(tile?.steps)for(const step of tile.steps){
       const {x:sx,z:sz,dx,dz,length,base}=step
       const forward=(sx-x)*dx+(sz-z)*dz,across=abs((sx-x)*dz-(sz-z)*dx)

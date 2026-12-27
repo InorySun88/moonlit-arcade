@@ -1,14 +1,16 @@
 # 03 猩红酒窖 · 北窖第二轮逐室验收
 
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
 > 此页保留重做前的 101 间图稿和当时的核验结果。现版见[143 间逐室表](../rooms.md)与[验收记录](../acceptance.md)。
 
-[逐室画廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) · [101 间覆盖清单](coverage.md) · [原始提示词](prompt.txt) · [酒窖总览](../README.md)
+[逐室画廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) · [101 间覆盖清单](coverage.md) · [原始提示词](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/five-views/prompt.txt) · [酒窖总览](../README.md)
 
 **范围为北窖独立地图的全部 101 间，房号 0–100，内部区域 ID 为 9。** 共 46 间通道、23 间战斗房、14 间宝箱房、12 间休息室和 6 间祭坛房，分布在 15 个标高。[南段](../../01-outer-wall/README.md)仍由 01 区负责，共 38 间，房号 439–457、518–535 和 540。
 
 ## 百味厅
 
-[原始五视图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/1.webp) · [正交剖视与特写](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/section/1.webp) · [前后实机对照](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/room1.webp) · [横屏](arrival/1.webp) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/arrival/touch-1.webp)
+[原始五视图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/1.webp) · [正交剖视与特写](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/section/1.webp) · [前后实机对照](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/room1.webp) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/five-views/arrival/1.webp) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/arrival/touch-1.webp)
 
 ![百味厅南墙和西墙的设计立面、正交剖视和实机近景](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/banquet-walls.png)
 

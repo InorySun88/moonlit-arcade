@@ -13,6 +13,7 @@ const read=f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,catalog,createJourney,X,saveSlot}=await import('./dist/rpg.js')
 const {deckLibrary}=await import('./dist/deck-editor.js')
+const {trainRankedCrown}=await import('./test-checkpoint-loss.mjs')
 const {showFriendship}=await import('./dist/friendship-dialog.js')
 const {covenants,status,collectSeals,registerCovenant}=await import('./dist/friendships.js')
 const def=covenants.fujino,world=JSON.parse(read('rules/world-map.json')),plan=JSON.parse(read('area.json'))
@@ -43,14 +44,14 @@ const collect=(j,index)=>{
 const meet=j=>visit(j,fujinoPost(j.map,j.state))
 const owned=(s,k)=>s.souls.red[k]||0
 const sig=s=>JSON.stringify([s.items.map(g=>g.uid),s.souls.red,s.loadouts,s.weaponTypesOwned,s.friendships,s.gold,s.materials,s.potions])
-function beatScarlet(j){
+function beatScarlet(j,restAt){
   const s=j.state
   // The other two fixed wall chests above already gave the helm and mist blade.
   for(const [id,cell] of [[13,1],[22,3]]){
     const at=j.map.zones.get(id).cells.find(t=>t.cell===cell);visit(j,at)
     assert(j.interact().ok)
   }
-  meet(j)
+  restAt?visit(j,restAt):meet(j)
   assert(j.dispatch({type:'autoBuild'}).ok)
   const deck=[]
   for(const [key,limit] of [['swallow',3],['leap',3],['thunder',3],['combo',3],['retreat',2],['isshin',1],['basic',20]]){
@@ -60,11 +61,14 @@ function beatScarlet(j){
   assert(j.dispatch({type:'weaponDeck',family:'katana',cards:deck}).ok)
   for(const uid of Object.values(s.equipment))while(j.dispatch({type:'upgrade',uid}).ok){}
   assert(j.interact().rest)
+  trainRankedCrown({j,home:restAt||fujinoPost(j.map,s),go:t=>visit(j,t)})
   visit(j,j.map.zones.get(43).bossTile);assert(j.interact().ok);assert(s.battle)
+  // 托管打绯月有输有赢（高热量交回合会被连打）。这里查的是胜利之后的誓约流程，所以固定随机数。
+  s.rng=1
   for(let i=0;s.battle&&i<150;i++)assert(j.dispatch({type:'auto'}).ok)
   assert.equal(j.receipt?.outcome,'win','Actual Scarlet Moon victory required');j.leave();assert(s.chapterOneCleared)
 }
-function collectLater(j){
+function collectLater(j,party){
   const s=j.state,through=(to,n)=>{
     const port=j.map.ports.find(p=>p.to===to&&p.room===n)
     visit(j,port.cell)
@@ -73,9 +77,20 @@ function collectLater(j){
     assert(back);assert(j.travel(to,{x:back.cell.x,y:back.cell.h,z:back.cell.z},0).ok)
   }
   through(1,56)
-  for(let i=5;i<12;i++)collect(j,i)
+  for(let i=5;i<12;i++){collect(j,i);party?.(i+1)}
+  // The friendship-only late-area fixture originally had lawful Atlas/door
+  // access after opening the front gate (and a real Scarlet Moon win in
+  // Challenge). A fresh new route must NOW refuse this direct chapel entry.
+  assert(j.area(0).curtain.gate.open)
+  assert(s.campaignMode!=='challenge'||s.chapterOneCleared)
+  visit(j,j.map.ports.find(p=>p.to===2&&p.room===43).cell)
+  assert(!j.passage(),'fresh route may not enter the chapel without the new route')
+  // Isolate the old authorized rear-area access for the same existing gift,
+  // NPC, battle and rank assertions; no lord, route win or seal is supplied.
+  s.roomExploration.chapterTwoSealRoute.legacyChapel=true
   through(2,43)
-  for(let i=12;i<20;i++)collect(j,i)
+  for(let i=12;i<20;i++){collect(j,i);party?.(i+1)}
+  if(party)return
   function returnTo(to){
     const gate=j.map.ports.find(p=>p.to===to)
     through(to,gate.room)
@@ -239,7 +254,8 @@ for(const mode of ['challenge','all-cards']){
   const unique=s.items.filter(g=>g.templateId===signature);assert.equal(unique.length,1);assert.equal(unique[0].covenantGift,'fujino')
   assert(!j.offer('fujino',20).ok);const end=sig(s);s=(j=reload(mode,db)).state
   assert.equal(sig(s),end);assert.equal(status(s,'fujino').rank,20);assert(!j.offer('fujino',19).ok)
-  const play=structuredClone(s)
+  // 固定发牌，别让前面自动战斗用掉多少随机数决定起手牌。
+  const play=structuredClone(s);play.rng=1
   assert(G.startBattle(play,{zone:0,node:1,type:'战斗',monsters:[{id:'court_ember'}]}).ok)
   assert.equal(play.battle.arm,'greatsword')
   // An index from an earlier hand is a normal rejected action, not a fault.
@@ -317,6 +333,27 @@ for(const mode of ['challenge','all-cards']){
   console.log(mode+': 20 real chests; in-person levels 1–20; reload, old receipts and no duplicate spending')
 }
 
+// Real 02 token, later-area sources, rank gates and save slots. Test the
+// party entry in the district that actually has each seal, not a fake gate NPC.
+const {storyCases}=await import('./check-fujino-guidance.mjs')
+for(const {mode,key,assistReady} of storyCases){
+  const db=storage();db.setItem(key,assistReady)
+  const j=reload(mode,db),s=j.state,A=G.partyAssists,ally=A.roster(s).find(x=>x.id==='fujino')
+  assert(ally&&j.canPartyTalk);assert.equal(fujinoPost(j.map,s),null)
+  const claim=level=>{
+    assert(j.canPartyTalk);assert.equal(j.offer('fujino',level-1).reason,'away','old world origin does not become a shop')
+    assert.equal(j.offer('fujino',level-1,true).rank,level);assert(!j.offer('fujino',level-1,true).ok)
+    if([10,15].includes(level)){const id=level===10?'arts_oath_8':'arts_oath_9'
+      assert(s.souls.red[id]>0&&A.choices(s,ally).flat().includes(id),'real rank and learned art')}
+  }
+  for(let i=0;i<5;i++){collect(j,i);if(i<4)claim(i+1)}
+  if(mode==='challenge'){assert.equal(j.offer('fujino',4,true).reason,'chapter');beatScarlet(j,j.map.zones.get(0).cells[0]);visit(j,j.map.zones.get(0).cells[0])}
+  claim(5);assert(s.items.some(g=>g.templateId==='weapon_greatsword'&&!g.loan))
+  collectLater(j,level=>{assert.equal(s.zone,level<=12?1:2);claim(level)})
+  assert.equal(s.items.filter(g=>g.templateId==='relic_greatsword_1').length,1)
+  const sigBefore=sig(s),returned=reload(mode,db);assert.equal(sig(returned.state),sigBefore);assert(returned.canPartyTalk);assert(!returned.offer('fujino',19,true).ok)
+  console.log(mode+': field party/oath through Avenue and Chapel, 20 real seals, gated starter/arts/signature, Continue without duplicates.')
+}
 if(browser){
   for(const mode of ['challenge','all-cards']){
     // A second legitimate field route banks all twenty unopened offerings, so

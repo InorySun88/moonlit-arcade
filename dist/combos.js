@@ -22,34 +22,43 @@ const enemy=b=>b.enemies[b.enemyIndex]
 const floating=e=>e.hp>0&&e.airborne
 export const inCombo=b=>!!(b?.comboHits||b?.enemies.some(floating))
 export const available=b=>b.heat-b.heatUsed
-// 玩家回合内跨过 90% 开盾：这一手照常打完，紫盾再留一整个回合，此时交回合不会释放蓄力。
+// 玩家回合内跨过任何一条转阶线开盾：这一手照常打完，紫盾再留一整个回合，此时交回合不会释放蓄力。
 export const chargeHeld=G.chargeHeld=b=>!!(b.shieldCarry&&b.shieldTurn===b.turn&&b.enemies.some(e=>e.hp>0&&e.violet))
-export function pendingCharge(s,heat=s.battle.heat){
-  const b=s.battle
-  if(chargeHeld(b))return 0
+export const pendingAnswer=b=>b.enemies.some(e=>G.willAnswer(b,e))
+// 结束回合时首领会打出的伤害：刚开盾是抢攻，紫盾到期是蓄力连段。
+export function pendingCharge(s,heat=s.battle.heat,target=null){
+  const b=s.battle,charging=chargeHeld(b)?[]:b.enemies.filter(e=>e.hp>0&&e.violet)
   // Use the same whole-guard priority and enemy order as shield settlement,
   // but advance local cursors only; the preview cannot spend buffs or RNG.
   const guards={summon:b.summon,isshin:b.isshin||(!b.summon&&b.awaitingCounter),wingGuard:b.wingGuard,
     physicalBlocks:b.physicalBlocks,phantomEvades:b.phantomEvades,evades:b.evades}
-  let bookEvades=b.summon?0:b.bookEvades||0,sum=0
-  for(const e of b.enemies)if(e.hp>0&&e.violet){
-    const whole=G.katana.wholeGuard(guards,e.stage.element)
+  let bookEvades=b.summon?0:b.bookEvades||0,sum=0,own=0,stolen=false
+  const whole=element=>{
+    const guard=G.katana.wholeGuard(guards,element)
     // A successful whole-attack riposte returns control before any later boss acts.
-    if(whole==='isshin'||whole==='wingGuard'){
-      const stance=guards[whole]
-      if(!stance.reacted&&(stance.card.move.sword!=='bastion'||b.block>sum))break
+    if(guard==='isshin'||guard==='wingGuard'){
+      const stance=guards[guard]
+      if(!stance.reacted&&(stance.card.move.sword!=='bastion'||b.block>sum)){stolen=true;return true}
     }
-    if(whole==='isshin'){
+    if(guard==='isshin'){
       guards.isshin=null
       if(!guards.summon)guards.wingGuard=null
-    }else if(whole==='wingGuard')guards.wingGuard=null
-    else if(whole)guards[whole]--
-    else if(guards.summon||!guards.isshin?.book){
-      const skip=Math.min(bookEvades,e.stage.hits)
-      bookEvades-=skip;sum+=G.chargeThreat(s,e,heat,skip)
-    }
+    }else if(guard==='wingGuard')guards.wingGuard=null
+    else if(guard)guards[guard]--
+    return !!guard
   }
-  return sum
+  // 到期的蓄力先放，抢攻随后，与结算顺序一致。
+  for(const [e,answer] of [...charging.map(e=>[e]),...b.enemies.filter(e=>G.willAnswer(b,e)).map(e=>[e,true])]){
+    if(whole((answer?G.answerSkill(s,e):e.stage).element)){if(stolen)break;continue}
+    if(!guards.summon&&guards.isshin?.book)continue
+    const skip=Math.min(bookEvades,(answer?G.answerSkill(s,e).hits||1:e.stage.hits)+(guards.summon||!heat?0:1))
+    bookEvades-=skip
+    const damage=G.setThreat(s,e,answer,heat,skip)
+    sum+=damage
+    if(e===target)own+=damage
+  }
+  // A selected enemy still shares the guard/interrupt order with all earlier enemies.
+  return target?own:sum
 }
 export const useBonus=(m,used)=>Math.min(10,Math.floor(used/10))*(m.finish?8:m.gate||m.drain?4:0)
 const has=(s,key)=>s.graySlots.includes(key)&&s.souls.gray[key]>0
@@ -78,7 +87,7 @@ function costView(m,price){
   return [(step?'每击':'')+name+amount+'%'+until,(mode==='vent'?'排':mode==='cool'?'降':'+')+amount]
 }
 export function cardRule(d,p){
-  if(d.mantle)return {label:families[d.family]+'魂卡 · 6击 · 热量70% · 已排热20%',text:'余热≥1% · 每场一次'}
+  if(d.mantle)return {label:'领主首胜 · 助战',text:'固定连段 · 不占用武器牌组'}
   if(d.link)return {label:(d.link.reset?'轮回':d.link.family?'定向':'随机')+' · 上限+100%（最高500%） · '+(d.link.keep?'保留已排热量':'重置已排热量'),text:''}
   const m=d.move
   if(!m)return
@@ -206,7 +215,7 @@ function reason(s,d){
   if(!b)return '尚未开战'
   if(d?.move&&!G.friendships.familyAllowed(s,d.family))return G.friendships.lockText
   if(G.chapterOne.cardAllowed(s,d)===false)return G.friendships.cardLock(s,d)||'外墙尚未解锁换武'
-  if(d?.mantle)return G.forms.reason(b,d)
+  if(d?.mantle)return '首胜魂卡改在助战槽使用'
   if(b.morph&&d?.aspect!==b.morph.owner||!b.morph&&d?.aspect)return '仅化身时可用'
   if(!d||!d.move&&!d.link)return '这张牌不在当前武器牌组中'
   const m=d.move
@@ -812,7 +821,7 @@ function after(s,d,p,ctx){
   b.chainCard=d.id
   if(p.fizzle)return arsenal.fill(s)
   d=p.as||d
-  if(d.mantle)return G.forms.enter(s,d)
+  if(d.mantle)return
   if(d.link)return arsenal.swap(s,d,p)
 
   if(!d.move?.book)pursue(s,p.pursuits,ctx)
@@ -859,14 +868,12 @@ function extras(s,d,p){
 function hint(s,auto=false){
   const b=s.battle
   if(!b||b.summon||b.freePractice||!b.arm)return -1
-  const soul=G.forms.pending(s)
   const nearLimit=b.heatCap-b.heat<=24,canExpand=b.heatCap<500
   let at=-1,best=0
   for(const [i,id] of b.hand.entries()){
     const d=G.definition(s,id)
     if(reason(s,d))continue
     const m=d.move
-    if(d.mantle)return i
     if(m?.blood&&s.hp<=s.maxhp*.2)continue
     if(auto&&m?.school==='lotus'){
       const q=spirit.quote(s,d,fee(b,d))
@@ -908,29 +915,8 @@ function hint(s,auto=false){
       const setup=auto&&!b.swaps&&m.lift&&!enemy(b).airborne
       score=p.overheat?.25:95+(p.boosted||setup?22:0)+(p.bond?.n===2?36:p.bond?24:0)-(p.repeated?35:0)+
         (b.strikes<2?20-m.open:0)+Math.min(30,p.base*p.hits/8)+arts.weigh(p)
-      if(soul&&(!p.overheat||b.comboHits+p.hits>=6))score+=240+Math.min(Math.max(6-b.comboHits,0),p.hits)*14
     }else if(m.counter)score=2
     else score=(!b.heatUsed&&b.strikes>=2&&b.localStrikes?190:7)+((m.cooling||0)>b.coolingBuff?4:0)+(m.mark||m.focus||0)/10+(b.arrows?.length>2?2*arts.weigh(plan(s,d,i)):0)
-    if(soul){
-      if(m?.use&&b.heatUsed<20)score=400+m.use
-      if(d.link||m?.finish&&!enemy(b).violet)score=Math.min(score,45)
-      // A native vent at full spirit clears the 70/20 heat requirements.
-      // Fund the first two vents with few-hit, high-heat cards, then hold the
-      // already-paid heat until the six-hit gate opens. Never waive the gate.
-      if(spirit.native(b,d)){
-        const cost=fee(b,d),paid=b.heatUsed>=20
-        if(cost.mode==='vent'){
-          if(spirit.full(b,d))score=paid?.25:80
-          else if(!paid)score=800+Math.min(cost.amount,20-b.heatUsed)
-          else score=Math.min(75,score)
-        }else if(cost.mode==='heat'&&!m.copy&&m.power){
-          const p=plan(s,d,i)
-          if(!p.invalid)score=520+Math.max(0,p.heat-b.heat)/Math.max(1,p.hits||1)+(paid&&b.comboHits<6?Math.min(3,p.hits||1)*10:0)
-          if(p.overheat&&(!paid||b.comboHits+(p.hits||1)<6))score=1
-        }
-      }
-      if(d.link&&b.arm==='katana')score=Math.min(.2,score)
-    }
     if(b.morph&&G.forms.follows(b,m))score+=340
     if(m?.use&&resonance(b,d))score+=11
     if(score>best){best=score;at=i}

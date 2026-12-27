@@ -101,7 +101,7 @@ for(const [n,[family,name,resource,rule,deck]] of forms.entries()){
   const core={kind:'combat',cost:0,rarity:'UR',school:'魂卡',family,copyLimit:1,weaponTypes:[],tags:['soul']}
   const d={...core,id,name:name+'降临',mantle:owner,gate:70,heat:0,mult:0,excludeAfterUse:true,
     move:{school:'soul',heat:0,use:1},targetSide:'self',targetMode:'single',
-    desc:'清空热量与已排热量，补正回满。攻击+25%，暴击+10%，获得防御×2护盾。换入20张专属牌，回合结束还原。'}
+    desc:'击败领主后解锁专属助战。不编入武器牌组；助战槽满时主动召来打一套固定连段。'}
   cards[id]=G.SOULS[id]=G.RED[id]=d
   for(const [i,{name:title,...raw}] of deck.entries()){
     const key='aspect_'+n+'_'+i,m={school:'soul',open:0,loss:raw.gate?8:4,...raw}
@@ -121,32 +121,6 @@ for(const [n,[family,name,resource,rule,deck]] of forms.entries()){
       tags:m.power?['attack','physical']:['buff'],desc:ruleText(m)+(extra?' '+extra:'')}
     form.deck.push(key)
   }
-}
-function pending(s){
-  const b=s.battle
-  if(b.soulSpent||b.summon||b.freePractice)return
-  return cards[s.loadouts?.[b.arm]?.find(id=>cards[id]?.mantle)]
-}
-function reason(b,d){
-  if(b.soulSpent)return '本场已变身'
-  if(d.family!==b.arm&&!b.kept?.[d.id])return '限定'+families[d.family]
-  if(b.comboHits<6)return '还差'+(6-b.comboHits)+'击'
-  if(b.heat<70)return '还差'+(70-b.heat)+'%热量'
-  if(b.heatUsed<20)return '还需排热'+(20-b.heatUsed)+'%'
-  if(b.heat<=b.heatUsed)return '需1%可用热量'
-  return ''
-}
-function enter(s,d){
-  const b=s.battle,form=byBoss[d.mantle]
-  b.morph={owner:form.owner,charges:0,attacks:0,step:0,
-    saved:{hand:b.hand,draw:b.draw,discard:b.discard,excluded:b.excluded,spent:b.spent}}
-  b.soulSpent=true
-  const draw=G._internals.shuffle(s,form.deck.slice())
-  for(const id of draw)b.cardData[id]=skills[id]
-  Object.assign(b,{hand:[],draw,discard:[],excluded:[],spent:[],heat:0,heatUsed:0,scale:100,localStrikes:0})
-  b.block+=s.def*2
-  b.events.push({type:'transform',turn:b.turn,owner:form.owner,text:form.lord+' · '+form.resource})
-  G.arsenal.fill(s,true)
 }
 function leave(b){
   if(!b?.morph)return
@@ -221,4 +195,4 @@ function restore(s){
     if(!s.souls.red[f.id]&&s.bestiary?.[owner]?.kills&&Object.keys(s.bosses||{}).some(k=>k.startsWith(f.n+':')&&s.bosses[k]))s.souls.red[f.id]=1
   }
 }
-G.forms={souls,skills,byBoss,enter,leave,pending,reason,follows,preview,apply,readout,restore}
+G.forms={souls,skills,byBoss,leave,follows,preview,apply,readout,restore}

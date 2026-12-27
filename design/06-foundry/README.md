@@ -1,12 +1,14 @@
 # 06　时计塔下层
 
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
 七层 39 冷月回廊的南扉从本区开，门外是 03 的量漏楼。27 西北望塔的归镜通往鸣砂梯顶，可从高处把梯子放回北窖。[北窖接线与存档](../03-scarlet-cellar/specs.md)
 
-[109 室五视图与实机对照](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/index.html) · [全城方位](../castle-atlas.html) · [初访动线](scheme.svg) · [五层平面](routes.svg) · [施工放线](construction.md) · [实机验收](acceptance.md) · [冒险交互实录](review/room-actions.webp) · [远景与触控复测](review/room-fixes.webp)
+[109 室五视图与实机对照](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/index.html) · [全城方位](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.html) · [初访动线](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/scheme.svg) · [五层平面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/routes.svg) · [施工放线](construction.md) · [实机验收](acceptance.md) · [冒险交互实录](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/review/room-actions.webp) · [远景与触控复测](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/review/room-fixes.webp)
 
 在熔印门廊抽闩后，可从凯旋大道东墙经回音楼进塔。井上的铁笼悬着，笼底一枚金齿轮。再往里是一副裂开的铸钟阴模。站在井沿能看清烧红的内壁，走到钟腹下才看得到两片阴模共用的吊轴。西边高梁从裂口背后穿过。
 
-[![熔印门廊实机](rooms/tour0.webp)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/index.html)
+[熔印门廊实机（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/rooms/tour0.webp) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/index.html)
 
 ## 逐室图录
 
@@ -24,7 +26,7 @@
 
 ## 从熔印门廊到水脉
 
-[![北向分层图，房号与游戏一致](routes.png)](routes.svg)
+[北向分层图，房号与游戏一致（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/routes.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/routes.svg)
 
 | 走法 | 依次经过的地标 | 格边数 | 路程 |
 |---|---|---:|---:|
@@ -36,11 +38,11 @@
 
 楼梯两端的壁饰指向所连接的工坊。由裂钟后座下行，吊钟在半途换成棘轮。登上西风雨棚，铅块换成蓝色花窗。七层四个下行口的高墙上分别镶着砝码、吊钟、风扇和烟管，抬梁架的回程入口由卷筒跨过拱顶。
 
-[![穿钟腹、登西梁、入东窑与开闸回程，实机各取四处](review/room-walk.webp)](review/room-walk.webp)
+[穿钟腹、登西梁、入东窑与开闸回程，实机各取四处（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/review/room-walk.webp) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/review/room-walk.webp)
 
 西路先爬到阴模的肩部，从横梁回到砝码库，绕进西曳车道，沿卸重梯下到棘爪。这里能先停锤再从西侧切入双卫房。东路从蜡模与浇道之间下潜，穿过水封，绕过撞锤。[01 悬笼井口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/index.html)的升降笼通往时计塔上层，须在上层放下。水脉门初访可双向。大道侧须从 00/18 开南扉，往南经 302 的镜门回到东墙。西风雨棚 26/70 另有[七层归镜](../02-triumphal-avenue/citadel.md)，经 337 到星钟悬梯上站。
 
-[![钟梁、井与水闸的轴测和折剖](structure.png)](structure.svg)
+[钟梁、井与水闸的轴测和折剖（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/structure.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/structure.svg)
 
 ## 七条近路
 
@@ -62,6 +64,6 @@
 
 [史东薇尔城](https://www.powerpyx.com/elden-ring-stormveil-castle-walkthrough/)、[洛斯里克高墙](https://www.gamepressure.com/darksouls3/high-wall-of-lothric-from-the-bonfire/zc8848)和[洛斯里克城](https://www.gamepressure.com/darksouls3/lothric-castle/z789c3)用于比较正门受压时侧路的代价。西路允许从侧面改变正门战况，东路则从下方穿越。[幽邃教堂](https://www.gamepressure.com/darksouls3/cathedral-of-the-deep-inside/z788fa)用于研究从背面重开门道。[冷冽谷](https://www.gamepressure.com/darksouls3/irithyll-of-the-boreal-valley/z38911)与[通往亚诺尔隆德的路线](https://www.gamepressure.com/darksouls3/irithyll-of-the-boreal-valley-path-to-anor-londo/zc8938)用于比较抵近前后地标的遮挡。两座远望台各取一个塔冠。
 
-[![ImageGen 原创造型研究，左侧为场景，右侧为翼锤、坩埚、升降笼和铜阀](study.png)](study.png)
+[ImageGen 原创造型研究，左侧为场景，右侧为翼锤、坩埚、升降笼和铜阀（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/study.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/study.png)
 
 场景和道具均以本地 Sculta 构件和 Three.js 网格实装。样稿只用于审图。

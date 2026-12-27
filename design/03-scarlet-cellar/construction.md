@@ -1,8 +1,10 @@
 # 03　猩红酒窖 · 从悬杯到逆潮闸
 
-[分层平面](proposal/plan.html) · [逐室放线](rooms.md) · [门禁与接线](specs.md) · [实机记录](acceptance.md) · [原始陈设稿](study.png)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-[![从断桥到逆潮闸的纵剖，标出悬杯、沉淀井和废洗场的上下交叉](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/structure.png)](structure.svg)
+[分层平面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/proposal/plan.html) · [逐室放线](rooms.md) · [门禁与接线](specs.md) · [实机记录](acceptance.md) · [原始陈设稿](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/study.png)
+
+[从断桥到逆潮闸的纵剖，标出悬杯、沉淀井和废洗场的上下交叉（图示）](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/structure.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/structure.svg)
 
 ## 南北开口
 

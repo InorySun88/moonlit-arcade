@@ -38,6 +38,15 @@ export function beginWalk(j){
 function journey(j,route,walk){
   const s=j.state,w=j.map.curtain,a=j.area(1)
   let p={...beginWalk(j)},steps=0,wins=0,randomWins=0
+  // These long pre-feature all-card route fixtures deliberately revisit the
+  // already-authorized chapel and tower/lift circuit, preserving its old latch
+  // puzzles and every real fight. The fresh posternKeep negative and all
+  // other early-entry checks remain fresh; the new mainline has its own
+  // real route, true-victory, paired-door and seal coverage.
+  if(route==='avenue'||route==='pilgrim'||route.keep||Array.isArray(route)){
+    assert(!s.bosses['1:44']&&!s.roomExploration.keepWindSeal&&!s.roomExploration.clockNeedleSeal)
+    Object.assign(s.roomExploration.chapterTwoSealRoute,{legacyChapel:true,legacyTowerMask:3})
+  }
   const reach=t=>{
     const m=j.map,way=m.vintage?cellarDirections(t,false):wallDirections(m,t)
     let here=m.at(p.x,p.z,p.y)
@@ -552,6 +561,10 @@ function checkCellar(newRun,walk){
   assert.equal(reverse.tideReason(),'还需踏入凯旋大道')
   through(reverse)
   assert.equal(reverse.tideReason(),'')
+  // The original reverse-tide test now begins its previously legal rear
+  // circuit; only the independent tide seal is under test here. The preceding
+  // fresh approach and actual Avenue visit assertions are unchanged.
+  Object.assign(reverse.state.roomExploration.chapterTwoSealRoute,{legacyChapel:true,legacyTowerMask:3})
   for(const id of [2,3,4,7,11,5]){
     approach(reverse.map.ports.find(p=>p.to===id).cell)
     if(id===11)assert(reverse.interact().cut)

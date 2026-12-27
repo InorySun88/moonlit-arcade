@@ -41,7 +41,7 @@ export function registerCovenant(npc,spec){
   return covenants[npc]=def
 }
 registerCovenant('fujino',{npc:['Fujino','藤乃'],name:['Oath of the Lion','狮纹之誓'],token:['Lion seal','狮纹徽片'],
-    at:(map,s)=>s.zone===0&&s.node===fujinoPost(map,s).id,
+    at:(map,s)=>s.zone===0&&s.node===fujinoPost(map,s)?.id,
     family:'greatsword',familyName:['greatsword','大剑'],
     starter:{weapon:'weapon_greatsword',gift:['The Bowed Stone Lion','石狮垂首'],deck:[
       ...Array(6).fill('weapon_greatsword'),...Array(3).fill('arts_oath_4'),

@@ -7,22 +7,16 @@ export function checkLotus({G,battle,disciplines,verifyPiles,forecast}){
   for(const book of [cards,G.SOULS,G.RED])assert(!book[dew])
   for(const key of school)assert.doesNotMatch(cards[key].desc,/莲印|并蒂|凝露|护盾优先|持盾|利用热量/)
   const setup=()=>{const s=battle('lotus',71),b=s.battle;s.maxhp=s.hp=1000;return {s,b}}
-  // Non-katana incarnations still pay their native life costs through shield.
+  // Life costs still pay through shield without killing the player.
   const cast=(s,uid)=>{const r=G.playCard(s,s.battle.hand.indexOf(uid));assert(r.ok,r.reason)}
   {
     const {s,b}=setup([])
     s.hp=15;b.block=25
     assert.equal(G.effect(s,{op:'life_cost',amount:40}),false)
     assert.deepEqual([s.hp,b.block],[15,25])
-    G.forms.enter(s,{mantle:'lord_8'})
-    b.block=25
-    const uid='aspect_8_0'
-    if(!b.hand.includes(uid))assert(A.seek(s,c=>c.id===uid))
-    assert(!G.playCard(s,b.hand.indexOf(uid)).ok)
-    assert.deepEqual([s.hp,b.block,b.morph.charges],[15,25,0])
     b.block++
-    cast(s,uid)
-    assert.deepEqual([s.hp,b.block,b.morph.charges],[1,0,1])
+    assert(G.effect(s,{op:'life_cost',amount:40}))
+    assert.deepEqual([s.hp,b.block],[1,0])
   }
   // Legacy 凝露 replacement preserves the deck, physical instances and saved heat.
   {

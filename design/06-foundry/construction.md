@@ -1,6 +1,8 @@
 # 06　时计塔下层　施工放线
 
-[全城](../castle-atlas.html) · [初访路线](scheme.svg) · [构件样稿](study.png) · [实装坐标](../../dist/foundry-plan.js)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[全城](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.html) · [初访路线](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/scheme.svg) · [构件样稿](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/study.png) · [实装坐标](../../dist/foundry-plan.js)
 
 局部 i 东、j 北，格心 (380 + 7.6i, 4.48L, −942.4 − 7.6j)。大厅 0…6 同层，轴线北进。井留空 i=−1…1、j=6…8，宽 22.8，悬笼在 (0,6)，下放到北门槛。铸钟大殿净宽 98.8，净高 62，剖开的阴模轴线 (0,12)，外径约 32，下缘 13，上缘 42。背后 j=15…16 的钟肩过梁高 26.88，净宽 15.2，低栏朝南，正对裂口。北侧首梯接 −26.88 的撞锤齿列，西脱开，东淬火。卸压渠标高 −53.76，末闸 −80.64。冷银蓝石面、黑铁、磨亮的铜刃、炉心橘金、压表青绿。
 

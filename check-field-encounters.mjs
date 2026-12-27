@@ -142,7 +142,22 @@ function settleVictory(j){
   const run=make(mem)
   run.begin()
   run.enter(pos(other),0)
-  assert(!run.prompt()&&!run.guardPost)
+  assert(!run.guardPost&&!run.state.battle)
+  if(id===840){
+    const g=map.curtain.seals.find(g=>g.key==='840-843')
+    assert.equal(other,g.trigger);assert.equal(other.cell,2)
+    assert(!g.open);assert.equal(run.prompt(),'解开花房回门')
+    const crosses=(a,b,open)=>{
+      const q=pos(a)
+      for(let n=0;n<100;n++)map.walk(q,(b.x-a.x)/100,(b.z-a.z)/100)
+      assert.equal(map.at(q.x,q.z,q.y),open?b:a)
+    }
+    crosses(g.trigger,g.back,false);crosses(g.back,g.trigger,false)
+    assert(run.interact().cut&&g.open)
+    assert(!run.guardPost&&!run.state.battle,'opening the return latch does not resurrect the guard')
+    assert.equal(JSON.parse(mem[slot]).state.roomExploration.wallDoors[g.key],true)
+    crosses(g.trigger,g.back,true);crosses(g.back,g.trigger,true)
+  }else assert.equal(run.prompt(),'')
   run.enter(pos(p),0)
   assert(run.clearedBoss(p)&&!run.guardPost&&!run.state.battle)
   assert(!run.fieldContact(pos(p),0,12))
@@ -392,6 +407,9 @@ for(const mode of ['all-cards','challenge'])for(const cut of [false,true]){
   const mem=newMemory(),j=make(mem,mode)
   if(mode==='challenge')j.state.chapterOneCleared=true
   enterCity(j)
+  // This encounter-only fixture models a previously admitted chapel save;
+  // it tests the original sentry and cable, not the new chapter gate.
+  j.state.roomExploration.chapterTwoSealRoute.legacyChapel=true
   const m=j.area(2),zone=m.zones.get(50),post=j.patrol(2,zone)
   if(cut){
     const cable=m.survey.devices[0]
@@ -428,7 +446,7 @@ for(const mode of ['all-cards','challenge'])for(const cut of [false,true]){
   const original=[]
   for(const z of m.zones.values()){
     const r=j.room(z.id,1)
-    if(r.type!=='战斗'||r.defaultEvents===false||j.patrol(1,z))continue
+    if(r.type!=='战斗'||r.defaultEvents===false||z.id!==158&&j.patrol(1,z))continue
     const before=[...m.zones.values()].filter(v=>v.id<z.id&&['战斗','精英'].includes(v.type)).length
     const fieldCell=G.exploration.endCell(G.exploration.layout(r))
     original.push(G.court.encounter(j.state,{zone:1,node:r.id,type:'战斗',fieldCell,encounterIndex:r.encounterIndex??before}).monsters)
@@ -459,3 +477,6 @@ await import('./check-save-pack.mjs')
 
 const {checkCheckpointLoss}=await import('./test-checkpoint-loss.mjs')
 checkCheckpointLoss({G,make,newMemory})
+
+const {checkAvenueGuard}=await import("./test-avenue-guard.mjs")
+checkAvenueGuard({G,make,newMemory,enterCity,pos})

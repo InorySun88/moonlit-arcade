@@ -353,7 +353,8 @@ go(18,1,risk);assert(risk.interact().rest)
 go(83,1,risk);assert.match(risk.interact().reason,/月影钥匙/)
 go(44,1,risk);assert(!risk.interact().ok)
 go(43,1,risk);assert(risk.interact().ok)
-assert.equal(risk.state.battle.hp,378*7)
+// This is the live Area 01 stage, not the legacy level-one weapon fixture.
+assert.deepEqual([risk.state.battle.enemies[0].level,risk.state.battle.hp],[9,4529])
 assert(kit.state!==risk.state)
 let seen=false
 for(let k=0;k<35&&risk.state.battle;k++){
@@ -430,22 +431,24 @@ assert.equal(resumedPair.enemies[0].violet,charging.violet)
 assert(resumedPair.enemies[1].shattered&&resumedPair.shieldTurn===multi.turn)
 const carry=act('endTurn',0,party)
 assert(carry.ok&&!carry.events.some(e=>e.charged)&&charging.violet&&multi.turn===2)
-const missed=G.chargeThreat(party.state,charging),beforeCast=party.state.hp
+const missed=G.setThreat(party.state,charging),beforeCast=party.state.hp
 const expiry=act('endTurn',0,party)
 assert.deepEqual(expiry.events.filter(e=>e.type==='enemy-windup'&&e.charged).map(e=>e.actor),[charging.instanceId])
 assert.equal(beforeCast-party.state.hp,missed)
 assert(!broken.shattered&&!charging.violet&&multi.turn===3)
 
-// A lethal hit ends the wave. Cool before the next wave without giving it a free attack.
+// A lethal hit ends only the wave. Heat (including spent heat) stays until a real end-turn.
 {
   const run=newRun(2,null),s=run.state
   run.begin();go(8,1,run)
   const b=s.battle
   b.enemies[0].hp=b.hp=1;b.heat=88;b.heatUsed=70
-  assert(act('play',choose(s,'katana_basic'),run).ok)
-  assert.deepEqual([b.wave,b.turn,b.heat,b.heatCap,b.heatUsed],[2,2,0,100,0])
+  const strike=act('play',choose(s,'katana_basic'),run);assert(strike.ok)
+  assert.deepEqual([b.wave,b.turn,b.heat,b.heatCap,b.heatUsed],[2,1,100,100,70])
   assert.equal(b.events.filter(e=>e.type==='overheat').length,1)
-  assert(b.events.some(e=>e.type==='cooling'&&e.from===100&&e.to===0))
+  assert(!strike.events.some(e=>e.type==='cooling'||e.type==='enemy-windup'))
+  assert(act('endTurn',0,run).ok)
+  assert.deepEqual([b.wave,b.turn,b.heat,b.heatUsed],[2,2,0,0])
 }
 const waves=newRun(2,null)
 waves.begin();go(8,1,waves)
@@ -479,9 +482,19 @@ function resolve(){
   const b=s.battle
   for(let n=0;s.battle&&n<55;n++){
     if(!b.roomBossId)assert(b.enemies.every(e=>e.reflectionOf?e.kind==='reflection'&&e.actionCount===0:e.kind==='boss'&&G.court.roster.includes(e.monsterId)))
-    const a=act('auto')
+    // For a continuous formation, actually play the next recommended card.
+    // Whole-turn Auto can choose to stop after a finisher; arrivals never
+    // supply a free cooled hand. Unrelated single encounters still use Auto.
+    let pick={type:'auto'}
+    if(b.waves.length||b.wave>1){
+      const shield=b.enemies.findIndex(e=>e.hp>0&&e.violet)
+      if(shield>=0&&!b.enemies[b.enemyIndex].violet)assert(j.dispatch({type:'selectEnemy',index:shield}).ok)
+      const i=G.combos.hint(s,true)
+      pick=i<0?{type:'endTurn'}:{type:'play',index:i}
+    }
+    const a=j.dispatch(pick)
     assert(a.ok,a.reason)
-    checkClips(cues(a.events,{type:'auto'},!!b.roomBossId))
+    checkClips(cues(a.events,pick,!!b.roomBossId))
   }
   assert(!s.battle&&!s.gameOver,JSON.stringify({monster:b.monsterId,room:s.node,hp:s.hp,wins:won.length,turn:b.turn}))
   won.push(j.receipt.monster)
@@ -822,8 +835,12 @@ for(let i=0;i<15;i++)frame()
 assert.deepEqual(chainState(),[0,100,0,0])
 assert(Math.abs(hero.root.position.z-2.13)<.002)
 duel.close()
+// Fixed level-one weapon/animation benchmark: the exact legacy shield timing
+// belongs to its original target, not the stronger live campaign encounter
+// (covered by check-area01-crown-smoke and the real campaign cohorts).
+const {openLegacyWeaponFox}=await import('./weapon-benchmark-fox.mjs')
 const lord=newRun(2,null)
-lord.begin();go(43,1,lord);lord.interact()
+lord.begin();openLegacyWeaponFox(G,lord)
 duel=createCombat(lord)
 duel.begin({beat:c=>beats.push(c),hit:h=>hits.push(h),boost(){},complete(){}})
 assert(frame().transition<0)
@@ -879,7 +896,7 @@ assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
 const guard=newRun(12,null),bonuses=[],butterfly=[]
 guard.begin();assert(guard.dispatch({type:'armWeapon',family:'daggers'}).ok)
 assert(guard.dispatch({type:'katanaPreset',key:'swarm',family:'daggers'}).ok)
-go(43,1,guard);assert(guard.interact().ok)
+openLegacyWeaponFox(G,guard)
 duel=createCombat(guard)
 duel.begin({beat(){},hit(h){butterfly.push(h)},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
 duel.skip()
@@ -903,6 +920,10 @@ console.log('Third-person view, first-person option, five forms, portrait framin
 for(let zone=0;zone<9;zone++){
   const run=newRun(16,null)
   enterCity(run)
+  // Before this feature, the front gate in all-cards opened Atlas access to
+  // every lord arena, including the chapel. Model that legal legacy access
+  // only for this throwaway camera fixture; never grant any boss win or seal.
+  run.state.roomExploration.chapterTwoSealRoute.legacyChapel=true
   const room=Array.from(run.area(zone).zones.values()).find(r=>r.type==='主Boss')
   const {x,h:y,z}=room.cells[0]
   assert((zone===1?run.enter({x,y,z},0):run.travel(zone,{x,y,z},0)).ok&&run.interact().ok)
@@ -999,6 +1020,24 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
     const head=foe.localToWorld(new T.Vector3(0,1.73,.08)).project(camera)
     assert(Math.abs(head.x)<.9&&Math.abs(head.y)<.9,id+' outside frame')
     duel.switchView()
+  }
+  if(id==='lord_0'){
+    // Turn the endless drill into a real HP crossing, without manufacturing
+    // a phase event. The previously launched target should never touch down
+    // during the shield cue, even though the normal turn end below lands it.
+    const e=b.enemies[0]
+    b.sparring='repeat';b.hp=e.hp=Math.ceil(e.maxhp*.9)+1
+    const cut=pick(drill,'katana_basic'),t=b.turn,result=drill.dispatch(cut)
+    assert(result.ok&&result.events.some(x=>x.type==='boss-phase'&&x.id==='phase_1'))
+    assert(e.airborne&&e.violet&&b.turn===t)
+    const resolved=[e.hp,e.violet,b.turn,b.heat,b.comboHits,drill.state.rng]
+    duel.run(result.events,cut)
+    for(let n=0;duel.locked&&n<360;n++){
+      frame()
+      assert(foe.position.y>minimum,'the same-turn shield grounded an airborne boss')
+    }
+    assert(!duel.locked)
+    assert.deepEqual([e.hp,e.violet,b.turn,b.heat,b.comboHits,drill.state.rng],resolved)
   }
   const turn=drill.dispatch({type:'endTurn'})
   assert(turn.ok&&!b.enemies[0].airborne&&!b.comboHits)

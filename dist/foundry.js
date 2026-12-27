@@ -1,3 +1,4 @@
+import {needleMarks} from './foundry-plan.js'
 import {furnish} from './foundry-benches.js'
 import * as T from './vendor/three.js'
 import {PI,cos,sin,V,fade,grid} from './geometry.js'
@@ -391,6 +392,14 @@ export function buildDistrict(parts){
   const works={...parts,drum:new T.CylinderGeometry(1,1,1,12),flame:parts.flame.clone()}
   const motions=[buildHall(works),buildMachines(works),buildWater(works),portals(works)]
   furnish(works,height)
+  // Floor inlays identify the hall, bridge and the independent seal pad.
+  // They do not add a collider or cover the altar; the winch has its own model.
+  for(const [id,cell] of needleMarks.slice(1)){
+    const {x,h,z}=parts.layout.zones.get(id).cells.find(t=>t.cell===cell)
+    parts.put(parts.ring,parts.m.bronze,x,h+.092,z,1.23,1.23,.45,gold,0,q,0,64)
+    parts.box(x,h+.112,z,.13,.03,1.86,parts.m.glow,fire,.33,61)
+    parts.box(x+.69,h+.111,z-.36,.46,.03,.11,parts.m.bronze,gold,-.33,55)
+  }
   return (dt,pos)=>{for(const move of motions)move(dt,pos)}
 }
 

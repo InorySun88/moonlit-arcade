@@ -2,6 +2,7 @@ import * as T from './vendor/three.js'
 import {PI,V,join,fade,clamp} from './geometry.js'
 import {outerGate,front} from './outer-gate.js'
 import {moving,place} from './outer-east.js'
+import {observatoryGrilles} from './observatory-grilles.js'
 import {wallFittings} from './outer-fittings.js'
 import {armsReserve} from './outer-arms.js'
 import {buildWineVault} from './outer-cellar.js'
@@ -27,7 +28,7 @@ export function buildOuterWall(parts){
   buildClock(parts)
   armsReserve(parts)
   buildVotives(parts)
-  const actions=[outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
+  const actions=[observatoryGrilles(parts),outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
     hardware(parts,winch,winch.exit),hardware(parts,winch,winch.west),...layout.curtain.devices
     .filter(g=>g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach).map(g=>hardware(parts,g))].filter(Boolean)
   return (dt,pos)=>{for(const tick of actions)tick(dt,pos)}
@@ -130,7 +131,7 @@ function stonework(parts){
     .quadraticCurveTo(-2.28,1.56,0,2.66).quadraticCurveTo(2.28,1.56,2.28,0)
     .lineTo(3.81,0).lineTo(3.81,2.86).lineTo(-3.81,2.86).closePath()
   const haunch=new T.ExtrudeGeometry(spandrel,{depth:.87,bevelEnabled:false,curveSegments:12}).translate(0,0,-.435)
-  function dress(t,nx,nz,r){
+  function dress(t,nx,nz,r,tall=1,late=false){
     const choices=decor[t.id]
     if(!choices||t.mirror||t.rear||t.steps||t.id===37&&nz===1||t.zone.type==='休息'&&t.zone.cells[0]===t)return
     const n=used.get(t.id)||0
@@ -141,26 +142,26 @@ function stonework(parts){
     const d=size.z*s*.5,w=size.x*s*.5,h=size.y*s
     const x=t.x+nx*(3.26-d),z=t.z+nz*(3.26-d)
     for(const {g,mat,tint} of meshes)put(g,mat,x,t.h,z,s,s,s,tint,r,0,0,32)
-    layout.block(x,z,nx?d:w,nx?w:d,h).layer=t.h
+    Object.assign(layout.block(x,z,nx?d:w,nx?w:d,h),{layer:t.h,late})
     if(light)lanterns.push(V(x,t.h+light.y*s,z))
     const p=front(put,t.x+3.8*nx,t.h,t.z+3.8*nz,r)
     const boss=t.zone.type==='隐藏Boss',barracks=t.id>=600&&t.id<750
     const works=t.id>=750&&t.id<870,clock=t.id>=870&&t.id<990
     const blind=t.h<0||!boss&&t.id>=600&&(n+t.id)%3!==0
     const frame=clock?0x68a5a7:works?0xc1a0a7:barracks?0xb69978:ash
-    p(k.ogive,m.plain,0,.34,.418,2.49,7.84,.06,ink)
+    p(k.ogive,m.plain,0,.34,.418,2.49,7.84*tall,.06,ink)
     if(blind){
-      p(k.ogive,m.stone,0,.48,.469,2.18,7.31,.04,frame)
+      p(k.ogive,m.stone,0,.48,.469,2.18,7.31*tall,.04,frame)
       const mark=barracks?k.escutcheon:works?k.crownMark:k.dialRim
-      p(mark,m.bronze,0,5.3,.59,.77,1.12,.14,gold)
-      p(k.garnet,m.glow,0,5.4,.79,.097,.53,.06,clock?cold:warm)
+      p(mark,m.bronze,0,5.3*tall,.59,.77,1.12,.14,gold)
+      p(k.garnet,m.glow,0,5.4*tall,.79,.097,.53,.06,clock?cold:warm)
     }else{
-      p(k.slit,boss||barracks||works?m.ruby:m.glass,0,.63,.451,2.2,7.27,.04,silver)
-      p(k.tracery,m.edge,0,.53,.58,2.36,7.41,.14,frame)
+      p(k.slit,boss||barracks||works?m.ruby:m.glass,0,.63,.451,2.2,7.27*tall,.04,silver)
+      p(k.tracery,m.edge,0,.53,.58,2.36,7.41*tall,.14,frame)
     }
-    p(k.archivolt,m.edge,0,.34,.644,2.49,7.84,.23,silver)
-    p(k.giltRib,m.bronze,0,.34,.67,2.49,7.84,.079,gold)
-    for(const a of sides)p(k.clusteredPier,m.edge,a*3.53,0,.43,.27,8.84,.27,ash)
+    p(k.archivolt,m.edge,0,.34,.644,2.49,7.84*tall,.23,silver)
+    p(k.giltRib,m.bronze,0,.34,.67,2.49,7.84*tall,.079,gold)
+    for(const a of sides)p(k.clusteredPier,m.edge,a*3.53,0,.43,.27,8.84*tall,.27,ash)
   }
   for(const zone of layout.zones.values()){
     if(zone.grotto||!zone.inside)continue
@@ -230,12 +231,20 @@ function stonework(parts){
       box(x,h-.28,z,7.64,.42,1.08,m.trim,ash,r,86)
     }
     if(cell.zone.inside||other?.zone.inside){
-      const top=other&&cell.above&&other.above?Math.min(height(cell),height(other)):
+      // Where a flight crosses this line overhead, wall and window end under its treads.
+      const over=other&&layout.arches.find(a=>a.stair&&a.base>base&&a.base-base<9&&Math.abs(a.x-x)+Math.abs(a.z-z)<.01)
+      const top=over?(over.base+over.h)*.5-.3:other&&cell.above&&other.above?Math.min(height(cell),height(other)):
         Math.max(cell.zone.inside?height(cell):h,other?.zone.inside?height(other):h)
       box(x,(base+top)/2,z,7.62,top-base,.78,m.stone,ash,r,130)
-      for(const y of [base+.19,top-.26])box(x,y,z,7.62,.4,.94,m.trim,slate,r,69)
-      dress(cell,nx,nz,r)
-      if(other)dress(other,-nx,-nz,r+PI)
+      if(over)for(const a of sides)box(x+a*nz*2.85,top+.15,z+a*nx*2.85,1.93,.3,.78,m.stone,ash,r,130)
+      for(const y of over?[base+.19]:[base+.19,top-.26])box(x,y,z,7.62,.4,.94,m.trim,slate,r,69)
+      const tall=t=>over?Math.min(1,(top-t.h)/8.84):1
+      // The new West Wing dividers have a narrow bay on one side; keep it
+      // free of fittings. Keep the existing lower stair guards and their trim.
+      if(!e.block?.late||e.late){
+        dress(cell,nx,nz,r,tall(cell),e.late)
+        if(other)dress(other,-nx,-nz,r+PI,tall(other),e.late)
+      }
       continue
     }
     const wall=cell.id>=488,west=cell.x<0

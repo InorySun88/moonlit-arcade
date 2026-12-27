@@ -109,10 +109,11 @@ export function castLotus(s,m,p,strike){
       }else if(p.price.mode==='cool')b.heat=Math.max(b.heatUsed,b.heat-m.heat)
       else b.heat+=m.heat
     }
+    const formation=b.enemies
     strike(i,hot&&p.hotPower?p.hotPower:!hot&&p.coldPower?p.coldPower:p.power)
     cast=i
     if(!p.vent&&(p.as||p.choice?.borrowed||p.price.mode==='cool'?i<p.casts:b.heat<b.heatCap)){
-      for(const e of b.enemies)if(e.hp>0)e.lotusSeeds=sow(e,1)
+      for(const e of formation)if(e.hp>0)e.lotusSeeds=sow(e,1)
     }
   }
   // A lethal hit can end a wave before the predicted overheat.
@@ -126,13 +127,16 @@ export function castLotus(s,m,p,strike){
 
 export function finishLotus(s,d,p,foe,landed,ctx){
   const b=s.battle,m=d.move
-  if(p.repeat&&p.vent&&m.rain)for(const e of b.enemies)e.lotusSeeds=0
+  // A last impact can clear the whole formation. Its seed effects do not
+  // belong to reinforcements that have not received an impact.
+  const formation=ctx?.impactWave!=null&&ctx.impactWave!==b.wave?[]:b.enemies
+  if(p.repeat&&p.vent&&m.rain)for(const e of formation)e.lotusSeeds=0
   if(p.repeat&&p.vent&&m.seedStrike)foe.lotusSeeds=0
   if(m.mend||p.sow){
-    for(const e of b.enemies)if(e.hp>0&&(m.mend||m.ignition||landed.has(e.instanceId)))e.lotusSeeds=sow(e,p.sow)
+    for(const e of formation)if(e.hp>0&&(m.mend||m.ignition||landed.has(e.instanceId)))e.lotusSeeds=sow(e,p.sow)
   }
   if(p.vent&&(m.seedCap||m.ignition)){
-    for(const e of b.enemies){
+    for(const e of formation){
       if(m.ignition&&seeds(e)&&e.hp>0)e.lotusLayers=(e.lotusLayers||0)+seeds(e)
       e.lotusSeeds=0
     }

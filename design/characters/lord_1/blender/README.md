@@ -1,16 +1,18 @@
 # 断桥幽骑女王 · 断桥幽刃
 
-[全身工程](Rider.blend) · [头肩](Head.blend) · [近景](Rider.glb) · [战斗](Rider-Field.glb) · [离线对照](viewer.html) · [短片](review/motion.mp4) · [逐帧记录](review/README.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![断桥幽骑女王](review/plate.png)
+[全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_1/blender/Rider.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_1/blender/Head.blend) · [近景](Rider.glb) · [战斗](Rider-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_1/blender/viewer.html) · [短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_1/blender/review/motion.mp4) · [逐帧记录](review/README.md)
+
+[断桥幽骑女王（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_1/blender/review/plate.png)
 
 ### 造型与来源
 
-荒废回廊领主。取全身立绘和实装的银灰短发、悬首、光环、发光颈印与酒红披风。按本人左右，左手靠剑格，右手靠剑首。工程中的「断桥幽刃」「幽骑立誓」为展示命名。 [设定图](../lord_1.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
+荒废回廊领主。取全身立绘和实装的银灰短发、悬首、光环、发光颈印与酒红披风。按本人左右，左手靠剑格，右手靠剑首。工程中的「断桥幽刃」「幽骑立誓」为展示命名。 [设定图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_1/lord_1.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
 
 从主线合并前的脸、眼睫、首饰、手指、胸甲、腿甲、靴与大剑拆分出 159 件。调整颅顶、枕骨、下颊、眼角与唇峰，收短原鬓发，补内发壳和两侧共 32 束银发。保留悬首与胸甲之间的空隙。重烘提花纹，补银翼、玫瑰和红宝石，后摆与披风另绑边缘。剑格两侧加花饰、刃线与血槽，收短柄尾，柄心到锋尖 1.215 m。独立头肩打开时隐藏 02 Hair，可重新显示。保留眨眼、Smile / Focus 和第二阶段动作，视线用固定贴图。
 
-基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](../../yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
+基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
 
 ### 动作
 
@@ -25,7 +27,7 @@
 
 ### 交付与边界
 
-两档同一套 70 骨、7 张内嵌图、57 段动作和 5632 个时刻，分别为 251,733 / 108,110 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 4106 个，另加 1526 个接地或握持修正时刻。两档各复核 7246 个插值姿势，鞋底最低 -0.7538 mm。详见[记录](review/README.md)与[预算](budget.json)。
+两档同一套 70 骨、7 张内嵌图、57 段动作和 5632 个时刻，分别为 251,733 / 108,110 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 4106 个，另加 1526 个接地或握持修正时刻。两档各复核 7246 个插值姿势，鞋底最低 -0.7538 mm。详见[记录](review/README.md)与[预算](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_1/blender/budget.json)。
 
 大剑移植保留步法、根朝向和剑轴，按幽骑左主右辅重解肩、肘、腕，在 32 个绕柄角中按全段的避让与关节转幅选取。银绫右手在前、剑尖取 1.43 m。幽骑的命中点沿轴比银绫原剑短 141 mm，相对同长度、同双手中点的剑前移 149 mm。非命中帧最大差约 456.49 mm。主线「战旗」等无伤害段有一帧切姿，取第 9 到 16 帧过渡，造成单帧剑尖位置相对原版最大差 1.407 m。二阶段回刃避披风的峰值约 712 mm。盔甲与皮肤、肩饰与披风、发片内部仍有叠层。没有模拟断甲飞散、战斗粒子或游戏镜头。
 

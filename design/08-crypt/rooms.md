@@ -1,6 +1,6 @@
 # 08　逐室坐标和通行面
 
-[分层平面](routes.svg) · [七闸与路线](README.md) · [源表](../../dist/crypt-plan.js)
+[分层平面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/routes.svg) · [七闸与路线](README.md) · [源表](../../dist/crypt-plan.js)
 
 中心取局部格 i、j。格数含归属本房的梯段，邻室列出所有直接连通房号，星号标记初访落闸。
 

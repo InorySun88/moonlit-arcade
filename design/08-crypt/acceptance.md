@@ -1,6 +1,8 @@
 # 08　王族墓穴逐室验收
 
-[112 室图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/index.html) · [施工放线](construction.md) · [逐室表](rooms.md) · [区域检查](check.mjs) · [浏览器采集](capture.mjs)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[112 室图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/index.html) · [施工放线](construction.md) · [逐室表](rooms.md) · [区域检查](check.mjs) · [浏览器采集](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/capture.mjs)
 
 使用十三区集成工作树的真实地图、角色、材质、灯光和碰撞代码。区域编号 08 在游戏内部对应 12。所有测试使用新建的内存存档或隔离的浏览器上下文。
 
@@ -28,7 +30,7 @@
 
 [![沿红毯走入七代王陵](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/walk-2.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/walk-2.jpg)
 
-在原游戏地图选择一次[守陵道南门](views/walk-0.jpg)，按住奔跑键前行，依次进入[七代王陵](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/walk-2.jpg)、[执戟前庭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/walk-3.jpg)、[倒悬王椁](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/walk-6.jpg)，再后退经过 003、002 回到 000。沿途 7 条房名记录均与预期一致。截图保留参观界面、雷达、角色和反射。参观模式不产生战斗和存档，战斗另用游戏事件接口验证。
+在原游戏地图选择一次[守陵道南门](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/views/walk-0.jpg)，按住奔跑键前行，依次进入[七代王陵](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/walk-2.jpg)、[执戟前庭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/walk-3.jpg)、[倒悬王椁](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/walk-6.jpg)，再后退经过 003、002 回到 000。沿途 7 条房名记录均与预期一致。截图保留参观界面、雷达、角色和反射。参观模式不产生战斗和存档，战斗另用游戏事件接口验证。
 
 ## 空间、碰撞和事件
 

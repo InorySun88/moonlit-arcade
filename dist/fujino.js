@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {V,PI,clamp,fade,sin} from './geometry.js'
-import {characterModel,assistClip} from './character-model.js'
+import {characterModel,assistClip,behind} from './character-model.js'
 import {contact} from './magic.js'
 import {arcAt,footwork,gesture} from './strikes.js'
 import {weaponArms} from './yinling.js'
@@ -10,9 +10,9 @@ import {gaits,wear,strideLength} from './locomotion.js'
 export function resident(layer,id,ready,remove,releaseView=()=>{}){
   const stand=new T.Group(),p=stand.position
   stand.visible=false
-  let loading
+  let loading,task,state='idle'
   stand.addEventListener('removed',()=>{
-    loading.abort();releaseView()
+    loading?.abort();releaseView()
     const owned=new Set()
     stand.traverse(o=>{
       if(o.skeleton)owned.add(o.skeleton)
@@ -21,18 +21,23 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     for(const r of owned)r.dispose()
     stand.clear()
     stand.visible=false
-    loading=null
+    loading=task=null;state='idle'
     remove()
   })
-  async function prepare(){
-    if(loading)return
+  function prepare(retry=false){
+    if(task&&!(retry&&state==='failed'))return task
+    state='loading'
     loading=new AbortController()
-    const {signal}=loading
-    layer.add(stand)
+    if(stand.parent!==layer)layer.add(stand)
+    return task=load(loading.signal)
+  }
+  async function load(signal){
     try{
-      const r=await fetch('./art/awakening/'+id+'.bin',{signal})
+      const r=await fetch('./art/awakening/'+id+'.bin',{signal,...behind})
+      if(signal.aborted)return
       if(!r.ok)throw Error(r.status)
       const json=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
+      if(signal.aborted)return
       const model=await new T.ObjectLoader().parseAsync(json)
       if(signal.aborted)return
       model.traverse(o=>{
@@ -45,9 +50,10 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
       shadow.scale.set(1.9,1.21,1)
       shadow.position.y=.016
       stand.add(model,shadow)
+      state='ready' // the actor is in this resident's stand, not merely downloaded
     }catch(error){
-      // A failed download never takes away the talk button or blocks the path.
-      if(!signal.aborted)console.warn(id+' 模型载入失败',error)
+      // No per-frame retry storm, and never let an obsolete request change a new resident.
+      if(!signal.aborted){state='failed';console.warn(id+' 模型载入失败',error)}
     }
   }
   function blocks(x,z,from){
@@ -55,7 +61,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
     const d=(x-p.x)**2+(z-p.z)**2
     return d<.55**2&&d<(from.x-p.x)**2+(from.z-p.z)**2
   }
-  return {stand,prepare,blocks}
+  return {stand,prepare,blocks,get loadState(){return state}}
 }
 
 export function fujino(layer,button){
@@ -74,18 +80,19 @@ export function fujino(layer,button){
       o.frustumCulled=on
     }
   }
-  let mixer,head,turn=0,site,fighter,skin
-  const {stand,prepare,blocks}=resident(layer,'fujino',(model,rig)=>{
+  let mixer,head,turn=0,site,fighter,skin,dressing
+  const loader=resident(layer,'fujino',(model,rig)=>{
+    if(!model.animations.length||!['head','pelvis','Lionheart','right arm','left arm','right elbow','left elbow','right hand','left hand'].every(k=>model.getObjectByName(k)))throw Error('藤乃助战骨架不完整')
     head=model.getObjectByName('head')
     mixer=rig
     skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})})
-    skin.start()
+    dressing=skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
     mixer=head=site=fighter=null;turn=0
   },()=>{skin?.stop();skin=null})
-  const p=stand.position
+  const {stand,prepare,blocks}=loader,p=stand.position
   function update(post,near,player,camera,dt){
     stand.visible=!!post&&!!mixer
     if(!post){
@@ -149,7 +156,9 @@ export function fujino(layer,button){
     const take=clip.drawSword?'Draw':clip.kind==='vanish'?'Recover':clip.hits?.length?assistClip(clip.move):'Guard'
     skin?.sample(take,clock,Math.min(1,at/(clip.span-arrival)))
   }
-  return {stand,prepare,update,blocks,assist,get ready(){return !!mixer},get dressed(){return !!skin?.scene}}
+  // Her final model, or the first one if that is all there is.
+  const arrive=async()=>{await prepare();await dressing}
+  return {stand,prepare,arrive,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene}}
 }
 
 // Sample Yinling's pose before the duel poses her own body, just like a mirror

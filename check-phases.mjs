@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export function checkPhases(G,battle,play,cards,counters,pendingCharge){
+export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAnswer){
   const bosses=Object.values(G.getContent().monsters).filter(d=>d.bossRules)
   assert.equal(bosses.length,128)
   assert.equal(new Set(bosses.map(d=>JSON.stringify(d.thresholds.map(t=>t.buff)))).size,bosses.length)
@@ -16,10 +16,12 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
     Object.assign(b,{heat:73,heatCap:400,heatUsed:19,scale:128,energy:2})
     const ongoing=()=>structuredClone([b.hand,b.draw,b.discard,b.heat,b.heatCap,b.heatUsed,b.scale,b.energy,b.comboHits,b.cardsPlayed,b.challengeStats.turns])
     const before=ongoing()
-    const continues=line===.9
-    assert.equal(!!G.afterAction(s).forcedTurn,!continues)
-    if(continues)assert.deepEqual(ongoing(),before)
-    assert.equal(b.turn,turn+(continues?0:1))
+    // 任何一次转阶都不打断玩家：手牌、热量、连段和回合数都不变。
+    assert(!G.afterAction(s).forcedTurn)
+    // 三条线都一样：同回合开盾，被挑空的首领留在空中，演出也不落地。
+    assert(b.events.findLast(v=>v.type==='boss-phase').continuesTurn&&e.airborne)
+    assert.deepEqual(ongoing(),before)
+    assert.equal(b.turn,turn)
     assert.equal(e.stage.hp,line)
     assert.equal(e.violet,Math.ceil(e.maxhp/2))
     assert.equal(b.shieldTurn,b.turn)
@@ -34,10 +36,19 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
     for(const line of [.9,.4,.1]){
       cross(s,line)
       const t=e.stage
+      const rng=s.rng
+      const conditional=(heat,summon=null)=>{
+        const sample=structuredClone(s),eb=sample.battle;eb.heat=heat;eb.summon=summon
+        return G.nextBlow(sample,eb.enemies[0]).description
+      }
+      assert.match(conditional(0),/不附带追击/)
+      assert.match(conditional(73,{}),/不附带追击/)
+      assert.match(conditional(73),/未被打断时可追加追击/)
+      assert.equal(s.rng,rng)
       assert(t.bonus&&t.name&&t.power>0&&t.hits>=1&&!t.lock)
       assert.equal(G.enemySpeed(s,e),e.speed*(1+(t.buff.speed||0)/100))
-      assert.equal(!!e.airborne,line===.9)
-      assert.equal(G.bossDefense(s),Math.round(e.def*(1+(t.buff.def||0)/100))/(line===.9?2:1))
+      assert(e.airborne)
+      assert.equal(G.bossDefense(s),Math.round(e.def*(1+(t.buff.def||0)/100))/2)
       assert.equal(G.enemyAttackStat(e),e.atk*(1+(t.buff.atk||0)/100))
       if(line<.9){
         const save=structuredClone(s),alt=save.battle,u=alt.enemies[0]
@@ -52,12 +63,16 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
         u.violet=1
         hit(save,1)
         assert(u.shattered&&!u.violet&&!u.stage.form)
+        // Rise reselects its ordinary attack. Both surfaces must avoid promising a discarded move.
+        const beforePreview=save.rng
+        assert.equal(G.nextBlow(save,u).name,'起身后重新选招')
+        assert.equal(save.rng,beforePreview)
         assert(!G.afterAction(save).forcedTurn)
         alt.enemyBlock=u.enemyBlock=61
         const n=alt.events.length
         assert(G.endTurn(save).ok)
         const moves=alt.events.slice(n)
-        assert(!moves.some(v=>v.charged))
+        assert(!moves.some(v=>v.charged||v.answer),'a shield broken in its opening turn cancels both blows')
         assert.equal(moves.filter(v=>v.type==='boss-rise').length,1)
         assert(!u.shattered&&!u.violet&&!alt.enemyBlock&&!u.enemyBlock)
         assert.equal(u.stage.form,line===.4?'fury':'dying')
@@ -78,24 +93,30 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
           assert(!skill.effects?.some(a=>a.op==='shield'||line===.1&&a.op==='attack_up'))
         }
       }
-      // The triggering hand can end without firing the charge or losing its normal full shield window.
-      if(line===.9){
-        const continued=b.turn,carryStart=b.events.length,held=s.hp
-        // The end-turn button must not threaten a blow that this turn cannot trigger.
-        assert(pendingCharge(s)===0&&G.chargeThreat(s,e)>0)
+      // 开盾的那个回合交出去，首领抢攻一次：伤害与按钮预估一致，紫盾少四分之一，蓄力还在，玩家再得一整个回合。
+      {
+        const continued=b.turn,carryStart=b.events.length,held=s.hp,forecast=pendingCharge(s)
+        s.dodge=s.block=0
+        assert(pendingAnswer(b)&&forecast>0)
         assert(G.endTurn(s).ok)
-        assert.equal(b.turn,continued+1);assert.equal(s.hp,held)
-        assert(b.shieldTurn===b.turn&&e.violet&&!b.shieldCarry)
-        assert(!b.events.slice(carryStart).some(x=>x.charged))
+        const blows=b.events.slice(carryStart)
+        assert.equal(b.turn,continued+1);assert.equal(held-s.hp,forecast)
+        assert.equal(blows.filter(x=>x.answer).length,1);assert.equal(blows.find(x=>x.answer).skillId,d.randomSkills[0].id)
+        assert(blows.findIndex(x=>x.answer)<blows.findIndex(x=>x.type==='cooling'))
+        assert.equal(e.violet,Math.ceil(e.maxhp/2)-Math.floor(Math.ceil(e.maxhp/2)/4))
+        assert(b.shieldTurn===b.turn&&!b.shieldCarry&&!pendingAnswer(b))
+        assert(!blows.some(x=>x.charged))
+        b.states=[]
       }
       // The deadline fires before an extra turn or a single tick of cooling.
       b.heat=37;b.heatUsed=16;b.block=4;b.extraTurns=1
-      const start=s.hp,expected=G.chargeThreat(s,e),n=b.events.length
+      const start=s.hp,expected=G.setThreat(s,e),n=b.events.length
       assert.equal(pendingCharge(s),expected)
       assert(G.endTurn(s).ok)
       const events=b.events.slice(n)
       assert.equal(events.filter(x=>x.charged).length,1)
-      assert.equal(events.filter(x=>x.type==='damage'&&x.target==='player').length,t.hits)
+      assert.equal(events.filter(x=>x.type==='damage'&&x.target==='player').length,t.hits+1,'the charge is followed by one pursuit')
+      assert(!events.some(x=>x.answer))
       assert(events.findIndex(x=>x.charged)<events.findIndex(x=>x.type==='cooling'))
       assert.equal(start-s.hp,expected-4)
       if(line!==.9){
@@ -139,6 +160,9 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
     cross(s,.4)
     const hp=e.hp,turn=b.turn
     if(broken){e.violet=1;hit(s,1)}
+    // 改动前的存档：40% 开盾时已经换过回合，没有抢攻记号，蓄力就在本回合末。
+    delete b.shieldCarry;delete e.answer
+    assert(!pendingAnswer(b))
     b.phaseVersion=1
     b.enemyBlock=e.enemyBlock=41
     e.stage={...e.stage,buff:{def:65,ward:85}}
@@ -149,7 +173,9 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
     assert.equal(!!e.shattered,broken)
     assert.equal(!!e.violet,!broken)
     assert(!e.enemyBlock&&!b.enemyBlock)
+    const from=b.events.length
     assert(G.endTurn(s).ok&&e.stage.form==='fury')
+    assert.equal(b.events.slice(from).filter(v=>v.charged).length,+!broken);assert(!b.events.slice(from).some(v=>v.answer))
     assert(G.enemyAttackStat(e)>e.atk&&G.bossDefense(s)<e.def)
   }
   // A save made after a 10% break must not rebuild a shield or the old bonuses.
@@ -186,13 +212,24 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
     for(const line of [.9,.4,.1]){
       assert.equal(e.stage.hp,line)
       assert.equal(e.hp,left)
-      assert(e.violet>0)
+      assert.equal(e.violet,Math.ceil(b.maxhp/2)-(line===.9?0:Math.floor(Math.ceil(b.maxhp/2)/4)))
       e.violet=1
       hit(s,1)
       const turn=b.turn
       assert(!G.afterAction(s).forcedTurn)
       assert(e.shattered&&b.turn===turn)
+      // 破盾后已跨过下一线：先还手一次，再开下一面少四分之一的盾。每条线只还手一次。
+      s.hp=s.maxhp;s.dodge=s.block=0;b.heat=20;b.states=[]
+      const mark=b.events.length,forecast=pendingCharge(s),told=G.nextBlow(s,e)
+      assert.equal(pendingAnswer(b),line!==.1);assert.equal(forecast>0,line!==.1)
       assert(G.endTurn(s).ok)
+      if(line!==.1){
+        const es=b.events.slice(mark),opened=es.findIndex(v=>v.type==='boss-phase')
+        assert.equal(s.maxhp-s.hp,forecast);assert.equal(es.filter(v=>v.answer&&v.type==='enemy-windup').length,1)
+        assert.equal(told.name,'抢攻 · '+es.find(v=>v.type==='enemy-windup').name,'the shown next move is the strike')
+        assert.equal(G.nextBlow(s,e).name,'蓄力 · '+es[opened].name)
+        assert(es.findIndex(v=>v.answer)<opened&&!es[opened].answer&&!pendingAnswer(b)&&pendingCharge(s)>0)
+      }
       assert(!e.shattered)
     }
     assert(!e.violet&&!e.thresholdQueue.length)
@@ -216,10 +253,20 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
     assert(G.endTurn(s).ok)
     assert(!b.events.some(v=>v.charged))
   }
+  // 助战打过转阶线同样不打断回合，也会引来抢攻。
+  {
+    const s=fight(),b=s.battle,e=b.enemies[0],hand=[...b.hand],turn=b.turn
+    b.hp=e.hp=Math.round(e.maxhp*.9)+1
+    hit(s,60,{assist:true,source:'assist:fujino',hits:1})
+    const settled=G.settleGuestCard(s)
+    assert(settled.ok&&!settled.forcedTurn&&e.violet&&b.turn===turn)
+    assert.deepEqual([...b.hand],hand);assert(pendingAnswer(b))
+  }
   for(const id of counters){
     const s=fight('lord_0',cards[id].move.school),b=s.battle
     cross(s,.9)
     assert(G.endTurn(s).ok&&!b.shieldCarry&&b.shieldTurn===b.turn)
+    b.states=[]
     b.heat=48;b.heatUsed=20
     const dodge=cards[id].move.metric==='dodge'
     if(dodge){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
@@ -230,24 +277,44 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
     assert.equal(b.heat,cards[id].move.book==='isshin'||['over','moon'].includes(cards[id].move.metric)?0:48)
     assert.equal(b.riposte,cards[id].move.boost)
   }
-  // The 90% handoff is not an enemy attack. None of the five cards can cause
-  // an early charge, fake a counter, or surrender the next player hand.
+  // 开盾当回合打出反击牌，接住的是抢攻：不掉血、不提前引出蓄力，防反照常抢回下一回合。
   for(const id of counters){
     const s=fight('lord_0',cards[id].move.school),b=s.battle,e=b.enemies[0]
     cross(s,.9)
     b.heat=48;b.heatUsed=20
     const m=cards[id].move
     if(m.metric==='dodge'){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
-    const turn=b.turn,n=b.events.length
+    const turn=b.turn,n=b.events.length,hp=s.hp
     play(s,id)
     const es=b.events.slice(n)
-    assert(!es.some(v=>v.charged||v.type==='enemy-windup'||v.type==='counter-turn'),id)
-    assert(e.violet&&!e.shattered&&!b.isshin&&b.turn===turn+1,id)
-    assert.equal(!!b.wingGuard,m.metric==='dodge',id)
-    assert.equal(!!b.awaitingCounter,!m.book&&m.metric!=='dodge',id)
+    assert.equal(es.filter(v=>v.answer).length,1,id);assert(!es.some(v=>v.charged),id)
+    assert.equal(s.hp,hp,id);assert(es.some(v=>['parry','evade'].includes(v.type)),id)
+    assert.equal(es.some(v=>v.type==='counter-turn'),!m.book,id)
+    assert((e.violet||e.shattered)&&!b.isshin&&!b.wingGuard&&!b.awaitingCounter&&b.turn===turn+1&&b.shieldTurn===b.turn,id)
     const ordinary=b.hand.findIndex((uid,i)=>!G.cardReason(s,i)&&!G.definition(s,uid).move?.counter)
     assert(ordinary>=0,id+' must have an ordinary playable card')
     assert(G.playCard(s,ordinary).ok);assert.equal(b.turn,turn+1,id+' must leave the new hand open')
+  }
+  // 双首领同时开盾：各抢攻一次；接住第一位的攻击就抢回回合，第二位不再出手。
+  for(const parry of [false,true]){
+    const s=battle('oath',398,1,{type:'战斗',monsters:[{id:'court_thread'},{id:'court_tide'}]}),b=s.battle
+    s.maxhp=s.hp=5000;s.dodge=s.block=0
+    for(const [i,e] of b.enemies.entries()){G.selectEnemy(s,i);b.hp=e.hp=Math.round(e.maxhp*.9)+1;hit(s,60);assert(e.hp>0)}
+    assert(!G.afterAction(s).forcedTurn);assert(b.enemies.every(e=>e.violet&&G.willAnswer(b,e)))
+    b.heat=60;const hp=s.hp,n=b.events.length,forecast=pendingCharge(s)
+    if(parry)play(s,'arts_oath_6');else assert(G.endTurn(s).ok)
+    const es=b.events.slice(n)
+    assert.equal(es.filter(v=>v.answer).length,parry?1:2);assert.equal(hp-s.hp,parry?0:forecast)
+    assert(!es.some(v=>v.charged));assert.equal(b.shieldTurn,b.turn)
+  }
+  // 召唤兽在场时，抢攻打在它身上，本体不掉血；没有余热也就没有追击。
+  {
+    const s=fight('court_ember'),b=s.battle
+    cross(s,.4);b.summon={id:'boss_lord_0',name:'绯月',hp:500,maxhp:500,atk:10,def:0,speed:100,remaining:3,frozen:{}}
+    const hp=s.hp,forecast=pendingCharge(s),n=b.events.length
+    assert(forecast>0);assert(G.endTurn(s).ok)
+    assert.equal(s.hp,hp);assert.equal(500-b.summon.hp,forecast)
+    assert.equal(b.events.slice(n).filter(v=>v.type==='enemy-windup').length,1)
   }
   // A held enemy charge is not immunity to an independent end-of-turn status.
   // Keep both ordinary shield absorption and an explicitly bypassing effect.
@@ -258,7 +325,7 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
     const at=b.events.length
     play(s,'arts_oath_6')
     const events=b.events.slice(at)
-    assert.equal(s.hp,bypassShield?93:100);assert(!events.some(e=>e.charged||e.type==='enemy-decision'))
+    assert.equal(s.hp,bypassShield?93:100);assert(!events.some(e=>e.charged))
     assert.deepEqual(Array.from(events.filter(e=>e.type==='damage'&&e.target==='player'),e=>[e.source,e.hp,e.shield]),[['bleed-control',bypassShield?7:0,bypassShield?0:7]])
     assert(b.block>0&&b.enemies[0].violet)
   }

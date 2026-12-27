@@ -1,7 +1,7 @@
 import {action,html,illustration,face,description,cardTone,cardSource,crest,ruleLine} from './card-view.js'
 export {html,illustration,face,description,crest,ruleLine}
 import {createDeckEditor} from './deck-editor.js'
-import {relicArt} from './relic-art.js'
+import {relicArtUrl,watchRelicImages} from './relic-art.js'
 import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
 import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate,pendingCharge} from './combos.js'
@@ -40,7 +40,7 @@ const rates=['crit','dodge','block','card','summon','luck']
 const stat=(k,v)=>html(names[k]||k)+' '+(v>0?'+':'')+(rates.includes(k)?meter(100*v)+'%':html(v))
 function gem(key,g){
   const t=catalog.equipment[g?.templateId||g?.id]
-  const art=t?.icon!=null?relicArt(t.family,t.icon):'./'+categories[key]+'.webp'
+  const art=t?.icon!=null?relicArtUrl(t.family,t.icon):'./'+categories[key]+'.webp'
   return '<span class="slotSymbol'+(g?'':' vacant')+'"><img alt="" loading="lazy" src="'+art+'"></span>'
 }
 function masteryLine(m){
@@ -116,7 +116,7 @@ export const styleOptionsFor=only=>Object.entries(families).filter(([k])=>!only|
   return '<optgroup label="'+name+'">'+options.map(([key,d])=>'<option value="'+key+'">'+name+' · '+html(d.name)+'</option>').join('')+'</optgroup>'
 }).join('')
 export const styleOptions=styleOptionsFor()
-const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的三个流派、换往其他武器的牌和至多一张对应的首领魂卡。卡库中的 × 数字表示已编入的张数。</p>'+
+const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的三个流派、换往其他武器的牌。首胜魂卡解锁助战，不占武器牌位。卡库中的 × 数字表示已编入的张数。</p>'+
   '<p>点 ＋ 加入，点 − 移出。电脑上还可双击或在两栏间拖动，单击卡面固定详情。搜索支持用空格组合多个关键词。</p>'+
   '<p>各武器的草稿独立保留到本次游戏结束。试抽和演武场的「我的牌组」都使用草稿。保存牌组后，修改才会写入存档并用于战斗，关闭时若还没保存会先询问。</p>'+
   '<h3>连击与浮空</h3><p>回合内等待不会中断连击或重置伤害补正。敌人被挑空后持续浮空至回合结束。浮空期间防御减半，落地立即恢复。砸落提前结束浮空并保留连击；天坠的击落额外造成最大生命5%（首领1%）的伤害，其余砸落按各自招式规则。</p>'+
@@ -155,6 +155,7 @@ export function createSatchel(trip,refresh,train){
   let tab='gear',chosen,filter='',confirm='',page='draw'
   const seen=new Set()
   let allRows
+  watchRelicImages(menu,()=>allRows?.values())
   const forgetRows=()=>{allRows=null}
   const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{testing=true;menu.close();train(family,draft)},rules)
   const wallet=()=>'<div class="wallet"><span>Lv. '+s.lv+'　银绫</span><span>生命 '+s.hp+' / '+s.maxhp+'</span><span>攻击 '+s.atk+'</span><span>防御 '+s.def+'</span><span>'+s.gold+' G</span><span>魂晶 '+s.materials+'</span></div>'
@@ -219,7 +220,7 @@ export function createSatchel(trip,refresh,train){
       '<h2 id="foeName">'+html(d.name)+'</h2>'+
       (d.bossRules?'<button class="designLink" aria-haspopup="dialog">角色设定图</button>':'')+
       '<p>'+(unit?'本场 Lv. '+unit.level:'基础数值')+'　生命 '+(unit?.maxhp||d.hp*(d.hpFactor||1))+'　基础攻击 '+stats.atk+'　基础防御 '+stats.def+'　基础速度 '+stats.speed+'</p>'+
-      (soul?'<p>领主首胜 · '+html(catalog.cards[soul.id].name+'（'+families[soul.family]+'限定）')+'</p>':'')+
+      (soul?'<p>领主首胜 · '+html(catalog.cards[soul.id].name+'（解锁固定连段助战）')+'</p>':'')+
       '<article>'+(d.randomSkills||[]).map(m=>move('常规',m)).join('')+
       (d.bossRules?move('追击',{name:follow.name,description:'每回合首次追击加热 '+follow.heat+'%，造成 '+Math.round(follow.power*100)+'% 攻击力的伤害。'}):'')+
       (d.thresholds||[]).map(m=>move(Math.round(m.hp*100)+'% 转阶',{name:m.title+'　·　'+m.name,description:m.bonus+'。'+m.description})).join('')+
@@ -234,7 +235,7 @@ export function createSatchel(trip,refresh,train){
     const btn=Object.entries(labels).map(([k,v])=>action('page '+k,k==='details'?v:v+' '+(b[k]?.length||0),k===page?'picked':'')).join('')
     if(page==='details'){
       const form=G.forms.byBoss[b.morph?.owner]
-      const foe=b.enemies[b.enemyIndex],intent=G.intent(s),m=G.imbalanceLimit(s,foe)
+      const foe=b.enemies[b.enemyIndex],intent=G.nextBlow(s,foe)||G.intent(s),m=G.imbalanceLimit(s,foe)
       const tasks=goals(b)
       const follow=G.court.pursuit(foe,b.turn),rate=coolingRate(s)
       const phase=foe.reflectionOf?'normal':G.bossArtPhase(s,foe,intent),limit=!foe.reflectionOf&&G.court.limit(b,foe),boss=!foe.reflectionOf&&b.monsterData[foe.monsterId]?.demoStats
@@ -244,10 +245,10 @@ export function createSatchel(trip,refresh,train){
         (foe.lotusSeeds||foe.lotusLayers?'<p>红莲种子 '+(foe.lotusSeeds||0)+' 枚　红莲 '+(foe.lotusLayers||0)+' 层　每击引燃 +'+(foe.lotusLayers||0)*G.combos.ignition+'%</p>':'')+
         '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+Math.round(G.enemyAttackStat(foe))+'　防御 '+G.bossDefense(s)+(foe.airborne?'（浮空减半）':'')+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
         (foe.stage?'<p class="stageInfo">'+Math.round(foe.stage.hp*100)+'%　'+html(foe.stage.title)+'　'+html(foe.stage.bonus)+'</p>':'')+
-        (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。'+(G.chargeHeld(b)?'现在结束回合不会触发，下回合结束前打破即可。':'当前所有蓄力合计预计 '+pendingCharge(s)+' 点伤害，未扣除我方护盾。')+'</p>':'')+
+        (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。'+(G.chargeHeld(b)?(foe.answer?'本回合不破盾，会先以「'+html(G.answerSkill(s,foe).name)+'」抢攻，这名首领预计造成 '+pendingCharge(s,b.heat,foe)+' 点伤害，未扣除我方护盾。':'')+'蓄力在下回合结束时放出，之前打破即可。':'本回合结束时，这名首领的蓄力连段预计造成 '+pendingCharge(s,b.heat,foe)+' 点伤害，未扣除我方护盾。')+'</p>':'')+
         (foe.shattered?'<p class="stageInfo">虚弱　蓄力已打断，本回合受到的伤害增加 '+G.court.vulnerability+'%。</p>':'')+
-        (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击，收招后依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
-        (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'反击牌可迎击单次蓄力。命中生盾按首领基础攻击计算。</p>':'')+
+        (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击。结束回合时'+(G.willAnswer(b,foe)?'它会以「'+html(G.answerSkill(s,foe).name)+'」抢攻，然后':'它会')+'依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
+        (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'反击牌可迎击抢攻或蓄力。命中生盾按首领基础攻击计算。</p>':'')+
         (boss?.bossRules&&boss.burstSkill&&foe.stage?.form!=='dying'?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
         (foe.reflectionOf?'<p>倒影　剩余 '+foe.turnsLeft+' 次出手　累计损失 '+foe.loss+' 点生命　预计返伤 '+Math.round(foe.loss*.15)+'</p>':'<p>下次行动　'+html(intent?.name)+'　'+html(intent?.description||'')+'</p>')+
         (!b.summon&&!foe.violet&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
@@ -347,7 +348,7 @@ export function createSatchel(trip,refresh,train){
     menu.classList.toggle('editing',editing)
     const old=menu.querySelector('.scroll'),y=old?.scrollTop||0
     if(rows)old.replaceChildren() // detached rows must not retain the outgoing dialog subtree
-    const tabs=s.battle?'':Object.entries(list).map(([k,v])=>action('tab '+k,v,k===tab?'picked':'')).join('')
+    const tabs=s.battle?'':Object.entries(list).map(([k,v])=>action('tab '+k,v+(k==='deck'&&!editing&&editDeck.hasNew()?' <small>新</small>':''),k===tab?'picked':'')).join('')
     menu.innerHTML='<div class="strip tabs"><span>'+(s.battle?'牌库':'银绫')+'</span>'+tabs+action('close','关闭 ×','exit')+'</div>'+
       (editing?'<div id="deckEditor"></div>':(s.battle?reserve():wallet()+(tab==='bag'?locker():tab==='journal'?journal():gear(rows)))+'<div role="status" id="feedback"></div>')
     if(editing)return editDeck(menu.querySelector('#deckEditor'))
@@ -447,13 +448,17 @@ export function createSatchel(trip,refresh,train){
   }
   function finishVisit(){
     forgetRows()
+    editDeck.finishVisit()
     if(!seen.size)return
     // Clear the checkpoint copies too, but leave gear found after this visit alone.
     for(const items of [s.items,s.checkpoint?.items||[]])for(const g of items)if(seen.has(g.uid))delete g.fresh
     seen.clear()
   }
-  // A native close event can arrive after B has already reopened the dialog.
-  menu.addEventListener('close',()=>{if(!menu.open)finishVisit()})
+  // A native close event can arrive after B has already reopened the dialog, or not before
+  // the page is left. Capturing runs ahead of the listener that writes the last save.
+  const settle=()=>{if(!menu.open)finishVisit()}
+  menu.addEventListener('close',settle)
+  globalThis.addEventListener?.('pagehide',settle,true)
   return function open(name='gear'){
     if(name==='unsaved')return void(unsaved()&&quit())
     if(menu.open)return

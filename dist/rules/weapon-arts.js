@@ -30,7 +30,7 @@ export function tally(events,id){
 // and one marked own needs that hit on its own target. Returns the landed hits of each strike,
 // in order, and nothing for one that was never thrown.
 export function strikes(s,d,p,ctx,main){
-  const b=s.battle,saved=b.enemyIndex,struck=[]
+  const b=s.battle,selected=b.enemies[b.enemyIndex],struck=[]
   for(const [i,x] of (p.art?.strikes||[]).entries()){
     if(!x.n||main&&!main.size&&!x.free||x.own&&!main?.has(x.target)||!b.enemies.some(e=>e.hp>0))continue
     const at=b.enemies.findIndex(e=>e.instanceId===x.target)
@@ -38,7 +38,7 @@ export function strikes(s,d,p,ctx,main){
     const from=b.events.length
     if(x.target)G.selectEnemy(s,at)
     // An earlier strike may have aimed elsewhere. Come back to the card's own target while it stands.
-    else if(b.enemies[saved].hp>0)G.selectEnemy(s,saved)
+    else if(selected.hp>0&&b.enemies.includes(selected))G.selectEnemy(s,b.enemies.indexOf(selected))
     else if(!(b.enemies[b.enemyIndex].hp>0))G.selectEnemy(s,b.enemies.findIndex(e=>e.hp>0))
     const child={...ctx,card:x.card||d,damage:0,lift:false,slam:false,follow:true,forceCrit:x.crit??ctx.forceCrit}
     if(x.card)b.events.push({type:'card-start',turn:b.turn,id:x.card.id,instanceId:d.id,name:x.name,text:x.name,pursuit:true,scale:b.scale,heat:b.heat,
@@ -52,13 +52,13 @@ export function strikes(s,d,p,ctx,main){
         G.selectEnemy(s,next)
       }
       const prey=x.hunted&&ctx.prey===b.enemies[b.enemyIndex].instanceId
-      G.effect(s,{op:'damage',mult:(prey?x.hunted:x.power)/100,hits:n,cast:x.chase?x.n-left+1:undefined,channel:x.channel&&{...x.channel,free:true},targetMode:x.all?'all':'single'},child)
+      G.effect(s,{op:'damage',mult:(prey?x.hunted:x.power)/100,hits:n,boundTarget:x.target,cast:x.chase?x.n-left+1:undefined,channel:x.channel&&{...x.channel,free:true},targetMode:x.all?'all':'single'},child)
       left-=n
     }
     ctx.damage=(ctx.damage||0)+child.damage
     struck[i]=tally(b.events.slice(from),child.card.id)
   }
-  if(b.enemies[saved]?.hp>0&&b.enemyIndex!==saved)G.selectEnemy(s,saved)
+  if(selected.hp>0&&b.enemies.includes(selected)&&b.enemies[b.enemyIndex]!==selected)G.selectEnemy(s,b.enemies.indexOf(selected))
   return struck
 }
 // hit.main: landed hits of the card itself. hit.struck: landed hits of each follow-up strike.

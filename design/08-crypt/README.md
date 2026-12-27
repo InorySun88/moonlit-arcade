@@ -1,10 +1,12 @@
 # 08　王族墓穴
 
-[逐室五视图与实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/index.html) · [全城方位](../castle-atlas.html) · [路线初案](scheme.svg) · [施工放线](construction.md) · [逐室表](rooms.md) · [实机验收](acceptance.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[逐室五视图与实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/index.html) · [全城方位](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.html) · [路线初案](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/scheme.svg) · [施工放线](construction.md) · [逐室表](rooms.md) · [实机验收](acceptance.md)
 
 从主塔守陵道推门入内，四根斜链把黑石王椁吊在两列白棺之间。走到棺尖下才看清，悬在头顶的冠冕是倒着的。队列在北墙折向地下，绕过承重巨桩，又回到来路脚下。再往南，送葬的金线一直铺到冥河岸边。
 
-[![守陵道南门起步，角色、地图和界面均开启](views/walk-0.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/index.html)
+[守陵道南门起步，角色、地图和界面均开启（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/views/walk-0.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/index.html)
 
 ## 112 间房的图册
 
@@ -23,7 +25,7 @@
 
 ## 从主塔去水脉
 
-[![五层步行面与七闸](routes.png)](routes.svg)
+[五层步行面与七闸（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/routes.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/routes.svg)
 
 两扇区门初访就能原路返回。下表按七闸全关计，从南门格心到东门格心，逐段经过指定地标。步数指格与格之间的连接数。距离包含楼梯坡度。
 
@@ -35,7 +37,7 @@
 
 西廊能在进入前庭前找到命索。松索后，倒冠落低并停转，副卫撤离。东井沿着同一枚巨型泪灯分上、中、下三层，绕到井底再从南面爬回渡口，全程避开前庭。支路另有两处尽头值得回望。安魂歌席西面的凿光室能看到主塔红窗。掩面王座再往下，黑水下廊通向最深的空王墓。
 
-[![轴测与三线纵剖](structure.png)](structure.svg)
+[轴测与三线纵剖（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/structure.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/structure.svg)
 
 ## 七道近路
 
@@ -57,4 +59,4 @@
 - [史东薇尔](https://www.powerpyx.com/elden-ring-stormveil-castle-walkthrough/)、[洛斯里克高墙](https://www.gamepressure.com/darksouls3/high-wall-of-lothric-from-the-bonfire/zc8848)和[洛斯里克城](https://www.gamepressure.com/darksouls3/lothric-castle/z789c3)提供正面受压时寻找侧路的思路。前庭保留双卫，西廊撤卫，东井绕行。
 - 参考[幽邃教堂](https://www.gamepressure.com/darksouls3/cathedral-of-the-deep-inside/z788fa)的回厅捷径、[冷冽谷](https://www.gamepressure.com/darksouls3/irithyll-of-the-boreal-valley/z38911)和[通往亚诺尔隆德的路](https://www.gamepressure.com/darksouls3/irithyll-of-the-boreal-valley-path-to-anor-londo/zc8938)的高差与回望。这里用塔桩的两种尺度标记折返方向，斜井是唯一通向地表的视线。
 
-[原创场景与器物稿](study.png)由 ImageGen 辅助绘制。实景由 Three.js 与项目已有的 Sculta 构件组装，没有平民。
+[原创场景与器物稿](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/study.png)由 ImageGen 辅助绘制。实景由 Three.js 与项目已有的 Sculta 构件组装，没有平民。

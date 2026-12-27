@@ -1,3 +1,4 @@
+import {openLegacyWeaponFox} from './weapon-benchmark-fox.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
@@ -20,8 +21,7 @@ function open(kind,seed){
   assert.deepEqual([weapon.uid,weapon.quality,weapon.upgrade,armor.templateId,armor.upgrade],['armory_greatsword','common',0,'corridor_armor',0])
   assert.deepEqual([s.lv,s.atk,s.def,s.hp,s.maxhp,s.relics.length,s.graySlots.length,s.weaponMastery['大剑']?.xp||0],[1,19,7,220,220,0,0,0])
   if(kind==='fox'){
-    const z=j.map.zones.get(43)
-    ok(j.enter(z.bossTile||z.cells[0],0));ok(j.interact())
+    openLegacyWeaponFox(G,j)
   }else if(kind==='roaming'){
     // Actual gate, field cells, movement distance, risk and unfiltered roster
     // roll. The equip operation above is the only change to the new profile.

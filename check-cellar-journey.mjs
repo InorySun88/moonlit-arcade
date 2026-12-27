@@ -360,8 +360,15 @@ function journey(mode,posternOnly=false){
     // Main #68 exposes 527 before the first clear. Walk to the same latch
     // without opening it there, so both runs still take 534 first.
     if(g===wall().sluice&&!north().home)assert.match(j.prompt(),/提起水脉沉闸/)
-    else denied(g,/绯月/)
-    assert(!s.bosses['0:43'])
+    else if(g===wall().sluice)denied(g,/绯月/)
+    else{
+      operate(g)
+      assert(!(s.roomExploration.outerWall&crossed)&&!s.visited['1:68'])
+      assert(!j.travel(1,point(j.area(1).ports[0].cell),0).ok)
+      through(534,1);reload();through(68,0)
+      assert(!wall().gate.open&&!wall().sluice.open&&s.roomExploration.outerWall&crossed)
+    }
+    assert(!s.bosses['0:43']&&!s.chapterOneCleared)
   }
   reach(room(33).cells[0])
   const {x,z}=room(43).focus
@@ -393,7 +400,7 @@ function journey(mode,posternOnly=false){
   }
   // Separate fresh start for the opposite latch order. Neither run rewinds a save.
   if(posternOnly){
-    reach(wall().postern.trigger);operate(wall().postern)
+    reach(wall().postern.trigger);if(!wall().postern.open)operate(wall().postern)
     through(534,1);through(68,0)
     assert(wall().postern.open&&!wall().sluice.open&&!wall().gate.open)
     const result={wins:{...wins},metres:round(metres),passages:passages.slice()}

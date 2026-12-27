@@ -38,7 +38,7 @@ H.recycle=s=>G.arsenal.recycle(s)
 H.gearSpace=s=>G.arsenal.regionGift(s)
 H.startBattle=(s,context)=>{
   if(s.battle)return no('已在战斗中')
-  if(G.chapterOne?.blocksZone(s,context.zone??s.zone))return no('先击败外墙的绯月')
+  if(G.chapterOne?.blocksZone(s,context.zone??s.zone)&&G.chapterOne?.localBattleAllowed(s,context)!==true)return no('先击败外墙的绯月')
   const k=context.practiceFamily||G.arsenal.equipped(s)
   const error=G.arsenal.legal(s,s.loadouts?.[k],k)
   if(error)return no(error)
@@ -48,12 +48,14 @@ H.startBattle=(s,context)=>{
   return result
 }
 H.cardReason=(s,i)=>{
+  if(G.partyAssists?.pending(s))return G.partyAssists.prompt
   const b=s.battle
   if(!b||b.summon)return prior.cardReason(s,i)
   return b.resolving?'正在结算':G.combos.reason(s,def(s,b.hand[i]))
 }
 H.cardCost=(s,id)=>s.battle?.summon?prior.cardCost(s,id):0
 H.playCard=(s,i,choice)=>{
+  if(G.partyAssists?.pending(s))return no(G.partyAssists.prompt)
   const b=s.battle,turn=b?.turn,previous=b?.isshin
   const result=prior.playCard(s,i,choice)
   if(!result.ok||!b||s.battle!==b||b.turn!==turn||b.summon)return result
@@ -65,14 +67,8 @@ H.playCard=(s,i,choice)=>{
 }
 const potion=G.potion
 G.potion=s=>G.combos.overheated(s.battle)?no(G.combos.heatLock):potion(s)
-// Auto keeps its conservative phase boundary; manually played chains can continue.
 H.autoTurn=s=>{
-  const b=s.battle
-  if(!b)return runAutoTurn(s)
-  b.autoPhaseBoundary=true
-  try{return runAutoTurn(s)}finally{delete b.autoPhaseBoundary}
-}
-function runAutoTurn(s){
+  if(G.partyAssists?.pending(s))return no(G.partyAssists.prompt)
   const b=s.battle
   if(!b)return no('尚未开战')
   if(b.summon)return prior.autoTurn(s)
@@ -103,9 +99,11 @@ H.setDeck=(s,id,delta)=>{
   return G.arsenal.edit(s,{cards:next})
 }
 H.dispatch=(s,a)=>{
+  if(G.partyAssists?.pending(s)&&!['partyAssist','selectEnemy','loadCheckpoint'].includes(a.type))return no(G.partyAssists.prompt)
   if(a.type==='play'&&a.choice!=null&&!s.gameOver)return G.playCard(s,a.index,a.choice)
-  // Selecting the target of a usable debuff is still allowed.
-  if(G.combos.overheated(s.battle)&&!['play','endTurn','selectEnemy','auto','loadCheckpoint'].includes(a.type))return no(G.combos.heatLock)
+  // Overheat limits the protagonist's actions, not an independently earned
+  // ally call/loadout. Their own tutorial, entitlement and summon guards still run.
+  if(G.combos.overheated(s.battle)&&!['play','endTurn','selectEnemy','auto','loadCheckpoint','partyAssist','assistConfig'].includes(a.type))return no(G.combos.heatLock)
   if(a.type==='weaponDeck'||a.type==='katanaPreset')return G.arsenal.edit(s,a)
   if(a.type==='armWeapon')return G.arsenal.arm(s,a.family)
   if(['salvage','upgrade'].includes(a.type)&&s.items.find(g=>g.uid===a.uid)?.loan)return no('演武武器为借用装备')

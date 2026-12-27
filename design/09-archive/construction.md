@@ -1,6 +1,8 @@
 # 09　藏书库施工记录
 
-[逐室施工平面](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html) · [实装图](routes.svg) · [轴测与纵剖](structure.svg) · [图纸数据](../../dist/archive-plan.js) · [建筑和机构](../../dist/archive.js)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[逐室施工平面](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html) · [实装图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/routes.svg) · [轴测与纵剖](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/structure.svg) · [图纸数据](../../dist/archive-plan.js) · [建筑和机构](../../dist/archive.js)
 
 ## 世界位置
 

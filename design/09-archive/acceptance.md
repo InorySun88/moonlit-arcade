@@ -1,6 +1,8 @@
 # 09　藏书库实机验收
 
-[109 室图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html) · [全区路线](README.md) · [施工记录](construction.md) · [检查脚本](check.mjs) · [取景脚本](render.mjs) · [生成记录](prompt.txt)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[109 室图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html) · [全区路线](README.md) · [施工记录](construction.md) · [检查脚本](check.mjs) · [取景脚本](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/render.mjs) · [生成记录](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/prompt.txt)
 
 ## 逐室核对
 
@@ -17,7 +19,7 @@
 
 共 109 张设定和 674 张场景图，783 个 WebP 的文件头、尺寸与内容去重检查通过。另存以下带界面实机照。图片都在设计目录，运行时使用 Three.js 几何、Sculta 构件与本地生成的材质。
 
-[![禁典司书之间](field/37.webp)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html)
+[禁典司书之间（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/37.webp) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html)
 
 ## 真实界面和存档
 
@@ -28,7 +30,7 @@
 | 位置 | 实机记录 |
 |---|---|
 | 06 寄存卫所 | [读档恢复](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-restore.jpg) · 旧位置落入柜体，返回原格心，朝向仍为 0.41 弧度 |
-| 37 禁典司书之间 | [挑战前](review/rooms-37.jpg) · [战斗开始](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-37-after.jpg) · 领主沿王座中轴北移两跨，角色和跟随镜头留在原落点 |
+| 37 禁典司书之间 | [挑战前](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/review/rooms-37.jpg) · [战斗开始](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-37-after.jpg) · 领主沿王座中轴北移两跨，角色和跟随镜头留在原落点 |
 | 39 秘仪·蛇文 | [挑战前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-39.jpg) · 按进场方向将对手安置在地纹前方 |
 | 42 墨迹夹层 | [调查](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-42.jpg) · 原事件 wing_3_42 进入 mob_3_1，保留原有名称和战斗规则 |
 | 49 书井藏兵室 | [开箱前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-49.jpg) · [获得炼金秘典](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-49-after.jpg) |

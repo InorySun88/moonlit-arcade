@@ -1,18 +1,20 @@
 # JRPG 弓手 · Blender 设定与动作
 
-[全身母版](model/Archer.blend) · [去发头颈肩](model/Head.blend) · [离线造型对照](model/viewer.html) · [离线走跑](model/field.html) · [引弓视频](review/Draw.mp4) · [左行走、右奔跑](review/Gait.mp4) · [银绫与弓手同帧走跑](review/Yinling.mp4)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[全身母版](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/Archer.blend) · [去发头颈肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/Head.blend) · [离线造型对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/viewer.html) · [离线走跑](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/field.html) · [引弓视频](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Draw.mp4) · [左行走、右奔跑](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Gait.mp4) · [银绫与弓手同帧走跑](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Yinling.mp4)
 
 弓手是新设计的成年角色，尚未命名。造型从已确认的新稿开始，走跑直接复用银绫在游戏中的动画。为方便独立审阅，全部文件放在 `mifuyu/jrpg/`，与上级目录的角色资产、试玩和游戏运行时分开。
 
-[![正面设定、同尺度模型和右前视角](review/Alignment.jpg)](review/Alignment.jpg)
+[正面设定、同尺度模型和右前视角（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Alignment.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Alignment.jpg)
 
-[确认稿](front.png) · [三视图](studies/turn.png) · [五官与表情](studies/face.png) · [服装](studies/costume.png) · [弓与羽箭](studies/kit.png)
+[确认稿](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/front.png) · [三视图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/studies/turn.png) · [五官与表情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/studies/face.png) · [服装](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/studies/costume.png) · [弓与羽箭](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/studies/kit.png)
 
 ## 造型审核
 
-[确认稿、上一版与新版同尺度正面](review/Revision.jpg) · [前后与两侧](review/Turnaround.jpg) · [灰模、布线、去发检视](review/Structure.jpg) · [头饰、肩颈与握弓](review/Details.jpg) · [动作分解](review/Actions.jpg) · [右袖细节](review/Sleeve.jpg) · [旧袖和新袖同帧引弓](review/Sleeve.mp4)
+[确认稿、上一版与新版同尺度正面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Revision.jpg) · [前后与两侧](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Turnaround.jpg) · [灰模、布线、去发检视](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Structure.jpg) · [头饰、肩颈与握弓](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Details.jpg) · [动作分解](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Actions.jpg) · [右袖细节](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Sleeve.jpg) · [旧袖和新袖同帧引弓](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Sleeve.mp4)
 
-[浏览器脸部对照](review/Face.jpg) · [双档同步](review/Dual.jpg) · [横屏步态](review/Mobile.jpg)
+[浏览器脸部对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Face.jpg) · [双档同步](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Dual.jpg) · [横屏步态](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Mobile.jpg)
 
 两个 HTML 文件都内嵌模型、贴图和播放器，下载到本地可用支持 WebGL 2 的浏览器打开。造型页默认以相同投影比例并排显示正面原画和近景模型，切换「脸部」「握弓」和「右袖」会同时调整原画取景。「同步」可在相同视角和时间点比较两档网格。步态页单独载入轻量版，地面按步幅移动。两页均支持拖动旋转、滚轮或双指缩放、去发、布线、逐段拖动和四分之一速播放。
 
@@ -20,15 +22,15 @@
 
 右袖由象牙色外层、深红衬里和翻出的两片下摆组成。袖口有真实开口，花枝跟着布面延伸到金边。上臂系绳固定袖根，`Sleeve.Edge`、`Sleeve.Arc` 和 `Sleeve.Wrap` 控制肘部折叠与前臂翻转，`Sleeve.1–3` 带动垂布。两档 GLB 的外袖和红衬保留相同网格。离线页的「右袖」会跟随动作移动，适合检查手指、护腕和袖边的关系。
 
-[右袖同帧视频](review/Sleeve.mp4) 使用同一画幅并排播放九秒引弓。左边是本分支首版 `659ba1bc`，右边是本次修订。两边的手臂、手指、弓和箭使用相同的动作轨道。满引时可看肘部如何带起布料，归筒时可看袖口与腕带的位置。
+[右袖同帧视频](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Sleeve.mp4) 使用同一画幅并排播放九秒引弓。左边是本分支首版 `659ba1bc`，右边是本次修订。两边的手臂、手指、弓和箭使用相同的动作轨道。满引时可看肘部如何带起布料，归筒时可看袖口与腕带的位置。
 
-[![右袖原画、正侧面与取箭、满引检视](review/Sleeve.jpg)](review/Sleeve.jpg)
+[右袖原画、正侧面与取箭、满引检视（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Sleeve.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Sleeve.jpg)
 
 ## 银绫走跑复用
 
-[![银绫与弓手同帧对照，上为走，下为跑](review/Gait.jpg)](review/Yinling.mp4)
+[银绫与弓手同帧对照，上为走，下为跑（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Gait.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Yinling.mp4)
 
-[同帧视频](review/Yinling.mp4) 左边是 [#153 银绫战斗页](../../yinling/model/field.html)，右边是本角色的 [战斗页](model/field.html)。视频按每秒 60 帧取两页同一周期位置的画面，先走五个周期，再跑七个周期。两页使用各自的材质、身高和背景。[弓手走跑并排](review/Gait.mp4) 可单独检查两个循环的接缝。
+[同帧视频](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Yinling.mp4) 左边是 [#153 银绫战斗页](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/field.html)，右边是本角色的 [战斗页](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/field.html)。视频按每秒 60 帧取两页同一周期位置的画面，先走五个周期，再跑七个周期。两页使用各自的材质、身高和背景。[弓手走跑并排](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Gait.mp4) 可单独检查两个循环的接缝。
 
 重建脚本直接读取游戏的 [Yinling-Field.glb](../../../../dist/art/yinling/Yinling-Field.glb) 中的 `Walk` 和 `Run`。步速与 [游戏播放器](../../../../dist/yinling-model.js) 一致。每个原始关键帧和中点都映射进 Blender，在 30 fps 的时间轴上每四分之一帧采样一次。骨盆、脊柱、胸廓、颈和头沿用原始局部旋转。手臂保留前后摆动，横向为弓、右袖和箭筒留出空间。高跟靴使用自身鞋底和鞋跟的接地点，从脚踝反算膝盖。手腕、握持、发束、裙褶和袖摆按本角色的绑定适配。
 
@@ -51,12 +53,12 @@
 
 | 版本 | 三角面含装备 | 顶点 | 绘制组 | 字节 |
 | --- | ---: | ---: | ---: | ---: |
-| [近景](model/Archer.glb) | 89,214 | 50,468 | 17 | 3,892,248 |
-| [战斗用轻量版](model/Archer-Field.glb) | 39,788 | 24,434 | 17 | 2,105,880 |
+| [近景](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/Archer.glb) | 89,214 | 50,468 | 17 | 3,892,248 |
+| [战斗用轻量版](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/Archer-Field.glb) | 39,788 | 24,434 | 17 | 2,105,880 |
 
 ## 复核与重建
 
-[母版记录](model/inspection.json) · [模型预算](model/budget.json) · [导出检查](model/measurements.json) · [穿插检查](model/clearance.json) · [离线页面检查](model/browser.json)
+[母版记录](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/inspection.json) · [模型预算](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/budget.json) · [导出检查](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/measurements.json) · [穿插检查](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/clearance.json) · [离线页面检查](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/browser.json)
 
 - 在无散装贴图的目录重开母版，重新导出的两档 GLB 逐字节一致。glTF Validator 两档均为 0 错误、0 警告。五指与握柄的最近距离都小于 0.5 毫米，搭弦期间箭尾与弦心的最大偏移为 0.075 毫米。
 - 两档 GLB 以 240 Hz 测量。行走和奔跑时，靴底支撑点相对地面的最大滑动分别为 0.0244、0.0889 毫米，接地高度最大误差为 0.085、0.2779 毫米。与银绫的腿部前后摆角均方根差为 1.21°、1.25°，最大差为 3.12°、2.80°。
@@ -78,4 +80,4 @@
 
 如需重制右袖对照，给录像命令追加 `--previous 文件路径`，输入首版 `659ba1bc` 的 `review/Draw.mp4`，规格为 792 × 960、24 fps、216 帧。
 
-[建模](model/tools/master.py) · [绑定](model/tools/binding.py) · [动作](model/tools/animate.py) · [读取银绫动画](model/tools/gait.mjs) · [走跑重定向](model/tools/gait.py) · [走跑切换](model/tools/transition.mjs) · [弓箭求解](model/tools/draw.py) · [导出采样](model/tools/sample.py) · [减面与封装](model/tools/pack.mjs) · [导出验证](model/tools/verify.mjs) · [右袖检查](model/tools/sleeve.py)
+[建模](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/tools/master.py) · [绑定](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/tools/binding.py) · [动作](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/tools/animate.py) · [读取银绫动画](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/tools/gait.mjs) · [走跑重定向](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/tools/gait.py) · [走跑切换](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/tools/transition.mjs) · [弓箭求解](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/tools/draw.py) · [导出采样](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/tools/sample.py) · [减面与封装](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/tools/pack.mjs) · [导出验证](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/tools/verify.mjs) · [右袖检查](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/tools/sleeve.py)

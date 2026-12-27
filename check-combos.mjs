@@ -12,7 +12,7 @@ import {buildMap} from './dist/area.js'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
 loadTestRules(input)
 const {G,createJourney,slot}=await import('./dist/rpg.js')
-const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingCharge}=await import('./dist/combos.js')
+const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingCharge,pendingAnswer}=await import('./dist/combos.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 // Keep scripted hands stable (in particular, whether 迅雷 is held).
 // The default run is required: fixed rules, then a short seeded walk checking the state after every card.
@@ -567,8 +567,9 @@ const {checkSwarm}=await import('./check-swarm.mjs')
 checkSwarm({G,battle,disciplines,verifyPiles,forecast,index})
 const {checkExpansion}=await import('./check-expansion.mjs')
 checkExpansion({G,world,battle,base,zones,verifyPiles,play,index,disciplines,cardRule})
-checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter),pendingCharge)
-checkChargeCounter(G,createJourney,world,map,slot,pendingCharge)
+checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter),pendingCharge,pendingAnswer)
+const {createSatchel}=await import('./dist/satchel.js')
+checkChargeCounter(G,createJourney,world,map,slot,pendingCharge,createSatchel)
 // Leave room for the planned swap or finisher when a move can push heat to its cap.
 // Keep the original route policy for other weapons. Only dagger counters and the queued sleeve
 // are active decisions, not end-of-round filler to cast merely because they have a vent cost.

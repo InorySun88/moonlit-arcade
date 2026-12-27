@@ -1,6 +1,6 @@
 import {covenants,status,collectSeals} from './friendships.js'
 
-export function showFriendship(trip,npc,txt){
+export function showFriendship(trip,npc,txt,party=false){
   const def=covenants[npc]
   if(!def)return false
   const modal=document.getElementById('friendship'),q=k=>modal.querySelector(k),s=trip.state
@@ -27,7 +27,7 @@ export function showFriendship(trip,npc,txt){
     txt('After Scarlet Moon, level 5 grants a basic weapon and deck. Level 20 grants the signature weapon.','击败绯月后，好感 5 级获得基础武器和卡组，20 级获得专属武器。')
   const offer=q('.bondOffer'),more=q('.bondNext'),back=q('.bondBack'),note=q('[role=status]')
   more.hidden=true;more.textContent=txt('Next reward','下一份回礼')
-  more.onclick=()=>{showFriendship(trip,npc,txt);offer.focus()}
+  more.onclick=()=>{showFriendship(trip,npc,txt,party);offer.focus()}
   const reasons={empty:txt('First find a '+item+' in the castle.','先去城堡寻找'+item+'。'),full:txt('Free one gear slot. Your offering has not been spent.','装备仓库已满。请腾出一格，赠礼尚未消耗。'),
     chapter:txt('Defeat Scarlet Moon first. Your offering has not been spent.','先击败外墙的绯月。赠礼尚未消耗。'),complete:txt('The oath is complete.','誓约已圆满。')}
   note.textContent=reasons[reason]||''
@@ -37,9 +37,9 @@ export function showFriendship(trip,npc,txt){
   back.onclick=()=>modal.close()
   offer.onclick=()=>{
     offer.disabled=true
-    const r=trip.offer(npc,rank)
+    const r=trip.offer(npc,rank,party)
     if(!r.ok){note.textContent=reasons[r.reason]||txt('Speak here again.','请重新交谈。');return}
-    showFriendship(trip,npc,txt)
+    showFriendship(trip,npc,txt,party)
     // A distinct preview button arms the next offer without closing the oath.
     // Repeated taps on the original hand-in cannot spend another seal.
     more.hidden=offer.disabled;offer.disabled=true

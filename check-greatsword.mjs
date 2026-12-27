@@ -154,7 +154,7 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     const deck=Object.entries({arts_zenith_1:3,arts_zenith_2:2,arts_zenith_5:3,arts_zenith_6:3,arts_zenith_9:2,tech_greatsword:2,weapon_greatsword:3,arts_oath_5:2}).flatMap(([id,n])=>Array(n).fill(id))
     const j=journey(5);openDeck(j,'greatsword',deck);throne(j)
     const s=j.state,b=s.battle,e=b.enemies[0]
-    assert.deepEqual([s.lv,s.atk,s.def,b.turn,b.swaps,e.maxhp],[1,19,7,1,0,2646])
+    assert.deepEqual([s.lv,s.atk,s.def,b.turn,b.swaps,e.maxhp],[1,19,7,1,0,4529])
     playDrawn(j,'arts_zenith_1');assert(e.airborne)
     const index=held(s,'arts_zenith_6'),d=G.definition(s,b.hand[index]),before=JSON.stringify(s)
     assert(index>=0&&!G.cardReason(s,index))
@@ -162,12 +162,12 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     assert.equal(JSON.stringify(s),before,'preview must not change RNG, enemy, heat or physical hand')
     const mark=b.events.length;playDrawn(j,'arts_zenith_6')
     const h=b.events.slice(mark).find(e=>e.type==='damage'&&e.skillId===d.id&&e.slam)
-    assert.equal(h.slamDamage,26);assert.match(p.detail,/砸落 \+26(?:\D|$)/)
+    assert.equal(h.slamDamage,45);assert.match(p.detail,/砸落 \+45(?:\D|$)/)
     assert.equal(h.raw,36.280499999999996)
     assert.match(p.note,/单体191%/)
     checkZenithQuote({p,hits:[h]},G.actorAtk(s))
-    assert(!e.airborne);assert.equal(s.rng,687106635);assert.equal(e.hp,2576)
-    console.log('Zenith exact natural first boss: quote +26, landed +26, identical RNG and HP.')
+    assert(!e.airborne);assert.equal(s.rng,687106635);assert.equal(e.hp,4441)
+    console.log('Zenith exact natural first boss: quote +45, landed +45, identical RNG and HP.')
     const field=journey(8);openDeck(field,'greatsword',deck)
     const f=field.state,r=field.room(7,1),prior=[...field.area(1).zones.values()].filter(v=>v.id<r.id&&['战斗','精英'].includes(v.type)).length
     const ctx={zone:1,node:r.id,type:r.type,depth:r.depth,fieldCell:G.exploration.endCell(G.exploration.layout(r)),encounterIndex:r.encounterIndex??prior}

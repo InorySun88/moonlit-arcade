@@ -1,7 +1,7 @@
 import {G,catalog,actual} from './rpg.js'
 import {families,keys,disciplines,stylesOf,category,shadow} from './rules/katana-schools.js'
 import {cardRule,usesHeat,finishTypes} from './combos.js'
-import {html,action,face,description,crest,cardTone,cardSource,ruleLine} from './card-view.js'
+import {html,action,face,paintedFace,retryCardArt,description,crest,cardTone,cardSource,ruleLine} from './card-view.js'
 import {practice} from './practice.js'
 
 const {cards}=catalog,A=G.arsenal
@@ -13,6 +13,9 @@ const limit=(s,id)=>Math.min(s.souls.red[id]||0,G.deckRules.deckCopyLimit(cards[
 const same=(a,b)=>a.join()===b.join()
 const role=c=>c.mantle?'魂卡':c.link?'换武':c.move?category(c.move):'旧藏'
 const starter=A.starter
+// First copies won since the last look at the library, kept in the save.
+const isNew=(s,id)=>!!s.newCards?.includes(id)
+const weapons=s=>s.campaignMode===A.chapter.mode?keys.filter(k=>s.loadouts[k]?.length):keys
 const vents=c=>usesHeat(c.move)||c.move?.school==='lotus'&&!c.move.book
 
 // Only the explicit save action writes a loadout. History belongs to this weapon.
@@ -21,7 +24,7 @@ export function deckDraft(s,family){
   let cursor=0,base=history[0],kept
   function addReason(id){
     const c=cards[id],list=history[cursor]
-    if(!A.fits(id,family))return c?.mantle?families[c.family]+'限定':'不可编入'
+    if(!A.fits(id,family))return c?.mantle?'首胜魂卡在助战槽使用':'不可编入'
     if(G.chapterOne.cardAllowed(s,c)===false)return A.chapter.locked
     if(!s.souls.red[id])return s.campaignMode===A.chapter.mode?A.chapter.unavailable:c.mantle?'首胜'+G.forms.byBoss[c.mantle].lord+'解锁':'Lv.5 解锁'
     if(c.mantle&&list.some(k=>cards[k].mantle))return '只可编入 1 张魂卡'
@@ -104,6 +107,7 @@ export function deckLibrary(s,family,draft,{group='all',kind='all',query='',sort
       rule?.label,rule?.chain,c.move?.lift?'浮空 挑空':''].join(' '))
     return words.every(w=>text.includes(w))
   })
+  if(sort==='default'&&s.newCards)list.sort((a,b)=>isNew(s,b)-isNew(s,a))
   if(sort==='heat')list.sort((a,b)=>(cards[a].move?.heat??Infinity)-(cards[b].move?.heat??Infinity))
   if(sort==='count')list.sort((a,b)=>count(draft,b)-count(draft,a))
   if(sort==='new')list.sort((a,b)=>Number(draft.includes(a))-Number(draft.includes(b)))
@@ -121,20 +125,12 @@ function badge(c){
   return m.use?'排'+m.use:'+'+m.heat
 }
 
-// These four card faces are byte-identical to paintings already loaded on entry.
-// Match the TextureLoader's request mode too: an ordinary <img> has a different cache key.
-const paintedFaces={
-  './art/card_arts_bells_4.webp':'./textures/painting0.webp',
-  './art/card_arts_falcon_2.webp':'./textures/painting1.webp',
-  './art/card_arts_clock_6.webp':'./textures/painting2.webp',
-  './art/card_arts_lastlight_1.webp':'./textures/painting3.webp'
-}
 // A tile is at most 128 CSS px wide (89 on phones), so the 320 px copies fill it on a
 // 3.5x phone or 2.5x desktop. "321w" makes denser screens take the original, never a stretched copy.
 // check-card-thumbs.mjs --write makes them; art without one falls back to the original.
-export const small=src=>/^\.\/art\/[^/]+\.webp$/.test(src)&&!paintedFaces[src]?src.replace('/art/','/art/small/'):''
+export const small=src=>/^\.\/art\/[^/]+\.webp$/.test(src)&&!paintedFace(src)?src.replace('/art/','/art/small/'):''
 function artSource(c,tiled=false){
-  const src=face(c),painting=paintedFaces[src],copy=small(src)
+  const src=face(c),painting=paintedFace(src),copy=small(src)
   if(painting)return 'crossorigin="anonymous" data-card-art="'+src+'" src="'+painting+'"'
   // Such dense screens already hold the original for the tile, so larger views use it too.
   const dense=devicePixelRatio>(innerWidth>960?2.5:3.59)
@@ -142,14 +138,6 @@ function artSource(c,tiled=false){
   return 'data-card-art="'+src+'" '+(tiled?
     'sizes="(max-width:960px) 89px, 128px" srcset="'+copy+' 320w, '+src+' 321w" src="'+src+'"':
     'data-full="'+src+'" src="'+copy+'"')
-}
-function retryCardArt({target:image}){
-  const src=image.dataset?.cardArt
-  if(!src)return
-  delete image.dataset.cardArt
-  image.removeAttribute('crossorigin')
-  image.removeAttribute('srcset')
-  image.src=src
 }
 // Larger views open with the small copy at once, then swap in the decoded original.
 function sharpen(box){
@@ -164,11 +152,11 @@ function sharpen(box){
   }
 }
 
-function tile(id,area,index){
+function tile(id,area,index,fresh){
   const c=cards[id],remove=area==='main',sample=area==='sample'
   const label=remove?'移出':'加入',name=html(c.name)
   return '<div class="deckTile" data-id="'+id+'" data-area="'+area+'" data-index="'+index+'" style="'+tone(c)+'">'+
-    '<button class="deckFace" data-do="inspect '+id+'" aria-label="查看'+name+'">'+
+    '<button class="deckFace" data-do="inspect '+id+'" aria-label="查看'+(fresh?'新卡 ':'')+name+'">'+
     '<img loading="lazy" decoding="async" '+artSource(c,!sample)+' alt="" draggable="false">'+
     '<i class="price'+(usesHeat(c.move)?' vent':'')+'">'+html(badge(c))+'</i>'+
     (remove||sample?'':'<i class="included"></i>')+'<strong>'+name+'</strong></button>'+
@@ -178,8 +166,8 @@ function tile(id,area,index){
 function details(s,d,id){
   const c=cards[id],form=G.forms.byBoss[c.mantle],qty=count(d.list,id),owned=s.souls.red[id]||0
   const error=d.addReason(id),legacy=id.startsWith('monster_'),title=html(c.name)
-  const skills=form?'<details class="origin"><summary>化身专属牌 · '+form.deck.length+' 张</summary><p>'+html(form.rule)+'</p>'+
-    form.deck.map(k=>{const a=G.forms.skills[k];return '<p><b>'+html(a.name)+'</b>　'+html(cardRule(a).label)+'<br>'+html(description(a))+'</p>'}).join('')+'</details>':''
+  const p=form&&G.partyAssists.profiles[form.owner]
+  const skills=p?'<p>固定助战 · '+p.slots.map(slot=>html(G.partyAssists.face(slot.core).name)).join(' → ')+'</p>':''
   return '<div class="detailScroll scroll" style="'+tone(c)+'"><div class="deckArt"><img '+artSource(c)+' alt="">'+
     '<span>'+html(c.rarity)+'</span>'+action('unpin','取消固定','releaseCard')+'</div><div class="cardText"><div class="cardHeading">'+(crest(c)||html(c.school||role(c)))+
     '<small>'+html(role(c))+'</small></div><h3>'+title+'</h3>'+ruleLine(cardRule(c))+
@@ -210,16 +198,26 @@ const markup='<div class="deckBar deckHeading"><select id="weaponSlot" aria-labe
   '<dialog id="deckPopup" aria-labelledby="popupHeading"></dialog>'
 
 export function createDeckEditor(trip,refresh,train,rules){
-  const s=trip.state, drafts=new Map()
+  const s=trip.state, drafts=new Map(), viewed=new Set()
   let family,previousWeapon,settle,generation=trip.runGeneration
   function unsettled(){
     // The phone title reuses the same state object after a confirmed erase.
     // Never carry drafts, kept flags or undo stacks into the next character.
     if(generation!==trip.runGeneration){
-      drafts.clear();family=previousWeapon=undefined;generation=trip.runGeneration
+      drafts.clear();viewed.clear();family=previousWeapon=undefined;generation=trip.runGeneration
     }
     for(const d of drafts.values())d.follow()
     for(const [key,d] of drafts)if(d.unsettled)return key
+  }
+  const waiting=k=>deckLibrary(s,k,[]).some(id=>isNew(s,id)&&!viewed.has(id))
+  const hasNew=()=>!!s.newCards&&weapons(s).some(waiting)
+  // The satchel calls this once a visit is over, like its own marks on gear.
+  function finishVisit(){
+    if(generation===trip.runGeneration)for(const at of [s,s.checkpoint])if(at?.newCards){
+      at.newCards=at.newCards.filter(id=>!viewed.has(id))
+      if(!at.newCards.length)delete at.newCards
+    }
+    viewed.clear()
   }
   function mount(root){
     unsettled()
@@ -255,7 +253,9 @@ export function createDeckEditor(trip,refresh,train,rules){
       preset.innerHTML='<option value="" disabled>自选牌组</option>'+options({mixed:'预设 · 混搭',...names(Object.keys(styles),k=>'预设 · '+styles[k])})
       search.value=''
       order.value='default'
-      selected=draft.list[0]||A.deckKeys(key)[0]
+      const news=deckLibrary(s,key,draft.list).filter(id=>isNew(s,id))
+      news.forEach(id=>viewed.add(id))
+      selected=news[0]||draft.list[0]||A.deckKeys(key)[0]
       inspect.classList.remove('pinned')
       paint()
       library.scrollTop=main.scrollTop=0
@@ -298,7 +298,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       if(!same(shown,ids)||!library.children.length){
         if(!resort||!reorderLibrary(ids)){
           const top=deferScroll?0:library.scrollTop
-          library.innerHTML=ids.map((id,i)=>tile(id,'library',i)).join('')||
+          library.innerHTML=ids.map((id,i)=>tile(id,'library',i,isNew(s,id))).join('')||
             '<div class="emptyDeck">没有符合条件的卡牌'+action('unfilter','清除筛选')+'</div>'
           if(!deferScroll)library.scrollTop=top
         }
@@ -316,9 +316,11 @@ export function createDeckEditor(trip,refresh,train,rules){
         step.title=why||'加入'+cards[id].name
         step.hidden=kind==='monster'
         el.draggable=!why
-        el.classList.toggle('locked',!s.souls.red[id]||kind==='soul'&&!A.fits(id,family))
+        el.classList.toggle('locked',!s.souls.red[id])
         el.classList.toggle('chosen',id===selected)
-        el.querySelector('.included').textContent=n?'×'+n:''
+        const mark=el.querySelector('.included'),fresh=!n&&isNew(s,id)
+        mark.textContent=n?'×'+n:fresh?'新':''
+        mark.classList.toggle('fresh',fresh)
       }
       if(deferScroll)library.scrollTop=0
     }
@@ -328,8 +330,7 @@ export function createDeckEditor(trip,refresh,train,rules){
     }
     function paint(message='',edit,index){
       const list=draft.list,error=draft.error,n=list.length,equipped=A.equipped(s)
-      const offered=s.campaignMode===A.chapter.mode?keys.filter(k=>s.loadouts[k]?.length):keys
-      slot.innerHTML=options(names(offered,k=>families[k]+(k===equipped?' · 起手':'')+(drafts.get(k)?.dirty?' *':'')))
+      slot.innerHTML=options(names(weapons(s),k=>families[k]+(k===equipped?' · 起手':'')+(k!==family&&s.newCards&&waiting(k)?' · 新卡':'')+(drafts.get(k)?.dirty?' *':'')))
       slot.value=family
       preset.value=A.preset(s,family,list)
       button('arm').hidden=equipped===family
@@ -567,5 +568,5 @@ export function createDeckEditor(trip,refresh,train,rules){
     previousWeapon=equipped
     load(family)
   }
-  return Object.assign(mount,{unsettled,settle:done=>settle(done)})
+  return Object.assign(mount,{unsettled,hasNew,finishVisit,settle:done=>settle(done)})
 }

@@ -1,5 +1,7 @@
 # 10　舞踏馆单区验收（初版预览）
 
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
 本页保留最初单区预览的测量值。当前集成版本见[逐室验收与性能](verification.md)和[110 间房图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/10-ballroom/index.html)。
 
 [六层路线](README.md) · [施工与坐标](construction.md) · [复测脚本](check.mjs) · [实机地图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/10-ballroom/review/wmap.jpg)
@@ -38,7 +40,7 @@
 | 触控 | [52F 梯口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/10-ballroom/review/before.jpg) · [触控摇杆加冲刺登至 54F](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/10-ballroom/review/stairs.jpg) · [触控拖动转向](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/10-ballroom/review/turn.jpg) |
 | 悬弦廊 | [栅下](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/10-ballroom/review/closed.jpg) · [升起](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/10-ballroom/review/opened.jpg)。用预览接口切换 devices[6]，观察实际模型动画 |
 
-标题页进入 10 区，点地图地标进入参观，从选房器切换房间，退出后未写入 v3 冒险存档。浏览器 SVG 的全区与局部图分开逐房检查，每份均有 10,074 个格心命中，外包矩形内 3,908 个房外格心均未命中。单区预览地图使用共享预览配色，分层以[实装图](routes.svg)为准。
+标题页进入 10 区，点地图地标进入参观，从选房器切换房间，退出后未写入 v3 冒险存档。浏览器 SVG 的全区与局部图分开逐房检查，每份均有 10,074 个格心命中，外包矩形内 3,908 个房外格心均未命中。单区预览地图使用共享预览配色，分层以[实装图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/10-ballroom/routes.svg)为准。
 
 首轮检查将南侧最后一个包厢收短，两个看台落点移到栏边，壁灯向柱身收进 0.36 米，侧幕柱移至半格交点。外梯门楣按实际落地平台取高。残月露台落点移至 (−24,13)，消除头顶楼板遮住尖顶的问题。
 

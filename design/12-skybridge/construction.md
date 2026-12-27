@@ -1,8 +1,10 @@
 # 12　施工放线
 
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
 [平面数据](../../dist/skybridge-plan.js) · [主体与机关](../../dist/skybridge.js) · [砌体](../../dist/skybridge-masonry.js) · [植物](../../dist/skybridge-gardens.js) · [陈设](../../dist/skybridge-furnish.js)
 
-![月萼、立灯、垂藤篮与绞柄的造型参考](study.png)
+[月萼、立灯、垂藤篮与绞柄的造型参考（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/12-skybridge/study.png)
 
 ## 桥轴和接缝
 

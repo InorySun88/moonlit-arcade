@@ -2,36 +2,18 @@ import * as T from './vendor/three.js'
 import {PI,sin,cos,random,grid,tube,join,clamp,fade} from './geometry.js'
 import {moving,place} from './outer-east.js'
 import {front} from './outer-gate.js'
+import {barbican} from './outer-curtain.js'
 import {pineNeedles} from './skybridge-gardens.js'
 
 const slate=0x515568,limestone=0xa4a6ad,gold=0xe7b86d,red=0x9d2632
 const sides=[-1,1]
 
 export function buildApproach(parts){
-  const {layout,box,put,m,kit:k,cube,rock,drum,plane}=parts
+  const {layout,box,put,m,kit:k,rock,drum,plane}=parts
   const {outer,jump,tree}=layout.curtain
   const needles=pineNeedles()
   const rand=random(43),wall=outer.trigger.z,top=jump.from.h
-  // The old throne line is now a continuous curtain. Leave two openings
-  // at grade and lower the coping beneath the terraces on either side.
-  for(let i=-27;i<=27;i++){
-    const x=i*7.6,roof=i>=-7&&i<=-5||i>=5&&i<=8
-    const h=(roof?jump.to.h:top)-.55,base=i===0?5.62:i===-8?5.36:0
-    box(x,(h+base)/2,wall,7.61,h-base,7.49,m.stone,slate,0,420)
-    for(const s of sides){
-      const p=front(put,x,0,wall+s*3.74,s===1?0:PI)
-      for(const y of [h-1.34,h-5.41,8.2])p(cube,m.trim,0,y,0,7.62,.47,.65,limestone,0,0,0,210)
-      p(k.clusteredPier,m.edge,3.39,0,.06,.53,h,.53,limestone,0,0,0,195)
-      if(i%3===0){
-        p(k.pennon,m.cloth,0,h-14.68,.53,1.57,12.7,.46,red,0,0,0,205)
-        p(k.crownMark,m.bronze,0,h-9.17,.89,1.13,1.64,.16,gold,0,0,0,184)
-      }else p(k.slit,m.glow,0,h-4.92,.07,.31,2.65,.12,gold,0,0,0,163)
-    }
-    if(i< -7||i>14){
-      box(x,h+.36,wall,7.69,.9,7.93,m.edge,limestone,0,330)
-      for(const dx of [-2.61,0,2.61])box(x+dx,h+1.59,wall+3,1.61,1.62,1.36,m.stone,slate,0,330)
-    }
-  }
+  barbican(parts)
   for(const s of sides){
     const p=front(put,0,0,wall+s*3.8,s===1?0:PI)
     p(k.archivolt,m.edge,0,0,.45,2.99,7.19,.59,limestone)
@@ -43,6 +25,8 @@ export function buildApproach(parts){
       for(const y of [1.18,7.84,18.6,top+1.44])p(k.abacus,m.trim,d*6.3,y,.52,2.73,.61,2.36,limestone)
       p(k.pennon,m.cloth,d*6.3,2.16,2.85,1.33,5.42,.41,red)
       p(k.crownMark,m.bronze,d*6.3,4.63,3.21,.83,1.23,.12,gold)
+      // The forecourt basin's foot starts .01 above its origin. Seat it on the 1.147 m altar.
+      if(s<0)p(k.altar,m.bronze,d*3.29,0,1,.52,(1.19+.01*.61)/1.147,.52,gold)
       p(k.basin,m.bronze,d*3.29,1.19,1,.65,.61,.65,gold)
       parts.candles(d*3.29,1.69,wall+s*4.8,8,.45,true)
       // The plinth mesh cuts each corner from (1,.68) to (.68,1).
@@ -103,6 +87,44 @@ export function buildApproach(parts){
   }
   // Fractured scarps span the courtyard. The log has its own walk surface.
   const north=tree.edge.z,south=north+3*7.6
+  // The fractured surface stones are separate dodecahedra: their gaps must
+  // show the body of this bank, not the distant landscape. Set the masonry
+  // back from their irregular faces and below the paving. Never add a walk
+  // surface to the gulf; the fallen tree remains the only crossing.
+  const rockBase=-32,lipTop=-.14,west=-20*2.42-3.62,east=6*2.42+3.62
+  for(const sign of sides){
+    const bank=sign===1?north:south
+    const bays=Math.ceil((east-west)/7.6),width=(east-west)/bays
+    for(let i=0;i<bays;i++)
+      box(west+(i+.5)*width,(rockBase+lipTop)/2,bank-sign*2.72,
+        width,lipTop-rockBase,4.8,m.stone,slate,0,178)
+  }
+  // Close the blind end under the workshop and return the far-side footing
+  // into solid ground. These sit below street level; the rim, the skyline and
+  // the eastern cellar remain open. No cap spans the gap between the banks.
+  box(west,(rockBase+lipTop)/2,(north+south)/2,3.8,lipTop-rockBase,
+    south-north+9.8,m.stone,slate,0,178)
+  const terraceStart=north-2.72-4.8/2
+  const terraceEnd=Math.min(...layout.zones.get(26).cells.map(t=>t.z))-7.6/2
+  box((west+east)/2,(rockBase+lipTop)/2,(terraceStart+terraceEnd)/2,
+    east-west,lipTop-rockBase,terraceStart-terraceEnd,m.stone,slate,0,178)
+  // Across the court, the exposed face of the west rampart ends just below
+  // street level. Back its foot from the Royal Rampart Walk to the western
+  // ladder; a recessed strip under the existing facade leaves the vault and
+  // the entire rift open. The exposed brickwork above grade stays unchanged.
+  const walk=layout.zones.get(488).cells,ladder=layout.zones.get(509).cells
+  const faceX=Math.max(...walk.map(t=>t.x))+7.6/2
+  const nearZ=Math.max(...walk.map(t=>t.z))+7.6/2,farZ=Math.min(...ladder.map(t=>t.z))-7.6/2
+  box(faceX-.55,-2.6,(nearZ+farZ)/2,.9,4.4,nearZ-farZ,m.stone,slate,0,296)
+  // The western end runs under the Royal Works. Its lowest occupied deck
+  // steps up toward the back; only support those existing upper-floor bays.
+  // Leave their cantilevered lips and the air above the roofs in silhouette.
+  for(const t of layout.tiles.values()){
+    if(t.id<750||t.id>=870||t.overpass||t.h<=0||
+       t.x>west||t.x<west-4*7.6||t.z<north||t.z>south)continue
+    const top=t.h-.34
+    box(t.x,(rockBase+top)/2,t.z,7.6,top-rockBase,7.6,m.stone,slate,0,186)
+  }
   for(const sign of sides){
     const bank=sign===1?north:south
     for(let i=-20;i<=6;i++){

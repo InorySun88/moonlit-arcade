@@ -27,9 +27,9 @@ const limits={
   lean:[-.15,.2,0],    // extra forward pitch of the back at full stride, radians
   turnout:[-.2,.35,0]  // extra outward angle of each boot, radians
 }
-export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=[],...style}={}){
+export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=[],groundBoots=false,...style}={}){
   if(!hold.every(side=>side==='right'||side==='left'))throw Error(name+': hold lists right, left or both')
-  const gait={name,height,splay,cadence,hold,fight:{body:1,x:1,z:1,...fight}}
+  const gait={name,height,splay,cadence,hold,groundBoots,fight:{body:1,x:1,z:1,...fight}}
   for(const key of Object.keys(style))if(!limits[key])throw Error(`${name}: unknown gait setting "${key}". Use ${Object.keys(limits).join(', ')}`)
   for(const [key,[low,high,normal]] of Object.entries(limits)){
     const v=style[key]??normal
@@ -41,10 +41,13 @@ export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=
 // height: pelvis above the floor when it differs from the bind pose. splay: angle already
 // modelled into the right and left boot. fight: reach of the shared combat stance.
 // cadence 'hero': shares the hero's footsteps instead of stepping to her own leg length.
+// groundBoots: place each measured sole on the floor instead of preserving a tiny exported bind-pose gap.
 // hold: arms that carry a weapon and so stay on the model's own clip, on the same beat.
 export const gaits={
   yinling:defineGait('yinling'),
   fujino:defineGait('fujino',{cadence:'hero',hold:['right','left']}),
+  // One packed resident, shared by both quality settings; flat Field Post exit only.
+  juzo:defineGait('juzo',{hold:['right','left'],groundBoots:true}),
   akari:defineGait('akari',{cadence:'hero',height:.94,hold:['right','left'],fight:{body:.8,x:.8,z:.8}}),
   // A shorter step keeps her knees inside the long skirt.
   tsubaki:defineGait('tsubaki',{splay:[-.25,.307],stride:.9,hold:['right','left'],fight:{x:.88,z:.9}}),
@@ -306,7 +309,7 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
   }
   limbs.sort((a,b)=>'arm elbow hand'.indexOf(a.from.name.split(' ')[1])-'arm elbow hand'.indexOf(b.from.name.split(' ')[1]))
   const height=gait.height??bind.pelvis.y,flat=[0,0]
-  for(const [i,l] of legs.entries())flat[i]=l.rest.y-l.boot.support(0)
+  for(const [i,l] of legs.entries())flat[i]=gait.groundBoots?0:l.rest.y-l.boot.support(0)
   const world=(bone,top,out)=>{
     out.copy(bone.quaternion)
     for(let p=bone.parent;p&&p!==top;p=p.parent)out.premultiply(p.quaternion)
@@ -432,6 +435,15 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
       model.position.copy(pelvis.position).sub(v.copy(pelvis.position).applyQuaternion(model.quaternion))
     }
   }
+}
+
+// Direct a resident down a flat, straight, animated stage path. Don't give the
+// resident the player's skeleton or change the player's stride. The caller
+// advances the resident's existing upper-body/prop clip before sampling.
+export function flatRun(model,gait){
+  const body=wear(createYinling(),model,gait,{clips:true})
+  const stride=strideLength(1)*body.stride
+  return distance=>body.at(1,distance/stride)
 }
 
 // A character with her own root, idle clip and hands. The caller adds weapon and cloth.

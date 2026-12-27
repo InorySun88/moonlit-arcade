@@ -19,6 +19,11 @@ const spell=/cc003|cc005|cc010|cc007|ch3007|lord|secret|court_(ember|thread|tide
 const blue=0x80e5ff,gold=0xffc365,red=0xff244b,violet=0xb278ff
 const heroPoint=V(0,0,2.13)
 const weaponColors={daggers:0xff638c,greatsword:0xffd78a,hammer:0xff7b3a,spear:0x69ffdc,bow:0x89dfff,whip:0xff5688,special:0xc3a0ff}
+// A disposable practice journey cannot call a party assist. Keep its hidden
+// model cold; the actual campaign battle retains the normal prewarm/retry.
+export function shouldWarmGuide(s,campaignBattle){
+  return campaignBattle&&!!s.battle&&(!!s.openingLesson||G.partyAssists.roster(s).some(p=>p.id==='fujino'))
+}
 export function skillTint(id,style=catalog.cards[id]?.move?.school,family=catalog.arsenal.styles[style]?.family||catalog.cards[id]?.link?.family){
   const soul=G.forms.skills[id]?.aspect||catalog.cards[id]?.mantle
   if(soul)return G.forms.byBoss[soul].tone
@@ -45,7 +50,8 @@ const activeColor=values=>{
 const enemyLayout=[
   [[0,0,-1.35]],
   [[-1.052,0,-1.035],[1.049,0,-1.582]],
-  [[0,0,-.733],[-1.32,0,-1.713],[1.32,0,-1.728]]
+  [[0,0,-.733],[-1.32,0,-1.713],[1.32,0,-1.728]],
+  [[-.76,0,-.79],[.76,0,-.94],[-1.59,0,-2.12],[1.59,0,-2.14]]
 ]
 // A clone volley runs alongside the body, without adding extra swings to its animation.
 function mirrorBeats(c){
@@ -86,8 +92,14 @@ export function cues(events,action,lord,actors,guest){
   if(action.type==='potion')c=add('strike','回复药','player','potion','player')
   for(const e of events){
     if(e.type==='card-start'){
-      const ally=e.source==='fujino'
-      c=add(ally?'assist':'strike',e.name,ally?'fujino':'player',e.id,e.targets?.[0])
+      if(e.assist==='juzo'){
+        c=add('assist',e.name,e.source,e.id,e.targets?.[0])
+        c.assistant='juzo';c.ranged=true;c.heavy=true;c.tint=gold
+        continue
+      }
+      const ally=e.source==='fujino'||e.assist==='fujino'
+      c=add(ally?'assist':'strike',e.name,e.assist?e.source:ally?'fujino':'player',e.id,e.targets?.[0])
+      if(e.assist){c.assistant=e.assist;c.ally=ally}
       const effect=e.effectId||e.id
       if(effect==='katana_basic')c.form=e.form||1
       const d=catalog.cards[effect]||G.forms.skills[effect]
@@ -160,6 +172,7 @@ export function cues(events,action,lord,actors,guest){
     }else if(e.type==='enemy-windup'||e.type==='enemy-support'){
       c=add('enemy',e.name,e.actor,e.skillId,e.target);c.phase=e.artPhase;c.turn=e.turn
       if(e.charged){c.release=true;c.label='紫盾未破 · 蓄力释放'}
+      if(e.answer)c.label='抢攻 · 紫盾减四分之一'
       if(e.heat>0)c.thermal=e
       if(e.combo>1)c.label='追击 · 第'+e.combo+'击'+(e.added?' · 热量+'+e.added+'%':'')
     }else if(e.type==='damage'||e.type==='heal'||e.type==='dodge'||e.type==='miss'||e.type==='evade'||e.type==='parry'){
@@ -180,7 +193,7 @@ export function cues(events,action,lord,actors,guest){
       c=add('warning',e.name,e.actor,e.id,e.actor)
       c.phase=e.artPhase||'charge';c.rupture=e.id==='phase_2';c.fromPhase=c.rupture?null:'special';c.shield=e.violet
       c.label=Math.round(100*e.hp)+'% 转阶 · '+e.title
-      c.bonus=e.bonus
+      c.bonus=e.bonus;c.answer=e.answer;c.continuesTurn=e.continuesTurn
     }else if(e.type==='shield-break'){
       // Keep subsequent hits on the same strike. The barrier shatters on contact.
       const x=add('break','破盾 · 虚弱',e.actor,e.skill,e.actor)
@@ -210,7 +223,12 @@ export function cues(events,action,lord,actors,guest){
   for(const clip of clips){
     const {id,kind,hits,source,falls,name}=clip
     if(kind==='assist'){
-      if(hits.length)score(clip)
+      if(clip.assistant==='juzo'){
+        // Match the existing scene's Volley clip. Its single committed
+        // support hit is shown at the authored impact, not as a sword move.
+        clip.span=6.6;clip.impact=clip.last=4.32
+        clip.hits=hits.map(h=>({...h,at:clip.impact,step:0}))
+      }else if(hits.length)score(clip)
       else{clip.drawSword=!!catalog.cards[id]?.link;clip.entry=clip.drawSword?1.12:0;clip.span=clip.entry+.92}
       out.push(clip);if(falls.length)out.push({kind:'vanish',falls,span:.72});continue
     }
@@ -262,7 +280,7 @@ function readyToDefer(node,solo){
   for(const child of node.children)if(!readyToDefer(child,solo))return false
   return true
 }
-export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide}){
+export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide,postGunner}){
   let trip=campaign
   const resident=hero,weapons=new WeakMap(),clones=new Set()
   function weaponFor(fighter){
@@ -290,7 +308,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     m.position.set(sin(a)*.879,cos(a)*.879,0);m.rotation.z=-a;selector.add(m)
   }
   selector.rotation.x=-PI/2;selector.visible=false;scene.add(selector)
-  let echo
+  let echo,watchedGuide,watchedPost,failedSpirit=''
   const actors=new Map(),stage=lights.sky.material.uniforms.stage
   const pos=V(),target=V(),point=V(),dir=V(),from=V(),to=V(),focus=V()
   const rift=new T.Vector4()
@@ -315,15 +333,51 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   function clearActors(){
     for(const a of actors.values())releaseActor(a)
     clones.clear();party.clear()
-    echo?.release();echo=null
+    echo?.release();echo=null;failedSpirit=''
   }
   function dress(spirit){
     if(spirit&&spirit!==echo?.id){
-      echo?.release()
+      echo?.release();echo=null
       echo=createFoe(spirit,tex)
+      echo.root.visible=false
       echo.id=spirit
       scene.add(echo.root)
     }
+  }
+  function assistState(id){
+    if(id==='juzo')return postGunner?.loadState||'failed'
+    return id==='fujino'?(guide?.loadState||'failed'):failedSpirit===id?'failed':'ready'
+  }
+  function warmGuide(retry=false){
+    if(!guide||guide.ready)return
+    const task=guide.prepare(retry)
+    if(!task||task===watchedGuide)return
+    watchedGuide=task
+    // Model completion only refreshes the current control. Never enqueue a cast:
+    // selection, turn, or even the entire journey may have changed meanwhile.
+    task.then(()=>{if(active&&watchedGuide===task)ui.assistChanged?.()})
+  }
+  function prepareAssist(id){
+    if(id==='juzo'){
+      const state=assistState(id)
+      if(state==='idle'||state==='loading'){
+        const task=postGunner?.prepare()
+        if(task&&task!==watchedPost){
+          watchedPost=task;task.then(()=>{if(active&&watchedPost===task)ui.assistChanged?.()})
+        }
+      }
+      // If loading actually fails, use the author's permitted neutral caption
+      // instead of locking the campaign or displaying a different actor.
+      return assistState(id)==='failed'?'ready':assistState(id)
+    }
+    if(id==='fujino'){
+      if(!guide?.ready)warmGuide(assistState(id)==='failed')
+      return assistState(id)
+    }
+    // Lords are synchronous authored rigs. Instantiate the exact selected one
+    // before committing damage; first() reuses it for all three beats.
+    try{dress(id);failedSpirit=''}catch(error){failedSpirit=id;console.warn('助战模型载入失败',error)}
+    return assistState(id)
   }
   function aspect(){
     return clip.aspect||(!locked||clip.kind==='intro'||clip.kind==='veil'?s().battle?.morph?.owner:null)
@@ -349,15 +403,26 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     a.root.visible=a.shadow.visible=!a.hiddenForCut
     return a
   }
-  function placeEnemies(){
-    const b=s().battle
+  // Rule results arrive before animation. Keep tiny arrival rosters until their
+  // first visible impact, including when a single card clears the final wave.
+  const arrivals=new Map()
+  function showArrival(target){
+    const units=arrivals.get(target)
+    if(!units)return
+    for(const u of units)arrivals.delete(u.instanceId)
+    placeEnemies(units)
+  }
+  function placeEnemies(incoming){
+    const b=incoming?{...s().battle,enemies:incoming,enemyIndex:0}:s().battle
     if(!b)return
-    buffs=buffsOf(b)
-    if(actors.size&&!b.enemies.some(e=>actors.has(e.instanceId)))clearActors()
-    clones.clear()
-    for(const c of b.clones||[])clones.add(c.id)
-    party.set([...clones])
-    const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(2,count-1)]
+    if(!incoming){
+      if(b.wave<=1&&actors.size&&!b.enemies.some(e=>actors.has(e.instanceId)))clearActors()
+      buffs=buffsOf(b)
+      clones.clear()
+      for(const c of b.clones||[])clones.add(c.id)
+      party.set([...clones])
+    }
+    const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(incoming||b.waves?.length||b.wave>1?3:2,count-1)]
     let imageIndex=0
     for(const [i,e] of b.enemies.entries()){
       if(e.reflectionOf){
@@ -397,7 +462,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     for(const a of actors.values())if(!b.enemies.some(e=>e.instanceId===a.key))releaseActor(a)
     selected=b.enemyIndex
-    dress(b.morph?.owner||contractId(b.summon?.id))
+    if(!incoming)dress(b.morph?.owner||contractId(b.summon?.id))
   }
   function approach(c){
     const victim=actors.get(c.hits[0]?.target)||actors.get(c.target)
@@ -441,11 +506,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       locked=false;clip=rest;age=0
       outcome=trip.receipt?.outcome||''
       placeEnemies()
+      if(trip===campaign&&outcome==='win'&&!s().battle&&!trip.receipt.altarPromise&&actors.size)rewardFrames=2
       if(!inCombo(s().battle)&&!outcome)withdraw()
       ui.complete()
       return
     }
     clip=queue.shift();age=0;clip.cursor=0;clip.spent=false
+    showArrival(clip.hits?.[0]?.target||clip.target)
     if(clip.kind==='strike'&&clip.family){
       if(clip.family!==blade.family)poise=null
       blade.equip(clip.family,clip.tint)
@@ -461,7 +528,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(clip.kind==='strike'&&!clip.magic)approach(clip)
     if(['enemy','turn','warning','rise','cooling'].includes(clip.kind)){
       withdraw()
-      for(const a of actors.values())a.airborne=false
+      // A same-turn shield is a cue, not a landing. Keep each staged actor's
+      // own launch/slam state; later hits in this batch may still change it.
+      if(!clip.continuesTurn)for(const a of actors.values())a.airborne=false
       clip.turnEnd=true
     }
     const spirit=aspect()||contractId(clip.id)||summonedBy(clip.id)||contractId(s().battle?.summon?.id)
@@ -478,7 +547,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           if(a.kneel&&(a.down||!clip.rupture))a.riseAt=clock
           a.sealed=true;a.integrity=1;a.sealAt=a.blockAt=clock;a.down=0
         }
-        point.copy(a.home);point.y+=a.height*a.root.scale.y*.58
+        point.copy(warning&&a.airborne?a.root.position:a.home);point.y+=a.height*a.root.scale.y*.58
         fx.bang(point,warning?violet:gold,true,warning?'ward':false)
         if(!warning){a.recoil=clock+.395;shake=.042}
       }
@@ -542,6 +611,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function run(events,action){
     if(locked)return
+    arrivals.clear()
+    for(const e of events)if(e.type==='breach-wave')for(const u of e.units)arrivals.set(u.instanceId,e.units)
     queue=cues(events,action,lord,actors,trip.actor)
     // A later stagger can also end during an enemy turn without a phase change.
     for(const e of s().battle?.enemies||[]){
@@ -638,8 +709,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     shadow.scale.set(1.81,.935,1)
     fx.clear();placeEnemies()
     const b=s().battle
+    lights.waveLanterns=!!b?.encounterContext?.fieldPostAmbush
     const lead=b?.enemies[b.enemyIndex]
-    if(b&&s().openingLesson)guide?.prepare()
+    if(shouldWarmGuide(s(),trip===campaign))warmGuide()
+    if(G.partyAssists.pending(s()))prepareAssist('juzo')
     fieldBoss=!trip.style&&!!catalog.monsters[lead?.monsterId]?.fieldBoss
     queue=outcome?[]:[{kind:'intro',name:b.name,span:1.097,source:lord||fieldBoss?lead.instanceId:null,
       phase:lord||fieldBoss?G.bossArtPhase(s(),lead):null,tint:actors.get(lead?.instanceId)?.energy}]
@@ -648,7 +721,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(){
-    active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
+    rewardFrames=0
+    lights.waveLanterns=false
+    arrivals.clear()
+    watchedGuide=watchedPost=null;active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
     trip.actor?.sheathe?.()
     trip=campaign
     hero.firstPerson(false)
@@ -669,7 +745,25 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     for(const a of actors.values())a.post?.reset()
     queue=[];glow={};shake=freeze=0;fx.clear();first()
   }
+  let rewardFrames=0
+  // The result camera still needs each combatant’s position, size and shadow.
+  // Only their invisible battle model has finished; the field actor and shared
+  // materials/textures retain their own lifetimes. Never touch a temporary cut.
+  function retireRewardModels(){
+    if(!active||locked||outcome!=='win'||trip!==campaign||s().battle||!trip.receipt||trip.receipt.altarPromise)return
+    for(const a of actors.values())if(a.root.visible||a.shadow.visible||a.hiddenForCut)return
+    for(const [key,a] of actors){
+      if(a.retired)continue
+      const {root,shadow,home,id,height,shade,energy,lordScale,sealed,hoverY,image}=a
+      a.release()
+      root.clear();scene.add(root)
+      actors.set(key,{key,root,shadow,home,id,height,shade,energy,lordScale,sealed,hoverY,image,gone:true,retired:true,
+        release:()=>root.removeFromParent()})
+    }
+  }
   function update(t,dt,speed=1){
+    // Present the reward first. An immediate Continue uses close() as usual.
+    if(rewardFrames&&!--rewardFrames)retireRewardModels()
     let delta=dt*speed
     if(freeze>0){
       const pause=min(delta,freeze)
@@ -685,7 +779,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     clock+=delta;age+=delta
     const k=clip.kind,span=clip.span,q=clamp(age/span)
     if(k==='cooling')ui.cooling?.(lerp(clip.thermal.from,clip.thermal.to,q))
-    const portrait=k==='portrait',isMe=clip.source==='player',attack=k==='strike',enemy=k==='enemy'
+    const portrait=k==='portrait',isMe=clip.source==='player'||!!clip.assistant,attack=k==='strike',enemy=k==='enemy'
     const contract=contractId(clip.id)
     const morph=aspect(),summon=morph||summonedBy(clip.id)||contractId(s().battle?.summon?.id)
     const magic=clip.magic,evade=attack&&clip.id?.includes('retreat')
@@ -697,7 +791,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if((!locked||clip.ally)&&s().battle)selected=s().battle.enemyIndex
     const targetId=clip.hits?.[0]?.target||clip.target
     const foe=actors.get(targetId)||actors.get(s().battle?.enemies?.[selected]?.instanceId)||actors.values().next().value
-    const ally=clip.ally&&foe&&guide?.ready
+    const cover=clip.assistant==='juzo'&&foe,ally=clip.ally&&foe&&guide?.ready
     const source=actors.get(clip.source)
     const firstAt=clip.impact||.41,lastAt=clip.last||.42
     const strike=attack&&!magic,spin=strike&&clip.spin
@@ -758,7 +852,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(hide&&a.root.visible){a.hiddenForCut=true;a.root.visible=a.shadow.visible=false}
       if(!hide&&a.hiddenForCut){a.hiddenForCut=false;a.root.visible=a.shadow.visible=!a.gone}
     }
-    const wide=shoulder||ally||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
+    const wide=shoulder||ally||cover||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
     const pov=!ending&&!cutIn&&!wide&&!landingCut&&!riseCut
     hero.firstPerson(pov)
     if(motionPose)motionPose.eyeView=pov
@@ -876,7 +970,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       contactPoint.x+=sin(angle)*surface;contactPoint.z+=cos(angle)*surface
       contactPoint.y+=close?1.32+model.position.y:foe.height*giant*.618
     }else contactPoint.y+=(foe?.height||1.84)*(foe?.root.scale.x||1)*.618
-    if(ally)guide.assist(hero,foe.home,contactPoint.y,clip,age,clock)
+    if(cover)postGunner?.assist(hero,foe.home,age)
+    else if(ally)guide.assist(hero,foe.home,contactPoint.y,clip,age,clock)
     let pending
     if(clip.gains?.length&&age>=firstAt&&!clip.applied){
       clip.applied=true
@@ -894,7 +989,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         }
       }
       while(clip.cursor<impacts.length&&impacts[clip.cursor].at<=age){
-        const h=impacts[clip.cursor++],a=actors.get(h.target)
+        const h=impacts[clip.cursor++]
+        showArrival(h.target)
+        const a=actors.get(h.target)
         const friendly=h.target==='player'||!a
         const heal=h.type==='heal',miss=h.type==='miss'||h.type==='dodge'||h.type==='evade'
         const parry=h.type==='parry'
@@ -1276,5 +1373,5 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }
-  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},equip,begin,update,run,skip,close,pick}
+  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},assistState,prepareAssist,equip,begin,update,run,skip,close,pick}
 }

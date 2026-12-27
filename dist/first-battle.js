@@ -66,10 +66,16 @@ export function nextLesson(G,s,step,skip=false){
   if(step!=='hp')return false
   l.plan=deal(G,s);l.count=0;dealStep(G,s,l);return true
 }
-export function lessonAllows(s,a){
+// Copies with the same face are the same card to a player, so any of them follows the lesson.
+export const sameCard=(G,s,a,b)=>{
+  const x=G.definition(s,a),y=G.definition(s,b)
+  return a===b||!!x&&!!y&&x.origin===y.origin&&x.name===y.name
+}
+export const lessonCard=(G,s,uid)=>s.openingLesson.step==='card'&&sameCard(G,s,uid,s.openingLesson.uid)
+export function lessonAllows(G,s,a){
   if(!active(s))return true
   const l=s.openingLesson
-  return l.step==='card'&&a.type==='play'&&s.battle.hand[a.index]===l.uid&&(!l.discard||(a.choice?.length===1&&a.choice[0]===l.discard))
+  return a.type==='play'&&lessonCard(G,s,s.battle.hand[a.index])&&(!l.discard||(a.choice?.length===1&&sameCard(G,s,a.choice[0],l.discard)))
 }
 export function lessonAfterCard(G,s,l){
   if(active(s)&&l===s.openingLesson&&l.step==='card'){l.count++;dealStep(G,s,l)}

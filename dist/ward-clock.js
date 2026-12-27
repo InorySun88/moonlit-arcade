@@ -185,6 +185,11 @@ route(915,89,879)
 route(894,37)
 route(953,494)
 route(923,924)
+route(953,948) // weave through the roses; leave the laurel-side bolt a meaningful return
+route(950,951) // the galleries pass the bequest bay on the way back to the choir
+route(934,933) // return to the lever stair after crossing the choir
+route(890,895) // follow the meridian around the ground-floor instruments
+route(974,980) // a clear path round the east glazing; no elite-room toll
 landings.push(...[[881,875,53],[887,881,56],[888,887,56],[892,893,59],[893,895,59],[898,896,59],[898,899,59],[911,917,55],[902,905,8],[905,910,7],[910,915,6],[908,914,13],[929,928,59],[933,937,5],[931,934,7],[939,940,53],[940,941,54],[945,946,56],[957,959,13],[961,966,52],[966,969,52],[969,962,52],[960,968,6],[977,982,8],[981,982,57],[977,981,10],[983,984,5],[986,988,9],[987,979,58],[968,91,53],[937,91,54],[933,90,52],[912,90,54],[915,89,56],[879,89,54]])
 const shortcuts=[[886,897,'泄雨闸'],[899,895,'晨昏线门'],[913,907,'回流闸'],[925,924,'退火风门'],
   [936,942,'砂范暗门'],[958,949,'折桂暗扉'],[987,981,'归巢风门']]

@@ -27,6 +27,8 @@ export const whip={
     b.cracks=art.cracks;b.lash=d.origin||d.id
     for(const [i,x] of art.strikes.entries())for(const [id,n] of struck[i]||[]){
       const e=b.enemies.find(e=>e.instanceId===id)
+      // A lethal lash may already have replaced this unit's entire wave.
+      if(!e)continue
       if(x.reap)e.states=e.states.filter(x=>x.id!=='荆棘')
       else if(d.move.school==='briar')stack(s,e,{thorn:n},thornCap)
     }

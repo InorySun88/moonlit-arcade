@@ -1,5 +1,7 @@
 # 藤乃 · 原画参考与生成提示词
 
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
 本组使用内置 imagegen，白底立绘、表情及分件均单独生成。总图按照《月蚀迷城》银绫人物设定集的版式排印，文字与色板单独排版。
 
 ## 持剑正面原图
@@ -213,25 +215,25 @@ Show ONE perfectly straight complete sword vertical with its crown-like cutout g
 
 按银绫的面部和发丝 UV 布局绘制藤乃专用贴图。镜框、镜片、耳坠、花簪均为单独的网格。
 
-### [M01 面部](model/face.png)
+### [M01 面部](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/model/face.png)
 
-参考顺序为[银绫面部 UV](../../../dist/textures/anime.webp)、[E01 平静](studies/e01-calm.png)。
+参考顺序为[银绫面部 UV](../../../dist/textures/anime.webp)、[E01 平静](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/studies/e01-calm.png)。
 
 ```text
 Use case: precision-edit, identity-preserve. Production of a face albedo texture for a rigged JRPG character. Image ONE is strictly a TEMPLATE FOR UV LAYOUT, supplied by our game. Image TWO is the identity, palette and drawing style to use, the original adult greatsword wielder Fujino aged 26. Draw a SQUARE face-only UV texture matching the tight straight-on composition and facial landmark layout of image 1 extremely closely. Replace the entire identity with that of image 2. No spectacles, hair ornaments or earrings, those will be separately modeled. Absolutely unobstructed bare face and ears. Comb ALL dark aubergine black-purple hair completely back very tightly behind the ears, no bangs, fringe, stray hairs, locks or strands at all. Forehead temples completely clear. Only tiny slivers of dark hair along edges, like image 1. Exactly frontal facing the viewer, head straight, neutral slight hint of knowing gentle smile like second image, sympathetic, confident and mature. Preserve the second image’s extremely beautiful slim elongated golden amber anime eyes with fine sharp ink dark winged upper lashes, warm dusty mauve shadow, bright honey bottom of iris, deep pupil, delicate bright highlights, subtle thin eyebrow arch tinted dark plum, warm pale softly rosy skin, faint blush high on cheeks, tiny illustrated anime nose, small closed mouth, delicately glossy pink lips. Keep the one small distinctive brown beauty mark underneath HER LEFT eye on the viewer's RIGHT cheek in the same position as image 2. No other marks. Her elegant oval tapering jaw comes to a delicate anime pointed chin. Same commercial Japanese game painted illustration as 2. Flat diffuse lighting, no shadows from hair on skin. Use all of image area. EXACT placement matching image 1: pupils centered at x 31% and 69%, both eyes y 48.5% of height, brows y 40%, nose tip y 66%, mouth centered y 81%, tip of chin at 99% lower edge, ears at both edges. No neck, no shoulders. No glasses or any accessories. No borders type captions guides typography or watermarks. No photographic detail, no realism, no chibi.
 ```
 
-### [M02 发丝](model/hair.png)
+### [M02 发丝](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/model/hair.png)
 
-参考顺序为[银绫发丝 UV](../../../dist/textures/pearl.webp)、[E01 平静](studies/e01-calm.png)。
+参考顺序为[银绫发丝 UV](../../../dist/textures/pearl.webp)、[E01 平静](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/studies/e01-calm.png)。
 
 ```text
 Use case: illustration-story. Draw an albedo texture for geometry of the glossy black-plum colored hair of Fujino, my illustrated JRPG character from reference 2. The first image is ONLY a compositional template for a very narrow 1:2 portrait rectangle filled from edge to edge by straight parallel long hair locks, 6–8 vertical locks with no visible end or root. The hair is the dark nearly black plum hair in image 2. Palette exactly from 2: very dark deep black grape aubergine (midtone #382339), elegant burgundy mauve purple reflected cool highlights and sharp silky dusty rose sheen in a few fine tapered strands. Rich dark shadows, no hard white broad sparkles. Beautiful highly detailed hand-painted Japanese anime game asset, slightly flowing long smooth locks with many individual fine brushstrokes and sharp delicate highlights that track straight from top to bottom vertically. NO background, no titles, no head, no face, no jewelry or flowers, only the hair swatch full bleed, no horizontal elements, no white hair, no photorealism. Even illumination, equal value at top and bottom edges.
 ```
 
-### [M03 藤纹织锦](model/brocade.png)
+### [M03 藤纹织锦](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/model/brocade.png)
 
-参考顺序为[V03 背面](studies/v03-back.png)、[C03 藤花长摆裙](studies/c03-skirt.png)。
+参考顺序为[V03 背面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/studies/v03-back.png)、[C03 藤花长摆裙](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/studies/c03-skirt.png)。
 
 ```text
 Use case: texture. A production texture UV albedo sheet for the game 3D model of this original character Fujino from image 1 and 2. A square flat swatch atlas, THREE adjacent tall silk fabric panels, edge-to-edge with NO MARGINS NO SPACE BETWEEN and NO text. Total rectangular flat fill, not a garment, no people, no border outside the textiles. Vertical from top edge to bottom edge, equal height. FULL LEFT HALF (exactly 50% of image width): a flat dark imperial grape purple kimono brocade (#542247) like the draping outer silk of image 1, extremely elegant subtle tone on tone Japanese wisteria leaf jacquard woven all over, with a narrow brilliant golden gilt illustrated floral continuous embroidery band, gold ink scrollwork with Japanese flowers and two very fine bright gold piping lines running vertically along EACH vertical edge of this purple fabric (the first and last 10% width of the purple fabric). The center of the purple cloth has no gold. SECOND PANEL (next 25 percent of image, 50-75% width) is ivory-white satin, warm pale rose-gold floral botanical wisteria motifs woven all over, like the white frills in image 2. THIRD PANEL (far right quarter of image width, 75-100%) is light orchid-purple (#AD77B2) satin lining with fine pale lilac wisteria jacquard filigree woven all over. All panels are flawlessly vertical even rectangular strips, no perspective, NO FOLDS, no ripples, no horizontal trim, no cast shadows, no highlights, bright even flat diffuse albedo across texture for 3D UV mapping. Sharp sophisticated hand painted gothic Japanese game illustration, fine metallic leaf line work and luminous silky jacquard. Do not show any part of the character, no background at all, only the 3 strips filling the exact square.

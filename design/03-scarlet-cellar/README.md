@@ -1,8 +1,10 @@
 # 03　猩红酒窖 · 北窖
 
-[分层地图](proposal/plan.html) · [逐室表](rooms.md) · [施工与纵剖](construction.md) · [门禁与存档规格](specs.md) · [步行与性能验收](acceptance.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![从折桥门向北，悬杯的倒影落在出发点前，木板从左侧伸向半空](review/north/threshold.webp)
+[分层地图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/proposal/plan.html) · [逐室表](rooms.md) · [施工与纵剖](construction.md) · [门禁与存档规格](specs.md) · [步行与性能验收](acceptance.md)
+
+[从折桥门向北，悬杯的倒影落在出发点前，木板从左侧伸向半空（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/threshold.webp)
 
 **北窖 143 间，5,785 格。** 其中地下 127 间，两座塔的外楼各 8 间。酒窖南段 38 间只计在[一区外墙](../01-outer-wall/README.md)。北窖入口在 527 水脉沉闸后面，534 运酒暗门另通[二区大道](../02-triumphal-avenue/citadel.md)。两扇门可以按任一顺序开启。
 
@@ -12,7 +14,7 @@
 
 | 向前一步，辨认两道下行梯和高廊上的镜面 | 到断桥尽头俯看东岸，右下方的梯子通向桥底 |
 |---|---|
-| ![水流分岔](review/north/decision.webp) | ![从断桥俯看东岸](review/north/edge.webp) |
+| [水流分岔（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/decision.webp) | [从断桥俯看东岸（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/edge.webp) |
 
 ### 第三杯敬谁
 
@@ -22,7 +24,7 @@
 
 | 在西岸抬头看酒液穿过上下两道桥 | 从梁下接近失名酒窟 |
 |---|---|
-| ![悬杯下的西岸](review/north/rain.webp) | ![活着的守杯人和空位](review/north/keeper.webp) |
+| [悬杯下的西岸（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/rain.webp) | [活着的守杯人和空位（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/keeper.webp) |
 
 ### 跟着金灯到放气室
 
@@ -30,13 +32,13 @@
 
 | 120 榨汁间北侧的分酒拱廊 | 121 从梁上俯看井沿 | 03 从井沿仰看酒钟和梁底 |
 |---|---|---|
-| ![榨汁间北侧](review/north/arcade.webp) | ![悬槽梁上](review/north/high.webp) | ![井沿栈道上](review/north/low.webp) |
+| [榨汁间北侧（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/arcade.webp) | [悬槽梁上（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/high.webp) | [井沿栈道上（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/low.webp) |
 
 **初次过废洗场走东边。** 从 07 沿金线向东过 06 悬梁桥，北端是 11 红髓坛。到西边的 48 转绞盘，就能放下回哨所的吊桥。北行到 13 放气室泄压，醒酒器停流，鲸骨码头撤下一名护卫。此后沿蓝灯向下，经 126 蓝灯祈室到 15 逆潮闸。
 
 | 53 桥下水洞，头顶是 06 | 17 从南岸望向放下的吊桥 | 13 放气室，金线在阀前转蓝 |
 |---|---|---|
-| ![废洗场深处](review/north/below.webp) | ![吊桥已放下](review/north/span.webp) | ![放气室](review/north/valve.webp) |
+| [废洗场深处（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/below.webp) | [吊桥已放下（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/span.webp) | [放气室（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/valve.webp) |
 
 ### 闸前的三枚印
 
@@ -44,11 +46,11 @@
 
 | 过早来到闸前 | 泄压、到过大道并开城门后 |
 |---|---|
-| ![三枚印全暗时提示三项条件](review/north/need3.jpg) | ![开闸后可通行](review/north/open.jpg) |
+| [三枚印全暗时提示三项条件（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/need3.jpg) | [开闸后可通行（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/open.jpg) |
 
 早到时，向南回蓝灯祈室，在东边用回水镜。只要到过 126，入口侧的镜门也会开启。两端都能直接返回，不消耗物品。闸心到入口步行 **45.60 米**，包括走到镜前和从镜面走到门心的距离。全程不借镜门，放桥后走 **920.28 米**。
 
-[![南窖双闩、折桥门、逆潮闸和双塔背面的关系](scheme.png)](scheme.svg)
+[南窖双闩、折桥门、逆潮闸和双塔背面的关系（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/scheme.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/scheme.svg)
 
 ## 绕远路能得到什么
 
@@ -62,13 +64,13 @@
 
 共 24 间宝箱房，含 17 件固定遗物。19 间休息室沿用一区的白翼圣像。银绫转向雕像，屈膝完成祈祷，回复生命并记录归返地点。
 
-![落杯祷所，银绫面朝白翼圣像屈膝](review/north/prayer.webp)
+[落杯祷所，银绫面朝白翼圣像屈膝（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/prayer.webp)
 
 ## 房间与图稿
 
-[![四幅分层平面，含入口和塔楼放大图](routes.png)](routes.svg)
+[四幅分层平面，含入口和塔楼放大图（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/routes.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/routes.svg)
 
-[交互图](proposal/plan.html)可按浅层、中层、深层和塔楼筛选，也可按编号查找。室内陈设沿用[最初的取景稿](study.png)与[原 101 间五视图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html)，旧版图册的门位和房数保留作历史比对。本版路线以[逐室表](rooms.md)、[纵剖](structure.svg)和[实机验收](acceptance.md)为准。
+[交互图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/proposal/plan.html)可按浅层、中层、深层和塔楼筛选，也可按编号查找。室内陈设沿用[最初的取景稿](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/study.png)与[原 101 间五视图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html)，旧版图册的门位和房数保留作历史比对。本版路线以[逐室表](rooms.md)、[纵剖](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/structure.svg)和[实机验收](acceptance.md)为准。
 
 ## 参考地图与空间取舍
 

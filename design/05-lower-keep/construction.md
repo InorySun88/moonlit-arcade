@@ -1,8 +1,10 @@
 # 05　塔基施工与校核
 
-[全城方位](../castle-atlas.html) · [六层放线](routes.svg) · [井心横剖](approach.svg) · [房间表和走法](README.md) · [实机验收](acceptance.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-[![拆层轴测和四段路线标高](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/structure.png)](structure.svg)
+[全城方位](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.html) · [六层放线](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/routes.svg) · [井心横剖](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/approach.svg) · [房间表和走法](README.md) · [实机验收](acceptance.md)
+
+[拆层轴测和四段路线标高（图示）](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/structure.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/structure.svg)
 
 ## 基点与层高
 

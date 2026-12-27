@@ -10,9 +10,11 @@
 
 [**Play now · 立即游玩**](https://eclipse.inoryworks.com/) · [Castle atlas · 城堡图鉴](design/README.md) · [中文介绍](#中文介绍) · [MIT License](LICENSE)
 
-[![Castle atlas: the thirteen interconnected districts of Eclipse Saga](design/castle-atlas.jpg)](design/README.md)
+[Castle atlas: the thirteen interconnected districts of Eclipse Saga（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.jpg) · [原图/详情](design/README.md)
 
 </div>
+
+> **Runtime-only checkout / 游戏运行资产归档：** [历史设计素材、恢复索引和构建输入说明](design/ASSET-ARCHIVE.md)。
 
 ## The game
 
@@ -71,7 +73,7 @@ npm test
 
 GitHub Actions runs regression checks covering combat rules, traversal, story progression, character animation, and asset handling. The [handbook](HANDBOOK.md#运行与检查) includes targeted checks and browser test commands.
 
-Issues and pull requests are welcome. Describe the problem, include reproduction steps and the affected device/browser, and provide test results for a proposed change. For character motion work, read [AGENTS.md](AGENTS.md) and the [shared locomotion guide](design/characters/shared/README.md). For world or gameplay changes, start with the [design index](design/README.md) and the corresponding acceptance criteria.
+Issues and pull requests are welcome. Describe the problem, include reproduction steps and the affected device/browser, and provide test results for a proposed change. All contributors and coding agents must follow the [runtime asset policy in AGENTS.md](AGENTS.md): keep editable masters, backups and review media local; only ship reduced runtime assets and lightweight validation files. The required GitHub check rejects new/modified design artifacts, including temporary commits. For character motion work, read [AGENTS.md](AGENTS.md) and the [shared locomotion guide](design/characters/shared/README.md). For world or gameplay changes, start with the [design index](design/README.md) and the corresponding acceptance criteria.
 
 ## Documentation
 

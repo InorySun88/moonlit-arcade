@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {readFileSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
-import {characterAssets,shippedFiles} from './dist/character-assets.js'
+import {characterAssets,modelFile,packedLite,shippedFiles} from './dist/character-assets.js'
 import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
 import {createFoe} from './dist/foes.js'
 import {practiceRoster,latestChoice} from './dist/practice-roster.js'
@@ -23,14 +24,54 @@ const select=new EventTarget();select.value='1';bindModelQuality(select)
 const set=v=>{select.value=v;select.dispatchEvent(new Event('input'))}
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const until=async f=>{const end=Date.now()+30000;while(!f()){if(Date.now()>end)throw Error('timed out');await wait(20)}}
+// The standing tour drives facial expressions only. No steps or card motions.
+function checkSakuya(skin){
+  const faces=[],head=skin.scene.getObjectByName('Head')
+  skin.scene.traverse(o=>{if(o.morphTargetInfluences)faces.push(o)})
+  assert(skin.has('Idle')&&skin.has('Expressions')&&head&&faces.length)
+  const names=['Smile','Doubt','Stern','Rebuke','Surprise','Sorrow','Stillness']
+  for(const face of faces)assert.deepEqual(Object.keys(face.morphTargetDictionary),names)
+  for(let i=0;i<8;i++){
+    skin.sample('Expressions',i+.5)
+    for(const face of faces)assert.deepEqual(face.morphTargetInfluences,names.map((_,j)=>Number(i===j+1)))
+    if(i)assert(head.quaternion.angleTo(new T.Quaternion())>0,'Missing expression head pose '+i)
+  }
+  skin.sample('Idle',2.26)
+  for(const face of faces)assert.equal(face.morphTargetInfluences[6],1,'Idle blink')
+}
+// The standing tour drives facial expressions only. No steps or card motions.
+function checkMakoto(skin){
+  const face=skin.scene.getObjectByProperty('isSkinnedMesh',true),limbs=[]
+  skin.scene.traverse(o=>{if(o.isBone&&/^(Hand|Foot)[LR]$/.test(o.name))limbs.push(o)})
+  assert.equal(limbs.length,4)
+  const pose=()=>{skin.scene.updateMatrixWorld(true);return limbs.map(o=>o.matrixWorld.toArray())}
+  const still=pose()
+  for(let i=1;i<=8;i++){
+    const clip='E0'+i
+    assert(skin.has(clip));skin.sample(clip,0)
+    assert.deepEqual(face.morphTargetInfluences,Array.from({length:8},(_,j)=>Number(i>1&&j===i-1)),clip)
+    assert.deepEqual(pose(),still,clip+' changed the stance')
+  }
+  skin.sample('Blink',.12);assert.equal(face.morphTargetInfluences[face.morphTargetDictionary.Blink],1)
+  if(skin.tier==='lite')for(const name of ['10 • Broadcloth','16 • Silk']){
+    let map
+    skin.scene.traverse(o=>{if(o.material?.name===name)map=o.material.map})
+    assert(map?.isTexture,'Missing Lite texture: '+name)
+  }
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
   for(const [v,tier] of [['1','lite'],['0','lite'],['2','full']]){
     set(v);assert(await skin.start());assert.equal(skin.tier,tier);assert.equal(group.children.length,1)
     let n=0,bone;skin.scene.traverse(o=>{if(o.isSkinnedMesh)n+=o.geometry.index?.count??o.geometry.attributes.position.count;if(o.isBone&&!bone)bone=o})
-    assert(n>0&&bone);const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
-    skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+    assert(n>0&&bone)
+    if(id==='sakuya')checkSakuya(skin)
+    else if(id==='makoto')checkMakoto(skin)
+    else{
+      const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
+      skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+    }
     if(v!=='0')size.push(n)
   }
   skin.stop();assert.equal(group.children.length,0);assert(size[1]>size[0],id);sizes[id]=size
@@ -38,7 +79,114 @@ for(const id of Object.keys(characterAssets)){
   globalThis.gc?.()
 }
 assert(images>=100)
+// The explicit technical preview is not a playable character or boss. Both
+// approved model tiers must fit the shared standing body exercises and the
+// diagnostic hand markers must track their skin, instead of the hidden driver.
+{
+  const [{createYinling},{standingCombatPreview},{readSkeleton}]=await Promise.all([
+    import('./dist/yinling.js'),import('./dist/standing-combat-preview.js'),import('./dist/locomotion.js')])
+  const hero=createYinling(),skin=characterModel('makoto',hero.root),preview=standingCombatPreview(skin,hero)
+  const mark=(side)=>hero.root.getObjectByName('Shared motion test · '+side+' hand')
+  const v=new T.Vector3(),w=new T.Vector3()
+  for(const [value,tier] of [['1','lite'],['2','full']]){
+    set(value);assert(await skin.start());assert.equal(skin.tier,tier)
+    const {bones}=readSkeleton(skin.scene)
+    const draw=(t,animate)=>{
+      skin.sample('E05',0);assert(preview.draw(t,animate))
+      hero.root.updateMatrixWorld(true)
+      for(const side of ['right','left'])assert(mark(side).getWorldPosition(v).distanceTo(bones[side+' hand'].getWorldPosition(w))<1e-6)
+      return bones['right hand'].getWorldPosition(v).clone()
+    }
+    // Sample the actual skinned vertices at the bench's floor. This is a
+    // shallow rehearsal only: full wind-up and fall are intentionally absent.
+    const floor=()=>{
+      let low=Infinity
+      skin.scene.traverse(o=>{
+        if(!o.isSkinnedMesh)return
+        for(let i=0;i<o.geometry.attributes.position.count;i++){
+          o.getVertexPosition(i,v);o.localToWorld(v);low=Math.min(low,v.y)
+        }
+      })
+      assert(low>=-.01,tier+' shared preview clipped the stage: '+low)
+    }
+    const idle=draw(0,false);floor()
+    preview.next(0)
+    assert(draw(1,false).distanceTo(idle)>.4)
+    for(const t of [0,.25,.5,.65,.75,.8,.85,1,1.35,1.75,2.1]){draw(t,true);floor()}
+    preview.next(0)
+    assert(draw(.4,false).distanceTo(idle)>.08)
+    for(const t of [0,.2,.4,.8,1.15]){draw(t,true);floor()}
+    preview.next(0)
+    assert(draw(0,false).distanceTo(idle)<1e-6)
+    assert(!skin.has('Attack')&&!skin.has('Recover'),'the release is still a standing skin')
+  }
+  preview.hide();assert.equal(mark('right').parent.visible,false)
+  preview.stop();skin.stop();assert(!mark('right')&&!mark('left'))
+  console.log('PASS: explicit shared-motion technical preview on both Makoto tiers; paired hand markers, shallow motion floor, release unchanged')
+}
+// A packed copy that is lost, damaged or not a model gets one try at its plain export. An actor that
+// has left, changed quality or simply loaded asks for nothing more.
+{
+  const serve=globalThis.fetch,name=u=>u.pathname.split('/').at(-1)
+  try{
+    for(const id of packedLite){
+      const [one,two]=shippedFiles(id,'lite'),plain=modelFile(id,'lite'),not=gzipSync('not a model')
+      const flip=async u=>{const b=await readFile(u);b[b.length-6]^=255;return new Response(b)}
+      const faults={
+        'part one 404':(u,n)=>n===one&&new Response('',{status:404}),'part two 404':(u,n)=>n===two&&new Response('',{status:404}),
+        'part two offline':(u,n)=>{if(n===two)throw TypeError('offline')},'damaged':(u,n)=>n===two&&flip(u),
+        'no model inside':(u,n)=>n===one?new Response(not.subarray(0,9)):n===two&&new Response(not.subarray(9))
+      }
+      const run=async(fault,after=()=>{})=>{
+        gets=[];set('1');const group=new T.Group(),skin=characterModel(id,group)
+        globalThis.fetch=async(input,opt)=>{
+          const u=new URL(input.href??input.url??input,import.meta.url)
+          if(u.protocol==='blob:')return serve(input,opt)
+          const n=name(u);gets.push(n);after(n,skin)
+          return await fault(u,n)||new Response(await readFile(u))
+        }
+        return {group,skin,ok:await skin.start()}
+      }
+      let r=await run(()=>null);assert(r.ok);assert.deepEqual(gets,[one,two],'a healthy copy is downloaded once');r.skin.stop()
+      for(const [label,fault] of Object.entries(faults)){
+        r=await run(fault);assert(r.ok,id+' keeps her stand-in: '+label);assert.equal(r.group.children.length,1)
+        assert.deepEqual(gets,label==='part one 404'?[one,plain]:[one,two,plain],id+' '+label);r.skin.stop()
+      }
+      // Everything fails: one try each, then the stand-in as before.
+      r=await run(()=>new Response('',{status:404}));assert(!r.ok);assert.deepEqual(gets,[one,plain]);r.skin.stop()
+      // She leaves, or the quality changes, while the damaged part is on its way.
+      r=await run(faults['part two 404'],(n,skin)=>{if(n===two)skin.stop()})
+      await wait(30);assert.deepEqual(gets,[one,two],id+' left the scene');assert.equal(r.group.children.length,0)
+      r=await run(faults['part two 404'],n=>{if(n===two)set('2')})
+      await until(()=>r.skin.tier==='full');assert(!gets.includes(plain),id+' changed quality');r.skin.stop()
+    }
+  }finally{globalThis.fetch=serve}
+}
 function synthetic(label){const scene=new T.Group();scene.name=label;return {scene,animations:[new T.AnimationClip('Idle',1,[])]}}
+// A late parse after switching back or leaving must never replace the current body.
+for(const id of ['sakuya','makoto']){
+  const host=new T.Group(),requests=[]
+  const actor=characterModel(id,host,()=>{},()=>{},(_,tier,signal)=>new Promise((ok,bad)=>requests.push({tier,signal,ok,bad})))
+  set('2')
+  const first=actor.start(),full=synthetic('full')
+  requests[0].ok(full);assert(await first)
+  set('1');const failed=actor.refresh()
+  assert.deepEqual(host.children,[full.scene])
+  requests[1].bad(Error('503'));assert(!await failed)
+  assert.equal(actor.scene,full.scene)
+  const retry=actor.refresh()
+  set('0');assert.equal(requests.length,3)
+  set('2');assert(requests[2].signal.aborted)
+  set('1');const newer=actor.refresh()
+  requests[2].ok(synthetic('stale'));assert(!await retry)
+  assert.deepEqual(host.children,[full.scene])
+  requests[3].ok(synthetic('lite'));assert(await newer)
+  assert.equal(actor.tier,'lite');assert.equal(host.children.length,1)
+  set('2');const exit=actor.refresh()
+  actor.stop();assert(requests[4].signal.aborted)
+  requests[4].ok(synthetic('late'));assert(!await exit)
+  assert.equal(host.children.length,0)
+}
 const pending=[]
 set('1')
 const host=new T.Group(),skin=characterModel('sosuke',host,()=>{},()=>{},(_,level,signal)=>new Promise((ok,bad)=>pending.push({level,signal,ok,bad})))
@@ -276,4 +424,4 @@ let played=0,lent=0
   }
   globalThis.fetch=models
 }
-console.log('PASS: 18 real lightweight/full pairs; 36 GLTF parses, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')
+console.log('PASS: '+Object.keys(sizes).length+' real lightweight/full pairs, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')

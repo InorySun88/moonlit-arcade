@@ -6,13 +6,7 @@
     "node": ">=24.4"
   },
   "scripts": {
-    "build": "node tools/rebuild.mjs",
-    "surfaces": "node tools/rebuild.mjs --surfaces",
-    "audit": "node tools/rebuild.mjs --audit",
-    "render": "node tools/rebuild.mjs --plates",
-    "test": "node verify.mjs",
-    "reels": "node tools/play.mjs --reels",
-    "browser": "node tools/play.mjs"
+    "test": "node runtime/check-export.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

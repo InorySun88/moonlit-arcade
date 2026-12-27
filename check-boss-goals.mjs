@@ -57,7 +57,14 @@ function checkSettledCycle(mode){
   const cycle=s=>s.realWorld.bossCycles.lord_0, won=cycle(saved.state)
   const rewards=s=>JSON.stringify([s.fragments,s.gold,s.xp,s.lv,s.items,s.materials,s.souls,s.equipmentMastery,s.permanent,s.lastBattle])
   assert(won.defeated&&won.targets.some(steals)&&!saved.state.permanent.stealUnlocked)
-  const contents=new Map([[saveSlot(mode),JSON.stringify(saved)]])
+  // The historical v6 remains separate; prove rejection of the original.
+  const oldKey=saveSlot(mode).replace('.v7','.v6'),original=JSON.stringify(saved)
+  const contents=new Map([[oldKey,original]])
+  const rejected=createJourney(world,map,{getItem:k=>contents.get(k)??null,setItem:()=>assert.fail('old saved fight must not be rewritten')},1,mode)
+  assert(rejected.incompatible&&!rejected.saved);assert.equal(contents.get(oldKey),original)
+  // Test-fixture setup only, to retain the independent boss cooldown check.
+  for(const at of [saved.state,saved.state.checkpoint])at.storySaveVersion=13
+  contents.set(saveSlot(mode),JSON.stringify(saved))
   const storage={getItem:k=>contents.get(k)??null,setItem:(k,v)=>contents.set(k,v)}
   const resume=()=>{const j=createJourney(world,map,storage,1,mode);assert(j.saved&&!j.incompatible);j.begin();return j}
   const frozen=(s,balance)=>{

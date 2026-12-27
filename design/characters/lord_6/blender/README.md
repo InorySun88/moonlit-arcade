@@ -1,16 +1,18 @@
 # 失翼园丁·蔷薇 · 缠枝花杖
 
-[全身工程](Qiangwei.blend) · [头肩](Head.blend) · [近景](Qiangwei.glb) · [战斗](Qiangwei-Field.glb) · [离线对照](viewer.html) · [短片](review/motion.mp4) · [逐帧记录](review/README.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![失翼园丁·蔷薇](review/plate.png)
+[全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_6/blender/Qiangwei.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_6/blender/Head.blend) · [近景](Qiangwei.glb) · [战斗](Qiangwei-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_6/blender/viewer.html) · [短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_6/blender/review/motion.mp4) · [逐帧记录](review/README.md)
+
+[失翼园丁·蔷薇（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_6/blender/review/plate.png)
 
 ### 造型与来源
 
-浮游庭园领主。设计原图与主线 designs 一致。展示按正面稿本人右手立杖、左手松开。卡面和 实装 都是双手，原杖轴坐标右手 −131、左手 +131 mm。保留双手施术和起身时左手拄杖。化身使用花园流派的鞭术。缠枝花杖、荆棘藤鞭、花根绽放是工程内称呼。 [设定图](../lord_6.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
+浮游庭园领主。设计原图与主线 designs 一致。展示按正面稿本人右手立杖、左手松开。卡面和 实装 都是双手，原杖轴坐标右手 −131、左手 +131 mm。保留双手施术和起身时左手拄杖。化身使用花园流派的鞭术。缠枝花杖、荆棘藤鞭、花根绽放是工程内称呼。 [设定图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_6/lord_6.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
 
 沿用原模型的五官、眼妆、玫粉长发、花冠、刺绣叶甲和花杖。重塑下颊、眼角、唇颏、后脑与颈根，追加卷发、乳白花簇、金叶、肩瓣、裙链与三层前裙。缩窄花萼，保留原腰间 19 片花瓣的开合。旧树根腿为整体可旋转的花座，没有髋膝踝。按藤条连通关系分出左右腿，分别绑定到新关节，增加五趾根须。保留花杖总长 1.732 m，收紧握区的藤条，补杖首花瓣。指尖按 14.9 mm 柄半径贴合，松手形态来自原游戏 fingers。保留招牌开花、回落起身、独立眨眼、Smile 和 Focus，瞳孔方向固定。
 
-基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](../../yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
+基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
 
 ### 动作
 
@@ -25,7 +27,7 @@
 
 ### 交付与边界
 
-两档同一套 108 骨、7 张内嵌图、57 段动作和 5134 个时刻，分别为 386,358 / 160,795 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 3927 个，另加 1207 个接地或握持修正时刻。两档各复核 6481 个插值姿势，鞋底最低 -0.7259 mm。详见[记录](review/README.md)与[预算](budget.json)。
+两档同一套 108 骨、7 张内嵌图、57 段动作和 5134 个时刻，分别为 386,358 / 160,795 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 3927 个，另加 1207 个接地或握持修正时刻。两档各复核 6481 个插值姿势，鞋底最低 -0.7259 mm。详见[记录](review/README.md)与[预算](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_6/blender/budget.json)。
 
 右手握杖的 Walk 和 Run 与银绫空手朝向最多差 125.56°。短鞭柄有绕轴翻腕调整，报告同时保留手掌旋转和柄轴夹角。为不让起鞭的末节穿过发冠，生根第 8 帧鞭梢改道约 694 mm。原版浇灌等在切换姿势时跳变，平滑后最大杖头偏移 805.15 mm，伏地拄杖最大约 292 mm。树根不模拟扎入地面，花裙与发束随骨骼运动，极端回身仍可能局部叠压。
 

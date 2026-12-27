@@ -1,6 +1,7 @@
 // 语言选择跨刷新、跨模式、跨次打开都要留住；手机竖屏提示在标题页载入前就得用对语言。
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {saveSlot} from './dist/save-slots.js'
 import {runInNewContext} from 'node:vm'
 const read=name=>readFileSync(new URL('./dist/'+name,import.meta.url),'utf8')
 const game=read('game.js').split('\n'),line=s=>{const l=game.filter(v=>v.trim().startsWith(s));assert.equal(l.length,1,s);return l[0]}
@@ -68,23 +69,44 @@ assert.equal(open(readOnly.href,readOnly.saved).english(),false)
 assert.equal(new URL(readOnly.route('challenge'),root).searchParams.get('lang'),'zh')
 
 // Run the standalone manager's real startup, including its warning/focus and return link.
-function manager(href,saved,blocked=false){
-  const slots=new Map([[key,saved],['eclipse.moonlit.rpg.v6.challenge','unchanged-v6']])
+const current=saveSlot('challenge'),legacy='eclipse.moonlit.rpg.v6'
+function manager(href,saved,{entries=[[current,'current challenge progress']],blocked=false}={}){
+  const slots=new Map([[key,saved],...entries]),changes=[]
   const nodes=new Map(),el=id=>nodes.get(id)??nodes.set(id,{focus(){},querySelector:()=>el('image')}).get(id)
   const context={URL,URLSearchParams,location:new URL(href),document:{getElementById:el,body:{dataset:{page:'save'}},documentElement:{}},
     addEventListener(){},localStorage:{getItem(k){if(blocked)throw Error('blocked');return slots.get(k)??null},
-    setItem(){assert.fail('页面打开不应修改语言或存档')},removeItem(){assert.fail('未确认，不得删除存档')}}}
+      setItem(k,v){changes.push(['set',k]);slots.set(k,v)},removeItem(k){changes.push(['remove',k]);slots.delete(k)}}}
   runInNewContext(plain('save-slots.js')+'\n'+plain('language.js')+'\n'+plain('save/manager.js').replaceAll('import.meta.url',JSON.stringify(root+'save/manager.js')),context)
-  return {lang:context.document.documentElement.lang,title:el('saveTitle').textContent,back:new URL(el('keepSave').href),stored:slots.get(key)}
+  assert.deepEqual(changes,[],'打开存档管理页不得改动任何存档、备份或偏好')
+  return {slots,remove:el('eraseSave'),lang:context.document.documentElement.lang,
+    get title(){return el('saveTitle').textContent},get detail(){return el('saveStatus').textContent},back:new URL(el('keepSave').href)}
 }
 for(const [query,saved,lang,title] of [['','en','en','Challenge · Delete this local save?'],['&lang=zh','en','zh-CN','闯关档 · 删除本机存档？'],['&lang=en','zh','en','Challenge · Delete this local save?'],['',null,'zh-CN','闯关档 · 删除本机存档？']]){
   const v=manager(root+'save/?mode=challenge'+query,saved)
-  assert.equal(v.title,title);assert.equal(v.lang,lang);assert.equal(v.stored,saved)
+  assert.equal(v.title,title);assert.equal(v.lang,lang);assert.equal(v.slots.get(key),saved);assert.equal(v.remove.hidden,false)
   assert.equal(v.back.pathname,'/');assert.equal(v.back.search,'?mode=challenge'+query)
 }
-const denied=manager(root+'save/?mode=challenge&lang=en','zh',true)
+// Confirming deletion removes this mode's current slot and backup, not its legacy or the other mode.
+const keep=[[legacy+'.challenge','v6 progress'],[legacy+'.challenge.backup','v6 backup'],
+  [saveSlot('all-cards'),'other progress'],[saveSlot('all-cards')+'.backup','other backup']]
+const live=manager(root+'save/?mode=challenge','en',{entries:[...keep,[current,'current progress'],[current+'.backup','current backup']]})
+assert.equal(live.remove.hidden,false);live.remove.onclick()
+assert.equal(live.title,'Challenge · Save deleted');assert.equal(live.remove.hidden,true)
+assert.deepEqual(live.slots,new Map([[key,'en'],...keep]))
+
+// A v6 primary OR a backup alone is evidence of an incompatible save. Never offer deletion or migrate it.
+for(const mode of ['challenge','all-cards'])for(const suffix of ['','.backup'])for(const lang of ['zh','en']){
+  const other=saveSlot(mode==='challenge'?'all-cards':'challenge'),oldKey=legacy+(mode==='challenge'?'.challenge':'')+suffix
+  const entries=[[oldKey,'unchanged old bytes'],[other,'other progress']]
+  const v=manager(root+'save/?mode='+mode,lang,{entries})
+  const en=lang==='en',name=mode==='challenge'?(en?'Challenge':'闯关档'):(en?'All Cards':'全卡档')
+  assert.equal(v.title,name+' · '+(en?'Incompatible save':'存档不兼容'))
+  assert.equal(v.detail,en?'Your old save is unchanged. Return to the title to start a new game.':'旧版存档已保留，请返回标题页开始新游戏。')
+  assert.equal(v.remove.hidden,true);assert.deepEqual(v.slots,new Map([[key,lang],...entries]))
+}
+const denied=manager(root+'save/?mode=challenge&lang=en','zh',{blocked:true})
 assert.equal(denied.title,'Challenge · Cannot read saves')
-const deniedZH=manager(root+'save/?mode=challenge',null,true)
+const deniedZH=manager(root+'save/?mode=challenge',null,{blocked:true})
 assert.equal(deniedZH.title,'闯关档 · 无法读取存档')
 
 // 竖着拿手机打开：旋转提示早于游戏模块出现，也要用记住的语言。

@@ -1,6 +1,8 @@
 # 椿与返棘 · 图稿记录
 
-最终基准为[持鞭正面](tsubaki-front.png)。28 岁，171 厘米。本人右手握直柄，左手托两圈鞭身。左鬓白山茶与低偏髻，右耳金坠，右腰有皮扣，右腿从裙衩露出。方向一律按角色本人。主体与分件均由内置 imagegen 绘制。高清总图把独立图按原比例排版，三视图统一发顶和鞋底基线。排版文字、编号与色板单独制作。
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+最终基准为[持鞭正面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)。28 岁，171 厘米。本人右手握直柄，左手托两圈鞭身。左鬓白山茶与低偏髻，右耳金坠，右腰有皮扣，右腿从裙衩露出。方向一律按角色本人。主体与分件均由内置 imagegen 绘制。高清总图把独立图按原比例排版，三视图统一发顶和鞋底基线。排版文字、编号与色板单独制作。
 
 ## 原画修订
 
@@ -126,9 +128,9 @@ Lock every part outside the face to the source illustration. Preserve her exact 
 
 先用持鞭正面定出 A07。A07 是收纳形态，持鞭状态的 U 形弧、两圈和白梢依照获批正面。正侧背图中不可见的背领、发髻、靴跟和皮扣内面据正面推定。E01 是其余七张表情的共同输入。
 
-### [V01 正面](studies/v01-front.png)
+### [V01 正面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v01-front.png)
 
-参考顺序为[tsubaki-front.png](tsubaki-front.png)。
+参考顺序为[tsubaki-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)。
 
 ```text
 Use case: identity-preserve. A single full-length UNARMED orthographic model turnaround study of Tsubaki from this game's approved illustration. Exact same adult 28-year-old Japanese anime woman, same face, poised calm half-smile, narrow wine-red eyes, 171cm tall, about eight heads tall, soft curves, same proportions, original finely hand-painted dark fantasy JRPG rendering. Her glossy black hair is swept to a broad LOW side chignon behind her own LEFT ear with a single ivory camellia above it on her LEFT temple, one thin gold drop earring ONLY on her RIGHT. Retain the exact dark mulberry-red velvet fitted wrap gown, low back collar with gold piping, crossed V front, narrow embroidered cuff sleeves, black obi with gold and cream camellia woven into it, narrow braided red tie knotted on her own LEFT with two dangling fine gold tips, a single open dark leather whip keeper at her own RIGHT hip on a short strap, gold-trimmed high slit above her bare RIGHT leg, tonal camellia embroidery low on her LEFT skirt hem, pointed black boots with gold accents and high heels. Same garment cut and hem ends just above the ankles. No trousers or hosiery.
@@ -136,9 +138,9 @@ Neutral relaxed symmetrical standing pose for character modeling, forearms and h
 FRONT ELEVATION looking directly towards viewer. Level head, level shoulders, torso, pelvis, knees and both boot toes square to viewer. Shift her arms into a relaxed low A pose, elbows straight, open fingers a little clear of hips, palms towards thighs. Stand with feet slightly apart, legs straight. Viewer's LEFT has the gold earring, open leather keeper and slit revealing her right leg. Viewer's RIGHT has the ivory camellia and side bun, gold tie ends and burgundy hem flowers. Keep exact same identity, materials, cut, color and detailing as the approved armed art.
 ```
 
-### [V02 右向侧面](studies/v02-profile.png)
+### [V02 右向侧面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v02-profile.png)
 
-参考顺序为[v01-front.png](studies/v01-front.png)、[tsubaki-front.png](tsubaki-front.png)。
+参考顺序为[v01-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v01-front.png)、[tsubaki-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)。
 
 ```text
 Use case: identity-preserve. A single full-length UNARMED orthographic model turnaround study of Tsubaki from this game's approved illustration. Exact same adult 28-year-old Japanese anime woman, same face, poised calm half-smile, narrow wine-red eyes, 171cm tall, about eight heads tall, soft curves, same proportions, original finely hand-painted dark fantasy JRPG rendering. Her glossy black hair is swept to a broad LOW side chignon behind her own LEFT ear with a single ivory camellia above it on her LEFT temple, one thin gold drop earring ONLY on her RIGHT. Retain the exact dark mulberry-red velvet fitted wrap gown, low back collar with gold piping, crossed V front, narrow embroidered cuff sleeves, black obi with gold and cream camellia woven into it, narrow braided red tie knotted on her own LEFT with two dangling fine gold tips, a single open dark leather whip keeper at her own RIGHT hip on a short strap, gold-trimmed high slit above her bare RIGHT leg, tonal camellia embroidery low on her LEFT skirt hem, pointed black boots with gold accents and high heels. Same garment cut and hem ends just above the ankles. No trousers or hosiery.
@@ -146,9 +148,9 @@ Neutral relaxed symmetrical standing pose for character modeling, forearms and h
 Image 1 is the exact unarmed design and proportion reference, image 2 for details only. Turn the whole figure exactly 90 degrees to face RIGHT on the page. True strict right-facing SIDE PROFILE, including head, eye, nose, torso, hips, legs and toes pointing right, a single eye visible. We see her own RIGHT ear with its lone gold teardrop and her right side with the keeper and the slit at the forward edge of the skirt. The ivory flower is on the hidden far side of the head, do NOT place it above this visible ear. The low chignon is partly visible BEHIND the nape on the far side, swept hair from temple into bun. The visible arm hangs down in alignment with the side of the body, hand relaxed. Show the natural projection of the bust, low collar falling away at the nape, the back curvature and drape of the skirt and the heel profile of her boot. The far arm and leg line up occluded behind the near ones. Preserve the same height of head, shoulders, belt, slit, fingers, boot tops, hem, heel as in image 1.
 ```
 
-### [V03 背面](studies/v03-back.png)
+### [V03 背面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v03-back.png)
 
-参考顺序为[v01-front.png](studies/v01-front.png)、[tsubaki-front.png](tsubaki-front.png)。
+参考顺序为[v01-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v01-front.png)、[tsubaki-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)。
 
 ```text
 Use case: identity-preserve. A single full-length UNARMED orthographic model turnaround study of Tsubaki from this game's approved illustration. Exact same adult 28-year-old Japanese anime woman, same face, poised calm half-smile, narrow wine-red eyes, 171cm tall, about eight heads tall, soft curves, same proportions, original finely hand-painted dark fantasy JRPG rendering. Her glossy black hair is swept to a broad LOW side chignon behind her own LEFT ear with a single ivory camellia above it on her LEFT temple, one thin gold drop earring ONLY on her RIGHT. Retain the exact dark mulberry-red velvet fitted wrap gown, low back collar with gold piping, crossed V front, narrow embroidered cuff sleeves, black obi with gold and cream camellia woven into it, narrow braided red tie knotted on her own LEFT with two dangling fine gold tips, a single open dark leather whip keeper at her own RIGHT hip on a short strap, gold-trimmed high slit above her bare RIGHT leg, tonal camellia embroidery low on her LEFT skirt hem, pointed black boots with gold accents and high heels. Same garment cut and hem ends just above the ankles. No trousers or hosiery.
@@ -156,165 +158,165 @@ Neutral relaxed symmetrical standing pose for character modeling, forearms and h
 The first image is the exact unarmed design and proportion reference, the second for materials only. Rotate the entire unarmed woman precisely 180 degrees, a TRUE REAR elevation from the BACK. Back of head, neck, shoulders, backs of heels, absolutely no visible face. Keep image 1's identical proportions and relaxed low A pose. Seen from BEHIND her left is now on image LEFT: swept hair gathered all the way over into a glossy broad low folded side bun behind the LEFT ear at image LEFT, part of the ivory camellia above it. Single gold drop earring on viewer RIGHT, open leather keeper peeks at viewer RIGHT hip. A low softly rounded back neckline falls away from the nape with gold piping. Fitted russet-black obi across the back with fine woven gold leaves and a slim doubled red twisted cord crossing the back without bow. No trailing ribbons, train, cape or bow on the back. An unbroken back of velvet skirt sweeping down in heavy folds, a thin gold scrolling hem and understated continuation of low red camellia embroidery from her left side. No slit or bare leg visible at rear. Clean white.
 ```
 
-### [C01 交领绒衣](studies/c01-bodice.png)
+### [C01 交领绒衣](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/c01-bodice.png)
 
-参考顺序为[v01-front.png](studies/v01-front.png)、[v02-profile.png](studies/v02-profile.png)、[v03-back.png](studies/v03-back.png)。
+参考顺序为[v01-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v01-front.png)、[v02-profile.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v02-profile.png)、[v03-back.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v03-back.png)。
 
 ```text
 Use case: precise-object-edit. Create a single square 1:1 isolated costume component study from these approved views of Tsubaki for a Japanese fantasy JRPG art bible. Match the designs and colors closely, exquisite digital anime painting, delicate tapering outlines, deep dark berry red crushed velvet with subtle jacquard, antique gold embroidery and thin piping and dark cherry lining. A three-dimensional garment shaped as if supported invisibly in air, all perimeter clean and entirely visible centered on pure solid white. No body, skin, head, hands, hanger, stand, shadow, drop shadow, printed words, annotation or other objects. This is a front elevation construction reference. Show thin returned edges, interior seams, stress folds and precise embroidery.
 Show ONLY the upper crossed bodice, without sleeves, no belt. Precisely the two overlapping V-shaped wrap panels tucked into a narrow flat gathered waist seam, the fitted neckline from the original with its wide standing side folds curving into the low draped back crescent collar visible inside behind the V. Both armholes open, dark silk lining, same delicate gold scrolling branch motif along BOTH lapel edges. Preserve the exact softly full bust shape, ruched side seams, fitted waist. Straight on from the front.
 ```
 
-### [C02 绣金窄袖](studies/c02-sleeves.png)
+### [C02 绣金窄袖](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/c02-sleeves.png)
 
-参考顺序为[v01-front.png](studies/v01-front.png)、[v02-profile.png](studies/v02-profile.png)、[v03-back.png](studies/v03-back.png)。
+参考顺序为[v01-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v01-front.png)、[v02-profile.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v02-profile.png)、[v03-back.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v03-back.png)。
 
 ```text
 Use case: precise-object-edit. Create a single square 1:1 isolated costume component study from these approved views of Tsubaki for a Japanese fantasy JRPG art bible. Match the designs and colors closely, exquisite digital anime painting, delicate tapering outlines, deep dark berry red crushed velvet with subtle jacquard, antique gold embroidery and thin piping and dark cherry lining. A three-dimensional garment shaped as if supported invisibly in air, all perimeter clean and entirely visible centered on pure solid white. No body, skin, head, hands, hanger, stand, shadow, drop shadow, printed words, annotation or other objects. This is a front elevation construction reference. Show thin returned edges, interior seams, stress folds and precise embroidery.
 Show only the TWO detached matching long fitted sleeves. Hang them side by side in a slight A, each from rounded shoulder cap to the narrow gold embroidered wrist opening. Both visible separate at the same size, left one front, right one turned to show the long inside seam. Deep rich berry velvet, natural light and heavy compression folds around the elbows and placket at narrow rolled cuffs with ornate branching gold thread at the wrists exactly as on the original. Nothing else.
 ```
 
-### [C03 山茶纹长裙](studies/c03-skirt.png)
+### [C03 山茶纹长裙](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/c03-skirt.png)
 
-参考顺序为[v01-front.png](studies/v01-front.png)、[v02-profile.png](studies/v02-profile.png)、[v03-back.png](studies/v03-back.png)。
+参考顺序为[v01-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v01-front.png)、[v02-profile.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v02-profile.png)、[v03-back.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v03-back.png)。
 
 ```text
 Use case: precise-object-edit. Create a single square 1:1 isolated costume component study from these approved views of Tsubaki for a Japanese fantasy JRPG art bible. Match the designs and colors closely, exquisite digital anime painting, delicate tapering outlines, deep dark berry red crushed velvet with subtle jacquard, antique gold embroidery and thin piping and dark cherry lining. A three-dimensional garment shaped as if supported invisibly in air, all perimeter clean and entirely visible centered on pure solid white. No body, skin, head, hands, hanger, stand, shadow, drop shadow, printed words, annotation or other objects. This is a front elevation construction reference. Show thin returned edges, interior seams, stress folds and precise embroidery.
 Show only her complete ankle length wrap skirt from the gathered waist down. A full skirt front elevation, narrow at hips and draping into a slightly flared sweeping lower hem. The high open slit on viewer LEFT is outlined with gold piping and embroidery. Pull the near edges apart a little to show the dark burgundy satin inner lining and its turned edges at the slit. Large embroidered tonal red camellias low on viewer RIGHT as on the reference, antique gold arabesque around hem. Include the draped diagonal waist folds. No belt, holder, leg, or boots.
 ```
 
-### [C04 描金长靴](studies/c04-boots.png)
+### [C04 描金长靴](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/c04-boots.png)
 
-参考顺序为[v01-front.png](studies/v01-front.png)、[v02-profile.png](studies/v02-profile.png)、[v03-back.png](studies/v03-back.png)。
+参考顺序为[v01-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v01-front.png)、[v02-profile.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v02-profile.png)、[v03-back.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v03-back.png)。
 
 ```text
 Use case: precise-object-edit. Create a single square 1:1 isolated costume component study from these approved views of Tsubaki for a Japanese fantasy JRPG art bible. Match the designs and colors closely, exquisite digital anime painting, delicate tapering outlines, deep dark berry red crushed velvet with subtle jacquard, antique gold embroidery and thin piping and dark cherry lining. A three-dimensional garment shaped as if supported invisibly in air, all perimeter clean and entirely visible centered on pure solid white. No body, skin, head, hands, hanger, stand, shadow, drop shadow, printed words, annotation or other objects. This is a front elevation construction reference. Show thin returned edges, interior seams, stress folds and precise embroidery.
 Isolate ONLY her pair of matching tall black-brown leather high-heeled boots on white. One boot points straight towards us, partner beside it is in true side profile pointing to the right. Precisely the same height, soles aligned. Show open top shafts and calf seams, slim gold piping, the same understated gilt decorative curl down the center of the shank, ankle creasing, pointed tapered toe with gold line down the vamp, real layered dark outsole, heel counter, narrow tall stiletto heel and small black heel tip. No thigh, knee or garment.
 ```
 
-### [E01 平静](studies/e01-calm.png)
+### [E01 平静](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)
 
-参考顺序为[tsubaki-front.png](tsubaki-front.png)、[v01-front.png](studies/v01-front.png)。
+参考顺序为[tsubaki-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)、[v01-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v01-front.png)。
 
 ```text
 Use case: identity-preserve. A single square 1:1 expression portrait of Tsubaki, a 28 year old adult Japanese woman, in this exact character design and exquisitely refined 2D Japanese fantasy RPG illustration style. Clean white background. Centered straight-on from the complete top of the hair to the collarbones. Face level, no tilt, looking directly forward. Narrow elegant wine-red eyes, fine long lash line, discreet rosy lower lip. Same face shape, details, age, makeup, colors and camera as the reference. Glossy black side-parted hair with cool red plum highlights, two thin wisps at the cheeks, the distinctive full low side chignon and single layered ivory white camellia on the viewer RIGHT side only. A single fine gold teardrop earring on the opposite ear at viewer LEFT. Hints of the gold-edged low dark berry velvet collar at the bottom. Do not flip. No hands, weapon, typography, borders or additional views.
 Image 1 is the approved design, and 2 the same face without the whip. Quiet, poised, her natural knowing half-smile with one corner just barely lifted, lips closed. This is the master expression portrait. Enlarge the head of the supplied full figure faithfully with the same slightly lowered upper lids, jewel-like dark red irises, fine eyebrows and delicate short anime nose. No age lines or photorealism. Retain the entire bun and earring with small margins.
 ```
 
-### [E02 迷茫](studies/e02-confused.png)
+### [E02 迷茫](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e02-confused.png)
 
-参考顺序为[e01-calm.png](studies/e01-calm.png)。
+参考顺序为[e01-calm.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)。
 
 ```text
 Use case: identity-preserve. A single square 1:1 expression portrait of Tsubaki, a 28 year old adult Japanese woman, in this exact character design and exquisitely refined 2D Japanese fantasy RPG illustration style. Clean white background. Centered straight-on from the complete top of the hair to the collarbones. Face level, no tilt, looking directly forward. Narrow elegant wine-red eyes, fine long lash line, discreet rosy lower lip. Same face shape, details, age, makeup, colors and camera as the reference. Glossy black side-parted hair with cool red plum highlights, two thin wisps at the cheeks, the distinctive full low side chignon and single layered ivory white camellia on the viewer RIGHT side only. A single fine gold teardrop earring on the opposite ear at viewer LEFT. Hints of the gold-edged low dark berry velvet collar at the bottom. Do not flip. No hands, weapon, typography, borders or additional views.
 Image 1 is the exact expression template, change ONLY the facial expression. Preserve the framing precisely. Puzzled and curious. One eyebrow lifted in a pronounced quizzical arch, the other slightly pinched, eyes slide thoughtfully to one side, lips slightly parted. Keep the head straight.
 ```
 
-### [E03 痛苦](studies/e03-pain.png)
+### [E03 痛苦](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e03-pain.png)
 
-参考顺序为[e01-calm.png](studies/e01-calm.png)。
+参考顺序为[e01-calm.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)。
 
 ```text
 Use case: identity-preserve. A single square 1:1 expression portrait of Tsubaki, a 28 year old adult Japanese woman, in this exact character design and exquisitely refined 2D Japanese fantasy RPG illustration style. Clean white background. Centered straight-on from the complete top of the hair to the collarbones. Face level, no tilt, looking directly forward. Narrow elegant wine-red eyes, fine long lash line, discreet rosy lower lip. Same face shape, details, age, makeup, colors and camera as the reference. Glossy black side-parted hair with cool red plum highlights, two thin wisps at the cheeks, the distinctive full low side chignon and single layered ivory white camellia on the viewer RIGHT side only. A single fine gold teardrop earring on the opposite ear at viewer LEFT. Hints of the gold-edged low dark berry velvet collar at the bottom. Do not flip. No hands, weapon, typography, borders or additional views.
 Image 1 is the exact expression template, change ONLY the facial expression. Preserve the framing precisely. Sudden pain. Eyes squeezed tightly shut, eyebrows knitted and raised inward, a taut grimace with just a sliver of clenched teeth, tension around the eyelids. No wounds.
 ```
 
-### [E04 悲伤](studies/e04-sorrow.png)
+### [E04 悲伤](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e04-sorrow.png)
 
-参考顺序为[e01-calm.png](studies/e01-calm.png)。
+参考顺序为[e01-calm.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)。
 
 ```text
 Use case: identity-preserve. A single square 1:1 expression portrait of Tsubaki, a 28 year old adult Japanese woman, in this exact character design and exquisitely refined 2D Japanese fantasy RPG illustration style. Clean white background. Centered straight-on from the complete top of the hair to the collarbones. Face level, no tilt, looking directly forward. Narrow elegant wine-red eyes, fine long lash line, discreet rosy lower lip. Same face shape, details, age, makeup, colors and camera as the reference. Glossy black side-parted hair with cool red plum highlights, two thin wisps at the cheeks, the distinctive full low side chignon and single layered ivory white camellia on the viewer RIGHT side only. A single fine gold teardrop earring on the opposite ear at viewer LEFT. Hints of the gold-edged low dark berry velvet collar at the bottom. Do not flip. No hands, weapon, typography, borders or additional views.
 Image 1 is the exact expression template, change ONLY the facial expression. Preserve the framing precisely. Quiet sorrow, brows raised at the center, eyes wet with a single bright tear rolling down the cheek, corners of a closed mouth drawn downward, looking down.
 ```
 
-### [E05 戒备](studies/e05-guarded.png)
+### [E05 戒备](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e05-guarded.png)
 
-参考顺序为[e01-calm.png](studies/e01-calm.png)。
+参考顺序为[e01-calm.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)。
 
 ```text
 Use case: identity-preserve. A single square 1:1 expression portrait of Tsubaki, a 28 year old adult Japanese woman, in this exact character design and exquisitely refined 2D Japanese fantasy RPG illustration style. Clean white background. Centered straight-on from the complete top of the hair to the collarbones. Face level, no tilt, looking directly forward. Narrow elegant wine-red eyes, fine long lash line, discreet rosy lower lip. Same face shape, details, age, makeup, colors and camera as the reference. Glossy black side-parted hair with cool red plum highlights, two thin wisps at the cheeks, the distinctive full low side chignon and single layered ivory white camellia on the viewer RIGHT side only. A single fine gold teardrop earring on the opposite ear at viewer LEFT. Hints of the gold-edged low dark berry velvet collar at the bottom. Do not flip. No hands, weapon, typography, borders or additional views.
 Image 1 is the exact expression template, change ONLY the facial expression. Preserve the framing precisely. On guard. Cool wary side glance, wine red eyes narrowed, sharp slanting lowered brows and a firm closed mouth. The controlled expression of someone whose patience has just run out.
 ```
 
-### [E06 震惊](studies/e06-shock.png)
+### [E06 震惊](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e06-shock.png)
 
-参考顺序为[e01-calm.png](studies/e01-calm.png)。
+参考顺序为[e01-calm.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)。
 
 ```text
 Use case: identity-preserve. A single square 1:1 expression portrait of Tsubaki, a 28 year old adult Japanese woman, in this exact character design and exquisitely refined 2D Japanese fantasy RPG illustration style. Clean white background. Centered straight-on from the complete top of the hair to the collarbones. Face level, no tilt, looking directly forward. Narrow elegant wine-red eyes, fine long lash line, discreet rosy lower lip. Same face shape, details, age, makeup, colors and camera as the reference. Glossy black side-parted hair with cool red plum highlights, two thin wisps at the cheeks, the distinctive full low side chignon and single layered ivory white camellia on the viewer RIGHT side only. A single fine gold teardrop earring on the opposite ear at viewer LEFT. Hints of the gold-edged low dark berry velvet collar at the bottom. Do not flip. No hands, weapon, typography, borders or additional views.
 Image 1 is the exact expression template, change ONLY the facial expression. Preserve the framing precisely. Surprise. Eyes open wide showing more white, irises smaller, both brows raised high, mouth open in a small soft oval of sudden shock.
 ```
 
-### [E07 歉疚](studies/e07-remorse.png)
+### [E07 歉疚](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e07-remorse.png)
 
-参考顺序为[e01-calm.png](studies/e01-calm.png)。
+参考顺序为[e01-calm.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)。
 
 ```text
 Use case: identity-preserve. A single square 1:1 expression portrait of Tsubaki, a 28 year old adult Japanese woman, in this exact character design and exquisitely refined 2D Japanese fantasy RPG illustration style. Clean white background. Centered straight-on from the complete top of the hair to the collarbones. Face level, no tilt, looking directly forward. Narrow elegant wine-red eyes, fine long lash line, discreet rosy lower lip. Same face shape, details, age, makeup, colors and camera as the reference. Glossy black side-parted hair with cool red plum highlights, two thin wisps at the cheeks, the distinctive full low side chignon and single layered ivory white camellia on the viewer RIGHT side only. A single fine gold teardrop earring on the opposite ear at viewer LEFT. Hints of the gold-edged low dark berry velvet collar at the bottom. Do not flip. No hands, weapon, typography, borders or additional views.
 Image 1 is the exact expression template, change ONLY the facial expression. Preserve the framing precisely. Remorse. Eyes cast aside and down, brows subtly pinched high near the center and eyelids half shut, gently biting the lower lip, subdued regret without tears.
 ```
 
-### [E08 释然](studies/e08-relief.png)
+### [E08 释然](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e08-relief.png)
 
-参考顺序为[e01-calm.png](studies/e01-calm.png)。
+参考顺序为[e01-calm.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)。
 
 ```text
 Use case: identity-preserve. A single square 1:1 expression portrait of Tsubaki, a 28 year old adult Japanese woman, in this exact character design and exquisitely refined 2D Japanese fantasy RPG illustration style. Clean white background. Centered straight-on from the complete top of the hair to the collarbones. Face level, no tilt, looking directly forward. Narrow elegant wine-red eyes, fine long lash line, discreet rosy lower lip. Same face shape, details, age, makeup, colors and camera as the reference. Glossy black side-parted hair with cool red plum highlights, two thin wisps at the cheeks, the distinctive full low side chignon and single layered ivory white camellia on the viewer RIGHT side only. A single fine gold teardrop earring on the opposite ear at viewer LEFT. Hints of the gold-edged low dark berry velvet collar at the bottom. Do not flip. No hands, weapon, typography, borders or additional views.
 Image 1 is the exact expression template, change ONLY the facial expression. Preserve the framing precisely. Relief, exhaling. Both eyes comfortably closed, softened eyebrows, serene heartfelt open smile, slight blush.
 ```
 
-### [A01 白山茶簪](studies/a01-camellia.png)
+### [A01 白山茶簪](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/a01-camellia.png)
 
-参考顺序为[e01-calm.png](studies/e01-calm.png)、[v03-back.png](studies/v03-back.png)。
+参考顺序为[e01-calm.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)、[v03-back.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v03-back.png)。
 
 ```text
 Use case: precise-object-edit. A single isolated accessory illustration for Tsubaki's fantasy JRPG character art bible, square 1:1. Match the approved game designs. Isolate only the SINGLE hair ornament that sits over her left ear. A large sculptural ivory-white camellia, with soft warm ivory and blush-colored half-cupped petals in overlapping radial layers, densely clustered antique-gold stamens. Two tiny gold buds, small tarnished gold leaves, and just the ends of a short gold double-pronged hairpin peeking from behind at lower left. Front three-quarter view. Fine Japanese hand-painted game art, clear contours, subtle surface wear, tightly resolved craft detail. Center with white margin, plain pure white seamless background. No people, hair, faces, hands, stands, text, border or drop shadow. One study only.
 ```
 
-### [A02 金滴耳坠](studies/a02-drop.png)
+### [A02 金滴耳坠](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/a02-drop.png)
 
-参考顺序为[e01-calm.png](studies/e01-calm.png)。
+参考顺序为[e01-calm.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)。
 
 ```text
 Use case: precise-object-edit. A single isolated accessory illustration for Tsubaki's fantasy JRPG character art bible, square 1:1. Match the approved game designs. Draw her ONE SINGLE warm gold drop earring, detached and magnified. Faithfully show a slim small piercing hoop clasp, the miniature pierced flower connector with dark hollow center, the slender tapering wire and one polished golden pear drop suspended INSIDE a longer slim gold teardrop outline. Worn warm fine edges and delicate speculars. Vertical, front-on. Only one earring. Fine Japanese hand-painted game art, clear contours, subtle surface wear, tightly resolved craft detail. Center with white margin, plain pure white seamless background. No people, hair, faces, hands, stands, text, border or drop shadow. One study only.
 ```
 
-### [A03 收鞭皮扣](studies/a03-keeper.png)
+### [A03 收鞭皮扣](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/a03-keeper.png)
 
-参考顺序为[tsubaki-front.png](tsubaki-front.png)、[v02-profile.png](studies/v02-profile.png)。
+参考顺序为[tsubaki-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)、[v02-profile.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v02-profile.png)。
 
 ```text
 Use case: precise-object-edit. A single isolated accessory illustration for Tsubaki's fantasy JRPG character art bible, square 1:1. Match the approved game designs. Draw just the open short leather keeper at her right hip on its suspension strap. It is a small empty cylindrical sleeve of dark chocolate leather open at both ends with a slit and an undone snap stud across its front, stitched side seam, antique gold edging, one round brass stud near the bottom. A hinged gold D-ring connects to a short riveted dark leather belt loop at the top. Three-quarter front with top opening visible. Hanging vertically. No whip, no clothing. Fine Japanese hand-painted game art, clear contours, subtle surface wear, tightly resolved craft detail. Center with white margin, plain pure white seamless background. No people, hair, faces, hands, stands, text, border or drop shadow. One study only.
 ```
 
-### [A04 绣花宽带](studies/a04-obi.png)
+### [A04 绣花宽带](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/a04-obi.png)
 
-参考顺序为[v01-front.png](studies/v01-front.png)、[tsubaki-front.png](tsubaki-front.png)。
+参考顺序为[v01-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v01-front.png)、[tsubaki-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)。
 
 ```text
 Use case: precise-object-edit. A single isolated accessory illustration for Tsubaki's fantasy JRPG character art bible, square 1:1. Match the approved game designs. Isolate only the wide obi belt viewed straight from the front in the exact fitted shape around an invisible waist. Deep charcoal warm almost black silk brocade with quilted leaves in gold thread, and one small embroidered ivory camellia below center. Two thin twists of burgundy cord cross it horizontally and knot slightly to the viewer RIGHT, ending in the two slim long gold tips at staggered lengths. Preserve the shape, piping and embellishment of the approved design exactly. No buckle or leather keeper. Fine Japanese hand-painted game art, clear contours, subtle surface wear, tightly resolved craft detail. Center with white margin, plain pure white seamless background. No people, hair, faces, hands, stands, text, border or drop shadow. One study only.
 ```
 
-### [A05 花苞鞭柄](studies/a05-grip.png)
+### [A05 花苞鞭柄](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/a05-grip.png)
 
-参考顺序为[a07-whip.png](studies/a07-whip.png)、[tsubaki-front.png](tsubaki-front.png)。
+参考顺序为[a07-whip.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/a07-whip.png)、[tsubaki-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)。
 
 ```text
 Use case: precise-object-edit. A single isolated accessory illustration for Tsubaki's fantasy JRPG character art bible, square 1:1. Match the approved game designs. A high resolution detail of just the straight whip handle and a very short length of braided root. Rotate the whole object diagonally to fill a square frame, gilded closed flower bud in the top LEFT corner, the single herringbone braided outgoing thong in the bottom RIGHT corner cropped deliberately at the corner of the page. Precisely the gold layered camellia bud with closed petals, single thin gold collar, dark wine wrapped leather straight haft with staggered diamond seams and the brass cylindrical ferrule at the joint. Use the shape from the first reference. No extra decoration. Fine Japanese hand-painted game art, clear contours, subtle surface wear, tightly resolved craft detail. Center with white margin, plain pure white seamless background. No people, hair, faces, hands, stands, text, border or drop shadow. One study only.
 ```
 
-### [A06 八股鞭梢](studies/a06-fall.png)
+### [A06 八股鞭梢](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/a06-fall.png)
 
-参考顺序为[a07-whip.png](studies/a07-whip.png)、[tsubaki-front.png](tsubaki-front.png)。
+参考顺序为[a07-whip.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/a07-whip.png)、[tsubaki-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)。
 
 ```text
 Use case: precise-object-edit. A single isolated accessory illustration for Tsubaki's fantasy JRPG character art bible, square 1:1. Match the approved game designs. A material detail of the last part of the whip transitioning from a graceful flowing curve of tapered glossy dark oxblood red leather with an eight-strand herringbone braid, ending in the one slender pointed flexible ivory-white leather fall. Depict a very close view of that single supple strand descending in an S from upper left to lower right, red braid entering from top border, finely woven diamonds gradually changing to a short ivory end, tip fully inside the frame. No handle, no loops, no gold ornaments, tassel or blade. Fine Japanese hand-painted game art, clear contours, subtle surface wear, tightly resolved craft detail. Center with white margin, plain pure white seamless background. No people, hair, faces, hands, stands, text, border or drop shadow. One study only.
 ```
 
-### [A07 返棘 · 三视图](studies/a07-whip.png)
+### [A07 返棘 · 三视图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/a07-whip.png)
 
-参考顺序为[tsubaki-front.png](tsubaki-front.png)。
+参考顺序为[tsubaki-front.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)。
 
 ```text
 Use case: precise-object-edit. Isolate and study the single braided bullwhip held by the woman in the reference, for a professional Japanese fantasy JRPG design bible. Output one clean landscape three-view WEAPON TURNAROUND on flat pure white. No people, hands, typography, borders, lines or labels. Show that same complete object at equal scale in three adjacent aligned columns: direct FRONT, narrow SIDE, direct BACK. Orthographic views, all three gold pommels on the same horizontal level and three coil bottoms level. No perspective and no cropping. The front and back are the broad views. Keep the profile thin, slightly open to show thickness. Leave clean gaps.
@@ -323,25 +325,25 @@ Use case: precise-object-edit. Isolate and study the single braided bullwhip hel
 The whip is laid neatly in a coiled storage configuration with its one straight handle standing alongside the loops, butt above, outlet below. Slim herringbone diamonds of glossy worn dark red leather and a delicate thin ivory fall tapering to a bare soft point. NO blades, steel tip, spikes, extra handles, chains, tassels or floating segments. Match the finely shaded hand-painted Japanese game art, deep burgundy and worn yellow gold of the original. The three reference views must each show the full weapon only.
 ```
 
-### [面部](model/face.png)
+### [面部](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/model/face.png)
 
-参考顺序为[e01-calm.png](studies/e01-calm.png)。
+参考顺序为[e01-calm.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)。
 
 ```text
 Use case: precise-object-edit. Tsubaki face albedo texture for her own 3D mesh. Starting from the supplied head study, isolate and enlarge just the exact adult face, still with the exact same luminous wine red eyes and long thin dark upper lashes, eyebrows, very subtle small closed-lip smile, makeup and proportions. Absolute front perfectly symmetrical. Remove absolutely ALL hair, bangs, ornaments, earrings, headband, collar, clothes and neck. Expose BOTH ears fully. Smooth hairless skin at the forehead. Crop into the very top of the forehead so the distance from chin to eyebrows is about 62 percent of the image height and the face fills the entire width, ears close to the side edges, chin near bottom edge. Eye centers at approximately 46 percent height. Preserve the charming 2D Japanese anime painting. Even diffuse light, no directional shadows or cast shadows. Avoid a sharp line under the jaw. Fill the background with the same smooth light blush pink skin color used at the temples. This is a texture, no white background, no framing, square image, no text.
 ```
 
-### [发束](model/hair.png)
+### [发束](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/model/hair.png)
 
-参考顺序为[e01-calm.png](studies/e01-calm.png)、[v03-back.png](studies/v03-back.png)。
+参考顺序为[e01-calm.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/e01-calm.png)、[v03-back.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/v03-back.png)。
 
 ```text
 Use case: precise-object-edit. An edge-to-edge square hand-painted hair albedo texture tile for the dark black plum hair from the supplied JRPG character. Just an uninterrupted close-up swatch of long straight perfectly vertical hair strands from top edge to bottom edge, no face, head, skin, accessories, silhouette, ends or background visible. Continuous flow. Dark silky fine black hair grouped into softly separated locks, subtle plum, eggplant and warm aubergine undertones with a few delicate painted cool wine glints and fine dark strand separators parallel to the fibers. Match the controlled fine strand brushwork, hair sheen and rich value range of the supplied exact hair. Even light, no white glare, avoid bright horizontal bands. No text.
 ```
 
-### [丝绒地纹](model/velvet.png)
+### [丝绒地纹](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/model/velvet.png)
 
-参考顺序为[c02-sleeves.png](studies/c02-sleeves.png)、[c01-bodice.png](studies/c01-bodice.png)。
+参考顺序为[c02-sleeves.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/c02-sleeves.png)、[c01-bodice.png](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies/c01-bodice.png)。
 
 ```text
 Use case: precise-object-edit. Make a seamless square hand-painted textile albedo for the velvet in the reference, pure orthographic flat swatch of deep dark mulberry wine red velvet with very subtle tone-on-tone jacquard camellia and leaf outlines, only a few shades of difference from the base velvet. The dense subtle pattern should be like the motif on the shoulder in the example. Small repeating flowers 6-8 across. Short velvet nap. Deep red with dark black-cherry shadows and subtle lighter ruby weave at the thread edges. Fill the entire image with the fabric, supreme subtlety, absolutely even diffuse lighting, no wrinkles, gradients or shadows, no gold, no ornament added, no border, no clothing silhouette, no text.

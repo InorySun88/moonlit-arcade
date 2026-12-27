@@ -1,26 +1,28 @@
 # 八重 · 晚钟
 
-《月蚀迷城》战锤使。34 岁，173 cm。以[持锤正面立绘](../yae-front.png)定姿态、脸型和配色，用[整张设定稿](../yae-sheet.png)和[分件图](../studies)校对侧背轮廓、交襟、单袖和锤首。左右按八重本人计算。
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-[可编辑工程](Yae.blend) · [近景 GLB](Yae.glb) · [网页 GLB](Yae-Web.glb) · [离线对照查看器](viewer.html) · [轻量离线页](web.html)
+《月蚀迷城》战锤使。34 岁，173 cm。以[持锤正面立绘](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/yae-front.png)定姿态、脸型和配色，用[整张设定稿](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/yae-sheet.png)和[分件图](https://github.com/InorySun88/moonlit-arcade/tree/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/studies)校对侧背轮廓、交襟、单袖和锤首。左右按八重本人计算。
 
-[近景动作审片](review/Yae.mp4) · [网页动作审片](review/Yae-Web.mp4) · [全身原尺寸](review/Yae.png) · [面容原尺寸](review/Portrait.png)
+[可编辑工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/Yae.blend) · [近景 GLB](Yae.glb) · [网页 GLB](Yae-Web.glb) · [离线对照查看器](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/viewer.html) · [轻量离线页](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/web.html)
 
-[![八重正面立绘与 Cycles 同姿对照](review/Comparison.png)](review/Comparison.png)
+[近景动作审片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Yae.mp4) · [网页动作审片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Yae-Web.mp4) · [全身原尺寸](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Yae.png) · [面容原尺寸](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Portrait.png)
+
+[八重正面立绘与 Cycles 同姿对照（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Comparison.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Comparison.png)
 
 ## 模型
 
-[三视图](review/Views.jpg) · [眉眼与浅笑](review/Details.jpg) · [银杏与刺绣](review/Ornaments.jpg) · [晚钟与靴饰](review/Hammer.jpg) · [肩颈与腋下](review/Shoulders.jpg) · [手腕、肘膝和握柄](review/Joints.jpg) · [隐藏袖辫的左肩与左肘](review/Left.jpg)
+[三视图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Views.jpg) · [眉眼与浅笑](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Details.jpg) · [银杏与刺绣](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Ornaments.jpg) · [晚钟与靴饰](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Hammer.jpg) · [肩颈与腋下](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Shoulders.jpg) · [手腕、肘膝和握柄](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Joints.jpg) · [隐藏袖辫的左肩与左肘](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Left.jpg)
 
 母版用 Blender 5.2.2 LTS 保存，内含 235 个可编辑角色和武器网格、55 根骨骼、148 个形态键（不计 Basis）、7 张内置贴图、正交相机和 Cycles 摄影棚。原始网格有 840,865 个面，837,433 个是四边形。应用细分后含锤 2,829,512 个三角面。打开时停在第 1 帧，预览区为 1–301。整条时间线在 60 fps 下采样，动画标记指向各段首帧。工程内置中文文本「八重 · 动作与检查」。
 
 颈部、锁骨、两侧肩窝、手臂和十指共用一张连续网格。肩带随抬臂滑动，外展、前伸、上举和深屈肘分别有修形。前臂分段传递握柄旋转。蜜栗发由分层发束、碎发和三股侧辫组成。两串朱穗、耳坠、袖里、裙褶、翻出的衬边和银杏绣线都有独立几何。头发、单袖和曳裾的摆动已写入动画。
 
-沿用[旧版八重](../model/Yae.glb)的贴图、部分锤身零件和[握持、表情及步态逻辑](../model/motion.mjs)。另做面部、上身与四肢、造型发束、服装和配饰。晚钟保留 41.4 cm 宽的平砧与 119 cm 的柄尾高度，重做两端砧面、木柄、铜框斜切面、暗色钟膛、追花和活动铜舌。招式参照[演武](../rehearsal.mjs)及[游戏攻击节拍](../../../../dist/strikes.js)，单独编排锤首路径、换握、落脚和回架。未接入游戏运行时。
+沿用[旧版八重](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/model/Yae.glb)的贴图、部分锤身零件和[握持、表情及步态逻辑](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/model/motion.mjs)。另做面部、上身与四肢、造型发束、服装和配饰。晚钟保留 41.4 cm 宽的平砧与 119 cm 的柄尾高度，重做两端砧面、木柄、铜框斜切面、暗色钟膛、追花和活动铜舌。招式参照[演武](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/rehearsal.mjs)及[游戏攻击节拍](../../../../dist/strikes.js)，单独编排锤首路径、换握、落脚和回架。未接入游戏运行时。
 
 ## 两档交付
 
-[同机位比较旧版和新模型](review/Levels.jpg) · [网页金线、腰饰与握持](review/Web.jpg) · [几何及贴图用量](budget.json)
+[同机位比较旧版和新模型](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Levels.jpg) · [网页金线、腰饰与握持](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Web.jpg) · [几何及贴图用量](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/budget.json)
 
 | 规格 | 含锤三角面 | 其中晚钟 | 绘制组 | 贴图总像素 | GLB 大小 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -29,11 +31,11 @@
 
 近景保留细分后的肩臂和手指。轻量档按部位减面，手指按闭握时的曲面取样。横扫时受挤压的腋窝保留局部细分，腰结外圈向内收约 3 mm，给跑步时上扬的裙摆留出空间。靴面与服装的银杏、叶脉和包边从立体绣线投到衣片的 UV，压进同一套七张贴图。腰绳、发簪结和领口沿原路径重新布线。网页档保留所有 55 根骨骼、13 段动作和换握修形。绘制组指模型本身的 glTF 图元数，渲染器的阴影和地面另计。
 
-[对照查看器](viewer.html)内含旧版、近景和网页档。[独立网页档](web.html)只带轻量模型。两页各自内嵌五幅原画，断网也能切换。网页档适合全身和战斗距离。近看时，绣线起伏、锤帽镂花、发梢和关节轮廓会有差异。
+[对照查看器](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/viewer.html)内含旧版、近景和网页档。[独立网页档](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/web.html)只带轻量模型。两页各自内嵌五幅原画，断网也能切换。网页档适合全身和战斗距离。近看时，绣线起伏、锤帽镂花、发梢和关节轮廓会有差异。
 
 ## 动作
 
-[两叩一顿](review/Knocks.jpg) · [双手提锤与走跑](review/Motion.jpg) · [攻击和收势](review/Combat.jpg)
+[两叩一顿](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Knocks.jpg) · [双手提锤与走跑](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Motion.jpg) · [攻击和收势](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/Combat.jpg)
 
 | 片段 | Blender 帧号 | 观察点 |
 | --- | --- | --- |
@@ -49,11 +51,11 @@
 
 查看器可在支持 WebGL 2 和 DecompressionStream 的浏览器中直接打开，内置模型与五张对照原画。拖动可转动相机，滚轮缩放，右键平移。空格控制播放，方向键逐帧。「白模」保留动作与机位。「下一拍」跳到两次轻叩和顿地。「援战连演」串起提锤、架势、三次攻击及收势。时间轴从片段第 0 帧计数，画面左上角的 F 编号对应母版。
 
-[离线姿态对照](viewer.html)中的正面为两叩一顿的起势，空手正侧背为静立段。两档动作审片取自对应查看器的 WebGL 画面，每段 985 帧，30 fps。指尖回看按半速播放。01–11 号对照板的模型画面由母版直接用 Cycles 渲染，12–13 号为离线 WebGL 实拍，白模仅覆盖材质。左肩专项图另行隐藏单袖与侧辫，以露出关节。
+[离线姿态对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/viewer.html)中的正面为两叩一顿的起势，空手正侧背为静立段。两档动作审片取自对应查看器的 WebGL 画面，每段 985 帧，30 fps。指尖回看按半速播放。01–11 号对照板的模型画面由母版直接用 Cycles 渲染，12–13 号为离线 WebGL 实拍，白模仅覆盖材质。左肩专项图另行隐藏单袖与侧辫，以露出关节。
 
 ## 验证范围
 
-[母版曲面](review/contacts.json) · [两档 GLB 曲面](review/surfaces.json) · [导出实测](validation.json) · [浏览器实播](review/playback.json) · [隔离会话](review/session.json) · [几何分组](review/ranges.json)
+[母版曲面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/contacts.json) · [两档 GLB 曲面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/surfaces.json) · [导出实测](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/validation.json) · [浏览器实播](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/playback.json) · [隔离会话](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/session.json) · [几何分组](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yae/portrait/review/ranges.json)
 
 - 母版按 13 段动作的 1,807 个采样帧检查，持锤 1,408 帧。两次换握在相邻帧间加测 1/4、1/2、3/4 帧，共 129 处。报告保存了工程指纹、受测对象及 63 组配对，包括手臂、锤柄、锤头、侧辫、鬓发、单袖、长摆与双腿。检查使用应用形态键、骨架和细分后的曲面。装饰接缝、刺绣附着和发束内部重叠没有做全排列碰撞检查。
 - 上身自交检查排除共享顶点的相邻面。左肘的最小截面积是静态网格同一截面的 82.6%，出现在第 1115 帧。第 25、52 帧食指末端到柄帽最近距离为 0.0083 mm，第 39 帧为 21.7488 mm。靴底最低点在 76.5 帧，低于地面约 0.023 mm。

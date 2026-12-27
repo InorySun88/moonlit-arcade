@@ -350,3 +350,5 @@ for(const t of a.tiles.values())for(const {to} of t.links){
 }
 assert.equal(count,32142)
 console.log(count,'directed edges')
+
+await import('./needle-ring.mjs')

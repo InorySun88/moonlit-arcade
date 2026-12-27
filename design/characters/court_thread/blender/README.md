@@ -1,16 +1,18 @@
 # 缝影人偶姬 · 牵魂双十字
 
-[全身工程](Thread.blend) · [头肩](Head.blend) · [近景](Thread.glb) · [战斗](Thread-Field.glb) · [离线对照](viewer.html) · [短片](review/motion.mp4) · [逐帧记录](review/README.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![缝影人偶姬](review/plate.png)
+[全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_thread/blender/Thread.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_thread/blender/Head.blend) · [近景](Thread.glb) · [战斗](Thread-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_thread/blender/viewer.html) · [短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_thread/blender/review/motion.mp4) · [逐帧记录](review/README.md)
+
+[缝影人偶姬（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_thread/blender/review/plate.png)
 
 ### 造型与来源
 
-月下回廊巡逻首领，实装 thread。设定为双手提线、右手牵裙装人偶、左手牵礼服人偶。主线双十字架各有五枚垂针。牵魂双十字和双弦牵偶为工程内命名。 [设定图](../court_thread.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [wardrobe.js](../../../../dist/wardrobe.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
+月下回廊巡逻首领，实装 thread。设定为双手提线、右手牵裙装人偶、左手牵礼服人偶。主线双十字架各有五枚垂针。牵魂双十字和双弦牵偶为工程内命名。 [设定图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_thread/court_thread.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [wardrobe.js](../../../../dist/wardrobe.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
 
 复用原网格、紫瞳、银粉色发丝、提花与深酒红绑带靴。抬嘴角，调整下眼睑、下颊、唇和后脑。重建双前辫、发结、耳坠、袖口蕾丝和腰封。保留指尖和主线双手操法，在两手食指加金环，丝线两端分别绑定。两只人偶独立控制头、四肢和躯干。保留原金架、针与宝石，十枚针各自有骨，外裙向后收。
 
-基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](../../yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
+基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
 
 ### 动作
 
@@ -25,7 +27,7 @@
 
 ### 交付与边界
 
-两档同一套 88 骨、7 张内嵌图、13 段动作和 1335 个时刻，分别为 316,843 / 134,855 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 1333 个，另加 2 个接地或握持修正时刻。两档各复核 1490 个插值姿势，鞋底最低 -0.7539 mm。详见[记录](review/README.md)与[预算](budget.json)。
+两档同一套 88 骨、7 张内嵌图、13 段动作和 1335 个时刻，分别为 316,843 / 134,855 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 1333 个，另加 2 个接地或握持修正时刻。两档各复核 1490 个插值姿势，鞋底最低 -0.7539 mm。详见[记录](review/README.md)与[预算](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_thread/blender/budget.json)。
 
 实测十枚针尖在 17 拍的最大误差 0.0001 mm。双侧中针非命中偏差最高 659.04 mm，全部垂针最高 890.40 mm，发生在为剪影避开衣摆和袖口时。控制架保持原轨迹。提线可以交叉，按直线连接，未做线绳自碰撞或张力模拟。人偶摆动是新增的跟随动作。
 

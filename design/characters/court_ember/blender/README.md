@@ -1,16 +1,18 @@
 # 焰心火妖 · 焰心重剑
 
-[全身工程](Ember.blend) · [头肩](Head.blend) · [近景](Ember.glb) · [战斗](Ember-Field.glb) · [离线对照](viewer.html) · [短片](review/motion.mp4) · [逐帧记录](review/README.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![焰心火妖](review/plate.png)
+[全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_ember/blender/Ember.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_ember/blender/Head.blend) · [近景](Ember.glb) · [战斗](Ember-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_ember/blender/viewer.html) · [短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_ember/blender/review/motion.mp4) · [逐帧记录](review/README.md)
+
+[焰心火妖（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_ember/blender/review/plate.png)
 
 ### 造型与来源
 
-月下回廊巡逻首领，角色本人右手在柄尾，左手靠剑格。全身稿单手举剑用于 Display，战斗卡与实装双手重剑用于出招。焰心重剑、迸焰怒吼为工程内命名。 [设定图](../court_ember.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
+月下回廊巡逻首领，角色本人右手在柄尾，左手靠剑格。全身稿单手举剑用于 Display，战斗卡与实装双手重剑用于出招。焰心重剑、迸焰怒吼为工程内命名。 [设定图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_ember/court_ember.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
 
 保留原头部拓扑、橘发贴图、瞳色、长靴、肩甲、外裙、双角与日轮，收下颊，抬外眼，增加唇、颏和后脑体积。加双前辫、红宝石耳坠和颈链、金边火瓣前裙，独立控制前摆。重建右手闭合指形，保留撑地开掌，左手展示时放开。重剑从剑格到尖长 1.018 m，减薄刃脊、缩短柄尾、重新缠柄，加火舌、流金刃和日冕。
 
-基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](../../yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
+基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
 
 ### 动作
 
@@ -25,7 +27,7 @@
 
 ### 交付与边界
 
-两档同一套 67 骨、7 张内嵌图、13 段动作和 1249 个时刻，分别为 301,433 / 127,385 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 1119 个，另加 130 个接地或握持修正时刻。两档各复核 1301 个插值姿势，鞋底最低 -0.7538 mm。详见[记录](review/README.md)与[预算](budget.json)。
+两档同一套 67 骨、7 张内嵌图、13 段动作和 1249 个时刻，分别为 301,433 / 127,385 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 1119 个，另加 130 个接地或握持修正时刻。两档各复核 1301 个插值姿势，鞋底最低 -0.7538 mm。详见[记录](review/README.md)与[预算](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_ember/blender/budget.json)。
 
 武器端点在 12 个命中拍最大偏差 0.0001 mm，炽阳坠转轴约 2.98° 让开裙甲。焚环第 8 帧为避开躯干和左臂，非命中剑尖偏差最高 559.49 mm。保留实装的偏硬眉形和宽背甲裙，火焰是可编辑发光网格，未还原粒子或逐根发丝。
 

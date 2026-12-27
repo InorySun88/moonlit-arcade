@@ -1,6 +1,8 @@
 # 02　凯旋大道 · 实机验收
 
-[逐室实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)　·　[主支线](README.md)　·　[门禁坐标和存档位](citadel.md)　·　[玩法规格](specs.md)　·　[三轮原始数据](views/frames.jsonl)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[逐室实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)　·　[主支线](README.md)　·　[门禁坐标和存档位](citadel.md)　·　[玩法规格](specs.md)　·　[三轮原始数据](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/02-triumphal-avenue/views/frames.jsonl)
 
 2026-12-20，Apple M4 Pro，Chromium 151.0.7922.34，ANGLE Metal，Node 26.4.0。性能对照使用 `main` 的 `66a9291` 和本分支的 `1205914`。游戏与基线在分开的浏览器上下文中运行。桌面用本机 WebGL，竖屏用 Chromium 模拟触屏，未测实体手机。
 

@@ -40,9 +40,10 @@ export function apparitions(pool){
     if(!k)mesh.rotation.set(o.lean||0,(o.face||0)+(o.turn||0),0,'YXZ')
   })
   // A great bell hung over the spot. swing: how far it tolls. drop: it comes down from that high.
-  // firm: it stays whole to the end of its life, for a blow that breaks it.
+  // firm: it stays whole to the end of its life, for a blow that breaks it. Six, because the last
+  // stroke needs one for each of four enemies while the one before is still ringing.
   const wall=[[.5,0],[.475,.035],[.425,.1],[.36,.22],[.315,.38],[.29,.56],[.272,.7],[.235,.8],[.15,.875],[.055,.9],[.055,.955],[0,.965]]
-  pool('bell',3,grid(40,33,(u,v)=>{
+  pool('bell',6,grid(40,33,(u,v)=>{
     const k=v*11,i=min(10,Math.floor(k)),[a,b]=wall[i],[c,d]=wall[i+1],r=a+(c-a)*(k-i)
     return [sin(u*tau)*r,b+(d-b)*(k-i)-1,cos(u*tau)*r]
   },true),{vertexShader:lit,fragmentShader:`varying vec2 st;varying vec3 n,eye;uniform vec3 tint;uniform float age,seed,power,toll,firm;${noise}

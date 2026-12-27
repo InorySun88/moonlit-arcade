@@ -1,6 +1,7 @@
 // Exact native storage allowlist; only synthetic test fixtures are used.
-// Imported by the existing campaign CI check; optional browser matrix there.
+// Mandatory npm test entry; the optional real-browser matrix is in check-campaign-modes.mjs.
 import assert from 'node:assert/strict'
+import {pathToFileURL} from 'node:url'
 import {retiredSlots,eraseConfirmedRetired} from './dist/save-slots.js'
 
 const base='eclipse.moonlit.rpg.v7'
@@ -257,4 +258,10 @@ export async function checkRetiredSaveEntry(browser,url,saveSlot,currentSaves){
       console.log(mode,'retired save entry: native storage, list change, cancel, partial/silent failure, current bytes, continue/new game and origin isolation passed')
     }finally{await context.close()}
   }
+}
+
+// Importing this helper from the campaign browser matrix must not run it twice.
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  checkRetiredSlots()
+  await checkRetiredGateController()
 }

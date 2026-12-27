@@ -221,13 +221,16 @@ for(const [monsters,evade,air] of [[null,[0,1],true],[null,0,true],[null,1,true]
     const name=`大祷, ${r.hit.length} enemies, enemy ${k}`
     assert.equal(hit,!dodged.includes(k),name)
     assert(bells[k]!=null&&Math.abs(bells[k]-bells[0])<.02,name+' stands under a bell on the ground')
-    // In a crowd a piece or two already flies past the neighbour.
-    if(!hit)assert(near[k]<(monsters?4:1),name+' dodged and its bell broke')
+    // In a crowd a few pieces already fly past the neighbour, so there the sum below decides.
+    if(!hit){if(!monsters)assert.equal(near[k],0,name+' dodged and its bell broke')}
     else {
       assert(near[k]>=5,name+': its bell breaks in the very frame of the blow, '+near[k])
       assert(Math.abs(height[k]-height.find(Number.isFinite))<.35,name+': the pieces start where the others do, '+height)
     }
   }
+  // Every broken bell sheds the same share. One more bell would show as one share more.
+  const broken=r.hit.filter(Boolean).length
+  assert.equal(near.reduce((a,b)=>a+b),broken*Math.ceil(22*Math.min(1,1.3/broken)),'only the bells over the ones who were hit break')
 }
 
 // 霜羽 opens with the bow itself. Its limb reaches the body at the first hit, whoever she picked.

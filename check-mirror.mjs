@@ -77,8 +77,12 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
     const trial=n=>{
       const {s,b,take,use}=fixture(),uid=take(reflect)
       for(let i=0;i<n;i++)M.summon(s)
+      const isSplit=id=>G.katana.origin(s,id)===split, deckSplits=b.draw.filter(isSplit)
+      assert(deckSplits.length>0&&!b.discard.some(isSplit),'fixture: 叠影 in the deck, none in the graveyard')
+      assert(!M.selection(s,G.definition(s,uid),[]).options,'倒影 must not offer deck choices without a graveyard 叠影')
       b.turnEffects.push({op:'damage_shield',ratio:1})
       const r=use(uid),master=r.hits.filter(h=>!h.shadow)
+      assert(!r.events.some(e=>e.type==='mirror-search')&&deckSplits.every(id=>b.draw.includes(id)),'倒影 searched without first recovering 叠影')
       assert.equal(master.length,1);assert.equal(r.hits.filter(h=>h.shadow).length,n)
       return [s.rng,b.block,b.bookGauge,master[0].final,r.events.filter(e=>e.type==='skill-impact').length]
     }

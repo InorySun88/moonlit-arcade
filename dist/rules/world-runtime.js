@@ -60,6 +60,38 @@ function pumpFlow(s){const d=data(s),pending=d.flowPending;if(!pending||presenta
 function resumeRewards(s){return transaction(s,()=>{const scene=presentation(s);if(!scene||rewardWait(s)||scene.capacityBlocked)return no('当前无需继续剧情');if(scene.rewardReceipts){const skip=scene.rewardIndex===scene.index&&scene.lines[scene.index].rewardPopup;delete scene.rewardReceipts;delete scene.rewardIndex;if(skip){if(scene.index+1<scene.lines.length){scene.index++;applyLineEffects(s,scene,scene.index);}else if(!scene.choices?.length)return finishPresentation(s,scene);}}return ok();});}
 // Explicit bootstrap/save-load recovery only: drawing never grants or starts a chain.
 function resumeStories(s){return resumeStoriesWithBackup(s,copy(s));}
+// Only the confirmed last hit may omit the rollback snapshot. No setters, lazy
+// room resolution or save migration here: uncertainty must enter the transaction.
+function emptyVictoryContinuation(s){
+ const d=currentData(s),x=s.roomExploration,win=s.lastBattle;
+ if(s.battle||s.gameOver||win?.outcome!=='win'||win.pendingConfirmation!==false||win.aftermath!=null||
+    !Number.isSafeInteger(s.ngPlus)||s.ngPlus<1||!d||x?.version!==1||x.cycle!==d.cycle)return false;
+ const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+ if(!record(d.flags)||!record(d.receipts)||!record(d.inventory)||!record(x.rooms)||
+    !Array.isArray(s.cardRewards)||!Number.isSafeInteger(s.zone)||!Number.isSafeInteger(s.node))return false;
+ // A presentation owns all pending choices, story-reward receipts and capacity
+ // retries. Ordinary cardRewards are already granted; settle() still displays them.
+ // Victory/flow snapshots may belong to a different area, so check them first.
+ if((d.presentations!=null&&(!Array.isArray(d.presentations)||d.presentations.length))||
+    d.flowPending!=null||d.victoryPending!=null||
+    (d.equipmentTutorial!=null&&d.equipmentTutorial.status!=='done'))return false;
+ const room=compiledWorld?.[s.zone]?.nodes?.[s.node],p=x.rooms[s.zone+':'+s.node];
+ if(!room||room.id!==s.node||room.deleted||!Array.isArray(room.events)||p?.cellVersion!==2||
+    !Number.isSafeInteger(p.total)||p.total<1||!Number.isSafeInteger(p.position)||p.position<1)return false;
+ // Saves omit derived cellOrder. Check the compiled geometry without resolving
+ // deferred rows or assuming a shaped room's cell IDs are consecutive.
+ if(p.shaped){
+  const cells=room.cells;
+  if(!Array.isArray(cells)||cells.length!==p.total||
+     (p.cellOrder!=null&&(!Array.isArray(p.cellOrder)||!p.cellOrder.includes(p.position)))||
+     (cells[p.position-1]?.id!==p.position&&!cells.some(c=>c?.id===p.position)))return false;
+ }else if(p.position>p.total)return false;
+ // Compiled (not raw) events include generated district objectives such as 158.
+ // Even completed, ineligible or non-dialogue authored events use the old path.
+ for(const event of room.events)if(!Number.isSafeInteger(event?.cell)||event.cell<1||event.cell===p.position)return false;
+ return true;
+}
+function resumeAfterVictory(s){return emptyVictoryContinuation(s)?ok():resumeStories(s);}
 function resumeStoriesWithBackup(s,backup){return transaction(s,()=>{if(s.battle||s.gameOver||s.lastBattle?.pendingConfirmation)return no('当前不能接续剧情');if(presentation(s)){resumeRewards(s);return ok();}if(tutorial(s))return ok();if(resumeVictory(s))return ok();if(data(s).flowPending){pumpFlow(s);return ok();}const room=compiledWorld?.[s.zone]?.nodes[s.node],p=s.roomExploration?.rooms[s.zone+':'+s.node];if(!room||!p)return ok();for(const e of room.events||[]){if(e.cell!==p.position||!readDone(s,e))continue;if(e.recoverIncomplete&&e.choices&&!data(s).choiceReceipts?.[e.id]){const scene=present(s,e,{});for(let i=0;i<scene.lines.length;i++){scene.index=i;if(!applyLineEffects(s,scene,i)||rewardWait(s))break;}return ok({recovered:true});}if(e.nextEvent){data(s).flowPending={zone:s.zone,node:s.node,cell:p.position,nextEvent:copy(e.nextEvent),flow:flowSnapshot(s,e)};pumpFlow(s);if(presentation(s)||data(s).flowPending)return ok();}}return ok();},backup);}
 function items(s){return s.battle?.itemData||G.getContent().items||defaults;}
 function condition(s,c={}){const d=currentData(s);return (!c.flag||d?.flags?.[c.flag])&&(!c.notFlag||!d?.flags?.[c.notFlag])&&(!c.minLevel||s.lv>=c.minLevel)&&(!c.item||(c.item.id==='healing_potion'?s.potions:(d?.inventory?.[c.item.id]||0))>=c.item.amount);}
@@ -219,6 +251,6 @@ H.dispatch=(s,a)=>{const scene=presentation(s),t=tutorial(s);if(a.type==='loadCh
   if(!p||actionLockReason(s)||s.battle||s.gameOver||s.lastBattle?.pendingConfirmation)return;
   return present(s,{...chapter,type:'dialogue',cell:p.position,once:true},{},{events:[],equipmentData:{}},null,{zone:chapter.zone,node:s.node});
  }
-G.world={playChapter,movementReason,actionLockReason,rewardWait,resumeRewards,resumeStories,choosePresentation,tutorial,tutorialAction,beginGame,startEvents,enterCell,presentGenerated,presentation,advancePresentation,resolveRoom:R.resolveRoom,room:(z,n)=>R.resolveRoom(compiledWorld?.[z]?.nodes[n]),learnAbility,travelReason,rawTravelReason,stepSafetyReason,apply,get:()=>world,grant,data,condition,inspect,unresolved,requiresInvestigation,hasUnopenedChest,gate,legacyGate,visible,doorStatus,reconcile,useItem,items};return G;
+G.world={playChapter,movementReason,actionLockReason,rewardWait,resumeRewards,resumeStories,resumeAfterVictory,choosePresentation,tutorial,tutorialAction,beginGame,startEvents,enterCell,presentGenerated,presentation,advancePresentation,resolveRoom:R.resolveRoom,room:(z,n)=>R.resolveRoom(compiledWorld?.[z]?.nodes[n]),learnAbility,travelReason,rawTravelReason,stepSafetyReason,apply,get:()=>world,grant,data,condition,inspect,unresolved,requiresInvestigation,hasUnopenedChest,gate,legacyGate,visible,doorStatus,reconcile,useItem,items};return G;
 });
 if(typeof module!=='object'&&globalThis.SoulGame)globalThis.installWorldRuntime(globalThis.SoulGame);

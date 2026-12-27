@@ -9,7 +9,6 @@ import {tuck,split,shot} from '../routine-parts.js'
 // H is half a turn, a hair short of it, so the next beat still counts from the same whole turn.
 const T=2*Math.PI,H=.499*T,family='katana'
 const act=(tail,beats,o)=>({family,tail,beats,...o})
-const grand=(tail,beats)=>act(tail,beats,{ground:true}) // a floating mark comes down to her first
 const cast=(tail,beats)=>({family,gesture:true,tail,beats})
 // Four views of one swing: the approach, the wind-up, the contact and the breath after it.
 const start={w:0,yaw:.7,pitch:.12,dist:3.5,fov:42,at:.35,roll:0,up:0}
@@ -90,7 +89,7 @@ const oboro={
       cam:shot([.14,{w:1,at:1}],[.36,{w:.5,at:.5}]),
       fx:[arc(-.02,[1.1,.25],{size:1.6,wide:1.7,face:1.5,tilt:.25,bite:.86,life:.46}),[0,'scatter',{along:[1,.2,.2],cone:.3,speed:6,n:16,life:.5}],...blink(.17),[.3,'dust',{on:'feet',size:1.4}]]}]),
   // 燕返: through the mark, back up over it, and down out of the moon. The blade is home before the swallow shows.
-  katana_swallow:grand(1.35,[
+  katana_swallow:act(1.35,[
     {gap:.95,s:nuki,strike:.05,wait:.3,stop:.06,shake:.035,arc:{size:1.8,wide:1.7,face:1.5,tilt:.25,bite:.8,life:.55},
       body:[[-.62,crouched]],go:{...home(-.62,-.01),f:[[-.08,0],[-.01,1,'in']],z:[[-.02,0],[.09,3.15,'out']]},slow:[[-.46,-.12,.6]],
       cam:shot([-.95,start],[-.55,{w:1,yaw:2.2,pitch:-.12,dist:2.4,fov:38,at:.08,roll:.05}],[-.03,{yaw:1.75,dist:2.2,pitch:-.08,fov:38,at:.12,roll:.03}],[.05,{yaw:1.45,pitch:.0,dist:3.8,fov:54,at:.95,roll:0},'out']),
@@ -110,7 +109,7 @@ const oboro={
       fx:[[-.46,'ring',{on:'hero',y:1.1,size:2.1,life:.7,color:0xe6f8ff}],[-.44,'scatter',{on:'hero',n:18,speed:1.2}],[-.3,'burst',{on:'tip',size:1.2,life:.3}],
         [0,'crack',{on:'floor',size:1.9,life:1.3}],[0,'dust',{on:'floor',size:2.8,life:.8}],[.02,'pillar',{on:'floor',size:.6,high:4.4,life:.7}],[0,'rush',{life:.4}],
         [.5,'sound',{play:'slide'}],[.81,'sound',{play:'sheathe'}],[.81,'burst',{on:'hilt',size:.9,life:.3}],[.84,'tap'],
-        arc(.83,[-.75,1],{size:1.9,face:1.35,life:.6,bite:.75}),arc(.83,[.75,1],{size:1.9,face:1.35,life:.6,bite:.75}),[.84,'ring',{size:2.1,life:.5}],[.84,'scatter',{n:34,speed:4.4,life:1}]]}]),
+        arc(.83,[-.75,1],{size:1.9,face:1.35,life:.6,bite:.75}),arc(.83,[.75,1],{size:1.9,face:1.35,life:.6,bite:.75}),[.84,'ring',{size:2.1,life:.5}],[.84,'scatter',{n:34,speed:4.4,life:1}]]}],{whole:true}),
   // 胧步: a long step back into the haze, and the haze is all that is left.
   katana_retreat:cast(.46,[{gap:.36,body:[[-.18,{y:24,lean:.3,turn:-.6,ax:-34,ay:8,az:-10,aw:-2}],[.06,{y:27,lean:.1,turn:-.7,ax:-36,ay:8,az:-12,aw:-2.1,bx:20,by:46,bz:34,bp:1.2}]],
     go:{z:[[-.26,0],[0,-1.2,'out'],[.18,-1.2],[.42,0,'io']],side:[[-.26,0],[-.1,.5],[.04,.15],[.42,0]]},
@@ -169,7 +168,7 @@ const lotus={
     fx:[...shed(-.44,-.36,-.28,-.2,-.12),[0,'ring',{on:'feet',flat:true,size:3.2,life:.5}],[0,'dust',{on:'floor',size:3}],[0,'crack',{on:'all',floor:true,size:1.5,life:.9}],
       [.02,'scatter',{on:'floor',n:56,flat:true,from:1.1,swirl:4,speed:3,rise:2.6,life:1.1,size:.1,shape:'ember'}],[0,'scatter',{on:'floor',n:26,speed:3.4,rise:2,life:1.3}]]}]),
   // 天华: she calls the petals, dances through the mark and back, and comes down with the whole flower.
-  katana_lotus_crown:grand(1,[
+  katana_lotus_crown:act(1,[
     {gap:.62,mute:true,body:[[-.4,{y:2,bow:-.14,nod:-.1,ax:-22,ay:66,az:16,ap:1.5,aw:0,bx:30,by:40,bz:14,bp:.6,bw:.9}],[-.05,{y:1,bow:-.18,nod:-.14,ax:-20,ay:70,az:16,ap:1.6,bx:34,by:46,bz:8,bp:.8,bw:1.1}]],
       go:{f:[[0,0]]},
       cam:shot([-.62,start],[-.3,{w:1,yaw:2.2,pitch:-.18,dist:2.5,fov:42,at:.06,roll:.1}],[0,{yaw:1.7,dist:2.7,roll:-.04}]),
@@ -206,7 +205,7 @@ const mirror={
     cam:view(.5,{yaw:1.3,pitch:-.1,dist:3.6,fov:52,at:.6,up:.15},{yaw:1.45,pitch:-.06,dist:3.8,fov:58,at:.75,up:.3},{at:.9,w:.9,up:0}),
     fx:[[-.34,'dust',{on:'feet',size:1.7}],[-.02,'ring',{on:'floor',flat:true,size:1.8,life:.6}],[0,'scatter',{along:[0,-1,0],cone:.6,n:18,speed:4}],[.28,'dust',{on:'feet',size:1.6}],...blink(.34)]}]),
   // 碎月: left, right, and then the point goes through the moon that stood behind the mark.
-  katana_mirror_shatter:grand(1,[
+  katana_mirror_shatter:act(1,[
     {gap:.6,s:cut(-1,-.8),strike:.07,wait:.08,stop:.06,arc:{size:2.3,life:1.1},go:{side:[[-.34,0],[-.2,.95,'out'],[.1,.95]],turn:[[-.34,0],[-.2,.5],[.1,.5]]},
       cam:view(.6,{yaw:.12,pitch:.3,dist:3.9,fov:48,at:.95,roll:.05},{yaw:.06,dist:3.7,fov:54,at:1,roll:-.04},{w:1}),fx:[...blink(-.34),[.02,'scatter',{n:14,speed:4}]]},
     {gap:.44,s:cut(1,-.8),strike:.07,wait:.08,stop:.06,arc:{size:2.3,life:1.1},go:{side:[[-.32,.95],[-.18,-.95,'out'],[.1,-.95]],turn:[[-.32,.5],[-.18,-.5],[.1,-.5]]},
@@ -221,7 +220,7 @@ const mirror={
         ...blink(-.06),[0,'rush',{life:.4}],[0,'ring',{face:0,size:2.2,away:3,life:.45}],[.05,'ring',{face:0,size:1.4,away:5,life:.4}],[.03,'burst',{size:2.4,life:.45}],
         [0,'scatter',{y:.4,along:[0,.2,1],cone:.9,n:54,speed:7,size:.16,life:1.4}],[.05,'scatter',{on:'all',n:20,speed:5,size:.12}],[.02,'crack',{on:'floor',size:2.2,life:1.4}],[.12,'scatter',{on:'floor',y:2.8,n:34,flat:true,from:1.3,speed:2.4,life:1.6}],...blink(.6)]}]),
   // 千影: a cut from everywhere. She has already turned her back when the picture breaks.
-  katana_mirror_thousand:grand(.95,[
+  katana_mirror_thousand:act(.95,[
     {gap:.6,mute:true,body:[[-.36,{y:3,turn:-.12,coil:0,nod:.1,ax:-7,ay:42,az:30,ap:1.55,aw:.1,bx:5,by:60,bz:33,bp:1.3,bw:-1.1}],[-.06,{y:8,turn:-.12,coil:0,nod:.1,ax:-7,ay:42,az:30,ap:1.55,aw:1.5,bx:5,by:60,bz:33,bp:1.3,bw:-1.1}]],
       cam:shot([-.6,start],[-.26,{w:1,yaw:2.2,pitch:-.02,dist:2.6,fov:38,at:.02,up:.08}],[-.02,{dist:2.8}]),fx:[[-.3,'ring',{on:'hero',y:1.2,size:1.3,life:.6}],[-.14,'burst',{on:'tip',size:1,life:.3}]]},
     ...[[.3,cut(-1,-.8),.9,0,.45,-1],[.19,cut(1,-.7),-.9,0,-.45,1],[.21,cut(-1.1,.1),.2,3.1,H,1],[.19,cut(1,.9),-.9,.3,-.6,1],[.17,cut(-1,.8),.9,.3,.6,-1],[.21,cut(1.1,-.1),0,3.1,H,-1],[.19,cut(-.6,-1.1),0,0,0,-1]].map(([gap,s,side,z,turn,dx],i)=>(

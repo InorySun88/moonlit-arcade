@@ -66,6 +66,9 @@ function definition(s,id){
 function actorHP(s){return s.battle?.summon?s.battle.summon.hp:s.hp;}
 function setActorHP(s,hp){if(s.battle?.summon)s.battle.summon.hp=hp;else s.hp=s.battle?.sparring?Math.max(1,hp):hp;}
 function actorMax(s){return s.battle?.summon?s.battle.summon.maxhp:s.maxhp;}
+// Only a manually played attack by Silverling gets the equipped card-damage stat.
+// Never install it on actorAtk/damageEnemy: guests, statuses and fixed echoes share those paths.
+function equipmentCardScale(s,source='player'){const b=s.battle;return source==='player'&&!b?.summon&&!b?.morph?1+(s.card||0):1;}
 function actorAtk(s){const b=s.battle;return b?.summon?.atk??Math.round(s.atk*(b?.morph?1.25:1)*(1+((b?.obsidian||0)+(b?.lotusAttack||0)+(G.combos?.sunAttack(b)||0))/100));}
 // A cost never counts as taking damage. Quote it before committing either resource.
 function lifePayment(s,amount,clone){
@@ -590,7 +593,7 @@ H.playCard=(s,index,choice)=>resolveCard(s,index,choice);
 // A guest owns its hand, heat and costs. Only the campaign owns enemy deaths,
 // phases and rewards. The resolution itself is the ordinary card pipeline.
 function resolveCard(s,index,choice,settle=afterAction,source='player'){const reason=G.cardReason(s,index);if(reason)return no(reason);const b=s.battle,id=b.hand[index],d=definition(s,id),previous=b.previousCard;const cost=G.cardCost(s,id);
- const eventStart=b.events.length,planned=d.move||d.link?G.combos.plan(s,d,index,choice):null;
+ const eventStart=b.events.length,planned=d.move||d.link?G.combos.plan(s,d,index,choice,source):null;
  if(planned?.invalid)return no(planned.invalid);
  b.hand.splice(index,1);b.energy-=cost;b.resolving=true;b.resolvingCard=id;const ctx={card:d,source,damage:0};
  startCard(s,d,planned,cost);
@@ -599,7 +602,7 @@ function resolveCard(s,index,choice,settle=afterAction,source='player'){const re
   if(planned)G.combos.resolve(s,d,ctx,planned);
   else {
   let mult=d.mult||0;if(d.effect==='counter'&&previous==='guard')mult=d.comboMult??1.45;if(d.effect==='finisher'&&definition(s,previous)?.tags?.includes('attack'))mult=d.comboMult??2;
-  if(mult)effect(s,{op:'damage',mult,targetMode:d.targetMode,targetCount:d.targetCount,range:d.range,hits:d.hits||1,element:d.element},ctx);
+  if(mult)effect(s,{op:'damage',mult:mult*equipmentCardScale(s,source),targetMode:d.targetMode,targetCount:d.targetCount,range:d.range,hits:d.hits||1,element:d.element},ctx);
   if(d.effect==='draw')effect(s,{op:'draw',amount:d.drawCount??1},ctx);
   if(d.effect==='katana_guard')effect(s,{op:'shield',ratio:d.shieldMult??.8},ctx);
   if(d.effect==='guard'||d.effect==='heal')effect(s,{op:'shield',amount:Math.round(8+s.def*1.1)},ctx);
@@ -1058,7 +1061,7 @@ H.dispatch=(s,a)=>{profile(s);if(s.gameOver&&a.type!=='loadCheckpoint')return no
 // Guests can trigger the same phase, shield and reward checks as normal cards,
 // but the owner's hand and turn must not restart in the middle of a demonstration.
 const settleGuestCard=s=>afterAction(s);
-Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,setThreat,answerSkill,willAnswer,nextBlow,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,nextMasteryPrize,restoreSunMastery,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
+Object.assign(G,{equipmentCardScale,completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,setThreat,answerSkill,willAnswer,nextBlow,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,nextMasteryPrize,restoreSunMastery,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
 if(typeof module==='object'&&module.exports)require('./katana-combat.js')(G);else globalThis.installKatanaCombat(G);
 G.applyContent(G.getContent());
 if(typeof module==='object'&&module.exports)require('./room-exploration.js')(G);else if(globalThis.installRoomExploration)globalThis.installRoomExploration(G);

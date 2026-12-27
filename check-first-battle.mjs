@@ -374,16 +374,24 @@ if(group==='edges'){
   let j=make(mem,mode,seed),b=approach(j)
   skipInBattleGuide(j)
   // The earlier script used the retired 镜华 kit. These physical choices
-  // keep the original seed, exact 738 HP and both real 465-point wards.
+  // keep the original seed, default Flowing Spring and both real 465-point wards.
   playAltarWardRoute(j,G)
   assert(b.events.some(e=>e.type==='boss-phase'&&e.id==='phase_1'&&e.violet===465))
   assert(j.dispatch({type:'endTurn'}).ok);assert.equal(b.turn,2)
-  assert.equal(b.enemies[0].hp,738);assert.equal(b.enemies[0].violet||0,0)
+  // The Lv1 weapon's 1.2% direct-card bonus crosses integer thresholds on
+  // exactly three HP hits in this replay (8/12/43 before the equipment fix).
+  const ownerHit=id=>b.events.find(e=>e.type==='damage'&&e.source==='player'&&e.skillOrigin===id&&!e.shadow)
+  assert.deepEqual(['katana_combo','katana_thunder','katana_mirror_shatter'].map(id=>ownerHit(id)?.hp),[9,13,44])
+  assert.equal(b.enemies[0].hp,735);assert.equal(b.enemies[0].violet||0,0)
   const owner=()=>JSON.stringify([b.turn,b.hand,b.draw,b.discard,b.excluded,b.heat,b.heatUsed,b.heatCap,b.cardsPlayed,b.bladeGauge,b.bladeRank,b.bookGauge||0,b.bookRank||0,b.refined||0,b.oboroStacks||0]),initial=owner()
   j.introduceAssist()
   let ward=false,wardPaid=0
   for(let i=0;j.state.battle&&i<20;i++){
     const m=j.assistBeat(i);assert(m);assert.equal(owner(),initial)
+    if(i===1){ // Fujino's first actual attack does not inherit the owner's 1.2%.
+      const hits=m.events.filter(e=>e.type==='damage'&&e.source==='fujino')
+      assert.equal(hits.length,1);assert(Math.abs(hits[0].raw-15.58)<1e-9)
+    }
     assert(m.events.filter(e=>e.type==='card-start'||e.type==='damage'||e.type==='enemy-death').every(e=>e.turn===2))
     if(ward)wardPaid+=m.shield
     const phase=m.events.find(e=>e.type==='boss-phase')

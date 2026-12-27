@@ -131,12 +131,12 @@ export function scarletSurfaces(full){
   return assemble('lord_0',new Proxy({},{get:()=>placeholder}),full,true)
 }
 
-export function createFoe(id,tex){
+export function createFoe(id,tex,readModel){
   // Standalone portraits start at full detail. The game binds the player's
   // setting before it creates the first encounter.
-  return assemble(id,tex,modelTier!=='lite',false)
+  return assemble(id,tex,modelTier!=='lite',false,readModel)
 }
-function assemble(id,tex,full,remesh){
+function assemble(id,tex,full,remesh,readModel){
   const scarlet=id==='lord_0'
   for(const key of ['hide','wing','brocade','pearl']){
     // The lazy wing sheet is unused by Ember and Scarlet Moon.
@@ -942,7 +942,7 @@ function assemble(id,tex,full,remesh){
   for(const mat of materials)battleMaterial(mat)
   // The CPU opponent continues to own hit targets, aim, stage logic and physics.
   // The GLB is a sibling, in the same metre-scale frame as the procedural body.
-  const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{torso.visible=!on},battleMaterial):null
+  const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{torso.visible=!on},battleMaterial,readModel):null
   skin?.start()
   let previousLow=0,standingUp=false,entryStride=0
   function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null,progress=null,entry=null){

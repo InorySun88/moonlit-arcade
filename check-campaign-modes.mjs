@@ -732,6 +732,9 @@ if(process.argv.includes('--browser')){
       console.log(mode,'Chromium 844×390: legacy notice, v8 handover, Continue, cancelled replacement, quota and read-only free camera passed.')
     }
     assert.deepEqual(errors,[])
+    await page.close()
+    const {checkBattleSaveNotice}=await import('./check-save-warning-browser.mjs')
+    await checkBattleSaveNotice(browser,url,run,saveSlot)
   }finally{
     await browser?.close()
     await new Promise(ok=>server.close(ok))

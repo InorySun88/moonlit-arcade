@@ -173,8 +173,30 @@ async function boot(){
   if(!demo)try{
     storage=window.localStorage
   }catch{}
+  let saveWarning
+  // Reserve the actual wrapped banner height, not a guessed number of lines.
+  // This is UI-only; leave saves and the 3D viewport/input coordinates alone.
+  function reserveSaveWarning(){
+    const space=saveWarning.textContent?Math.ceil(saveWarning.getBoundingClientRect().height)+8:0
+    const size=space+'px'
+    if(body.style.getPropertyValue('--save-warning-space')!==size)body.style.setProperty('--save-warning-space',size)
+  }
+  function showSaveNotice(message){
+    if(demo)return // Guest tours intentionally have no campaign storage.
+    const line=message?txt(...message):''
+    if(!saveWarning){
+      if(!line)return // A clean boot needs neither a DOM lookup nor an observer.
+      saveWarning=$('saveWarning')
+      if(window.ResizeObserver)new ResizeObserver(reserveSaveWarning).observe(saveWarning)
+      else addEventListener('resize',reserveSaveWarning)
+    }
+    if(saveWarning.textContent!==line){
+      saveWarning.textContent=line
+      reserveSaveWarning()
+    }
+  }
   const saveKey=saveSlot(mode)
-  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode)
+  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice)
   addEventListener('storage',e=>{
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
   })
@@ -598,7 +620,7 @@ async function boot(){
     $('play').lastElementChild.textContent=trip.blocked?txt('Save protected','已保护存档'):trip.incompatible?txt('New game','开始新游戏'):
       trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
     $('campaignModeDetail').classList.toggle('incompatible',trip.incompatible||trip.blocked)
-    caption('campaignModeDetail',trip.blocked?txt('Could not safely resume. Original save preserved.',trip.error):
+    caption('campaignModeDetail',trip.blocked?txt(...trip.saveNotice):
       trip.replacing?txt('Incompatible save. In a new game, taking the blade or skipping replaces it.','存档不兼容。开始新游戏后，接刀或跳过开场将覆盖此档。'):
       trip.incompatible?
       txt('Old save kept. Cannot continue. Choose New game.','旧档不兼容，已保留。请选择「开始新游戏」。'):
@@ -1490,6 +1512,7 @@ async function boot(){
     })
     function localize(short){
       document.documentElement.lang=cn?'zh-CN':'en'
+      showSaveNotice(trip.saveNotice)
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
       caption('demoFight',demo&&demo!=='akari'?txt('Practice · E','演武 · E'):txt('Daggers · E','双刀演武 · E'))

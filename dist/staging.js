@@ -34,7 +34,7 @@ export function travel(c,t){
   const room=next?next.at-(last?.at||0):0
   const wind=next?bump(t,next.at-room*.95,next.at-room*.4,next.at-min(.13,room*.3),next.at-.01):0
   return {forward,rush:(at(go.f,t+.008)-at(go.f,max(0,t-.008)))/.016,lift,vault:clamp(lift/.8),air:clamp(lift/.8),
-    turn:at(go.turn,t),flip:at(go.flip,t),roll:at(go.roll,t),side:at(go.side,t),ahead:at(go.z,t),down:at(go.down,t),pivot:at(go.sheath,t),drawn:at(go.drawn,t,1),
+    turn:at(go.turn,t),flip:at(go.flip,t),roll:at(go.roll,t),side:at(go.side,t),ahead:at(go.z,t),pivot:at(go.sheath,t),drawn:at(go.drawn,t,1),
     wind,step:0,brace:0,sink:0,bank:0,slip:0,strike:fade(near,-.093,-.012)*(1-fade(near,.016,.119)),staged:true}
 }
 // Blade light. Every contact draws a trail, and so does any flourish that asks for one.

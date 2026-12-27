@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {PI,tau,V,sin,cos,clamp,min,max,fade,lerp} from './geometry.js'
+import {PI,tau,V,sin,cos,abs,clamp,min,max,fade,lerp} from './geometry.js'
 import {G,catalog,equipment,isLord} from './rpg.js'
 import {inCombo} from './combos.js'
 import {emblems} from './rules/resonance.js'
@@ -833,8 +833,6 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       a.bend={at:clock,power:clamp(knock.tilt*mass*3.6,.35,1),tilt:min(.8,knock.tilt*mass*2),x:a.jolt.x/a.jolt.push,z:a.jolt.z/a.jolt.push,twist:-dx*min(.5,.22+knock.tilt),span:.34+min(.6,knock.tilt*mass*1.1)+(knock.hold||0)}
     }
     if(b.plain)return
-    // Driven down with the blow, she takes it at the height she lands at.
-    if(staged.go.down&&beat===staged.marks.at(-1))where.y=min(where.y,a.height*.6)
     const m=motifs[clip.style],big=clip.ultimate&&beat===staged.marks.at(-1)
     stagefx.play('burst',where,clip.tint||gold,{size:big?1.9:clip.heavy?1.15:clip.family==='daggers'?.62:.86,life:big?.46:.28})
     if(m)stagefx.scatter(where,m.color,{shape:m.shape,second:m.second,n:big?46:clip.family==='daggers'?5:11,speed:big?5.2:3,size:m.size*(big?1.3:1),
@@ -885,7 +883,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const options={...o,face:o.face===null?undefined:facing+PI+(o.face||0)}
       if(name==='lance')options.line=(o.line?V(o.line[0]*c-o.line[2]*q,o.line[1],-o.line[0]*q-o.line[2]*c):blade.end.clone().sub(blade.start)).normalize()
       if(o.away){options.fly=V(-q*o.away,o.lift||0,-c*o.away)}
-      if(name==='beam'&&o.dir)options.dir=[o.dir[0]*c-o.dir[2]*q,o.dir[1],-o.dir[0]*q-o.dir[2]*c]
+      if(name==='beam'&&o.dir&&o.at)options.dir=(({x,y,z})=>[x,y,z])(contactPoint.clone().sub(spot).normalize())
+      else if(name==='beam'&&o.dir)options.dir=[o.dir[0]*c-o.dir[2]*q,o.dir[1],-o.dir[0]*q-o.dir[2]*c]
       if(o.ride)options.hub=hero.root.position
       if(o.to)options.goal=contactPoint.clone().add(fly.set(o.to[0]*c-o.to[2]*q,o.to[1],-o.to[0]*q-o.to[2]*c))
       if(name==='scatter'){
@@ -1014,7 +1013,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       .38*dodge+(feet?.slip||0)-(clip.pierce?.149:clip.heavy?.077:.043)*reach
     const sidestep=(feet?.side||0)*(hero.sideStep??trip.actor?.sideStep??1)
     model.position.copy(anchor)
-    const ahead=feet?.ahead||0
+    // A caster keeps an arm's length from the mark, wherever the last card left her.
+    const ahead=staged&&clip.ranged&&mark?min(feet?.ahead||0,max(0,abs(mark.z-model.position.z)-1.15)):feet?.ahead||0
     model.position.x+=sin(facing)*(load-ahead)-(finish||retained?.154*pivot:0)+cos(facing)*sidestep
     model.position.z+=cos(facing)*(load-ahead)-sin(facing)*sidestep
     // Both fighters shiver while a heavy contact is held.
@@ -1095,7 +1095,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         a.root.position.z-=prep*(a.style.heavy ? .166:.086)+sin(beat*PI)**2*.119
       }
       // Keep the model above its ground shadow until the same target lands in combat.
-      const down=staged?feet?.down||0:0
+      const u=staged?.drive?.on.has(a.key)?age-staged.drive.at:-1
+      const down=u>0?.36*fade(u,0,.09)*(1-fade(u,.34,.7)):0
       const lift=a.airborne?((lord ? .78 : 1.12)+drift*.043*sin(clock*4.3))*(1-down):0
       a.hoverY=lerp(a.hoverY||0,lift,1-Math.exp(-delta*(down?40:a.airborne?12:19)))
       a.root.position.y+=a.hoverY
@@ -1136,8 +1137,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const kept=max(0,1-u/.06)
       j.ox=j.x*w+j.wasX*kept;j.oz=j.z*w+j.wasZ*kept
       a.root.position.x+=(j.ox+shiver)*size;a.root.position.z+=j.oz*size
-      if(!a.airborne)a.root.position.y+=j.pop*w*size
-      else a.root.position.y+=j.pop*2.4*sin(PI*clamp(u/j.span))
+      // Nobody is pushed through the floor, and a blow alone doesn't end a float.
+      const y=a.root.position.y,least=a.airborne?Math.min(a.hoverY,lord?.45:.64):0
+      a.root.position.y=max(min(y,least),y+(a.airborne?j.pop*(j.pop>0?2.4:1)*sin(PI*clamp(u/j.span)):j.pop*w*size))
       const c=cos(a.root.rotation.y),q=sin(a.root.rotation.y),lean=w*size*(1-(a.kneel||0))
       a.root.rotation.x=-lean*.7*j.tilt*(j.x*q+j.z*c)/max(.001,j.push);a.root.rotation.z=lean*.7*j.tilt*(j.x*c-j.z*q)/max(.001,j.push)+lean*j.bank
     }
@@ -1502,18 +1504,37 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const shot=staged&&drift&&!ally&&!detail?lens(clip,age):null
     if(shot){
       const big=giant?clip.ranged?2.05:1.62:1,crowd=count>1||mirrors
-      focus.copy(model.position);focus.y+=1.02+.12*(1-shot.at)
+      // A floating mark and a heroine on the floor both stay in the picture. An archer's own close-up stays hers.
+      const hung=(foe?.hoverY||0)>.1&&!giant?foe.root.position.y-model.position.y:0
+      const hers=clip.ranged?clamp((shot.at-.05)/.03):1,apart=Math.abs(hung)*hers
+      const held=giant?0:fade(max(foe?.hoverY||0,staged.routine.whole?model.position.y:0),.1,.7)*hers
+      const aimAt=lerp(shot.at,.45,min(.6,.55*apart))
+      focus.copy(model.position);focus.y+=1.02+.12*(1-aimAt)
       point.copy(foe?.root.position||focus);point.y+=(foe?.height||1.8)*(foe?.root.scale.x||1)*(giant?.42:.54)
-      focus.lerp(point,shot.at*(giant?.8:1));focus.y+=shot.up
-      const yaw=facing+shot.yaw*(crowd?.72:1),back=shot.dist*big*max(1,1.42/r)*(crowd?1.12:1)
+      focus.lerp(point,aimAt*(giant?.8:1));focus.y+=shot.up+(.5-aimAt)*.95*apart*Math.sign(hung)
+      const yaw=facing+shot.yaw*(crowd?.72:1)
+      let back=shot.dist*big*max(1,1.42/r)*(crowd?1.12:1)
       dir.set(sin(yaw)*cos(shot.pitch),sin(shot.pitch),cos(yaw)*cos(shot.pitch))
+      if(held){
+        // How far back until the mark's head and feet and hers are all inside the frame.
+        const tall=Math.tan(shot.fov*PI/360)*.9,high=(foe.height||1.8)*(foe.root.scale.x||1);let need=back
+        for(const [o,y] of [[foe.root,0],[foe.root,high],[model,0],[model,1.75]]){
+          const x=o.position.x-focus.x,z=o.position.z-focus.z,h=o.position.y+y-focus.y
+          const deep=x*dir.x+h*dir.y+z*dir.z,up=h*cos(shot.pitch)-(x*sin(yaw)+z*cos(yaw))*sin(shot.pitch),side=x*cos(yaw)-z*sin(yaw)
+          need=max(need,deep+max(up>0?up/(tall-.05):-up/tall,(abs(side)+.25)/(tall*max(1,r))))
+        }
+        back=lerp(back,min(need,back+3.4),held)
+      }
       from.copy(focus).addScaledVector(dir,back)
+      const wall=[from.x,from.z]
       // Stay inside the ring of columns, above the floor.
       from.x=clamp(from.x,home-3.5,home+3.5);from.z=clamp(from.z,-4.4,6.4);from.y=max(.24,from.y)
+      // Where a column stops the lens, it opens wider instead.
+      const cut=held?Math.hypot(wall[0]-from.x,wall[1]-from.z):0,wide=cut>.01?min(74,Math.atan(Math.tan(shot.fov*PI/360)*back/max(1,back-cut))*360/PI):shot.fov
       to.set(cos(yaw),0,-sin(yaw)).multiplyScalar(shot.shift)
       // The hand of cards covers the bottom of the frame: keep the fight above it.
-      const w=shot.w;focus.add(to);focus.y-=back*.085
-      pos.lerp(from.add(to),w);target.lerp(focus,w);camera.fov=lerp(camera.fov,shot.fov+max(0,1.42/r-1)*9,w)
+      const w=shot.w;focus.add(to);focus.y-=back*.085*(1-.6*held)
+      pos.lerp(from.add(to),w);target.lerp(focus,w);camera.fov=lerp(camera.fov,lerp(shot.fov,max(shot.fov,wide),held)+max(0,1.42/r-1)*9,w)
     }
     // A cut between two cards is never a jump: the lens keeps moving from where it was.
     if(lensAt.live&&clip.kind!=='portrait'){

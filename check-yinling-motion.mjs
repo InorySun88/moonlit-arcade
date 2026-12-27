@@ -127,7 +127,7 @@ for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [r
     const flour=(t,a,b,d,e)=>fade(t,a,b)*(1-fade(t,d,e))
     const gather=drawCut&&strike?flour(age,0,first*.284,first-.143,first-.023):0,pivot=feet?.pivot||gather
     const sheath=!strike?null:c.form===5?drawLength(age):gather?.073+.927*fade(age,first-.147,first-.045):feet?.pivot?feet.drawn:null
-    const m=hero.root;m.position.set(feet?.side||0,feet?.lift||0,-lerp(from,landing,feet?.forward||0)+(feet?.ahead||0))
+    const m=hero.root;m.position.set(-(feet?.side||0),feet?.lift||0,-lerp(from,landing,feet?.forward||0)+(feet?.ahead||0))
     m.rotation.y=(feet?.turn||0)+(c.form===5?1.2*(feet?.pivot||0):0)
     const p={family,motionPose:g,arc,sheath,feet:gather?{...feet,pivot}:feet,
       kata:{clip:strike?c:null,age,key:strike?c:null,distance:from-landing}}
@@ -166,11 +166,14 @@ for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [r
     const off=family==='daggers'?far*(point(family,hero.offhand).z+(p.offTrick?.z||0)):-9
     // The mark's body is about a third of a metre deep around the origin.
     note(family,'short',-Math.max(main,off)-.17,name+' hit '+i)
+    // Nor may it pass beside the mark. Either knife will do.
+    const beside=(grip,flown)=>Math.abs(point(family,grip).x+(flown?.x||0))
+    note(family,'beside',Math.min(beside(hero.grip,p.trick),family==='daggers'?beside(hero.offhand,p.offTrick):9),name+' hit '+i)
   }
 }
 if(report)for(const [family,w] of Object.entries(worst))console.log(family,Object.entries(w).map(([k,[n,at]])=>`${k} ${n} (${at})`).join(', '))
 // Metres and metres per second.
-const limits={sunk:.004,floating:.01,tipInFloor:0,short:0,handSpeed:22,slip:0}
+const limits={sunk:.004,floating:.01,tipInFloor:0,short:0,beside:.56,handSpeed:22,slip:0}
 for(const [family,w] of Object.entries(worst))for(const [key,[value,name]] of Object.entries(w))
   assert(value<=limits[key],`${family} ${key} ${value} > ${limits[key]} in ${name}`)
 if(only){console.log('PASS '+only+': '+clips.filter(([,c])=>c.family===only).length+' clips');process.exit(0)}

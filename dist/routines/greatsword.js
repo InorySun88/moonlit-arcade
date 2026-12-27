@@ -94,7 +94,7 @@ const oath={
       slow:[[.16,.34,.55]],fx:[[-.4,'dust',{on:'feet',size:1.9}],[-.3,'scatter',{on:'tip',n:8,shape:'spark',speed:3,rise:1}],...steps3,[0,'pillar',{on:'all',floor:true,size:.62,high:3.6,life:.7}],[0,'crack',{on:'floor',size:1.8}],[.05,'scatter',{on:'all',floor:true,along:[0,1,0],n:14,speed:5}]]},
     round(.95)]},
   // A coronation: the blows are the procession, the last one is the crown.
-  arts_oath_9:{family,ground:true,tail:.98,most:1.85,beats:[
+  arts_oath_9:{family,tail:.98,most:1.85,beats:[
     {mute:true,gap:.5,body:[[-.12,salute],[0,{...salute,ay:42,y:-2}]],cam:shot([-.5,{w:0,yaw:.6,pitch:.05,dist:3,fov:42,at:.1,roll:0}],[-.05,{w:1,yaw:1.75,pitch:-.08,dist:3.3,fov:48,at:.24,roll:.03,up:.42}]),
       fx:[[-.08,'ring',{on:'hero',size:1.7,life:.4}],[-.05,'burst',{on:'tip',size:1}],[-.05,'scatter',{on:'hero',n:18,speed:3}],[-.05,'sound',{play:'guard'}]]},
     {gap:.42,s:'kudaki',wait:.06,strike:.12,stop:.12,shake:.045,knock:{push:.35,tilt:.3},go:{f:[[-.38,0],[-.02,1,'io']]},cam:shot([-.1,{yaw:1.2,pitch:-.05,dist:3.1,at:.4,roll:.06,up:.25}],[0,{yaw:1.1,pitch:.05,dist:3.1,fov:54,at:.52,roll:-.05,up:.12},'in']),fx:quake(1.2)},
@@ -237,7 +237,7 @@ const lastlight={
     up(.95)],
     after:[[.34,{...kneel,y:46,ax:-5,ay:40,az:41,ap:-1.05}]]},
   // Everything so far was kindling. She goes back as far as the weight will take her, and stays there.
-  arts_lastlight_9:{family,ground:true,tail:1.02,most:1.55,beats:[
+  arts_lastlight_9:{family,tail:1.02,most:1.55,beats:[
     {gap:.72,s:cut(-.5,-1.2,{wind:high}),wait:.16,strike:.12,stop:.11,shake:.04,cam:eye(.72,1.2,1,{p0:-.06,rest:.3,far:3.3}),fx:[...charge(-.24,0),...quake(1.2)]},
     {gap:.4,s:'kaeshi',wait:0,strike:.11,stop:.05,arc:{size:2.2},cam:shot([0,{yaw:1.3,roll:.06,pitch:.02}]),fx:[[-.1,'burst',{on:'tip',size:.6,color:fire[0]}]]},
     {gap:.46,s:'harai',wait:0,strike:.11,stop:.07,arc:{size:2.5,wide:1.1},trace:[[-.36,0]],go:{turn:[[-.4,0],[-.06,tau,'in']]},cam:shot([0,{yaw:1.05,pitch:.22,dist:3.2,roll:-.06}]),fx:[[-.1,'burst',{on:'tip',size:.8,color:fire[1]}],[0,'ring',{on:'feet',flat:true,size:2,life:.4}]]},

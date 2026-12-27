@@ -192,6 +192,44 @@ for(const evade of [0,null]){
   if(report)console.log('焚苑 → 天华',evade==null?'hit':'evade','before contact',r.beforeContact,'lowest',r.lowDuring)
 }
 
+// A great bell comes down over everyone. It breaks on whoever its last stroke hurts, and only there.
+// The four are the third wave behind the wall the player blows open in the first area.
+const wave=['mob_0_0','mob_0_1','mob_0_2','mob_0_0']
+for(const [monsters,evade,air] of [[null,[0,1],true],[null,0,true],[null,1,true],[null,null,true],[wave,null,false],[wave,[1,2],false],[wave,[0],true]]){
+  // Pieces round each enemy in the frame its bell breaks, how high they are, and the bells just before.
+  let near=null,height=[],bells=[],stood=[]
+  const r=play('hammer','bells','arts_bells_9',air,null,{monsters,evade,each(scene,roots){
+    if(near)return
+    const now=roots.map(()=>0),tall=roots.map(()=>0),here=roots.map(()=>null)
+    const closest=(x,z)=>roots.map((e,k)=>[Math.hypot(e.position.x-x,e.position.z-z),k]).sort((a,b)=>a[0]-b[0])[0][1]
+    scene.traverse(o=>{
+      if(!o.visible)return
+      if(o.name==='bell')here[closest(o.position.x,o.position.z)]=o.position.y
+      const {spin,where}=o.geometry?.attributes||{}
+      if(spin&&where)for(let i=0;i<o.geometry.instanceCount;i++)if(spin.getZ(i)===4){
+        const k=closest(where.getX(i),where.getZ(i))
+        now[k]++;tall[k]+=where.getY(i)
+      }
+    })
+    if(now.some(Boolean)){near=now;height=tall.map((y,k)=>y/now[k]);bells=stood}
+    else stood=here
+  }})
+  const dodged=[evade??[]].flat()
+  if(report)console.log('暮钟·大祷',r.hit.length,'enemies, evade',evade,'pieces',near,'height',height,'bells',bells)
+  if(r.hit.every(x=>!x)){assert.equal(near,null,'nobody is hurt, no bell breaks');continue}
+  for(const [k,hit] of r.hit.entries()){
+    const name=`大祷, ${r.hit.length} enemies, enemy ${k}`
+    assert.equal(hit,!dodged.includes(k),name)
+    assert(bells[k]!=null&&Math.abs(bells[k]-bells[0])<.02,name+' stands under a bell on the ground')
+    // In a crowd a piece or two already flies past the neighbour.
+    if(!hit)assert(near[k]<(monsters?4:1),name+' dodged and its bell broke')
+    else {
+      assert(near[k]>=5,name+': its bell breaks in the very frame of the blow, '+near[k])
+      assert(Math.abs(height[k]-height.find(Number.isFinite))<.35,name+': the pieces start where the others do, '+height)
+    }
+  }
+}
+
 // These routines touch the mark between their real blows. Nobody is pushed or lifted before this card
 // has hurt them, and whoever dodges all of it is left alone.
 const touches=[['hammer','forge','arts_forge_9'],['hammer','bells','arts_bells_9'],['hammer','geode','arts_geode_9'],

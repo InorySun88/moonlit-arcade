@@ -82,6 +82,8 @@ const worst={},note=(family,key,value,name)=>{
   if(!w[key]||value>w[key][0])w[key]=[+value.toFixed(3),name]
 }
 let frames=0
+const pelvis=bones.find(b=>b.name==='pelvis'),sash=bones.filter(b=>/^(left|right) tail$/.test(b.name))
+assert(pelvis&&sash.length===2)
 for(const [school,c] of clips)for(const distance of [reaches[c.family]||0,2.9]){
   const {family}=c,name=`${school}/${c.id}${c.form?'#'+c.form:''} ${c.move}`,landing=c.ranged?2.9:reaches[family]
   const from=c.ranged?2.9:distance,first=c.impact,last=c.last,drawCut=c.move==='draw'&&family==='katana'
@@ -117,6 +119,7 @@ for(const [school,c] of clips)for(const distance of [reaches[c.family]||0,2.9]){
   for(let age=0;age<=c.span;age+=1/120,clock+=1/120){
     const {feet,sheath}=frame(age,true),low=ground(),lift=feet.lift
     frames++
+    for(const tail of sash)note(family,'sash',pelvis.rotation.x+tail.rotation.x,name+' @'+age.toFixed(2))
     note(family,'sunk',-Math.min(...low),name+' @'+age.toFixed(2))
     if(!lift&&!(feet.rush*(from-landing)>1.4)&&!feet.flip)note(family,'floating',Math.min(...low),name+' @'+age.toFixed(2))
     const hands=hero.grip.getWorldPosition(new T.Vector3()).applyMatrix4(hero.root.matrixWorld.clone().invert())
@@ -136,8 +139,8 @@ for(const [school,c] of clips)for(const distance of [reaches[c.family]||0,2.9]){
   }
 }
 if(report)for(const [family,w] of Object.entries(worst))console.log(family,Object.entries(w).map(([k,[n,at]])=>`${k} ${n} (${at})`).join(', '))
-// Metres and metres per second.
-const limits={sunk:.004,floating:.01,tipInFloor:0,short:0,handSpeed:22}
+// Metres and metres per second. Sash: how far it may rise behind her, in radians from hanging down.
+const limits={sunk:.004,floating:.01,tipInFloor:0,short:0,handSpeed:22,sash:.601}
 for(const [family,w] of Object.entries(worst))for(const [key,[value,name]] of Object.entries(w))
   assert(value<=limits[key],`${family} ${key} ${value} > ${limits[key]} in ${name}`)
 assert.deepEqual(Object.keys(worst).sort(),[...families].sort(),'every weapon was played')
@@ -177,5 +180,52 @@ for(const file of ['Yinling-Field','Yinling']){
 }
 await fixedHair('procedural',async()=>createYinling(null),o=>hairName.test(o.name))
 console.log('Hair keeps its standing shape through walk, run, turns, stops and stairs.')
+
+// ------------------------------------------------ sash
+// Skin the real sash and hair of both exports. Seen from behind, a sash tail that lies over her
+// hair has come out through the locks. A few vertices may touch the tips; it must still stream.
+async function sashBelowHair(file){
+  const hero=await runtimeHero(file),find=name=>{let out;hero.root.getObjectByName('Yinling playable model').traverse(o=>{if(o.userData.name===name||o.name===name)out=o});return out}
+  const owned=wanted=>{
+    const list=[]
+    hero.rig.traverse(o=>{
+      if(!o.isSkinnedMesh||!o.visible||!o.layers.isEnabled(0))return
+      const {skinIndex:joint,skinWeight:weight}=o.geometry.attributes
+      for(let i=0;i<joint.count;i++){
+        let sum=0
+        for(let j=0;j<4;j++)if(wanted.test(o.skeleton.bones[joint.getComponent(i,j)].userData.name))sum+=weight.getComponent(i,j)
+        if(sum>.5)list.push([o,i])
+      }
+    })
+    return list
+  }
+  const locks=owned(/^(nape|hair|ends|lock\.\d|(left|right) (curls|lock\.\d|wisp))$/),tails=owned(/^(left|right) (tail|tip|silk\.\d|flounce)$/)
+  assert(locks.length>1000&&tails.length>500,file+' has her hair and her sash')
+  const back=new Map(),cell=()=>Math.round(v.x/.02)*1000+Math.round(v.y/.02),found={}
+  const place=([mesh,i])=>hero.root.worldToLocal(mesh.localToWorld(mesh.getVertexPosition(i,v)))
+  let t=0,speed=0
+  for(const [take,wish,seconds,turn,slope] of [['stand',0,.5,0,0],['walk',1.69,2,0,0],['walk to run',4.15,.5,0,0],['run',4.15,1.6,0,0],
+    ['turn',4.15,.8,.8,0],['turn back',4.15,.8,-.8,0],['run to walk',1.69,.5,0,0],['stop',0,.6,0,0],['stairs up',4.15,1.2,0,.6],['stop',0,.6,0,0],['stairs down',4.15,1.2,0,-.6]]){
+    hero.root.position.set(0,0,0)
+    for(let i=0;i<seconds*60;i++){
+      t+=1/60;speed+=(wish-speed)*(1-Math.exp(-13/60))
+      const {position}=hero.root;position.z+=speed/60;position.y=position.z*slope
+      hero.pose(t,1/60,speed,turn,0,0,slope?(x,z)=>(position.z*100+z)*slope-position.y*100:()=>0,wish)
+      if(i%4)continue
+      hero.root.updateMatrixWorld(true);back.clear()
+      for(const lock of locks){place(lock);back.set(cell(),Math.min(back.get(cell())??9,v.z))}
+      let through=0
+      for(const tail of tails){place(tail);if(v.z<(back.get(cell())??-9))through++}
+      const row=found[take]??={through:0,trail:9}
+      row.through=Math.max(row.through,through/tails.length)
+      for(const side of ['left','right'])row.trail=Math.min(row.trail,-hero.root.worldToLocal(find(side+' silk.6').getWorldPosition(v)).z)
+    }
+  }
+  if(report)console.log(file,Object.entries(found).map(([k,r])=>`${k} ${(r.through*100).toFixed(1)}% through, ${r.trail.toFixed(2)} m behind`).join('; '))
+  for(const [take,{through}] of Object.entries(found))assert(through<=.03,`${file} ${take}: ${(through*100).toFixed(1)}% of her sash comes out through her hair`)
+  assert(found.run.trail>.4,file+' sash still streams behind her in a run '+found.run.trail)
+}
+for(const file of ['Yinling-Field','Yinling'])await sashBelowHair(file)
+console.log('Her sash streams below her hair, on both models.')
 // The rest of the cast borrows this walk.
 if(!runtime)await import('./check-locomotion.mjs')

@@ -1242,7 +1242,8 @@ export function createYinling(tex,kit){
     eyes.value.set(4.85+.5*wave-4.1*pivot,-1.84+3.6*pivot,max(fade(fall,.43,1),hit*.87,(1-pivot)*(1-abs(t%4.16-2.63)/.109)))
     for(const {s,tail,tip,lock} of limbs){
       lock.rotation.set(-.07-.24*bowed-.16*stream-.2*hit,-.2*swing,s*(.02*wave)-.12*swing-.1*drift)
-      tail.rotation.set(.09+.03*idle+.62*max(0,stream)+.3*abs(swing)-.42*rising+.3*max(0,v[K.lean]),.42*swing,s*(.03+.016*wave+.2*aloft)-.16*drift)
+      // Her hair falls down her back: a dash may lift the sash behind her, but not up into it.
+      tail.rotation.set(min(.6-hips.rotation.x,.09+.03*idle+.62*max(0,stream)+.3*abs(swing)-.42*rising+.3*max(0,v[K.lean])),.42*swing,s*(.03+.016*wave+.2*aloft)-.16*drift)
       tip.rotation.set(.1*wave+.44*max(0,stream)+.3*max(0,-rising)-.5*fall,-.1*trail,.04*wave+.3*trail+s*(.12*aloft+.18*fall))
     }
     liftHem()

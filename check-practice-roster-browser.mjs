@@ -79,7 +79,7 @@ try{
   p.setDefaultTimeout(26000)
   const errors=[],guestAssets=[],seen=[]
   p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack)})
-  p.on('request',r=>{if(/\/(akari|tsubaki)\.(bin|js|webp)$/.test(r.url()))guestAssets.push(r.url().split('/').at(-1))})
+  p.on('request',r=>{if(/\/((akari|tsubaki)\.(bin|js|webp)|Yayoi(-Field)?\.glb)$/.test(r.url()))guestAssets.push(r.url().split('/').at(-1))})
   await p.addInitScript(()=>{window.slotWrites=0;for(const method of ['setItem','removeItem']){const original=Storage.prototype[method];Storage.prototype[method]=function(k,...args){if(String(k).startsWith('eclipse.moonlit.rpg.'))window.slotWrites++;return original.call(this,k,...args)}}})
   const press=s=>touch?p.locator(s).first().tap():p.locator(s).first().click()
   const at=s=>p.locator(s).first().waitFor({state:'visible'})
@@ -132,7 +132,7 @@ try{
     })
     if(touch)await press('[data-act=roster]');else await p.keyboard.press('r')
     await at('#practiceCharacters[open]')
-    assert.deepEqual(await p.locator('[data-fighter]').evaluateAll(a=>a.map(x=>x.dataset.fighter)),['yinling','akari','tsubaki'])
+    assert.deepEqual(await p.locator('[data-fighter]').evaluateAll(a=>a.map(x=>x.dataset.fighter)),['yinling','akari','tsubaki','sosuke','yayoi','yae'])
     await press('[data-fighter=akari]');await p.waitForFunction(()=>document.getElementById('rosterStatus').textContent.includes('未能载入'));assert.equal(await name(),'银绫')
     await press('[data-fighter=akari]');await pending
     await press('#practiceCharacters .close');await at('#duelist .rosterName');await hold.continue();await p.waitForSelector('#practiceCharacters',{state:'hidden'})
@@ -144,6 +144,11 @@ try{
     await press('[data-act=roster]');await press('#practiceGesture');await ready()
     if(touch){await press('#hand [data-i="0"]');await press('#hand [data-i="0"]')}else await p.keyboard.press('1')
     await p.waitForFunction(()=>Number(document.querySelector('.practiceFoe [data-tally]')?.textContent)>0)
+    if(!controller){
+      await change('yayoi');assert.equal(await name(),'弥生')
+      assert.deepEqual(await p.locator('#stylePick option').evaluateAll(a=>a.map(o=>o.value)),['clock','elixir','prism'])
+      assert(guestAssets.includes('Yayoi-Field.glb'))
+    }
     await change('yinling');assert.equal(await name(),'银绫');assert.equal(await p.locator('#stylePick').inputValue(),original)
   }
   if(touch)await press('[data-act=exitPractice]');else await p.keyboard.press('Escape')

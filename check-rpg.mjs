@@ -908,6 +908,10 @@ console.log('Third-person view, first-person option, five forms, portrait framin
 for(let zone=0;zone<9;zone++){
   const run=newRun(16,null)
   enterCity(run)
+  // Before this feature, the front gate in all-cards opened Atlas access to
+  // every lord arena, including the chapel. Model that legal legacy access
+  // only for this throwaway camera fixture; never grant any boss win or seal.
+  run.state.roomExploration.chapterTwoSealRoute.legacyChapel=true
   const room=Array.from(run.area(zone).zones.values()).find(r=>r.type==='主Boss')
   const {x,h:y,z}=room.cells[0]
   assert((zone===1?run.enter({x,y,z},0):run.travel(zone,{x,y,z},0)).ok&&run.interact().ok)

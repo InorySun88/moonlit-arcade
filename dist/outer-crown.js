@@ -3,24 +3,28 @@ import * as T from './vendor/three.js'
 import {cos,sin,PI} from './geometry.js'
 import {towerSite} from './avenue-plan.js'
 import {wallOffset} from './outer-wall-plan.js'
+import {barbican,bastions,curtainZ,mainCurtain} from './outer-curtain.js'
 const iron=0x302f3a,slate=0x3d4350,lead=0x6d7183,quartz=0xe1dddb,bone=0xbeb7ad
 const stone=0x969299,blue=0x28485b,plum=0x642c3c,brass=0xbf874d,gilt=0xe7ba6f
 const gold=new T.Color(2.21,1.1,.42),ice=new T.Color(.42,1.18,1.87)
 const sides=[-1,1],far=1160
 
-export function towers({layout,m,kit,put,box,cube,cap,arch}){
+export function towers(parts){
+  const {layout,m,kit,put,box,cube,cap}=parts
+  const shift=layout.curtain?wallOffset:0
   const eight=new T.CylinderGeometry(1,1,1,8).rotateY(PI/8)
   const tent=new T.ConeGeometry(1,1,4).rotateY(PI/4)
   const stonework=(x,z,a=0)=>{
     const ca=cos(a),sa=sin(a)
     return (g,mat,u,y,v,w,h,d,c,range=far,r=0,rx=0,rz=0)=>
-      put(g,mat,x+u*ca+v*sa,y,z-u*sa+v*ca,w,h,d,c,a+r,rx,rz,range)
+      put(g,mat,x+u*ca+v*sa,y,z-u*sa+v*ca-shift,w,h,d,c,a+r,rx,rz,range)
   }
   function light(p,x,y,z,w,h,tint=gold){
     p(kit.ogive,m.plain,x,y,z,w,h,.35,iron,765)
     p(kit.archivolt,m.stone,x,y,z+.36,w*1.04,h,.49,bone,541)
-    p(kit.giltRib,m.bronze,x,y,z+.42,w*1.04,h,.11,gilt,268)
+    if(!shift)p(kit.giltRib,m.bronze,x,y,z+.42,w*1.04,h,.11,gilt,268)
     for(const side of sides)p(kit.slit,m.glow,x+side*.316*w,y+.084*h,z+.034,w*.164,.59*h,.09,tint,763)
+    if(shift)return
     p(kit.trefoil,m.glow,x,y,z+.049,w,h,.052,tint,549)
     p(cube,m.trim,x,y,z,w*2.51,.41,1.12,quartz,384)
   }
@@ -31,6 +35,7 @@ export function towers({layout,m,kit,put,box,cube,cap,arch}){
       p(eight,m.bronze,x,y-.48,z,r*1.06,.23,r*1.06,brass,314)
     }
     p(cap,m.edge,x,h+.5*height,z,r*1.13,height,r*1.13,clad,far,PI/8)
+    if(shift)return
     for(let k=0;k<8;k++){
       const a=k*PI/4,dx=sin(a),dz=cos(a)
       p(kit.slit,m.glow,x+r*.931*dx,h-2.54*r,z+r*.931*dz,.185*r,1.39*r,.124,gold,675,a)
@@ -40,15 +45,67 @@ export function towers({layout,m,kit,put,box,cube,cap,arch}){
     }
     p(kit.spire,m.bronze,x,h+height-.5,z,r*.37,r*.55,r*.37,gilt,716)
   }
+  mainCurtain(parts)
+  if(!shift){
+    barbican(parts)
+    cornice(parts,stonework)
+  }
+  for(const {side,x,z,radius,top} of bastions){
+    const west=side<0,y=west?76.16:67.2,c=west?plum:blue,length=radius*2
+    const p=stonework(x,z,-side*PI/2)
+    box(x+side*radius,top/2-36,z-shift,length,top+72,length,m.stone,stone,0,2620)
+    for(const h of [y-26,y-.44,y+28,top-2,top]){
+      p(cube,m.edge,0,h,-radius,length+1.8,.863,length+1.8,bone)
+      p(cube,m.bronze,0,h+.53,-radius,length+1,.226,length+1,brass,345)
+    }
+    for(const s of sides){
+      if(shift&&s<0)continue
+      const b=stonework(x+side*radius,z+radius*s,s===1?0:PI)
+      for(const k of [-1,0,1]){
+        const u=k*radius*.56
+        light(b,u,y+4,.117,2.56,18.79,west?gold:ice)
+        light(b,u,y-22,.117,2.32,15.52)
+        if(west)light(b,u,top-27,.117,2.94,20.11)
+      }
+      for(const f of sides){
+        const u=radius*.82*f
+        b(kit.counterfort,m.stone,u,-13,0,2.03,top+13,4.06,lead)
+        b(kit.pinnacle,m.edge,u,top,1,2.16,23,2.16,bone,892)
+      }
+    }
+    p(tent,m.edge,0,top+11,-radius,radius*1.52,22,radius*1.52,c)
+    needle(p,0,-radius,top+22,radius*.57,west?34:20,c,top)
+    for(const s of sides)for(const d of sides){
+      needle(p,s*(radius-.73),d===1?-3.8:-length+1,top+(d===side?4.6:0),4.88,west?27.3:24,slate)
+    }
+    // The third hall bonds into the rear wall. Its fourth neighbour
+    // projects beyond the junction and keeps the stepped silhouette.
+    for(let i=0;i<4;i++){
+      const u=x+side*(radius+6+i*4),v=z-radius-19-39*i,H=top-47-i*8+(i%2)*22
+      box(u,(H-96)/2,v-shift,32,H+96,40,m.stone,stone,0,2620)
+      put(tent,m.edge,u,H+8,v-shift,23.5,16,29,c,0,0,0,far)
+      for(const t of [H,H-2.3,H-29])box(u,t,v-shift,33.6,1.47,41,m.edge,bone,0,far)
+      if(shift)continue
+      const face=stonework(u-side*16,v,-side*PI/2)
+      for(let k=-2;k<=2;k++)light(face,7.34*k,H-23,.05,2.04,17,i%2?ice:gold)
+      for(const s of sides)needle(face,16*s,-.31,H+2.67,3.12,15.42,c)
+    }
+  }
+}
+
+function cornice({layout,kit,box,m,cube},stonework){
   // 01's north cornice follows its real cuts and roof heights. Above the
   // shared approaches, the masonry stops at the roofs of 02's workshops.
   for(const t of layout.rampart.values()){
     const {x}=t,west=x<0,top=t.h+(t.zone.inside?9.6:1.28)
     if(Math.abs(x)<54)continue
-    const z=t.z+wallOffset-3.8,depth=31-z,base=8.34
+    // Beyond the high walks the two workshop roofs run south to the
+    // outer curtain. A depth ending at 31 here would face inside out.
+    const z=t.z+wallOffset-3.8,workshop=z>31
+    const depth=(workshop?curtainZ-3.8:31)-z,base=workshop?0:8.34
     const face=stonework(x,z,PI)
     box(x,(top+base)/2,z+depth/2,7.6,top-base,depth,m.stone,lead,0,305)
-    box(x,1.81,24,7.6,19,14,m.stone,stone,0,295)
+    if(!workshop)box(x,1.81,24,7.6,19,14,m.stone,stone,0,295)
     box(x,top,z+depth/2,7.72,.64,depth+1,m.edge,quartz,0,314)
     face(cube,m.bronze,0,top-.52,.09,7.63,.16,.66,brass,209)
     face(kit.clusteredPier,m.stone,3.38,base-.13,.09,.54,top-base,.63,quartz,217)
@@ -79,54 +136,13 @@ export function towers({layout,m,kit,put,box,cube,cap,arch}){
       p(kit.regalLight,m.edge,a,18.47,.22,1.85,7.95,.18,bone,157)
     }
   }
-  for(const side of sides){
-    const west=side<0,x=west?-262.2:216.6
-    const z=west?-11.4:-26.6
-    const y=west?76.16:67.2,top=west?139:108,c=west?plum:blue
-    const radius=west?23:18,length=radius*2
-    const p=stonework(x,z,-side*PI/2)
-    p(cube,m.stone,0,top/2-36,-radius,length,top+72,length,stone)
-    for(const h of [y-26,y-.44,y+28,top-2,top]){
-      p(cube,m.edge,0,h,-radius,length+1.8,.863,length+1.8,bone)
-      p(cube,m.bronze,0,h+.53,-radius,length+1,.226,length+1,brass,345)
-    }
-    for(const s of sides){
-      const b=stonework(x+side*radius,z+radius*s,s===1?0:PI)
-      for(const k of [-1,0,1]){
-        const u=k*radius*.56
-        light(b,u,y+4,.117,2.56,18.79,west?gold:ice)
-        light(b,u,y-22,.117,2.32,15.52)
-        if(west)light(b,u,top-27,.117,2.94,20.11)
-      }
-      for(const f of sides){
-        const u=radius*.82*f
-        b(kit.counterfort,m.stone,u,-13,0,2.03,top+13,4.06,lead)
-        b(kit.pinnacle,m.edge,u,top,1,2.16,23,2.16,bone,892)
-      }
-    }
-    p(tent,m.edge,0,top+11,-radius,radius*1.52,22,radius*1.52,c)
-    needle(p,0,-radius,top+22,radius*.57,west?34:20,c,top)
-    for(const s of sides)for(const d of sides){
-      needle(p,s*(radius-.73),d===1?-3.8:-length+1,top+(d===side?4.6:0),4.88,west?27.3:24,slate)
-    }
-    // Return north in steps. The wall ends in the lower court buildings,
-    // never in a rectangular route around the outer district.
-    for(let i=0;i<4;i++){
-      const u=x+side*(radius+6+i*4),v=z-radius-19-39*i,H=top-47-i*8+(i%2)*22
-      box(u,(H-62)/2,v,32,H+62,40,m.stone,stone,0,far)
-      put(tent,m.edge,u,H+8,v,23.5,16,29,c,0,0,0,far)
-      for(const t of [H,H-2.3,H-29])box(u,t,v,33.6,1.47,41,m.edge,bone,0,far)
-      const face=stonework(u-side*16,v,-side*PI/2)
-      for(let k=-2;k<=2;k++)light(face,7.34*k,H-23,.05,2.04,17,i%2?ice:gold)
-      for(const s of sides)needle(face,16*s,-.31,H+2.67,3.12,15.42,c)
-    }
-  }
 }
 
-
 // Distant silhouettes share the district's instancing batches. No street
-// interiors, terrain, lights, collision or second district scene.
-export function wallSkyline({layout,put,cube,cap,disc,m,kit:k}){
+// interiors, light sources, collision or second district scene.
+export function wallSkyline(parts){
+  const {layout,put,cube,cap,disc,m,kit:k}=parts
+  towers(parts)
   const keep=towerSite(layout.avenue,true),clock=towerSite(layout.avenue,false)
   const ruby=new T.Color(2.31,.045,.056),sun=new T.Color(3.84,1.87,.47),ember=new T.Color(.96,.42,.12)
   const add=(g,mat,x,y,z,w,h,d,tint,r=0,roll=0)=>

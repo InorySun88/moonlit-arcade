@@ -66,7 +66,10 @@ function walkRooms(map){
     }
   }
   if(map.avenuePlan&&!map.avenuePlan.devices.some(g=>g.open)){
-    assert.deepEqual(map.ports.map(p=>[p.room,reached.get(p.cell)]),[[0,0],[43,50],[20,62],[1,48],[68,33],[94,undefined],[95,undefined]])
+    // Raw geometry with the three new physical apertures, independently of
+    // the live directed route gates. The approved mandatory chain is tested
+    // separately: these shortest unlocked distances are not quest shortcuts.
+    assert.deepEqual(map.ports.map(p=>[p.room,reached.get(p.cell)]),[[0,0],[43,46],[20,58],[1,48],[68,31],[94,undefined],[95,undefined]])
     assert.equal(new Set([...reached.keys()].map(t=>t.h)).size,17)
     assert.deepEqual([...map.tiles.values()].filter(t=>!reached.has(t)).map(t=>t.id).sort((a,b)=>a-b),[94,95,336,337])
   }
@@ -361,6 +364,9 @@ const memory=()=>({getItem(k){return this[k]},setItem(k,v){this[k]=v}})
 export {enterCity}
 // Reach the lift's upper control, then use its actual matching destination.
 export function enterTower(j,id){
+  // Geometry/old-lift fixture: previously admitted tower, independent of
+  // the new mainline admission tested in check-chapter-two-route.
+  j.state.roomExploration.chapterTwoSealRoute.legacyTowerMask|=id===10?1:2
   const top=id===10?8:7
   const lift=j.area(top).ports.find(p=>p.to===id)
   const bottom=j.area(id).ports.find(p=>p.to===top)
@@ -373,7 +379,7 @@ export function enterTower(j,id){
 function avenue(newRun,slot){
   const store=memory(),j=newRun(16,store),m=j.area(1)
   enterCity(j)
-  assert.deepEqual([m.zones.size,m.tiles.size,m.arches.length,m.steps.length],[338,1483,388,72])
+  assert.deepEqual([m.zones.size,m.tiles.size,m.arches.length,m.steps.length],[338,1483,391,72])
   const diagram=avenueSurvey(m,0,(en,zh)=>zh)
   assert.equal((diagram.match(/<path data-focus=/g)||[]).length,m.zones.size)
   const {seals,mirrors,ladders}=m.avenuePlan
@@ -398,6 +404,11 @@ function avenue(newRun,slot){
     }
     return path
   }
+  // Preserve the original avenues' exact old routes and latch distances
+  // independently of the three new apertures; the new directed routes have
+  // their own integrated check. This override is a geometry-only fixture.
+  const actualRouteBlock=m.routeBlocked
+  m.routeBlocked=(a,b)=>m.routeBars.some(g=>g.width!==7.6&&(g.from===a&&g.to===b||g.to===a&&g.from===b))
   assert.deepEqual(follow(cell(0),cell(43)),procession)
   assert.equal(wallDirections(m,cell(44)).get(cell(0)).steps,25)
   assert.deepEqual(follow(cell(0),seals[0].trigger),[0,56,4,14,54,10,11])
@@ -409,6 +420,7 @@ function avenue(newRun,slot){
     assert.deepEqual(follow(cell(0),cell(44)),[0,56,48,52,g.a,34,2,5,58,44])
     g.open=false
   }
+  m.routeBlocked=actualRouteBlock
   enter(cell(68))
   assert(!j.passage()&&!j.travel(0,point(j.area(0).curtain.postern.trigger),0).ok)
   for(const g of seals){
@@ -559,6 +571,7 @@ function checkpoint(newRun){
 function checkSurvey(newRun,id,rest,guard){
   const store=memory(),run=newRun(16,store)
   enterCity(run)
+  if(id===2)run.state.roomExploration.chapterTwoSealRoute.legacyChapel=true
   const hall=run.area(id)
   if(id===10||id===11)enterTower(run,id)
   const visit=n=>assert((run.map===hall?run.enter(point(hall.zones.get(n).center),0):run.travel(id,point(hall.zones.get(n).center),0)).ok)
@@ -594,6 +607,10 @@ function checkSurvey(newRun,id,rest,guard){
 
 export function checkCastle(newRun,world,slot,G){
   const trip=newRun(16,null),kit=solidKit(JSON.parse(fs.readFileSync('dist/sculta.json')))
+  // Full-district geometry sweep models a legacy all-card atlas that could
+  // already inspect the old chapel/lord routes, not the new story sequence.
+  // New campaign navigation (including every closed route gate) is tested separately.
+  trip.state.roomExploration.chapterTwoSealRoute.legacyChapel=true
   let doors=0,rooms=0,tiles=0,links=0,stops=0,royalDoors=0
   for(const z of districtOrder){
     const map=trip.area(z.id)
@@ -640,6 +657,7 @@ export function checkCastle(newRun,world,slot,G){
     const p=posts[0]
     const test=newRun(3876,null)
     enterCity(test)
+    if(z.id===2)test.state.roomExploration.chapterTwoSealRoute.legacyChapel=true
     if(z.id===10||z.id===11)enterTower(test,z.id)
     assert((test.map.area.id===z.id?test.enter(point(p),0):test.travel(z.id,point(p),0)).ok)
     const enemies=test.state.battle.enemies
@@ -649,9 +667,10 @@ export function checkCastle(newRun,world,slot,G){
   const insideObservatory=t=>t.id>=870&&t.id<990
   const eastArches=trip.area(0).arches.filter(e=>insideObservatory(e.cell)&&insideObservatory(e.other)).length
   assert.equal(eastArches,145) // Five physical doorways above the original 140.
-  assert.deepEqual([rooms,tiles,doors-eastArches-royalDoors,links,stops],[2142,105835,2936-140-152,38,0])
+  assert.deepEqual([rooms,tiles,doors-eastArches-royalDoors,links,stops],[2142,105835,2939-140-152,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
+  Object.assign(explorer.state.roomExploration.chapterTwoSealRoute,{legacyChapel:true,legacyTowerMask:3})
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
     if(!z.name.includes('藏兵室「'))continue
     const last=z.center||z.cells.reduce((a,c)=>c.cell>a.cell?c:a)
@@ -691,6 +710,7 @@ export function checkCastle(newRun,world,slot,G){
   }
   const save=memory(),ride=newRun(16,save)
   enterCity(ride)
+  ride.state.roomExploration.chapterTwoSealRoute.legacyTowerMask=3
   const dock=(a,b)=>ride.area(a).ports.find(p=>p.to===b)
   const land=(a,b)=>assert(ride.travel(a,point(dock(a,b).cell),0).ok)
   assert(!ride.travel(10,point(dock(10,8).cell),0).ok)

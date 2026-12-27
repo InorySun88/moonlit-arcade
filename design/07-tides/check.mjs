@@ -436,6 +436,15 @@ if(!preview){
     assert.equal(trip.prompt(),g.name)
     assert(trip.interact().cut&&g.open)
   }
+  // The waterway was an alternate old lower-clock entry. Fresh route
+  // progression no longer allows it to skip the mandatory southern door.
+  const lower=area.ports.find(p=>p.to===11);assert(lower)
+  visit(lower.cell)
+  const lowerBack=trip.area(11).ports.find(p=>p.to===5&&p.room===lower.dest)
+  assert(lowerBack&&!trip.passage()&&!trip.travel(11,lowerBack.cell,0,'paired').ok)
+  // The original round-trip suite exercises the pre-feature admission of
+  // an already-legally-visited lower clock district, not a new seal/win.
+  trip.state.roomExploration.chapterTwoSealRoute.legacyTowerMask=2
   for(const p of area.ports){
     visit(p.cell)
     const dest=trip.area(p.to),back=dest.ports.find(q=>q.to===5&&q.room===p.dest)
@@ -452,12 +461,12 @@ if(!preview){
       assert(trip.enter(tide.trigger,0).ok&&!trip.interact().ok&&!trip.passage())
       assert(trip.enter(pressure.trigger,0).ok&&trip.interact().cut&&pressure.open)
       assert(trip.enter(tide.trigger,0).ok&&trip.interact().cut&&tide.open)
-      assert.equal(trip.passage(),back)
+      assert(trip.passage()===back,'waterway return '+p.room+'↔'+p.to+':'+p.dest)
       visit(p.cell)
     }
-    assert.equal(trip.passage(),p)
+    assert(trip.passage()===p,'waterway departure '+p.room+'→'+p.to+':'+p.dest)
     assert(trip.travel(p.to,back.cell,back.yaw).ok)
-    assert.equal(trip.passage(),back)
+    assert(trip.passage()===back,'waterway return '+p.room+'↔'+p.to+':'+p.dest)
     visit(p.cell)
   }
   // This was clear in 6270c50. Now it lies in the fire bowl in room 3.

@@ -1,3 +1,4 @@
+import {routeGrilles} from './avenue-route-grilles.js'
 import * as T from './vendor/three.js'
 import {PI,tau,sin,cos,V,grid,tube,rings} from './geometry.js'
 import {front} from './outer-gate.js'
@@ -669,6 +670,7 @@ export function buildAvenue(parts){
   rites(parts,service)
   libations(parts,service)
   buildVotives(parts)
+  return routeGrilles(parts)
 }
 
 // Use the same 3D coordinates when looking south from 04. Interiors,

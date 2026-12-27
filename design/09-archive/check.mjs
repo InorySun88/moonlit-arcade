@@ -226,6 +226,14 @@ if(!preview){
     }
   }
   enterCity(trip)
+  // Fresh Atlas travel to the old archive cannot substitute for the new
+  // double-seal chapel admission. Test the exact actual return door first.
+  const chapelPort=a.ports.find(p=>p.to===2);assert(chapelPort);visit(chapelPort.cell)
+  const chapelBack=trip.area(2).ports.find(q=>q.to===3&&q.room===chapelPort.dest&&q.dest===chapelPort.room)
+  assert(chapelBack&&!trip.passage()&&!trip.travel(2,point(chapelBack.cell),0,'paired').ok)
+  // The following original portal/reward regression models an old lawful
+  // archive/chapel visit; no seal or encounter victory is fabricated.
+  trip.state.roomExploration.chapterTwoSealRoute.legacyChapel=true
   for(const p of a.ports){
     visit(p.cell)
     assert(trip.passage()===p)

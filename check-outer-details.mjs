@@ -12,6 +12,7 @@ import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
 import {buildCastle} from './dist/castle.js'
 import {lighting} from './dist/light.js'
+import {northWall} from './dist/outer-curtain.js'
 import {wallBays} from './dist/outer-belfries.js'
 import {buildApproach} from './dist/outer-approach.js'
 import {beginWalk} from './check-wall.mjs'
@@ -131,6 +132,85 @@ function visibleMeshes(p,h){
 }
 const w=map.curtain,start=map.zones.get(0).cells[0],throne=map.zones.get(43).cells[0]
 assert.equal(map.lift.stops.length,0)
+// Check the installed solids on both sides of the gate at the same world
+// coordinates. Three parallel sections distinguish a wall from a line of props.
+{
+  const front=205.2,gate=11.4,ends=[-136.8,121.6],offset=wallBays*7.6
+  const ring=[[234.6,gate],[234.6,-26.6],[248.6,-26.6],...northWall,
+    [-299.2,-11.4],[-285.2,-11.4],[-285.2,gate]]
+  const avenue=new T.Scene(),day=lighting(avenue,{})
+  for(const [stage,world,light,shift] of [[scene,castle,lights,offset],[avenue,buildCastle(avenue,run.area(1),kit,day),day,0]]){
+    world.update(new T.Vector3(0,24,-shift))
+    const walls=[],caps=[],matrix=new T.Matrix4()
+    for(const o of stage.children){
+      if(!o.visible||o.name!=='Castle masonry'||o.geometry.type!=='BoxGeometry')continue
+      const list=o.material===light.surfaces.stone?walls:o.material===light.surfaces.edge?caps:null
+      if(!list)continue
+      for(let n=0;n<o.count;n++){
+        o.getMatrixAt(n,matrix)
+        if([1,2,4,6,8,9].some(i=>matrix.elements[i]!==0))continue
+        matrix.elements[14]+=shift
+        list.push(o.geometry.boundingBox.clone().applyMatrix4(matrix))
+      }
+    }
+    function solid([x,z],[u,v],height,list=walls,r=3){
+      assert(x===u||z===v)
+      const [along,across,lo,hi,axis]=x===u?['z','x',Math.min(z,v),Math.max(z,v),x]:['x','z',Math.min(x,u),Math.max(x,u),z]
+      for(const at of [axis-r,axis,axis+r]){
+        const spans=list.filter(({min,max})=>min.y<=height&&max.y>=height&&min[across]<=at&&max[across]>=at)
+          .sort((a,b)=>a.min[along]-b.min[along])
+        let edge=lo
+        for(const {min,max} of spans)if(min[along]<=edge+.0005)edge=Math.max(edge,max[along])
+        assert(edge>=hi-.0005,'curtain gap at '+[along,edge,at,height,shift])
+      }
+    }
+    // The upper east wing crosses the B8 wash channel. The camera can
+    // project into 494, so underground clearance must hold without culling.
+    for(const t of map.zones.get(456).cells.filter(t=>t.cell===2||t.cell===3)){
+      const space=new T.Box3().setFromCenterAndSize(new T.Vector3(t.x,t.h+3.5,t.z+offset),new T.Vector3(7.6,7,7.6))
+      assert(!walls.some(b=>b.max.y>=0&&b.intersectsBox(space)),'wall in wash channel 456/'+t.cell)
+    }
+    const [west,east]=ends
+    for(const y of [7,25])solid([west,front],[east,front],y)
+    for(const x of ends){
+      for(const y of [1,16,30])solid([x,gate],[x,front],y)
+      solid([x,19.5],[x,front],31.2,caps)
+      const stop=x+Math.sign(x)*4
+      assert(!walls.some(b=>b.containsPoint(new T.Vector3(stop,20,front))),'straight extension at '+stop)
+    }
+    for(const x of [-285.2,234.6])for(const y of [1,16]){
+      solid([Math.sign(x)*20.7,gate],[x,gate],y)
+      solid([Math.sign(x)*14,gate-1],[x,gate-1],y,walls,2)
+    }
+    // Close the chain through the arch head, leaving the doorway clear.
+    solid([-17.39,gate-3.1],[17.39,gate-3.1],40)
+    for(let i=1;i<ring.length;i++)for(const y of [1,34])solid(ring[i-1],ring[i],y)
+  }
+  // The rear enclosure must actually go around the other districts, not
+  // turn back just behind the two foreground towers. Cast east to the rim.
+  const uprights=ring.slice(1).map(([x,z],i)=>[x,z,...ring[i]]).filter(([x,,u])=>x===u)
+  for(let area=0;area<13;area++)for(const t of run.area(area).tiles.values()){
+    const z=t.z+(area?0:offset)
+    if(!area&&z>gate)continue
+    let hits=0
+    for(const [x,a,,b] of uprights)if(t.x<x&&z>=Math.min(a,b)&&z<Math.max(a,b))hits++
+    assert.equal(hits%2,1,'outside main curtain '+[area,t.id,t.cell])
+  }
+  const roof=w.jump.to,tip=map.zones.get(493).cells.at(-1)
+  assert.equal(tip.cell,7)
+  assert.equal(w.jump.from.drop,roof)
+  assert(!wallDirections(map,w.jump.from).has(roof))
+  for(const [a,b] of [[roof,tip],[tip,roof]]){
+    const path=wallDirections(map,b),p={x:a.x,y:a.h,z:a.z}
+    assert.equal(path.get(a).steps,9)
+    map.walk(p,b.x-a.x,0)
+    assert(map.at(p.x,p.z,p.y)===b,'east parapet walk '+[a.id,b.id])
+    if(b===tip){
+      map.walk(p,30,0)
+      assert(p.x>109&&p.x<110.2&&map.at(p.x,p.z,p.y)===tip)
+    }
+  }
+}
 function without(post){
   return {...map,arches:map.arches.filter(e=>e.cell!==post&&e.other!==post),
     at(x,z,h){const t=map.at(x,z,h);return t===post?undefined:t}}
@@ -192,6 +272,19 @@ function without(post){
   const p={x:at.x,y:0,z:at.z}
   for(let n=0;n<80;n++)map.walk(p,0,-.18,.29)
   assert(map.at(p.x,p.z,0)?.id===85&&p.z>south,'a visual foundation became a walkable shortcut')
+
+  // Probe each forecourt stand from the paving up through the basin joint, near and far.
+  const z=w.outer.trigger.z-4.8
+  for(const distance of [8,24]){
+    view.position.set(0,1,z-distance);view.lookAt(0,1,z);view.updateMatrixWorld()
+    castle.update(view.position,.05,view,0);scene.updateMatrixWorld(true)
+    const drawn=meshes();for(const o of drawn)o.computeBoundingSphere()
+    ray.ray.direction.set(0,0,1);ray.far=1
+    for(const x of [-3.29,3.29])for(const y of [.001,.6,1.195,1.197,1.65]){
+      ray.ray.origin.set(x,y,z-1)
+      assert(ray.intersectObjects(drawn,false).length,'floating gate basin at '+[x,y,distance])
+    }
+  }
 }
 const {breach,winch}=w,guard=map.zones.get(5).bossTile
 const bricks=scene.getObjectByName('Outer Wall · 裂墙')

@@ -202,7 +202,18 @@ function modelView(asset,driver){
     for(const mesh of body){on?mesh.layers.disable(0):mesh.layers.enable(0);mesh.layers.enable(2)}
     for(const hand of arms){hand.visible=on;hand.layers.set(0)} // reflected pass uses the intact body
   }
-  return {obj,head,gait,combat,first,fromSolver,bones}
+  // Play only a real exported one-shot by exact name. A missing clip is not
+  // replaced with Idle, Glimpse or a different person's animation.
+  function storyClip(name){
+    const clip=asset.animations.find(clip=>clip.name===name)
+    if(!clip||!(clip.duration>0))return null
+    const player=new T.AnimationMixer(obj),once=player.clipAction(clip)
+    let finished=false
+    player.addEventListener('finished',()=>{finished=true})
+    once.setLoop(T.LoopOnce,1);once.clampWhenFinished=true;once.play()
+    return {tick(dt,progress){player.update(dt);if(!finished)progress?.(once.time);return finished},stop(){player.stopAllAction();player.uncacheRoot(obj)}}
+  }
+  return {obj,head,gait,combat,first,fromSolver,bones,storyClip}
 }
 
 export function playableYinling(field,loadNear=()=>readYinling('near')){
@@ -251,6 +262,15 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
   return {
     ...driver,get head(){return current.head},get bob(){return driver.bob},get blink(){return driver.blink},get stride(){return driver.stride},
     get modelRevision(){return revision},get modelLOD(){return current===fieldView?'field':'near'},detail,
+    storyClip(name){
+      if(!driver.rig.visible)return null
+      // Always use the shipped field rig. A portrait-tier download finishing
+      // during a scene must not replace the animated model part way through.
+      const prior=wantNear,clip=fieldView.storyClip(name)
+      if(!clip)return null
+      detail(false,false);current.first(false)
+      return {tick:clip.tick,stop(){clip.stop();current.first(first);detail(prior,false)}}
+    },
     firstPerson(on){if(first!==!!on){first=!!on;current.first(first)}},
     pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed){
       const step=driver.pose(t,dt,speed,turn,look,tilt,ground,wish)

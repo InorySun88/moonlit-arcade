@@ -104,8 +104,10 @@ for(const seed of [14,221,4027]){
   assert(!gate.open)
   const wall=run.map.curtain
   assert(run.enter(wall.postern.trigger,0)?.ok)
-  assert.match(run.prompt(),/绯月/)
-  assert(!run.interact().ok&&!wall.postern.open&&!run.passage())
+  assert.match(run.prompt(),/拉开运酒暗门/)
+  assert(run.interact().ok&&wall.postern.open&&run.passage()?.room===534)
+  assert(!run.state.visited['1:68']&&!run.state.chapterOneCleared)
+  assert(!run.travel(1,run.area(1).ports[0].cell,0).ok)
   assert(run.enter(wall.sluice.trigger,0)?.ok)
   assert.match(run.prompt(),/绯月/)
   assert(!run.interact().ok&&!wall.sluice.open&&!run.passage())

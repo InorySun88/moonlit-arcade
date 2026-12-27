@@ -9,6 +9,7 @@ import {pathToFileURL} from 'node:url'
 import {createHash} from 'node:crypto'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {characterAssets,modelFile,packedLite,shippedFiles} from './dist/character-assets.js'
+import {makotoReleaseManifest,makotoRuntimePin,makotoRuntimePins,assertMakotoReleaseLayout,assertMakotoReleaseBytes} from './makoto-runtime-release.mjs'
 
 const MiB=1024**2,shaPattern=/^[0-9a-f]{40}$/
 const modelSource=/\.(?:blend(?:\d+|~)?(?:\.gz)?|blend[.]bak|fbx|obj|gltf|usd[acz]?|abc|dae|ma|mb|max|c4d|ztl|zpr|sculta|psd|psb|kra|xcf|spp)$/i
@@ -28,7 +29,7 @@ if(typeof DecompressionStream==='undefined')throw Error('Runtime asset policy re
 const pairs=[],modelPaths=new Map()
 function addPair(pair){
   pairs.push(pair)
-  for(const path of [pair.source,...pair.outputs,...(pair.raw?[pair.raw]:[])]){
+  for(const path of [pair.source,...pair.outputs,...(pair.raw?[pair.raw]:[])].filter(Boolean)){
     if(modelPaths.has(path))throw Error('Duplicate registered model path '+path)
     modelPaths.set(path,pair)
   }
@@ -40,7 +41,13 @@ for(const id of Object.keys(characterAssets))for(const tier of ['lite','full']){
   if(!(names.length===1&&names[0]===file||names.length===2&&names[0]===file+'.gz.1'&&names[1]===file+'.gz.2'))throw Error('Unexpected shipped model layout '+id+'/'+tier)
   const packed=names.length===2
   if(tier==='lite'&&packed!==packedLite.includes(id))throw Error('Inconsistent lite packaging '+id)
-  addPair({source:'design/characters/'+id+'/'+(id==='yae'?'portrait':'blender')+'/'+file,outputs:names.map(n=>dir+n),raw:packed&&tier==='lite'?dir+file:null,packed})
+  const pin=makotoRuntimePin(id,tier)
+  if(pin){
+    // A serving-only release does NOT register a design alias. The historical
+    // path will fail the unchanged noncanonical-model guard if reintroduced.
+    assertMakotoReleaseLayout(pin,file,names)
+    addPair({source:null,outputs:names.map(n=>dir+n),raw:null,packed:false,pin})
+  }else addPair({source:'design/characters/'+id+'/'+(id==='yae'?'portrait':'blender')+'/'+file,outputs:names.map(n=>dir+n),raw:packed&&tier==='lite'?dir+file:null,packed})
 }
 // Yinling's field packager uses its shipped raw GLB instead of reading the
 // optional historic design copy. If that copy remains, it must match.
@@ -78,7 +85,11 @@ const missingSize=(entry,sizeOf)=>entry.size??(sizeOf?sizeOf(entry.sha):null)
 const hashBlob=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')
 function checkModelPair(pair,next,prior,{sizeOf=null,readBlob=null}={}){
   const source=next.get(pair.source),plain=pair.raw||(!pair.packed?pair.outputs[0]:null)
-  const reference=source||(!source&&pair.optionalSource?next.get(plain):null)
+  if(pair.pin){
+    if(!regular(next.get(makotoReleaseManifest)))return 'approved runtime release is missing its independent hash manifest'
+    if(next.has(pair.pin.sourcePath))return 'approved runtime release must not carry a duplicate design GLB'
+  }
+  const reference=pair.pin?{sha:pair.pin.gitBlob,mode:'100644',type:'blob',size:pair.pin.bytes}:source||(!source&&pair.optionalSource?next.get(plain):null)
   if(!regular(reference))return 'registered model export is missing its approved source or raw runtime GLB'
   if(source){
     const size=missingSize(source,sizeOf)
@@ -92,6 +103,7 @@ function checkModelPair(pair,next,prior,{sizeOf=null,readBlob=null}={}){
     const size=missingSize(value,sizeOf)
     if(!Number.isSafeInteger(size)||size<=0)throw Error('Missing exact blob size for '+JSON.stringify(path))
     if(size>25*MiB)return 'runtime model output exceeds the 25 MiB host limit: '+path
+    if(pair.pin&&size!==pair.pin.bytes)return 'runtime release differs from the independently approved GLB size: '+path
     if(path===plain&&!same(value,reference))return 'approved export must exactly match its shipped raw GLB'
   }
   // A changed source/raw payload cannot leave all of its compressed parts
@@ -111,6 +123,7 @@ function checkModelPair(pair,next,prior,{sizeOf=null,readBlob=null}={}){
       const parts=pair.outputs.map(read)
       const bytes=pair.packed?gunzipSync(Buffer.concat(parts),{maxOutputLength:48*MiB}):parts[0]
       if(hashBlob(bytes)!==reference.sha)return 'shipped runtime bytes differ from the approved reduced export'
+      if(pair.pin)assertMakotoReleaseBytes(pair.pin,bytes)
     }catch(error){return 'cannot verify shipped runtime model: '+error.message}
   }
   return null
@@ -153,6 +166,17 @@ function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null}={}
       // Prefer the changed source path in diagnostic messages.
       if(!touched.has(pair)||path===pair.source)touched.set(pair,path)
     }
+  }
+  // Check BOTH pinned tiers when the release/manifest changes, when a tier
+  // disappears, or whenever the expected pair has a design alias. This is
+  // stricter than the changed-output rule; unrelated legacy pairs are unchanged.
+  const pinned=pairs.filter(pair=>pair.pin)
+  const active=next.has(makotoReleaseManifest)||pinned.some(pair=>next.has(pair.outputs[0]))||
+    prior.some(old=>old.has(makotoReleaseManifest)||pinned.some(pair=>old.has(pair.outputs[0])))
+  const releaseChanged=active&&(prior.some(old=>!same(old.get(makotoReleaseManifest),next.get(makotoReleaseManifest)))||
+    pinned.some(pair=>touched.has(pair)||!next.has(pair.outputs[0])||next.has(pair.pin.sourcePath)))
+  if(releaseChanged)for(const pair of pinned){
+    if(!touched.has(pair))touched.set(pair,pair.outputs[0])
   }
   for(const [pair,path] of touched){
     const why=checkModelPair(pair,next,prior,{sizeOf,readBlob})
@@ -346,6 +370,43 @@ async function selfTest(){
   bad(fake('design/qa/new.json',29,1,'blob','120000'),'regular')
   const moved={...oldMother,path:'design/characters/yae/new-name.blend'}
   bad(moved,'editable',map(oldMother))
+  // Makoto's approved hash-only serving release retains the exact Git blob,
+  // size and mode checks for both tiers. The old design aliases are no longer
+  // admissible, including a transient historical copy deleted before merge.
+  const makotoManifest=fake(makotoReleaseManifest,65,2048)
+  const makotoOutputs=Object.values(makotoRuntimePins).map(pin=>({
+    ...fake(pin.runtimePath,66,pin.bytes),sha:pin.gitBlob
+  }))
+  const makotoTree=map(...base.values(),makotoManifest,...makotoOutputs)
+  ok(base,makotoTree)
+  const releaseErrors=rows=>diffPolicy([makotoTree],rows)
+  assert(releaseErrors(map(...base.values(),makotoManifest,makotoOutputs[0])).some(e=>e.why.includes('required shipped runtime output')))
+  assert(releaseErrors(map(...base.values(),...makotoOutputs)).some(e=>e.why.includes('hash manifest')))
+  const altered={...makotoOutputs[1],sha:fake('',67).sha}
+  assert(releaseErrors(map(...base.values(),makotoManifest,makotoOutputs[0],altered)).some(e=>e.why.includes('exactly match')))
+  const resized={...makotoOutputs[1],size:makotoOutputs[1].size-1}
+  assert(diffPolicy([base],map(...base.values(),makotoManifest,makotoOutputs[0],resized)).some(e=>e.why.includes('approved GLB size')))
+  const alias={...makotoOutputs[1],path:makotoRuntimePins.full.sourcePath}
+  assert(releaseErrors(map(...makotoTree.values(),alias)).some(e=>e.why.includes('noncanonical')))
+  assert(diffPolicy([base],map(...makotoTree.values(),alias),{base,label:'intermediate'}).some(e=>e.why.includes('noncanonical')))
+  // A changed manifest cannot skip actual runtime-byte reads in the final
+  // tree. Refuse mismatched checkout bytes even if Git metadata itself matches.
+  const readsBoth=[]
+  const changedManifest=map(...makotoTree.values())
+  changedManifest.set(makotoReleaseManifest,{...makotoManifest,sha:fake('',68).sha})
+  const tamper=diffPolicy([makotoTree],changedManifest,{readBlob:path=>{readsBoth.push(path);return Buffer.from('wrong bytes')}})
+  assert.deepEqual(readsBoth.sort(),makotoOutputs.map(e=>e.path).sort())
+  assert.equal(tamper.filter(e=>e.why.includes('pinned Git tree')).length,2)
+  // Inert GLB header fixture exercises the same byte verifier without reading
+  // design copies or making a synthetic pin from the actual released asset.
+  const header=Buffer.alloc(12)
+  header.write('glTF',0,'ascii');header.writeUInt32LE(2,4);header.writeUInt32LE(header.length,8)
+  const fixturePin={...makotoRuntimePins.lite,bytes:header.length,gitBlob:hashBlob(header),
+    sha256:createHash('sha256').update(header).digest('hex')}
+  assert.doesNotThrow(()=>assertMakotoReleaseBytes(fixturePin,header))
+  assert.throws(()=>assertMakotoReleaseBytes({...fixturePin,gitBlob:'0'.repeat(40)},header),/Git blob mismatch/)
+  assert.throws(()=>assertMakotoReleaseBytes({...fixturePin,sha256:'0'.repeat(64)},header),/SHA-256 mismatch/)
+  assert.throws(()=>assertMakotoReleaseBytes(fixturePin,header.subarray(0,11)),/size mismatch/)
   // History: a temporary file deleted again must still be refused; a merge
   // inheriting an already-existing parent blob must not re-flag it.
   const scratch=fake('design/characters/new/working.blend',30,80*MiB)

@@ -33,7 +33,7 @@ export const postChapters={
     ['juzo','你先跟着保护她吧。','Stay with her for now. Keep her safe.'],
     ['fujino','大叔你呢？','What about you, old man?'],
     ['juzo','我先走一步，必须先找到宗介……！','I’m going on ahead. I have to find Sosuke first…!'],
-    ['fujino','我们也进去调查吧。','Let’s go inside and have a look, too.','depart'],
+    ['fujino','我们也进去调查吧。','Let’s go inside and have a look, too.','depart',[{actor:'juzo',action:'leave'}]],
     ['fujino','城里……有你在意的人，不是吗？','There’s someone in the city… someone you care about, isn’t there?']
   ],
   token:[

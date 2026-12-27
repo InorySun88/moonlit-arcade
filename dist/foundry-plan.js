@@ -187,3 +187,57 @@ export const hints={
   46:'棘爪脱开后，齿列会停转。',
   87:'西边是排水闸背面。绕过南壁水管可到阀台。'
 }
+
+// Area 06 only (internal zone 11), not the Avenue's echo galleries or the
+// separate Upper Clock Tower. These marks do not unlock any exit or give loot.
+export const needleMarks=[[9,39],[5,31],[37,26],[38,45]]
+const at=(tile,[room,cell])=>tile?.id===room&&tile.cell===cell
+export const atNeedleSeal=tile=>at(tile,needleMarks[3])
+export const atNeedleWinch=tile=>at(tile,needleMarks[0])
+const cross=(a,b,ac,bc)=>(p,t)=>p.id===a&&t.id===b&&(ac==null||p.cell===ac&&t.cell===bc)
+const land=i=>(p,t)=>at(t,needleMarks[i])
+// A Continue, map jump, mirror or merely seeing a room is not walking a link.
+// Stages are monotonic: the player may turn back, save and explore a side room.
+const walk=[cross(0,7),cross(7,8),cross(8,9),land(0),null,
+  cross(9,5,12,53),land(1),cross(5,4),cross(4,16),cross(16,37,60,37),
+  land(2),cross(37,38,47,70),land(3)]
+const directions=[
+  ['Follow the west passage from the vestibule to the Weight Store.','从熔印门廊向西，进入铜砝码库。'],
+  ['Cross the Weight Store to the Rope Bed.','穿过铜砝码库，前往绳床。'],
+  ['Beyond the Rope Bed lies the Broken Winch.','穿过绳床，找到折柄绞车。'],
+  ['Find the counterweight crank in the Broken Winch.','在折柄绞车找到西侧配重的摇柄。'],
+  ['Inspect the western counterweight.','查看西侧配重。'],
+  ['Pass through the winch side gate into the Bell Casting Hall.','从绞车打开的侧门进入铸钟大殿。'],
+  ['Find the brass index beside the bell mould.','查看铸钟大殿钟模旁的金色刻度。'],
+  ['Go through the firing court on the east side of the hall.','由铸钟大殿东侧进入引火前庭。'],
+  ['Continue east from the firing court to the Wet Sand Gate.','从引火前庭继续向东，到湿砂门。'],
+  ['Climb the east stair at the Wet Sand Gate to the Flue Bridge.','从湿砂门的东阶上行至引烟桥。'],
+  ['Cross to the brass index on the Flue Bridge.','走到引烟桥的金色刻度。'],
+  ['Enter the Needle Lookout from the Flue Bridge.','从引烟桥一侧进入金针望台。'],
+  ['Find the gold index next to the old altar.','走到金针望台旧祭坛旁的金色刻度。'],
+  ['Inspect the seal beside the old altar.','调查旧祭坛旁的金针封纹。']
+]
+const cleared=['Lower Clock Tower seal released. Return west through the Cold Moon Gallery or retrace your steps.','时计塔下层封印已解除。可循冷月回廊、西风雨棚回到门廊，也可原路返回。']
+const onRing=new Set([0,7,8,9,5,4,16,37,38,39,26,10])
+export function needleGuide(log,room){
+  if(!onRing.has(room))return
+  return log.clockNeedleSeal?(room===38||room===39?cleared:undefined):directions[log.clockNeedleStep??0]
+}
+export function walkNeedleMark(log,from,to){
+  if(!from||log.clockNeedleSeal)return false
+  const step=log.clockNeedleStep??0
+  if(!walk[step]?.(from,to)||!from.links.some(link=>link.to===to&&link.gate?.open!==false))return false
+  log.clockNeedleStep=step+1
+  return true
+}
+export function inspectNeedleWinch(log,tile){
+  if(!atNeedleWinch(tile)||log.clockNeedleStep!==4||log.clockNeedleSeal)return false
+  log.clockNeedleStep=5
+  return true
+}
+export function inspectNeedleSeal(log){
+  if(log.clockNeedleSeal)return cleared
+  if(log.clockNeedleStep!==walk.length)return directions[log.clockNeedleStep??0]||directions[0]
+  log.clockNeedleSeal=true
+  return cleared
+}

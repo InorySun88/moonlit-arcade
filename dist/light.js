@@ -736,12 +736,16 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   quad.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
   sun.layers.set(1)
   reflected.layers.set(2)
+  reflected.userData.viewer=camera // The eyes in a reflection follow the same viewer.
   const drawSun=()=>renderer.render(scene,sun)
   const lastLight=V(-1000,0,0)
   const direction=V(),target=V(),res=new T.Vector2()
   // Lit programs are compiled for an exact point light count. Walking has two, and a guard, a chest
   // or battle adds a third. Hold that slot with a black light so nothing relinks mid-play.
   const spare=new T.PointLight(0,0)
+  // Only the post ambush reserves its maximum of three additional enemy lanterns.
+  // Keep the lights themselves: their reach, flicker and shadows must not change.
+  let padding
   let pointLights=0
   const countLight=o=>{if(o.isPointLight&&o!==spare)pointLights++}
   scene.add(spare)
@@ -756,16 +760,28 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     for(const p of programs)if(!keptPrograms.has(p)&&p.cacheKey.includes('-wraith')){keptPrograms.add(p);p.usedTimes++}
   }
   function holdLightCount(){
+    if(padding)padding.visible=false
     pointLights=0;scene.traverseVisible(countLight)
     spare.visible=pointLights<3
+    if(lights.waveLanterns){
+      const missing=Math.max(0,6-pointLights-Number(spare.visible))
+      if(missing&&!padding){padding=new T.Group();scene.add(padding)}
+      if(padding){
+        while(padding.children.length<missing)padding.add(new T.PointLight(0,0))
+        padding.visible=missing>0
+        for(let i=0;i<padding.children.length;i++)padding.children[i].visible=i<missing
+      }
+    }else if(padding){scene.remove(padding);padding=null}
   }
   // A page can cover the scene while a new model waits behind it. Each call links, uploads or draws
   // one mesh of it into the colour target, which the next real frame clears; the canvas and the live
   // shadow map stay as they are. Returns false while there is nothing to do.
   const stage=new T.PerspectiveCamera(),stageLayer=6,anywhere=new T.Sphere()
-  let rehearsed=new WeakMap()
+  let rehearsed=new WeakMap(),context=renderer.properties
   stage.layers.set(stageLayer)
   function rehearse(root){
+    // A restored context starts with new properties and no programs.
+    if(context!==renderer.properties){context=renderer.properties;rehearsed=new WeakMap()}
     const shown=root.visible,meshes=[],lit=[]
     root.visible=true
     root.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})

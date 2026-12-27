@@ -11,19 +11,21 @@ export function districtLoading(loading,txt){
   let active=null
   function close(){
     if(!active)return
+    const {cancelled}=active
     active=null
     host.close()
     marker.after(loading);cancel.remove()
     progress.value=100;progress.hidden=false
     retry.hidden=true;retry.onclick=null
     loading.classList.add('settled')
+    cancelled?.()
   }
   cancel.onclick=close
   host.oncancel=e=>{e.preventDefault();close()}
   addEventListener('pagehide',close)
-  function wait(promise,resume,labelText){
+  function wait(promise,resume,labelText,cancelled){
     if(active)return
-    const token=active={}
+    const token=active={cancelled}
     host.append(loading);loading.append(cancel)
     label.textContent=labelText||txt('Loading area…','正在读取区域…')
     cancel.textContent=txt('Cancel','取消')
@@ -32,7 +34,7 @@ export function districtLoading(loading,txt){
     host.showModal();cancel.focus({preventScroll:true})
     promise.then(value=>{
       if(active!==token)return
-      close();resume(value)
+      token.cancelled=null;close();resume(value)
     },()=>{
       if(active!==token)return
       label.textContent=labelText?txt('Could not load the demo.','演示加载失败，请重试。'):txt('Could not load this area. Your current location is unchanged.','区域读取失败，你仍在原地。')

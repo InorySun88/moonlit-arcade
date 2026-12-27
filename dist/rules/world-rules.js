@@ -74,7 +74,20 @@ function event(e,room,catalog,world,path){object(e,path,['id','cell','type','onc
  if(e.type==='heal'){if(e.amount!==undefined)integer(e.amount,path+'.amount');if(e.ratio!==undefined)number(e.ratio,path+'.ratio');if(!((e.amount||0)>0||(e.ratio||0)>0))fail(path,'必须配置治疗量');}
 }
 const pointKey=(x,y)=>x+','+y;
-function cells(room){if(Array.isArray(room.cells))return room.cells;const width=room.width??room.tw/2,height=room.height??room.th/2,out=[];for(let y=0;y<height;y++)for(let x=0;x<width;x++)out.push({id:y*width+(y%2?width-x:x+1),x,y});return out.sort((a,b)=>a.id-b.id);}
+// Synthetic 3D survey rooms use stable, consecutive IDs in one row. Startup
+// and save validation only need the count. Instantiate mutable coordinates
+// when the event engine actually inspects that room, never across rooms.
+class LinearRow {constructor(length){this.length=length}}
+function resolveRoom(room){
+ const row=room?.cells;
+ if(row instanceof LinearRow){
+  const out=new Array(row.length);
+  for(let x=0;x<out.length;x++)out[x]={id:x+1,x,y:0};
+  room.cells=out;
+ }
+ return room;
+}
+function cells(room){if(Array.isArray(room.cells))return room.cells;if(room.cells instanceof LinearRow)return resolveRoom(room).cells;const width=room.width??room.tw/2,height=room.height??room.th/2,out=[];for(let y=0;y<height;y++)for(let x=0;x<width;x++)out.push({id:y*width+(y%2?width-x:x+1),x,y});return out.sort((a,b)=>a.id-b.id);}
 function ordered(room){return [...cells(room)].sort((a,b)=>a.y-b.y||(a.y%2?b.x-a.x:a.x-b.x));}
 function origin(room){return {x:room.gridX??(room.tx===undefined?room.x:room.tx/2),y:room.gridY??(room.ty===undefined?room.y:room.ty/2)};}
 function cellAt(room,x,y){const o=origin(room);return cells(room).find(c=>c.x===x-o.x&&c.y===y-o.y);}
@@ -229,6 +242,8 @@ function apply(world,operations){const next=JSON.parse(JSON.stringify(world));if
 }
 // Current display names are independent of historical map/save identities.
 function currentNames(world){return {...world,zones:world.zones.map(zone=>zone.id!==0?zone:{...zone,name:'月下回廊',rooms:zone.rooms.map(room=>({...room,name:room.name.replace(/^皇城回廊(?= ·|$)/,'月下回廊')}))})};}
-function compile(world){world=currentNames(world);return world.zones.map(zone=>{const nodes=zone.rooms.map(r=>({...r,...(r.terrain||r.routes?{cells:cells(r).map(c=>({...c}))}:{}),gridX:r.x,gridY:r.y,tx:r.x*2,ty:r.y*2,tw:r.width*2,th:r.height*2,x:r.x*44+2,y:r.y*44+2,w:r.width*44-4,h:r.height*44-4,exits:[],connections:{}}));const live=nodes.filter(r=>!r.deleted),x=Math.min(...live.map(r=>r.tx*22)),y=Math.min(...live.map(r=>r.ty*22));return {z:zone.id,name:zone.name,color:['#9690c9','#8e9ac2','#b396b7','#b0a08b','#b88b9e','#719fad','#81aa9d','#aaa079','#b8a17d'][zone.id],nodes,bossId:nodes.find(r=>!r.deleted&&r.type==='主Boss')?.id,secretIds:nodes.filter(r=>!r.deleted&&r.type==='隐藏Boss').map(r=>r.id),edges:[],bounds:{x,y,w:Math.max(...live.map(r=>(r.tx+r.tw)*22))-x,h:Math.max(...live.map(r=>(r.ty+r.th)*22))-y}};});}
-return {currentNames,types,eventTypes,itemEffects,validate,apply,compile,reward,item,touch,refKey,cells,ordered,cellAt,adjacent,contacts,door,shapePath,labelCell,origin,connectionMarkers,connectionSymbol,connectionStatus,isSecretConnection,internalPlatformSymbols,ascentKind,ascentMarkers,ascentDrawing,ascentSymbol,linkAscentMarker,movementModes,terrainTypes,abilities,terrainAt,standable,roomRoute,roomStructureEdges,roomStructureSymbols,movementReason,movementTargets,linkRoute,linkMovementReason,canReachSafety};
+function compile(world,deferLinearRows){world=currentNames(world);return world.zones.map(zone=>{
+ const survey=typeof deferLinearRows==='function'&&deferLinearRows(zone.id);
+ const nodes=zone.rooms.map(r=>({...r,...(r.terrain||r.routes?{cells:survey&&r.cells===undefined&&r.height===1&&Number.isSafeInteger(r.width)&&r.width>0?new LinearRow(r.width):cells(r).map(c=>({...c}))}:{}),gridX:r.x,gridY:r.y,tx:r.x*2,ty:r.y*2,tw:r.width*2,th:r.height*2,x:r.x*44+2,y:r.y*44+2,w:r.width*44-4,h:r.height*44-4,exits:[],connections:{}}));const live=nodes.filter(r=>!r.deleted),x=Math.min(...live.map(r=>r.tx*22)),y=Math.min(...live.map(r=>r.ty*22));return {z:zone.id,name:zone.name,color:['#9690c9','#8e9ac2','#b396b7','#b0a08b','#b88b9e','#719fad','#81aa9d','#aaa079','#b8a17d'][zone.id],nodes,bossId:nodes.find(r=>!r.deleted&&r.type==='主Boss')?.id,secretIds:nodes.filter(r=>!r.deleted&&r.type==='隐藏Boss').map(r=>r.id),edges:[],bounds:{x,y,w:Math.max(...live.map(r=>(r.tx+r.tw)*22))-x,h:Math.max(...live.map(r=>(r.ty+r.th)*22))-y}};});}
+return {resolveRoom,currentNames,types,eventTypes,itemEffects,validate,apply,compile,reward,item,touch,refKey,cells,ordered,cellAt,adjacent,contacts,door,shapePath,labelCell,origin,connectionMarkers,connectionSymbol,connectionStatus,isSecretConnection,internalPlatformSymbols,ascentKind,ascentMarkers,ascentDrawing,ascentSymbol,linkAscentMarker,movementModes,terrainTypes,abilities,terrainAt,standable,roomRoute,roomStructureEdges,roomStructureSymbols,movementReason,movementTargets,linkRoute,linkMovementReason,canReachSafety};
 });

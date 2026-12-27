@@ -262,7 +262,8 @@ export function wallDirections(layout,destination,shortcuts=true){
       if(gate.outward)link(gate.trigger,gate.back) // reverse tree: old saves can walk OUT
       continue
     }
-    link(a,b);link(b,a)
+    if(!shortcuts||!layout.routeBlocked?.(b,a))link(a,b)
+    if(!shortcuts||!layout.routeBlocked?.(a,b))link(b,a)
   }
   const ward=layout.curtain||layout.avenuePlan
   // The tree is built backwards. Only the west parapet can lead to the roof.

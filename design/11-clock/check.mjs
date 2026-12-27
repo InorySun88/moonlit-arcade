@@ -311,15 +311,22 @@ if(!preview){
   }
   for(const p of map.ports){
     assert(trip.travel(7,p.cell,0).ok)
+    const q=trip.area(p.to).ports.find(q=>q.to===7&&q.room===p.dest)
+    assert(q)
     if(p.room===0){
-      assert.equal(trip.passage(),undefined)
+      assert(!trip.passage())
       assert.equal(trip.prompt(),'放下时计塔升降梯')
       assert(trip.interact().ok)
+      // The actual old lift can still be lowered, but a fresh route cannot
+      // bypass discovery via the upper floor.
+      assert(p.to===11&&!trip.passage()&&!trip.travel(11,q.cell,0,'paired').ok)
+      // Keep the original lift/return sequence for an already lawfully
+      // admitted, migrated lower-clock save. No victory or seal fabricated.
+      trip.state.roomExploration.chapterTwoSealRoute.legacyTowerMask=2
     }
-    assert.equal(trip.passage(),p)
-    const q=trip.area(p.to).ports.find(q=>q.to===7&&q.room===p.dest)
+    assert(trip.passage()===p,'clock departure '+p.room+'→'+p.to+':'+p.dest)
     assert(trip.travel(p.to,q.cell,0).ok)
-    assert.equal(trip.passage(),q)
+    assert(trip.passage()===q,'clock return '+p.room+'↔'+p.to+':'+p.dest)
     assert(trip.travel(7,p.cell,0).ok)
   }
   trip.save()

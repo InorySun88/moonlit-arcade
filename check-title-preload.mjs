@@ -3,15 +3,15 @@
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import vm from 'node:vm'
+import {regions} from './dist/regions.js'
+import {standingGuests} from './dist/character-assets.js'
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 const dist=new URL('./dist/',import.meta.url),read=name=>readFileSync(new URL(name,dist),'utf8')
 const listed=read('index.html').match(/const modules=`([^`]+)`/)?.[1].trim().split(/\s+/).map(name=>name+'.js')
 assert(listed?.length,'title preload list')
-// GLTFLoader is imported on demand, but the title always needs it for Yinling.
-const eager=new Set(['game.js','vendor/GLTFLoader.js'])
-for(const name of eager)for(const [,spec] of read(name).matchAll(/^\s*(?:import|export)\b(?:[^'"()]*?\bfrom)?\s*['"](\.[^'"]+)['"]/gm))
-  eager.add(new URL(spec,new URL(name,dist)).href.slice(dist.href.length))
-assert.equal(new Set(listed).size,listed.length,'duplicate preload')
-assert.deepEqual(listed.filter(name=>!eager.has(name)),[],'preloaded modules the title does not import')
+// Parse source without executing it. The rest of the game checks need no VM flag.
+execFileSync(process.execPath,['--experimental-vm-modules','--no-warnings',fileURLToPath(new URL('./check-title-imports.mjs',import.meta.url))],{stdio:'inherit'})
 for(const name of ['area','sculta','rules/world-map'])assert(existsSync(new URL(name+'.json',dist)),name)
 // Run the inline script itself: normal entries preload everything listed; an old
 // save-management bookmark is redirected before boot and must not ask for anything.
@@ -24,9 +24,6 @@ function preloads(search){
 const title=[...listed,'area.json','sculta.json','rules/world-map.json'].map(name=>'./'+name)
 for(const search of ['','?mode=challenge','?lang=en','?demo=akari','?map=3&room=2','?save=other'])assert.deepEqual(preloads(search),title,'title preload '+search)
 for(const search of ['?save=manage','?save=manage&mode=challenge&lang=en','?mode=challenge&lang=en&save=manage'])assert.deepEqual(preloads(search),[],'redirected bookmark '+search)
-const later=[...eager].filter(name=>name!=='game.js'&&name!=='phone-rotation.js'&&!listed.includes(name))
-console.log(listed.length+' title modules preloaded'+(later.length?'; not listed, so loaded one level later: '+later.join(', '):'.'))
-
 // Run the shipping boot sequence with controlled network completions. We must
 // build the wall while title art is pending, but a failed boot must never start
 // the second wave of images on its way to the reload prompt.
@@ -91,3 +88,31 @@ for(const direct of [false,true]){
   else {assert.ok(a.warnings.length);await assert.rejects(ready.pending(),/late failed/)}
 }
 console.log('Boot: three failed JSONs (both orderings), failed mount/title, clean retry, and delayed/failed late art passed.')
+
+
+// The real gate must start hints only for a validated ordinary Continue.
+// Earlier title failures exercise bootArt above without any hint function.
+const painterFrom=game.indexOf('  const initial=[trip.map.area.id')
+const painterTo=game.indexOf('  while(phoneRotation.open)',painterFrom)
+assert(painterFrom>=0&&painterTo>painterFrom,'saved district gate')
+const painterGate=new vm.Script('(async()=>{'+game.slice(painterFrom,painterTo)+'})()')
+async function attemptPainter({saved=false,zone=0,checkpoint=0,search='',reject=false}={}){
+  const events=[],pending=gate(),params=new URLSearchParams(search)
+  const result=painterGate.runInNewContext({trip:{saved,map:{area:{id:zone}},state:{checkpoint:{zone:checkpoint}}},params,
+    regions,standing:Object.hasOwn(standingGuests,params.get('demo')),preloadSavedPainters:(...ids)=>{events.push('hint:'+ids.join('/'));return ()=>events.push('release')},
+    readPainter:id=>{events.push('read:'+id);return pending.promise}
+  }).then(()=>null,e=>e.message)
+  const expected=[...(saved&&!params.has('map')?['hint:'+zone+'/'+checkpoint]:[]),'read:'+zone,'read:'+checkpoint]
+  if(!['sakuya','makoto'].includes(params.get('demo'))&&/^\d+$/.test(params.get('room')||''))expected.push('read:'+(regions.find(r=>r.number===params.get('map'))?.id))
+  assert.deepEqual(events,expected,'initial read order')
+  if(reject)pending.reject(Error('painter failed'));else pending.resolve()
+  assert.equal(await result,reject?'painter failed':null)
+  assert.deepEqual(events,[...expected,...(saved&&!params.has('map')?['release']:[])],'hint lifetime on success/failure')
+}
+await attemptPainter({saved:true,zone:9,checkpoint:3})
+await attemptPainter({saved:true,zone:0,checkpoint:3,reject:true})
+await attemptPainter({saved:true,zone:9,checkpoint:0,search:'map=04&room=2'})
+await attemptPainter({saved:false})
+await attemptPainter({saved:false,search:'demo=akari&map=04&room=2'})
+for(const id of ['sakuya','makoto'])await attemptPainter({saved:false,search:'demo='+id+'&map=04&room=2'})
+console.log('Painter gate: same original read order, valid-save hints only, temporary nodes released on success and failure.')

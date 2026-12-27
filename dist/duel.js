@@ -19,6 +19,11 @@ const spell=/cc003|cc005|cc010|cc007|ch3007|lord|secret|court_(ember|thread|tide
 const blue=0x80e5ff,gold=0xffc365,red=0xff244b,violet=0xb278ff
 const heroPoint=V(0,0,2.13)
 const weaponColors={daggers:0xff638c,greatsword:0xffd78a,hammer:0xff7b3a,spear:0x69ffdc,bow:0x89dfff,whip:0xff5688,special:0xc3a0ff}
+// A disposable practice journey cannot call a party assist. Keep its hidden
+// model cold; the actual campaign battle retains the normal prewarm/retry.
+export function shouldWarmGuide(s,campaignBattle){
+  return campaignBattle&&!!s.battle&&(!!s.openingLesson||G.partyAssists.roster(s).some(p=>p.id==='fujino'))
+}
 export function skillTint(id,style=catalog.cards[id]?.move?.school,family=catalog.arsenal.styles[style]?.family||catalog.cards[id]?.link?.family){
   const soul=G.forms.skills[id]?.aspect||catalog.cards[id]?.mantle
   if(soul)return G.forms.byBoss[soul].tone
@@ -411,13 +416,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const b=incoming?{...s().battle,enemies:incoming,enemyIndex:0}:s().battle
     if(!b)return
     if(!incoming){
-      if(!b.encounterContext?.fieldPostAmbush&&actors.size&&!b.enemies.some(e=>actors.has(e.instanceId)))clearActors()
+      if(b.wave<=1&&actors.size&&!b.enemies.some(e=>actors.has(e.instanceId)))clearActors()
       buffs=buffsOf(b)
       clones.clear()
       for(const c of b.clones||[])clones.add(c.id)
       party.set([...clones])
     }
-    const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(incoming||b.encounterContext?.fieldPostAmbush?3:2,count-1)]
+    const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(incoming||b.waves?.length||b.wave>1?3:2,count-1)]
     let imageIndex=0
     for(const [i,e] of b.enemies.entries()){
       if(e.reflectionOf){
@@ -501,6 +506,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       locked=false;clip=rest;age=0
       outcome=trip.receipt?.outcome||''
       placeEnemies()
+      if(trip===campaign&&outcome==='win'&&!s().battle&&!trip.receipt.altarPromise&&actors.size)rewardFrames=2
       if(!inCombo(s().battle)&&!outcome)withdraw()
       ui.complete()
       return
@@ -703,8 +709,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     shadow.scale.set(1.81,.935,1)
     fx.clear();placeEnemies()
     const b=s().battle
+    lights.waveLanterns=!!b?.encounterContext?.fieldPostAmbush
     const lead=b?.enemies[b.enemyIndex]
-    if(b&&(s().openingLesson||G.partyAssists.roster(s()).some(p=>p.id==='fujino')))warmGuide()
+    if(shouldWarmGuide(s(),trip===campaign))warmGuide()
     if(G.partyAssists.pending(s()))prepareAssist('juzo')
     fieldBoss=!trip.style&&!!catalog.monsters[lead?.monsterId]?.fieldBoss
     queue=outcome?[]:[{kind:'intro',name:b.name,span:1.097,source:lord||fieldBoss?lead.instanceId:null,
@@ -714,6 +721,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(){
+    rewardFrames=0
+    lights.waveLanterns=false
     arrivals.clear()
     watchedGuide=watchedPost=null;active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
     trip.actor?.sheathe?.()
@@ -736,7 +745,25 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     for(const a of actors.values())a.post?.reset()
     queue=[];glow={};shake=freeze=0;fx.clear();first()
   }
+  let rewardFrames=0
+  // The result camera still needs each combatant’s position, size and shadow.
+  // Only their invisible battle model has finished; the field actor and shared
+  // materials/textures retain their own lifetimes. Never touch a temporary cut.
+  function retireRewardModels(){
+    if(!active||locked||outcome!=='win'||trip!==campaign||s().battle||!trip.receipt||trip.receipt.altarPromise)return
+    for(const a of actors.values())if(a.root.visible||a.shadow.visible||a.hiddenForCut)return
+    for(const [key,a] of actors){
+      if(a.retired)continue
+      const {root,shadow,home,id,height,shade,energy,lordScale,sealed,hoverY,image}=a
+      a.release()
+      root.clear();scene.add(root)
+      actors.set(key,{key,root,shadow,home,id,height,shade,energy,lordScale,sealed,hoverY,image,gone:true,retired:true,
+        release:()=>root.removeFromParent()})
+    }
+  }
   function update(t,dt,speed=1){
+    // Present the reward first. An immediate Continue uses close() as usual.
+    if(rewardFrames&&!--rewardFrames)retireRewardModels()
     let delta=dt*speed
     if(freeze>0){
       const pause=min(delta,freeze)

@@ -1,3 +1,4 @@
+import {localBattleAllowed} from './chapter-two-route.js'
 import {G, catalog, cards, disciplines} from './rules/katana-schools.js'
 
 import {cardAllowed as oathCard,familyAllowed,typeAllowed,gearAllowed,covenants} from './friendships.js'
@@ -109,6 +110,6 @@ function awardFamily(s,g){
   const gift=covenants[g.covenantGift]?.starter
   equipFamily(s,k,gift?.weapon===g.templateId?gift.deck:undefined)
 }
-G.chapterOne={active,blocksZone,cardAllowed,weaponAllowed,improveGear,fixedTreasure,equipFamily,awardFamily}
+G.chapterOne={active,blocksZone,localBattleAllowed,cardAllowed,weaponAllowed,improveGear,fixedTreasure,equipFamily,awardFamily}
 Object.assign(G._hooks,{chapterCardAllowed:cardAllowed,chapterGearAllowed:weaponAllowed,chapterGear:improveGear})
 export {start,win,claim,equipFamily}

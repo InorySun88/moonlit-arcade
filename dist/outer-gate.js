@@ -6,7 +6,8 @@ const sides=[-1,1],iron=0x34333f,slate=0x545566,flint=0x98949a,ash=0xb5b5bd,bone
 const brass=0xbe813f,gold=0xffce81,tarnish=0x684537,silver=0xd6cbb9,plum=0x40182c,red=0x912238
 const flame=new T.Color(4.97,2.21,.55),amber=new T.Color(1.64,.658,.179)
 const frost=new T.Color(.32,.82,1.14),ruby=new T.Color(2.3,.046,.083)
-const threshold=11.4-wallOffset
+export const gatePlane=11.4
+const threshold=gatePlane-wallOffset
 
 // Keep the cut-through metalwork on the same local plane on both leaves.
 // Sculta reliefs face +Z, with their return surfaces between -1 and 0.

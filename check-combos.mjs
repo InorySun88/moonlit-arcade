@@ -154,7 +154,7 @@ function oboro(hand,foes=1){
   return s
 }
 const hitsOf=(b,id)=>b.events.filter(e=>e.type==='damage'&&e.skillOrigin==='katana_'+id)
-checkBook({G,battle,play,index,verifyPiles})
+checkBook({G,battle,play,index,verifyPiles,cardRule,forecast})
 const {checkBookGuards}=await import('./check-katana-book-guards.mjs')
 checkBookGuards({G,battle,journey:seed=>createJourney(world,map,null,seed,'all-cards')})
 {

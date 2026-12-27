@@ -304,6 +304,16 @@ export function plan(s,d,i,choice){
     const path=p.as?pick?.swordPick:choice
     great.prepare(s,skill,p,path)
   }
+  // Read the completed native quote, including 王临's final count and 真蓄's
+  // PRE-play overflow. Never feed display multipliers back into the hit plan.
+  if(p.power&&p.swordOverflow!=null&&!p.choice?.borrowed&&!d.copiedName&&m.school!=='zenith'){
+    const foe=enemy(b),mark=foe.oathChastise===b.turn||m.sword==='sentry'&&p.swordShield>0
+    const raw=p.power*weakness(foe)*(1+p.swordOverflow/100)*(mark?1.5:1)
+    const scope=p.targetMode==='all'?allScope(b):'单体'
+    const qualifier=foe.shattered||foe.zenithVulnerability?'（含防后易伤的威力参考，非实际扣血）':'（防御前，假定命中）'
+    p.note=scope+hitText(raw,p.hits,p.channel,n=>+n.toFixed(1))+qualifier
+    if(m.sword==='ridge'&&p.swordShield)p.note+=' · 另加固定伤害 '+Math.round(p.swordShield/2)
+  }
   if(m?.book==='link'){
     // Reserve the whole activation from the real pre-open pools, not the reset preview.
     p.hits=Math.min(b.discard.length,Math.floor(Math.max(0,available(b))/m.use))
@@ -445,13 +455,13 @@ function calculate(s,d,i,pick,blade){
   if(m.ignition&&hits>1&&price.mode==='cool'&&b.heatUsed<50&&b.heat-(hits-1)*m.heat<50)p.coldPower=power/1.2
   if(burst)p.finalPower=m.finalCut*rate
   if(targetMode==='all'&&m.when==='air'&&!bond?.trigger)p.airBonus=m.plus*rate
-  const target=m.scatter?'随机':p.targetMode!=='all'?'单体':m.school==='lotus'&&b.enemies.length>1?'全体 · 当前目标':'全体'
+  const target=m.scatter?'随机':p.targetMode==='all'?allScope(b):'单体'
   const defense=weakness(foe),sure=!!(bond?.crit||x?.crit||boosted&&m.crit)
   // Only a single-target move inherits its selected prey's guarantee. A sweep resolves it per enemy.
   const broad=p.targetMode==='all'||m.scatter
   const preyCrit=art?.prey&&(broad?b.enemies.some(e=>e.hp>0&&e.instanceId===art.prey):foe.instanceId===art.prey)
   const rawPreview=(power+(p.ignition||0))*defense,preview=Math.round(rawPreview)
-  let text=target+preview+'%'+(hits>1?channel&&!channel.full?' + '+Math.round(rawPreview/4)+'%×'+(hits-1):'×'+hits:'')+(sure?' · 必暴击':preyCrit?broad?' · 仅追踪目标必暴':' · 必暴击':'')
+  let text=target+hitText(rawPreview,hits,channel)+(sure?' · 必暴击':preyCrit?broad?' · 仅追踪目标必暴':' · 必暴击':'')
   if(m.ramp){
     p.ramp=m.ramp*rate
     text='单体'+hits+'击 · 连中 '+Array.from({length:hits},(_,i)=>Math.round((power+p.ramp*i)*defense)+'%').join(' → ')
@@ -474,12 +484,16 @@ function calculate(s,d,i,pick,blade){
   return {...p,base,form,spent,hits,bonus,power,scale,boosted,repeated,note:text,
     detail:[art?.note,p.detail,boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',slamAmount!=null?'砸落 +'+slamAmount:'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
 }
+// The number beside a sweep is based on the selected foe, not shared by its peers.
+const allScope=(b,label='全体')=>b.enemies.filter(e=>e.hp>0).length>1?label+' · 当前目标':label
+const hitText=(raw,n,channel,round=Math.round)=>round(raw)+'%'+(n>1?channel&&!channel.full?' + '+round(raw/4)+'%×'+(n-1):'×'+n:'')
 const weakness=e=>(1+(e.exposed||0)/100)*(1+((e.shattered?G.court.vulnerability:0)+(e.zenithVulnerability||0))/100)
 // A strike aimed at one enemy is quoted with that enemy's own openings, and one that reads its
 // target is quoted for the selected enemy. Strikes share a certain critical unless they state their own.
 const volley=(b,art,defense,{scope,sure}={})=>(art?.strikes||[]).filter(x=>x.n).map(x=>{
   const aim=x.target&&b.enemies.find(e=>e.instanceId===x.target),power=(x.expect||x.power)*(aim?weakness(aim):defense)
-  return (scope?x.all?'全体':'单体':'')+Math.round(power)+'%'+(x.n<2?'':weight(x.channel,x.n)<x.n?' + '+Math.round(power/4)+'%×'+(x.n-1):'×'+x.n)+(x.sure||(x.crit??sure)?'必暴':'')
+  const label=x.all?allScope(b,scope?'全体':'全体追击'):scope?'单体':''
+  return label+Math.round(power)+'%'+(x.n<2?'':weight(x.channel,x.n)<x.n?' + '+Math.round(power/4)+'%×'+(x.n-1):'×'+x.n)+(x.sure||(x.crit??sure)?'必暴':'')
 })
 // Weapon arts read the finished quote once, so the card face and the strike cannot disagree.
 function arted(s,d,p,q){

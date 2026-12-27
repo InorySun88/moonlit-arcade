@@ -1,4 +1,21 @@
-# 弥生与逆砂　·　Blender 制作版
+# 弥生与逆砂
+
+## 当前运行版（#305）
+
+`?demo=yayoi` 和演武场共用以下两档。两份 GLB 都内嵌骨架、蒙皮、逆砂、11 张纹理及 25 段动作。
+
+| 画质 | 打包输入 | 原始字节 | 三角面 | 顶点 | 单次绘制批次 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 流畅、均衡 | [Lite](Yayoi-Field.glb) | 4,495,432 | 49,944 | 38,169 | 28 |
+| 电影 | [Full](Yayoi.glb) | 21,035,968 | 375,857 | 217,668 | 28 |
+
+- E01 为基础脸。E02 至 E08 依次使用 `Listen`、`Read`、`Startled`、`Crease`、`Hurt`、`Sad`、`Smile`。眨眼和校星分别用 `Blink`、`Calibrate`，沿用原有动作时钟。
+- 原 94 根骨骼外增加披肩、钥匙和左袖的 5 根随动骨。逆砂挂在 `R_hand`，左指控制拨环和校正游星。共用步态的 `bellSkirt` 参数让持杖手和裙摆在起步、上下楼时留出空间，只有弥生开启。
+- 编辑和分区减面在本机设计工程完成。分别导出两档，保留面部形变和手部权重，合批并内嵌贴图后替换本目录的两个输入。在仓库根目录运行 `node prepare-character-assets.mjs` 同步至 `dist/art/cast/`，用 `node prepare-character-assets.mjs --check` 核对字节。用 `node check-character-tiers.mjs` 和 `node check-locomotion.mjs` 复查表情、握杖、换档释放和杖尾离地。
+
+## 历史制作记录
+
+下文的母版、面数、离线工具和测量对应旧版。当前导出以本页顶部为准。
 
 > 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
@@ -6,7 +23,7 @@
 
 [弥生的正、斜、侧、背四视图（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/blender/review/turn.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/blender/review/turn.png)
 
-## 参照和编辑
+### 参照和编辑
 
 按[持杖定稿](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/yayoi-front.png)、[三视与配件](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/yayoi-sheet.png)、[武器研究](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/studies/w01-astrolabe.png)及[原母模](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/model/Yayoi.glb)制作。星盘匠，24 岁，152 cm。本人左眉上是刻度夹，左腰挂钥匙。右手包住直径 25.2 mm 的握柄，握心离杖底 1 m，杖全长 1.45 m。左手拨动外环与游星。
 
@@ -14,7 +31,7 @@
 - 工程内嵌贴图。时间轴按标记分段，1 帧待机，398 帧拨环校星，795 帧步行，863 帧跑步，915 帧起为攻击。默认预览区间循环待机。头肩文件保留表情形态键，可单独打开 `02 Hair`。见[去发灰模](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/blender/review/study.png)、[右手与颈肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/blender/review/details.png)和[左指校星](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/blender/review/guide.png)。
 - 两档共享骨架、形态和动作，近景 224,418、战斗 99,429 三角面。离线页可切原画、原版、两档及银绫，支持逐帧、慢放、命中定位、轨迹和局部取景。原版的待机与校星直接播放旧片段。旧稿没有走跑或攻击片段，这些视图使用原网格配新版同名骨姿，缺少新增的裙摆控制。旧版[独立演武](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yayoi/demo.html)和所有原件均留存。
 
-## 动作与复验
+### 动作与复验
 
 基线 `fefc525f`。#153 的 [Yinling-Field.glb](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb) 与 [运行资源](../../../../dist/art/yinling/Yinling-Field.glb) 逐字节一致。沿用 [#153 的工程与导出组织](../../yinling/README.md)，从 #154、#156 追到当前 [kata](../../../../dist/kata.js)、[演武触发](../../../../dist/duel.js)、[驱动骨](../../../../dist/yinling.js)、[显示骨](../../../../dist/yinling-model.js)和[出手时钟](../../../../dist/strikes.js)。
 

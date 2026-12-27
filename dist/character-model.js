@@ -11,14 +11,14 @@ export function watchModelQuality(refresh){
   listeners.add(refresh)
   return ()=>listeners.delete(refresh)
 }
-export function setModelQuality(value){
+export function setModelQuality(value,renderer){
   const next=tierFor(value)
   if(next===selected)return
   selected=next
-  for(const refresh of [...listeners])refresh()
+  for(const refresh of [...listeners])refresh(renderer)
 }
-export function bindModelQuality(select){
-  const sync=()=>setModelQuality(select.value)
+export function bindModelQuality(select,renderer){
+  const sync=()=>setModelQuality(select.value,renderer)
   sync();select.addEventListener('input',sync)
 }
 export async function readCharacterModel(id,tier,signal){
@@ -285,7 +285,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     view.scene.removeFromParent();mixer.stopAllAction();mixer.uncacheRoot(view.scene)
     discard(view,district);view=mixer=clips=action=tier=gait=settle=joints=null;under=[];reeled=[];covered=false;changed(false)
   }
-  async function refresh(){
+  async function refresh(renderer){
     const next=quality()
     if(!next||!listeners.has(refresh))return false
     if(attempt===next)return request?.done||!!view
@@ -303,8 +303,29 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
           if(controller.signal.aborted||next!=='full'||view)throw error
           loaded='lite';asset=await read(id,loaded,controller.signal)
         }
-        if(controller.signal.aborted||next!==quality()){discard(asset);return false}
+        const cancelled=()=>controller.signal.aborted||next!==quality()
+        if(cancelled()){discard(asset);return false}
         if(!asset.scene||!asset.animations?.length)throw Error('No scene/animations: '+id)
+        // Batch the large Full atlases while the Lite actor is still visible.
+        if(id==='yayoi'&&view&&loaded==='full'&&renderer){
+          const maps=new Set(),area=map=>map.image.width*map.image.height
+          const pause=()=>new Promise(done=>setTimeout(done,14))
+          try{
+            asset.scene.traverse(o=>{if(o.material?.map)maps.add(o.material.map)})
+            let pixels=0
+            for(const map of [...maps].sort((a,b)=>area(b)-area(a))){
+              if(pixels&&pixels+area(map)>3300000){
+                await pause()
+                if(cancelled()){discard(asset);return false}
+                pixels=0
+              }
+              renderer.initTexture(map)
+              pixels+=area(map)
+            }
+            await pause()
+            if(cancelled()){discard(asset);return false}
+          }catch(error){discard(asset);throw error}
+        }
         clear()
         // The active actor needs the original scene and clips, not GLTFLoader's parser/binary caches.
         view={scene:asset.scene,animations:asset.animations};tier=loaded;mixer=new T.AnimationMixer(asset.scene)

@@ -527,9 +527,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         c.marks=[]
         for(const a of actors.values())if(ids.has(a.key))c.marks.push(a.root.position.clone().add(V(0,a.height*a.root.scale.x*.618,0)))
       }
-      landing.copy(start);return
+      // close: this shot opens hand to hand, so she has to get all the way there first.
+      if(!c.stage?.routine.close){landing.copy(start);return}
     }
-    const reach=hero.weapon?.reach||trip.actor?.reach||({daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398})[c.family]
+    const reach=c.ranged?c.stage.routine.close:hero.weapon?.reach||trip.actor?.reach||({daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398})[c.family]
     const radius=(victim.lordScale?(victim.sealed?1.81:.94):lord?.154:0)+(reach||(c.form===4||c.form===5?1.29:c.form===2?1.54:c.form===3?1.748:1.607))
     landing.set(mark.x+side*radius,0,mark.z+Math.sqrt(1-side*side)*radius)
     if(c.form===5&&c.near)landing.copy(start)
@@ -850,8 +851,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   const spot=V(),fly=V()
   function playStage(stage,facing){
     while(stage.cursor<stage.fx.length&&stage.fx[stage.cursor].at<=age){
-      const {name,o}=stage.fx[stage.cursor++]
-      const foeAt=actors.get(clip.hits?.[0]?.target||clip.target)
+      const {name,o,mark}=stage.fx[stage.cursor++]
+      let foeAt=actors.get(clip.hits?.[0]?.target||clip.target)
+      // landed: only if this beat really hurt someone, and on whoever that was.
+      const struck=o.landed&&(stage.landed||[]).filter(h=>h.hit===stage.marks[mark]?.hit).map(h=>h.key)
+      if(struck&&!struck.length)continue
+      const other=struck&&!struck.includes(foeAt?.key)&&actors.get(struck[0])
+      if(other)foeAt=other
       if(o.on==='hero'){spot.copy(hero.root.position);spot.y+=o.y??1}
       else if(o.on==='feet'){spot.copy(hero.root.position);spot.y=.03+(o.y||0)}
       else if(o.on==='tip')spot.copy(blade.end)
@@ -860,8 +866,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       else if(o.on==='hand')hero.offhand?.getWorldPosition(spot)
       else if(o.on==='floor'){spot.copy(contactPoint);spot.y=.03+(o.y||0)}
       else {spot.copy(contactPoint);spot.y+=o.y||0}
+      if(other){spot.x+=other.root.position.x-contactPoint.x;spot.z+=other.root.position.z-contactPoint.z}
       // all: the same effect on every enemy the card reaches.
-      if(o.on==='all')for(const key of new Set(clip.hits.map(h=>h.target))){
+      if(o.on==='all')for(const key of new Set(struck||clip.hits.map(h=>h.target))){
         const a=actors.get(key)
         if(!a||a===foeAt)continue
         point.copy(a.root.position);point.y+=o.floor?.03:a.height*a.root.scale.y*.6+(o.y||0)
@@ -875,9 +882,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(name==='shake'){shake=max(shake,(o.size??.03)*(motion.checked?1:0));continue}
       if(name==='sound'){audio.effect(o.play);continue}
       if(name==='tap'){
-        // A feint that still touches: sparks and a flinch, no number.
+        // A touch between two blows: sparks and a flinch, no number. Whoever this card has not hurt
+        // yet, or never does, is not touched.
+        if(!foeAt||!stage.landed?.some(h=>h.key===foeAt.key))continue
         fx.bang(spot,color)
-        if(foeAt)strikeMark(foeAt,{knock:{push:.05,pop:0,tilt:.07,...o.knock},dir:[o.dx??1,0],b:{plain:true}},spot,facing,stage)
+        strikeMark(foeAt,{knock:{push:.05,pop:0,tilt:.07,...o.knock},dir:[o.dx??1,0],b:{plain:true}},spot,facing,stage)
         continue
       }
       const options={...o,face:o.face===null?undefined:facing+PI+(o.face||0)}
@@ -1209,6 +1218,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         // actor above; misses, healing, zero effect and follow-up echoes cannot drive it.
         if(beat&&!h.follow&&h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0)){
           if(beat.drives&&a.airborne)(staged.driven??=new Map()).set(a.key,age)
+          staged.landed=[...staged.landed||[],{key:a.key,hit:beat.hit}]
           strikeMark(a,beat,point,facing,staged)
         }
         if(h.shield>0)boost(h.target,'shield',h.shield,true)

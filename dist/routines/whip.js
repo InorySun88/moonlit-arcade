@@ -80,7 +80,7 @@ const book={
       cam:shot([0,{yaw:1.2,roll:-.04,dist:3.2},'in']),fx:[[.02,'tap',{knock:{push:-.1,pop:.62,tilt:-.12,hold:1.1,span:1.7}}],[.1,...petals('mark',{n:18,swirl:5})]]}),
     quick(cut(.3,-1,{wind:{...over,y:4,z:0,turn:0,coil:0,lean:.02,bow:.04,nod:.3,rx:-7,rz:10,lx:9,lz:-10},
       hit:{...over,ay:22,az:36,ap:2.2,y:46,z:8,turn:0,coil:-.2,lean:.3,bow:.3,nod:.3,rx:-11,rz:26,lx:12,lz:-36,lp:1.15},out:{...over,ay:18,az:36,ap:2.1,y:47,z:8,turn:0,lean:.3,bow:.34,nod:.36,rx:-11,rz:26,lx:12,lz:-36,lp:1.15}}),{taut:[[-.1,0],[-.02,1],[.66,1],[.84,0]]},
-      {gap:1.24,wait:.4,strike:.1,stop:.2,shake:.06,go:{turn:[[-1,0],[-.55,PI,'io'],[.62,PI],[1,tau]]},knock:{push:-.1,pop:.1,tilt:.3,hold:.3,span:.9},
+      {gap:1.24,wait:.4,strike:.1,stop:.2,shake:.06,go:{turn:[[-1,0],[-.55,PI,'io'],[.62,PI],[1,tau]]},knock:{push:-.15,pop:.5,tilt:.3,hold:.6,span:1.2},
       slow:[[-.5,-.1,.55]],
       cam:shot([-.95,{yaw:1,pitch:.02,dist:3.5,fov:46,at:.45,roll:0,up:.2}],[-.4,{yaw:.4,pitch:-.08,dist:2.9,fov:42,at:.16,up:.3}],[-.1,{dist:2.6}],[0,{yaw:.44,dist:3.1,fov:54,at:.3,roll:.05,up:.2},'in'],[.75,{yaw:.62,dist:3.8,fov:46,roll:0,pitch:.05}]),
       fx:[[-.8,'bloom',{on:'floor',flat:true,size:2.2,life:1.5}],[-.62,'bloom',{x:.62,y:.1,size:.4,life:1}],[-.5,'bloom',{x:-.6,y:.35,size:.46,life:.9}],[-.38,'bloom',{x:.4,y:.75,size:.36,life:.8}],[-.26,'bloom',{x:-.35,y:-.45,size:.42,life:.7}],

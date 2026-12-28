@@ -214,7 +214,7 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
       p(scantling,m.fracture,u,-.19,0,.42,.43,5.51,0x90664d,0,0,0,103)
   }
   for(const e of layout.walls){
-    if(!e.ruinWindow||e===sample.wall)continue
+    if(!e.ruinWindow||e.forgeEdge||e===sample.wall)continue
     const {x,z,base:h,cell:t,nx,nz}=e,yaw=Math.atan2(nx,nz),forge=x<0
     const p=front(put,x,h,z,yaw),outside=!e.other,cut=outside&&cuts.get(t)
     const gallery=t.id===855&&outside,window=t.id===828&&e.other?.id===825

@@ -723,6 +723,19 @@ let played=0,lent=0
               assert(Math.abs(length-3.81)<.07,'Lite braid length on recovery '+length)
             }
             guide.restore()
+            // The two turns in the left palm stay put on the catch. The
+            // right forearm should reach forward, not point upward with the
+            // wrist folded down to retain the angle of the rigid handle.
+            play(c.impact+.42)
+            const held=['LeftHand','Lash67','Lash116','Lash160'],saved=held.map(at)
+            const axis=at('Lash2').sub(at('Lash0')).normalize()
+            guide.aim(mark)
+            const wrist=at('RightHand'),fore=wrist.clone().sub(at('RightElbow')).normalize()
+            assert(fore.y<.50&&fore.z>.65,tier+' Coil catch: lead forward with the forearm')
+            assert(axis.distanceTo(at('Lash2').sub(at('Lash0')).normalize())<1e-4,tier+' twisted the grip')
+            assert(held.every((n,i)=>at(n).distanceTo(saved[i])<.0005),tier+' moved the catching hand, its turns or the tip')
+            checkWhipGrip(at,tier+' Coil closed-palm recovery')
+            guide.restore()
           }
           if(c.id==='arts_briar_7'||c.id==='arts_coil_9'){
             play(c.span)

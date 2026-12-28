@@ -197,6 +197,7 @@ export function guideWhip(skin){
       const s=bindings.get(scene)
       if(mark)s?.bend(mark,weight,action)
       if(s&&s.name!=='Idle'&&s.name!=='Return')s.release()
+      if(s&&mark)s.settle(action)
     }
   }
 }
@@ -271,7 +272,42 @@ function castWhip(scene){
     axis.subVectors(anchor,axis)
     return anchor
   }
-  return {move,restore,axis}
+  // Once the last blow is clear the grip can travel toward the catching
+  // hand. Do not force the wrist down over an upright forearm. The handle
+  // keeps its authored orientation; the adjustment comes from the elbow.
+  const fore=V(),handLine=V(),diff=V(),wanted=V(),previous=V()
+  const gripWorld=q.clone(),parentWorld=q.clone()
+  let after=0
+  function settle(c,curve){
+    if(c){
+      let last=-Infinity
+      if(!c.magic)for(const h of c.hits)if(!h.follow&&h.type==='damage')last=Math.max(last,h.at)
+      after=Number.isFinite(last)?fade(c.age-last,.28,.435):0
+    }
+    if(!after)return
+    const orient=scene.getWorldQuaternion(r).invert()
+    elbow.getWorldQuaternion(q);fore.copy(down).applyQuaternion(q).applyQuaternion(orient)
+    hand.getWorldQuaternion(gripWorld);handLine.copy(grasp).applyQuaternion(gripWorld).applyQuaternion(orient)
+    const pitch=Math.atan2(fore.y,fore.z),handPitch=Math.atan2(handLine.y,handLine.z)
+    // During the open-hand cross-body sweep the stock path is still inside
+    // the silhouette. Lowering the elbow there would draw the fist through
+    // the bodice. Yield until the catching palm is closing on its two loops.
+    const closing=fade(cup.morphTargetInfluences[0],.085,.008)
+    const amount=after*closing*fade(fore.y,.05,.45)*fade(fore.z,0,.22)*
+      Math.min(.53,Math.max(0,(pitch-handPitch-.37)*.67))
+    if(amount<.0001)return
+    // A pitch about the performer's lateral axis keeps the side-to-side whip
+    // silhouette: the hand moves forward and down, without rolling the handle.
+    wanted.copy(fore).applyAxisAngle(dir.set(1,0,0),Math.min(amount,Math.max(0,pitch)))
+    if(!active){for(const {b,q} of base)q.copy(b.quaternion);active=true}
+    curve.worldToLocal(hand.getWorldPosition(previous))
+    parentWorld.copy(arm.getWorldQuaternion(q)).invert().multiply(scene.getWorldQuaternion(r))
+    fore.applyQuaternion(parentWorld);wanted.applyQuaternion(parentWorld)
+    elbow.quaternion.premultiply(q.setFromUnitVectors(fore,wanted))
+    hand.quaternion.copy(elbow.getWorldQuaternion(q).invert().multiply(gripWorld))
+    return curve.worldToLocal(hand.getWorldPosition(diff)).sub(previous)
+  }
+  return {move,restore,axis,settle}
 }
 
 function braid(scene){
@@ -284,7 +320,7 @@ function braid(scene){
     b,id:+b.name.slice(4),u:(+b.name.slice(4)-3)/157,p:V(),axis:V(),q:new T.Quaternion(),wave:V(),base:V(),line:V()
   }))
   const n=rows.length-1
-  const end=rows.find(r=>r.id===46)
+  const stop=rows.findIndex(r=>r.id===46),end=rows[stop]
   if(!end||rows[0].u!==0||rows[n].u!==1)return
   const d=V(),e=V(),goal=V(),before=V(),after=V(),turn=new T.Quaternion()
   let active=false
@@ -385,7 +421,48 @@ function braid(scene){
     for(const {b,p,q} of rows){p.copy(b.position);q.copy(b.quaternion)}
     active=true
   }
-  return {bend,restore,release:()=>solve(remember),read:coil.read,hold:(a,b,t)=>bend(null,0,null,a,b,t)}
+  // Component of the free length leaving the handle. Carry the ferrule
+  // rigidly; the two turns held in the left palm and the tip do not move.
+  function settle(c){
+    const shift=stroke.settle(c,curve)
+    if(!shift)return
+    remember()
+    // The first free length ends at the turn held by the left hand. Keep
+    // its length as the outlet moves, without shifting either captured turn.
+    const first=rows[0].b.position
+    let length=0
+    for(let i=0;i<=stop;i++){
+      const r=rows[i]
+      r.line.copy(r.b.position)
+      if(i)length+=r.line.distanceTo(rows[i-1].line)
+      const w=fade(r.id,46,5),u=(r.id-3)/43
+      r.base.copy(r.line).addScaledVector(shift,w)
+      r.wave.subVectors(r.line,e.lerpVectors(first,end.b.position,u))
+        .multiplyScalar(fade(r.id,5,16)*fade(r.id,46,37))
+    }
+    function span(scale){
+      let length=0
+      for(let i=0;i<=stop;i++){
+        const r=rows[i]
+        r.b.position.copy(r.base).addScaledVector(r.wave,scale)
+        if(i)length+=r.b.position.distanceTo(rows[i-1].b.position)
+      }
+      return length
+    }
+    let low=-.68,high=.85
+    for(let i=0;i<9;i++){
+      const mid=(low+high)/2
+      if(span(mid)<length)low=mid;else high=mid
+    }
+    span((low+high)/2)
+    for(let i=1;i<stop;i++){
+      const prev=rows[i-1],next=rows[i+1],r=rows[i]
+      before.subVectors(next.line,prev.line).normalize()
+      after.subVectors(next.b.position,prev.b.position).normalize()
+      r.b.quaternion.premultiply(turn.setFromUnitVectors(before,after))
+    }
+  }
+  return {bend,restore,settle,release:()=>solve(remember),read:coil.read,hold:(a,b,t)=>bend(null,0,null,a,b,t)}
 }
 
 // Station 59 on the idle and 67 on a throw both rest in the same palm.

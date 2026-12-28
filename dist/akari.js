@@ -4,6 +4,7 @@ import {weaponArms,daggerBeat} from './yinling.js'
 import {characterModel} from './character-model.js'
 import {cardMotion,motions} from './card-motions.js'
 import {wear,dress,gaits} from './locomotion.js'
+import {nagiTravel} from './nagi-travel.js'
 
 export async function loadAkari(hero){
   const r=await fetch('./art/akari.bin')
@@ -47,7 +48,7 @@ export function akari(hero,model,gait=gaits.akari){
   const mixer=new T.AnimationMixer(model),clip=model.animations[0]
   const flourish=mixer.clipAction(clip).setLoop(T.LoopOnce,1)
   let ready=0,gestureTime=null
-  const skin=characterModel('akari',hero.root,on=>{model.visible=!on}),stride=dress(skin,hero,gait,motion)
+  const skin=characterModel('akari',hero.root,on=>{model.visible=!on}),stride=dress(skin,hero,gait,motion,nagiTravel)
   function attach(a,held){
     const {blade,hand,hold,bind,seat,sheathed}=a
     const parent=held?hand:hips

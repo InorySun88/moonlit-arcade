@@ -24,11 +24,13 @@ export function bindModelQuality(select,renderer){
 }
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
-  const required=id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
+  const required=id==='akari'?['Idle','Walk','Run','Draw','Sheathe','Butterfly','Expressions','Blink','Portrait','E01','E02','E03','E04','E05','E06','E07','E08']:
+    id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
     id==='lord_6'?['Idle','Invitation','Recover','Expressions','Kata_aspect_6_18']:
     Object.hasOwn(standingGuests,id)?standingGuests[id].clips:
     plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
-  const bones=id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
+  const bones=id==='akari'?['Pelvis','Neck','Head','RightHand','LeftHand','Asanagi','Yunagi','RightHanger','LeftHanger']:
+    id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
     id==='lord_6'?['Origin','Stem','LeftHand','RightHand','Vine0','Vine40']:undefined
   try{return await readFiles(files,signal,required,bones)}
   catch(error){
@@ -137,7 +139,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   let joints=null,reeled=[] // the bones that give way when she is struck
   const turned=new T.Quaternion(),boots=new WeakMap()
   let rememberPracticePose=false
-  const keepUntilReady=id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
+  const keepUntilReady=id==='akari'||id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
@@ -287,24 +289,32 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   }
   // Cloth, hair and weapon for dist/locomotion.js, all on the one beat it supplies. It
   // writes the listed bones afterwards.
-  function stride(t,phase,walk,run,bones){
+  function stride(t,phase,walk,run,bones,fittings){
     last[0]=idle;last[1]=t;last[2]=null
     if(!view)return
     if(!gait){
       if(settle){unsettle();mixer.stopAllAction()}
       action?.stop();action=settle=null
       // A model may leave out Walk and Run. Its cloth and held arms then stay on the idle.
-      gait=[idle,'Walk','Run'].map(name=>{if(!clips.has(name))return null;const a=mixer.clipAction(clips.get(name));a.play();a.paused=true;return a})
       under=bones.map(bone=>({bone,p:bone.position.clone(),q:bone.quaternion.clone()}))
+      const carry=fittings?.(view.scene,clips,mixer,under)
+      const actions=carry?.bodies||[idle,'Walk','Run'].map(name=>{
+        if(!clips.has(name))return null
+        const a=mixer.clipAction(clips.get(name))
+        a.play();a.paused=true;return a
+      })
+      gait={actions,carry}
     }
     lift()
-    const [still,walking,running]=gait,at=(a,share,time)=>{a.weight=share;a.time=time*a.getClip().duration}
+    gait.carry?.weight(t,walk,run,phase)
+    const [still,walking,running]=gait.actions,at=(a,share,time)=>{a.weight=share;a.time=time*a.getClip().duration}
     if(walking)at(walking,walk,phase);else walk=0
     if(running)at(running,run,phase);else run=0
     if(still)at(still,1-walk-run,t/still.getClip().duration%1)
     mixer.update(0)
     for(const {bone,p,q} of under){p.copy(bone.position);q.copy(bone.quaternion)}
     covered=true
+    return gait.carry
   }
   function endMotion(){
     mixer.stopAllAction();mixer.uncacheRoot(view.scene)
@@ -333,7 +343,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(tier===next&&view){request?.abort();request=null;attempt=next;return true}
     attempt=next
     request?.abort();const controller=request=new AbortController()
-    // Guests and the garden keep the current face until the replacement decodes.
+    // Keep the visible actor on screen while its replacement decodes.
     if(!keepUntilReady&&tier==='full'&&next==='lite')clear()
     controller.done=(async()=>{
       try{

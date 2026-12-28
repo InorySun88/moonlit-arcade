@@ -168,6 +168,44 @@ function checkQiangwei(skin){
   assert(lash.items[0].visible,'the next ordinary whip must return')
   for(const m of lash.items){m.geometry.dispose();m.material.dispose()}
 }
+// The neck bends in the portrait pose. Its origin must not slide off the rig.
+function checkAkari(skin){
+  const file=modelFile('akari',skin.tier),bytes=readFileSync(new URL('dist/art/cast/'+file,import.meta.url))
+  assert(bytes.length<=(skin.tier==='lite'?5_000_000:25*1024**2),file+' exceeds its raw budget')
+  const glb=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert(glb.buffers.length===1&&!glb.buffers[0].uri&&glb.images.every(i=>i.bufferView!=null&&!i.uri))
+  const get=name=>skin.scene.getObjectByName(name),faces=[],palms=[]
+  skin.scene.traverse(o=>{
+    if(o.morphTargetDictionary?.Blink===0)faces.push(o)
+    if(o.morphTargetDictionary?.Cup===1)palms.push(o)
+  })
+  assert(faces.length>0);assert.equal(palms.length,2)
+  for(const [blade,hand] of [['Asanagi','RightHand'],['Yunagi','LeftHand']]){
+    assert.equal(get(blade).parent,get(hand))
+    assert.equal(get(blade).userData.grip,'reverse')
+  }
+  const head=get('Head'),neck=get('Neck')
+  assert.equal(head.parent,neck)
+  skin.sample('Idle',0)
+  const bind=head.position.clone()
+  assert(Math.abs(bind.length()-.05016)<.00001)
+  for(const clip of ['Portrait','Butterfly','Walk','Run','Draw','Sheathe']){
+    assert(skin.has(clip))
+    skin.sample(clip,0,.5)
+    assert(head.position.distanceTo(bind)<1e-6,file+' stretches the neck in '+clip)
+  }
+  for(let i=1;i<=8;i++){
+    const clip='E0'+i
+    assert(skin.has(clip));skin.sample(clip,0)
+    for(const o of faces)assert.deepEqual(o.morphTargetInfluences,Array.from({length:8},(_,j)=>Number(i>1&&j===i-1)),clip)
+  }
+  skin.sample('Blink',.12)
+  for(const o of faces)assert(o.morphTargetInfluences[0]>.99)
+  for(const [clip,t] of [['Draw',.112],['Sheathe',.688]]){
+    skin.sample(clip,t)
+    for(const palm of palms)assert(palm.morphTargetInfluences[1]>.99,clip+' needs its half grip')
+  }
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
@@ -182,6 +220,7 @@ for(const id of Object.keys(characterAssets)){
     else{
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+      if(id==='akari'&&v!=='0')checkAkari(skin)
       if(id==='tsubaki')checkTsubaki(skin)
       if(id==='lord_6'&&v!=='0')checkQiangwei(skin)
       if(id==='yayoi'&&v!=='0')checkYayoi(skin)
@@ -294,7 +333,7 @@ assert(images>=100)
 }
 function synthetic(label){const scene=new T.Group();scene.name=label;return {scene,animations:[new T.AnimationClip('Idle',1,[])]}}
 // A late parse after switching back or leaving must never replace the current body.
-for(const id of Object.keys(standingGuests)){
+for(const id of ['akari',...Object.keys(standingGuests)]){
   const host=new T.Group(),requests=[]
   const actor=characterModel(id,host,()=>{},()=>{},(_,tier,signal)=>new Promise((ok,bad)=>requests.push({tier,signal,ok,bad})))
   set('2')

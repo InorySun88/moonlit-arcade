@@ -1,5 +1,21 @@
 # 朱里与朝凪、夕凪　·　Blender 制作版
 
+## 月下铃兰 · #302
+
+这里的两个 GLB 是游戏打包输入，与 `dist/art/cast/` 中的同名文件逐字节一致。使用 `node prepare-character-assets.mjs --check` 校验。母版、分图、制作脚本和审阅材料保留在本机。两档由同一制作源按部位分配网格和贴图，双刀、动画、骨骼、表情和纹理均内嵌。
+
+| 画质 | 模型 | 字节 | 三角面 | 蒙皮骨 |
+|---|---|---:|---:|---:|
+| 电影 | Akari.glb | 21,932,376 | 395,501 | 169 |
+| 均衡、流畅 | Akari-Field.glb | 4,499,684 | 49,937 | 161 |
+
+- 保留原 41 段动作。新增 E01–E08（平静、微笑、专注、惊讶、愤怒、受伤、悲伤、欢笑）、Expressions、Blink、Draw、Sheathe 和 Portrait，共 54 段。持刀展示保留歪头，头骨没有额外平移。
+- 共用步态控制腿、躯干、步频和台阶。朱里启用靴底两侧的实测轮廓。手和武器随角色自己的拔收刀片段经过半握，在共用骨架完成当帧姿态后，把入鞘的双刀固定到腰间。旧版 `akari.bin` 保留为后备及战斗判定骨架。
+- `?demo=akari` 可检查人像、走跑、合蝶和演武。两档表情、握法和头颈回归见 `check-character-tiers.mjs`，走跑时的刀鞘相对位置见 `check-locomotion.mjs`。
+- 战斗头像取自平静原画，剧情立绘取自持刀正稿，透明欢笑图取自 E08。沿用原有的剧情出场和表情调用条件。
+
+## 旧版制作记录
+
 > 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
 [全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/akari/blender/Akari.blend) · [独立头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/akari/blender/Head.blend) · [近景](Akari.glb) · [战斗](Akari-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/akari/blender/viewer.html) · [动作短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/akari/blender/review/motion.mp4) · [原版](../README.md)

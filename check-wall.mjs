@@ -3,6 +3,7 @@ import {slot} from './dist/save-slots.js'
 import {cellarDirections} from './dist/cellar-floor.js'
 import {wallDirections,wallOffset,crossed} from './dist/outer-wall-plan.js'
 import {avenueSurvey,mainRoad} from './dist/avenue-map.js'
+import {passForge} from './test-royal-forge.mjs'
 import {worldPoint,fallPose,fallProx} from './dist/workshop-ruins-paths.js'
 
 const point=t=>({x:t.x,y:t.h,z:t.z})
@@ -48,7 +49,7 @@ function journey(j,route,walk){
     assert(!s.bosses['1:44']&&!s.roomExploration.keepWindSeal&&!s.roomExploration.clockNeedleSeal)
     Object.assign(s.roomExploration.chapterTwoSealRoute,{legacyChapel:true,legacyTowerMask:3})
   }
-  const reach=t=>{
+  const reach=(t,stop)=>{
     const m=j.map,way=m.vintage?cellarDirections(t,false):wallDirections(m,t)
     let here=m.at(p.x,p.z,p.y)
     assert(way.has(here),'No route to '+t.zone.name)
@@ -116,6 +117,7 @@ function journey(j,route,walk){
       here=next
       steps++
     }
+    if(stop)stepPoint(stop)
   }
   const operate=g=>{
     reach(g.trigger)
@@ -132,6 +134,12 @@ function journey(j,route,walk){
     operate(w.outer)
     reach(j.map.zones.get(18).cells[0])
     assert(!wallDirections(j.map,j.map.zones.get(43).cells[0]).has(w.outer.trigger))
+  }
+  const approach=mainRoad(j.map)
+  passForge(j,reach)
+  if(w.ruins){
+    assert(approach.has(791)&&!approach.has(755))
+    assert(mainRoad(j.map).has(755))
   }
   if(!['cellar','wax','north','river','posternKeep'].includes(route))operate(w.clock)
   if(route==='avenue'){
@@ -317,7 +325,7 @@ function journey(j,route,walk){
     reach(a.ports[0].cell)
     assert(!j.passage()&&j.prompt().includes('横闩'))
     assert(j.interact().ok&&w.gate.open)
-    assert(w.ladders.every(g=>!g.open),'Inside bolt changed the ladders')
+    assert(w.ladders.every(g=>g.fixed||!g.open),'Inside bolt changed the ladders')
     if(['north','river'].includes(route)){
       assert(!j.travel(9,point(north.ports[0].cell),0).ok)
       reach(a.ports[4].cell)
@@ -418,7 +426,6 @@ export function checkWall(newRun,walk){
   for(const way of ['west','east','cellar','wax','north','river','posternKeep'])journey(newRun(782347,null),way,walk)
   const storage=store(),j=newRun(16,storage),m=j.map,w=m.curtain
   j.begin()
-  const shut=[...mainRoad(m)]
   const cell=id=>m.zones.get(id).cells[0]
   const enter=t=>assert(j.enter(point(t),0)?.ok,'Enter '+t.id)
   assert.deepEqual(Array.from(m.ports,p=>[p.room,p.dest,p.cell.id]),[[56,0,56],[534,68,534],[508,94,508],[502,95,502],[527,0,527]])
@@ -431,9 +438,9 @@ export function checkWall(newRun,walk){
     m.walk(p,far.x-near.x,far.z-near.z)
     assert.equal(m.at(p.x,p.z,p.y),near)
     const detour=wallDirections(m,far).get(near)
-    // The approved new interior bays give these five surviving gates shorter
+    // The approved new interior bays give these surviving gates shorter
     // real detours, but the still-closed opening itself remains impassable.
-    const revised={'762-758':3,'788-791':5,'886-897':5,'925-924':5,'987-981':3}
+    const revised={'840-843':3,'886-897':5,'925-924':5,'987-981':3}
     if(w.ruins&&Object.hasOwn(revised,g.key))assert.equal(detour?.steps,revised[g.key],g.name)
     else assert(!detour||detour.steps>=7,g.name)
     if(g.ruinBlocked){
@@ -461,6 +468,12 @@ export function checkWall(newRun,walk){
   assert(j.interact().prayer)
   for(const g of [...w.ladders.filter(g=>g.ruin),...w.ladders.filter(g=>!g.ruin)]){
     enter(g.foot)
+    if(g.fixed){
+      assert(g.open&&j.interact().ladder===g.trigger)
+      enter(g.trigger)
+      assert.equal(j.interact().ladder,g.foot)
+      continue
+    }
     if(g.ruin){
       assert(!j.interact().ok&&!g.open)
       assert((wallDirections(m,g.trigger).get(g.foot)?.steps??Infinity)>1)
@@ -486,7 +499,6 @@ export function checkWall(newRun,walk){
   assert.equal(resumed.interact().ladder.id,502)
   // The atlas keeps the gold road between openings, but never past a gate change.
   assert.deepEqual([...mainRoad(m)],[...mainRoad(resumed.map)])
-  assert.notDeepEqual([...mainRoad(m)],shut)
 }
 
 function checkCellar(newRun,walk){

@@ -5,7 +5,7 @@ import {front} from './outer-gate.js'
 const rooms=[],doors=[],landings=[],shortcuts=[],decor={}
 // Read each survey from the inner wall outwards. Rows advance north,
 // columns west. Repeated numbers are one open hall, with no internal door.
-function survey(north,west,level,rows,register){
+function survey(north,west,level,rows,register,out=rooms){
   const cells=new Map()
   for(const [i,row] of rows.entries())for(const [j,id] of row.entries()){
     if(!id)continue
@@ -16,7 +16,7 @@ function survey(north,west,level,rows,register){
     const tiles=cells.get(id),us=tiles.map(t=>t[0]),vs=tiles.map(t=>t[1])
     const u=Math.min(...us),v=Math.min(...vs),w=Math.max(...us)-u+1,d=Math.max(...vs)-v+1
     const mask=tiles.length===w*d?null:tiles.map(([a,b])=>[a-u,b-v])
-    rooms.push([id,name,u,v,w,d,mask,type,en,h])
+    out.push([id,name,u,v,w,d,mask,type,en,h])
     if(props)decor[id]=props.split(' ')
   }
 }
@@ -316,6 +316,80 @@ export function markRoyalAscent(zones){
 }
 export const plan={rooms,doors,landings,halls:rooms.map(r=>r[0]),shortcuts,decor}
 
+
+// After the strike. Same coordinates as the surveys above, with west on the
+// left as seen from the breach. Voids create no tiles, rooms or map pins.
+// The three old half-landings now bear on the west piers. Two remnants of
+// the side aisle (793 and 812) carry the descent and second ascent.
+const survivors=[]
+const remnants=[
+  [
+    [758,758,757,756,756,755,755,754,754,753,753],
+    [758,758,757,759,759,755,755,754,752,752,752],
+    [762,761,761,760,760,760,755,751,751,750,750],
+    [762,  0,764,764,760,760,  0,751,751,763,763],
+    [769,769,764,  0,  0,  0,  0,  0,  0,765,765],
+    [772,771,771,  0,  0,  0,  0,  0,  0,765,765],
+    [772,775,  0,  0,  0,  0,  0,  0,  0,773,773],
+    [779,779,779,  0,  0,  0,  0,  0,  0,776,776]
+  ],[
+    [  0,784,783,783,783,782,782,781,781,780,780],
+    [  0,784,787,786,786,786,785,785,781,780,780],
+    [  0,  0,787,786,789,789,  0,  0,  0,788,788],
+    [  0,  0,790,794,  0,  0,  0,  0,  0,799,799],
+    [801,798,  0,  0,  0,  0,  0,  0,  0,791,791],
+    [801,798],
+    [793,805],
+    [  0,805,805]
+  ],[
+    [813,813,813,811,811,811,811,811,810],
+    [813,813,  0,  0,815,814,814,810,810],
+    [818,818,815,815,815,814],
+    [812,822],
+    [  0,822],
+    [  0,827,827],
+    [  0,830],
+    [830,830],
+    [837,837,  0,836],
+    [837,837,836,836,838,838,835,835],
+    [  0,  0,  0,839,839,839]
+  ],[
+    [  0,  0,  0,845,845,842,841,841,840],
+    [846,  0,  0,845,845,844,841,841,840,843,843],
+    [846,846,846,846,  0,  0,  0,843,843,843,843],
+    [852,852],
+    [852],
+    [858,858],
+    [858,858],
+    [  0,865],
+    [  0,865,865],
+    [  0,  0,868,868,868,867,867,867],
+    [  0,  0,  0,  0,  0,869,869,869]
+  ]
+]
+for(const [i,rows] of remnants.entries()){
+  const ids=new Set(rows.flat())
+  const labels=rooms.filter(([id])=>ids.has(id)).map(([id,name,,,,,,type,en])=>
+    [id,name,en,type,null,id===793||id===812?3:2*i])
+  survey(51,5,i*2,rows.map(row=>[...row,...Array(11-row.length).fill(0)].reverse()),labels,survivors)
+}
+export function forgeLanding(r){
+  const spot={86:[54,32],87:[57,33],88:[52,33]}[r[0]]
+  return spot?[r[0],r[1],...spot,1,1,null,...r.slice(7)]:r
+}
+const passages=[
+  [38,754,751,750,763,765,773,776],[754,752,753],[799,791],
+  [751,755,759,756,757,758],[759,757,761],[760,761,762,769,772,779,775,771,764,760],
+  [755,756],[759,760],[761,86,798,805,87,827,830,793,801,812,818,813,88,845,842,841,840],
+  [787,790,794],[787,786,789],[786,783,784],[783,782,781,780,788],[781,785],
+  [818,815,814,811,810],[827,822],[830,837,836,838,835],[838,839,50],[836,839],
+  [845,846,852,858,865,868,867,869],[842,844,845],[841,843]
+]
+export const ruinedCrown={rooms:survivors,halls:survivors.map(r=>r[0]),decor,
+  doors:passages.flatMap(p=>p.slice(1).map((b,i)=>[p[i],b])),
+  landings:[[750,763,-6],[763,765,-6],[765,773,-6],[757,761,-13],[841,840,52],[841,843,-8],[827,830,-14]],
+  shortcuts:shortcuts.filter(([a])=>a===762||a===840)}
+
 const sides=[-1,1],quarter=PI/2
 const brass=0xba7850,gold=0xffd080,steel=0xb8c9e3,iron=0x393243,ivory=0xe7d9cb,obsidian=0x25263b
 const ember=new T.Color(4.6,.74,.11),lilac=new T.Color(1.29,.63,2.57)
@@ -406,9 +480,7 @@ export function buildWing({layout,put,kit:k,m,cube,drum,disc,ring}){
   for(let i=0;i<8;i++)ram(drum,m.bronze,0,6.27+i*.412,0,.85,.134,.85,brass)
 
   // Trial of the smiths. One pan carries a billet, the other a crown.
-  // The new stair uses the old scale bay's northwest corner; keep the same scale
-  // and its collision on the next forge-room crossing, clear of the physical elbow.
-  const scale=crossing(760,layout.curtain?.ruins?54:53,10,2.66,1.12)
+  const scale=crossing(760,53,10,2.66,1.12)
   scale(k.plinth,m.edge,0,0,0,1.09,.45,1.06,obsidian)
   scale(k.clusteredPier,m.bronze,0,.43,0,.256,5.47,.27,brass)
   scale(k.slab,m.bronze,0,5.42,0,4.36,.16,.19,gold,0,0,.214)
@@ -420,6 +492,8 @@ export function buildWing({layout,put,kit:k,m,cube,drum,disc,ring}){
     if(s<0)scale(k.slab,m.bronze,x,y+.16,0,.88,.29,.409,steel)
     else scale(k.crownMark,m.glow,x,y+.09,0,.562,.61,.15,ember)
   }
+
+  if(layout.curtain?.ruins)return // The tombs, censer, blade and garden fell into the breach.
 
   // Paired tombs. Three blades have been driven through each
   // basalt lid; only the visors remain above the foot of the tomb.

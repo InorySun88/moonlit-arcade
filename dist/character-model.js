@@ -1,5 +1,4 @@
 import * as T from './vendor/three.js'
-import {nagiWrists} from './nagi-wrists.js'
 import {gardenFinish} from './garden-vine.js'
 import {boundSkin,joinSkins} from './skin-bounds.js'
 import {plainCopy,shippedFiles,tierFor,loadFieldModel,standingGuests} from './character-assets.js'
@@ -196,6 +195,7 @@ function practicePose(scene,clips){
 export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel,quality=()=>selected){
   let request,attempt,tier,view,mixer,clips,action,shown=true,last=['Idle',0,null]
   let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
+  let nagiWrists
   let settle=null // between two clips of a card battle
   let joints=null,reeled=[] // the bones that give way when she is struck
   const turned=new T.Quaternion(),boots=new WeakMap()
@@ -416,6 +416,11 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
           // An actor with no previous body can still enter the scene if just the full export is offline.
           if(controller.signal.aborted||next!=='full'||view)throw error
           loaded='lite';asset=await read(id,loaded,controller.signal)
+        }
+        // Only the twin-blade actor needs the wrist solver. Keep it off the title path.
+        if(id==='akari'&&!nagiWrists&&!controller.signal.aborted){
+          try{nagiWrists=(await import('./nagi-wrists.js')).nagiWrists}
+          catch(error){discard(asset);throw error}
         }
         const cancelled=()=>controller.signal.aborted||next!==quality()
         if(cancelled()){discard(asset);return false}

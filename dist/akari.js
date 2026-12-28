@@ -1,9 +1,10 @@
 import * as T from './vendor/three.js'
 import {V,PI,sin,cos,fade,lerp,clamp} from './geometry.js'
 import {weaponArms,daggerBeat} from './yinling.js'
-import {characterModel} from './character-model.js'
+import {characterModel,modelTier} from './character-model.js'
 import {cardMotion,motions} from './card-motions.js'
 import {wear,dress,gaits} from './locomotion.js'
+import {nagiTravel} from './nagi-travel.js'
 
 export async function loadAkari(hero){
   const r=await fetch('./art/akari.bin')
@@ -47,7 +48,8 @@ export function akari(hero,model,gait=gaits.akari){
   const mixer=new T.AnimationMixer(model),clip=model.animations[0]
   const flourish=mixer.clipAction(clip).setLoop(T.LoopOnce,1)
   let ready=0,gestureTime=null
-  const skin=characterModel('akari',hero.root,on=>{model.visible=!on}),stride=dress(skin,hero,gait,motion)
+  const skin=characterModel('akari',hero.root,on=>{model.visible=!on}),stride=dress(skin,hero,gait,motion,nagiTravel)
+  const rewind=skin.enablePracticeRetry()
   function attach(a,held){
     const {blade,hand,hold,bind,seat,sheathed}=a
     const parent=held?hand:hips
@@ -182,7 +184,26 @@ export function akari(hero,model,gait=gaits.akari){
     borrow(c){
       Object.assign(c,{family:'daggers',form:0,heavy:false,ranged:false,pierce:false})
     },
-    show(){hero.root.add(model);skin.visible(true);skin.start();hero.rig.visible=false;ready=0},
+    prepare(){
+      if(!modelTier)return true
+      // Join a pending tier or retry a failed one. Only an unclaimed preview is hidden.
+      if(!model.parent)skin.visible(false)
+      return skin.start()
+    },
+    cancelPreview(){if(!model.parent)skin.stop()},
+    show(){
+      // The original skeleton still drives contacts and first-person hands.
+      model.visible=!modelTier;hero.root.add(model)
+      skin.visible(true)
+      if(!skin.scene)skin.start()
+      hero.rig.visible=false;ready=0
+    },
+    retryPracticeVisual(){
+      if(!model.parent||!rewind())return false
+      stopFlourish();stride.stop();ready=0
+      skin.visible(true)
+      return true
+    },
     sheathe(){for(const mesh of body)mesh.layers.enable(0)},
     hide(){stopFlourish();skin.stop();stride.stop();hero.rig.visible=true;model.removeFromParent()},
     previewGesture(t,dt){if(gestureTime===null)return false;walk(t,dt,0);return true},

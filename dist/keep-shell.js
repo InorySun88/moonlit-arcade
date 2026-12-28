@@ -134,6 +134,36 @@ function city(parts){
   }
 }
 
+// Mounts may supply edited or standalone tiles. Only borrow the navigation
+// index if the tile objects, column order, and layer order still agree.
+export function keepColumns({tiles,keepGrid:grid}){
+  if(grid?.columns instanceof Map&&tiles.size===grid.count&&grid.count<=65535&&
+    grid.span>0&&grid.span<=grid.count*8){
+    const used=new Uint16Array(grid.span),entries=grid.columns.entries()
+    let remaining=tiles.size,match=true
+    for(const t of tiles.values()){
+      const k=t.j*256+t.i,n=used[k-grid.first]++
+      let col
+      if(n===0){
+        // The first occurrence must match the next key. That entry already
+        // carries the column, so no second hash-table lookup is needed.
+        const pair=entries.next().value
+        if(!pair||pair[0]!==k||!Array.isArray(pair[1])){match=false;break}
+        col=pair[1];remaining-=col.length
+      }else col=grid.columns.get(k)
+      if(!(n<col?.length)||col[n]!==t){match=false;break}
+    }
+    if(match&&remaining===0&&entries.next().done)return grid.columns
+  }
+  const columns=new Map()
+  for(const t of tiles.values()){
+    const k=t.j*256+t.i
+    if(!columns.has(k))columns.set(k,[])
+    columns.get(k).push(t)
+  }
+  return columns
+}
+
 export function buildShell(parts){
   const {layout,kit,m,put,box,cube,plane,lanterns,drum,ring}=parts
   city(parts)
@@ -144,13 +174,8 @@ export function buildShell(parts){
     27:25,29:18,31:13,33:17,34:11,36:18,40:14,43:16,45:22,46:15,47:13,49:20,52:16,53:19,54:21,55:17,
     59:9,61:11,63:23,67:21,69:21,71:24,75:14,77:23,78:16,80:19,83:15,86:17,
     87:22,88:12,89:24,90:11,92:10,93:23,96:38,99:12,101:10,103:22,105:12,106:21}
-  const columns=new Map(),heights=new Map()
+  const columns=keepColumns(layout),heights=new Map()
   const key=(i,j)=>j*256+i
-  for(const t of layout.tiles.values()){
-    const k=key(t.i,t.j)
-    if(!columns.has(k))columns.set(k,[])
-    columns.get(k).push(t)
-  }
   for(const col of columns.values())for(const t of col){
     if(t.step)continue
     let h=heights.get(t.id)??vault[t.id]??roof[t.zone.kind]??0

@@ -101,6 +101,35 @@ function checkJuzo(skin){
   assert(face.morphTargetInfluences.slice(0,2).every(w=>w>.95),'both eyelids close')
   skin.sample('Carry',2.68);assert(face.morphTargetInfluences[3]>.75,'listens')
   const bow=skin.scene.getObjectByName('Ballista'),back=bow.position.clone()
+  // Measure the palm centres in bow space. The right hand deliberately leaves
+  // the rear grip at 2.60 s and wraps around the stock by 3.31 s.
+  const node=name=>skin.scene.getObjectByName(name)
+  const rear=new T.Vector3(0,-.34447,-.1245),front=new T.Vector3(0,.06508,-.1245)
+  const stock=new T.Vector3(.00423,-.20307,.03286),bolt=node('Quarrel')
+  const local=new T.Matrix4(),aim=new T.Matrix4()
+  const palm=side=>new T.Vector3(side==='R' ? .0376 : -.0376,-.0753,0)
+    .applyMatrix4(node(side==='R'?'right_hand':'left_hand').matrixWorld).applyMatrix4(local)
+  const pose=(side,shape)=>{
+    const fingers=node('Hands_Forearm_Grip_'+side)
+    return fingers.morphTargetInfluences[fingers.morphTargetDictionary[shape+'_'+side]]>.95
+  }
+  for(const t of [.8,1.4,2,2.6,2.8,3.31,3.966,4.2,4.235,4.32,4.35,5.1,6.5]){
+    skin.sample('Volley',t);skin.scene.updateMatrixWorld(true)
+    local.copy(bow.matrixWorld).invert()
+    if(t===.8)assert(pose('L','Grip')&&palm('L').distanceTo(rear)<.001,'Juzo lifts the rear grip')
+    if(t>=1.4&&t<=2.6)assert(pose('R','Grip')&&palm('R').distanceTo(rear)<.001,'Juzo takes the rear grip at '+t)
+    if(t>=2.6)assert(pose('L','Grip')&&palm('L').distanceTo(front)<.001,'Juzo loses the front grip at '+t)
+    if(t===2.8)assert(pose('R','Spread')&&palm('R').distanceTo(rear)>.05,'Juzo releases the rear grip')
+    if(t>=3.31)assert(pose('R','Cradle')&&palm('R').distanceTo(stock)<.001,'Juzo loses the stock at '+t)
+    if(t===4.2){aim.copy(local);assert(Math.abs(bolt.position.y)<.001,'Juzo bolt moves before release')}
+    if(t===4.235)assert(bolt.position.y>0&&bolt.position.y<.1,'Juzo bolt leaves the string')
+    if(t===4.32)assert(bolt.position.y>2&&bolt.position.y<2.5,'Juzo bolt travels by impact')
+    if(t===4.35||t===5.1){
+      const travel=new T.Vector3().setFromMatrixPosition(bow.matrixWorld).applyMatrix4(aim).y
+      if(t===4.35)assert(travel<-.08&&travel>-.1,'Juzo bow recoils')
+      else assert(Math.abs(travel)<.005,'Juzo bow settles after recoil')
+    }
+  }
   skin.sample('Volley',3.966)
   assert(face.morphTargetInfluences[6]>.85&&bow.position.distanceTo(back)>.6,'aims with the bow off his back')
   // The sling and belt share a seam but have separate vertices at the waist.

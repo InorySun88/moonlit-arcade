@@ -10,6 +10,7 @@ import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
 import {locomotion,wear,dress,flatRun,bakeGait,defineGait,gaits,readSkeleton,strideLength} from './dist/locomotion.js'
 import {joints} from './dist/locomotion-data.js'
 import {createYinling} from './dist/yinling.js'
+import {nagiTravel} from './dist/nagi-travel.js'
 import {hairName} from './dist/yinling-model.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
 import {shippedFiles} from './dist/character-assets.js'
@@ -114,7 +115,7 @@ async function released(id,file,gait,wanted=()=>true){
   const driver=createYinling(null),scene=await glb(file),{root}=driver
   const skin=characterModel(id,root,()=>{},()=>{},async()=>({scene,animations:scene.animations.filter(wanted)}))
   setModelQuality('1');assert(await skin.start())
-  const stride=dress(skin,driver,gait),{bones}=readSkeleton(scene)
+  const stride=dress(skin,driver,gait,undefined,id==='akari'?nagiTravel:undefined),{bones}=readSkeleton(scene)
   return {root,bones,skin,stride,model:scene,pose(t,dt,speed,...rest){driver.pose(t,dt,speed,...rest);stride.walk(t,dt,speed)}}
 }
 // Starts, stops, turns and a flight of stairs through the actual controller.
@@ -181,7 +182,17 @@ function handover(name,{model,skin,stride,bones,root,pose}){
   root.position.set(0,0,0);skin.sample('Idle',.4);const idle=state()
   const grips=()=>{model.updateMatrixWorld(true);return loose.flatMap(o=>['right hand','left hand'].map(k=>o.worldToLocal(bones[k].getWorldPosition(V()))))}
   for(const speed of [1.69,4.15]){
-    for(let i=0;i<150;i++)pose(i/60,1/60,speed,0,0,0,()=>0,speed)
+    // A swinging hand must leave the sheathed blade fixed to its own hanger.
+    const blades=model.getObjectByName('Asanagi')?['Asanagi','Yunagi'].map(k=>model.getObjectByName(k)):[]
+    const seated=()=>blades.map((blade,i)=>model.getObjectByName(i?'LeftHanger':'RightHanger').worldToLocal(blade.getWorldPosition(V())))
+    let sockets
+    for(let i=0;i<150;i++){
+      pose(i/60,1/60,speed,0,0,0,()=>0,speed)
+      if(blades.length&&i>=95){
+        sockets??=seated()
+        seated().forEach((p,j)=>assert(p.distanceTo(sockets[j])<1e-5,name+' moving blade inside sheath'))
+      }
+    }
     const now=grips(),{phase}=stride.body.clock,clip=speed<2?'Walk':'Run'
     skin.sample(clip,0,phase)
     if(loose.length)grips().forEach((p,i)=>assert(p.distanceTo(now[i])<.012,`${name} ${clip}: a hand is ${cm(p.distanceTo(now[i]))} off the weapon`))

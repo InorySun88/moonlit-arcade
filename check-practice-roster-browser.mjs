@@ -51,7 +51,7 @@ function instrumentation(s){
     section(s,"    window.addEventListener('keydown'","    window.addEventListener('keyup'")
   if(stage){
     s=replace(s,'Object.assign(world,buildCastle(layer,map,kit,lights))','Object.assign(world,{stages:[172,268],update(){}})')
-    s=replace(s,'atmosphere(layer,map,world,U)','void 0')
+    s=replace(s,'atmosphere(layer,map,world,U,fieldAirMaterials)','void 0')
   }
   return s
 }
@@ -136,6 +136,29 @@ try{
     await press('[data-fighter=akari]');await p.waitForFunction(()=>document.getElementById('rosterStatus').textContent.includes('未能载入'));assert.equal(await name(),'银绫')
     await press('[data-fighter=akari]');await pending
     await press('#practiceCharacters .close');await at('#duelist .rosterName');await hold.continue();await p.waitForSelector('#practiceCharacters',{state:'hidden'})
+    if(!controller){
+      // The legacy rig is now cached. Delaying the first actual skin must still keep the picker open.
+      await press('[data-act=roster]')
+      for(const cancel of [false,true]){
+        const {promise,resolve}=Promise.withResolvers()
+        const lite='**/art/cast/Akari-Field.glb'
+        await p.route(lite,route=>{resolve(route)},{times:1})
+        await Promise.all([p.waitForRequest(lite),press('[data-fighter=akari]')])
+        const request=await promise
+        await at('#practiceCharacters[open]')
+        assert.match(await p.locator('#rosterStatus').textContent(),/正在准备朱里/)
+        assert.equal(await name(),'银绫')
+        if(cancel){
+          await press('#practiceCharacters .close')
+          await p.waitForSelector('#practiceCharacters',{state:'hidden'})
+          await request.continue()
+        }else{
+          await request.fulfill({status:503,body:'test unavailable'})
+          await p.waitForFunction(()=>document.getElementById('rosterStatus').textContent.includes('未能载入'))
+        }
+        assert.equal(await name(),'银绫')
+      }
+    }
     await change('tsubaki');assert.equal(await name(),'椿');assert.equal(await p.locator('#stylePick option').count(),3);assert.equal(await p.locator('#stylePick').inputValue(),'coil')
     const whip=await p.locator('#stylePick option').last().getAttribute('value');await p.locator('#stylePick').selectOption(whip)
     await change('tsubaki');assert.equal(await p.locator('#stylePick').inputValue(),whip)

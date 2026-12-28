@@ -99,10 +99,9 @@ export function buildMasonry({layout,kit,m,put,box,cube,plane,lanterns,chandelie
     put(kit.star,m.glow,x+half+w,h+H-1.24,z-half+.61,.59,.91,.5,amber,0,0,0,96)
   }
   const displays=new Set()
-  // Trace the existing exits toward the centre. Inlays share a run where
-  // two doors meet, and end at the foot of an ascending flight.
+  // Keep the room displays and ceiling lights without a floor route overlay.
   for(const zone of layout.zones.values()){
-    const {center,kind,id}=zone,H=height(center)
+    const {center,kind}=zone,H=height(center)
     for(const {e} of baysByRoom.get(zone.id))displays.add(e)
     if(H&&zone.cells.length>=42){
       const y=kind==='water'?5.87:kind==='nave'?13.91:kind==='crown'?10.68:7.23
@@ -110,46 +109,6 @@ export function buildMasonry({layout,kit,m,put,box,cube,plane,lanterns,chandelie
         chandelier(zone.x,zone.h+y,zone.z,kind==='nave'||kind==='crown'?1.79:1.26)
         if(H>y+6)put(spindle,m.bronze,zone.x,zone.h+(H+y+5)/2,zone.z,.071,H-y-5,.071,lead,0,0,0,45)
       }
-    }
-    if(kind==='nave')continue
-    const back=new Map([[center,null]]),queue=[center],paths=new Map()
-    function mark(t,dx,dz){
-      if(!paths.has(t))paths.set(t,new Set())
-      paths.get(t).add(Math.atan2(dx||0,dz||0))
-    }
-    for(const t of queue){
-      for(const {to} of t.links){
-        if(to.id===id&&!to.step){
-          if(!back.has(to)){back.set(to,t);queue.push(to)}
-        }else mark(t,to.i-t.i,t.j-to.j)
-      }
-      for(const e of t.sides)if(e.port)mark(t,e.nx,e.nz)
-    }
-    for(const exit of [...paths.keys()])for(let t=exit;back.get(t);){
-      const from=back.get(t),dx=t.i-from.i,dz=from.j-t.j
-      mark(t,-dx,-dz)
-      mark(from,dx,dz)
-      t=from
-    }
-    const royal=kind==='crown'||/藏兵|卫|祭台|营房|卧室/.test(zone.name)
-    const wet=kind==='water',open=!H,w=royal?1.87:wet?.93:1.24
-    const mat=royal?m.carpet:wet?m.tide:m.edge
-    const color=royal?(kind==='roof'?0x5854a2:0xb82d43):style(center)[3]
-    for(const [t,dirs] of paths){
-      const {x,h,z}=t
-      put(plane,mat,x,h+.014,z,2*w,2*w,1,color,0,-quarter,0,70)
-      for(const yaw of dirs){
-        const a=sin(yaw),b=cos(yaw),u=x+a*(half+w)*.5,v=z+b*(half+w)*.5
-        put(plane,mat,u,h+.014,v,w*2,half-w,1,color,yaw,-quarter,0,70)
-        for(const s of pair){
-          const edge=(w-.079)*s
-          box(u+b*edge,h+.024,v-a*edge,.08,.012,half-w,m.bronze,gold,yaw,46)
-        }
-      }
-      for(const r of [0,quarter,PI,-quarter])if(!dirs.has(r))
-        box(x+sin(r)*(w-.079),h+.024,z+cos(r)*(w-.079),w*2,.012,.08,m.bronze,gold,r,46)
-      if(t!==center&&!wet&&(dirs.size!==2||open))
-        put(kit.star,m.bronze,x,h+.035,z,.51,.83,.056,gold,0,-quarter,0,37)
     }
   }
   const canopy=grid(18,1,(u,v)=>{
@@ -184,7 +143,7 @@ export function buildMasonry({layout,kit,m,put,box,cube,plane,lanterns,chandelie
     put(plane,m.floor,x,h,z,bay,bay,1,floor,0,-quarter,0,137)
     const nave=kind==='nave'
     // Set off the tiled field with an inset double fillet and a lozenge
-    // under the windows. Both courses run below pads, route and compass.
+    // under the windows. Both courses run below pads and compass.
     for(const e of t.sides){
       if(e.door||e.port||e.stair||e.gate)continue
       const dx=(e.x-x)/half,dz=(e.z-z)/half,r=Math.atan2(dx,dz)

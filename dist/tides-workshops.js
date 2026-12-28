@@ -158,52 +158,6 @@ export function workshops({layout,kit:k,m,put,cube,plane,drum,cap,ring,disc,lant
     }
     return under
   }
-  // Trace the accessible door landings in this room only. The fabric and brass
-  // edging remain on the flat tiles. Never bridge a pool or drape a stair.
-  function aisle(zone){
-    const {center:t,cells,type,kind}=zone
-    const parent=new Map([[t,null]]),crossings=new Map()
-    for(const [q] of parent)for(const {to} of q.links){
-      if(to.zone===zone&&!to.step&&!parent.has(to))parent.set(to,q)
-    }
-    function arm(a,b){
-      if(!crossings.has(a))crossings.set(a,new Set())
-      crossings.get(a).add(Math.atan2(b.i-a.i,b.j-a.j))
-    }
-    for(const q of cells){
-      if(!parent.has(q))continue
-      const exits=q.links.filter(({to})=>to.step||to.zone!==zone)
-      const port=q.sides.find(e=>e.port)
-      if(!exits.length&&!port)continue
-      for(const {to} of exits)arm(q,to)
-      if(port)arm(q,{i:q.i+port.nx,j:q.j-port.nz})
-      for(let a=q,b=parent.get(a);b;a=b,b=parent.get(b)){
-        arm(a,b)
-        arm(b,a)
-      }
-    }
-    const devotional=kind==='funeral'||kind==='vesper'||type==='祭坛'||type==='休息'||type.includes('Boss')
-    const shade=devotional?new T.Color(4.2,3.13,6.24):kind==='silt'?new T.Color(1.78,1.37,.86):kind==='canal'?new T.Color(.78,1.43,1.68):kind==='sluice'?new T.Color(1.64,1.21,1.07):new T.Color(.81,1.46,1.24)
-    const surface=devotional?m.carpet:m.edge
-    for(const [q,directions] of crossings){
-      const {x,h,z}=q
-      put(plane,surface,x,h+.003,z,2.46,2.46,1,shade,0,-PI/2,0,58)
-      for(let j=-1;j<3;j++){
-        const a=j*PI/2,s=sin(a),c=cos(a)
-        if(!directions.has(a)){
-          if(q!==t)put(cube,metal,x+1.17*s,h+.006,z-1.17*c,2.37,.004,.048,bronze,-a,0,0,39)
-          continue
-        }
-        put(plane,surface,x+2.515*s,h+.003,z-2.515*c,2.46,2.57,1,shade,-a,-PI/2,0,58)
-        for(const side of both){
-          put(cube,metal,x+2.515*s+side*1.17*c,h+.006,z-2.515*c+side*1.17*s,.045,.004,2.57,gold,-a,0,0,46)
-          put(cube,metal,x+2.515*s+side*.991*c,h+.006,z-2.515*c+side*.991*s,.019,.004,2.57,bronze,-a,0,0,34)
-          put(k.star,metal,x+2.515*s+side*1.08*c,h+.009,z-2.515*c+side*1.08*s,.129,.213,.012,ivory,-a,-PI/2,0,29)
-        }
-      }
-      if(q!==t&&directions.size>2)put(k.star,metal,x,h+.008,z,.48,.48,.048,gold,0,-PI/2,0,42)
-    }
-  }
   function compass({x,h,z,zone:{type,kind}},accent){
     const p=front(put,x,h+.026,z)
     p(disc,m.seal,0,.009,0,2.33,2.33,1,ivory,0,-PI/2,0,52)
@@ -2472,7 +2426,6 @@ export function workshops({layout,kit:k,m,put,cube,plane,drum,cap,ring,disc,lant
     const {id,kind,center:t}=zone
     const accent=livery[kind],lit=kind==='funeral'||kind==='vesper'||kind==='ferry'?violet:water
     const hall=kind==='wheel'||kind==='river'||kind==='ferry'
-    if(!hall)aisle(zone)
     const under=courses(zone)
     if(!hall||t.i!==(kind==='river'?-23:0))compass(t,accent)
     if(!hall&&![55,82,86,98].includes(id)&&['祭坛','休息','宝箱','隐藏Boss'].includes(zone.type)){

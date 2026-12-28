@@ -52,7 +52,7 @@ export function mapReason(s,id,node,visited){
   if(id!==s.zone&&id===2&&!r.legacyChapel)return '请亲自走过连接礼拜堂的门。'
   const bit=id===10?1:id===11?2:0
   if(id!==s.zone&&bit&&!(r.legacyTowerMask&bit))return '请亲自通过对应塔楼南扉。'
-  if(id===s.zone&&[2,10,11].includes(id)&&!visited&&!(id===2?r.legacyChapel:!!(r.legacyTowerMask&bit)))return '初访请沿路标步行。'
+  if(id===s.zone&&[2,10,11].includes(id)&&!visited&&!(id===2?r.legacyChapel:!!(r.legacyTowerMask&bit)))return '初访请步行。'
   return ''
 }
 export function walk(s,from,to){

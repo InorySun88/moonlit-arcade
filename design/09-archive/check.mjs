@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import * as plan from '../../dist/archive-plan.js'
-import {aisles} from '../../dist/archive-displays.js'
 const preview=process.argv.includes('--preview')
 const root=new URL(preview?'../../.qa/preview/':'../../dist/',import.meta.url)
 const load=name=>import(new URL(name+'.js',root))
@@ -37,24 +36,25 @@ for(const s of a.steps){
 assert.equal(a.arches.length,173)
 assert.equal(plan.elevations.length,a.zones.size)
 assert.equal(new Set(plan.displays.map(d=>d[3])).size,a.zones.size)
-let runners=0
+let thresholds=0
 const rooms=[]
 const poses=JSON.parse(fs.readFileSync(new URL('poses.json',import.meta.url)))
 assert.equal(poses.length,109)
 for(const z of a.zones.values()){
   assert.match(plan.elevations[z.id],/^[ABWRTPD]{4}$/)
   if(!['sky','entry','well'].includes(z.kind)&&z.id!==37){
-    const carpet=aisles(z)
-    assert(carpet.has(z.center),z.name+' missing runner')
+    // Every authored threshold still connects to the centre via the
+    // same level floor graph. Physical carpets no longer encode these routes.
+    const reachable=new Set([z.center])
+    for(const t of reachable)for(const {to} of t.links)if(to.zone===z&&!to.step)reachable.add(to)
     for(const t of z.cells)if(!t.step){
       for(const {to} of t.links)if(to.zone!==z||to.step){
-        const side=to.j>t.j?1:to.i>t.i?2:to.j<t.j?4:8
-        assert(carpet.get(t)&side,z.name+' runner misses door or stair')
-        runners++
+        assert(reachable.has(t),z.name+' centre cannot reach door or stair')
+        thresholds++
       }
       for(const e of t.sides)if(e.port){
-        assert(carpet.get(t)&(e.nx===1?2:4),z.name+' runner misses port')
-        runners++
+        assert(reachable.has(t),z.name+' centre cannot reach port')
+        thresholds++
       }
     }
   }
@@ -124,7 +124,7 @@ const fittings=rooms.flatMap(r=>r.furniture)
 const models=new Set(fittings.map(f=>f[2]))
 assert.equal(models.size,29)
 assert.equal(fittings.length,1629)
-console.log({fittings:fittings.length,models:models.size,runners})
+console.log({fittings:fittings.length,models:models.size,thresholds})
 assert.equal(rooms.filter(r=>r.device).length,7)
 assert.equal(rooms.flatMap(r=>r.gaps).filter(g=>g[5]?.endsWith('阶')).length,40)
 assert.equal(rooms.flatMap(r=>r.gaps).filter(g=>g[4]===null).length,2)

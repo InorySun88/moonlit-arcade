@@ -180,16 +180,35 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     picker.showModal()
     $('rivals').querySelector(':checked').parentNode.scrollIntoView({block:'nearest'})
   }
-  match.onsubmit=e=>{
+  match.onsubmit=async e=>{
     e.preventDefault()
-    if(!trip.style)return
+    if(!trip.style||match.inert)return
     const {foe,health,phase}=match.elements
+    let prepared
+    if(foe.value==='lord_6'){
+      const garden=duel.prepareGarden()
+      prepared=garden.prepared
+      match.inert=true
+      const button=match.querySelector('[type=submit]'),caption=button.textContent
+      button.textContent=translate('Preparing…','正在准备…')
+      let cancelled=false
+      const cancel=()=>{cancelled=true;prepared?.release()}
+      picker.addEventListener('close',cancel,{once:true})
+      try{await garden.ready}
+      finally{
+        picker.removeEventListener('close',cancel)
+        button.textContent=caption
+        match.inert=false
+      }
+      if(cancelled)return
+      if(!picker.open||!trip.style){cancel();return}
+    }
     picker.close()
-    duel.close()
+    duel.close(foe.value)
     trip.match(foe.value,health.value,+phase.value)
     s=trip.state
     $('numbers').replaceChildren()
-    begin()
+    begin(prepared)
   }
   // Touch may not set :active until after a short hold. A walk refresh must
   // still replace the pressed button, just as it did before this fast path.
@@ -299,7 +318,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       271:'北至主塔南扉，西边刀匠的炉火还没熄',
       303:'北至时计塔南扉　·　两座工坊由钟腹相连'
     })[s.node]
-    const openingGuide=trip.waitingPrayer?translate('Return along the carpet to the white-winged statue and choose Pray · Save.','沿红毯返回白翼圣像，走近后选择「祈祷存档」。'):trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
+    const openingGuide=trip.waitingPrayer?translate('Return to the white-winged statue and choose Pray · Save.','返回白翼圣像，走近后选择「祈祷存档」。'):trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
     const wind=trip.windGuide
     const route=avenueGuide(s)
     const line=openingGuide||dest||(wind&&translate(...wind))||note||(route&&translate(...route))||way||''
@@ -1276,7 +1295,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(btn){btn.textContent=on?'停止托管':'自动';btn.classList.toggle('on',on)}
     if(on)nextAuto()
   }
-  function begin(){
+  function begin(prepared){
     if(duel.active)return
     preparedHand=null
     $('adversaries').inert=false
@@ -1310,7 +1329,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     opening=true
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
-    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,insert:on=>hud.classList.toggle('insert',on)},trip)
+    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,insert:on=>hud.classList.toggle('insert',on)},trip,prepared)
   }
   function end(switching=false){
     tutor.clear()

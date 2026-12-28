@@ -22,6 +22,7 @@ const flourish=(q,a,b,c,d)=>fade(q,a,b)*(1-fade(q,c,d))
 const spell=/cc003|cc005|cc010|cc007|ch3007|lord|secret|court_(ember|thread|tide|frost|moth|gear|grove)/
 const blue=0x80e5ff,gold=0xffc365,red=0xff244b,violet=0xb278ff
 const heroPoint=V(0,0,2.13)
+const impactDepth=h=>h.violet>0?.81:.21
 const weaponColors={daggers:0xff638c,greatsword:0xffd78a,hammer:0xff7b3a,spear:0x69ffdc,bow:0x89dfff,whip:0xff5688,special:0xc3a0ff}
 // A disposable practice journey cannot call a party assist. Keep its hidden
 // model cold; the actual campaign battle retains the normal prewarm/retry.
@@ -359,19 +360,31 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     a.shadow.geometry.dispose();a.shadow.material.dispose();a.shadow.removeFromParent()
     actors.delete(a.key)
   }
-  function clearActors(){
-    for(const a of actors.values())releaseActor(a)
+  function clearActors(again){
+    for(const a of actors.values()){
+      // The next match restarts the clock. Reuse the rig, never the last hit, lift or turn.
+      if(again==='lord_6'&&a.id===again&&!a.image){
+        const {id,key,home,shadow}=a
+        a.root.position.copy(home)
+        actors.set(key,Object.assign(a.restart(),{id,key,home,shadow}))
+      }else releaseActor(a)
+    }
     clones.clear();party.clear()
     echo?.release();echo=null;failedSpirit=''
   }
   function dress(spirit){
     if(spirit&&spirit!==echo?.id){
       echo?.release();echo=null
-      echo=createFoe(spirit,tex)
+      echo=createFoe(spirit,tex,undefined,'guest')
       echo.root.visible=false
       echo.id=spirit
       scene.add(echo.root)
     }
+  }
+  function rehearseGarden(rehearse){
+    if(echo?.id!=='lord_6'||echo.root.visible)return
+    const cast=echo.root.children.find(o=>o.userData.cast)
+    if(cast&&echo.warmed!==cast.id&&!rehearse(echo.root))echo.warmed=cast.id
   }
   function assistState(id){
     if(id==='juzo')return postGunner?.loadState||'failed'
@@ -468,7 +481,14 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(entry)for(const a of entry.members)a.entryQ=null
     entry=null
   }
-  function placeEnemies(incoming){
+  // A mid-phase practice round skips the usual veil. Keep the new opponent
+  // offstage while her meshes load, then attach that same actor on frame one.
+  function prepareGarden(){
+    const current=[...actors.values()].find(a=>a.id==='lord_6'&&!a.image)
+    const prepared=current?null:createFoe('lord_6',tex)
+    return {prepared,ready:(current||prepared).refreshSkin()}
+  }
+  function placeEnemies(incoming,prepared){
     const b=incoming?{...s().battle,enemies:incoming,enemyIndex:0}:s().battle
     if(!b)return
     if(!incoming){
@@ -489,7 +509,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       let a=actors.get(e.instanceId)
       if(a?.id!==e.monsterId){
         if(a){a.release();a.shadow.removeFromParent()}
-        a=createFoe(e.monsterId,tex)
+        a=prepared&&e.monsterId==='lord_6'?prepared:createFoe(e.monsterId,tex)
         a.id=e.monsterId;a.key=e.instanceId;a.shadow=contact()
         scene.add(a.root,a.shadow);actors.set(e.instanceId,a)
         a.home=V(...(line[i]||[1+i*.41,0,-1.96]))
@@ -680,6 +700,14 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     waveHandoff=arrivals.size>0
     if(waveHandoff)ui.wave?.(0)
     queue=cues(events,action,lord,actors,trip.actor,shoulder&&!s().battle?.morph&&!s().battle?.summon)
+    // Load the garden actor during the card that opens her slot. This never
+    // spends the charge, queues a cast or changes the action clock.
+    const b=s().battle,A=G.partyAssists
+    if(echo?.id==='lord_6'&&(action.type==='partyAssist'&&action.id==='lord_6'||
+        action.type==='bossCard'&&action.id==='boss_lord_6'))echo.refreshSkin()
+    if(!echo&&trip===campaign&&b&&!b.summon&&!b.morph&&action.type==='play'&&
+        (A.value(b)===A.MAX&&A.active(s())?.id==='lord_6'||
+         s().extraDeck?.includes('boss_lord_6')&&!G.extraReason(s(),'boss_lord_6')))dress('lord_6')
     // A later stagger can also end during an enemy turn without a phase change.
     for(const e of s().battle?.enemies||[]){
       const a=actors.get(e.instanceId)
@@ -751,7 +779,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     return index
   }
-  function begin(hud,journey=campaign){
+  function begin(hud,journey=campaign,prepared){
     if(active)return
     trip=journey
     fighter(trip.avatar||resident)
@@ -773,7 +801,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     hero.root.position.copy(basePoint);anchor.copy(basePoint)
     retreat=stance=0;poise=null
     shadow.scale.set(1.81,.935,1)
-    fx.clear();stagefx.clear();stagefx.prime();lensAt.live=false;placeEnemies()
+    fx.clear();stagefx.clear();stagefx.prime();lensAt.live=false;placeEnemies(null,prepared)
     const b=s().battle
     lights.waveLanterns=!!b?.encounterContext?.fieldPostAmbush
     const lead=b?.enemies[b.enemyIndex]
@@ -788,7 +816,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     else if(!outcome&&motion.checked)queue.unshift({kind:'veil',span:lord?.426:.319})
     locked=true;first()
   }
-  function close(){
+  function close(nextOpponent){
+    const again=trip.style&&nextOpponent
     rewardFrames=0
     lights.waveLanterns=false
     forgetEntries()
@@ -797,7 +826,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     trip=campaign
     hero.firstPerson(false)
     hero.root.visible=true
-    clearActors();fx.clear();stagefx.clear()
+    clearActors(again);fx.clear();stagefx.clear()
     blade.hide()
     fighter(resident)
     fx.effects.visible=shadow.visible=selector.visible=false
@@ -962,7 +991,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const source=actors.get(clip.source)
     const firstAt=clip.impact||.41,lastAt=clip.last||.42
     const strike=attack&&!magic,spin=strike&&clip.spin
-    const thrust=clip.form===4,finish=clip.form===5
+    const thrust=clip.form===4,finish=clip.form===5,impactX=thrust?0:-.043
     const arc=strike&&!finish?arcAt(clip,age):null
     const motionPose=arc?gesture(clip,age):null
     const feet=strike||staged?(clip.track?steps:footwork)(clip,age,motionPose):null
@@ -1046,12 +1075,15 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(ending)model.rotation.y=.604-.166*retained
     model.visible=(!summon||!!contract)&&!landingCut&&!riseCut&&!ally
     shadow.visible=!landingCut&&!riseCut&&!ally
+    let vine=null
     if(echo){
       echo.root.visible=(!!contract||!!summon&&!pov)&&!landingCut&&!riseCut&&!ally
       if(contract){
         echo.root.position.set(home-1.08,.08,.43)
         echo.root.rotation.y=portrait?.67:2.29
-        echo.pose(clock,portrait?.46:flourish(q,0,.28,.34,.53),attack?flourish(q,.28,.56,.69,1):0,0,0,0,attack&&!summon?fade(q,.6,1):0)
+        const garden=attack&&echo.id==='lord_6'
+        echo.pose(clock,portrait?.46:flourish(q,0,.28,.34,.53),attack?flourish(q,.28,.56,.69,1):0,0,0,0,attack&&!summon?fade(q,.6,1):0,
+          garden?clip.id:'',0,null,0,0,1,null,garden?q:null)
       }else if(summon){
         echo.root.position.copy(model.position)
         if(echo.style?.flying)echo.root.position.y+=.174+.047*sin(clock*2.7)
@@ -1061,7 +1093,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           const reach=echo.root.position.distanceTo(foe.home)
           echo.root.position.lerp(foe.home,strike*max(0,1-(foe.lordScale?2.14:1.25)/max(.01,reach)))
         }
-        echo.pose(clock,attack?flourish(q,0,.24,.32,.57):0,strike,0,fall,0,0,clip.id||'')
+        const garden=echo.id==='lord_6'
+        const closeup=garden&&portrait&&morph
+        const whip=closeup||garden&&attack&&clip.family==='whip'&&clip.track
+        const single=whip&&clip.id==='aspect_6_18'&&firstAt===lastAt
+        if(closeup&&cutIn)echo.root.rotation.y=.49
+        const take=whip?'Kata_'+clip.id+(single?'_single':''):clip.id||''
+        const t=closeup?.119*sin(PI*q):whip?age:clock
+        const follow=echo.pose(t,attack?flourish(q,0,.24,.32,.57):0,strike,0,fall,0,0,
+          take,0,null,0,0,1,null,garden&&attack&&!whip?q:null)
+        if(follow&&echo.root.visible)vine={gardenVine:follow,reach:arc?.reach,weight:arc?.weight}
       }
     }
     let highestLift=0
@@ -1209,9 +1250,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         else {
           point.copy(obj.position)
           point.y+=friendly?(pov?1.216:1.084):a.height*.618*a.root.scale.x
-          point.z+=friendly?(pov?-1.13:-.11):blocked?.81:.21
+          point.z+=friendly?(pov?-1.13:-.11):impactDepth(h)
         }
-        point.x+=friendly?(pov?.109:.037):finish?[-.34,.29,.04][h.step]||0:thrust?0:-.043
+        point.x+=friendly?(pov?.109:.037):finish?[-.34,.29,.04][h.step]||0:impactX
         if(blocked){
           a.blockAt=clock;shake=.016;freeze=.037
           if(a.frame&&!h.hp)a.post.hit(clock,.38)
@@ -1282,6 +1323,14 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         }
       }
     }
+    // Move only the garden lash to the spark location. A second beat may land past a broken ward.
+    if(vine&&attack&&foe&&clip.hits.length){
+      contactPoint.x+=impactX
+      if(!giant){
+        const a=clip.hits[0],b=clip.hits.at(-1)
+        contactPoint.z+=a.at<b.at?lerp(impactDepth(a),impactDepth(b),fade(age,a.at,b.at)):impactDepth(a)
+      }
+    }
     if(overrun)freeze=max(0,freeze-overrun)
     const aimAt=actors.get(s().battle?.enemies[s().battle?.enemyIndex]?.instanceId)
     selector.visible=!!(!waveHandoff&&aimAt?.root.visible&&(!locked||inCombo(s().battle))&&!cutIn&&!detail&&s().battle.enemies.filter(e=>e.hp>0).length>1)
@@ -1303,7 +1352,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     hero.combat(clock,pose)
     if(trip.actor?.combat){
       if(locked||!trip.actor.previewGesture?.(clock,dt))trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
-    }else blade.pose(clock,drive,fall,sheath,pivot,motionPose,contactPoint,pose.trick,pose.offTrick,staged&&lashing(clip,age))
+    }else blade.pose(clock,drive,fall,sheath,pivot,vine||motionPose,contactPoint,pose.trick,pose.offTrick,staged&&lashing(clip,age))
     if(staged)playStage(staged,facing)
     trip.actor?.drawCast?.(clock,pose)
     if(clones.size&&clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose,staged&&contactPoint)
@@ -1342,8 +1391,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       let death=dying?fade(q,.02,.981):0
       if(ending==='win')death=1
       const fracture=a===source&&clip.rupture?q:1
-      a.pose(clock+(a.key.endsWith('1')?2.62:0),acting?prep:0,acting?lunge:0,struck,death,a.down&&a.kneel,a.entryQ==null?0:1-fade(a.entryQ,0,.24),acting&&clip.id||'',acting?beat:0,
-        acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,acting?q:null,a.entryQ)
+      const brace=a.id==='lord_6'&&acting&&k==='warning'&&a.stage===2
+      a.pose(clock+(a.key.endsWith('1')?2.62:0),acting?prep:0,acting?lunge:0,struck,death,a.down&&a.kneel,a.entryQ==null?0:1-fade(a.entryQ,0,.24),brace?'Recover':acting&&clip.id||'',acting?beat:0,
+        acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,brace?.128/2.35:acting?q:null,a.entryQ)
       if(death>.84)a.shadow.visible=false
       if(death>=1)a.root.visible=false
       else if(dying&&q>.524&&!clip.spent){
@@ -1611,7 +1661,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const comet=staged?.marks.find(m=>m.hit===motionPose.step)?.b.comet
       fx.cast(camera,comet?.on==='hand'?hero.offhand.getWorldPosition(from):blade.end,contactPoint,comet===false?0:motionPose.flight,comet?.color??clip.tint,clip.ultimate||clip.id.startsWith('monster_')?1:0,comet?.loft)
     }else if((contract||summon&&echo?.style?.ranged)&&attack&&foe&&echo&&!clip.self){
-      echo.hand.getWorldPosition(from)
+      if(vine)from.copy(blade.start)
+      else echo.hand.getWorldPosition(from)
       to.copy(contactPoint)
       fx.cast(camera,from,to,(age-.23)/(firstAt-.23),echo.energy,echo.style?.orbit??1,echo.style?.arc)
     }else if(enemy&&source&&clip.hits.some(h=>h.type!=='heal')&&((source.style?.ranged??spell.test(source.id))||source.lordScale&&source.style?.key==='dancer')){
@@ -1638,5 +1689,5 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }
-  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,equip,begin,update,run,skip,close,pick}
+  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,prepareGarden,rehearseGarden,equip,begin,update,run,skip,close,pick}
 }

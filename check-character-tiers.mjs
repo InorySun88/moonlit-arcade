@@ -27,6 +27,31 @@ const select=new EventTarget();select.value='1';bindModelQuality(select)
 const set=v=>{select.value=v;select.dispatchEvent(new Event('input'))}
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const until=async f=>{const end=Date.now()+30000;while(!f()){if(Date.now()>end)throw Error('timed out');await wait(20)}}
+// Raise each arm in an existing strike. A chest-bound underarm stretched a
+// short sleeve edge by over 10 cm, and the open palm rim rolled out of the cuff.
+function checkAkariSeams(skin){
+  const mesh=name=>skin.scene.getObjectByName(name),a=new T.Vector3(),b=new T.Vector3()
+  for(const [side,clip,time] of [['Left','swarm_04',.428],['Right','twilight_01',.254]]){
+    skin.sample(clip,time);skin.scene.updateMatrixWorld(true)
+    for(const jacket of [mesh('Jacket_Brocade'),mesh('LeftSleeve_Blush')]){
+      const {index,attributes:{position}}=jacket.geometry
+      for(let i=0;i<index.count;i++){
+        const j=index.getX(i),k=index.getX(i%3===2?i-2:i+1)
+        if(position.getY(j)<1.2)continue
+        const rest=a.fromBufferAttribute(position,j).distanceTo(b.fromBufferAttribute(position,k))
+        assert(jacket.getVertexPosition(j,a).distanceTo(jacket.getVertexPosition(k,b))<rest+.025,clip+' shoulder stretch')
+      }
+    }
+    const palm=mesh(side+'Palm_Blush_Flex'),arm=mesh(side+'Forearm'),p=palm.geometry.attributes.position
+    let low=Infinity
+    for(let i=0;i<p.count;i++)if(p.getY(i)>.879){
+      low=Math.min(low,arm.worldToLocal(palm.localToWorld(palm.getVertexPosition(i,a))).y)
+    }
+    // The cuff ends 216.5 mm below the elbow in forearm space.
+    assert(Number.isFinite(low)&&low>-.2165,clip+' exposed wrist opening')
+  }
+  skin.sample('Idle',0)
+}
 // The standing tour drives facial expressions only. No steps or card motions.
 function checkSakuya(skin){
   const faces=[],head=skin.scene.getObjectByName('Head')
@@ -438,6 +463,7 @@ let played=0,lent=0
     const host=new T.Group(),skin=characterModel(who,host),took=[]
     for(const [value,tier] of [['1','lite'],['2','full']]){
       set(value);assert(await skin.start());assert.equal(skin.tier,tier)
+      if(who==='akari')checkAkariSeams(skin)
       const joints=[],feet=[]
       skin.scene.traverse(o=>{if(o.isBone){joints.push(o);if(/^(r|l|right|left)_?foot$/i.test(o.name))feet.push(o)}})
       const local=()=>joints.map(b=>b.quaternion.clone())

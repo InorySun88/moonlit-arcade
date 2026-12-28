@@ -14,7 +14,7 @@ const {G,createJourney}=await import('./dist/rpg.js')
 const {practiceRound,disciplines}=await import('./dist/practice.js')
 const {createDuel}=await import('./dist/duel.js')
 const {createHash}=await import('node:crypto')
-const blobs={'akari.bin':'d20aad8250a0de4009e7da7ad470dd653eaa1a2b','tsubaki.bin':'a6940d7340afffcb228b01f71174ed82278ec619'}
+const blobs={'akari.bin':'719c887e2335053a1920f9ba58f6ee83f7e90744','tsubaki.bin':'a6940d7340afffcb228b01f71174ed82278ec619'}
 const fetched=[]
 globalThis.fetch=async url=>{
   const n=url.replace('./art/','');assert(Object.hasOwn(blobs,n))

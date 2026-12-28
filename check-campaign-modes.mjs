@@ -4,11 +4,14 @@
 // node check-campaign-modes.mjs --browser
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {checkRetiredSlots,checkRetiredGateController,checkRetiredSaveEntry} from './check-retired-saves.mjs'
 import {gunzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
 import {birth,fujinoPost,wallTarget} from './dist/outer-wall-plan.js'
 import {buildMap} from './dist/area.js'
 
+checkRetiredSlots()
+await checkRetiredGateController()
 const read=file=>fs.readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,createJourney,slot,saveSlot,hasSave,eraseSave}=await import('./dist/rpg.js')
@@ -479,6 +482,7 @@ if(process.argv.includes('--browser')){
         window.pose=()=>({x:player.x,y:player.y,z:player.z,yaw})`)})
     })
     const url='http://127.0.0.1:'+server.address().port
+    await checkRetiredSaveEntry(browser,url,saveSlot,{[all]:allSave,[challenge]:current})
     const ready=async()=>page.waitForFunction(()=>document.body.classList.contains('ready'),null,{timeout:120_000})
     const play=()=>page.locator('#play').innerText()
     const modeDetail=()=>page.locator('#campaignModeDetail').innerText()
@@ -732,6 +736,9 @@ if(process.argv.includes('--browser')){
       console.log(mode,'Chromium 844×390: legacy notice, v8 handover, Continue, cancelled replacement, quota and read-only free camera passed.')
     }
     assert.deepEqual(errors,[])
+    await page.close()
+    const {checkBattleSaveNotice}=await import('./check-save-warning-browser.mjs')
+    await checkBattleSaveNotice(browser,url,run,saveSlot)
   }finally{
     await browser?.close()
     await new Promise(ok=>server.close(ok))

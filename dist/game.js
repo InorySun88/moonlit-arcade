@@ -2,7 +2,7 @@ import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {phone,phoneRotation} from './phone-rotation.js'
 import {wantsEnglish,rememberLanguage,campaignQuery} from './language.js'
-import {bindTitleSave} from './save/manager.js'
+import {bindTitleSave,bindRetiredSaveGate} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {trackFoeSheets} from './foe-sheets.js'
 import {fujino} from './fujino.js'
@@ -50,7 +50,6 @@ const json=async name=>{
 // Everything the title view samples. The other sheets start loading after it.
 const titleMaps=['night','vesper','wall','slate','carving','glass','banner','velvet']
 const params=new URLSearchParams(location.search)
-bindModelQuality($('quality'))
 const requested=params.get('demo')
 // A standing appearance in the non-saving tour, outside the playable roster.
 const standing=Object.hasOwn(standingGuests,requested)
@@ -89,6 +88,7 @@ else boot().catch(fail)
 async function boot(){
   // Only the full-screen colour pass draws on the canvas; the scene keeps its depth in its own target.
   const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,depth:false,preserveDrawingBuffer:true})
+  bindModelQuality($('quality'),renderer)
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
   load.value=14
@@ -173,8 +173,30 @@ async function boot(){
   if(!demo)try{
     storage=window.localStorage
   }catch{}
+  let saveWarning
+  // Reserve the actual wrapped banner height, not a guessed number of lines.
+  // This is UI-only; leave saves and the 3D viewport/input coordinates alone.
+  function reserveSaveWarning(){
+    const space=saveWarning.textContent?Math.ceil(saveWarning.getBoundingClientRect().height)+8:0
+    const size=space+'px'
+    if(body.style.getPropertyValue('--save-warning-space')!==size)body.style.setProperty('--save-warning-space',size)
+  }
+  function showSaveNotice(message){
+    if(demo)return // Guest tours intentionally have no campaign storage.
+    const line=message?txt(...message):''
+    if(!saveWarning){
+      if(!line)return // A clean boot needs neither a DOM lookup nor an observer.
+      saveWarning=$('saveWarning')
+      if(window.ResizeObserver)new ResizeObserver(reserveSaveWarning).observe(saveWarning)
+      else addEventListener('resize',reserveSaveWarning)
+    }
+    if(saveWarning.textContent!==line){
+      saveWarning.textContent=line
+      reserveSaveWarning()
+    }
+  }
   const saveKey=saveSlot(mode)
-  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode)
+  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice)
   addEventListener('storage',e=>{
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
   })
@@ -234,10 +256,10 @@ async function boot(){
   // Explicit technical tour only; no roster, campaign, encounter or save entry.
   const combatPreview=demo==='makoto'&&params.get('combatPreview')==='shared'?
     (await import('./standing-combat-preview.js')).standingCombatPreview(standModel,hero):null
-  let expression=demo==='makoto'?5:1,faceStart=null
+  let expression=guest?.firstExpression??1,faceStart=null
   // One second per expression. Play only the authored transition, then hold the pose.
   function poseFace(){
-    if(demo==='makoto')return standModel.sample('E0'+expression,0)
+    if(guest.firstExpression)return standModel.sample(guest.clips[expression-1],0)
     if(faceStart===null)return standModel.sample('Idle',motion.checked?time:0)
     const u=motion.checked?min(1,(time-faceStart)/.24):1
     const previous=expression===1?7:expression-2
@@ -246,7 +268,7 @@ async function boot(){
   function faceLabel(){caption('demoFace',combatPreview?combatPreview.label(txt):txt('Expression ','表情 ')+expression+'/8 · E')}
   if(standModel){
     hero.rig.visible=false
-    if(demo==='makoto')poseFace() // Remember his initial E05 while both tiers are still offscreen.
+    if(guest.firstExpression)poseFace() // Apply the initial expression before the first frame.
     if(!await standModel.start()){standModel.stop();throw Error('Standing model unavailable')}
     const picker=$('quality'),buttons=[$('demoRetry'),$('qualityRetry')]
     let latest
@@ -422,8 +444,9 @@ async function boot(){
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner})
   let play,conversation,stopAtPrayerExit
-  const titleSave=$('titleSave')
-  const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
+  const titleSave=$('titleSave'),retiredDialog=$('retiredSaveGate')
+  const retiredGate=bindRetiredSaveGate(retiredDialog,txt,()=>window.localStorage,()=>$('play').focus({preventScroll:true}))
+  const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open||retiredDialog.open
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
@@ -594,11 +617,14 @@ async function boot(){
     wake()
   }
   function cover(){
-    $('play').disabled=trip.blocked
-    $('play').lastElementChild.textContent=trip.blocked?txt('Save protected','已保护存档'):trip.incompatible?txt('New game','开始新游戏'):
+    $('play').disabled=trip.blocked&&!trip.readFailed
+    const needRetired=!demo&&retiredGate.needed
+    $('play').lastElementChild.textContent=trip.readFailed?txt('Check saves','检查存档'):trip.blocked?txt('Save protected','已保护存档'):trip.incompatible?txt('New game','开始新游戏'):
       trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
-    $('campaignModeDetail').classList.toggle('incompatible',trip.incompatible||trip.blocked)
-    caption('campaignModeDetail',trip.blocked?txt('Could not safely resume. Original save preserved.',trip.error):
+    $('campaignModeDetail').classList.toggle('incompatible',trip.incompatible||trip.blocked||needRetired)
+    caption('campaignModeDetail',trip.blocked&&!trip.readFailed?txt(...trip.saveNotice):
+      needRetired?txt('Check and remove incompatible old saves before entering.','进入前须检查并删除不兼容旧档。'):
+      trip.readFailed?txt('Local save could not be read. Check storage access and retry.','无法读取本机存档，请检查存储权限后重试。'):
       trip.replacing?txt('Incompatible save. In a new game, taking the blade or skipping replaces it.','存档不兼容。开始新游戏后，接刀或跳过开场将覆盖此档。'):
       trip.incompatible?
       txt('Old save kept. Cannot continue. Choose New game.','旧档不兼容，已保留。请选择「开始新游戏」。'):
@@ -632,6 +658,17 @@ async function boot(){
     return true
   }
   function enter(){
+    // Recheck right before each normal entry (including an art-loading resume).
+    // Preview/tour routes don't enter or write a campaign.
+    if(!demo){
+      if(trip.blocked&&!trip.readFailed)return
+      if(!retiredGate.allow(enter))return
+      // A failed initial native storage read must be retried through normal boot,
+      // not by starting a journey which captured an unavailable/stale store.
+      if(!storage||trip.readFailed)return location.reload()
+      try{trip.refreshLegacyNotice()}catch{return location.reload()}
+      cover()
+    }
     if(trip.blocked||(!trip.awakening||art?.failed)&&waitForArt(enter))return
     if(!trip.checkArrival(mount))return title()
     if(trip.replacing&&!window.confirm(txt(
@@ -660,7 +697,7 @@ async function boot(){
     if(view==='free')return title()
     leaveLookout()
     entrance=null
-    if(tour?.standing&&demo==='sakuya'){
+    if(tour?.standing&&demo!=='makoto'){
       portrait=figure||portrait==='close'?'figure':'close'
       yaw=-heading
       portraitDistance=portrait==='close'?.64:3.57
@@ -974,7 +1011,7 @@ async function boot(){
       const liftView=(map.area.id<=1||map.survey)&&!portrait?.32*fade(dist,.68,1.57):0
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       if(tour?.actor&&portrait)pivot.y-=.092
-      if(tour?.standing&&portrait)pivot.y+=demo==='makoto'?lerp(.15,.05,fade(dist,.95,2.6)):(touch?.068:.025)*(1-fade(dist,.9,2.6))
+      if(tour?.standing&&portrait)pivot.y+=demo==='sakuya'?(touch?.068:.025)*(1-fade(dist,.9,2.6)):lerp(.15,.05,fade(dist,.95,2.6))
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
       // Let the broken deck, both lamps and the suspended bottle share
@@ -1490,6 +1527,7 @@ async function boot(){
     })
     function localize(short){
       document.documentElement.lang=cn?'zh-CN':'en'
+      showSaveNotice(trip.saveNotice)
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
       caption('demoFight',demo&&demo!=='akari'?txt('Practice · E','演武 · E'):txt('Daggers · E','双刀演武 · E'))
@@ -1948,7 +1986,8 @@ async function boot(){
         if(e.code==='KeyV'){free();return}
         if(!['Enter','Space','KeyW','KeyS','KeyA','KeyD'].includes(e.code))return
         e.preventDefault()
-        if(trip.incompatible||trip.blocked)return $('play').focus({preventScroll:true})
+        if((trip.incompatible||trip.blocked)&&!(!demo&&retiredGate.needed&&(e.code==='Enter'||e.code==='Space')))
+          return $('play').focus({preventScroll:true})
         enter()
         if(paused())return
       }

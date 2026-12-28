@@ -1056,10 +1056,9 @@ export function createYinling(tex,kit){
   }
   // The mouth of the scabbard and the hilt meet on one line at her hip.
   function holdScabbard(limb,sheath,snap,weight,quick){
-    const cant=quick?.133:.163+.104*sheath-.037*snap,angle=quick?1.986:1.73
+    const cant=lerp(.163+.104*sheath-.037*snap,.133,quick),angle=lerp(1.73,1.986,quick)
     wrist.setFromEuler(rot.set(cant,angle,-1.512,'YXZ'))
-    if(quick)wristAt.set(.206,.927,.296)
-    else wristAt.set(.166+.053*sheath-.018*snap,1.058-.023*sheath,.252+.019*sheath)
+    wristAt.set(.166+.053*sheath-.018*snap,1.058-.023*sheath,.252+.019*sheath).lerp(offset.set(.206,.927,.296),quick)
     if(limb.s<0)wristAt.sub(offset.set(.0167,-.0652,.105+.428*sheath).applyQuaternion(wrist))
     else{
       wristAt.add(offset.set(0,0,.069).applyQuaternion(wrist))
@@ -1111,6 +1110,7 @@ export function createYinling(tex,kit){
       if(flow.t===null||t<flow.t||t-flow.t>.5){flow.t=null;carry.fill(0);flow.since=-9}
       else if(flow.key!==key||flow.family!==family){
         for(let i=0;i<rowSize;i++)carry[i]=shown[i]-row[i]
+        carry[K.spin]=Math.atan2(sin(carry[K.spin]),cos(carry[K.spin]))
         flow.since=t
       }
       flow.key=key;flow.family=family
@@ -1193,7 +1193,11 @@ export function createYinling(tex,kit){
       wristAt.copy(body2)
       return [pitch,yaw,at('r')]
     }
-    const lengths={katana:.99,daggers:.55,whip:.2,special:.5,bow:.2}
+    const solo=twoHand?clamp(v[K.solo]):0
+    if(solo)grasp[1][0]=1-solo
+    const toss=(spin,x,y,z,choke=0)=>v[spin]||choke||v[x]||v[y]||v[z]?{spin:v[spin],choke,x:v[x]*.01,y:v[y]*.01,z:v[z]*.01}:null
+    p.trick=toss(K.spin,K.wx,K.wy,K.wz,v[K.choke]);p.offTrick=twins?toss(K.twirl,K.vx,K.vy,K.vz):null
+    const lengths={katana:.99,daggers:.55,whip:.2,special:.5,bow:.2,greatsword:1.45,hammer:1.05,spear:1.63}
     const floor=(pitch,length)=>{
       const least=-Math.asin(clamp((wristAt.y+root.position.y-.055)/length,-1,1))
       return pitch<PI*.5?max(pitch,least):pitch
@@ -1204,6 +1208,16 @@ export function createYinling(tex,kit){
     if(twoHand){
       const spear=family==='spear',hammer=family==='hammer'
       gripPair(v[K.slide],spear?1.625:hammer?.99:1.445,hammer?.25:.045,pitch+aim*.8,yaw,roll,1,spear?2.91:.24)
+      if(solo){
+        // One hand on the haft: the right arm is free to use its whole reach.
+        const [pitch,yaw,roll]=place('a')
+        wristAt.y+=.18*aim
+        wrist.setFromEuler(rot.set(-floor(pitch+aim*.8,lengths[family]),yaw,roll,'YXZ'))
+        reachHand(limbs[0],solo)
+        const [bp,bw,br]=place('b')
+        wrist.setFromEuler(rot.set(-bp,bw,br,'YXZ'))
+        reachHand(limbs[1],solo)
+      }
     }else{
       wrist.setFromEuler(rot.set(-floor(pitch+(bowAim||family==='special'?.2:1)*aim,lengths[family]),yaw,roll,'YXZ'))
       reachHand(limbs[0],1,elbowOut('a'))
@@ -1212,7 +1226,7 @@ export function createYinling(tex,kit){
       wrist.setFromEuler(rot.set(-(twins?floor(bp+aim,.55):bp+(bowAim?aim:0)),bw,br,'YXZ'))
       reachHand(limbs[1],1)
     }
-    if(sheath!==null)for(const limb of [limbs[1],limbs[0]])holdScabbard(limb,sheath,snap,pivot,g?.move==='draw')
+    if(sheath!==null)for(const limb of [limbs[1],limbs[0]])holdScabbard(limb,sheath,snap,pivot,clip?.stage?fade(row[K.y],6,20):+(g?.move==='draw'))
     for(const {elbow,hand} of limbs)unwindWrist(elbow,hand)
     // Follow-through. Each link chases the one before it, on the battle clock.
     const heading=root.rotation.y+v[K.turn]+v[K.coil]*.7,dt=ghost?0:flow.t===null?0:clamp(t-flow.t,0,.1)
@@ -1246,8 +1260,8 @@ export function createYinling(tex,kit){
       tip.rotation.set(.1*wave+.44*max(0,stream)+.3*max(0,-rising)-.5*fall,-.1*trail,.04*wave+.3*trail+s*(.12*aloft+.18*fall))
     }
     liftHem()
-    if((feet?.flip||0)&&!eyeView){
-      rig.rotation.set(feet.flip,0,0,'ZXY')
+    if((feet?.flip||feet?.roll)&&!eyeView){
+      rig.rotation.set(feet.flip||0,0,feet.roll||0,'ZXY')
       rig.position.copy(hips.position).sub(offset.copy(hips.position).applyQuaternion(rig.quaternion)).multiplyScalar(.01)
     }
     hairRoot.rotation.set(.07+.34*max(0,stream)-.4*rising-.26*bowed,.5*swing,.035*wave-.24*swing-.16*drift)
@@ -1430,7 +1444,7 @@ export function createYinling(tex,kit){
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
   return {root,rig,footprints,pose,pray,climb,leap,combat,resetFlow,faceState:{gaze:eyes.value,expression:expression.value},get blink(){return eyes.value.z},
-    get bob(){return bob},get stride(){return {phase,stairs:climbing.state.weight,climb:grade,...input}},setStride(k){reachScale=k},grip,offhand:limbs[1].hand,head,firstPerson}
+    get bob(){return bob},get stride(){return {phase,stairs:climbing.state.weight,climb:grade,...input}},setStride(k,bellSkirt=false){reachScale=k;climbing.state.bellSkirt=bellSkirt},grip,offhand:limbs[1].hand,head,firstPerson}
 }
 
 // Speed to cadence, shared with dist/locomotion.js so that everyone's boots strike on the same beat.

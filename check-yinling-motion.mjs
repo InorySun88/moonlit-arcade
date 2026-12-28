@@ -7,12 +7,13 @@ import * as T from './dist/vendor/three.js'
 import {createYinling,portraitMaps} from './dist/yinling.js'
 import {solidKit,clamp,lerp,fade,PI} from './dist/geometry.js'
 import {arcAt,gesture,drawLength,score} from './dist/strikes.js'
-import {steps,sample,stances,mirror} from './dist/kata.js'
+import {K,steps,sample,stances,mirror} from './dist/kata.js'
 import parts from './dist/sculta.json' with {type:'json'}
 loadTestRules(f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8'))
 const {G}=await import('./dist/rpg.js')
 const {practice,disciplines}=await import('./dist/practice.js')
 const {cues}=await import('./dist/duel.js')
+const only=process.argv.find(a=>a.startsWith('--weapon='))?.slice(9) // one weapon, without the rest of the cast
 const report=process.argv.includes('--report'),runtime=process.argv.includes('--runtime')
 
 const families=['katana','daggers','greatsword','hammer','spear','bow','whip','special']
@@ -68,23 +69,32 @@ for(const row of Object.values(stances.guard))assert.deepEqual([...mirror(mirror
 // ------------------------------------------------ every clip
 const rules=G.newGame(178,'all-cards'),clips=[]
 for(const [school,d] of Object.entries(disciplines)){
+  if(only&&d.family!==only&&school!=='prism')continue
   const demo=practice(rules,d.family)
   for(let index=0;index<d.cards.length;index++){
     demo.choose(school)
-    const action={type:'play',index},r=demo.dispatch(action)
+    const action={type:'play',index}
+    let r=demo.dispatch(action)
+    if(!r.ok){
+      // Heavy cards and finishers ask for heat first.
+      demo.choose(school)
+      Object.assign(demo.state.battle,{heat:92,heatUsed:0,heatCap:200,sun:100,moon:100})
+      r=demo.dispatch(action)
+    }
     if(r.ok)for(const c of cues(r.events,action,false))if(c.kind==='strike'&&!c.magic)clips.push([school,c])
   }
 }
-assert(clips.length>150,'the practice schools still cover her cards')
+assert(only||clips.length>150,'the practice schools still cover her cards')
 const reaches={katana:1.6,daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398}
+const grips={spear:[-20,162],hammer:[-20,84],greatsword:[-20,145]}
 const worst={},note=(family,key,value,name)=>{
   const w=(worst[family]??={})
   if(!w[key]||value>w[key][0])w[key]=[+value.toFixed(3),name]
 }
 let frames=0
-for(const [school,c] of clips)for(const distance of [reaches[c.family]||0,2.9]){
+for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [reaches[c.family]||0,2.9]){
   const {family}=c,name=`${school}/${c.id}${c.form?'#'+c.form:''} ${c.move}`,landing=c.ranged?2.9:reaches[family]
-  const from=c.ranged?2.9:distance,first=c.impact,last=c.last,drawCut=c.move==='draw'&&family==='katana'
+  const from=c.ranged?2.9:distance,first=c.impact,last=c.last,drawCut=c.move==='draw'&&family==='katana'&&!c.stage?.go.sheath
   if(c.form!==5){
     assert(c.track,name+' has her own motion')
     const times=c.track.keys.map(k=>k.t)
@@ -93,8 +103,20 @@ for(const [school,c] of clips)for(const distance of [reaches[c.family]||0,2.9]){
     // Damage, sound and Fujino's assist share these times.
     const plain={...c,hits:c.hits.map(h=>({...h})),track:undefined}
     score(plain)
-    assert.deepEqual([c.hits.map(h=>h.at),c.impact,c.last,c.span],[plain.hits.map(h=>h.at),plain.impact,plain.last,plain.span],name+' keeps the shared timing')
-    if(!c.ranged)for(const [i,t] of c.track.beats.entries())
+    if(c.stage){
+      // A routine may move a hit in time. It never adds, drops, reorders or renumbers one.
+      assert.deepEqual(c.hits.map(h=>[h.type,h.target,h.hit]),plain.hits.map(h=>[h.type,h.target,h.hit]),name+' keeps the rules\' hits')
+      assert(c.hits.every((h,i)=>h.at>0&&(!i||h.at>=c.hits[i-1].at)),name+' hits land in order')
+      assert(c.impact===c.hits[0].at&&c.last===c.hits.at(-1).at&&c.span>c.last,name+' ends after its last hit')
+      assert(c.span<=(c.ultimate?5.2:c.stage.marks.length>1?3.2:1.75),name+' takes too long '+c.span)
+      for(const [k,rows] of [...Object.entries(c.stage.go),...Object.entries(c.stage.cam)])
+        assert(rows.every(([t,v],i)=>Number.isFinite(t+v)&&(!i||t>=rows[i-1][0])),name+' channel '+k)
+      for(const t of [0,c.span]){
+        const f=steps(c,t),turns=x=>Math.abs(x/(2*PI)-Math.round(x/(2*PI)))
+        assert(f.lift<.001&&Math.abs(f.ahead)<.001&&Math.abs(f.side)<.001&&turns(f.turn)+turns(f.flip)+turns(f.roll)<.001,name+' starts and ends on her mark')
+      }
+    }else assert.deepEqual([c.hits.map(h=>h.at),c.impact,c.last,c.span],[plain.hits.map(h=>h.at),plain.impact,plain.last,plain.span],name+' keeps the shared timing')
+    if(!c.ranged)for(const [i,t] of c.track.beats.entries())if(c.track.list[i].wind)
       assert.deepEqual([...sample(c.track,t)].map(x=>+x.toFixed(6)),[...c.track.list[i].hit].map(x=>+x.toFixed(6)),name+' passes through contact')
   }
   hero.resetFlow()
@@ -104,42 +126,57 @@ for(const [school,c] of clips)for(const distance of [reaches[c.family]||0,2.9]){
     const feet=strike?steps(c,age,g):null
     const flour=(t,a,b,d,e)=>fade(t,a,b)*(1-fade(t,d,e))
     const gather=drawCut&&strike?flour(age,0,first*.284,first-.143,first-.023):0,pivot=feet?.pivot||gather
-    const sheath=!strike?null:c.form===5?drawLength(age):gather?.073+.927*fade(age,first-.147,first-.045):null
-    const m=hero.root;m.position.set(feet?.side||0,feet?.lift||0,-lerp(from,landing,feet?.forward||0))
+    const sheath=!strike?null:c.form===5?drawLength(age):gather?.073+.927*fade(age,first-.147,first-.045):feet?.pivot?feet.drawn:null
+    const m=hero.root;m.position.set(-(feet?.side||0),feet?.lift||0,-lerp(from,landing,feet?.forward||0)+(feet?.ahead||0))
     m.rotation.y=(feet?.turn||0)+(c.form===5?1.2*(feet?.pivot||0):0)
-    hero.combat(clock,{family,motionPose:g,arc,sheath,feet:gather?{...feet,pivot}:feet,
-      kata:{clip:strike?c:null,age,key:strike?c:null,distance:from-landing}})
+    const p={family,motionPose:g,arc,sheath,feet:gather?{...feet,pivot}:feet,
+      kata:{clip:strike?c:null,age,key:strike?c:null,distance:from-landing}}
+    hero.combat(clock,p)
     m.updateMatrixWorld(true)
     for(const b of bones)assert(Number.isFinite(b.quaternion.x+b.quaternion.w+b.position.y),name+' finite pose')
-    return {feet,sheath}
+    return {feet,sheath,p}
   }
   for(let i=0;i<30;i++){clock+=1/120;frame(0,false)}
   for(let age=0;age<=c.span;age+=1/120,clock+=1/120){
     const {feet,sheath}=frame(age,true),low=ground(),lift=feet.lift
     frames++
     note(family,'sunk',-Math.min(...low),name+' @'+age.toFixed(2))
-    if(!lift&&!(feet.rush*(from-landing)>1.4)&&!feet.flip)note(family,'floating',Math.min(...low),name+' @'+age.toFixed(2))
+    if(!lift&&!(feet.rush*(from-landing)>1.4)&&!feet.flip&&!feet.roll)note(family,'floating',Math.min(...low),name+' @'+age.toFixed(2))
     const hands=hero.grip.getWorldPosition(new T.Vector3()).applyMatrix4(hero.root.matrixWorld.clone().invert())
     if(before)note(family,'handSpeed',hands.distanceTo(before)*120,name+' @'+age.toFixed(2))
     before=hands
+    if(grips[family]&&!sample(c.track,age)[K.solo]){
+      // The left palm may slide along the haft, but stays on it.
+      const [near,far]=grips[family],on=hero.offhand.localToWorld(new T.Vector3(-1.67,-6.52,1.47))
+      const {z}=hero.grip.worldToLocal(on)
+      note(family,'slip',Math.max(near-z,z-far)/100,name+' @'+age.toFixed(2))
+    }
     if(blade[family]&&sheath===null){
       note(family,'tipInFloor',-point(family).y,name+' @'+age.toFixed(2))
       if(family==='daggers')note(family,'tipInFloor',-point(family,hero.offhand).y,name+' off @'+age.toFixed(2))
     }
   }
   if(blade[family]&&c.form!==5)for(const [i,t] of c.track.beats.entries()){
-    frame(t,true)
-    const main=point(family).z
-    const off=family==='daggers'?point(family,hero.offhand).z:-9
+    const {wind,hit}=c.track.list[i]
+    // A cut that shows late, while she stands still, has no edge to measure.
+    if(!wind||['ax','ay','az'].every(k=>Math.abs(wind[K[k]]-hit[K[k]])<1))continue
+    const {p}=frame(t,true),far=hero.root.position.z>0?-1:1
+    // A thrown blade reaches as far as it has flown.
+    const main=far*(point(family).z+(p.trick?.z||0))
+    const off=family==='daggers'?far*(point(family,hero.offhand).z+(p.offTrick?.z||0)):-9
     // The mark's body is about a third of a metre deep around the origin.
     note(family,'short',-Math.max(main,off)-.17,name+' hit '+i)
+    // Nor may it pass beside the mark. Either knife will do.
+    const beside=(grip,flown)=>Math.abs(point(family,grip).x+(flown?.x||0))
+    note(family,'beside',Math.min(beside(hero.grip,p.trick),family==='daggers'?beside(hero.offhand,p.offTrick):9),name+' hit '+i)
   }
 }
 if(report)for(const [family,w] of Object.entries(worst))console.log(family,Object.entries(w).map(([k,[n,at]])=>`${k} ${n} (${at})`).join(', '))
 // Metres and metres per second.
-const limits={sunk:.004,floating:.01,tipInFloor:0,short:0,handSpeed:22}
+const limits={sunk:.004,floating:.01,tipInFloor:0,short:0,beside:.56,handSpeed:22,slip:0}
 for(const [family,w] of Object.entries(worst))for(const [key,[value,name]] of Object.entries(w))
   assert(value<=limits[key],`${family} ${key} ${value} > ${limits[key]} in ${name}`)
+if(only){console.log('PASS '+only+': '+clips.filter(([,c])=>c.family===only).length+' clips');process.exit(0)}
 assert.deepEqual(Object.keys(worst).sort(),[...families].sort(),'every weapon was played')
 console.log(`Yinling's ${runtime?'Blender body':'procedural body'} motion: ${clips.length} clips, ${frames} frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.`)
 

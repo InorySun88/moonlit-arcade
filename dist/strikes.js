@@ -197,11 +197,18 @@ export function gesture(c,t){
   const {impact,last,span,move}=c
   const peak=impact-(c.travel||0)
   let pull=0,flight=0,recoil=0,beat=-1,offBeat=-1,step=0
+  // A staged bow keeps its own list: every beat may choose its draw, its flight and its arrows.
+  const quiver=c.stage?.quiver,shots=quiver?.flatMap((m,index)=>{
+    const release=t-m.at+m.travel,o=m.b.arrow
+    pull=max(pull,m.b.s?fade(release,-m.draw,-(m.full??.037))*(1-fade(release,0,.079)):0)
+    recoil=max(recoil,m.b.s?fade(release,0,.069)*(1-fade(release,.083,.261)):0)
+    return release<-(m.b.s?m.draw:o?.hang||0)||release>m.travel+max(.13,o?.stay||0,o?.line||0)?[]:[{m,release,index}]
+  })
   for(const [i,h] of c.hits.entries()){
     const offset=t-h.at
-    if(c.ranged){
+    if(c.ranged&&!quiver){
       const release=offset+c.travel
-      pull=max(pull,fade(release,h.step?-.142:-peak,-.037)*(1-fade(release,0,.079)))
+      pull=max(pull,fade(release,h.step?-.142:-(c.stage?min(peak,c.stage.draw):peak),-.037)*(1-fade(release,0,.079)))
       recoil=max(recoil,fade(release,0,.069)*(1-fade(release,.083,.261)))
       if(release>=0&&offset<=0)flight=clamp(release/c.travel)
     }
@@ -209,7 +216,7 @@ export function gesture(c,t){
     if(h.step%2===0&&Math.abs(offset)<Math.abs(beat))beat=offset
     if(Math.abs(offset)<Math.abs(t-c.hits[step].at))step=i
   }
-  return {family:c.family,move,peak,step:c.hits[step].step,offset:t-c.hits[step].at,pull,flight,beat,offBeat,
+  return {family:c.family,shots,move,peak,step:c.hits[step].step,offset:t-c.hits[step].at,pull,flight,beat,offBeat,
     ultimate:c.ultimate,all:c.all,enhanced:c.enhanced,marks:c.marks,single:last===impact,
     weight:fade(t,0,min(peak*.87,.245))*(1-fade(t,last+.102,span)),
     recoil,wind:fade(t,0,impact*.56)*(1-fade(t,impact*.56,impact)),

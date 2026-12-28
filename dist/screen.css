@@ -7,6 +7,26 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 :root{--cutout:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));--home:env(safe-area-inset-bottom,0px)}
 body,#cover,#loading,#battle,#journey{height:100dvh}
 body{background:#080e17;color:var(--ivory);font:400 1rem var(--body);user-select:none;-webkit-user-select:none}
+/* Keep this live region mounted outside both HUDs. A warning never takes input. */
+#saveWarning{position:fixed;z-index:7;pointer-events:none;top:max(.4rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2 * var(--cutout) - 1rem);text-align:center;overflow-wrap:anywhere;text-wrap:balance}
+#saveWarning:not(:empty){padding:.3rem .65rem;border:1px solid #e4bd77;border-radius:.35rem;background:#281d16;color:#fff0d2;font:600 clamp(12px,1.05vw,16px)/1.35 var(--body)}
+/* The warning owns its own row. The header and upper exploration HUD move
+   below it; lower controls and the game canvas keep their normal coordinates. */
+body:has(#saveWarning:not(:empty)) :is(#top,#minimap,#wallGuide,#tourTools,#toast){translate:0 var(--save-warning-space,0px)}
+body:has(#saveWarning:not(:empty)) #journey :is(.file,.fieldMenu,.guide){translate:0 var(--save-warning-space,0px)}
+body:has(#saveWarning:not(:empty)) #battle #skill:not(.portrait,.illustrated){translate:0 var(--save-warning-space,0px)}
+body:has(#saveWarning:not(:empty)) #battle #battleLesson{top:max(31%,calc(var(--top) + 3.9em))}
+body:has(#saveWarning:not(:empty)) #battle #explain{max-height:calc(var(--reader-room,100%) - max(5px,env(safe-area-inset-top)) - var(--save-warning-space,0px))}
+@media(orientation:landscape) and (min-width:771px),(max-height:609px) and (orientation:landscape){
+  body:has(#saveWarning:not(:empty)) #battle #resolution{top:calc(50% + var(--save-warning-space,0px) / 2);max-height:min(90dvh,calc(100dvh - var(--save-warning-space,0px) - 1rem))}
+}
+
+@media(max-height:520px) and (orientation:landscape){
+  body:has(#saveWarning:not(:empty)) #battle #battleLesson{top:max(28%,calc(var(--top) + 3.9em))}
+  body[data-view=title]:has(#saveWarning:not(:empty)) #title{top:calc(49% + var(--save-warning-space,0px) / 2)}
+  body[data-view=title]:has(#saveWarning:not(:empty)) h1{font-size:min(11vh,7.5vw)}
+}
+
 #game,#cover,#loading{position:fixed;inset:0;width:100%}
 #game{height:100%;height:100dvh;display:block;outline:none;touch-action:none}
 body:not([data-view=title]) #game{cursor:grab}
@@ -111,6 +131,21 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 .buttons{margin-top:1.63rem;gap:2rem}
 .buttons .primary{height:3rem;min-width:8rem}
 #manageSave,#keepSave{color:var(--gold);text-underline-offset:.36em;padding-block:.72rem}
+#retiredSaveGate{width:min(42rem,94%);padding:clamp(.8rem,3vw,1.5rem)}
+#retiredSaveGate h2{font-size:clamp(1.25rem,4vw,1.7rem);margin:0 0 .6rem}
+#retiredSaveDetail{font-size:.96rem;line-height:1.45;margin:0 0 .7rem}
+#retiredSaveList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.25rem .9rem;list-style:none;margin:0;padding:0;font-size:.86rem;line-height:1.42}
+#retiredSaveList li{padding:.3rem .4rem;border:1px solid var(--rule);overflow-wrap:anywhere}
+#retiredSaveGate .buttons{justify-content:flex-end;gap:.65rem;margin-top:.8rem;flex-wrap:wrap}
+#retiredSaveGate .buttons button{min-height:2.75rem;padding:.4rem .85rem;border:1px solid var(--rule);height:auto}
+#retiredSaveGate #cancelRetiredSave{margin-right:auto}
+@media(max-height:440px){
+  #retiredSaveGate{padding:.7rem 1rem}
+  #retiredSaveDetail{line-height:1.35;margin-bottom:.45rem}
+  #retiredSaveList{gap:.2rem .65rem}
+  #retiredSaveList li{padding:.2rem .3rem}
+  #retiredSaveGate .buttons{margin-top:.5rem}
+}
 #titleSave{inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0}
 #saveManager{height:100%;display:grid;place-items:center;overflow:auto;box-sizing:border-box;padding:1rem;background:linear-gradient(#02061461,#060c18c9),url(textures/night.webp) center/cover}
 #saveManager>div{width:min(31rem,100%);padding:clamp(1.15rem,5vw,2.4rem);border:1px solid var(--rule);background:linear-gradient(130deg,#142034f7,#080c14fa);box-shadow:0 18px 76px #01040caa}

@@ -14,10 +14,11 @@ globalThis.SoulGame=G // imported by another check, the rules loaded above are n
 let fights=0
 for(const mode of ['all-cards','challenge'])for(const family of mode==='challenge'?['katana']:Object.keys(G.arsenal.mixed)){
   let text=''
-  let failWrite=false
+  let failWrite=null
+  const notices=[]
   const key=saveSlot(mode)
-  const memory={getItem:k=>k===key&&text||null,setItem(k,v){assert.equal(k,key);if(failWrite)throw Error('quota');text=v}}
-  const j=createJourney(world,buildMap(JSON.parse(input('area.json'))),memory,77,mode)
+  const memory={getItem:k=>k===key&&text||null,setItem(k,v){assert.equal(k,key);if(failWrite)throw failWrite;text=v}}
+  const j=createJourney(world,buildMap(JSON.parse(input('area.json'))),memory,77,mode,notice=>notices.push(notice))
   j.begin({newGame:true})
   if(mode==='all-cards')assert(j.dispatch({type:'armWeapon',family}).ok,family)
   const foes=['mob_0_0','mob_0_1'].map(id=>({id}))
@@ -75,12 +76,18 @@ for(const mode of ['all-cards','challenge'])for(const family of mode==='challeng
   const lastGood=text
   aliased.self=aliased
   assert(!j.save());assert.equal(text,lastGood,'failed encoding replaced durable data')
+  assert.match(j.error,/无法保存最新进度.*原档已保留/);assert.doesNotMatch(j.error,/空间不足/)
   delete aliased.self
   delete b.monsterData.save_probe
-  failWrite=true
+  failWrite=new DOMException('native quota','QuotaExceededError')
   assert(!j.save());assert.equal(text,lastGood,'failed write replaced durable data')
-  failWrite=false
+  assert.match(j.error,/空间不足.*原档已保留/);assert.equal(j.blocked,false)
+  const count=notices.length
+  assert(!j.save());assert.equal(notices.length,count,'one announcement per state, not per retry')
+  failWrite=null
   assert(j.save());assert(!('save_probe' in JSON.parse(text).state.battle.monsterData))
+  assert.equal(j.error,'');assert.equal(notices.at(-1),null);assert.equal(notices.length,count+1)
+  assert(j.save());assert.equal(notices.length,count+1,'do not announce ordinary successful writes')
   const next=createJourney(world,buildMap(JSON.parse(input('area.json'))),memory,5,mode),kept=JSON.parse(text).state.battle
   assert(next.saved);next.begin()
   for(const key of ['monsterData','equipmentData'])assert.deepEqual(JSON.parse(text).state.battle[key],kept[key],key)

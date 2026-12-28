@@ -20,7 +20,7 @@ export function stairGait(){
   const feet=[-1,1].map(s=>({s,swinging:false,x:0,y:0,z:0,yaw:0,edge:21.73,land:0,touch:0,late:0,
     from:{x:0,y:0,z:0,pitch:0,yaw:0},to:null,goal:null,arc:0,p:0,p0:0,p1:1,clock:-1,time:0,up:0,rise:0,
     slip:{x:0,y:0,z:0},out:{x:0,y:0,z:0,pitch:0,yaw:0,swing:0}}))
-  const state={weight:0,slope:0,rise:0,body:0,step:79,duty:.56,feet,drop:0,correction:0}
+  const state={bellSkirt:false,weight:0,slope:0,rise:0,body:0,step:79,duty:.56,feet,drop:0,correction:0}
   let on=0,quiet=0,treads=0,wasMoving=false
   // Rolling onto the toe lifts the ankle and carries it over the bearing edge.
   const lift=(a,edge)=>max(11*cos(a)-1.7*sin(a),10.61*cos(a)+edge*sin(a))
@@ -95,7 +95,7 @@ export function stairGait(){
     // Up: the knee lifts first and draws the toe back off the riser.
     // Down: the shin reaches out a little ahead of the drop.
     // The boot itself needs about a riser and a half of headroom, however tall the step.
-    const early=.33*climb*clamp(62/max(1,end.y-a.y),.4,1.45)
+    const early=(state.bellSkirt ? .15 : 1)*.33*climb*clamp(62/max(1,end.y-a.y),.4,1.45)
     const h=smoother(clamp(u/(1-early))),g=smoother(clamp((u-.03*climb)/(1-.03*climb-.1*fall)))
     const back=4.5*climb*bump(clamp(u*2)),s=sin(a.yaw),c=cos(a.yaw)
     out.x=lerp(a.x,end.x,g)-back*s;out.z=lerp(a.z,end.z,g)-back*c
@@ -205,9 +205,11 @@ export function stairGait(){
       step=lerp(step,whole,steep)
     }else treads=0
     state.step=lerp(state.step,step,warp||seed?1:1-Math.exp(-dt*14))
-    const stride=2*state.step,travel=min(lerp(.6,.42,run)*stride,lerp(88,66,steep))
+    const stride=2*state.step,travel=(state.bellSkirt ? .78 : 1)*min(lerp(.6,.42,run)*stride,lerp(88,66,steep))
     const duty=state.duty=clamp(travel/stride,.24,.62),climb=state.slope
-    const lead=travel*lerp(.355,climb>0?.43:.33,abs(climb))
+    // A wide hem needs the uphill tread nearer the body. Keep the same cadence.
+    const tuck=state.bellSkirt?lerp(12,19,run)*fade(look.steep,0,.34):0
+    const lead=travel*lerp(.355,climb>0?.43:.33,abs(climb))-tuck
     const width=lerp(4.6,6.6,state.body),out=.09+.03*state.body+.1*max(0,-climb)
     // The first boot down sets the rhythm for this flight; ease the phase onto it.
     state.correction*=Math.exp(-dt*3)

@@ -1,7 +1,7 @@
 // Paired, approved exports only. Assets ship inside dist; the game never needs design/ or GitHub.
 export const characterAssets={
   fujino:'Fujino', yae:'Yae', sosuke:'Sosuke', yayoi:'Yayoi', akari:'Akari', tsubaki:'Tsubaki',
-  sakuya:'Sakuya',
+  sakuya:'Sakuya', v7:'V7',
   makoto:'Makoto', juzo:'Juzo',
   lord_1:'Rider', lord_2:'Bishop', lord_3:'Ziwei', lord_4:'Huansha', lord_5:'Hailongji',
   lord_6:'Qiangwei', lord_7:'Jinri', lord_8:'Chifei',
@@ -10,7 +10,8 @@ export const characterAssets={
 // Standalone portrait tours have authored facial clips, but no playable fallback rig.
 export const standingGuests={
   sakuya:{english:'Sakuya',name:'雨宫朔夜',clips:['Idle','Expressions']},
-  makoto:{english:'Makoto',name:'月城真',clips:['E01','E02','E03','E04','E05','E06','E07','E08']}
+  v7:{english:'V7',name:'V7',firstExpression:2,clips:['Tender','Severe','Mock','Disdain','Fury','Laugh','Shock','Grief']},
+  makoto:{english:'Makoto',name:'月城真',firstExpression:5,clips:['E01','E02','E03','E04','E05','E06','E07','E08']}
 }
 export const tierFor=value=>String(value)==='2'?'full':'lite'
 export function modelFile(id,tier){
@@ -21,14 +22,14 @@ export function modelFile(id,tier){
 // The host sends .glb uncompressed. The two models met first in the outer wall also ship as
 // lossless gzip, about 40% smaller. Browsers without DecompressionStream keep the .glb.
 export const packedLite=['fujino','court_ember']
-// The plain file behind a packed lite model. The three packed full exports have none.
+// The plain file behind a packed lite model. The packed full exports have none.
 export const plainCopy=(id,tier)=>tier==='lite'&&packedLite.includes(id)?modelFile(id,tier):null
 export function shippedFiles(id,tier){
   const file=modelFile(id,tier)
   if(tier==='lite'&&packedLite.includes(id)&&typeof DecompressionStream!=='undefined')return [file+'.gz.1',file+'.gz.2']
-  // Only three full exports exceed the static host's 25 MiB limit. Stream their lossless
+  // Some full exports exceed the static host's 25 MiB limit. Stream their lossless
   // gzip as two opaque, immutable parts, without requiring a special Content-Encoding.
-  return tier==='full'&&['tsubaki','yae','lord_6'].includes(id)?[file+'.gz.1',file+'.gz.2']:[file]
+  return tier==='full'&&['tsubaki','yae','lord_6','v7'].includes(id)?[file+'.gz.1',file+'.gz.2']:[file]
 }
 
 // The optional field copies must be usable models, not merely decodable GLBs.

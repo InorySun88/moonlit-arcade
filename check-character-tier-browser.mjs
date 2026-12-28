@@ -63,7 +63,7 @@ try{
   assert(gets.includes('Yae-Web.glb')&&gets.includes('Yae.glb.gz.1')&&gets.includes('Yae.glb.gz.2'));assert.deepEqual(errors,[])
   console.log('PASS: game preset 1→0→2→1, load failure retains field skin, live training boss changes tier and Yae full gzip decodes to a skinned actor.',gets)
   const slots=[saveSlot(),saveSlot('challenge')]
-  for(const [id,stem,material,offset,first] of [['sakuya','Sakuya','Sakuya skin',2,1],['makoto','Makoto','01 • Complexion',1,5]]){
+  for(const [id,stem,material,offset,first] of [['sakuya','Sakuya','Sakuya skin',2,1],['makoto','Makoto','01 • Complexion',1,5],['v7','V7','Face',1,2]]){
     await p.close();await page()
     await p.addInitScript(({keys,id})=>{
       if(new URLSearchParams(location.search).get('demo')===id)for(const key of keys)localStorage.setItem(key,'untouched')

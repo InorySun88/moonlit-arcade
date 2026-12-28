@@ -16,7 +16,7 @@ function section(a,b){
 let now=0,reads=0,seq=0,calls=0
 const queue=new Map(),observers=new Set(),dirty=new Set(),draws=[],altars=[],resizes=[],distances=[],canvas={size:'1280x720',fitted:'1280x720',stale:0}
 const reshape=()=>{canvas.size=canvas.size==='1280x720'?'1281x720':'1280x720'}
-const dialogs='preferences musicBox phoneRotation titleSave chart liftMenu awakening satchel sparring mirrorChoice'.split(' ')
+const dialogs='preferences musicBox phoneRotation titleSave retiredSaveGate chart liftMenu awakening satchel sparring mirrorChoice'.split(' ')
 const nodes=new Map(),body={classList:{remove(){}}},inputs=['ev','quality','lens','cameraDistance','reflection','motion']
 class Observer{
   constructor(fn){this.fn=fn;this.targets=new Map();observers.add(this)}
@@ -41,7 +41,7 @@ const settingsValues=new Map(),storage={getItem:k=>settingsValues.get(k)??null,s
 const restoreReflection=baseline?'':section('  const reflectionKey=','  const distance=')
 const restoreMotion=baseline?'':section('  const motionKey=','  let entrance=')
 const api=runInNewContext(`(()=>{
-  const prefs=$('preferences'),phoneRotation=$('phoneRotation'),story=$('awakening'),titleSave=$('titleSave'),
+  const prefs=$('preferences'),phoneRotation=$('phoneRotation'),story=$('awakening'),titleSave=$('titleSave'),retiredDialog=$('retiredSaveGate'),
     musicBox=$('musicBox'),chart=$('chart'),liftMenu=$('liftMenu'),distance=$('cameraDistance'),
     quality=$('quality'),reflection=$('reflection'),motion=$('motion'),reduced=false,key={shadow:{}}
   ${restoreReflection}
@@ -142,7 +142,15 @@ notedResume(()=>{prefs.close();prefs.close()});firstStep(11)
 assert.equal([...observers].filter(o=>o.targets.size).length,0,'no observer beyond title Settings')
 // Same task handoff to phone save management, and leaving title before a delayed close.
 titlePrefs();settle();prefs.close();el('titleSave').showModal();paused()
-el('titleSave').close();active();titlePrefs();settle();api.view('free');paused();notedResume(closePrefs);active()
+el('titleSave').close();active()
+if(!baseline&&src.includes("$('retiredSaveGate')")){
+  // The extra native title gate must park the world and keep Settings closed.
+  const retired=el('retiredSaveGate')
+  retired.showModal();paused(60,'retired save confirmation parks the game')
+  el('configBtn').onclick();assert(!prefs.open,'blocked title input cannot open Settings')
+  notedResume(()=>retired.close());firstStep(12,'retired gate closes with one ordinary frame');active()
+}
+titlePrefs();settle();api.view('free');paused();notedResume(closePrefs);active()
 for(const view of ['free','walk']){api.view(view);titlePrefs();paused();closePrefs();active()}
 // Every menu of a walk or a waiting battle parks the loop and resumes on the next frame.
 for(const id of ['musicBox','chart','liftMenu','satchel','sparring','mirrorChoice']){

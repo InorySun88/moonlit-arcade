@@ -9,6 +9,7 @@ import {setImmediate as turn} from 'node:timers/promises'
 import * as T from './dist/vendor/three.js'
 import {solidKit} from './dist/geometry.js'
 import {createYinling,portraitMaps} from './dist/yinling.js'
+import {standingGuests} from './dist/character-assets.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
 import {practiceRoster} from './dist/practice-roster.js'
 import {juzo} from './dist/juzo.js'
@@ -89,7 +90,7 @@ for(const id of ['sosuke','yayoi','yae','akari','tsubaki']){
   }
 }
 // The standing tour mounts directly without a practice actor or gait.
-for(const id of ['sakuya','makoto']){
+for(const id of Object.keys(standingGuests)){
   setModelQuality('1')
   const model=characterModel(id,hero.root)
   assert(await model.start())

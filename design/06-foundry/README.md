@@ -40,7 +40,7 @@
 
 [穿钟腹、登西梁、入东窑与开闸回程，实机各取四处（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/review/room-walk.webp) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/review/room-walk.webp)
 
-西路先爬到阴模的肩部，从横梁回到砝码库，绕进西曳车道，沿卸重梯下到棘爪。这里能先停锤再从西侧切入双卫房。东路从蜡模与浇道之间下潜，穿过水封，绕过撞锤。[01 悬笼井口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/index.html)的升降笼通往时计塔上层，须在上层放下。水脉门初访可双向。大道侧须从 00/18 开南扉，往南经 302 的镜门回到东墙。西风雨棚 26/70 另有[七层归镜](../02-triumphal-avenue/citadel.md)，经 337 到星钟悬梯上站。
+西路先爬到阴模的肩部，从横梁回到砝码库，绕进西曳车道，沿卸重梯下到棘爪。这里能先停锤再从西侧切入双卫房。东路从蜡模与浇道之间下潜，穿过水封，绕过撞锤。[01 悬笼井口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/index.html)的升降笼通往时计塔上层，须在上层放下。水脉门初访可双向。发现礼拜堂北扉的双封印后，可从大道侧进熔印门廊，再由原门返回，经 302 的镜门回到东墙。00/18 的旧门闩独立。西风雨棚 26/70 另有[七层归镜](../02-triumphal-avenue/citadel.md)，经 337 到星钟悬梯上站。
 
 [钟梁、井与水闸的轴测和折剖（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/structure.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/06-foundry/structure.svg)
 

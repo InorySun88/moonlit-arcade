@@ -16,7 +16,7 @@
 | [领主复战](../../check-rpg.mjs) | 绯月首胜掉落和冷却不变。重生后走到标记格可以主动复战，旁边一格不会出现挑战按钮。 |
 | [地图恢复](../../check-minimap-recovery.mjs) | Chromium 两种像素密度下，画布重建、跨楼层、开启通道和红冠转青冠通过。全区图显示 516 间，分层图随树桥更新。 |
 | [楼梯镜头](../../check-stair-camera.py) | 9 项通过。王家工坊转角能下楼再回爬，酒窖左右两侧贴扶手的停步、转身、长下坡和构图通过。 |
-| [双模式存档](../../check-campaign-modes.mjs) | 全卡和闯关只续玩各自的 v6 新档。旧主档与备份保留。当前进度和归返点分别检查版本、交接记录、地形、树桥、门闩和装备。 |
+| [双模式存档](../../check-campaign-modes.mjs) | 全卡和闯关只续玩各自的 v8 新档；识别到正式 v7 或两代工坊灰盒的旧主档、备份时，须明确确认清除后才能进入，不自动清除。当前进度和归返点分别检查版本、交接记录、地形、树桥、门闩和装备。 |
 
 ## 实景与门禁
 
@@ -31,7 +31,8 @@
 | 全卡 | [旧档提示](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-old.jpg) · [新档继续](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-continue.jpg) | [升闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-lift.jpg) · [守卫战](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-guard.jpg) | [第 8 回合](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-receipt.jpg) → [门房 18/1](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-after.jpg) | [弩箭破墙](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-hit.jpg) → 工坊 754/1 | [记录](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/barracks-v5/all-cards.ndjson) |
 | 闯关 | [旧档提示](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-old.jpg) · [新档继续](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-continue.jpg) | [升闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-lift.jpg) · [守卫战](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-guard.jpg) | [第 16 回合](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-receipt.jpg) → [门房 18/1](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-after.jpg) | [弩箭破墙](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-hit.jpg) → 工坊 754/1 | [记录](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/barracks-v5/challenge.ndjson) |
 
-- 现行 v6：两种模式的[八份真实 v5 营区存档](../qa/campaign-v5-barracks.ndjson.gz)分别位于门房、封印内和绞盘前的传令桥/侧室。旧主档或备份仅触发不兼容提示，不迁移、不自动删除；接刀或跳过开场才写 v6。[存档入口回归](../../check-barracks-archives.mjs)。
+- v8 现行入口：正式 v7、工坊灰盒初版及第二版的两模式主档与备份须经明确确认后清除；取消不删除，错误不进入，v1–v6 正式档及备份、v8 档及备份与设置不受该操作影响。[退役旧档入口回归](../../check-retired-saves.mjs)。
+- v6 历史验收：两种模式的[八份真实 v5 营区存档](../qa/campaign-v5-barracks.ndjson.gz)分别位于门房、封印内和绞盘前的传令桥/侧室。旧主档或备份仅触发不兼容提示，不迁移、不自动删除；接刀或跳过开场才写 v6。[存档入口回归](../../check-barracks-archives.mjs)。
 - 以下为 v5 换代时的历史验证。[旧档样本](../qa/campaign-v4.ndjson.gz)来自 `290ff122`，含两种模式的破墙后存档与守卫战中存档。旧键、仅有备份、将旧内容放入新槽、仅替换归返点版本等情况均不能继续。标题、自由镜头、拒绝覆盖和模拟写入失败均保留原文。接刀或跳过开场才写 v5。确认删除只清当前模式的 v5 和对应备份。
 - 走路测试使用固定种子 1400009、分帧移动与场景碰撞，在取证点渲染。首胜用自动战斗。战败分支在 18/1 祈祷后走到 5/2，用满热量结束回合让敌人行动，伤害和胜负由战斗规则结算。回档后再刷新，均为 220/220，三栅已升，守卫未败，外门对话未完成，裂墙仍封闭。
 - [守卫复战](../../check-campaign-modes.mjs)另从破墙后 637 号房的祈祷点存档。复战战败读回 637，保留开闸、首胜、外门对话和通路。[首祷](../../check-statue-prayer.mjs)为两种模式各加 2 魂晶。重复祈祷、战败读档、刚开新周目就刷新和再次读取归返点均不重发。
@@ -63,7 +64,7 @@
 | [全城巡游](../../check-castle.mjs) | 13 区共 2,142 间、105,835 格、2,936 处门洞、19 对常规入口。自动战斗 208 场，逐区存读档。最大写入 4,577,956 字节。 |
 | `node check-campaign-modes.mjs --browser` | 使用 Playwright 和 Chromium 复测双模式标题、开场交接、继续、取消覆盖、空间不足、自由镜头和删档隔离。设置 `BARRACKS_CAPTURES` 可保存标题截图。 |
 | `node check-outer-details.mjs` | 整段保持模型请求未完成，核对无隐形碰撞、瞄点、飞行弩箭、命中前封墙和单次开墙。 |
-| `node check-chapel-walk.mjs --reverse` 和 `node check-cellar-journey.mjs` | 闯关档从外墙五处宝箱取得徽片，击败绯月后向藤乃交到好感 5 级，再检查后区大剑宝箱。 |
+| `node check-chapel-walk.mjs --reverse` | 当时与旧版 `check-cellar-journey.mjs` 配合，闯关档从外墙五处宝箱取得徽片，击败绯月后向藤乃交到好感 5 级，再检查后区大剑宝箱。后者是 [#87 历史验收](../03-scarlet-cellar/acceptance.md#回归记录)，不作为现行门禁测试。 |
 | [跨区与机关](../../check-wall.mjs) | 21 道机关状态可读回，两座悬梯需从上方放下。地下道经北窖到逆潮闸，回程可原路或升桥。 |
 | `npm test` | 野外遇敌、场景、RPG 和[连招检查](../../check-combos.mjs)通过。红莲流三个回合均为 6/6，覆盖 18 条路线。 |
 

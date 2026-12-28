@@ -1,5 +1,6 @@
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
 import {surfaceY,unsupported} from './workshop-ruins-paths.js'
+import {region as ruinSector,ledges} from './workshop-ruins-plan.js'
 import {districts,thresholds} from './districts.js'
 import {cellarFloor} from './cellar-floor.js'
 import {cellar,cellarGates} from './cellar-plan.js'
@@ -45,15 +46,16 @@ export function buildMap(spec,previousForge=false){
   const baseAt=(x,z,y)=>atLevel(1-Math.round(z/span),46+Math.round(x/span),y)
   const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
   for(const [id,name,u,v,w,d,mask,type,en,upper] of rooms){
+    // Omit the entire bay before stacking floors, finding neighbours or building collision.
+    if(!region&&ruinedWorkshops&&id>=870&&id<990&&!ruinSector.has(id))continue
     const level=upper??floorOf(area,v+area.start-46+(d-1)/2)
     const height=level*rise
     const zone={id,type,name,en,u,v,w,d,height,level:level+1,cells:[]}
     if(!region)Object.assign(zone,{inside:inside.includes(id),span:spans.includes(id),
       canopy:canopies.includes(id),grotto:grottos.includes(id),guard:guards[id]})
     zones.set(id,zone)
-    for(let i=0;i<w;i++)for(let j=0;j<d;j++){
-      if(mask&&!mask.some(([a,b])=>a===i&&b===j))continue
-      const cell={id,u:u+i,v:v+j,x:(v+j-46)*span,z:(1-u-i)*span,h:height,zone}
+    function addCell(u,v){
+      const cell={id,u,v,x:(v-46)*span,z:(1-u)*span,h:height,zone}
       const k=key(cell.u,cell.v),overlap=tiles.get(k)
       if(overlap&&region<=1){
         const stack=[cell]
@@ -67,6 +69,16 @@ export function buildMap(spec,previousForge=false){
         }
       }else tiles.set(k,cell)
       zone.cells.push(cell)
+    }
+    for(let i=0;i<w;i++)for(let j=0;j<d;j++){
+      if(mask&&!mask.some(([a,b])=>a===i&&b===j))continue
+      addCell(u+i,v+j)
+    }
+    if(!region&&ruinedWorkshops&&ledges[id]){
+      for(const [a,b] of ledges[id])addCell(a,b)
+      const rows=zone.cells.map(t=>t.u),cols=zone.cells.map(t=>t.v)
+      zone.u=min(...rows);zone.v=min(...cols)
+      zone.w=max(...rows)-zone.u+1;zone.d=max(...cols)-zone.v+1
     }
   }
   // Face the first votive across the nave, leaving the rear bell bay empty.
@@ -87,6 +99,10 @@ export function buildMap(spec,previousForge=false){
     return b
   }
   const offsets=new Map((region===1?flightBays:bays).map(([a,b,n])=>[pair(a,b),n]))
+  // Place the surviving doors at the far ends of the switchbacks.
+  if(!region&&ruinedWorkshops)for(const [a,b,n] of [
+    [908,914,14],[925,926,59],[940,941,11],[974,978,13],[977,978,56],[979,987,12]
+  ])offsets.set(pair(a,b),n)
   const found=new Set()
   // What a tile meets across one of its four edges.
   function beside(cell,i){
@@ -141,7 +157,9 @@ export function buildMap(spec,previousForge=false){
           const dx=nx*slope,dz=nz*slope,width=broadStair?5.61:large?3.62:5.54
           // Reserve a landing on the side that takes a turn. A straight
           // flight can still run almost to the centre of the next tile.
-          const extent=t=>region===1&&!broadStair&&[-1,1].some(s=>{
+          // The cellar flights meet at a right angle. Keep both runs
+          // outside the width of the other, including their handrails.
+          const extent=t=>!region&&ruinedWorkshops&&t.id===439?half-width/2-.24:region===1&&!broadStair&&[-1,1].some(s=>{
             const side=atLevel(t.u+s*nx,t.v+s*nz,t.h)
             return side?.h===t.h&&(side.id===t.id||links.has(pair(t.id,side.id)))
           })?2.2:3.28
@@ -214,6 +232,7 @@ export function buildMap(spec,previousForge=false){
     installRuins(zones,arches,curtain,block,walls,previousForge)
     // Only a pre-collapse save inside this wing needs a second collision map.
     if(collapsed)curtain.ruins.previousForge=()=>buildMap(spec,true)
+    curtain.intactPlan=()=>buildMap({...spec,ruinedWorkshops:false})
   }
   // Keep the two warded pockets separate in walk and campaign-map checks.
   if(curtain)for(const [id,,,,,,,,,level] of west.rooms){
@@ -276,7 +295,7 @@ export function buildMap(spec,previousForge=false){
     const deck=deckHeight(x,z,y,tread)
     if(deck!==undefined)return deck
     const tile=baseAt(x,z,y)
-    if(tile?.ruinFlights){const h=surfaceY(tile,x,z,y);if(h!==undefined)return h}
+    if(tile?.ruinFlights||tile?.ruinCrest){const h=surfaceY(tile,x,z,y);if(h!==undefined)return h}
     if(tile?.steps)for(const step of tile.steps){
       const {x:sx,z:sz,dx,dz,length,base}=step
       const forward=(sx-x)*dx+(sz-z)*dz,across=abs((sx-x)*dz-(sz-z)*dx)

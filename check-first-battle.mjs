@@ -256,8 +256,10 @@ for(const mode of ['all-cards','challenge']){
     assert.equal(swing.hits.length,move.hits)
     if(move.hits){
       const events=move.events.map(e=>e.source==='fujino'?{...e,source:'player'}:e)
-      // She fights with the plain strokes, not with Yinling's staged ones.
-      const player=cues(events,{type:'play'},null,null,null,false).find(c=>c.kind==='strike')
+      // Same authored card, hit clock and root travel, on the guide's own rig.
+      const player=cues(events,{type:'play'},null,null,null,true).find(c=>c.kind==='strike')
+      assert(swing.stage&&player.stage);assert.equal(swing.stage.routine,player.stage.routine)
+      assert.deepEqual(swing.track.beats,player.track.beats)
       assert.equal(swing.family,'greatsword');assert.equal(swing.move,player.move)
       assert.deepEqual(swing.hits.map(h=>h.at),player.hits.map(h=>h.at))
     }else {assert.equal(swing.drawSword,i===0);if(i===0)assert(swing.entry>1&&swing.span>swing.entry)}
@@ -535,7 +537,7 @@ if(group==='entry-pose'){
   const [T,{createYinling},{fujino},{cues}]=await Promise.all(['./dist/vendor/three.js','./dist/yinling.js','./dist/fujino.js','./dist/duel.js'].map(f=>import(f)))
   const d=JSON.parse(gunzipSync(fs.readFileSync(new URL('./dist/art/awakening/fujino.bin',import.meta.url))))
   delete d.images;delete d.textures;for(const m of d.materials)for(const k in m)if(/map$/i.test(k))delete m[k]
-  const file=gzipSync(JSON.stringify(d)),requests=[]
+  const file=gzipSync(JSON.stringify(d)),requests=[],nativeFetch=globalThis.fetch
   globalThis.fetch=url=>{assert.equal(url,'./art/awakening/fujino.bin');return new Promise(done=>requests.push(done))}
   const j=make(memory(),'all-cards',221),b=approach(j)
   j.lessonAdvance('hp');while(j.state.openingLesson.step==='card'){const l=j.state.openingLesson;assert(j.dispatch({type:'play',index:b.hand.indexOf(l.uid),...(l.discard?{choice:[l.discard]}:{})}).ok)}
@@ -559,6 +561,75 @@ if(group==='entry-pose'){
   const segs=samples.slice(1).map((s,i)=>new T.Vector3().fromArray(s.pos).distanceTo(new T.Vector3().fromArray(samples[i].pos)))
   assert(distance>3.65&&distance<4.05);assert(angle>.5);assert(Math.max(...segs)<.4);assert.equal(clip.hits.length,0);assert(stand.visible&&sword.visible)
   console.log('Actual Fujino rig: '+distance.toFixed(2)+' m in '+clip.entry+' s, thigh rotates '+angle.toFixed(2)+' rad, draw has no damage or teleport.')
+  // The actual next legal tutorial card, not a synthetic greatsword attack.
+  j.finishBeat(move.step)
+  const cut=j.assistBeat(move.step),[attack]=cues(cut.events,{type:'assist'})
+  assert.equal(cut.id,'arts_oath_3');assert(attack.stage&&attack.hits[0].target===b.enemies[0].instanceId)
+  // Camera preference must not switch the visible guest back to Cleave.
+  const [plainView]=cues(cut.events,{type:'assist'},null,null,null,false)
+  assert.equal(plainView.stage.routine,attack.stage.routine)
+  const evadeEvents=cut.events.map(e=>e.type==='damage'?{type:'evade',source:e.source,target:e.target,hit:e.hit}:e)
+  const [miss]=cues(evadeEvents,{type:'assist'})
+  assert(miss.stage&&miss.hits.every(h=>h.type==='evade')&&miss.hits.length===attack.hits.length)
+  const get=(root,name)=>root.getObjectByName(name)||root.getObjectByName(name.replaceAll(' ','_'))
+  function checkSwing(guide,body,release){
+    const readQ=()=>get(body,'Lionheart').getWorldQuaternion(new T.Quaternion())
+    const at=(a,t)=>{guide.assist(hero,target,1.5,a,t,t);guide.stand.updateMatrixWorld(true)}
+    const pre=.15,contact=attack.hits[0].at
+    at(attack,pre);const before=readQ()
+    at(attack,contact);const impact=readQ(),chest=get(body,'ribs')
+    assert(before.angleTo(impact)>.4,'the authored thrust changes the actual sword direction')
+    if(release){
+      assert(body.visible&&!guide.stand.children[0].visible)
+      const fallback=guide.stand.children[0]
+      for(const name of ['pelvis','ribs','right hand','left hand','Lionheart']){
+        const a=get(body,name),b=get(fallback,name)
+        assert(a.getWorldPosition(new T.Vector3()).distanceTo(b.getWorldPosition(new T.Vector3()))<.001,'tier loses '+name)
+        assert(a.getWorldQuaternion(new T.Quaternion()).angleTo(b.getWorldQuaternion(new T.Quaternion()))<.001,'tier loses '+name+' rotation')
+      }
+    }
+    at(miss,contact);assert(impact.angleTo(readQ())<.001,'evading the damage must not remove the attackers stroke')
+    // Returning to an authored non-attack clip must release the procedural bones.
+    at(clip,clip.entry+.33);const guard=chest.quaternion.clone()
+    at(attack,contact);at(clip,clip.entry+.33)
+    assert(guard.angleTo(chest.quaternion)<.001,'stale battle pose held through Draw')
+  }
+  checkSwing(actor,model,false)
+  const {setModelQuality}=await import('./dist/character-model.js')
+  globalThis.self??=globalThis
+  globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
+  globalThis.fetch=async(url,opts)=>{
+    if(String(url).startsWith('blob:'))return nativeFetch(url,opts)
+    return new Response(url==='./art/awakening/fujino.bin'?file:fs.readFileSync(url))
+  }
+  layer.clear()
+  for(const quality of ['1','2']){
+    setModelQuality(quality)
+    const guide=fujino(layer,button);await guide.arrive()
+    const view=guide.stand.children.find(o=>o.userData.cast)
+    assert.equal(view?.userData.cast.tier,quality==='1'?'lite':'full')
+    checkSwing(guide,view,true)
+    // Finally go through the same duel.run/update presentation entry as play.js.
+    const {createDuel}=await import('./dist/duel.js'),noop=()=>{},seen=[],shown=[]
+    globalThis.document??={querySelector:()=>null}
+    const scene=new T.Scene();scene.add(hero.root,layer)
+    const duel=createDuel({scene,hero,guide,trip:j,motion:{checked:quality==='2'},distance:{valueAsNumber:1.62},
+      camera:new T.PerspectiveCamera(46,1.62,.035,180),world:{stages:[172,268]},lights:{sky:{material:{uniforms:{stage:{value:0}}}}},
+      audio:{effect:noop},tex:new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})})
+    duel.begin(new Proxy({beat(c){seen.push(c)},hit(h){shown.push(h)}},{get:(o,k)=>o[k]??noop}));duel.skip()
+    if(quality==='1')duel.switchView()
+    duel.run(cut.events,{type:'assist'})
+    let visible=false
+    for(let frame=0;duel.locked&&frame<800;frame++){
+      duel.update(frame/60,1/60);visible||=view.visible&&guide.stand.visible&&!hero.root.visible
+    }
+    assert(!duel.locked&&visible,'visible model finished her own stroke')
+    assert(seen.some(c=>c.source==='fujino'&&c.stage?.routine===attack.stage.routine))
+    assert.deepEqual(shown.map(h=>[h.type,h.target,h.hp,h.violet]),attack.hits.map(h=>[h.type,h.target,h.hp,h.violet]))
+    duel.close();layer.clear()
+  }
+  console.log('Tutorial Lion Oath thrust, miss, draw recovery and real Full/Lite/field sword rigs passed.')
+
 }
 {
   // Every card played measures the hand twice at most: the old places before the panels change, the new ones in a single pass.

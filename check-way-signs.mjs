@@ -18,13 +18,13 @@ const heading=(a,b)=>a.x===b.x&&a.z===b.z&&a.h!==b.h?(a.h<b.h?'U':'D'):Math.abs(
 // These older signs name the next landmark past the door, not the door itself.
 const landmark=new Set([3,12,38,638,648])
 const walked=new Set()
-function follow(from,to,talked){
+function follow(from,to,talked,seen=false){
   const way=wallDirections(map,to)
   for(let at=from;at!==to;at=way.get(at).to){
     const next=way.get(at).to;walked.add(at.id)
     if(next.id===at.id)continue
     for(const [i,txt] of [zh,en].entries()){
-      const line=wallGuide(w,at.id,true,talked,txt,true,at),label=at.id+' '+at.zone.en+' → '+next.id+': '+line
+      const line=wallGuide(w,at.id,true,talked,txt,true,at,seen),label=at.id+' '+at.zone.en+' → '+next.id+': '+line
       assert(line,label)
       if(i)assert.doesNotMatch(line,/[\u3000-\u9fff]/,label)
       if(!landmark.has(at.id))assert.match(line,compass[heading(at,next)][i],label)
@@ -70,8 +70,14 @@ follow(cart.watch,cart.trigger,true)
 assert.match(wallGuide(w,751,true,true,zh,true,cart.trigger),/推得动/)
 cart.open=true;w.revision++
 follow(w.breach.trigger,w.jump.from,true)
-const roof=()=>follow(w.jump.to,w.clock.trigger,true)
-roof()
+if(w.ruins){
+  const {cart}=w.ruins
+  follow(w.jump.to,cart.watch,true)
+  follow(cart.watch,w.jump.to,true,true)
+  assert(!wallDirections(map,w.clock.trigger).has(w.jump.to))
+  cart.open=true
+}
+follow(w.jump.to,w.clock.trigger,true)
 // The forecourt shortcut does not shorten the climb. A felled tree does.
 w.royal.open=w.outer.open=true;follow(w.breach.trigger,w.jump.from,true)
 w.clock.open=w.tree.open=true;follow(w.breach.trigger,zone(43).cells[0],true);follow(w.clock.trigger,zone(43).cells[0],true)

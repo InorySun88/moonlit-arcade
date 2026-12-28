@@ -108,12 +108,12 @@ export function royalCollapse(parts,rocks){
 
   // Top flight crushed against its end wall. The lower ladder is sheltered.
   const t=c.watch
-  for(let i=0;i<6;i++)box(t.x,H+.12*i,t.z-2.02-i*.32,5.58,.22+i*.2,.36,m.stone,ash)
+  for(let i=0;i<10;i++)box(t.x,H+.09+.06*i,t.z-.79-i*.32,6.2,.18+i*.12,.36,m.stone,ash)
   for(let i=0;i<23;i++){
     const u=(rand()-.5)*5.62,h=i<12?.6+rand():1.74+rand()*2.2
     put(spall,m.fracture,t.x+u,H+h,t.z-3.31,1.22+rand()*1.96,1+rand()*1.94,1.51,ash,rand(),rand()*.81,rand()-.5,86)
   }
-  for(const [y,a,d] of [[1.18,.24,2.64],[3.1,-.53,2.92],[4.77,.94,3.08]]){
+  for(const [y,a,d] of [[1.18,.24,3.59],[3.1,-.53,2.92],[4.77,.94,3.08]]){
     put(cube,m.stone,t.x,H+y,t.z-d,6.45,1.03,1.57,0x72788b,0,.16,a,108)
     put(timber,m.fracture,t.x,H+y-.44,t.z-d+.69,6.52,.42,.51,oak,0,0,a,92)
   }

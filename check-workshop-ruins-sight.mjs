@@ -54,13 +54,22 @@ for(const [id,x,z,u,y,d] of [
 {
  const c=map.curtain.ruins.forge,t=c.watch,cart=new T.Vector3(c.x+1.34,1.39,c.z)
  const first=(a,b,objs)=>new T.Raycaster(a,b.clone().sub(a).normalize(),.035,a.distanceTo(b)+.3).intersectObjects(objs,false)[0]
- for(const [dx,dz] of [[1.59,-.25],[1.04,1.12]]){
-   const eye=new T.Vector3(t.x+dx,t.h+1.22,t.z+dz),{cam,objs}=viewFrom(t,eye,c.wheel.clone().add(new T.Vector3(0,-8,-2)))
-   walkTo(t,eye)
+ function checkView(eye,target){
+   const {cam,objs}=viewFrom(t,eye,target)
    assert(seesStair(c,cam))
    assert.equal(first(eye,c.wheel,objs)?.object.geometry.name,'Royal sun wheel')
    assert(c.treads.filter(p=>first(eye,p,objs)?.point.distanceTo(p)<.3).length>=2,'actual west stair is obscured')
  }
+ for(const [dx,dz] of [[1.59,-.25],[1.04,1.12]]){
+   const eye=new T.Vector3(t.x+dx,t.h+1.22,t.z+dz)
+   walkTo(t,eye)
+   checkView(eye,c.wheel.clone().add(new T.Vector3(0,-8,-2)))
+ }
+ // Walk right up to the rubble and turn left at the normal shoulder offset.
+ const stop={x:t.x,y:t.h,z:t.z}
+ for(let i=0;i<32;i++)map.walk(stop,0,-.08,.29)
+ const shoulder=new T.Vector3(stop.x+3.55,stop.y+.914,stop.z-.252)
+ checkView(shoulder,shoulder.clone().add(new T.Vector3(-1,0,0)))
  const approach=map.zones.get(754).cells[0]
  for(const x of [-1.94,0,1.94])for(const d of [0,7.6,13,16.94]){
    const eye=new T.Vector3(c.trigger.x+x,1.42,c.z+22.8-d),{objs}=viewFrom(approach,eye,cart)

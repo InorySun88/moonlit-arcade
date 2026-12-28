@@ -23,7 +23,7 @@ export function installForge(w,arches,walls,block,locate){
   Object.assign(block(x+.52,z,.79,1.37,2.33),{gate:cart,layer:0})
   block(x+1.73,z+2.59,.885,1.325,8.42).layer=0
   block(x+.51,z-2.59,.81,1.26,2.3).layer=0
-  Object.assign(block(cart.watch.x,cart.watch.z-2.58,3.1,1.34,6.2),{layer:high.h})
+  Object.assign(block(cart.watch.x,cart.watch.z-2.26,3.1,1.65,6.2),{layer:high.h})
   for(const side of [-1,1])block(x,z+side*2.56,.65,1.24,8.42).layer=0
   for(const e of arches)if(e.stair&&[e.cell,e.other].some(t=>[86,88,793,812].includes(t.id)))e.stair.ruinRamp='forge'
   fracture(walls,r)
@@ -43,7 +43,7 @@ export function seesStair(cart,camera){
     if(Math.abs(screen.x)>.91||Math.abs(screen.y)>.87||Math.abs(screen.z)>=1)return false
     const f=(t.x-3.8-eye.x)/(p.x-eye.x)
     const z=lerp(eye.z,p.z,f)-t.z
-    return f>0&&f<1&&z> -2.42&&z<3.14&&lerp(eye.y,p.y,f)>t.h+.94
+    return f>0&&f<1&&z> -2.85&&z<3.14&&lerp(eye.y,p.y,f)>t.h+.94
   }
   return visible(cart.wheel)&&cart.treads.filter(visible).length>=2
 }

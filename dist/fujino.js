@@ -295,10 +295,10 @@ function lionheart(stand,hero){
   function pose(target,height,c,t,clock,view){
     const attack=c.kind==='assist'&&c.hits.length
     const arc=attack?arcAt(c,t):null,g=arc&&gesture(c,t)
-    const feet=arc&&(c.track?steps:footwork)(c,t,g),lift=feet?.lift||0,wind=feet?.wind||0
+    const feet=c.track?steps(c,t,g):arc&&footwork(c,t,g),lift=feet?.lift||0,wind=feet?.wind||0
     const ready=c.drawSword?fade(t,.06,.82):c.kind==='vanish'?1-fade(t,.04,c.span):1
     const stance=fade(ready,0,1)
-    const cast=c.kind==='assist'&&!attack&&!c.drawSword?sin(PI*clamp(t/c.span))**2:0
+    const cast=c.kind==='assist'&&!attack&&!c.drawSword&&!c.track?sin(PI*clamp(t/c.span))**2:0
     const drive=arc?feet.forward*Math.max(arc.weight,feet.sink):0
     const follow=arc?fade(t,c.last-.021,c.last+.11)*(1-fade(t,c.last+.148,c.span)):0
     if(g)Object.assign(g,{x:arc.x,y:arc.y,reach:arc.reach,aim:clamp((height-1.125-lift)*.9,-.89,1.08)})
@@ -313,7 +313,7 @@ function lionheart(stand,hero){
     shadow.position.y=.016-lift
     const swing={family:'greatsword',motionPose:g,arc,feet,wind,follow,cast,
       swing:arc?.reach||0,hop:feet?.air||0,charge:.26+.74*drive}
-    if(c.track){arc.aim=g.aim;swing.kata={clip:c,age:t,ghost:true}}
+    if(c.track){if(arc)arc.aim=g.aim;swing.kata={clip:c,age:t,ghost:true}}
     hero.combat(clock,swing)
     for(const {b,source,idle,arm} of joints)if(!arm)b.quaternion.slerpQuaternions(idle,source.quaternion,stance)
     hips.position.copy(sourceHips.position).multiplyScalar(.01).lerp(rest,1-stance)

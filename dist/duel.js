@@ -247,13 +247,17 @@ export function cues(events,action,lord,actors,guest,staged=true){
         // support hit is shown at the authored impact, not as a sword move.
         clip.span=6.6;clip.impact=clip.last=4.32
         clip.hits=hits.map(h=>({...h,at:clip.impact,step:0}))
-      }else if(hits.length){
-        score(clip)
-        // First battle plays her actual greatsword cards. She is always in
-        // view here, even if the player uses the first-person battle camera.
-        if(action.type==='assist'&&source==='fujino'&&!clip.assistant&&clip.family==='greatsword')direct(clip)
+      }else{
+        if(hits.length)score(clip)
+        else{clip.drawSword=!!catalog.cards[id]?.link;clip.entry=clip.drawSword?1.12:0;clip.span=clip.entry+.92}
+        // First battle plays every actual greatsword card, including gestures
+        // with no damage event. Keep the original entry and teaching draw.
+        // She is visible even with the player's first-person combat camera.
+        if(action.type==='assist'&&source==='fujino'&&!clip.assistant&&clip.family==='greatsword'&&!clip.drawSword){
+          if(!hits.length){clip.magic=true;clip.impact=clip.last=.258}
+          direct(clip)
+        }
       }
-      else{clip.drawSword=!!catalog.cards[id]?.link;clip.entry=clip.drawSword?1.12:0;clip.span=clip.entry+.92}
       out.push(clip);if(falls.length)out.push({kind:'vanish',falls,span:.72});continue
     }
     if(kind==='cooling'||kind==='rise'){out.push(clip);continue}

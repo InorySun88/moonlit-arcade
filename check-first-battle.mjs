@@ -12,7 +12,7 @@ import {votiveAt} from './dist/votive.js'
 import {fujinoPost} from './dist/outer-wall-plan.js'
 // A Continue builds four full districts. Release each scenario's maps before
 // constructing the next; otherwise laptop/CI runs retain several campaigns.
-const groups=['assist-all-cards','assist-challenge','solo-all-cards','solo-challenge','guide-all-cards','guide-challenge','guide-solo','guide-custom','entry-pose','edges'],group=process.argv[2]
+const groups=['assist-all-cards','assist-challenge','solo-all-cards','solo-challenge','guide-all-cards','guide-challenge','guide-solo','guide-custom','entry-pose','entry-pose-challenge','edges'],group=process.argv[2]
 if(!group){
   for(const name of groups){
     const sub=spawnSync(process.execPath,[...process.execArgv,process.argv[1],name],{stdio:'inherit'})
@@ -254,15 +254,19 @@ for(const mode of ['all-cards','challenge']){
     const [swing,...rest]=cues(move.events,{type:'assist'})
     assert.equal(swing.kind,'assist');assert(rest.every(c=>c.ally))
     assert.equal(swing.hits.length,move.hits)
-    if(move.hits){
+    if(i!==0){
       const events=move.events.map(e=>e.source==='fujino'?{...e,source:'player'}:e)
       // Same authored card, hit clock and root travel, on the guide's own rig.
       const player=cues(events,{type:'play'},null,null,null,true).find(c=>c.kind==='strike')
       assert(swing.stage&&player.stage);assert.equal(swing.stage.routine,player.stage.routine)
       assert.deepEqual(swing.track.beats,player.track.beats)
       assert.equal(swing.family,'greatsword');assert.equal(swing.move,player.move)
-      assert.deepEqual(swing.hits.map(h=>h.at),player.hits.map(h=>h.at))
-    }else {assert.equal(swing.drawSword,i===0);if(i===0)assert(swing.entry>1&&swing.span>swing.entry)}
+      assert.deepEqual(swing.hits.map(h=>h.at),player.hits.map(h=>h.at));assert.equal(swing.span,player.span)
+      if(move.id==='arts_lastlight_7'){
+        assert.equal(move.hits,0);assert.equal(move.damage,0);assert(swing.magic&&swing.stage.routine.gesture)
+        assert.equal(swing.last,.46);assert.equal(swing.span,.92);assert(!swing.drawSword)
+      }
+    }else {assert(swing.drawSword);assert(swing.entry>1&&swing.span>swing.entry);assert(!swing.track)}
     assert(move.events.filter(e=>e.type==='damage').every(e=>e.source==='fujino'&&e.target===identity))
     assert.equal(move.damage,move.events.filter(e=>e.type==='damage').reduce((n,e)=>n+e.hp,0))
     assert.equal(move.hp,move.before-move.damage);if(move.shield)seenShield=true
@@ -530,7 +534,7 @@ if(group==='guide-custom'){
   assert.deepEqual([...free.state.battle.hand],hand)
   console.log('Alternate weapons and both generations of Continue keep their legal decks and state.')
 }
-if(group==='entry-pose'){
+if(group==='entry-pose'||group==='entry-pose-challenge'){
   // Use her shipped actor, sword and real assistance cue. The CPU renderer
   // needs the authored skeleton and animation, but never samples bitmap maps.
   const {gunzipSync,gzipSync}=await import('node:zlib')
@@ -539,7 +543,7 @@ if(group==='entry-pose'){
   delete d.images;delete d.textures;for(const m of d.materials)for(const k in m)if(/map$/i.test(k))delete m[k]
   const file=gzipSync(JSON.stringify(d)),requests=[],nativeFetch=globalThis.fetch
   globalThis.fetch=url=>{assert.equal(url,'./art/awakening/fujino.bin');return new Promise(done=>requests.push(done))}
-  const j=make(memory(),'all-cards',221),b=approach(j)
+  const j=make(memory(),group==='entry-pose-challenge'?'challenge':'all-cards',221),b=approach(j)
   j.lessonAdvance('hp');while(j.state.openingLesson.step==='card'){const l=j.state.openingLesson;assert(j.dispatch({type:'play',index:b.hand.indexOf(l.uid),...(l.discard?{choice:[l.discard]}:{})}).ok)}
   assert(j.lessonAdvance('ward'));assert(j.dispatch({type:'endTurn'}).ok);j.introduceAssist()
   const move=j.assistBeat(0),clip=cues(move.events,{type:'assist'})[0];assert(clip.entry>0);assert.equal(move.before,move.hp)
@@ -571,6 +575,22 @@ if(group==='entry-pose'){
   const evadeEvents=cut.events.map(e=>e.type==='damage'?{type:'evade',source:e.source,target:e.target,hit:e.hit}:e)
   const [miss]=cues(evadeEvents,{type:'assist'})
   assert(miss.stage&&miss.hits.every(h=>h.type==='evade')&&miss.hits.length===attack.hits.length)
+  // 烛烟 is not a made-up zero-damage strike: follow the rescue's legal
+  // committed cards until the same physical support card is actually played.
+  j.finishBeat(cut.step)
+  let smokeMove
+  while(j.state.battle&&j.state.openingLesson.phase==='assist'){
+    const next=j.assistBeat(smokeMove?.step??cut.step)
+    assert(next)
+    smokeMove=next
+    if(next.id==='arts_lastlight_7')break
+    j.finishBeat(next.step)
+  }
+  assert.equal(smokeMove?.id,'arts_lastlight_7');assert.equal(smokeMove.hits,0)
+  assert.equal(smokeMove.before,smokeMove.hp);assert.equal(smokeMove.damage,0)
+  const [smoke]=cues(smokeMove.events,{type:'assist'}),[plainSmoke]=cues(smokeMove.events,{type:'assist'},null,null,null,false)
+  assert(smoke.track&&smoke.stage.routine.gesture);assert.equal(smoke.stage.routine,plainSmoke.stage.routine)
+  assert.equal(smoke.impact,.46);assert.equal(smoke.hits.length,0)
   const get=(root,name)=>root.getObjectByName(name)||root.getObjectByName(name.replaceAll(' ','_'))
   function checkSwing(guide,body,release){
     const readQ=()=>get(body,'Lionheart').getWorldQuaternion(new T.Quaternion())
@@ -594,7 +614,34 @@ if(group==='entry-pose'){
     at(attack,contact);at(clip,clip.entry+.33)
     assert(guard.angleTo(chest.quaternion)<.001,'stale battle pose held through Draw')
   }
-  checkSwing(actor,model,false)
+  function checkSmoke(guide,body,release){
+    const sword=get(body,'Lionheart'),chest=get(body,'ribs'),hand=get(body,'right hand')
+    const at=(a,t)=>{guide.assist(hero,target,1.5,a,t,t);guide.stand.updateMatrixWorld(true)}
+    const pose=()=>[chest.quaternion.clone(),hand.quaternion.clone(),sword.getWorldQuaternion(new T.Quaternion())]
+    at(smoke,0);const idle=pose()
+    at(smoke,smoke.impact);const contact=pose()
+    const tip=new T.Vector3(0,-1,0).applyQuaternion(contact[2]);assert(tip.y<-.3,'烛烟 points its blade toward the ground')
+    // Distinguish the authored plant, not merely generic Guard or any motion.
+    assert(contact[0].angleTo(idle[0])>.20&&contact[2].angleTo(idle[2])>.6)
+    const legacy={...smoke};delete legacy.track;delete legacy.stage
+    at(legacy,smoke.impact);const old=pose()
+    assert(contact[0].angleTo(old[0])>.15&&contact[1].angleTo(old[1])>.6&&contact[2].angleTo(old[2])>1,'烛烟 still plays the old generic support gesture')
+    at(smoke,smoke.impact)
+    if(release){
+      assert(body.visible&&!guide.stand.children[0].visible)
+      const fallback=guide.stand.children[0]
+      for(const name of ['pelvis','ribs','right hand','left hand','Lionheart']){
+        const a=get(body,name),b=get(fallback,name)
+        assert(a.getWorldPosition(new T.Vector3()).distanceTo(b.getWorldPosition(new T.Vector3()))<.001,'smoke tier loses '+name)
+        assert(a.getWorldQuaternion(new T.Quaternion()).angleTo(b.getWorldQuaternion(new T.Quaternion()))<.001,'smoke tier loses '+name+' rotation')
+      }
+    }
+    at(smoke,smoke.span);assert(chest.quaternion.angleTo(idle[0])<.04,'烛烟 failed to recover to its authored guard')
+    at(clip,clip.entry+.33);const draw=pose();at(smoke,smoke.impact);at(clip,clip.entry+.33)
+    assert(chest.quaternion.angleTo(draw[0])<.001&&hand.quaternion.angleTo(draw[1])<.001,'gesture leaks through Draw')
+    return contact[0]
+  }
+  checkSwing(actor,model,false);checkSmoke(actor,model,false)
   const {setModelQuality}=await import('./dist/character-model.js')
   globalThis.self??=globalThis
   globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
@@ -608,7 +655,7 @@ if(group==='entry-pose'){
     const guide=fujino(layer,button);await guide.arrive()
     const view=guide.stand.children.find(o=>o.userData.cast)
     assert.equal(view?.userData.cast.tier,quality==='1'?'lite':'full')
-    checkSwing(guide,view,true)
+    checkSwing(guide,view,true);const smokeContact=checkSmoke(guide,view,true)
     // Finally go through the same duel.run/update presentation entry as play.js.
     const {createDuel}=await import('./dist/duel.js'),noop=()=>{},seen=[],shown=[]
     globalThis.document??={querySelector:()=>null}
@@ -626,9 +673,20 @@ if(group==='entry-pose'){
     assert(!duel.locked&&visible,'visible model finished her own stroke')
     assert(seen.some(c=>c.source==='fujino'&&c.stage?.routine===attack.stage.routine))
     assert.deepEqual(shown.map(h=>[h.type,h.target,h.hp,h.violet]),attack.hits.map(h=>[h.type,h.target,h.hp,h.violet]))
+    // Replay the real no-hit event list via the ordinary production loop. A
+    // mere track on the cue is insufficient: the visible released rig must
+    // actually pass through the authored chest pose and not fake a contact.
+    seen.length=0;shown.length=0;duel.run(smokeMove.events,{type:'assist'})
+    let closest=Infinity,smokeVisible=false
+    for(let frame=0;duel.locked&&frame<800;frame++){
+      duel.update(frame/60,1/60)
+      if(view.visible&&guide.stand.visible&&!hero.root.visible){smokeVisible=true;closest=Math.min(closest,get(view,'ribs').quaternion.angleTo(smokeContact))}
+    }
+    assert(!duel.locked&&smokeVisible&&closest<.09,'visible model missed authored no-hit gesture: '+closest)
+    assert(seen.some(c=>c.source==='fujino'&&c.stage?.routine===smoke.stage.routine));assert.equal(shown.length,0)
     duel.close();layer.clear()
   }
-  console.log('Tutorial Lion Oath thrust, miss, draw recovery and real Full/Lite/field sword rigs passed.')
+  console.log('Tutorial Lion Oath thrust, miss, 烛烟 ground-point gesture, recovery and real Full/Lite/field sword rigs passed.')
 
 }
 {

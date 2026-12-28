@@ -1163,29 +1163,78 @@ export function buildCastle(scene,layout,kit,lights){
     })
     return true
   }
-  // The first district shares an instance prefix across colour, mirror and
-  // terrain shadow. Omit a whole batch only when *each* active instance's
-  // padded world bound misses the sun camera. A single possible hit keeps it.
+  // Colour and reflection retain their complete shared instance prefixes.
+  // Against the terrain sun, omit only the suffix of fragments outside the sun's bounds.
   if(region!==0)return {update,flames,beamSites,stages,renderMasonrySun:null}
-  const sunFrustum=new T.Frustum(),sunMatrix=new T.Matrix4(),hidden=[]
+  const sunFrustum=new T.Frustum(),sunMatrix=new T.Matrix4(),hidden=[],changed=[]
+  const identity=new T.Matrix4(),depthBounds=new WeakMap()
+  function depthBox(g){
+    let b=depthBounds.get(g)
+    if(!b){
+      const {min:a,max:h}=g.boundingBox
+      b=[(a.x+h.x)*.5,(a.y+h.y)*.5,(a.z+h.z)*.5,(h.x-a.x)*.5,(h.y-a.y)*.5,(h.z-a.z)*.5]
+      depthBounds.set(g,b)
+    }
+    return b
+  }
+  // A world-space affine AABB in center/extent form. This tests the exact
+  // same padded bounds as placementBounds, without copying a matrix per tail.
+  function sunTouches(a,i,b){
+    const k=i*16,cx=b[0],cy=b[1],cz=b[2],sx=b[3],sy=b[4],sz=b[5]
+    const x=a[k]*cx+a[k+4]*cy+a[k+8]*cz+a[k+12],
+      y=a[k+1]*cx+a[k+5]*cy+a[k+9]*cz+a[k+13],
+      z=a[k+2]*cx+a[k+6]*cy+a[k+10]*cz+a[k+14]
+    const X=abs(a[k])*sx+abs(a[k+4])*sy+abs(a[k+8])*sz+.025001,
+      Y=abs(a[k+1])*sx+abs(a[k+5])*sy+abs(a[k+9])*sz+.025001,
+      Z=abs(a[k+2])*sx+abs(a[k+6])*sy+abs(a[k+10])*sz+.025001
+    for(const p of sunFrustum.planes){
+      const n=p.normal
+      if(n.x*x+n.y*y+n.z*z+p.constant+abs(n.x)*X+abs(n.y)*Y+abs(n.z)*Z<0)return false
+    }
+    return true
+  }
   function renderMasonrySun(camera,draw){
     sunFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    let root=scene
+    while(root.parent)root=root.parent
+    const mat=root.overrideMaterial
+    const solidDepth=mat?.isMeshDepthMaterial&&!mat.map&&!mat.alphaMap&&!mat.displacementMap&&
+      !mat.wireframe&&mat.onBeforeCompile===T.Material.prototype.onBeforeCompile
     try{
       for(const {g,obj} of batches){
         if(!obj.visible||!obj.layers.test(camera.layers))continue
         if(!g.boundingBox)g.computeBoundingBox()
-        let i=0
-        for(;i<obj.count;i++){
+        const depth=solidDepth&&g.indexedDepth,count=obj.count
+        // Visit fracture tails first: the last possible caster is the end of
+        // the original prefix. No sorting, copies or instance-buffer uploads.
+        let i=depth?count-1:0,step=depth?-1:1
+        if(depth&&obj.matrixWorld.equals(identity)){
+          const a=obj.instanceMatrix.array,b=depthBox(g)
+          while(i>=0&&!sunTouches(a,i,b))i--
+        }else for(;i>=0&&i<count;i+=step){
           obj.getMatrixAt(i,sunMatrix)
           sunMatrix.premultiply(obj.matrixWorld)
           if(sunFrustum.intersectsBox(placementBounds(bounds,g.boundingBox,sunMatrix).expandByScalar(.025)))break
         }
-        if(i===obj.count){hidden.push(obj);obj.visible=false}
+        if(i<0||i===count){hidden.push(obj);obj.visible=false}
+        else if(depth){
+          // Three can initialise this sort key inside the first draw. Preserve
+          // the full-colour sphere rather than caching one for the shadow tail.
+          if(obj.boundingSphere===null)obj.computeBoundingSphere()
+          changed.push(obj,g,count)
+          obj.geometry=depth
+          obj.count=i+1
+        }
       }
       return draw()
     }finally{
       for(const obj of hidden)obj.visible=true
       hidden.length=0
+      for(let i=0;i<changed.length;i+=3){
+        changed[i].geometry=changed[i+1]
+        changed[i].count=changed[i+2]
+      }
+      changed.length=0
     }
   }
   return {update,flames,beamSites,stages,renderMasonrySun}

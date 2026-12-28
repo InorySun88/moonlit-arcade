@@ -408,7 +408,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p){
     if(id===799)return cart.seen?txt('Climb down to the forge.','从检修梯下去，回大锻厅。'):
       txt('Take the gallery north.','沿回廊往北走。')
     if(id===751)return cart.seen?txt('The cart bears the same wheel. It might move.','车上也有金轮纹。这辆车好像推得动。'):
-      txt('Turn right at the hammer. Follow the red carpet east.','到锻锤前右转，沿红毯向东。')
+      txt('The maintenance ladder is east of the forge hammer.','锻锤东侧有一座检修梯。')
     if(id===750)return cart.seen?txt('Go west to the forge. Look for rails.','向西回大锻厅，找地上的车轨。'):
       txt('Take the north arch to the brass ladder.','穿过北拱门，找灯下的铜梯。')
     if(id===763&&!cart.seen)return txt('Climb up the brass ladder.','沿铜梯上二楼。')

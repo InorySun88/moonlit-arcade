@@ -62,6 +62,8 @@ follow(w.outer.back,w.breach.trigger,true);campRoute(634,w.breach.trigger,true)
 w.breach.open=true
 const cart=w.ruins.forge
 follow(w.breach.trigger,cart.watch,true)
+for(const txt of [zh,en])assert.doesNotMatch(wallGuide(w,751,true,true,txt,true,cart.trigger),/carpet|runner|毯/i,
+  'the forge sign must not direct the player along a removed floor marking')
 assert.match(wallGuide(w,791,true,true,zh,true,cart.watch),/左/)
 cart.seen=true;w.revision++
 follow(cart.watch,cart.trigger,true)

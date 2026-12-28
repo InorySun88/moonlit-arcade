@@ -86,14 +86,6 @@ export function royalCollapse(parts,rocks){
   box(c.x-3.54,4.24,z-3.8,7.66,8.48,.86,m.stone,ash)
   lamp(x-1.32,2,z-2.91,.84)
   lamp(x-10.56,2.31,z+2.51)
-  const runner=(ax,az,bx,bz)=>{
-    const u=(ax+bx)/2,v=(az+bz)/2,l=Math.hypot(ax-bx,az-bz),rot=ax===bx?0:PI/2
-    box(u,.006,v,2.16,.012,l,m.carpet,0x9a2532,rot,82)
-    for(const a of sides)box(u+(rot?0:a),.015,v+(rot?a:0),.046,.006,l,m.bronze,gold,rot,74)
-  }
-  runner(x,z+19,x,z+1.08)
-  runner(x-1.08,z,x+16.28,z)
-  runner(x+15.2,z-1.08,x+15.2,z-5.07)
   for(const offset of [4.48,9.91,16.3])for(const a of sides)lamp(x+a*3.13,2.36,z+offset,.92)
   for(const offset of [5.18,10.14])for(const a of sides)lamp(x+offset,2.16,z+a*3.14,.87)
   const low=c.ladder.low

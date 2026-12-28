@@ -82,7 +82,20 @@ function strands(map,color,mode='cap',silver=false){
   }
   return mat
 }
-export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ruby,silk,ribbons}){
+// Row-major hair sheet topology, independent of control points, material and pose.
+export function sheetGridIndex(width,segments){
+  const stride=width+1,count=stride*(segments+1)
+  // Three reserves 0xffff for primitive restart (largest index is count-1).
+  const Index=count>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute
+  const index=new Index(width*segments*6,1),data=index.array
+  for(let row=0,k=0;row<segments;row++)for(let col=0;col<width;col++){
+    const a=row*stride+col,b=a+stride
+    data[k++]=a;data[k++]=b;data[k++]=a+1
+    data[k++]=b;data[k++]=b+1;data[k++]=a+1
+  }
+  return index
+}
+export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ruby,silk,ribbons,sharedSheetIndices}){
   const cut=court?.hair,wavy=cut==='waves',loose=!cut||cut==='long'||cut==='curls'||cut==='bob'||wavy
   function add(g,m,joint){
     const p=g.attributes.position.array
@@ -160,6 +173,19 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
     g.setAttribute('fibre',new T.Float32BufferAttribute(attr,3))
     return g
   }
+  // A foe batches many sheets with identical regular-grid winding. Only lend
+  // index topology to that read-only staging path; other callers own their data.
+  const sheetLayouts=sharedSheetIndices?new Map():null
+  function sheetIndex(width,segments){
+    const key=sheetLayouts&&width+':'+segments,cached=sheetLayouts?.get(key)
+    if(cached){
+      sharedSheetIndices.add(cached)
+      return cached
+    }
+    const index=sheetGridIndex(width,segments)
+    sheetLayouts?.set(key,index)
+    return index
+  }
   // Control points in anatomical space, fourth component is the lock's half width.
   function sheet(path,axis,shade,joint,mat=silver,fullness=15,twist=0,segments=31){
     const c=new Spline(path.map(([x,y,z])=>V(x,y,z)),false,'catmullrom',.44)
@@ -185,17 +211,15 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
     const position=attribute('position',3),uv=attribute('uv',2),color=attribute('color',3)
     g.setAttribute('normal',new T.BufferAttribute(new Float32Array(count*3),3))
     const flow=attribute('flow',3),fibreData=attribute('fibre',3)
-    // Three reserves 0xffff for primitive restart (largest index is count-1).
-    const Index=count>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute
-    g.setIndex(new Index(width*segments*6,1))
-    const indices=g.index.array,strand=fullness+rand()*.98
+    g.setIndex(sheetIndex(width,segments))
+    const strand=fullness+rand()*.98
     // The section repeats along the lock, so its trigonometry is needed once per column.
     const section=Array.from({length:stride},(_,column)=>{
       const u=column/width,f=solid?sin(tau*u):u*2-1,fu=Math.fround(u)
       return {u,f,fu,bulge:solid?.294*cos(tau*u):.19*(1-f*f),ao:1-(solid?.44:.134)*pow(abs(f),3),
         across:U+(solid?sin(fu*tau)*.5+.5:fu)*W*.103}
     })
-    for(let j=0,i=0,k=0;j<=segments;j++){
+    for(let j=0,i=0;j<=segments;j++){
       const v=j/segments,{lat,mid,radial,w,normal}=info[j]
       const rowShade=shade*tone*(.61+.39*fade(v,0,.16)),fv=Math.fround(v)
       const along=1-offset-fv*(.41+.116*W)
@@ -210,11 +234,6 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
         // The original atlas remap consumes the already-rounded Float32 grid UVs.
         fibreData[q]=fu;fibreData[q+1]=fv;fibreData[q+2]=strand
         uv[i*2]=across;uv[i*2+1]=along
-        if(column<width&&j<segments){
-          const b=i+stride
-          indices[k++]=i;indices[k++]=b;indices[k++]=i+1
-          indices[k++]=b;indices[k++]=b+1;indices[k++]=i+1
-        }
       }
     }
     add(g,mat,joint)

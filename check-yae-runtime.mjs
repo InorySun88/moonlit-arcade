@@ -3,6 +3,10 @@ import {readFileSync,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
+import * as T from './dist/vendor/three.js'
+import {setModelQuality} from './dist/character-model.js'
+import {createYinling} from './dist/yinling.js'
+import {practiceRoster} from './dist/practice-roster.js'
 import {modelFile,shippedFiles,tierFor} from './dist/character-assets.js'
 const get=p=>readFileSync(new URL(p,import.meta.url)),receipt=JSON.parse(get('./design/qa/yae-runtime.json'))
 assert.equal(receipt.schema,1);assert.equal(receipt.character,'yae')
@@ -43,4 +47,54 @@ for(const [tier,key]of [['lite','web'],['full','portrait']]){
  assert.equal(z.blenderImport.sha256,sha);assert.equal(z.blenderImport.poseSamples,frames.length);assert.equal(z.blenderImport.vertices,verts);assert(z.blenderImport.maxMm>=0&&z.blenderImport.maxMm<.02)
  counts[tier]={file,bytes:bytes.length,triangles:tris,vertices:verts,bones:z.bones,boneChannels:bones,boundMorphs:morph}
 }
-console.log('Yae shipping receipt:',JSON.stringify(counts),'13 clips, three restored pleats, both actual runtime tiers.')
+
+// Exercise the actual idle/carry blend, including the open left hand leaving the cap.
+globalThis.self=globalThis
+globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
+const native=fetch
+globalThis.fetch=(url,...args)=>url?.protocol==='file:'?new Response(readFileSync(url)):native(url,...args)
+const crossed=[]
+for(const [quality,tier] of [[1,'lite'],[2,'full']]){
+ setModelQuality(quality)
+ const hero=createYinling(null),{actor}=await practiceRoster(()=>hero).load('yae')
+ actor.show()
+ const model=hero.root.getObjectByName('Cast yae '+tier),bell=model.getObjectByName('EveningBell')
+ const surfaces=[]
+ model.traverse(mesh=>{
+  if(!mesh.isSkinnedMesh)return
+  const {skinIndex,skinWeight}=mesh.geometry.attributes,indices=[]
+  for(let i=0;i<skinIndex.count;i++)for(let j=0;j<4;j++){
+   if(!skinWeight.getComponent(i,j))continue
+   if(/^(left|right)_hand$/.test(mesh.skeleton.bones[skinIndex.getComponent(i,j)].name)){indices.push(i);break}
+  }
+  if(indices.length)surfaces.push({mesh,indices})
+ })
+ assert.equal(surfaces.length,2,'Expected skin and fingernails on both hands')
+ const dt=1/60,v=new T.Vector3(),local=new T.Matrix4()
+ let speed=0,time=0
+ for(let frame=0;frame<160;frame++){
+  const wish=frame<8||frame>=88?0:1.69
+  speed+=(wish-speed)*(1-Math.exp(-13*dt))
+  hero.pose(time+=dt,dt,speed,0,0,0,()=>0,wish)
+  actor.walk(time,dt,speed)
+  hero.root.updateMatrixWorld(true)
+  if(frame===70){
+   const left=model.getObjectByName('left_hand')
+   bell.worldToLocal(left.localToWorld(v.set(-.0385,-.0605,0)))
+   assert(Math.hypot(v.x,v.z)<.001&&Math.abs(v.y-1.041)<.001,tier+' left hand missed the carry grip')
+  }
+  let depth=0
+  for(const {mesh,indices} of surfaces){
+   local.copy(bell.matrixWorld).invert().multiply(mesh.matrixWorld)
+   // Walnut is a 20.5 mm radius cylinder. Allow surface contact and 0.1 mm of tolerance.
+   for(const i of indices){
+    mesh.getVertexPosition(i,v).applyMatrix4(local)
+    if(v.y>.3191&&v.y<1.1053)depth=Math.max(depth,20.5-1000*Math.sqrt(v.x*v.x+v.z*v.z))
+   }
+  }
+  if(depth>.1)crossed.push([tier,frame,depth.toFixed(2)])
+ }
+ actor.hide()
+}
+assert.deepEqual(crossed,[],'Yae hands inside the wooden shaft [tier, frame from zero, depth in mm]')
+console.log('Yae shipping receipt:',JSON.stringify(counts),'13 clips, three restored pleats, both actual runtime tiers, hand clearance through starts and stops.')

@@ -42,7 +42,7 @@ export function castGuest(hero,id){
       const pose=poses.get(skin.scene)
       if(!pose)return
       for(const {weights,key,value} of pose.shapes)weights[key]=value
-      for(const {joint,q} of pose.joints)joint.quaternion.copy(q)
+      for(const {joint,q,pos} of pose.joints){joint.quaternion.copy(q);if(pos)joint.position.copy(pos)}
       poses.delete(skin.scene)
     }
     actor.hide=()=>{restore();hide()}
@@ -53,7 +53,7 @@ export function castGuest(hero,id){
       const blend=skin.castWeight
       if(!blend&&!p.castAction)return
       const bones=stride.body?.bones
-      if(bones)fitHands(bones,skin.scene.getObjectByName('EveningBell'),blend**2,false)
+      if(bones)fitHands(bones,skin.scene.getObjectByName('EveningBell'),blend**2,false,p.castAction)
     }
     actor.walk=(t,dt,speed)=>{
       restore();walk(t,dt,speed)
@@ -65,7 +65,7 @@ export function castGuest(hero,id){
       bell.quaternion.premultiply(turn.setFromUnitVectors(axis,grip))
       if(stride.gait>=1e-6)fitHands(bones,bell,stride.gait,true)
     }
-    function fitHands(bones,bell,blend,walking){
+    function fitHands(bones,bell,blend,walking,cast){
       const joints=[],shapes=[]
       poses.set(skin.scene,{joints,shapes})
       function shape(m,name,value){
@@ -75,6 +75,28 @@ export function castGuest(hero,id){
       }
       const open=T.MathUtils.smoothstep(blend,0,.75)
       bell.updateWorldMatrix(true,false)
+      // Between Sweep and Crush the mixer rotates the root-mounted shaft and the
+      // supporting forearm through different arcs. Share that turn between both
+      // hands about the right grip, never at a contact or on the walking track.
+      if(cast?.move==='cross'&&cast.hits?.length>=2){
+        const t=cast.age,first=cast.hits[0].at,next=cast.hits.find(h=>h.at>first)?.at
+        if(t>first&&t<next){
+          const near=Math.min(t-first,next-t),l=bones['left hand'],r=bones['right hand'],par=bell.parent
+          const worldArm=l.getWorldQuaternion(new T.Quaternion()),worldBell=bell.getWorldQuaternion(new T.Quaternion())
+          const axis=new T.Vector3(0,1,0).applyQuaternion(worldBell),aim=new T.Vector3(0,0,1).applyQuaternion(worldArm)
+          // The baked grips already agree through the actual hits. Guide just the
+          // in-between crossing of the two clips, weighted by their disagreement.
+          const w=T.MathUtils.smoothstep(near,.04,.11)*T.MathUtils.smoothstep(axis.angleTo(aim),.08,.60)
+          if(w>0){
+            joints.push({joint:bell,q:bell.quaternion.clone(),pos:bell.position.clone()})
+            const pivot=par.worldToLocal(r.localToWorld(new T.Vector3(.0385,-.0605,0)))
+            const frame=par.getWorldQuaternion(new T.Quaternion()).invert().multiply(skin.scene.getWorldQuaternion(new T.Quaternion()))
+            const lean=new T.Vector3(-.159,.172,.007),q=new T.Quaternion().setFromAxisAngle(lean.clone().normalize().applyQuaternion(frame),lean.length()*w)
+            const pass=new T.Vector3(-.035,-.093,-.033).applyQuaternion(frame).multiplyScalar(w)
+            bell.position.sub(pivot).applyQuaternion(q).add(pivot).add(pass);bell.quaternion.premultiply(q);bell.updateWorldMatrix(true,false)
+          }
+        }
+      }
       if(blend)for(const side of ['right','left']){
         const arm=bones[side+' arm'],elbow=bones[side+' elbow'],palm=bones[side+' hand']
         for(const joint of [arm,elbow,palm])joints.push({joint,q:joint.quaternion.clone()})

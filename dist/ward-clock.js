@@ -268,6 +268,7 @@ export function buildWing({layout,kit:k,m,put,drum,disc,cube,ring}){
     sky(globe,i%2?m.bronze:m.plain,3.02*cos(a),4.19+3.02*sin(a),0,r,r,r,i%2?gold:pearl)
   }
   for(const [id,u,e,s] of [[870,53,6,2.02],[887,56,7,1.45],[893,58.5,8.5,2.61],[949,57.5,9.5,2.66]]){
+    if(!layout.zones.has(id))continue
     const p=site(id,u,e)
     p(disc,m.plain,0,.014,0,s,s,1,ink,0,-quarter)
     dial(p,.055,s,-quarter)
@@ -316,12 +317,14 @@ export function buildWing({layout,kit:k,m,put,drum,disc,cube,ring}){
     nave(cube,m.bronze,0,8.23,1.43*s,21.39,.048,.39,gold)
   }
   for(const [id,u,e] of [[931,51,8],[935,52,12],[942,55,13],[957,58,13.5],[983,57.5,5.5]]){
+    if(!layout.zones.has(id))continue
     bell(site(id,u,e),0,0,4.46,1.37)
   }
 
   // Brass swifts bank around a horizontal meridian. Each tail is forked,
   // so a flock reads from below as well as from the east stair.
   for(const [id,u,e,n] of [[973,53.5,9.5,9],[975,55.5,5.5,7],[968,53,6,5],[988,60,10,11]]){
+    if(!layout.zones.has(id))continue
     const p=site(id,u,e)
     if(id===973){
       p(drum,m.bronze,0,7.18,0,.049,4.72,.049,gold)

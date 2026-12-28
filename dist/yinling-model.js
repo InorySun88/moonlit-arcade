@@ -84,9 +84,34 @@ function modelView(asset,driver){
     body.push(o)
     if(o.morphTargetInfluences)eyes.push(o)
   })
+  // A deep wrist bend can fold the wide sleeve through itself. Share the rig
+  // except for the two clothing transforms, keeping skin and grips on the hands.
+  const cloth=body[0].skeleton.clone()
+  const cuffs=['left','right'].map(side=>{
+    const hand=bones.get(side+' hand'),cuff=new T.Object3D()
+    hand.add(cuff)
+    cloth.bones[cloth.bones.indexOf(hand)]=cuff
+    return cuff
+  })
   for(const mesh of body){
     const hand=armSection(mesh)
+    if(['Sleeve','Leather','Linen','Enamel'].includes(nameOf(mesh))){
+      mesh.skeleton=cloth
+      if(hand)hand.skeleton=cloth
+    }
     if(hand){mesh.parent.add(hand);arms.push(hand)}
+  }
+  function fitCuffs(){
+    for(const cuff of cuffs){
+      const q=cuff.parent.quaternion,angle=2*Math.acos(Math.min(1,Math.abs(q.w)))
+      // Follow up to 60°, easing back near a half turn where the twist axis flips.
+      const limit=Math.min(Math.PI/3,3*(Math.PI-angle))
+      cuff.quaternion.identity()
+      if(angle>limit)cuff.quaternion.slerp(q,1-limit/angle).invert()
+      // Keep the opening centred on the hand 28 mm below the wrist.
+      cuff.position.set(0,.028,0).applyQuaternion(cuff.quaternion)
+      cuff.position.y-=.028
+    }
   }
   const hair=new Set([...bones].filter(([name])=>hairName.test(name)).map(([,bone])=>bone.name))
   const part=(clip,name,wanted)=>new T.AnimationClip(name,clip.duration,
@@ -136,6 +161,7 @@ function modelView(asset,driver){
   function fromSolver(kata=false){
     hips.position.copy(ctrlHips.position).multiplyScalar(.01)
     for(const [to,from] of links)to.quaternion.copy(from.quaternion)
+    fitCuffs()
     registerBoots(kata)
     for(const [arc,joint] of arcs)arc.quaternion.identity().slerp(joint.quaternion,.5)
   }
@@ -164,6 +190,7 @@ function modelView(asset,driver){
     const glance=(1-move)*glimpse
     sample({Idle:[(1-move)*(1-glimpse),t/3],Walk:[move*(1-run),phase],
       Run:[move*run,phase],Glimpse:[glance,t/4],Hair:[1-glance,t/3]},move*run)
+    fitCuffs()
     if(stairs<1)feetOffset()
     if(stairs){
       // The clip and the stair solver share one stride clock, so the pelvis and
@@ -211,7 +238,7 @@ function modelView(asset,driver){
     let finished=false
     player.addEventListener('finished',()=>{finished=true})
     once.setLoop(T.LoopOnce,1);once.clampWhenFinished=true;once.play()
-    return {tick(dt,progress){player.update(dt);if(!finished)progress?.(once.time);return finished},stop(){player.stopAllAction();player.uncacheRoot(obj)}}
+    return {tick(dt,progress){player.update(dt);fitCuffs();if(!finished)progress?.(once.time);return finished},stop(){player.stopAllAction();fitCuffs();player.uncacheRoot(obj)}}
   }
   return {obj,head,gait,combat,first,fromSolver,bones,storyClip}
 }

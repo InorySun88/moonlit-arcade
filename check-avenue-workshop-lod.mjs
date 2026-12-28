@@ -99,3 +99,85 @@ checkRows(other,set,[2],[2])
 const untracked=layout(2)
 checkRows(untracked,set,[3]);checkRows(untracked,set,[3])
 console.log('Revisited castle sectors: exact-size reuse, stale capacity fallback and generation isolation.')
+
+// Chapter II exact eye-frustum omission is an additional *colour* filter.
+// Inspect the real district geometry and its currently filled instance prefix;
+// Three's eight-corner transform is an independent reference for the fast
+// placement bounds used inside the castle. The first district's existing
+// colour/mirror/sun restrictions are separate and must remain intact.
+function checkChapterEye(id,m,layer,world,light){
+  const camera=new T.PerspectiveCamera(64,1.6,.05,800),frozen=new T.Frustum(),vp=new T.Matrix4()
+  const matrix=new T.Matrix4(),box=new T.Box3(),eye=new T.Vector3()
+  const batches=layer.children.filter(o=>o.name==='Castle masonry'),original=new Map(batches.map(o=>[o,o.layers.mask]))
+  const rooms=id===1?[0,45,48,158]:[0,2,18,36,46]
+  const points=[...m.ports.map(p=>p.cell),...rooms.map(n=>m.zones.get(n)?.cells.find(c=>!c.step&&m.clear(c.x,c.z,.29,0,c.h))).filter(Boolean)]
+  assert(points.length>=4,'test must cover real rooms and entrances: '+id)
+  let hidden=0,visible=0,protectedGroups=0,restored=0,views=0,reused=0
+  function inspect(){
+    frozen.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(const o of batches){
+      if(!o.count||!o.visible)continue
+      const layers=original.get(o),d=o.material.defines||{}
+      assert.equal(o.layers.mask&~1,layers&~1,`non-colour layer changed in ${id}`)
+      if(o.count>16||d.TURN||d.PETAL||d.DRAPE||d.FLAME||d.TIDE){
+        protectedGroups++
+        assert.equal(o.layers.mask,layers,`dense or animated batch changed in ${id}`)
+        continue
+      }
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+      let seen=false
+      for(let i=0;i<o.count&&!seen;i++){
+        o.getMatrixAt(i,matrix)
+        box.copy(o.geometry.boundingBox).applyMatrix4(matrix).expandByScalar(.2)
+        seen=frozen.intersectsBox(box)
+      }
+      const expected=seen?layers:layers&~1
+      assert.equal(o.layers.mask,expected,`incorrect main visibility: ${id} ${o.geometry.name} / ${o.count}`)
+      if(seen)visible++;else hidden++
+    }
+  }
+  for(const p of points){
+    // Includes small (below prefix-rebuild threshold) movement, a full turn,
+    // upward/downward views, mixed wet/dry passes and FOV changes.
+    let before
+    for(const [dx,dz,h,pitch,fov,wet,restore] of [[0,0,.45,.07,64,0,0],[.02,.01,.46,.075,64,0,0],[-.3,.2,2.7,-.34,64,1,0],[.3,-.2,4.4,.52,56,1,1]]){
+      eye.set(p.x+dx,p.h+1.72,p.z+dz)
+      camera.position.copy(eye);camera.rotation.set(pitch,h,0,'YXZ');camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld()
+      light.U.wet.value=wet
+      world.update(eye,0,camera,p.h);views++;inspect()
+      const now=batches.map(o=>[o.layers.mask,o.count,o.instanceMatrix.version,o.instanceColor?.version])
+      if(h===.46){
+        // The exact eye must track small changes while the coarse prefix
+        // remains cached from the previous frame.
+        assert.deepEqual(now.map(x=>x.slice(1)),before.map(x=>x.slice(1)))
+        reused++
+      }
+      before=now
+      // A stopped camera must not dirty the prefix or alter any layers.
+      world.update(eye,0,camera,p.h)
+      assert.deepEqual(batches.map(o=>[o.layers.mask,o.count,o.instanceMatrix.version,o.instanceColor?.version]),before)
+      if(!restore)continue
+      // Battle/non-camera update restores every original bit on exactly
+      // the same prefix; no new instance uploads or reflection changes.
+      world.update(eye,0,undefined,p.h)
+      for(let i=0;i<batches.length;i++){
+        const o=batches[i];assert.equal(o.layers.mask,original.get(o))
+        assert.deepEqual([o.count,o.instanceMatrix.version,o.instanceColor?.version],before[i].slice(1))
+        if(o.count&&before[i][0]!==o.layers.mask)restored++
+      }
+      world.update(eye,0,camera,p.h);inspect()
+    }
+  }
+  assert(hidden>0&&visible>0&&protectedGroups>0&&restored>0&&reused>0,`incomplete colour cases in ${id}`)
+  layer.clear()
+  console.log(`Chapter II ${id}: ${views} doorway/room views, ${hidden} safe omissions, ${restored} restores, ${protectedGroups} protected dense/animated groups.`)
+}
+// The first two sections above reused the real Avenue. Build each Clock
+// Tower level once and clear the test layer afterwards.
+checkChapterEye(1,trip.map,scene,castle,lights)
+for(const id of [7,11]){
+  await readPainter(id)
+  const layer=new T.Scene(),light=lighting(layer,{}),map=trip.area(id)
+  const world=buildCastle(layer,map,kit,light)
+  checkChapterEye(id,map,layer,world,light)
+}

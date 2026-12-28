@@ -1,4 +1,5 @@
 import './check-workshop-ruins-geometry.mjs'
+import {clearChartCart} from './check-wall.mjs'
 // Real game traversal, both modes. Can be run standalone. The old fixture is earned by
 // walking, fighting and speaking to Juzo; do not fabricate a "post-wall" save or unlock bit.
 import assert from 'node:assert/strict'
@@ -131,6 +132,9 @@ export function testMode(mode,earned,onSave=()=>{}){
    }else{assert(j.clearedBoss(m.zones.get(840).bossTile));reach(w.jump.from);assert.equal(j.interact().drop,w.jump.to);Object.assign(p,pos(w.jump.to));j.enter(p,0);reload('roof')}
    if(n===1){
      checkCollapsedRest(mode,memory.get(key))
+     clearChartCart(j,reach)
+     reload('chart-cart')
+     assert(w.ruins.cart.open&&j.state.roomExploration.starBridgeSeen)
      reach(w.ruins.starView);reload('star-exterior');reach(w.ruins.shafts[1].cells.at(-1));reload('star');
      // Negative control uses an earned current-v8 save, changes only the live coordinates
      // into each actual hole, and proves the exact unchanged bytes cannot become Continue.
@@ -178,6 +182,12 @@ export function testMode(mode,earned,onSave=()=>{}){
    reload(n?'clock-prayer':'forge-prayer')
    assert(j.state.permanent.prayerShrines.includes('0:'+shrine.id))
    reach(n?w.ruins.shafts[1].cells[0]:w.ruins.shafts[0].cells.at(-1));reload(n?'armillary':'hoist');
+   if(n===1){
+     const rest=m.zones.get(924)
+     reach(rest.shrine)
+     assert.deepEqual(j.interact().prayer,votiveAt(rest))
+     reload('before-annealing-drop')
+   }
    reach(get(b));if(n===0)assert(j.clearedBoss(m.zones.get(840).bossTile))
    else{assert(j.clearedBoss(m.zones.get(37).bossTile))
      // Detour at the guarded fork. Descend to the first press, come back

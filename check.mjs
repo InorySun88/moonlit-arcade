@@ -6,7 +6,7 @@ import * as T from './dist/vendor/three.js'
 import {buildMap,span} from './dist/area.js'
 import {syncObservatory} from './dist/observatory-walk.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
-import {worldPoint,fallPose,fallProx} from './dist/workshop-ruins-paths.js'
+import {worldPoint,fallPose,fallProx,slabPanels} from './dist/workshop-ruins-paths.js'
 import {cellarFloor} from './dist/cellar-floor.js'
 import {floorAt} from './dist/atlas.js'
 import {rise} from './dist/tower.js'
@@ -52,20 +52,46 @@ for(const [i,card] of ['bells_4','falcon_2','clock_6','lastlight_1'].entries()){
 }
 const castle=buildCastle(scene,area,kit,lighting(scene,{}))
 const visited=new Set(),queue=[area.zones.get(0).cells[0]]
-for(const g of [...area.curtain.seals,area.curtain.winch,area.curtain.breach,...area.curtain.tideSeals])g.open=!g.ruinBlocked
+for(const g of [...area.curtain.seals,area.curtain.winch,area.curtain.breach,area.curtain.ruins.cart,...area.curtain.tideSeals])g.open=!g.ruinBlocked
 // Measure actual voids against the complete pre-impact floor masks. A missing
 // label does not count if a replacement room occupies its old slab.
 const original=buildMap({...data,ruinedWorkshops:false})
-const bays=[...original.zones.values()].filter(z=>z.id>=870&&z.id<990)
+const observatory=z=>z.id>=870&&z.id<990
+const bays=[...original.zones.values()].filter(observatory)
 const lost=bays.filter(z=>!area.zones.has(z.id))
 assert.equal(bays.length,120)
 assert(lost.length*5>=bays.length*2,'destroy at least 40% of the observatory rooms')
 const slabs=lost.flatMap(z=>z.cells)
 for(const {x,z,h,id} of slabs)assert.notEqual(area.at(x,z,h)?.h,h,'replacement deck in lost room '+id)
-assert.equal(area.zones.size,original.zones.size-lost.length)
-assert.equal(area.tiles.size,original.tiles.size-slabs.length)
-for(const z of original.zones.values())if(!lost.includes(z))assert.equal(area.zones.get(z.id)?.cells.length,z.cells.length,z.name)
-console.log('Observatory collapse:',lost.length,'of',bays.length,'rooms and',slabs.length,'floor cells lost')
+// Start at the actual impact and flood face-adjacent voids, including
+// vertical neighbours. Remote holes cannot count towards this collapse.
+const breach=new Set([slabs.find(t=>Math.hypot(t.x-39,t.h-22,t.z+413)<5)])
+assert(!breach.has(undefined),'no missing slab at the point of impact')
+for(const t of breach)for(const q of slabs){
+  if(Math.abs(t.u-q.u)+Math.abs(t.v-q.v)+Math.round(Math.abs(t.h-q.h)/8.96)===1)breach.add(q)
+}
+assert.equal(breach.size,slabs.length,'disconnected pocket of missing rooms')
+const half=[]
+for(const {id} of bays){
+  const cells=area.zones.get(id)?.cells
+  if(!cells?.some(t=>t.starCuts))continue
+  let missing=0
+  for(const t of cells)if(t.starCuts){
+    const panels=slabPanels(t)
+    missing+=span**2-panels.reduce((sum,[,,w,h])=>sum+w*h,0)
+    assert(area.clear(t.x,t.z,.29,0,t.h),'stranded centre in room '+id)
+    for(const [a,b,c,d] of t.starCuts){
+      const x=t.x+(a+c)/2,z=t.z+(b+d)/2
+      assert(!panels.some(([u,v,w,h])=>Math.abs(x-u)<w/2&&Math.abs(z-v)<h/2))
+      assert(!area.clear(x,z,.29,0,t.h),'missing floor still walkable in '+id)
+    }
+  }
+  if(missing>=.5*span**2*cells.length)half.push(id)
+}
+assert([944,953,968,977].every(id=>half.includes(id)),'missing half-room footprints beside the breach')
+assert.equal([...area.zones.values()].filter(observatory).length,bays.length-lost.length)
+for(const z of bays)if(!lost.includes(z))assert.equal(area.zones.get(z.id).cells.length,z.cells.length,z.name)
+console.log('Observatory collapse:',lost.length,'of',bays.length,'rooms and',slabs.length,'floor cells lost. Over half torn away:',half)
 // The pre-impact layout keeps all shutters. Only grilles with two surviving
 // rooms can rise in the ruined map.
 const oldReturns=original.curtain.observatory.flatMap(c=>c.shutters)
@@ -78,7 +104,7 @@ syncObservatory(original.curtain,{visited:{'0:92':true},roomExploration:{}})
 assert(oldReturns.every(g=>g.open&&original.clear(g.edge.x,g.edge.z,.29,0,g.edge.base)))
 const returns=area.curtain.observatory.flatMap(c=>c.shutters)
 assert.deepEqual(returns.map(g=>g.key),oldReturns.filter(g=>area.zones.has(g.trigger.id)&&area.zones.has(g.back.id)).map(g=>g.key))
-assert.deepEqual(returns.filter(g=>g.ruinSheared).map(g=>g.key),['observatory-977-973','observatory-938-937','observatory-915-912'])
+assert.deepEqual(returns.filter(g=>g.ruinSheared).map(g=>g.key),['observatory-977-973','observatory-933-937','observatory-938-937'])
 assert.deepEqual(returns.filter(g=>g.ruinBlocked).map(g=>g.key),['observatory-910-905'])
 for(const g of returns){
   const {x,z,base}=g.edge
@@ -297,7 +323,7 @@ for(const sign of [-1,1]){
   }
 }
 // Check the skinned heel edges on a turn and the knees on a sprint.
-const west=area.arches.find(e=>e.stair?.dx===-1&&!e.ruinBarrier&&e.base>=0).stair
+const west=area.arches.find(e=>e.stair?.dx===-1&&!e.ruinBarrier).stair
 function stairPose(dt,speed,turn=0,map=area){
   const p=y.root.position,a=y.root.rotation.y,c=Math.cos(a),s=Math.sin(a)
   y.pose(time+=dt,dt,speed,turn,0,0,(x,z,tread=true)=>

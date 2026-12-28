@@ -283,6 +283,7 @@ function explore(map,kit){
   if(map.curtain||map.avenuePlan){
     const w=map.curtain,gates=w?[w.royal,w.outer,w.tree]:map.avenuePlan.seals.slice(0,2)
     if(w)w.winch.open=w.breach.open=w.clock.open=true
+    if(w?.ruins)w.ruins.cart.open=true
     const boss=map.curtain?map.zones.get(43).cells[0]:map.zones.get(44).center
     for(let mask=0;mask<1<<gates.length;mask++){
       gates.forEach((gate,i)=>gate.open=!!(mask&(1<<i)))
@@ -322,6 +323,7 @@ function explore(map,kit){
     for(const g of map.curtain.seals)g.open=false
     for(const g of map.curtain.tideSeals)g.open=false
     map.curtain.winch.open=map.curtain.breach.open=false
+    if(map.curtain.ruins)map.curtain.ruins.cart.open=false
   }
   if(map.area.id===1){
     checkViews(map,scene,castle)
@@ -677,9 +679,8 @@ export function checkCastle(newRun,world,slot,G){
   const eastArches=east.arches.filter(e=>insideObservatory(e.cell)&&insideObservatory(e.other)).length
   if(east.curtain.ruins)assert(bays.length<=120*.6,'at least 40% of the observatory must be destroyed')
   else assert.deepEqual([bays.length,eastArches],[120,145])
-  // Keep the rest of the castle fixed. The bottom of stair 89 lost its
-  // doorway when 879 fell, so only its landing at 915 remains accessible.
-  const missingExit=east.zones.has(879)?0:1
+  // The lower doorways of stairs 89 and 90 vanished with 879 and 912.
+  const missingExit=[879,912].filter(id=>!east.zones.has(id)).length
   assert.deepEqual([rooms-bays.length,tiles-bays.reduce((n,z)=>n+z.cells.length,0),doors-eastArches-royalDoors+missingExit,links,stops],
     [2142-120,105835-349,2939-140-152,38,0])
   const explorer=newRun(326,null),found=new Set()

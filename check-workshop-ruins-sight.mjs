@@ -11,10 +11,10 @@ function walkTo(t,eye){
  assert(Math.hypot(eye.x-foot.x,t.h-foot.y,eye.z-foot.z)<.02,'viewpoint not reachable on foot')
 }
 // The desktop lookout is the narrower of the two landscape views.
-function viewFrom(t,eye,target){
+function viewFrom(t,eye,target,dt=.1){
  const cam=new T.PerspectiveCamera(46,16/9,.035,180)
  cam.position.copy(eye);cam.lookAt(target);cam.updateMatrixWorld()
- model.update(eye,.1,cam,t.h);scene.updateMatrixWorld()
+ model.update(eye,dt,cam,t.h);scene.updateMatrixWorld()
  const objs=[]
  scene.traverseVisible(o=>{
   if(!o.isMesh||!o.layers.test(cam.layers))return
@@ -24,6 +24,43 @@ function viewFrom(t,eye,target){
   objs.push(o)
  })
  return {cam,objs}
+}
+// Check the rendered first hit, including vertical occlusion, at walking
+// height. Direction alone would accept a sign hidden behind masonry.
+{
+ const {cart:c,crest:b}=map.curtain.ruins
+ const moon=c.mark.clone().setX(c.mark.x-.63)
+ const beam=new T.Vector3(b.x,b.h+b.rise*.54,b.z+b.run*.46)
+ const cart=new T.Vector3(c.x,c.trigger.h+1.25,c.z)
+ function look(t,x,z,target){
+   const eye=new T.Vector3(x,t.h+1.68,z)
+   walkTo(t,eye)
+   const {cam,objs}=viewFrom(t,eye,target,.5)
+   return q=>{
+     const screen=q.clone().project(cam)
+     assert(Math.abs(screen.x)<1&&Math.abs(screen.y)<1&&Math.abs(screen.z)<1)
+     const ray=new T.Raycaster(eye,q.clone().sub(eye).normalize(),.035,eye.distanceTo(q)+.48)
+     return ray.intersectObjects(objs,false)[0]
+   }
+ }
+ const hidden=look(c.trigger,c.trigger.x,c.trigger.z,moon)
+ for(const q of [moon,beam])assert(hidden(q)?.distance<10,'landing reveals the upper bridge')
+ const far=look(c.watch,c.watch.x,c.watch.z-2.09,moon.clone().lerp(beam,.5))
+ assert.equal(far(moon)?.object.geometry.name,'Chart route crescent')
+ assert.equal(far(beam)?.object.geometry.name,'Chart bridge tread')
+ const back=look(c.trigger.zone.cells[1],42.17,-371.72,new T.Vector3(38,29.4,-375))
+ assert.equal(back(new T.Vector3(37.61,30.16,-375.3))?.object.geometry.name,'Chart route crescent')
+ assert.equal(back(cart)?.object.name,'Outer Wall · Chart case')
+ c.open=true
+ const halfway=c.x+c.shift*.5
+ const {objs}=viewFrom(c.trigger,new T.Vector3(c.x,c.trigger.h+1.68,c.trigger.z),cart,.2)
+ assert(Math.abs(objs.find(o=>o.name==='Outer Wall · Chart case').instanceMatrix.array[12]-halfway)<.001)
+ assert(!map.clear(halfway,c.z,.05,0,c.trigger.h),'cart lost collision mid-push')
+ assert(map.clear(c.x,c.z,.05,0,c.trigger.h),'unmoved collision after push')
+ const through=look(c.trigger,c.trigger.x,c.trigger.z,cart.clone().setX(c.x+1.1))
+ assert(!through(cart),'opened cart still spans the doorway')
+ assert.match(through(cart.clone().setX(c.x+c.shift))?.object.name,/Chart/)
+ c.open=false
 }
 // Test the opaque faces themselves. A collision block with only a railing
 // above the floor used to pass movement checks while revealing every room.
@@ -38,7 +75,7 @@ function viewFrom(t,eye,target){
    const eye=new T.Vector3(x-2*nx,h+1.68,z-2*nz),normal=new T.Vector3(nx,0,nz)
    const {objs}=viewFrom(t,eye,eye.clone().add(normal))
    assert(!map.clear(x,z,.29,0,h),'missing wall collision '+t.id+' to '+e.other.id)
-   for(const a of [-2.5,0,2.5])for(const y of e.starScar?[1.68]:[1.68,3.8]){
+   for(const a of [-2.5,0,2.5])for(const y of e.starScar?[1.68,8.2]:[1.68,3.8,8.2]){
      eye.set(x-2*nx+a*nz,h+y,z-2*nz-a*nx)
      const hits=new T.Raycaster(eye,normal,1.53,2.47).intersectObjects(objs,false)
      assert(hits.some(hit=>!hit.object.material.transparent),'see-through masonry '+t.id+' to '+e.other.id)

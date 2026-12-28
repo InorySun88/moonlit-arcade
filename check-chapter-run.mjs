@@ -1,5 +1,6 @@
 // Fresh campaigns only. No test-only inventory, enemy/HP edits, RNG overrides,
 // map jumps, save reloads, mocked fights or calls into a combat's private state.
+import {clearChartCart} from './check-wall.mjs'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
@@ -193,6 +194,7 @@ function campaign(seed,kind,route){
   for(const i of indexes)if(!stopped)cache(authored[i])
   const w=j.map.curtain
   function unlock(g){
+    if(!stopped&&g===w.clock)clearChartCart(j,reach,()=>stopped)
     if(stopped)return
     reach(g.trigger)
     if(!stopped)assert(j.interact().cut&&g.open,g.name)
@@ -280,7 +282,7 @@ function campaign(seed,kind,route){
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)
   const royalReturnGates=w.seals.filter(g=>['774-766','776-773','791-795','819-823','817-820','840-843'].includes(g.key)&&g.open).length
-  const westMetrics=kind==='normal'?{westApproachSteps,royalReturnGates}:{royalReturnGates}
+  const westMetrics=kind==='normal'?{westApproachSteps,royalReturnGates,chartCart:!!w.ruins?.cart.open}:{royalReturnGates}
   const result={...westMetrics,ruinsLayout:!!w.ruins,ruinReturnLadders:w.ruins?.lifts.filter(g=>g.open).length??0,retiredRuinsGates:w.seals.filter(g=>g.ruinBlocked).length,seed,kind,route:route%3,win:done,steps,...(kind==='normal'?{eastDescentSteps,...(royalWell?{royalWell}:{})}:{}),metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
     deferredDepthChests:[...j.map.zones.values()].filter(z=>z.tideWing==='depth'&&z.type==='宝箱').map(z=>z.id),
     deferredCampChests:[...j.map.zones.values()].filter(z=>z.tideWing==='reserve'&&z.type==='宝箱').map(z=>z.id),

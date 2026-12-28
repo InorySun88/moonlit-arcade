@@ -1242,6 +1242,8 @@ async function boot(){
         stamp()
         if(view==='walk'&&!tour&&trip.active){
           play.walk(player,yaw,!vista&&!paused()?footDistance:0)
+          if(trip.state.node===493&&map.curtain?.ruins&&!vista&&!paused()&&!duel.active&&
+            trip.observeStarBridge(player,yaw,camera))play.fieldUI(true)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
             const opened=trip.fieldContact(player,yaw,fieldTime+=dt)
             if(opened?.alert){

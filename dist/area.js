@@ -279,7 +279,7 @@ export function buildMap(source){
     const deck=deckHeight(x,z,y,tread)
     if(deck!==undefined)return deck
     const tile=baseAt(x,z,y)
-    if(tile?.ruinFlights){const h=surfaceY(tile,x,z,y);if(h!==undefined)return h}
+    if(tile?.ruinFlights||tile?.ruinCrest){const h=surfaceY(tile,x,z,y);if(h!==undefined)return h}
     if(tile?.steps)for(const step of tile.steps){
       const {x:sx,z:sz,dx,dz,length,base}=step
       const forward=(sx-x)*dx+(sz-z)*dz,across=abs((sx-x)*dz-(sz-z)*dx)

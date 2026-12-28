@@ -1,4 +1,5 @@
 import {installPassages,ruinLinks,fallPose,fallProx} from './workshop-ruins-paths.js'
+import {V} from './geometry.js'
 // Chapter 01 ruined workshop layout. Keep the real room/cell IDs, original actors, events and guards.
 // This file is map data and geometry only: no story, encounters, save or battle mutation.
 export const ruinsVersion='02'
@@ -42,9 +43,38 @@ export function installRuins(zones,arches,w,block,walls){
   zones.get(858).shrine=locate(858,56,32)
   // Keep the east resting place clear of the landing from the broken deck.
   zones.get(910).shrine=locate(910,55,53)
+  zones.get(924).shrine=locate(924,59,54)
   const lookout=locate(855,57,41),galleryGlimpse=locate(828,57,38);lookout.ruinBalcony=true;galleryGlimpse.ruinGlimpse=true
   const starView=locate(967,52,51);starView.ruinExteriorLook=true;
-  const far=[489,491,495].map(id=>zones.get(id).cells[0]);w.ruins={shafts,drops,flights,lifts,broken,region,lookout,galleryGlimpse,starView,landmarks:far,exterior,fractures}
+  // The eastern parapet overlooks the far half of the lost skywalk.
+  // Both its gap and the way in through the chart store are real apertures.
+  const watch=locate(493,50,55),trigger=w.jump.to,edge=arches.find(e=>e.cell===trigger&&e.other.id===967)
+  const crest={x:76,z:-399,h:trigger.h,run:2.64,rise:1.68,half:1.54}
+  const cart={key:'ruins:star-cart',name:'星图车',trigger,portal:edge,watch,open:false,
+    x:edge.x,z:edge.z+1.07,shift:2.29,mark:V(crest.x+1.93,crest.h+4.92,crest.z+.48)}
+  edge.gate=cart
+  w.devices.push(cart)
+  const close=(x,z,rx,rz,top,gate)=>Object.assign(block(x,z,rx,rz,top),{layer:trigger.h,gate})
+  for(const s of [-1,1])close(edge.x+s*1.69,edge.z,.68,.61,4.8)
+  close(edge.x,edge.z,1.04,.6,4.8,cart)
+  // The wheels stay in the same two collision bins for the whole stroke.
+  const body=close(cart.x,cart.z,1.05,.5,2.04)
+  Object.defineProperty(body,'x',{get:()=>cart.open?cart.rollingX??cart.x+cart.shift:cart.x})
+  Object.assign(block(75.63,-375.59,2.84,.96,2.41),{layer:watch.h})
+  for(const s of [-1,1])Object.assign(block(72.2,watch.z+s*2.43,.91,1.37,4.74),{layer:watch.h})
+  for(const e of walls)if((e.cell===watch||e.cell.id===493&&e.cell.v===56)&&e.nz===-1||
+    e.cell.id===973&&e.cell.u===53&&e.nz===1){
+    e.starArcade=true
+    e.block.top=.72
+  }
+  for(const u of [53,54]){
+    const t=locate(973,u,56),a=u===53?-3.8:3.8,b=a-Math.sign(a)*crest.run
+    t.ruinCrest=crest
+    t.ruinCuts=[[-3.8,Math.min(a,b),3.8,Math.max(a,b)]]
+    t.ruinRoof=true
+  }
+  for(const s of [-1,1])close(crest.x+s*(3.8+crest.half)/2,crest.z,(3.8-crest.half)/2,crest.run,1.02)
+  const far=[489,491,495].map(id=>zones.get(id).cells[0]);w.ruins={shafts,drops,flights,lifts,broken,region,lookout,galleryGlimpse,starView,landmarks:far,exterior,fractures,cart,crest}
   return w.ruins
 }
 // The run-up ramps start flush from any side. A continuous bevel prevents one-step spikes;
@@ -73,14 +103,15 @@ export function ladderAxis(g){
 // Only the actual closed, first-pass route receives its single local pacing allowance.
 // Optional and revisited cells have full ordinary risk. Both real guard fights, all
 // enemy tables, the RNG, the accumulated field distance and the Continue format are unchanged.
-const firstSpines=[[[751,36],[752,1],[754,3],[760,10],[768,2],[770,5],[778,7],[786,6],[789,1],[791,1],[792,2],[795,1],[796,14],[800,7],[804,3],[805,2],[807,6],[814,5],[815,28],[819,3],[820,192],[821,1],[822,14],[823,9],[827,1],[829,7],[830,2],[833,3],[840,3],[841,11],[842,1],[844,3],[850,14],[851,26],[854,6],[855,7],[857,1],[858,3],[859,7],[861,3]],[[881,84],[883,3],[885,5],[889,3],[890,1],[892,2],[894,3],[898,3],[899,3],[906,3],[907,14],[910,7],[915,4],[917,15],[920,3],[921,1],[922,12],[924,1],[925,1],[926,1],[935,15],[936,5],[937,5],[938,1],[939,1],[940,7],[944,2],[948,7],[949,12],[956,1],[960,3],[965,3],[967,3],[973,11],[977,9],[979,5],[981,3],[987,1]]]
+const firstSpines=[[[751,36],[752,1],[754,3],[760,10],[768,2],[770,5],[778,7],[786,6],[789,1],[791,1],[792,2],[795,1],[796,14],[800,7],[804,3],[805,2],[807,6],[814,5],[815,28],[819,3],[820,192],[821,1],[822,14],[823,9],[827,1],[829,7],[830,2],[833,3],[840,3],[841,11],[842,1],[844,3],[850,14],[851,26],[854,6],[855,7],[857,1],[858,3],[859,7],[861,3]],[[493,3],[881,84],[883,3],[885,5],[889,3],[890,1],[892,2],[894,3],[898,3],[899,3],[906,3],[907,14],[910,7],[915,4],[917,15],[920,3],[921,1],[922,12],[924,1],[925,1],[926,1],[935,15],[936,5],[937,5],[938,1],[939,1],[940,7],[944,2],[948,7],[949,12],[956,1],[965,2],[967,3],[968,7],[973,11],[977,9],[979,5],[981,3],[987,1]]]
 export function moveRuinPacing(zones){
   for(const z of zones.values())if(z.id>=750&&z.id<990){
     z.workshopPace=undefined
     for(const t of z.cells)t.workshopPace=undefined
   }
   firstSpines.forEach((list,n)=>{
-    const pace={scale:n?.38:.15,complete:s=>!!s.visited?.['0:'+(n?92:22)]}
+    // East includes eight extra bays out to the broken bridge and back.
+    const pace={scale:n?.34:.15,complete:s=>!!s.visited?.['0:'+(n?92:22)]}
     for(const [id,mask] of list){const z=zones.get(id);z.workshopPace=pace;z.cells.forEach((t,i)=>{if(mask&(1<<i))t.workshopPace=pace})}
   })
 }

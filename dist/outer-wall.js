@@ -17,7 +17,6 @@ import {plan as clockWing,buildWing as buildClock} from './ward-clock.js'
 const sides=[-1,1],slate=0x47485e,ash=0x85899b,silver=0xceced1,iron=0x323340
 const gold=0xdca461,ink=0x15233c,wine=0x812438
 const warm=new T.Color(3.1,1.29,.36),cold=new T.Color(.42,1.4,1.91)
-const height=t=>t.h+(t.id===43?14.5:t.h<0||t.id>=600&&t.id<990||t.id>=86&&t.id<=91?8.04:9.6)
 
 export function buildOuterWall(parts){
   const {layout}=parts
@@ -126,6 +125,9 @@ const decor={
 
 function stonework(parts){
   const {layout,put,box,kit:k,m,cube,arch,plane,lanterns}=parts
+  // The observatory slab starts 8.40 m above the lower paving.
+  const height=t=>t.h+(layout.curtain.ruins&&t.id>=870&&t.id<990?8.44:
+    t.id===43?14.5:t.h<0||t.id>=600&&t.id<990||t.id>=86&&t.id<=91?8.04:9.6)
   const fitting=wallFittings(parts,true),used=new Map()
   const spandrel=new T.Shape().moveTo(-3.81,0).lineTo(-2.28,0)
     .quadraticCurveTo(-2.28,1.56,0,2.66).quadraticCurveTo(2.28,1.56,2.28,0)
@@ -211,7 +213,7 @@ function stonework(parts){
       if(!hall)put(k.pinnacle,m.edge,u,spring,v,.38,1.33,.38,silver,r)
     }
     if(!hall)return
-    const top=stair&&cell.above&&other.above?base+8.04:
+    const top=stair&&cell.above&&other.above?base+(layout.curtain.ruins&&cell.id>=870&&cell.id<990?8.44:8.04):
       Math.max(cell.zone.inside?height(cell):h,other.zone.inside?height(other):h,spring+2.86)
     put(haunch,m.stone,x,spring,z,1,1,1,ash,r,0,0,108)
     for(const a of sides)box(x+nz*a*3.047,(spring+y)*.5,z-nx*a*3.047,1.521,spring-y,.85,m.stone,ash,r)

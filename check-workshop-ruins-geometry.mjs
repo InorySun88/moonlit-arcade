@@ -9,6 +9,21 @@ const m=buildMap(data),base=buildMap({...data,ruinedWorkshops:false})
 const focus=(m,id)=>m.zones.get(id).cells[0],p=t=>({x:t.x,y:t.h,z:t.z})
 const shortest=(from,to)=>{const q=wallDirections(m,to),a=[];for(let t=from;t;t=q.get(t)?.to)a.push(t);assert.equal(a.at(-1),to);return a}
 const way=(from,to)=>shortest(focus(m,from),focus(m,to))
+const {cart,crest}=m.curtain.ruins
+assert(!wallDirections(m,focus(m,967)).has(cart.trigger))
+assert.equal(shortest(cart.trigger,cart.watch).length,5)
+for(let dx=-3.2;dx<=3.2;dx+=.1){
+ const q=p(cart.trigger);q.x+=dx
+ assert(!move(q,q.x,cart.portal.z-1.2)&&q.z>cart.portal.z,'bypass beside the chart cart')
+}
+cart.open=true
+assert(!m.clear(cart.x+cart.shift,cart.z,.29,0,cart.trigger.h),'parked trolley lost collision')
+for(const sign of [-1,1]){
+ const q={x:crest.x,y:crest.h,z:crest.z+3.8*sign}
+ assert(move(q,crest.x,crest.z)&&Math.abs(q.y-crest.h-crest.rise)<.01,'missing bridge crown')
+ assert(!move(q,crest.x+2.1,crest.z)&&q.x<=crest.x+crest.half)
+ assert(move(q,crest.x,crest.z-3.8*sign)&&Math.abs(q.y-crest.h)<.01)
+}
 function move(P,x,z,limit=100){for(let k=0;k<limit;k++){const dx=x-P.x,dz=z-P.z,len=Math.hypot(dx,dz);if(len<.005)return true;const old=[P.x,P.z],f=Math.min(1,.115/len);m.walk(P,dx*f,dz*f,.29);if(Math.hypot(P.x-old[0],P.z-old[1])<.001)return false}return false}
 for(const [a,b,ids,levels,before] of [[38,22,[751,850,855,859,823,795,820,805,778,789,814,858,851,840],[0,1,2,3,2,1,2,1,0,1,2,3],124],[495,92,[973,977,987,956,944,915,906,936,940,937,910,881,922,892,37],[3,2,1,2,1,0,1,0],146]]){
  assert.equal(wallDirections(base,focus(base,b)).get(focus(base,a)).steps,before)
@@ -30,6 +45,7 @@ const {loadTestRules}=await import('./load-test-rules.mjs');loadTestRules(rd)
 const {createJourney}=await import('./dist/rpg.js')
 createJourney(JSON.parse(rd('rules/world-map.json')),m,null,221,'challenge')
 const W=m.curtain;
+assert(!cart.open);cart.open=true
 // No fresh approach through the destroyed side gate. An older pose at
 // the former edge can retreat onto the same tile, never cross the rift.
 const court=m.zones.get(85).cells.filter(t=>t.ruinCuts)

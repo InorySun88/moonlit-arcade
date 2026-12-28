@@ -68,12 +68,13 @@ for(const seed of [14,221,4027]){
 
   const start=where(run)
   assert(!wallDirections(run.map,start).has(run.map.curtain.breach.edge.other))
-  const reachable=wallDirections(run.map,start,false),receipts=[]
+  const receipts=[]
   for(const [key,cache] of Object.entries(caches)){
     const [room,explicit]=key.split(':').map(Number)
     const cell=explicit||X.endCell(X.layout(run.room(room)))
     const at=tile(run,room,cell)
-    assert(reachable.has(at),'unreachable without optional shortcuts: '+key)
+    // This reverse tree must end at the chest. A fallen ledge can make the trip one-way.
+    assert(wallDirections(run.map,at,false).has(start),'unreachable without optional shortcuts: '+key)
     assert(!run.enter(at,0)?.items?.length,'entry gave chest loot: '+key)
     assert.equal(run.prompt(),'开启宝箱')
     const result=run.interact()
@@ -119,7 +120,9 @@ for(const seed of [14,221,4027]){
       assert(!run.enter(g.trigger,0).ok&&!g.open) // Name Register lies wholly behind the tide ward.
     }else{
       assert(run.enter(g.trigger,0)?.ok)
-      assert(run.interact().ok&&g.open)
+      const result=run.interact()
+      if(g.ruinBlocked)assert(!result.ok&&!g.open,g.name)
+      else assert(result.ok&&g.open,g.name)
     }
   }
   const red=JSON.parse(JSON.stringify(s.souls.red))

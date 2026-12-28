@@ -19,6 +19,38 @@ export const noReveal=new Set([758,779,784,794,835,836,838,839,864,865,868,869,
  873,896,897,903,904,958,959,988])
 // The impact entered above the west gate. Its cone widens towards the roof.
 const distance=(x,y,z)=>Math.hypot(x-39,(y-22)*.67,z+413)
+
+// Depth of the torn slab measured from its exposed edge in metres.
+// Read north/south edges west to east, east/west edges north to south.
+// At the heart of the breach only the stone above the spine beam remains.
+// The shaft, stair heads, and the landings of the one-way drops stay intact.
+const tornSlabs=[
+ [881,1,{W:[1.6,2.16,2.55,3.4],S:[2.67,2.21,1.75,.64]}],
+ [881,3,{W:[2.42,1.83,1.54,1.6]}],[881,5,{W:[2.13,2.58,2.91,2.42]}],
+ [881,7,{W:[.86,1.23,1.86,2.13]}],[889,1,{W:[.32,.84,1.71,.86]}],
+ [905,1,{W:[3.88,3.14,2.85,4.47],S:[4.11,3.2,2.86,2.2]}],
+ [905,2,{S:[2.2,2.68,2.43,1.07]}],
+ [910,1,{W:[.45,.73,1.16,3.02],S:[2.93,2.52,2.22,1.42]}],
+ [910,4,{W:[2.36,2.95,2.24,.45]}],
+ [915,2,{N:[2.13,2.86,2.54,3.07]}],[915,3,{N:[3.07,2.69,2.13,1.25]}],
+ [915,4,{N:[4.31,3.07,2.78,5.62],E:[3.72,3.12,2.49,1.17],W:[3.9,2.46,2.91,1.26]}],
+ [938,1,{S:[2.54,2.98,2.36,1.98]}],
+ [939,1,{S:[1.98,2.46,2.98,2.5]}],[939,2,{N:[6.17,3.18,2.84,5.82]}],
+ [944,1,{W:[2.89,3.04,2.48,2.93],E:[2.36,2.89,3.11,2.73]}],
+ [944,2,{W:[2.14,2.76,3.09,2.89]}],
+ [948,1,{W:[2.54,2.99,2.67,2.14],E:[2.65,2.28,2.9,2.36]}],
+ [948,2,{N:[2.5,2.99,2.48,2.21]}],[948,3,{N:[2.21,2.69,2.19,1.22],S:[2.65,3.03,2.77,2.26]}],
+ [953,1,{N:[3.12,2.54,2.87,2.45],S:[2.36,2.93,2.52,2.89],W:[4.42,3.09,2.79,4.64]}],
+ [953,2,{S:[2.89,3.03,2.68,2.07]}],[953,3,{W:[2.08,2.66,3.03,2.43],E:[2.34,3.04,2.61,1.92]}],
+ [965,1,{W:[3.11,2.79,3.02,2.36],E:[2.51,3.05,2.66,2.27]}],
+ [965,2,{N:[3.14,2.73,3.01,2.57]}],
+ [968,2,{N:[2.79,3.16,2.92,3.07],S:[2.96,2.69,3.15,2.77]}],
+ [968,3,{N:[3.07,2.72,2.97,3.14],S:[2.77,3.05,2.81,3.11]}],
+ [977,1,{W:[2.63,3.07,2.53,1.92],E:[2.47,2.88,3.08,2.29]}],
+ [977,2,{N:[2.85,3.06,2.67,2.98],S:[3.08,2.53,2.92,2.58],W:[4.14,2.7,3.05,4.25]}],
+ [977,3,{N:[2.98,2.59,3.12,2.41],S:[2.58,3.03,2.83,2.05]}],
+ [977,5,{E:[5.39,3.17,2.88,4.51],S:[1.92,2.63,3.09,4.64]}]
+]
 export function ruinLinks(set,key){for(const [a,b]of reopen)set.add(key(a,b));set.add(key(751,754))}
 export function axis(p,x,z){switch(p.rot){case 0:return [x,z];case 1:return [-z,x];case 2:return [-x,-z];default:return [z,-x]}}
 export function worldPoint(p,x,z,y){const [a,b]=axis(p,x,z);return {x:p.low.x+a,z:p.low.z+b,y}}
@@ -57,7 +89,7 @@ export function installPassages(zones,w,arches,walls,block){
   wall.x=cx;wall.z=cz;wall.h=at
   Object.assign(block(cx,cz,e.nx?.38:2.36,e.nx?2.36:.38,2.26),{layer:at,late:true})
  }
- for(const local of ['973/977','937/938','912/915']){
+ for(const local of ['973/977','933/937','937/938']){
   const shutter=arches.find(e=>pair(e.cell.id,e.other.id)===local)?.gate
   if(!shutter)throw Error('Missing historic return shutter '+local)
   shutter.ruinSheared=shutter.open=true // permanently collapsed to one side
@@ -101,6 +133,20 @@ export function installPassages(zones,w,arches,walls,block){
  // Keep the run-up (x + 3.1) and the full landing. The cracked coping
  // ends over the existing one-way jump edge.
  w.jump.from.ruinCuts=[[3.24,-1.51,3.8,1.36],[3.52,-2.38,3.8,-1.51],[3.57,1.36,3.8,2.24]]
+ for(const [id,n,edges] of tornSlabs){
+   const t=zones.get(id).cells[n-1],band=[-3.8,-1.83,-.62,1.61,3.8]
+   t.starCuts=[]
+   t.ruinBrokenDeck=true
+   if(!t.above)t.ruinRoof=true
+   for(const [face,depth] of Object.entries(edges))for(const [i,d] of depth.entries()){
+     const a=band[i],b=band[i+1],rect=face==='N'?[a,-3.8,b,d-3.8]:face==='S'?[a,3.8-d,b,3.8]:
+       face==='W'?[-3.8,a,d-3.8,b]:[3.8-d,a,3.8,b]
+     const [x,z,X,Z]=rect
+     t.starCuts.push(rect)
+     Object.assign(block(t.x+(x+X)/2,t.z+(z+Z)/2,(X-x)/2,(Z-z)/2,.8),{layer:t.h,late:true})
+   }
+   ;(t.ruinCuts??=[]).push(...t.starCuts)
+ }
  for(const [id,zone] of zones)if(id>=870&&id<990&&!noReveal.has(id)){
    for(const t of zone.cells)if(!t.above&&distance(t.x,t.h+8,t.z)<13+t.h*.68)t.ruinRoof=true
  }
@@ -114,6 +160,10 @@ export function installPassages(zones,w,arches,walls,block){
      continue
    }
    if(e.other||e.seal||!e.block||t.id<750||t.id>=990||noReveal.has(t.id))continue
+   if(t.starCuts){
+     e.starArcade=true;e.block.top=.8;exterior.push(e)
+     continue
+   }
    const hard=t.zone.type==='通道'||t.zone.type==='楼梯'
    const sight=t.id===967&&t.u===52&&t.v===51&&e.nx===-1
    const gable=t.id===987&&t.u===59&&t.v===56&&e.nz===1
@@ -150,6 +200,8 @@ export function installPassages(zones,w,arches,walls,block){
  return {flights,drops,broken,region,locate,exterior,fractures}
 }
 export function surfaceY(t,x,z,y){
+ const c=t?.ruinCrest
+ if(c&&snap(x-c.x)<=c.half&&snap(z-c.z)<=c.run)return c.h+c.rise*(1-snap(z-c.z)/c.run)
  for(const p of t?.ruinFlights||[]){const [lx,lz]=local(p,x,z),paths=p.path,vals=[]
   for(let i=1;i<paths.length;i++){
    const [a,b,h]=paths[i-1],[c,d,j]=paths[i],dx=c-a,dz=d-b,n=dx*dx+dz*dz,t0=((lx-a)*dx+(lz-b)*dz)/n,f=range(0,1,t0)

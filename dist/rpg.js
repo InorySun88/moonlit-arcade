@@ -380,6 +380,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const curtain=state.roomExploration?.outerWall||0
     for(const g of [...wall.devices,...wall.mirrors])
       g.open=g.ruinBlocked?false:g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
+    // Existing journeys that already crossed the threshold keep their route.
+    if(wall.ruins&&state.visited?.['0:967'])wall.ruins.cart.open=true
     syncObservatory(wall,state)
     for(const a of maps)if(a?.survey)restoreSurvey(a,state)
     const mask=state.roomExploration?.avenueGates||0
@@ -397,7 +399,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(at.zone!==0||!at.visited?.[key]||!p||![p.x,p.y,p.z,p.yaw].every(Number.isFinite))return
     const zone=entry.zones.get(id),log=at.roomExploration.rooms
     if(zone){
-      if(rollback||![37,89,439,440].includes(id)||restoreCell(entry,p))return
+      if(restoreCell(entry,p)||![37,89,90,439,440,493,495].includes(id)&&(id<870||id>=990))return
     }else if(id<870||id>=990)return
     // Some earlier openings are walls in the intact plan. Use its cell
     // mask and stair height here. The destination still has to pass valid().
@@ -409,7 +411,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       // On the widened turn both flights retain the same horizontal
       // coordinates. The lost end of 89 retreats to its own landing.
       const t=zone.cells.find(t=>t.u===old.u&&t.v===old.v)
-      if(id===89)Object.assign(p,{x:t.x,y:t.h,z:t.z})
+      if(!t)return
+      if(id===89||id===90||id===493||id===495||id>=870)Object.assign(p,{x:t.x,y:t.h,z:t.z})
       else p.y=entry.floor(p.x,p.z,false,p.y)
       return
     }
@@ -856,13 +859,32 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       return first
     }
   }
+  // The sighting is earned on foot, with the far star and the walkway in
+  // frame. Merely visiting the battlement or using the free camera cannot do it.
+  function observeStarBridge(pos,yaw,camera){
+    const c=wall.ruins?.cart
+    if(!c||c.open||s.roomExploration.starBridgeSeen||location!==c.watch||s.battle||receipt||!ready)return
+    if(Math.abs(pos.x-c.watch.x)>2.29||pos.z>c.watch.z+.18||Math.abs(pos.y-c.watch.h)>.1)return
+    const b=wall.ruins.crest,point=c.mark.clone()
+    const framed=p=>Math.abs(p.x)<.81&&Math.abs(p.y)<.86&&Math.abs(p.z)<1
+    if(!framed(point.project(camera))||!framed(point.set(b.x,b.h+b.rise,b.z).project(camera)))return
+    s.roomExploration.starBridgeSeen=true
+    save(pos,yaw)
+    return true
+  }
+  function nearCart(p){
+    const c=wall.ruins?.cart
+    return c&&!c.open&&s.roomExploration.starBridgeSeen&&p&&Math.abs(p.x-c.x)<1.18&&Math.abs(p.z-c.z)<1.85
+  }
   function enter(pos,yaw,transferred=false){
     const tile=map.at(pos.x,pos.z,pos.y??pos.h)
     if(!ready||!tile||s.battle||receipt||s.gameOver)return
     if(location===tile){
-      if(tile.ruinDrop){
+      if(tile.ruinDrop||tile===wall.ruins?.cart.trigger){
         const before=!!dropAction()
+        const near=nearCart(lastFeet)
         if(lastFeet){lastFeet.x=pos.x;lastFeet.z=pos.z}else lastFeet={x:pos.x,z:pos.z}
+        if(near!==nearCart(lastFeet)){save(pos,yaw,true);return {ok:true}}
         if(before!==!!dropAction())return {ok:true,dropPrompt:true}
       }
       // A threshold can be approached without crossing a grid boundary.
@@ -884,7 +906,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const needleStep=map.foundry&&!transferred&&walkNeedleMark(s.roomExploration,location,tile)
     const sameRoom=location?.zone===tile.zone
     const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
-    location=tile;lastFeet=tile.ruinDrop?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
+    location=tile;lastFeet=tile.ruinDrop||tile===wall.ruins?.cart.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id),key=s.zone+':'+tile.id
     const freshWorkshop=tile.zone.workshopPace&&!s.visited[key]
@@ -1218,7 +1240,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       if(ladder&&!ladder.open&&ladder.trigger===location)return ladder
     }
     if(map.survey)return map.survey.devices.find(g=>!g.open&&g.trigger===location)
-    if(map.curtain)return wall.devices.find(g=>!g.open&&!g.ruinBlocked&&g!==wall.breach&&!g.outward&&g.trigger===location)
+    if(map.curtain)return wall.devices.find(g=>!g.open&&!g.ruinBlocked&&g!==wall.breach&&!g.outward&&g.trigger===location&&
+      (g!==wall.ruins?.cart||nearCart(lastFeet)))
     if(map.outerGate&&!wall.gate.open&&location===map.ports[0].cell)return wall.gate
     if(map.avenuePlan)return avenue.devices.find(g=>!g.open&&g.trigger===location)
   }
@@ -1348,6 +1371,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
       if(g===wall.winch||g===wall.royal)return '扳动机关'
+      if(g&&g===wall.ruins?.cart)return '移开星图车'
       if(location===wall.royal.doorway&&!wall.royal.open)return '查看工坊正门'
       if(g===wall.sluice)return '提起水脉沉闸'
       if(g===wall.gate)return '推开内城大门'
@@ -1679,7 +1703,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},
     get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node)},
-    get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
+    get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,observeStarBridge,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},

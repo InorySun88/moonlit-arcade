@@ -68,6 +68,10 @@ function avenueEntrance(map,state,tile){
   return front.route.has(tile||fujinoPost(map,state)||w.outer.back)?w.gate.trigger:w.postern.trigger
 }
 
+function observatoryTarget(w,seen){
+  const c=w.ruins?.cart
+  return c&&!c.open?(seen?c.trigger:c.watch):w.clock.trigger
+}
 export function wallTarget(map,state,tile){
   const w=map.curtain,throne=map.zones.get(43),seen=state.visited
   if(state.roomExploration.outerWall&crossed){
@@ -82,7 +86,7 @@ export function wallTarget(map,state,tile){
   if(!w.breach.open&&state.worldState?.receipts?.wall_guard_5?.status!=='done')return w.winch.exit.other
   if(!w.breach.open)return state.roomExploration.gateTalk?w.breach.trigger:w.outer.back
   if(w.clock.open)return throne.cells[0]
-  return seen['0:495']?w.clock.trigger:w.jump.to
+  return seen['0:495']?observatoryTarget(w,state.roomExploration.starBridgeSeen):w.jump.to
 }
 
 // The atlas shows one walkable plan at a time. Tower positions remain in
@@ -231,6 +235,7 @@ export function postGuards(map,nodes,court){
 export function operateWall(wall,g,inside=false){
   g.open=true
   wall.revision++
+  if(g===wall.ruins?.cart)return {ok:true,cut:true}
   if(g===wall.winch||g===wall.royal)return {ok:true,cut:true,event:{text:'某处的门开了。',en:'Somewhere, a gate opened.'}}
   const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
     g===wall.postern?'运酒暗门已开，穿过鹰门桥下即可抵达大道。':
@@ -321,11 +326,11 @@ function royalTurn(w,id,number,txt){
 
 // Read the first real doorway on the live route, not a stale list of room names.
 const observatoryWays=new WeakMap()
-function observatoryGuide(w,id,p,txt){
-  const m=w.observatoryMap,z=m.zones.get(id)
+function observatoryGuide(w,id,p,txt,seen){
+  const m=w.observatoryMap,z=m.zones.get(id),target=observatoryTarget(w,seen)
   let entry=observatoryWays.get(w)
-  if(!entry||entry.revision!==w.revision){
-    entry={revision:w.revision,way:wallDirections(m,w.clock.trigger)}
+  if(!entry||entry.revision!==w.revision||entry.target!==target){
+    entry={revision:w.revision,target,way:wallDirections(m,target)}
     observatoryWays.set(w,entry)
   }
   const way=entry.way,actual=p&&m.at(p.x,p.z,p.y??p.h)
@@ -340,9 +345,9 @@ function observatoryGuide(w,id,p,txt){
     at=next
   }
 }
-export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p){
+export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,starBridgeSeen=false){
   const cell=typeof p==='object'&&p&&'x' in p?(w.observatoryMap?.at(p.x,p.z,p.y??p.h)||p):p
-  if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495))return observatoryGuide(w,id,p,txt)
+  if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495||id===493&&w.ruins))return observatoryGuide(w,id,p,txt,starBridgeSeen)
   // A locked or adjacent return ladder is not the mandatory path. Its exact
   // interaction already explains the latch; the route sign must still point
   // at the next actual landing (including a one-way fall).

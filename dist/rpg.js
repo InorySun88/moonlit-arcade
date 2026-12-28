@@ -21,7 +21,7 @@ import {fallPose} from './workshop-ruins-paths.js'
 import {besideCart,seesStair} from './royal-breach.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
-import {birth,postGuards,operateWall,wallDirections,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
+import {birth,postGuards,operateWall,wallDirections,observatoryTarget,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {regions,upperGalleries,avenueGuardId} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
@@ -263,6 +263,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   let map=area(0)
   map.avenue=area(1)
   const wall=map.curtain,avenue=map.avenue.avenuePlan
+  // The atlas must end on this side of the locked chart cart, like the compass.
+  if(wall.ruins)map.routeTarget=()=>wall.breach.open&&!wall.clock.open&&!wall.ruins.cart.open?
+    observatoryTarget(wall,s.roomExploration.starBridgeSeen):undefined
   const north=area(cellar)
   area(2)
   // Share just the north-facing profile of the rebuilt outer curtain.
@@ -931,6 +934,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const framed=p=>Math.abs(p.x)<.81&&Math.abs(p.y)<.86&&Math.abs(p.z)<1
     if(!framed(point.project(camera))||!framed(point.set(b.x,b.h+b.rise,b.z).project(camera)))return
     s.roomExploration.starBridgeSeen=true
+    wall.revision++
     save(pos,yaw)
     return true
   }

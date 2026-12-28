@@ -68,7 +68,7 @@ function avenueEntrance(map,state,tile){
   return front.route.has(tile||fujinoPost(map,state)||w.outer.back)?w.gate.trigger:w.postern.trigger
 }
 
-function observatoryTarget(w,seen){
+export function observatoryTarget(w,seen){
   const c=w.ruins?.cart
   return c&&!c.open?(seen?c.trigger:c.watch):w.clock.trigger
 }

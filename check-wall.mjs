@@ -182,8 +182,10 @@ function journey(j,route,walk){
   if(w.ruins){
     assert(approach.has(791)&&!approach.has(755))
     assert(mainRoad(j.map).has(755))
+    assert(mainRoad(j.map).has(w.ruins.cart.watch.id)&&!mainRoad(j.map).has(967))
   }
   clearChartCart(j,reach)
+  if(w.ruins)assert(mainRoad(j.map).has(967))
   if(!['cellar','wax','north','river','posternKeep'].includes(route))operate(w.clock)
   if(route==='avenue'){
     // No map travel or health overrides. Visit the rites here, fight

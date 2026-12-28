@@ -22,6 +22,10 @@ export function bindModelQuality(select,renderer){
   const sync=()=>setModelQuality(select.value,renderer)
   sync();select.addEventListener('input',sync)
 }
+// Exact reviewed GLB layouts; attestation covers the JSON (including every view, image and
+// extension), not the large BIN. A re-export with a different layout keeps the stock parser.
+const roseFull={jsonBytes:1093804,binBytes:20353184,metadataHash:'288681e822e4e17674e8f666ed1d22efaeddab19bcdd1daea9ef77ea829519d8'}
+const fujinoFull={jsonBytes:287896,binBytes:10026360,metadataHash:'c616b23896b85b2cc1efdf5bd6757558a2678f2946a2ad6a30f65e094f14d8f6'}
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
   const required=id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
@@ -30,15 +34,19 @@ export async function readCharacterModel(id,tier,signal){
     plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
   const bones=id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
     id==='lord_6'?['Origin','Stem','LeftHand','RightHand','Vine0','Vine40']:undefined
-  try{return await readFiles(files,signal,required,bones,id==='lord_6'&&tier==='full'&&files.length===2&&
-    files[0]==='Qiangwei.glb.gz.1'&&files[1]==='Qiangwei.glb.gz.2')}
+  let owned
+  if(tier==='full'){
+    if(id==='lord_6'&&files.length===2&&files[0]==='Qiangwei.glb.gz.1'&&files[1]==='Qiangwei.glb.gz.2')owned=roseFull
+    else if(id==='fujino'&&files.length===1&&files[0]==='Fujino.glb')owned=fujinoFull
+  }
+  try{return await readFiles(files,signal,required,bones,owned)}
   catch(error){
     // A lost or damaged packed copy gets one try at the plain export, unless the actor has moved on.
     if(!plain||files.includes(plain)||signal.aborted||error?.name==='AbortError')throw error
     return readFiles([plain],signal,required,bones)
   }
 }
-async function readFiles(paths,signal,required,bones,roseFull=false){
+async function readFiles(paths,signal,required,bones,owned){
   const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal,...behind})
@@ -68,14 +76,15 @@ async function readFiles(paths,signal,required,bones,roseFull=false){
   }
   const data=await body.arrayBuffer()
   if(signal.aborted)throw signal.reason
-  const parse=loader=>roseFull?parseRoseFull(loader,data,base.href,signal):loader.parseAsync(data,base.href)
+  // A redirected single-file Fujino response is not the registered asset URL.
+  if(owned===fujinoFull&&first.url&&first.url!==new URL(paths[0],base).href)owned=null
+  const parse=loader=>owned?parseOwnedFull(loader,data,base.href,signal,owned):loader.parseAsync(data,base.href)
   return required?loadFieldModel(GLTFLoader,parse,required,bones,signal):parse(new GLTFLoader())
 }
 // r169 first copies the entire embedded BIN, then copies every buffer view out of it.
-// Only this Full export has a measured peak problem. Pin its reviewed JSON layout;
-// a new export/extension or a browser without Web Crypto simply gets the stock parser.
-async function parseRoseFull(loader,data,base,signal){
-  const jsonBytes=1093804,binBytes=20353184,start=28+jsonBytes
+// Only the two opted-in paths reach this check; a digest failure keeps Three's stock semantics.
+async function parseOwnedFull(loader,data,base,signal,{jsonBytes,binBytes,metadataHash}){
+  const start=28+jsonBytes
   const stock=()=>{if(signal.aborted)throw signal.reason;return loader.parseAsync(data,base)}
   if(!(data instanceof ArrayBuffer)||data.byteLength!==start+binBytes||!globalThis.crypto?.subtle)return stock()
   const h=new DataView(data)
@@ -86,13 +95,13 @@ async function parseRoseFull(loader,data,base,signal){
   let hash
   try{hash=new Uint8Array(await crypto.subtle.digest('SHA-256',metadata))}catch{return stock()}
   if(signal.aborted)throw signal.reason
-  if(Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('')!=='288681e822e4e17674e8f666ed1d22efaeddab19bcdd1daea9ef77ea829519d8')return stock()
+  if(Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('')!==metadataHash)return stock()
   const text=new TextDecoder().decode(metadata),json=JSON.parse(text)
-  return parseRoseViews(loader,json,text,base,data,start)
+  return parseOwnedViews(loader,json,text,base,data,start)
 }
 // No subarray escapes: a small persistent attribute must not keep the entire GLB alive.
 // Each loader is owned by one request. Do not change Three, the loader class, or other actors.
-async function parseRoseViews(loader,json,text,base,source,start){
+async function parseOwnedViews(loader,json,text,base,source,start){
   let whole
   const plugin=parser=>{
     const binary={

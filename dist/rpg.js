@@ -480,7 +480,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       let intact
       const originalPlan=()=>intact??=wall.intactPlan()
       for(const [at,pose] of [[state.checkpoint,data.checkpoint],[state,data.place]]){
-        if(wall.ruins&&!Object.hasOwn(data,'observatoryRevision'))retreatFromCollapse(at,pose,at===state.checkpoint,originalPlan)
+        // The first collapse left these rooms standing. Migrate only those
+        // old positions, using the same original footprint and visit checks.
+        const lostInRevision2=data.observatoryRevision===1&&[883,889,890,893,894,920,921,933,937,938,939].includes(at.node)
+        if(wall.ruins&&(!Object.hasOwn(data,'observatoryRevision')||lostInRevision2))retreatFromCollapse(at,pose,at===state.checkpoint,originalPlan)
         // Never infer progress from a bad saved location. Limit compatibility
         // strictly to a prior pose in one of the newly gated, flat doorways.
         if(!wall.ruins&&at.zone===0&&at.node>=870&&at.node<990){
@@ -608,7 +611,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         return
       }
       if(already&&raw===null){storageError=saveProblems.deleted;suspend();return}
-      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,observatoryRevision:wall.ruins?1:undefined,state:saveProgress(s),place,checkpoint,receipt}))
+      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(s),place,checkpoint,receipt}))
       original=undefined
       already=true;storageError=null
       return true

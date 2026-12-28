@@ -1,6 +1,6 @@
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
 import {surfaceY,unsupported} from './workshop-ruins-paths.js'
-import {region as ruinSector} from './workshop-ruins-plan.js'
+import {region as ruinSector,ledges} from './workshop-ruins-plan.js'
 import {districts,thresholds} from './districts.js'
 import {cellarFloor} from './cellar-floor.js'
 import {cellar,cellarGates} from './cellar-plan.js'
@@ -51,9 +51,8 @@ export function buildMap(source){
     if(!region)Object.assign(zone,{inside:inside.includes(id),span:spans.includes(id),
       canopy:canopies.includes(id),grotto:grottos.includes(id),guard:guards[id]})
     zones.set(id,zone)
-    for(let i=0;i<w;i++)for(let j=0;j<d;j++){
-      if(mask&&!mask.some(([a,b])=>a===i&&b===j))continue
-      const cell={id,u:u+i,v:v+j,x:(v+j-46)*span,z:(1-u-i)*span,h:height,zone}
+    function addCell(u,v){
+      const cell={id,u,v,x:(v-46)*span,z:(1-u)*span,h:height,zone}
       const k=key(cell.u,cell.v),overlap=tiles.get(k)
       if(overlap&&region<=1){
         const stack=[cell]
@@ -67,6 +66,16 @@ export function buildMap(source){
         }
       }else tiles.set(k,cell)
       zone.cells.push(cell)
+    }
+    for(let i=0;i<w;i++)for(let j=0;j<d;j++){
+      if(mask&&!mask.some(([a,b])=>a===i&&b===j))continue
+      addCell(u+i,v+j)
+    }
+    if(!region&&ruinedWorkshops&&ledges[id]){
+      for(const [a,b] of ledges[id])addCell(a,b)
+      const rows=zone.cells.map(t=>t.u),cols=zone.cells.map(t=>t.v)
+      zone.u=min(...rows);zone.v=min(...cols)
+      zone.w=max(...rows)-zone.u+1;zone.d=max(...cols)-zone.v+1
     }
   }
   // Face the first votive across the nave, leaving the rear bell bay empty.
@@ -87,6 +96,7 @@ export function buildMap(source){
     return b
   }
   const offsets=new Map((region===1?flightBays:bays).map(([a,b,n])=>[pair(a,b),n]))
+  if(!region&&ruinedWorkshops)offsets.set(pair(925,926),59)
   const found=new Set()
   // What a tile meets across one of its four edges.
   function beside(cell,i){

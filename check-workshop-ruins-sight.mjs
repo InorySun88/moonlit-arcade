@@ -83,6 +83,37 @@ function viewFrom(t,eye,target,dt=.1){
  }
  console.log('Observatory walls opaque at eye level:',walls.length,'with high chips:',walls.filter(e=>e.starScar).length)
 }
+// Look up from inside. A frame, boss or rooftop ornament alone must not
+// pass as an opaque ceiling. The shaft sightlines are tested separately.
+{
+ const up=new T.Vector3(0,1,0)
+ let probes=0
+ for(const t of map.tiles.values()){
+   if(t.id<870||t.id>=990)continue
+   if(t.v>=57)assert(!t.ruinRoof&&!t.starCuts,'damage behind the east bearing wall '+t.id)
+   const next=t.above
+   if(t.ruinRoof||next&&next.h-t.h<9&&(next.cut||next.ruinCuts||next.ruinHole))continue
+   const eye=new T.Vector3(t.x,t.h+1.68,t.z)
+   const {objs}=viewFrom(t,eye,eye.clone().add(up))
+   const solid=objs.filter(o=>!o.material.transparent&&o.geometry.type==='BoxGeometry')
+   for(const [dx,dz] of [[0,0],[-3.34,-3.34],[3.34,-3.34],[-3.34,3.34],[3.34,3.34]]){
+     const ray=new T.Raycaster(eye.clone().add(new T.Vector3(dx,0,dz)),up,6.69,6.8)
+     assert(ray.intersectObjects(solid,false).length,'missing ceiling '+[t.id,t.u,t.v,dx,dz])
+     probes++
+   }
+ }
+ const rim=map.zones.get(977).cells[1],eye=new T.Vector3(rim.x,rim.h+1.68,rim.z)
+ assert(!new T.Raycaster(eye,up,6.69,6.8).intersectObjects(viewFrom(rim,eye,eye.clone().add(up)).objs,false).length,'impact sealed over')
+ // Three recesses have no fourth-floor tile at all. Their covers must
+ // survive free-camera culling along with the ordinary indoor ceilings.
+ const high=new T.Vector3(92,148,-414.2),down=new T.Vector3(0,-1,0)
+ const roofs=viewFrom(rim,high,high.clone().add(down)).objs.filter(o=>!o.material.transparent&&o.geometry.type==='BoxGeometry')
+ for(const [x,z] of [[76,-433.2],[98.8,-433.2],[98.8,-440.8],[83.6,-433.2],[98.8,-395.2]]){
+   const ray=new T.Raycaster(new T.Vector3(x,high.y,z),down,112.1,112.4)
+   assert(ray.intersectObjects(roofs,false).length,'open roof above east wing '+[x,z])
+ }
+ console.log('Solid observatory ceiling probes:',probes)
+}
 // The broken globe has fallen into the side gate, clear of the playable floor.
 // The working armillary in the shaft is checked separately below.
 {

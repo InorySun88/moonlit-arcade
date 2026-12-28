@@ -126,7 +126,8 @@ const decor={
 function stonework(parts){
   const {layout,put,box,kit:k,m,cube,arch,plane,lanterns}=parts
   // The observatory slab starts 8.40 m above the lower paving.
-  const height=t=>t.h+(layout.curtain.ruins&&t.id>=870&&t.id<990?8.44:
+  const observatory=t=>layout.curtain.ruins&&t.id>=870&&t.id<990
+  const height=t=>t.h+(observatory(t)?8.44:
     t.id===43?14.5:t.h<0||t.id>=600&&t.id<990||t.id>=86&&t.id<=91?8.04:9.6)
   const fitting=wallFittings(parts,true),used=new Map()
   const spandrel=new T.Shape().moveTo(-3.81,0).lineTo(-2.28,0)
@@ -167,15 +168,19 @@ function stonework(parts){
     p(k.giltRib,m.bronze,0,.34,.67,2.49,7.84*tall,.079,gold)
     for(const a of sides)p(k.clusteredPier,m.edge,a*3.53,0,.43,.27,8.84*tall,.27,ash)
   }
+  // An indoor flight or inspection shaft opens the floor between rooms.
+  // Only damage to the roof itself opens the observatory to the sky.
+  const roof=t=>!t.ruinRoof&&!t.ruinBalcony&&(observatory(t)?
+    !t.above||t.above.h-t.h>9:!t.above&&!t.ruinShaft&&!t.ruinRoom)
   for(const zone of layout.zones.values()){
     if(zone.grotto||!zone.inside)continue
-    const {x,z}=zone.cells[0],top=height(zone.cells[0])
+    const {x,z}=zone.cells[0],top=height(zone.cells[0]),range=observatory(zone)?190:104
     const midX=(zone.v-46+(zone.d-1)/2)*7.6,midZ=(1-zone.u-(zone.w-1)/2)*7.6
     // Where two floors coincide, the cut slab above is already the ceiling.
-    if(zone.cells.length===zone.w*zone.d&&!zone.cells.some(t=>t.above||t.ruinShaft||t.ruinRoom||t.ruinBalcony||t.ruinRoof))
-      box(midX,top+.23,midZ,7.6*zone.d+.76,.46,7.6*zone.w+.76,m.stone,slate,0,104)
-    else for(const t of zone.cells)if(!t.above&&!t.ruinShaft&&!t.ruinRoom&&!t.ruinBalcony&&!t.ruinRoof)
-      box(t.x,top+.23,t.z,8.36,.46,8.36,m.stone,slate,0,104)
+    if(zone.cells.length===zone.w*zone.d&&zone.cells.every(roof))
+      box(midX,top+.23,midZ,7.6*zone.d+.76,.46,7.6*zone.w+.76,m.stone,slate,0,range)
+    else for(const t of zone.cells)if(roof(t))
+      box(t.x,top+.23,t.z,8.36,.46,8.36,m.stone,slate,0,range)
     if(!decor[zone.id])continue
     for(const t of zone.cells){
       if(t.above?.cut||t.ruinShaft||t.ruinRoof)continue

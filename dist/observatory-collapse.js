@@ -594,7 +594,9 @@ export function observatoryCollapse(parts,fragments){
   for(const [u,n] of [[-26.4,7],[-25.2,6],[-24,3],[-22.8,4],[-21.6,2]])jagged(p,u,25.96,.3,n,1.49)
   // A clipped corner of the roof has come away with its supporting wall.
   p(cube,m.stone,22.8,6.37,3.82,22.81,12.84,7.57,slate,0,0,0,169)
-  p(cube,m.stone,30.36,18.49,3.82,7.59,11.55,7.57,slate,0,0,0,169)
+  // The bell stair turns inside this pier. Its crown rests on the two
+  // enclosing walls, with a free passage to the clapper room below.
+  p(cube,m.stone,30.36,22.86,3.82,7.59,2.81,7.57,slate,0,0,0,169)
   for(const u of [15.2,22.8,30.4]){
     for(const y of [0,6.69]){
       vault(p,u,y,9.92,6.69)
@@ -608,7 +610,7 @@ export function observatoryCollapse(parts,fragments){
   p(cube,m.stone,30.36,29.72,.14,7.59,10.4,.72,slate,0,0,0,156)
   for(const y of [14.58,20.18])lancet(p,30.4,y,7.7,1.44,3.64)
   lancet(p,30.4,28.17,.68,1.64,4.68)
-  pier(p,27.34,13.44,7.49,11.44)
+  pier(p,26.6,13.44,8.19,11.44)
   roof(30.35,25.53,4.89,7.12,8.77,.02,.38)
   // A broken springer leans out of the south gallery. Leave 967's actual
   // line of sight to the opposite merlon clear over this parapet.
@@ -669,6 +671,30 @@ export function observatoryCollapse(parts,fragments){
   box(22.8,10.23,-456,8.69,.61,38.46,m.trim,stone,0,133)
   const gable=new T.Shape().moveTo(-4.21,0).lineTo(0,2.47).lineTo(4.21,0).closePath()
   const infill=new T.ExtrudeGeometry(gable,{depth:38.09,bevelEnabled:false})
+  // The north return spans two recesses in the original fourth-storey
+  // footprint. Close the west cheek above the 955 sightline, not through it.
+  box(76,35.55,-433.2,7.64,.46,7.64,m.stone,slate,0,190)
+  box(72.2,31.07,-433.2,.78,8.64,7.64,m.stone,ash,0,164)
+  box(98.8,35.55,-437,7.64,.46,15.24,m.stone,slate,0,190)
+  // Continuous slate over the east bearing walls. The raised blue panes
+  // are bedded on the pitched shell all the way to the copper ridge.
+  for(const [x,bay,n] of [[87.4,-414.2,4],[102.6,-437,2]]){
+    const angle=Math.atan2(3.1,7.68),slope=Math.hypot(3.1,7.68)
+    put(infill,m.stone,x,35.68,-452.51,7.68/4.21,3.1/2.47,76.62/38.09,slate,0,0,0,190)
+    for(const s of sides){
+      const side=(d,y,z,width,h,len,mat,c,r=147)=>
+        put(cube,mat,x+s*(d*cos(angle)+y*sin(angle)),38.78-d*sin(angle)+y*cos(angle),z,width,h,len,c,0,0,-s*angle,r)
+      side(slope/2,.08,-414.2,slope+.21,.34,76.77,m.edge,0x5d6e91,190)
+      side(slope-.1,.26,-414.2,.29,.28,76.83,m.bronze,teal,167)
+      for(let i=-5;i<=5;i++)side(slope/2,.26,-414.2+i*7.6,slope+.1,.16,.19,m.trim,slate)
+      side(1.84,.39,bay,3.89,.32,n*7.6+.42,m.bronze,teal)
+      for(let i=0;i<n;i++)side(1.82,.55,bay+(i+.5-n/2)*7.6,3.47,.09,7.52,m.glass,0x719bbd)
+      for(let i=-n;i<=n;i++)side(1.83,.62,bay+3.8*i,3.9,.14,.15,m.bronze,i%2?teal:brass)
+    }
+    box(x,39.09,-414.2,.51,.46,77.12,m.bronze,teal,0,176)
+    box(x,39.44,bay,.56,.31,n*7.6+.9,m.bronze,brass,0,155)
+    for(const s of sides)put(k.pinnacle,m.edge,x,38.8,-414.2+s*37.92,.68,2.36,.68,stone,PI/4,0,0,158)
+  }
   put(infill,m.stone,22.8,10.4,-475.045,1,1,1,slate,0,0,0,153)
   for(const s of sides){
     put(cube,m.edge,22.8+s*2.11,11.64,-456,4.96,.38,38.3,slate,0,0,-s*.53,152)
@@ -709,14 +735,15 @@ export function observatoryCollapse(parts,fragments){
   }
   for(let i=6;i<=11;i++)arcade(p,-i*7.6,-11.2,i===6)
   for(const u of [0,7.6])arcade(corner,u,4,u>0)
-  // The chamfered end is visible from both the rift and the parapet.
-  for(const y of [0,8.96]){
-    pier(p,-41.8,y,2.61,4.3)
-    pier(p,-34.2,y,2.61,4.3)
-    vault(p,-38,y,2.61)
-    lancet(p,-38,y+1.01,.42,1.36,5.4)
-    p(cube,m.edge,-38,y+8.46,1.3,7.74,.92,3.58,stone,0,0,0,142)
-  }
+  // The lower vault faces out from the north wall of the passage to 37.
+  const lower=front(put,30.4,0,-452.2,PI)
+  for(const s of sides)pier(lower,s*3.8,0,.64,4.3)
+  vault(lower,0,0,.64)
+  lancet(lower,0,1.01,.49,1.36,5.4)
+  for(const s of sides)pier(p,-38+s*3.8,8.96,2.61,4.3)
+  vault(p,-38,8.96,2.61)
+  lancet(p,-38,9.97,.42,1.36,5.4)
+  p(cube,m.edge,-38,17.42,1.3,7.74,.92,3.58,stone,0,0,0,142)
   for(let i=0;i<6;i++)box(31.42-i*.49,1.49-i*.28,-455.04,.54,.33,4.51,m.trim,stone,0,113)
   box(30.22,.07,-455.04,3.02,.15,4.61,m.stone,slate,0,115)
   for(const s of sides){
@@ -730,6 +757,13 @@ export function observatoryCollapse(parts,fragments){
     box(x,36.55,z,8.94,.36,.36,m.bronze,teal,0,142)
     box(x,36.42,z,.36,.44,r*2+.27,m.bronze,brass,0,112)
     box(x,35.71,z,.69,.64,10.32,m.stone,slate,0,175)
+  }
+  // Task lights hang from the surviving cross vaults over the two landings.
+  for(const {high:t} of [...ruins.flights,...ruins.drops])if(t.id===936||t.id===987){
+    const y=t.h+6.36
+    box(t.x,y+.93,t.z,.12,1.42,.12,m.bronze,brass)
+    lamp(front(put,t.x,y,t.z),0,0,0,true)
+    lanterns.push(V(t.x,y,t.z))
   }
   // The broken ends of the gallery face each other across the void.
   for(const [u,y,d,w,s] of [[-12.4,26.93,-22.73,5.92,1],[15.26,27.06,.31,7.65,-1]]){

@@ -297,7 +297,7 @@ function explore(map,kit){
         for(let c=t;c;c=tree.get(c)?.to)trail.push(c)
         if(mask<5){
           assert.equal(trail.indexOf(w.jump.to),w.ruins?119:162,'approach to the Observatory')
-          assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),w.ruins?80:147,'first four-floor descent')
+          assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),w.ruins?78:147,'first four-floor descent')
           assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),7,'front gate to the lord')
         }else{
           assert(!trail.includes(w.jump.to)&&!trail.includes(w.clock.trigger))
@@ -679,10 +679,12 @@ export function checkCastle(newRun,world,slot,G){
   const eastArches=east.arches.filter(e=>insideObservatory(e.cell)&&insideObservatory(e.other)).length
   if(east.curtain.ruins)assert(bays.length<=120*.6,'at least 40% of the observatory must be destroyed')
   else assert.deepEqual([bays.length,eastArches],[120,145])
-  // The lower doorways of stairs 89 and 90 vanished with 879 and 912.
+  // Stair 90 now reaches the two remaining landings via three extra bays.
+  const landingTiles=east.curtain.ruins?3:0
+  // The replacement exits into 930 and 910 leave two fewer outside links.
   const missingExit=[879,912].filter(id=>!east.zones.has(id)).length
   assert.deepEqual([rooms-bays.length,tiles-bays.reduce((n,z)=>n+z.cells.length,0),doors-eastArches-royalDoors+missingExit,links,stops],
-    [2142-120,105835-349,2939-140-152,38,0])
+    [2142-120,105835-349+landingTiles,2939-140-152,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   Object.assign(explorer.state.roomExploration.chapterTwoSealRoute,{legacyChapel:true,legacyTowerMask:3})

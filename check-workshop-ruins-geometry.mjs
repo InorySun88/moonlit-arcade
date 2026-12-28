@@ -25,7 +25,7 @@ for(const sign of [-1,1]){
  assert(move(q,crest.x,crest.z-3.8*sign)&&Math.abs(q.y-crest.h)<.01)
 }
 function move(P,x,z,limit=100){for(let k=0;k<limit;k++){const dx=x-P.x,dz=z-P.z,len=Math.hypot(dx,dz);if(len<.005)return true;const old=[P.x,P.z],f=Math.min(1,.115/len);m.walk(P,dx*f,dz*f,.29);if(Math.hypot(P.x-old[0],P.z-old[1])<.001)return false}return false}
-for(const [a,b,ids,levels,before] of [[38,22,[751,850,855,859,823,795,820,805,778,789,814,858,851,840],[0,1,2,3,2,1,2,1,0,1,2,3],124],[495,92,[973,977,987,956,944,915,906,936,940,937,910,881,922,892,37],[3,2,1,2,1,0,1,0],146]]){
+for(const [a,b,ids,levels,before] of [[38,22,[751,850,855,859,823,795,820,805,778,789,814,858,851,840],[0,1,2,3,2,1,2,1,0,1,2,3],124],[495,92,[973,977,987,956,944,915,906,936,940,910,881,875,884,922,926,924,892,37],[3,2,1,2,1,0,1,0],146]]){
  assert.equal(wallDirections(base,focus(base,b)).get(focus(base,a)).steps,before)
  const path=way(a,b),rooms=path.map(t=>t.id);let ix=-1
  for(const id of ids){ix=rooms.indexOf(id,ix+1);assert(ix>=0,'missing '+id)}
@@ -67,6 +67,8 @@ for(const q of W.ruins.fractures){const {t,rect:[a,b,c,d],rails}=q,p0=p(t),x=t.x
 for(const office of [750,870]){
  const count=[0,0,0,0],lost=[0,0,0,0];for(const e of W.ruins.exterior)if(e.cell.id>=office&&e.cell.id<office+120)count[Math.round(e.cell.h/8.96)]++
  for(const f of W.ruins.fractures)if(f.t.id>=office&&f.t.id<office+120){const[a,b,c,d]=f.rect;lost[Math.round(f.t.h/8.96)]+=(c-a)*(d-b)}
+ for(const t of m.tiles.values())if(t.id>=office&&t.id<office+120&&t.starCuts)
+   lost[Math.round(t.h/8.96)]+=7.6**2-slabPanels({ ...t,ruinCuts:t.starCuts,ruinHole:false }).reduce((s,[,,w,d])=>s+w*d,0)
  assert(lost[3]>lost[2]&&lost[2]>lost[0]);console.log('exterior breaks',office,count,'additional deck loss m2',lost)
 }
 const star=W.ruins.starView,e=W.ruins.exterior.find(e=>e.cell===star&&e.nx===-1);assert(e);const foot=p(star);assert(!move(foot,e.x-.95,e.z,200));assert(m.at(foot.x,foot.z,foot.y)===star)

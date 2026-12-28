@@ -71,7 +71,6 @@ export function installRuins(zones,arches,w,block,walls){
     const t=locate(973,u,56),a=u===53?-3.8:3.8,b=a-Math.sign(a)*crest.run
     t.ruinCrest=crest
     t.ruinCuts=[[-3.8,Math.min(a,b),3.8,Math.max(a,b)]]
-    t.ruinRoof=true
   }
   for(const s of [-1,1])close(crest.x+s*(3.8+crest.half)/2,crest.z,(3.8-crest.half)/2,crest.run,1.02)
   const far=[489,491,495].map(id=>zones.get(id).cells[0]);w.ruins={shafts,drops,flights,lifts,broken,region,lookout,galleryGlimpse,starView,landmarks:far,exterior,fractures,cart,crest}
@@ -103,7 +102,7 @@ export function ladderAxis(g){
 // Only the actual closed, first-pass route receives its single local pacing allowance.
 // Optional and revisited cells have full ordinary risk. Both real guard fights, all
 // enemy tables, the RNG, the accumulated field distance and the Continue format are unchanged.
-const firstSpines=[[[751,36],[752,1],[754,3],[760,10],[768,2],[770,5],[778,7],[786,6],[789,1],[791,1],[792,2],[795,1],[796,14],[800,7],[804,3],[805,2],[807,6],[814,5],[815,28],[819,3],[820,192],[821,1],[822,14],[823,9],[827,1],[829,7],[830,2],[833,3],[840,3],[841,11],[842,1],[844,3],[850,14],[851,26],[854,6],[855,7],[857,1],[858,3],[859,7],[861,3]],[[493,3],[881,84],[883,3],[885,5],[889,3],[890,1],[892,2],[894,3],[898,3],[899,3],[906,3],[907,14],[910,7],[915,4],[917,15],[920,3],[921,1],[922,12],[924,1],[925,1],[926,1],[935,15],[936,5],[937,5],[938,1],[939,1],[940,7],[944,2],[948,7],[949,12],[956,1],[965,2],[967,3],[968,7],[973,11],[977,9],[979,5],[981,3],[987,1]]]
+const firstSpines=[[[751,36],[752,1],[754,3],[760,10],[768,2],[770,5],[778,7],[786,6],[789,1],[791,1],[792,2],[795,1],[796,14],[800,7],[804,3],[805,2],[807,6],[814,5],[815,28],[819,3],[820,192],[821,1],[822,14],[823,9],[827,1],[829,7],[830,2],[833,3],[840,3],[841,11],[842,1],[844,3],[850,14],[851,26],[854,6],[855,7],[857,1],[858,3],[859,7],[861,3]],[[493,3],[875,5],[881,14],[884,7],[885,5],[892,62],[898,3],[899,3],[906,3],[907,14],[910,36],[915,4],[917,15],[922,12],[924,3],[926,29],[935,15],[936,5],[940,60],[944,2],[948,7],[949,12],[956,1],[965,2],[967,3],[968,7],[973,11],[977,9],[979,5],[981,3],[987,1]]]
 export function moveRuinPacing(zones){
   for(const z of zones.values())if(z.id>=750&&z.id<990){
     z.workshopPace=undefined

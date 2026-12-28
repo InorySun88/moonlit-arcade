@@ -43,7 +43,7 @@ const grab=stage=>{
     delete saved.avenueRevision
   }
   if(j.map.curtain.ruins&&(!root||Object.hasOwn(saved,'observatoryRevision'))){
-    assert.equal(saved.observatoryRevision,1)
+    assert.equal(saved.observatoryRevision,2)
     delete saved.observatoryRevision
   }
   if(catalog.monsters.secret_9_0)for(const s of [saved.state,saved.state.checkpoint])

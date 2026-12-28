@@ -1027,7 +1027,18 @@ export function buildCastle(scene,layout,kit,lights){
   // The prefix keeps a margin for small moves, and one far instance keeps its
   // batch alive for every pass. In the first district, submit a batch to the
   // colour pass or the floor mirror only when this very frame can show it.
-  const eyes=region?null:[1,4].map(bit=>({bit,frustum:new T.Frustum(),matrix:new T.Matrix4()}))
+  // The Avenue and both Clock Tower levels share the exact colour test only;
+  // their shadow and reflected prefixes retain every original submission.
+  const chapterTwo=region===1||region===7||region===11
+  const eyes=(region===0?[1,4]:chapterTwo?[1]:[]).map(bit=>({bit,frustum:new T.Frustum(),matrix:new T.Matrix4()}))
+  // Opt in only the original castle surfaces with rigid vertex positions.
+  // A painter may make its own material (e.g. swaying wine jets or packed
+  // furniture flames) without the common animation defines; even a clone
+  // of an approved surface is not eligible. Unknown materials stay visible.
+  const rigidSurfaces=chapterTwo?new Set([m.enamel,m.fracture,m.stone,m.edge,m.trim,
+    m.floor,m.seal,m.bronze,m.plain,m.glow,m.glass,m.ruby,m.carpet,
+    m.triumph,m.westview,m.eastview,...m.artworks]):null
+  const trimmedBatches=chapterTwo?batches.filter(({mat})=>rigidSurfaces.has(mat)):batches
   const twin=new T.PerspectiveCamera(),item=new T.Matrix4()
   let trimmed=false,twinPlane
   function trim(camera,plane,refilled){
@@ -1036,22 +1047,27 @@ export function buildCastle(scene,layout,kit,lights){
     item.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     if(trimmed&&!refilled&&twinPlane===plane&&colour.matrix.equals(item))return
     colour.matrix.copy(item)
-    // The same reflected pose as the pipeline.
-    twin.position.copy(camera.position);twin.position.y=2*plane-camera.position.y
-    twin.up.set(0,-1,0)
-    camera.getWorldDirection(direction);direction.y*=-1
-    twin.lookAt(direction.add(twin.position));twin.updateMatrixWorld()
-    mirror.matrix.multiplyMatrices(camera.projectionMatrix,twin.matrixWorldInverse)
+    if(mirror){
+      // The same reflected pose as the pipeline.
+      twin.position.copy(camera.position);twin.position.y=2*plane-camera.position.y
+      twin.up.set(0,-1,0)
+      camera.getWorldDirection(direction);direction.y*=-1
+      twin.lookAt(direction.add(twin.position));twin.updateMatrixWorld()
+      mirror.matrix.multiplyMatrices(camera.projectionMatrix,twin.matrixWorldInverse)
+    }
     trimmed=true;twinPlane=plane
     for(const {frustum,matrix} of eyes)frustum.setFromProjectionMatrix(matrix)
-    for(const group of batches){
+    for(const group of trimmedBatches){
       const {obj,g,mat,layers}=group,n=obj.count
       // The shader spins these wheels, so their resting box says little.
       if(!n||mat===m.turn)continue
+      // Dense prefixes already amortize one draw over many placements; do
+      // not spend an unbounded per-frame scan trying to reject them.
+      if(chapterTwo&&n>16){obj.layers.mask=layers;continue}
       if(!g.boundingBox)g.computeBoundingBox()
       const seen=group.seen??=[0,0]
       let mask=layers
-      for(let e=0;e<2;e++){
+      for(let e=0;e<eyes.length;e++){
         const {bit,frustum}=eyes[e]
         if(!(layers&bit))continue
         // Start with the instance that was in view last time. The padding holds
@@ -1071,7 +1087,7 @@ export function buildCastle(scene,layout,kit,lights){
   }
   function update(pos,dt=0,camera,plane=0){
     const refilled=refill(pos,dt,camera,plane)
-    if(!eyes)return
+    if(!eyes.length)return
     if(camera)trim(camera,plane,refilled)
     else if(trimmed){
       trimmed=false

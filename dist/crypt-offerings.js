@@ -90,7 +90,7 @@ export function cryptShrineClearance(feet){
 }
 
 export function offerings({layout,kit:k,m,cube,drum,plane,ring,disc,put,lanterns}){
-  const walls=new Map(),ports=new Map(),fitted=new Map()
+  const walls=new Map(),fitted=new Map()
   const strips=[]
   for(const s of sides){
     strips.push(plane.clone().scale(1.84,.069,1).translate(0,.529*s,0))
@@ -100,7 +100,6 @@ export function offerings({layout,kit:k,m,cube,drum,plane,ring,disc,put,lanterns
   const rods=drum.clone().scale(.125,1,.125)
   const clear=cryptShrineClearance(layout.blocks)
   for(const e of layout.walls){
-    if(e.port)ports.set(e.cell.id,e)
     if(e.port||e.open||e.stair)continue
     for(const t of [e.cell,e.other]){
       if(!t||t.step||layout.survey.devices.some(g=>g.trigger===t))continue
@@ -129,7 +128,7 @@ export function offerings({layout,kit:k,m,cube,drum,plane,ring,disc,put,lanterns
         break
       }
     }
-    aisle(z,thread[z.kind],chosen)
+    aisle(z,thread[z.kind])
     // At the ends of the longer arcades, add low shelves below the upper
     // lancets. Avoid placing another tall altar in front of a return wall.
     for(const [dir,bays] of (walls.get(z.id)||[]).entries()){
@@ -301,26 +300,10 @@ export function offerings({layout,kit:k,m,cube,drum,plane,ring,disc,put,lanterns
     }
   }
 
-  // Trace actual walking links back to the event tile. Use a single central
-  // entrance on broad open frontages, and stop at the lip of each flight.
-  function aisle(room,dye,chosen){
-    const root=room.center,prev=new Map([[root,null]]),queue=[root],ends=new Map()
-    // Both rooms choose the same crossing even on a thirteen-bay open edge.
-    const cost=(t,to)=>Math.hypot(t.i-room.i,t.j-room.j)+
-      Math.hypot(to.i-to.zone.i,to.j-to.zone.j)+.00001*(t.i+to.i+t.j+to.j)
-    for(const t of queue)for(const {to} of t.links){
-      if(to.step||to.id!==room.id){
-        const key=to.step||to.id
-        if(!ends.has(key)||cost(t,to)<cost(...ends.get(key)))ends.set(key,[t,to])
-      }else if(!prev.has(to)){
-        prev.set(to,t)
-        queue.push(to)
-      }
-    }
-    for(const {e,t} of chosen)ends.set(e,[t,e])
-    const portal=ports.get(room.id)
-    if(portal)ends.set(portal,[portal.cell,portal])
-    const routes=new Map()
+  // A fixed processional axis and its centrepiece belong to the architecture.
+  // Do not branch from it to individual doors, shrines or route junctions.
+  function aisle(room,dye){
+    const root=room.center,routes=new Map([[root,new Set()]])
     const cool=['well','silt','ferry'].includes(room.kind)
     const cloth=cool?m.floor:m.carpet
     const drain=channels.has(room.id)
@@ -329,8 +312,7 @@ export function offerings({layout,kit:k,m,cube,drum,plane,ring,disc,put,lanterns
       if(!routes.has(t))routes.set(t,new Set())
       routes.get(t).add(Math.atan2(to.x-t.x,to.z-t.z))
     }
-    // Extend the processional runner beyond an offset doorway, stopping
-    // before the apron at the last solid bay. Keep separate wings distinct.
+    // Keep the original axial runner on contiguous level room cells.
     for(const sign of sides){
       let t=root
       for(;;){
@@ -339,15 +321,6 @@ export function offerings({layout,kit:k,m,cube,drum,plane,ring,disc,put,lanterns
         if(!next)break
         arm(t,next.to);arm(next.to,t)
         t=next.to
-      }
-    }
-    for(let [t,to] of ends.values()){
-      arm(t,to)
-      while(prev.get(t)){
-        const parent=prev.get(t)
-        arm(t,parent)
-        arm(parent,t)
-        t=parent
       }
     }
     for(const [t,turns] of routes){
@@ -386,11 +359,11 @@ export function offerings({layout,kit:k,m,cube,drum,plane,ring,disc,put,lanterns
             put(drum,m.bronze,x+sin(r)*3.017,h+.061,z+cos(r)*3.017,.151,.092,.151,gold,r,0,0,46)
           }
           for(const s of sides)put(cube,m.bronze,x,h+.074,z+s*.946,5.434,.048,.148,bronze,0,0,0,56)
-        }else if(t===root||turns.size>2){
-          const size=t===root?3.16:1.62
+        }else if(t===root){
+          const size=3.16
           put(disc,m.seal,x,h+.023,z,size,size,1,0xffe1a1,0,-q,0,81)
           put(ring,m.bronze,x,h+.027,z,size,size,.33,gold,0,-q,0,64)
-          if(t===root)for(const r of [0,q,PI,-q])
+          for(const r of [0,q,PI,-q])
             put(k.star,m.bronze,x+sin(r)*2.466,h+.042,z+cos(r)*2.466,.266,.438,.061,gold,r,-q,0,54)
         }else if(turns.size===2){
           const dir=[...turns]

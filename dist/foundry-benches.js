@@ -28,12 +28,11 @@ export function furnish(parts,height){
     const copper=cold?0x489d93:0xc67741
     const cloth=kind==='roof'?0x472153:cold?0x174a65:kind==='mould'?0x913420:0x941d34
     const glow=cold?aqua:fire
-    aisles(parts,room,cloth,copper)
     elevations(parts,room,height,cloth,copper,glow)
     for(const entry of room.stations){
       const {workshop:item,x,z,angle:r,rx,rz}=entry
       const stamp=front(put,x,h,z,r)
-      // Mortise the feet into a stone or bronze bed below the aisle inlay.
+      // Mortise the feet into a stone or bronze bed.
       // A recess spans the width of its bay. Freestanding stock has a smaller shoe.
       if(entry!==room.stations[0]){
         const w=rx+(entry.stock?.39:.48),d=rz+(entry.stock?.34:.53)
@@ -258,72 +257,6 @@ export function furnish(parts,height){
     }
   }
 }
-// Trace from each threshold along level cells to the room's actual centre.
-// Never paint a stair tread or cross a sealed wall. The existing grates,
-// encounter seals and animated channels sit above the inlay.
-function aisles({layout,kit:k,put,m,plane,cube},room,cloth,copper){
-  if(room.kind==='hall')return
-  const {id,center,h,kind}=room
-  const paths=new Map(),from=new Map([[center,null]])
-  const mark=(t,to)=>{
-    if(!paths.has(t))paths.set(t,new Set())
-    paths.get(t).add(to)
-  }
-  for(const [t] of from){
-    for(const {to} of t.links){
-      if(to.id===id&&!to.step){
-        if(!from.has(to))from.set(to,t)
-        continue
-      }
-      mark(t,to)
-      for(let b=t,a=from.get(t);a;b=a,a=from.get(a)){
-        mark(b,a);mark(a,b)
-      }
-    }
-  }
-  const clothRoad=['counter','mould','hammer'].includes(kind)||room.type==='祭坛'||room.type==='休息'
-  const velvet=clothRoad&&kind!=='flume'&&kind!=='sluice'&&kind!=='roof'
-  const edge=clothRoad?gold:copper
-  const mat=velvet?m.carpet:clothRoad?m.plain:m.floor
-  const tint=velvet?(kind==='mould'?0xffb07a:0xed8899):clothRoad?cloth:kind==='roof'?0x81769c:0x507780
-  for(const [t,to] of paths){
-    const {x,z}=t
-    const disc=(id===27||id===38)&&Math.hypot(center.x-x,center.z-z)<11
-    if(disc)continue
-    const exits=[...to]
-    const branch=(u,v)=>exits.some(a=>Math.sign(a.x-x)===u&&Math.sign(a.z-z)===v)
-    const flat=(a,b,w,d)=>put(plane,mat,a,h+.007,b,w,d,1,tint,0,-q,0,69)
-    const trim=(a,b,w,d)=>put(cube,m.bronze,a,h+.013,b,w,.009,d,edge,0,0,0,57)
-    const seal=t===center&&['休息','宝箱','祭坛'].includes(room.type)||
-      t.sides.some(e=>e.port)||layout.survey.devices.some(g=>g.trigger===t)
-    if(!seal)flat(x,z,3.5,3.5)
-    const end=seal?2.14:1.75,half=(3.8+end)/2,len=3.8-end
-    for(const s of sides){
-      if(branch(s,0)){
-        flat(x+s*half,z,len,3.5)
-        for(const d of sides){
-          trim(x+s*half,z+d*1.7,len,.073)
-          trim(x+s*half,z+d*1.54,len,.032)
-        }
-      }else if(!seal)trim(x+s*1.7,z,.087,3.5)
-      if(branch(0,s)){
-        flat(x,z+s*half,3.5,len)
-        for(const d of sides){
-          trim(x+d*1.7,z+s*half,.073,len)
-          trim(x+d*1.54,z+s*half,.032,len)
-        }
-      }else if(!seal)trim(x,z+s*1.7,3.5,.087)
-    }
-    if(t===center||seal)continue
-    const crossroads=to.size!==2||exits[0].i!==exits[1].i&&exits[0].j!==exits[1].j
-    if(crossroads||t.sides.some(e=>e.door)){
-      put(plane,m.bronze,x,h+.013,z,1.44,1.44,1,edge,PI/4,-q,0,42)
-      put(plane,mat,x,h+.017,z,1.24,1.24,1,tint,PI/4,-q,0,42)
-      put(k.star,m.bronze,x,h+.02,z,.57,.58,.1,gold,0,-q,0,41)
-    }
-  }
-}
-
 // Treat each side independently. A shared wall can carry the kiln's tool
 // rail on the hot side and a set of standpipes on the water side.
 function elevations({layout,kit:k,put,m,cube,drum,ring,disc,lanterns},room,height,cloth,copper,glow){

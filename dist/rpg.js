@@ -984,7 +984,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(ladder&&!ladder.open&&!ladder.ruin)return next.vintage||next.chapel?'悬梯只能从后区高处的归镜放下':'悬梯只能从后区七层的归镜放下'
     if(target.bolt&&!target.bolt.open&&target===target.bolt.trigger&&!s.visited[id+':'+target.id])return '须从塔内打开南扉'
     if((id===1||id===10||id===11)&&!s.visited[id+':'+target.id])
-      return id===1?'初访请沿路标步行':'请先从后区进入塔内'
+      return id===1?'初访请步行':'请先从后区进入塔内'
     if(!id&&target===wall.postern.trigger&&!wall.postern.open&&!s.visited['0:'+target.id])return '运酒暗门要从酒窖内侧打开'
     const inside=s.roomExploration?.outerWall&crossed
     if(id===cellar||s.zone===cellar){

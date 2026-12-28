@@ -318,7 +318,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       271:'北至主塔南扉，西边刀匠的炉火还没熄',
       303:'北至时计塔南扉　·　两座工坊由钟腹相连'
     })[s.node]
-    const openingGuide=trip.waitingPrayer?translate('Return along the carpet to the white-winged statue and choose Pray · Save.','沿红毯返回白翼圣像，走近后选择「祈祷存档」。'):trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
+    const openingGuide=trip.waitingPrayer?translate('Return to the white-winged statue and choose Pray · Save.','返回白翼圣像，走近后选择「祈祷存档」。'):trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
     const wind=trip.windGuide
     const route=avenueGuide(s)
     const line=openingGuide||dest||(wind&&translate(...wind))||note||(route&&translate(...route))||way||''

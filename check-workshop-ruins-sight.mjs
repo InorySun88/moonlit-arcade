@@ -75,3 +75,6 @@ for(const p of map.curtain.ruins.flights){
   console.log('confirmed from',t.id,'height',t.h,s.name,'distance',hits[0].distance.toFixed(1))
  }}
 }
+
+import {checkWorkshopShadow} from './check-workshop-ruins-shadow.mjs'
+checkWorkshopShadow(scene,model,map)

@@ -6,26 +6,6 @@ import {displays,elevations} from './archive-plan.js'
 const q=PI/2,sides=[-1,1],gold=0xffcb77,brass=0xc88d42,oak=0x733328,ebony=0x291624
 const ivory=0xffe6b3,steel=0xb5cce7,amber=new T.Color(4,1.6,.42)
 
-// In the wings, lead each runner to a real threshold. Closed devices
-// still have a mat on both sides. Never route through the next room.
-export function aisles(zone){
-  const prev=new Map([[zone.center,null]]),routes=new Map()
-  const mark=(a,b)=>routes.set(a,(routes.get(a)||0)|(b.z<a.z?1:b.x>a.x?2:b.z>a.z?4:8))
-  for(const t of prev.keys()){
-    for(const {to} of t.links){
-      if(to.step||to.zone!==zone)mark(t,to)
-      else if(!prev.has(to))prev.set(to,t)
-    }
-    for(const e of t.sides)if(e.port)mark(t,e)
-    if(!routes.has(t))continue
-    for(let a=t,b=prev.get(a);b;a=b,b=prev.get(a)){
-      mark(a,b)
-      mark(b,a)
-    }
-  }
-  return routes
-}
-
 // A casting can be read on the carpet, the lectern and the far wall.
 function castings(kit){
   const line=(x,y,w,h,r=0)=>new T.BoxGeometry(w,h,.07).rotateZ(r).translate(x,y,0)
@@ -864,16 +844,15 @@ export function archiveDisplays({put,kit,m,cube,plane,drum,disc,ring,flame,lante
   return (zone,cloth,light)=>{
     const {x,h,z,id,cells,kind}=zone,mark=displays[id][2]
     const sky=kind==='sky',nave=sky||kind==='well'||kind==='entry'||id===37
-    const runners=nave?null:aisles(zone)
     const p=front(put,x,h,z)
     for(const t of cells){
       if(t.step){
         stair(t,cloth,light,mark)
         continue
       }
-      const directions=runners?.get(t)||0
-      const along=nave?t.i===zone.i&&![80,95,98].includes(id):directions&5
-      const across=nave?t.j===zone.j&&![3,10,49,96,97].includes(id):directions&10
+      // Only the fixed architectural axes in the nave, entry and wells remain.
+      const along=nave&&t.i===zone.i&&![80,95,98].includes(id)
+      const across=nave&&t.j===zone.j&&![3,10,49,96,97].includes(id)
       if(sky&&(along||across)&&Math.hypot(t.i-zone.i,t.j-zone.j)>1){
         const a=along?0:q
         put(edge,metal,t.x,h+.023,t.z,.682,1,1,brass,a,0,0,86)
@@ -882,11 +861,8 @@ export function archiveDisplays({put,kit,m,cube,plane,drum,disc,ring,flame,lante
       }
       if((along||across)&&!sky){
         for(const r of along&&across?[0,q]:[along?0:q]){
-          const mask=r?across:along
-          const offset=nave||mask===5||mask===10?0:(mask===1||mask===8?-.555:.555)
-          const u=t.x+(r?offset:0),v=t.z+(r?0:offset),length=offset?6.49:7.6
-          put(plane,rug(cloth),u,h+(r?.021:.012),v,5.38,length,1,0xffffff,r,-q,0,101)
-          put(edge,metal,u,h+(r?.032:.021),v,1,1,length/7.6,brass,r,0,0,66)
+          put(plane,rug(cloth),t.x,h+(r?.021:.012),t.z,5.38,7.6,1,0xffffff,r,-q,0,101)
+          put(edge,metal,t.x,h+(r?.032:.021),t.z,1,1,1,brass,r,0,0,66)
         }
       }
     }

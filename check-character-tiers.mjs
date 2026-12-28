@@ -227,25 +227,31 @@ assert(images>=100)
       for(const side of ['right','left'])assert(mark(side).getWorldPosition(v).distanceTo(bones[side+' hand'].getWorldPosition(w))<1e-6)
       return bones['right hand'].getWorldPosition(v).clone()
     }
-    // Sample the actual skinned vertices at the bench's floor. This is a
-    // shallow rehearsal only: full wind-up and fall are intentionally absent.
-    const floor=()=>{
-      let low=Infinity
+    // Sample the actual skinned vertices. The plates used to cross the
+    // centre of the raised upper arm while the hand markers stayed correct.
+    const checkPose=()=>{
+      const arm=new T.Line3(bones['left arm'].getWorldPosition(new T.Vector3()),bones['left elbow'].getWorldPosition(new T.Vector3()))
+      const plate=skin.scene.getObjectByName('Pauldron')
+      let low=Infinity,clearance=Infinity
       skin.scene.traverse(o=>{
         if(!o.isSkinnedMesh)return
+        const id=o.skeleton.bones.indexOf(plate),{skinIndex,skinWeight}=o.geometry.attributes
         for(let i=0;i<o.geometry.attributes.position.count;i++){
           o.getVertexPosition(i,v);o.localToWorld(v);low=Math.min(low,v.y)
+          if(skinIndex.getX(i)===id&&skinWeight.getX(i)>.99)
+            clearance=Math.min(clearance,arm.closestPointToPoint(v,true,w).distanceTo(v))
         }
       })
       assert(low>=-.01,tier+' shared preview clipped the stage: '+low)
+      assert(clearance>.06&&clearance<.10,tier+' shoulder plate clearance: '+clearance)
     }
-    const idle=draw(0,false);floor()
+    const idle=draw(0,false);checkPose()
     preview.next(0)
     assert(draw(1,false).distanceTo(idle)>.4)
-    for(const t of [0,.25,.5,.65,.75,.8,.85,1,1.35,1.75,2.1]){draw(t,true);floor()}
+    for(const t of [0,.25,.5,.65,.75,.8,.85,1,1.35,1.75,2.1]){draw(t,true);checkPose()}
     preview.next(0)
     assert(draw(.4,false).distanceTo(idle)>.08)
-    for(const t of [0,.2,.4,.8,1.15]){draw(t,true);floor()}
+    for(const t of [0,.2,.4,.8,1.15]){draw(t,true);checkPose()}
     preview.next(0)
     assert(draw(0,false).distanceTo(idle)<1e-6)
     assert(!skin.has('Attack')&&!skin.has('Recover'),'the release is still a standing skin')

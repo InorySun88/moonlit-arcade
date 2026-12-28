@@ -26,6 +26,8 @@ export function bindModelQuality(select,renderer){
 // extension), not the large BIN. A re-export with a different layout keeps the stock parser.
 const roseFull={jsonBytes:1093804,binBytes:20353184,metadataHash:'288681e822e4e17674e8f666ed1d22efaeddab19bcdd1daea9ef77ea829519d8'}
 const fujinoFull={jsonBytes:287896,binBytes:10026360,metadataHash:'c616b23896b85b2cc1efdf5bd6757558a2678f2946a2ad6a30f65e094f14d8f6'}
+// The resident's reviewed Full metadata includes KHR_materials_specular. Three still parses materials.
+const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30d3367f51eac053bd734cb64fd3f1f783eb8dc151be017b098'}
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
   const required=id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
@@ -38,6 +40,7 @@ export async function readCharacterModel(id,tier,signal){
   if(tier==='full'){
     if(id==='lord_6'&&files.length===2&&files[0]==='Qiangwei.glb.gz.1'&&files[1]==='Qiangwei.glb.gz.2')owned=roseFull
     else if(id==='fujino'&&files.length===1&&files[0]==='Fujino.glb')owned=fujinoFull
+    else if(id==='juzo'&&files.length===1&&files[0]==='Juzo.glb')owned=juzoFull
   }
   try{return await readFiles(files,signal,required,bones,owned)}
   catch(error){
@@ -76,13 +79,13 @@ async function readFiles(paths,signal,required,bones,owned){
   }
   const data=await body.arrayBuffer()
   if(signal.aborted)throw signal.reason
-  // A redirected single-file Fujino response is not the registered asset URL.
-  if(owned===fujinoFull&&first.url&&first.url!==new URL(paths[0],base).href)owned=null
+  // A redirected single-file response is not the registered asset URL.
+  if(owned&&paths.length===1&&((first.url&&first.url!==new URL(paths[0],base).href)||(owned===juzoFull&&first.redirected)))owned=null
   const parse=loader=>owned?parseOwnedFull(loader,data,base.href,signal,owned):loader.parseAsync(data,base.href)
   return required?loadFieldModel(GLTFLoader,parse,required,bones,signal):parse(new GLTFLoader())
 }
 // r169 first copies the entire embedded BIN, then copies every buffer view out of it.
-// Only the two opted-in paths reach this check; a digest failure keeps Three's stock semantics.
+// Only the opted-in Full paths reach this check; a digest failure keeps Three's stock semantics.
 async function parseOwnedFull(loader,data,base,signal,{jsonBytes,binBytes,metadataHash}){
   const start=28+jsonBytes
   const stock=()=>{if(signal.aborted)throw signal.reason;return loader.parseAsync(data,base)}

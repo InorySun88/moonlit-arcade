@@ -31,6 +31,42 @@ export function castGuest(hero,id){
       return true
     }
   }
+  if(id==='yae'){
+    // Idle and carry blend the palm and the root-mounted hammer separately.
+    // Pivot the shaft from its animated base through Yae's right grip.
+    const {walk,drawCast,hide}=actor,grip=new T.Vector3(),axis=new T.Vector3(),turn=new T.Quaternion()
+    // The mixer can skip an unchanged key. Return the original skirt weights first.
+    const raised=[]
+    function restore(){
+      for(const {weights,key,value} of raised)weights[key]=value
+      raised.length=0
+    }
+    actor.hide=()=>{restore();hide()}
+    actor.drawCast=(t,p)=>{restore();drawCast(t,p)}
+    actor.walk=(t,dt,speed)=>{
+      restore();walk(t,dt,speed)
+      const bones=stride.body?.bones,hand=bones?.['right hand'],bell=skin.scene?.getObjectByName('EveningBell')
+      if(!hand||!bell)return
+      hand.localToWorld(grip.set(.0385,-.0605,0))
+      bell.parent.worldToLocal(grip).sub(bell.position).normalize()
+      axis.set(0,1,0).applyQuaternion(bell.quaternion)
+      bell.quaternion.premultiply(turn.setFromUnitVectors(axis,grip))
+      // A high step outpaces the baked skirt. Apply the same lift to all its finishes.
+      if(!hero.stride?.stairs)return
+      const knee=grip.copy(bones['right shin'].position).applyQuaternion(bones['right thigh'].quaternion)
+      const lift=.6*T.MathUtils.smoothstep(knee.y,-.185,-.057)
+      if(lift<=0)return
+      skin.scene.traverse(m=>{
+        const key=m.morphTargetDictionary?.['Step.R'],weights=m.morphTargetInfluences
+        if(key===undefined||weights[key]>=lift)return
+        const name=m.material.name
+        // Only the full skirt has a separate pearl hem and ribbon.
+        if(name!=='Brocatelle'&&name!=='Sateen'&&!(skin.tier==='full'&&(name==='Satin'||name==='Shadow silk')))return
+        raised.push({weights,key,value:weights[key]})
+        weights[key]=lift
+      })
+    }
+  }
   // Before show(), the picker alone owns this off-scene preview. On cancel,
   // unsubscribe immediately; characterModel also disposes a late GLTF parse.
   const ready=Promise.all([skin.start(),import('./locomotion.js')]).then(([ok,{dress,gaits}])=>{

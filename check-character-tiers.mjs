@@ -551,6 +551,40 @@ let played=0,lent=0
   }
   assert.deepEqual(Object.keys(seen).sort(),Object.keys(listed).sort())
 }
+// Exercise Yae through real starts and stops between idle, walk and run.
+{
+  const {createYinling}=await import('./dist/yinling.js')
+  for(const [value,tier] of [['1','lite'],['2','full']]){
+    set(value)
+    const hero=createYinling(null),{actor}=await practiceRoster(()=>hero).load('yae')
+    actor.show()
+    const model=hero.root.getObjectByName('Cast yae '+tier)
+    const hand=model.getObjectByName('right_hand'),bell=model.getObjectByName('EveningBell'),grip=new T.Vector3()
+    let t=0
+    for(const speed of [0,1.69,0,4.15,0])for(let i=0;i<45;i++){
+      hero.pose(t+=1/60,1/60,speed,0,0,0,()=>0,speed)
+      actor.walk(t,1/60,speed)
+      bell.worldToLocal(hand.localToWorld(grip.set(.0385,-.0605,0)))
+      assert(Math.hypot(grip.x,grip.z)<.001&&grip.y>.79&&grip.y<1.1,'Yae '+tier+' loses the handle at '+t)
+    }
+    // On the same 16 cm risers as the locomotion check, the skirt must lift with the knee.
+    const skirt=model.getObjectByName('Brocatelle'),key=skirt.morphTargetDictionary['Step.R']
+    const leg=model.getObjectByName('right_thigh'),shin=model.getObjectByName('right_shin')
+    let raised=false
+    const height=(z,step)=>.16*T.MathUtils.clamp(step?Math.ceil(z/.27):z/.27,0,16)
+    for(let i=0;i<200&&!raised;i++){
+      const z=i*1.69/60-1.5,y=height(z,false)
+      hero.root.position.set(0,y,z)
+      hero.pose(t+=1/60,1/60,1.69,0,0,0,(_,b,step=true)=>100*(height(z+b*.01,step)-y),1.69)
+      actor.walk(t,1/60,1.69)
+      raised=shin.position.clone().applyQuaternion(leg.quaternion).y>-.057
+    }
+    assert(raised&&skirt.morphTargetInfluences[key]>.5,'Yae '+tier+' knee through the front skirt')
+    actor.drawCast(t,{eyeView:false})
+    assert(skirt.morphTargetInfluences[key]<.1,'Yae '+tier+' kept a raised hem after walking')
+    actor.hide()
+  }
+}
 // A new practice match can start during the previous hit. Retain the downloaded rig, never the hit clock.
 {
   const {G}=await import('./dist/rpg.js'),{practice}=await import('./dist/practice.js')

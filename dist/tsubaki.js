@@ -2,7 +2,7 @@ import * as T from './vendor/three.js'
 import {V,clamp,lerp,fade,sin,cos,PI,tau} from './geometry.js'
 import {characterModel} from './character-model.js'
 import {cardMotion} from './card-motions.js'
-import {guideWhip} from './tsubaki-contact.js'
+import {guideWhip,fitBrocade} from './tsubaki-contact.js'
 import {locomotion,dress,gaits} from './locomotion.js'
 
 export async function tsubaki(){
@@ -14,32 +14,57 @@ export async function tsubaki(){
 
 const Q=()=>new T.Quaternion(),up=V(0,1,0)
 
-// Move the brocade, lining and bound edges together, with zero displacement at the obi.
+// The fallback .bin has no pleat bones. Keep all five skirt meshes together
+// and limit the lift when a deep lunge takes a knee above the waist.
 function drape(model,{pelvis,legs}){
   const panels=model.children.filter(m=>m.name.startsWith('skirt_')).map(m=>{
+    if(m.name==='skirt_Lining'){
+      m.material=m.material.clone() // shared with the bodice
+      m.material.side=T.FrontSide
+    }
     const p=m.geometry.attributes.position
     return {p,rest:p.array.slice()}
   })
-  const knee=V(),ankle=V()
+  const probes=legs.map(({thigh,foot,s})=>({
+    thigh,foot,s,knee:V(),ankle:V(),toe:V(),heel:V(),
+    start:foot.position.clone().add(foot.parent.position).add(thigh.position)
+  }))
+  const q=Q()
   return ()=>{
-    let front=0,back=0,width=0
-    for(const {thigh,foot} of legs){
+    let swing=0
+    for(const {thigh,foot,s,knee,ankle,toe,heel,start} of probes){
       const shin=foot.parent
-      knee.copy(shin.position).applyQuaternion(thigh.quaternion).add(thigh.position)
-      ankle.copy(foot.position).applyQuaternion(shin.quaternion).applyQuaternion(thigh.quaternion).add(knee)
-      front=Math.max(front,knee.z-.1,ankle.z-.13)
-      back=Math.max(back,-knee.z-.084,-ankle.z-.11)
-      width=Math.max(width,Math.abs(knee.x)-.14,Math.abs(ankle.x)-.22)
+      q.copy(thigh.quaternion)
+      knee.copy(shin.position).applyQuaternion(q).add(thigh.position)
+      ankle.copy(foot.position).applyQuaternion(q.multiply(shin.quaternion)).add(knee)
+      heel.set(-s*.009,-.126,-.034).applyQuaternion(q.multiply(foot.quaternion)).add(ankle)
+      toe.set(s*.053,-.112,.183).applyQuaternion(q).add(ankle)
+      swing=Math.max(swing,ankle.distanceTo(start))
     }
+    const active=fade(swing,.005,.075)
     const lift=Math.max(0,.99-pelvis.position.y-.018)
     for(const {p,rest} of panels){
       for(let j=0;j<rest.length;j+=3){
-        const x=rest[j],y=rest[j+1],z=rest[j+2],weight=fade(y,.96,.43)
-        if(!weight)continue
-        const side=fade(z,-.128,.174)
-        p.array[j]=x+weight*(2*fade(x,-.18,.18)-1)*width
-        p.array[j+1]=y+lift*fade(y,.88,.16)
-        p.array[j+2]=z+weight*lerp(-back,front,side)
+        const x=rest[j],y=rest[j+1],z=rest[j+2],weight=clamp((1.025-y)/.345)
+        if(y>=1.15)continue
+        const r=Math.hypot(x,z),nx=x/r,nz=z/r,lower=fade(y,.86,.55)
+        let delta=0,raise=0
+        // Project each knee and boot onto the panel's radius. Blend the
+        // knee support into the boot at the bottom, where the skirt flares.
+        for(const {knee,ankle,toe,heel} of probes){
+          const near=knee.x*nx+knee.z*nz,far=Math.max(ankle.x*nx+ankle.z*nz+.04,toe.x*nx+toe.z*nz,heel.x*nx+heel.z*nz)
+          const across=fade(Math.abs(knee.x*nz-knee.z*nx),.4,.195)
+          const thigh=Math.max(0,near-.04)*across
+          const high=fade(ankle.y,-.43,-.18)*fade(far,.09,.24)
+          const boot=Math.max(thigh*(.65+.35*high),far-.055-.09*fade(y,.63,.235))
+          const upper=Math.max(high,fade(knee.y,-.3,-.08)*fade(near,.05,.195)),reach=lerp(weight,clamp((1.15-y)/.43),upper)
+          delta=Math.max(delta,reach*lerp(thigh,boot,Math.max(lower,high*fade(y,1.07,.775))))
+          raise=Math.max(raise,reach*Math.max(across*fade(near,.06,.22)*(knee.y+.5),high*(ankle.y+.415))*fade(y,.2,.62))
+        }
+        delta*=active;raise=Math.min(.32,raise)*active
+        p.array[j]=x+nx*delta
+        p.array[j+1]=y+raise+lift*fade(y,.8,.27)
+        p.array[j+2]=z+nz*delta
       }
       p.needsUpdate=true
     }
@@ -49,7 +74,12 @@ function drape(model,{pelvis,legs}){
 export function equipTsubaki(model,gait=gaits.tsubaki){
   const motion=locomotion(model,gait)
   const {root,pelvis,arms,legs,driver}=motion,[right,left]=legs
-  const skin=characterModel('tsubaki',root,on=>{model.visible=!on}),stride=dress(skin,driver,gait,motion.body)
+  let brocade
+  const skin=characterModel('tsubaki',root,on=>{
+    model.visible=!on
+    brocade?.restore()
+    brocade=on?fitBrocade(skin.scene):null
+  }),stride=dress(skin,driver,gait,motion.body)
   // Tsubaki has her own avatar/root rather than borrowing the player's rig.
   root.addEventListener('added',()=>skin.start())
   root.addEventListener('removed',()=>skin.stop())
@@ -101,7 +131,7 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
       reachHand(limb,weight)
     }
     for(const m of cup)m.morphTargetInfluences[0]=release
-    skirt()
+    if(model.visible&&!ownEyes)skirt()
   }
   const weapon={
     family:'whip',reach:3.92,start:V(),end:V(),
@@ -121,19 +151,23 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
     guest:{name:'椿',family:'whip',style:'coil',portrait:model.userData.portrait},
     firstPerson(on){ownEyes=on;skin.visible(!on);for(const m of body)if(on)m.layers.disable(0);else m.layers.enable(0)},
     pose(t,...args){
+      brocade?.restore()
       guide.restore()
       const step=motion.pose(t,...args);stride.walk(t,args[0],args[1])
+      brocade?.fit(driver.stride.stairs,stride.gait)
       carry()
       lash.bend(t,0)
       return step
     },
     combat(t,p){
+      brocade?.restore()
       // Idle is shared with the walking mixer. Hand it back at full weight
       // before sampling combat, even when the player entered at a sprint.
       if(stride.gait){stride.stop();stride.walk(t,0,0)}
       motion.combat(t,p);carry(p)
       const c=p.castAction,take=c?cardMotion('tsubaki',c,skin.has):null
       guide.play(t,guide.sample(c,take))
+      brocade?.fit()
     }
   }
 }

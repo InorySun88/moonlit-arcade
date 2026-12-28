@@ -1,6 +1,98 @@
 import * as T from './vendor/three.js'
 import {V,fade} from './geometry.js'
 
+// The dark lining faces inwards but shares a double-sided draw with the
+// collar and cords. Only cull the back of the lining, once per installed rig.
+function lineSkirt(scene){
+  const trim=scene.getObjectByName('Edge_Cord_shadow')
+  if(!trim?.isSkinnedMesh||Array.isArray(trim.material))return
+  const g=trim.geometry,{position:p,normal:n,skinIndex:j}=g.attributes
+  const inside=new Uint8Array(p.count)
+  for(let i=0;i<p.count;i++){
+    if(p.getX(i)*n.getX(i)+p.getZ(i)*n.getZ(i)>=0)continue
+    if(trim.skeleton.bones[j.getX(i)].name.startsWith('Gore_'))inside[i]=1
+  }
+  const index=g.index.array
+  let end=index.length
+  for(let i=0;i<end;){
+    const a=index[i],b=index[i+1],c=index[i+2]
+    if(!inside[a]||!inside[b]||!inside[c]){i+=3;continue}
+    end-=3
+    index.copyWithin(i,end,end+3)
+    index[end]=a;index[end+1]=b;index[end+2]=c
+  }
+  if(end===index.length)return
+  const lining=trim.material.clone()
+  lining.side=T.FrontSide
+  trim.material=[trim.material,lining]
+  g.addGroup(0,end,0);g.addGroup(end,index.length-end,1)
+  g.index.needsUpdate=true
+}
+
+// The shared drape follows the thighs. Tsubaki's narrow skirt also has to
+// clear a raised toe or a trailing heel, including in her planted whip clips.
+export function fitBrocade(scene){
+  const hem=scene.getObjectByName('Hem')
+  if(!hem)return
+  const pleats=hem.children.filter(b=>/^Gore_[3-7]_/.test(b.name)).map(b=>({p:b.position,base:V()}))
+  const probes=[],probe=gap=>{
+    const point={at:V(),gap,weight:0}
+    probes.push(point)
+    return point
+  }
+  const legs=['Right','Left'].map((side,i)=>({
+    foot:scene.getObjectByName(side+'Foot'),sign:i?1:-1,
+    knee:probe(.12),shin:probe(.115),toe:probe(.14),heel:probe(.16)
+  }))
+  if(!pleats.length||legs.some(l=>!l.foot))return
+  lineSkirt(scene)
+  // Hem sits 10 cm behind the centre of the rings in the bind pose.
+  const centre=.1,inverse=new T.Matrix4(),boot=new T.Matrix4(),ankle=V()
+  let active=false
+  return {
+    // The mixer skips constant keys. Hand it back the unadjusted pose.
+    restore(){
+      if(active)for(const {p,base} of pleats)p.copy(base)
+      active=false
+    },
+    fit(stairs=0,gait=0){
+      hem.updateWorldMatrix(true,false)
+      inverse.copy(hem.matrixWorld).invert()
+      const flight=fade(stairs,0,.13)
+      for(const {foot,sign,knee,shin,toe,heel} of legs){
+        foot.updateWorldMatrix(true,false)
+        boot.multiplyMatrices(inverse,foot.matrixWorld)
+        ankle.setFromMatrixPosition(boot)
+        knee.at.setFromMatrixPosition(foot.parent.matrixWorld).applyMatrix4(inverse)
+        shin.at.lerpVectors(knee.at,ankle,2/3)
+        heel.at.set(-sign*.009,-.126,-.034).applyMatrix4(boot)
+        toe.at.set(sign*.053,-.112,.183).applyMatrix4(boot)
+        // Keep the clip's silhouette for ordinary level strides.
+        knee.weight=shin.weight=toe.weight=Math.max(flight,fade(gait,0,.35)*fade(sign*knee.at.x,.17,.21))
+        heel.weight=Math.max(flight,fade(sign*ankle.x,.18,.25))*fade(centre-ankle.z,.06,.18)
+        if(knee.weight||heel.weight)active=true
+      }
+      if(!active)return
+      // Expand each pleat once along its own radius. Blend across neighbours
+      // and leave the upper two rings and the obi where the clip put them.
+      for(const {p,base} of pleats){
+        base.copy(p)
+        const x=p.x,z=p.z-centre,r=Math.hypot(x,z)
+        let push=0
+        for(const {at,gap,weight} of probes){
+          if(!weight)continue
+          const dx=at.x-x,dz=at.z-p.z,reach=(dx*x+dz*z)/r+gap
+          if(reach<=push)continue
+          const across=fade(Math.abs(dx*z-dz*x)/r,.32,.14)
+          push=Math.max(push,reach*weight*across*fade(Math.abs(p.y-at.y),.31,.06))
+        }
+        const scale=Math.min(.16,push)/r
+        p.x+=x*scale;p.z+=z*scale
+      }
+    }
+  }
+}
+
 // Gameplay owns the hit point. The authored braid is in the performer's
 // planted frame, so its tip needs the arena target after the root has moved.
 export function guideWhip(skin){

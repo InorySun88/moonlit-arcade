@@ -12,7 +12,7 @@ import {createFoe} from './dist/foes.js'
 import {gardenVine} from './dist/garden-vine.js'
 import {braid} from './dist/lash.js'
 import {practiceRoster,latestChoice} from './dist/practice-roster.js'
-import {guideWhip} from './dist/tsubaki-contact.js'
+import {guideWhip,fitBrocade} from './dist/tsubaki-contact.js'
 globalThis.self??=globalThis
 let images=0
 globalThis.createImageBitmap=async b=>{const v=new Uint8Array(await b.slice(0,12).arrayBuffer());assert(v[0]===0xff&&v[1]===0xd8||v[0]===0x89&&v[1]===0x50||v[0]===0x52&&v[1]===0x49);images++;return {width:1,height:1,close(){}}}
@@ -137,6 +137,21 @@ function checkTsubaki(skin){
     skin.sample('Expressions',i+.29)
     for(const face of faces)assert.deepEqual(face.morphTargetInfluences,names.map((_,j)=>Number(i===j+1)),face.name+' expression '+i)
   }
+  // The back heel used to come through the brocade during the planted throw.
+  // Cast from the stiletto towards the back of the actual skinned skirt.
+  skin.sample('briar_06',.633)
+  const part=name=>skin.scene.getObjectByName(name),cloth=fitBrocade(skin.scene)
+  const trim=part('Edge_Cord_shadow')
+  assert.deepEqual(trim.material.map(m=>m.side),[T.DoubleSide,T.FrontSide],'only the lining is single-sided')
+  assert.equal(trim.geometry.groups.reduce((n,g)=>n+g.count,0),trim.geometry.index.count)
+  const positions=()=>part('Hem').children.map(o=>o.position.toArray()),before=positions()
+  const heel=part('LeftFoot').localToWorld(new T.Vector3(-.009,-.125,-.034))
+  cloth.fit()
+  skin.scene.updateMatrixWorld(true)
+  const ray=new T.Raycaster(heel,new T.Vector3(0,0,-1),0,.13)
+  assert(ray.intersectObject(part('Skirt_Brocade'),false)[0]?.distance>.01,skin.tier+' Tsubaki heel through skirt')
+  cloth.restore()
+  assert.deepEqual(positions(),before,'leave the original pleats for the next mixer tick')
   skin.sample('Idle',1.72)
   for(const face of faces)assert.equal(face.morphTargetInfluences[7],1,face.name+' idle blink')
 }

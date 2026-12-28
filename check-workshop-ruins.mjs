@@ -151,7 +151,12 @@ export function testMode(mode,earned,onSave=()=>{}){
    assert(j.state.permanent.prayerShrines.includes('0:'+shrine.id))
    reach(n?w.ruins.shafts[1].cells[0]:w.ruins.shafts[0].cells.at(-1));reload(n?'armillary':'hoist');
    reach(get(b));if(n===0)assert(j.clearedBoss(m.zones.get(840).bossTile))
-   else{assert(j.clearedBoss(m.zones.get(37).bossTile));reach(w.clock.trigger);assert(j.interact().ok&&w.clock.open);assert(!w.tree.open)
+   else{assert(j.clearedBoss(m.zones.get(37).bossTile))
+     // Detour at the guarded fork. Descend to the first press, come back
+     // up on foot, then take the other branch through the workshop door.
+     for(const id of [439,440,441,442,441,440,439,37]){reach(get(id));assert.equal(d.at().id,id)}
+     assert(!w.clock.open&&!w.tree.open)
+     reach(w.clock.trigger);assert(j.interact().ok&&w.clock.open);assert(!w.tree.open)
      reach(w.tree.trigger);assert(j.interact().ok&&w.tree.open);reach(w.tree.back);reach(w.outer.back);reload('camp');assert(w.tree.open&&w.royal.open&&w.clock.open&&w.outer.open);reach(get(33));assert.equal(d.at().id,33);reach(get(43));assert.equal(d.at().id,43)}
    assert(sampled,'actual mid-flight save must be exercised');console.log(mode,'loop',n+1,before,'→1; true guard receipt, reverse-side unlock and reload',r.material, 'walked over ground before shortcut',via.toFixed(1),'m including fall arc; ladder rise',Math.abs(l.high.h-l.low.h).toFixed(2),'m')
  }

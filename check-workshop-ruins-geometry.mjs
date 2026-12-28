@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import{buildMap}from'./dist/area.js'
 import{wallDirections}from'./dist/outer-wall-plan.js'
 import{ruinArrival,reachableLip,cutPanels}from'./dist/workshop-ruins.js'
+import {slabPanels} from './dist/workshop-ruins-paths.js'
 const data=JSON.parse(fs.readFileSync(new URL('./dist/area.json',import.meta.url)))
 const m=buildMap(data),base=buildMap({...data,ruinedWorkshops:false})
 const focus=(m,id)=>m.zones.get(id).cells[0],p=t=>({x:t.x,y:t.h,z:t.z})
@@ -29,6 +30,21 @@ const {loadTestRules}=await import('./load-test-rules.mjs');loadTestRules(rd)
 const {createJourney}=await import('./dist/rpg.js')
 createJourney(JSON.parse(rd('rules/world-map.json')),m,null,221,'challenge')
 const W=m.curtain;
+// No fresh approach through the destroyed side gate. An older pose at
+// the former edge can retreat onto the same tile, never cross the rift.
+const court=m.zones.get(85).cells.filter(t=>t.ruinCuts)
+assert.equal(court.length,3)
+for(const t of court)for(const [a,b,c,d] of t.ruinCuts){
+ const x=t.x+(a+c)/2,z=t.z+(b+d)/2
+ assert(!slabPanels(t).some(([u,v,w,h])=>Math.abs(x-u)<w/2&&Math.abs(z-v)<h/2))
+ assert(!move({...p(t),z},x,z))
+ if(base.clear(x,z,.29,0,0))assert(move({x,y:0,z},t.x,z))
+}
+const {from,to,edge}=W.jump,run=p(from)
+assert.equal(from.drop,to);assert(!to.drop)
+assert(move(run,edge.x-.7,from.z)&&!move(run,to.x,to.z))
+const upper=focus(m,967)
+assert(move(p(to),upper.x,upper.z),'turn from the landing into the upper gallery')
 for(const q of W.ruins.fractures){const {t,rect:[a,b,c,d],rails}=q,p0=p(t),x=t.x+(a+c)/2,z=t.z+(b+d)/2;assert(rails.length===2);assert(!move(p0,x,z,200));assert(m.at(p0.x,p0.z,p0.y)===t)}
 for(const office of [750,870]){
  const count=[0,0,0,0],lost=[0,0,0,0];for(const e of W.ruins.exterior)if(e.cell.id>=office&&e.cell.id<office+120)count[Math.round(e.cell.h/8.96)]++

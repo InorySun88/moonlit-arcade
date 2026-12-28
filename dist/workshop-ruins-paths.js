@@ -81,8 +81,37 @@ export function installPassages(zones,w,arches,walls,block){
  // aisles, authored event/shrine/cache cells and navigation edges. The retained stone
  // perimeter and short guards are collidable with the same dimensions as the render.
  const exterior=[],fractures=[]
+ // The blast crosses the old side gate into the paved court. The broken
+ // lip is outside the tile centres, shared by the floor mesh and feet.
+ for(const t of zones.get(85).cells)if(t.v===48&&t.u>=54&&t.u<=56){
+   const [a,b,c]=[[.22,.92,1.65],[1.65,2.34,2.08],[2.08,1.32,.35]][t.u-54]
+   t.ruinCuts=[[3.8-a,1.3,3.8,3.8],[3.8-b,-1.3,3.8,1.3],[3.8-c,-3.8,3.8,-1.3]]
+   for(const [x,z,endX,endZ] of t.ruinCuts){
+     // Include the entire lost paving in the late obstacle. A pre-collapse
+     // save inside it can then retreat across the lip without getting stuck.
+     const half=(endX-x+.16)/2
+     Object.assign(block(t.x+endX-half,t.z+(z+endZ)/2,half,(endZ-z)/2,.61),{layer:t.h,late:true})
+   }
+ }
+ // Keep the run-up (x + 3.1) and the full landing. The cracked coping
+ // ends over the existing one-way jump edge.
+ w.jump.from.ruinCuts=[[3.24,-1.51,3.8,1.36],[3.52,-2.38,3.8,-1.51],[3.57,1.36,3.8,2.24]]
+ // Last missing roof bay (v) on each row (u), tapering at both ends.
+ const tornRoof={52:52,53:54,54:55,55:56,56:54,57:53}
+ for(const [id,zone] of zones)if(id>=870&&id<990&&!noReveal.has(id)){
+   for(const t of zone.cells)if(t.h>26&&t.v<=tornRoof[t.u])t.ruinRoof=true
+ }
  for(const e of walls){
    const t=e.cell,level=1+Math.round(t.h/8.96)
+   if(!e.other&&(e.nx===1&&t.id===85&&t.ruinCuts||t===w.jump.from&&e.nz===-1))e.starArcade=true
+   // The return galleries (89–91) still connect at their original half
+   // levels. Only their outside faces and the west bays behind them open.
+   if(!e.other&&!e.seal&&e.block&&(t.id>=89&&t.id<=91||
+      t.id>=870&&t.id<990&&!noReveal.has(t.id)&&t.v===51&&t.u>=53&&t.u<=58&&e.nx===-1)){
+     e.starArcade=true;e.block.top=1.18;exterior.push(e)
+     if(!t.above)t.ruinRoof=true
+     continue
+   }
    if(e.other||e.seal||!e.block||t.id<750||t.id>=990||noReveal.has(t.id))continue
    const hard=t.zone.type==='通道'||t.zone.type==='楼梯'
    const sight=t.id===967&&t.u===52&&t.v===51&&e.nx===-1

@@ -232,7 +232,7 @@ function stonework(parts){
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
     if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
-    if(e.ruinWindow)continue // Dressed with its own sill and guard by workshopFractures.
+    if(e.ruinWindow||e.starArcade)continue // The ruins supply the sill and guard.
     if(e.seal){portal(e);continue}
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue
     const high=layout.curtain.ladders.some(g=>!g.ruin&&(g.trigger===cell&&nz===1||g.foot===cell&&nz===-1))
@@ -282,6 +282,16 @@ function stonework(parts){
       lanterns.push(V(x,h+1.59,z))
     }
   }
+  // Reuse the actual interior carvings on the outboard observation
+  // platforms and under 494, beyond the walkable edges.
+  if(layout.curtain.ruins)for(const [key,x,y,z,s,yaw] of [
+    ['telescope',32.23,26.88,-418,2.43,-1.19],['chart',32.47,17.92,-418,1.58,-PI/2],
+    ['armillary',24.74,22.4,-402.8,1.23,-PI/2],['bench',25.18,.01,-395.2,1.35,-PI/2],
+    ['shelf',25.53,.01,-387.6,1.4,-PI/2],['chart',47.54,.35,-463.6,1.51,-PI/2],
+    ['bottles',47.9,.35,-471.2,1.32,-PI/2],['cask',47.8,.35,-478.8,1.44,-PI/2],
+    ['bench',47.73,.35,-486.4,1.43,-PI/2],['shelf',45.6,.35,-453.47,1.49,PI],
+    ['chart',38,.35,-454.1,1.36,PI],['cask',38.73,0,-458.28,1.24,PI+.31]
+  ])for(const {g,mat,tint} of fitting(key).meshes)put(g,mat,x,y,z,s,s,s,tint,yaw,0,0,y>.4?133:78)
   for(const {x,z,h} of layout.zones.get(56).cells){
     put(plane,m.carpet,x,h+.011,z,3.92,7.61,1,0xfffffd,0,-PI/2)
     for(const a of sides)box(x+1.91*a,h+.019,z,.047,.013,7.6,m.bronze,gold)

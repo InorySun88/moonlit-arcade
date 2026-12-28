@@ -25,6 +25,15 @@ function viewFrom(t,eye,target){
  })
  return {cam,objs}
 }
+// The gable seen from across the castle used to plant a post in the
+// landing. Check the actual rendered approach as well as the map blocks.
+{
+ const {from,to,edge}=map.curtain.jump
+ const eye=new T.Vector3(edge.x-.7,from.h+1.68,from.z),target=new T.Vector3(to.x,to.h+1.2,to.z)
+ const {objs}=viewFrom(from,eye,target)
+ const ray=new T.Raycaster(eye,target.clone().sub(eye).normalize(),.03,eye.distanceTo(target))
+ assert(!ray.intersectObjects(objs,false).length,'obstruction on the jump to 495')
+}
 for(const s of map.curtain.ruins.shafts) for(const t of [s.cells[0],s.cells.at(-1)]){
  const {target:o}=ruinLookout(t),eye=new T.Vector3().copy(o.eye),target=new T.Vector3(o.x,o.focus,o.z)
  // The built-in shaft camera leans past the rail while the player stays on the deck.

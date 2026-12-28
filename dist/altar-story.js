@@ -9,7 +9,7 @@ export const altarScript=[
   ["fujino","看，那就是圣像。走近些，向它祈祷，就能恢复体力了。","See that statue? If you go up to it and pray, you’ll get your strength back."],
   ["fujino","要是在冒险中倒下了，等你回过神来，就会发现自己又站在上次祈祷的圣像前。","If you fall on your travels, you’ll come to at the last statue where you prayed."],
   ["fujino","很神奇吧！","Quite something, isn’t it?"],
-  ["prayer","沿红毯返回沉钟葬堂，走近白翼圣像，选择「祈祷存档」。祈祷会回满生命，并把这里设为归返点。","Follow the carpet back to the chapel. Approach the white-winged statue and choose Pray · Save. Prayer restores all your HP and sets your checkpoint here."],
+  ["prayer","返回沉钟葬堂，走近白翼圣像，选择「祈祷存档」。祈祷会回满生命，并把这里设为归返点。","Return to the chapel. Approach the white-winged statue and choose Pray · Save. Prayer restores all your HP and sets your checkpoint here."],
   ["fujino","说起来，你这么拼命地想进城，是有什么要紧的事吗？","Tell me, what’s so important in the city? You’re going to a lot of trouble to get there."],
   ["yinling","我要找……哥哥……","I have to find… my brother…"],
   ["yinling","我想……想不起来了……","I can’t… I can’t remember…"],

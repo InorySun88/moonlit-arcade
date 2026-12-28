@@ -1,5 +1,18 @@
 # 失翼园丁·蔷薇 · 缠枝花杖
 
+## 现行运行模型（#314）
+
+| 档位 | 完整 GLB 字节 | 三角面 | 顶点 | 图元 | 游戏文件 |
+|---|---:|---:|---:|---:|---|
+| Full | 21,447,016 | 398,686 | 240,257 | 30 | `Qiangwei.glb.gz.1` 和 `.2` 按序拼接后解压 |
+| Lite | 4,497,244 | 49,975 | 36,390 | 29 | `Qiangwei-Field.glb` 原样加载 |
+
+两档各有 114 根骨骼、10 张内嵌贴图、67 个动作。保留 57 段原动作，新增八个独立表情、连续表情 `Expressions` 和右手持杖展示 `Garden`。浮游庭园领主驻地不走动。演武和领主战使用双手持杖与左手支撑起身。花园助战使用原有 0、7、18 三招，末招保留原双击片段，按实战单击时序派生 `Kata_aspect_6_18_single`。命中与伤害由原战斗规则决定。
+
+本目录只更新两档打包输入。用 `node prepare-character-assets.mjs --check` 校验运行资源，用 `node check-character-tiers.mjs` 验证双档加载、表情与鞭尖接触。可编辑母版和验收媒体保存在本机。
+
+## 历史版本
+
 > 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
 [全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_6/blender/Qiangwei.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_6/blender/Head.blend) · [近景](Qiangwei.glb) · [战斗](Qiangwei-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_6/blender/viewer.html) · [短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_6/blender/review/motion.mp4) · [逐帧记录](review/README.md)

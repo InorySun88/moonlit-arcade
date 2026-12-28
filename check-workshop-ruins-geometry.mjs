@@ -55,7 +55,8 @@ console.log('No alternate branch / released return ladder bypasses either origin
 // HUD failure was a valid uphill pose pointing back toward the lower entry.
 const {flightGuide,fallPose,fallProx}=await import('./dist/workshop-ruins-paths.js')
 const T=await import('./dist/vendor/three.js'),{buildCastle}=await import('./dist/castle.js'),{solidKit}=await import('./dist/geometry.js'),{lighting}=await import('./dist/light.js')
-const stage=new T.Scene();buildCastle(stage,m,solidKit(JSON.parse(fs.readFileSync(new URL('./dist/sculta.json',import.meta.url),'utf8'))),lighting(stage,{}))
+const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dist/sculta.json',import.meta.url),'utf8'))),lights=lighting(stage,{}),castle=buildCastle(stage,m,kit,lights)
+const {checkFloorWayfinding}=await import('./check-floor-wayfinding.mjs');checkFloorWayfinding(m,stage,castle,lights,kit)
 const tf=m.curtain.ruins.flights.find(f=>f.low.id===751&&f.high.id===792)
 const sample={x:-54.63,y:1.12,z:-404.70}
 assert(flightGuide(tf.low,tf.high,sample).point.x>sample.x+.5,'HUD pointed back towards the first elbow')

@@ -122,3 +122,90 @@ console.log('Victory retires only hidden foes after the reward appears; defeat a
   }
 }
 console.log('Hidden field foes defer quality reads; the battle copy and first visible restore each load once.')
+
+// The Avenue field and duel are separate actors. Use the production path, not
+// a second createFoe alone, so a disconnected scope cannot silently pass.
+{
+  const [{fieldEvents},{solidKit},{enterCity,point},{setModelQuality}]=await Promise.all([
+    import('./dist/field.js'),import('./dist/geometry.js'),import('./test-city-entry.mjs'),import('./dist/character-model.js')])
+  const native=globalThis.fetch,tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})
+  const stalled=(url,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))
+  const list=root=>{const a=[];for(const part of root.children)if(!part.userData.cast)part.traverse(m=>{if(m.geometry)a.push(m.geometry)});return a}
+  const core=(g,key)=>key==='index'?g.index:g.attributes[key]
+  globalThis.fetch=stalled
+  for(const value of ['1','2']){
+    const scene=new T.Scene(),hero=createYinling(null)
+    const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,221,'all-cards')
+    enterCity(trip);const s=trip.state,spot=point(trip.map.zones.get(44).bossTile)
+    s.cleared['1:45']=true;s.roomWins['1:45']=1;s.worldState.receipts.wing_1_49={status:'done'}
+    s.roomExploration.avenue158GuardDefeated=true;s.roomExploration.chapterTwoSealRoute.step=5
+    trip.enter(spot,0);assert.equal(trip.current().id,44);assert.equal(trip.bossReason(),'')
+    setModelQuality(value);scene.add(hero.root)
+    const field=fieldEvents(scene,trip,solidKit(JSON.parse(read('sculta.json'))),tex)
+    const duel=createDuel({scene,hero,trip,tex,camera:new T.PerspectiveCamera(46,1.62,.035,180),
+      distance:{valueAsNumber:1.62},world:{stages:[172,268]},motion:{checked:true},
+      lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})
+    const actorAdded=before=>{const roots=scene.children.filter(r=>!before.has(r)&&r.isGroup&&r.children[0]?.isGroup);assert.equal(roots.length,1);return roots[0]}
+    try{
+      const start=new Set(scene.children);field.update('walk',1.25,spot,0);const f=actorAdded(start)
+      assert(f?.visible);const before=new Set(scene.children)
+      assert(trip.interact(spot,0).ok);assert.equal(s.battle.enemies[0].monsterId,'lord_1')
+      duel.begin(hud,trip);duel.skip();field.update('duel',1.25,spot,0)
+      const b=actorAdded(before)
+      assert(!f.visible&&b?.visible);const a=list(f),z=list(b)
+      assert.equal(a.length,z.length)
+      let saved=0
+      for(let i=0;i<a.length;i++){
+        assert.notEqual(a[i],z[i])
+        for(const key of ['index',...Object.keys(a[i].attributes)]){
+          const p=core(a[i],key),q=core(z[i],key)
+          if(!p){assert(!q);continue}
+          assert.notEqual(p,q,'each renderer attribute has its own lifetime')
+          if(key==='index'||key==='uv'){
+            assert.equal(p.array,q.array);saved+=p.array.byteLength
+          }else assert.notEqual(p.array.buffer,q.array.buffer)
+        }
+      }
+      assert(saved>0,'the actual field-to-duel path must save CPU buffers')
+      let disposed=0;for(const g of a)g.addEventListener('dispose',()=>disposed++)
+      while(G.partyAssists.pending(s))assert(trip.dispatch({type:'partyAssist',id:'juzo'}).ok)
+      for(const enemy of s.battle.enemies)enemy.hp=1
+      G._internals.loadEnemy(s,0)
+      const action={type:'auto'},result=trip.dispatch(action)
+      assert.equal(trip.receipt?.outcome,'win')
+      duel.run(result.events,action);duel.skip();duel.close()
+      assert.equal(disposed,0,'retiring the battle must preserve the field geometry')
+      trip.leave();trip.enter(spot,0);field.update('walk',1.26,spot,0)
+      assert.equal(disposed,a.length,'the field still disposes its own geometry when retired')
+    }finally{
+      duel.close();trip.suspend();globalThis.fetch=native
+    }
+    globalThis.fetch=stalled
+  }
+  globalThis.fetch=native
+}
+console.log('Avenue Rider field and battle keep independent geometry and mutable pose attributes; only identical static CPU arrays are reused.')
+
+// Fail closed if another map, another build tier, or an edited/dynamic static
+// channel arrives. Match the whole pair before installing any of its arrays.
+{
+  const [{createFoe},{setModelQuality}]=await Promise.all([import('./dist/foes.js'),import('./dist/character-model.js')])
+  const scene=new T.Scene(),tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),trip={map:{area:{id:1}},current:()=>({id:44})}
+  const hold=(_id,_q,signal)=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))
+  const make=(role,ctx=trip)=>createFoe('lord_1',tex,hold,{scene,trip:ctx,role})
+  const uvs=root=>{const out=[];root.children[0].traverse(o=>{if(o.geometry)out.push(o.geometry.attributes.uv)});return out}
+  setModelQuality('2');const field=make('field'),source=uvs(field.root),last=source.at(-1)
+  const miss=(label,ctx)=>{const b=make('battle',ctx);try{
+    const arrays=new Set(source.map(a=>a.array));assert(uvs(b.root).every(a=>!arrays.has(a.array)),label)
+  }finally{b.release()}}
+  try{
+    const value=last.array[0];last.array[0]=1+value
+    miss('changed UVs cannot partially share');last.array[0]=value
+    last.setUsage(T.DynamicDrawUsage);miss('a dynamic UV opts the actor out');last.setUsage(T.StaticDrawUsage)
+    miss('different journey',{...trip});trip.map.area.id=2;miss('different area');trip.map.area.id=1
+    const room=trip.current;trip.current=()=>({id:45});miss('different room');trip.current=room
+    setModelQuality('1');miss('different build tier')
+    setModelQuality('2')
+  }finally{field.release()}
+  miss('no stale arrays after field retirement')
+}

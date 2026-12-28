@@ -259,8 +259,8 @@ export function wallDirections(layout,destination,shortcuts=true){
   for(const {cell:a,other:b,gate,ruinDrop,ruinBarrier} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
     if(ruinBarrier)continue
     if(ruinDrop){link(ruinDrop.to,ruinDrop.from);continue}
-    // The fixed carpet traces the completed main road. Live routes always
-    // honour the shutters and the wall, including when inspecting a landmark.
+    // Live routes always honour the shutters and the wall, including when
+    // inspecting a landmark.
     if(gate&&!gate.ruinSheared&&(gate.observatory?(!shortcuts?!layout.curtain?.ruins:!gate.open):!gate.open&&(shortcuts||!layout.curtain))){
       if(gate.outward)link(gate.trigger,gate.back) // reverse tree: old saves can walk OUT
       continue

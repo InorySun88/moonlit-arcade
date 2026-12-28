@@ -146,13 +146,19 @@ export function tube(points,r=1,n=6,segments=points.length*2,loop=false) {
   }
   return surface(p,normal,uv,idx)
 }
-export function solidKit(parts){
+export function solidKit(parts,keepIndexedDepth=false){
   const kit={}
   for(const [key,[pos,index]] of Object.entries(parts)){
     const src=new T.BufferGeometry()
     src.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     src.setIndex(index)
     const g=src.toNonIndexed()
+    if(keepIndexedDepth){
+      // Shading needs split normals/UVs. A solid depth-only pass needs only the
+      // original shared positions and winding, with identical rendered facets.
+      g.indexedDepth=src
+      g.addEventListener('dispose',()=>src.dispose())
+    }
     g.computeVertexNormals()
     const uv=[],p=g.attributes.position,n=g.attributes.normal
     for(let i=0;i<p.count;i++){

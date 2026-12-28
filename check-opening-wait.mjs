@@ -16,8 +16,11 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
       removeAttribute(n){delete this[n]},replaceChildren(){},querySelector:s=>get(k+' '+s)})
     return fields.get(k)
   }
-  const dialog={dataset:{},open:false,showModal(){this.open=true},close(){this.open=false},querySelector:get,querySelectorAll:()=>pictures.map(get)}
-  const made=[],asked=new Set(),img=()=>{const el={setAttribute(){},removeAttribute(){this.at=''},get complete(){return arrived},set src(v){asked.add(this.at=v)},get src(){return this.at}};made.push(el);return el}
+  let onClose,probes=0
+  const closes=[]
+  const dialog={dataset:{},open:false,showModal(){this.open=true},addEventListener(name,fn){if(name==='close')onClose=fn},
+    close(){this.open=false;closes.push(onClose)},querySelector:get,querySelectorAll:()=>pictures.map(get)}
+  const made=[],asked=new Set(),img=()=>{const el={setAttribute(){},removeAttribute(){this.at=''},get complete(){probes++;return arrived},set src(v){asked.add(this.at=v)},get src(){return this.at}};made.push(el);return el}
   const {document:page}=globalThis;globalThis.document={createElement:tag=>tag==='img'?img():{setAttribute(){}}}
   const j=createJourney(world,buildMap(layout),{getItem:()=>null,setItem(){},removeItem(){}},221,'all-cards');let sheets=true,guide=true,resume,cancel,taken=0
   const wait=on=>(next,cancelled)=>on()&&(resume=next,cancel=cancelled,true)
@@ -26,7 +29,12 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
   try{
     talk(false,true);assert(dialog.open);assert.equal(get('.rescue').fetchPriority,'high');assert(!get('.fujino').src,'one picture on the first page')
     assert.equal(talk.unfinished(),1);assert.equal(asked.size,0,'this page has its picture first')
-    arrived=true;talk.unfinished();assert.equal(asked.size,1);arrived=false
+    // Native close is queued. A true close must drop pending work, but a stale event
+    // must not drop the new session's lookahead, even before its first image loads.
+    dialog.close();closes.shift()();arrived=true;talk.unfinished()
+    assert.equal(made.length,0,'closing discarded the queued next-page image')
+    arrived=false;talk(false,true);dialog.close();talk(false,true);closes.shift()()
+    arrived=true;talk.unfinished();assert.equal(asked.size,1,'the reopened opening keeps its own lookahead');arrived=false
     get('.advance').onclick();arrived=true;talk.unfinished();assert(get('.chapel').src&&get('.fujino').src,'the first shared shot, two pages ahead');arrived=false;const line=get('.storyText p').textContent
     talk();assert.equal(get('.storyText p').textContent,line,'arriving sheets must not restart the opening')
     get('.skip').onclick();assert(dialog.open);assert.equal(taken,0);assert(!get('.rescue').src&&made.every(el=>!el.src),'unfinished pictures yield to the world')
@@ -42,6 +50,11 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     assert([...asked].some(src=>!src.includes('awakening')),'the first lesson too')
     assert.equal(taken,0,'the blade waits for the sheets');sheets=false;resume();assert.equal(taken,1);assert.equal(dialog.dataset.shot,'lesson')
     get('.skip').onclick();assert(dialog.open,'Fujino may still be on her way');guide=false;resume();assert(!dialog.open)
+    assert(made.some(el=>el.src),'completed lookahead existed when leaving')
+    const poses=pictures.map(k=>get(k).src)
+    closes.shift()();probes=0;talk.unfinished()
+    assert.equal(probes,0,'closed intro no longer retains completed offstage images')
+    assert.deepEqual(pictures.map(k=>get(k).src),poses,'closing leaves the shared stage intact')
   }finally{globalThis.document=page}
   // Cancelled in the real panel: the player stays on this page, so its picture comes back by itself,
   // and the abandoned wait may finish later without leaving, saving or drawing the sword.

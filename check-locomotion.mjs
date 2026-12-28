@@ -179,12 +179,27 @@ if(file){
   // The older bodies stand in while a GLB loads, or if it cannot be read.
   for(const name of ['akari','tsubaki']){loops(name,packed(name),gaits[name]);const body=packed(name);live(name,plain(body,gaits[name]),body)}
   // Keep the legacy check and exercise the same exit on both shipped GLBs.
-  function postExit(model){
+  function postExit(model,tier){
     const mixer=new T.AnimationMixer(model),run=flatRun(model,gaits.juzo),rows=boots(model)
+    // The Full mesh packs the trouser stitching into the same material as the coat trim.
+    const seam=[],edge=model.getObjectByName('Tunic_Dark_edge')
+    if(tier==='full'){
+      const {bones,bind}=readSkeleton(model),{position}=edge.geometry.attributes
+      for(let i=0;i<position.count;i++){
+        const p=V().fromBufferAttribute(position,i)
+        if(Math.abs(p.x)<.235||p.y<.81||p.y>.88||p.z<.015||p.z>.025)continue
+        const leg=p.x>0?'left thigh':'right thigh'
+        seam.push({i,bone:bones[leg],offset:p.sub(bind[leg])})
+      }
+      assert(seam.length>=23,'missing upper trouser stitches')
+    }
     mixer.clipAction(model.animations.find(a=>a.name==='Carry')).play()
     for(let i=0;i<130;i++){
       mixer.update(1/60);run(i*3/60);model.updateMatrixWorld(true)
       assert(rows.map(place).map(lowest).every(y=>Number.isFinite(y)&&y>-.004),'Juzo stays above the Field Post floor')
+      for(const {i:vertex,bone,offset} of seam)
+        assert(edge.getVertexPosition(vertex,V()).applyMatrix4(edge.matrixWorld).distanceTo(offset.clone().applyMatrix4(bone.matrixWorld))<.001,
+          'Juzo trouser stitch follows the coat instead of the leg on exit, frame '+i)
     }
   }
   loops('juzo field-post floor',packed('awakening/juzo'),gaits.juzo)
@@ -194,7 +209,7 @@ if(file){
     const bytes=parts.length>1?gunzipSync(Buffer.concat(parts)):parts[0]
     loops(name,await glb(bytes),gaits[id])
     if(id==='juzo'){
-      postExit(await glb(bytes))
+      postExit(await glb(bytes),tier)
       const body=await glb(bytes)
       live(name,plain(body,gaits.juzo),body)
       continue

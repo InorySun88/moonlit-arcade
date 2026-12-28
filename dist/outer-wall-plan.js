@@ -68,6 +68,10 @@ function avenueEntrance(map,state,tile){
   return front.route.has(tile||fujinoPost(map,state)||w.outer.back)?w.gate.trigger:w.postern.trigger
 }
 
+export function observatoryTarget(w,seen){
+  const c=w.ruins?.cart
+  return c&&!c.open?(seen?c.trigger:c.watch):w.clock.trigger
+}
 export function wallTarget(map,state,tile){
   const w=map.curtain,throne=map.zones.get(43),seen=state.visited
   if(state.roomExploration.outerWall&crossed){
@@ -84,7 +88,7 @@ export function wallTarget(map,state,tile){
   if(w.clock.open)return throne.cells[0]
   const cart=w.ruins?.forge
   if(cart&&!cart.open&&!seen['0:495'])return cart.seen?cart.trigger:cart.watch
-  return seen['0:495']?w.clock.trigger:w.jump.to
+  return seen['0:495']?observatoryTarget(w,state.roomExploration.starBridgeSeen):w.jump.to
 }
 
 // The atlas shows one walkable plan at a time. Tower positions remain in
@@ -93,7 +97,7 @@ export const wallSections=[
   ['Barracks B1','军营地下',0],['Barracks 1F','军营地面',18],
   ['The rift','两门与地裂',85],['Battlements','外城墙与天台',491],
   ...['王家工坊','占星工坊'].flatMap((zh,i)=>[1,2,3,4].map(f=>
-    [(i?'Observatory ':'Royal Works ')+f+'F',zh+' '+f+'F',750+120*i+30*(f-1)])),
+    [(i?'Observatory ':'Royal Works ')+f+'F',zh+' '+f+'F',i?[881,910,940,973][f-1]:750+30*(f-1)])),
   ['Wine Vault','地下酒窖',442],['Inner walls','内城两翼',488],
   ['Gale Watch','守风楼',1001],['Afterbeat','余摆楼',1041]
 ]
@@ -233,6 +237,7 @@ export function postGuards(map,nodes,court){
 export function operateWall(wall,g,inside=false){
   g.open=true
   wall.revision++
+  if(g===wall.ruins?.cart)return {ok:true,cut:true}
   if(g===wall.ruins?.forge)return {ok:true,event:{text:'运料车沿旧轨滑开，露出一道矮门。',en:'The cart rolls aside, revealing a low doorway.'}}
   if(g===wall.winch||g===wall.royal)return {ok:true,cut:true,event:{text:'某处的门开了。',en:'Somewhere, a gate opened.'}}
   const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
@@ -260,7 +265,7 @@ export function wallDirections(layout,destination,shortcuts=true){
   }
   const seals=layout.curtain?.seals||[]
   for(const {cell:a,other:b,gate,ruinDrop,ruinBarrier} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
-    if(ruinBarrier||gate&&gate===layout.curtain?.ruins?.forge&&!gate.open)continue
+    if(ruinBarrier||gate&&!gate.open&&(gate===layout.curtain?.ruins?.forge||gate===layout.curtain?.ruins?.cart))continue
     if(ruinDrop){link(ruinDrop.to,ruinDrop.from);continue}
     // Live routes always honour the shutters and the wall, including when
     // inspecting a landmark.
@@ -325,11 +330,11 @@ function royalTurn(w,id,number,txt){
 
 // Read the first real doorway on the live route, not a stale list of room names.
 const observatoryWays=new WeakMap()
-function observatoryGuide(w,id,p,txt){
-  const m=w.observatoryMap,z=m.zones.get(id)
+function observatoryGuide(w,id,p,txt,seen){
+  const m=w.observatoryMap,z=m.zones.get(id),target=observatoryTarget(w,seen)
   let entry=observatoryWays.get(w)
-  if(!entry||entry.revision!==w.revision){
-    entry={revision:w.revision,way:wallDirections(m,w.clock.trigger)}
+  if(!entry||entry.revision!==w.revision||entry.target!==target){
+    entry={revision:w.revision,target,way:wallDirections(m,target)}
     observatoryWays.set(w,entry)
   }
   const way=entry.way,actual=p&&m.at(p.x,p.z,p.y??p.h)
@@ -344,9 +349,9 @@ function observatoryGuide(w,id,p,txt){
     at=next
   }
 }
-export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p){
+export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,starBridgeSeen=false){
   const cell=typeof p==='object'&&p&&'x' in p?(w.observatoryMap?.at(p.x,p.z,p.y??p.h)||p):p
-  if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495))return observatoryGuide(w,id,p,txt)
+  if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495||id===493&&w.ruins))return observatoryGuide(w,id,p,txt,starBridgeSeen)
   // A locked or adjacent return ladder is not the mandatory path. Its exact
   // interaction already explains the latch; the route sign must still point
   // at the next actual landing (including a one-way fall).

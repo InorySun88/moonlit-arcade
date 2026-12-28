@@ -20,12 +20,13 @@ function follow(end){
  }
 }
 if(s==='W'){follow(r.forge.watch);follow(r.forge.trigger);r.forge.open=true}
+else{follow(r.cart.watch);follow(r.cart.trigger);r.cart.open=true}
 follow(target)
 const d=wallDirections(m,target)
 const cells=[...m.zones.values()].filter(z=>wing(z)===s).flatMap(z=>z.cells),w=new Set(seq.filter(t=>wing(t)===s)),far=[];
 const extras=[];for (const z of m.zones.values()){if(wing(z)!==s||z.type!=='宝箱')continue;const startV=Math.min(...z.cells.map(t=>t.v));const getEnd=()=>[...z.cells].sort((a,b)=>a.v-b.v||((a.v-startV)%2?b.u-a.u:a.u-b.u)).at(-1);const t=getEnd(),toTreasure=wallDirections(m,t),total=(toTreasure.get(start)?.steps??Infinity)+(d.get(t)?.steps??Infinity),cost=total-d.get(start).steps;const opt=Number.isFinite(cost)?cost:'unreachable';extras.push([z.id+':'+(z.cells.indexOf(t)+1),opt]);}
 const tt=Array.from(cells).reduce((o,t)=>{const e=d.get(t);if(e)o[wing(t)]=(o[wing(t)]||0)+1;return o},{});console.log('CAND',s,'len',seq.length,'unique',w.size,'N',cells.length,'W floors', [0,8.96,17.92,26.88].map(h=>[...w].filter(t=>Math.abs(t.h-h)<.1).length),'can return destination',tt,'chests',JSON.stringify(extras));runs.push({s,seq,w,cells});}
-import {loadTestRules} from './load-test-rules.mjs';loadTestRules(n=>fs.readFileSync('dist/'+n,'utf8'));const{createJourney}=await import('./dist/rpg.js');const j=createJourney(JSON.parse(fs.readFileSync('dist/rules/world-map.json')),m,null,8125,'challenge');r.forge.open=true;for(const {seq,cells,s,w} of runs){const start=seq[0],finish=seq.at(-1),dir=wallDirections(m,finish),base=dir.get(start).steps,farRaw=new Set(),shortRaw=new Set(),mediumRaw=new Set(),data=[],byRoom=new Map(),route=(st,goal,dirs)=>{const x=[];for(let t=st;t&&x.length<1200;t=dirs.get(t)?.to){x.push(t);if(t===goal)break}return x};const allOpt=new Map();let noReach=0;for(const t of cells){let a=wallDirections(m,t).get(start)?.steps,b=dir.get(t)?.steps;allOpt.set(t,(a??1e3)+(b??1e3)-base);if(a===undefined||b===undefined)noReach++;}let deep=0;for(let [t,d] of allOpt){if(d>=8&&d<999)deep++;}
+import {loadTestRules} from './load-test-rules.mjs';loadTestRules(n=>fs.readFileSync('dist/'+n,'utf8'));const{createJourney}=await import('./dist/rpg.js');const j=createJourney(JSON.parse(fs.readFileSync('dist/rules/world-map.json')),m,null,8125,'challenge');r.forge.open=r.cart.open=true;for(const {seq,cells,s,w} of runs){const start=seq[0],finish=seq.at(-1),dir=wallDirections(m,finish),base=dir.get(start).steps,farRaw=new Set(),shortRaw=new Set(),mediumRaw=new Set(),data=[],byRoom=new Map(),route=(st,goal,dirs)=>{const x=[];for(let t=st;t&&x.length<1200;t=dirs.get(t)?.to){x.push(t);if(t===goal)break}return x};const allOpt=new Map();let noReach=0;for(const t of cells){let a=wallDirections(m,t).get(start)?.steps,b=dir.get(t)?.steps;allOpt.set(t,(a??1e3)+(b??1e3)-base);if(a===undefined||b===undefined)noReach++;}let deep=0;for(let [t,d] of allOpt){if(d>=8&&d<999)deep++;}
 for(const z of m.zones.values()){if(wing(z)!==s||z.type!=='宝箱')continue;for(const t of z.caches){const df=wallDirections(m,t),d=(df.get(start)?.steps??1e3)+(dir.get(t)?.steps??1e3)-base;if(d===0||d>999)continue;const along=route(start,t,df).concat(route(t,finish,dir));const set=d>=8?farRaw:d<=4?shortRaw:mediumRaw;for(const n of along)if(allOpt.get(n)>0&&wing(n)===s&&!w.has(n))set.add(n);data.push([t.id,t.cell,d]);}}
 const overlap=[...farRaw].filter(t=>shortRaw.has(t)||mediumRaw.has(t)).length;const deepCore=[...farRaw].filter(t=>!shortRaw.has(t)&&!mediumRaw.has(t)).length;console.log('DETOUR',s,{g:base,unreachable:noReach,farFar:farRaw.size,uniqueFar:deepCore,sharedTastePaths:overlap,short:shortRaw.size,med:mediumRaw.size,allSpursAt8:deep},data);}
 import * as T from './dist/vendor/three.js';
@@ -101,6 +102,10 @@ for(const {s,seq,cells,w} of runs){const cameras=eyesFor(seq);let optionalFull=[
 const samples=sqs.map(([dx,dz,dy])=>{const x=t.x+dx,z=t.z+dz,y=floorHere(t,x,z);return y===false?null:[x,y+dy,z]});for(const cam of rotated){if(Math.hypot(cam.o[0]-t.x,cam.o[1]-t.h-.85,cam.o[2]-t.z)>lim+1.9)continue;let tally=0,foot=0;for(let j=0;j<samples.length;j++){const b=samples[j];if(!b||!inside(cam.o,cam.f,b,lim,any)||!clear(cam.o,b,method))continue;tally++;if(j<2)foot++;if(tally>=3&&foot)break;}
 if(tally>=3&&foot){const sameLevel=Math.abs((cam.o[1]-1.62)-t.h)<3.1;if(sameLevel){same++;seen=true;break;}hadCross=true;}}
 if(!seen&&hadCross){seen=true;between++}if(seen){set.set(id(t),true);counts[Math.round(t.h/8.96)]++}}
+if(s==='E'&&mode==='look30'){
+  const coverage=(w.size+set.size)/cells.length
+  if(coverage<.7||coverage>.8)throw Error('Observatory first-pass coverage outside 70–80%: '+coverage)
+}
 console.log('LOS',s,mode,cameras.length,'floorCountsVonly',counts,'same',same,'crossOnly',between,'W',w.size,'WV',w.size+set.size,'of',cells.length,'pct',quant(100*(w.size+set.size)/cells.length));}
 }
 console.log('RAYS',casts,checks,hitBVH,'mem',process.memoryUsage().rss,'trees',treeMap.size);

@@ -284,26 +284,6 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
       if(view&&s===1&&!t.ruinBalcony)rafter(p,2.52,Math.min(y-.12,1.57),-.16,1.92,.22,-.11,forge)
     }
   }
-  // The original heraldry hangs on the jambs in the Forge and above the
-  // lintel in the Observatory. Retain these bearings inside the old jamb blocks.
-  for(const e of layout.arches){
-    if(!e.ruinLintel||e===sample.fall.edge)continue
-    const p=front(put,e.x,e.base,e.z,Math.atan2(e.nx,e.nz)),forge=e.x<0
-    for(const s of sides){
-      const u=2.985*s,h=forge?1.92+rand()*.21:6.66
-      bearing(p,e,u)
-      p(scantling,m.edge,u,h/2,0,forge?.31:.21,h,forge?.37:.25,forge?0x927569:blue,0,0,0,forge?50:62)
-      p(bond,m.fracture,u,.14,0,.93,.37,.79,rubble(forge),0,0,0,34)
-      if(forge){
-        p(scantling,m.fracture,u,1.81,0,.167,.168,1.265,iron,0,0,0,38)
-        p(spall,m.fracture,u,h-.09,0,.44,.36,.48,rubble(true),s*.39,0,s*.17,42)
-      }
-    }
-    if(!forge){
-      p(scantling,m.edge,0,6.56,0,6.46,.32,.53,blue,0,0,0,56)
-      p(drum,m.edge,0,6.56,0,.678,1.01,.678,slate,0,PI/2,0,30)
-    }
-  }
   for(const q of broken){
     if(q===sample.fall)continue
     const e=q.edge,s=e.stair,forge=q.x<0,royal=e.other.id===823&&e.cell.id===820

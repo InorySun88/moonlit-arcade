@@ -146,7 +146,11 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     if(interlude.active||!dialog.open||commit()===false)return false
     return interlude.play(steps,()=>{if(dialog.open)present()})
   }
-  dialog.addEventListener?.('close',()=>{if(!dialog.open)interlude.cancel()})
+  dialog.addEventListener?.('close',()=>{
+    if(dialog.open)return // A previous close event may arrive after a new conversation opened.
+    interlude.cancel()
+    forgetPreloads()
+  })
   // The warning, combat briefing and farewell all speak through the same
   // illustrated dialogue surface. Load only the stage art and one-page lookahead.
   function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',receipt='',face='',withFujino=false,upcoming='',partyOnly=false}){
@@ -354,7 +358,10 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     picture('.fujino','welcome')
   }
   // Opened while the world still loads: the next page's pictures follow as soon as this page has its own.
-  let coming=new Map(),wanted=[]
+  const coming=new Map()
+  let wanted=[]
+  // Release only the opening's offstage lookahead, not the displayed portraits.
+  function forgetPreloads(){coming.clear();wanted=[]}
   function ahead(i,section){
     if(!urgent)return
     wanted=[]
@@ -529,7 +536,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     if(fromParty&&!trip.canPartyTalk)return false
     first=trip.awakening
     urgent=early
-    coming.clear();wanted=[]
+    forgetPreloads()
     post=fromParty?null:fujinoPost(trip.map,trip.state)
     if(!fromParty&&!post)return false
     release()

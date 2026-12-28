@@ -1034,7 +1034,18 @@ function assemble(id,tex,full,remesh,readModel,usage){
     for(const mat of materials)mat.dispose()
     root.removeFromParent()
   }
-  return {root,pose,reel(b){blow=b},post,motion,height,lift,shade,energy,release,style,face,lordScale,
-    refreshSkin:skin?.refresh,
-    get hand(){return id==='lord_6'&&skin?.scene?.getObjectByName('Stem')||fallback?.hand||hand}}
+  function restart(){
+    root.rotation.set(0,0,0)
+    blow=null;previousLow=0;standingUp=false
+    post?.reset()
+    if(skin?.scene)gardenVine(skin.scene)?.reset(true)
+    pose(0)
+    return actor()
+  }
+  function actor(){
+    return {root,pose,reel(b){blow=b},post,motion,height,lift,shade,energy,release,style,face,lordScale,
+      refreshSkin:skin?.refresh,restart,
+      get hand(){return id==='lord_6'&&skin?.scene?.getObjectByName('Stem')||fallback?.hand||hand}}
+  }
+  return actor()
 }

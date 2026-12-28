@@ -353,10 +353,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function clearActors(again){
     for(const a of actors.values()){
-      // Only the same practice opponent, with the same key and arena, can stay.
+      // The next match restarts the clock. Reuse the rig, never the last hit, lift or turn.
       if(again==='lord_6'&&a.id===again&&!a.image){
-        a.kneel=0;a.blockAt=a.sealAt=a.recoil=-1
-        a.pose(0)
+        const {id,key,home,shadow}=a
+        a.root.position.copy(home)
+        actors.set(key,Object.assign(a.restart(),{id,key,home,shadow}))
       }else releaseActor(a)
     }
     clones.clear();party.clear()

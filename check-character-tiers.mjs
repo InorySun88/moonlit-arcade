@@ -551,6 +551,55 @@ let played=0,lent=0
   }
   assert.deepEqual(Object.keys(seen).sort(),Object.keys(listed).sort())
 }
+// A new practice match can start during the previous hit. Retain the downloaded rig, never the hit clock.
+{
+  const {G}=await import('./dist/rpg.js'),{practice}=await import('./dist/practice.js')
+  const {createDuel}=await import('./dist/duel.js'),{createYinling}=await import('./dist/yinling.js')
+  const campaign={state:G.newGame(50,'all-cards')},round=practice(campaign.state,'greatsword')
+  const scene=new T.Scene(),hero=createYinling(null),noop=()=>{}
+  scene.add(hero.root)
+  const duel=createDuel({trip:campaign,scene,hero,tex,camera:new T.PerspectiveCamera(46,1.62,.035,180),
+    world:{stages:[172,268]},lights:{sky:{material:{uniforms:{stage:{value:0}}}}},motion:{checked:true},audio:{effect:noop}})
+  let time=0,damage=0
+  const tick=()=>duel.update(time+=1/60,1/60)
+  const hud=new Proxy({hit(h){if(h.type==='damage')damage+=h.hp}},{get:(o,k)=>o[k]??noop})
+  async function restart(phase=0){
+    const {prepared,ready}=duel.prepareGarden()
+    assert(await ready)
+    if(duel.active)duel.close('lord_6')
+    round.match('lord_6','infinite',phase)
+    duel.begin(hud,round,prepared)
+    duel.skip()
+  }
+  set('1')
+  const count=()=>gets.filter(n=>n==='Qiangwei-Field.glb').length,prior=count()
+  await restart()
+  const model=scene.getObjectByName('Cast lord_6 lite'),root=model.parent
+  const joints=[root,...['Origin','Head','Stem','LeftHand','RightHand'].map(k=>model.getObjectByName(k))]
+  const pose=()=>joints.flatMap(o=>[...o.position.toArray(),...o.quaternion.toArray()])
+  const fresh=Array.from({length:300},()=>{tick();return pose()})
+  const attack={type:'play',index:0},result=round.dispatch(attack)
+  assert(result.ok&&result.events.some(e=>e.id==='weapon_greatsword'))
+  duel.run(result.events,attack)
+  for(let i=0;!damage&&i<180;i++)tick()
+  assert(damage>0)
+  const resolved=damage
+  for(let i=0;i<8;i++)tick()
+  assert(Math.abs(root.rotation.x)+Math.abs(root.rotation.z)>1e-4,'retry inside knockback')
+  await restart()
+  assert.equal(scene.getObjectByName('Cast lord_6 lite'),model)
+  for(const frame of fresh){tick();assert.deepEqual(pose(),frame,'rematch starts from a fresh pose')}
+  assert.equal(damage,resolved,'no stale hit after restarting')
+  await restart(2);tick()
+  assert.equal(round.startPhase,2)
+  assert.equal(count(),prior+1)
+  duel.close('mob_0_2')
+  round.match('mob_0_2','infinite',0)
+  duel.begin(hud,round);tick()
+  assert(!root.parent&&!model.parent)
+  duel.close()
+  assert(!scene.getObjectByName('Cast lord_6 lite'))
+}
 // Fujino's idle must fit the spheres that let the view, the shadow and the wet ground skip her, in both
 // tiers. They keep their centres, which sort the draws, and an assist is never culled by them.
 {

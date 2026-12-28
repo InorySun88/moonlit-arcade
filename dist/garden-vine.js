@@ -110,7 +110,7 @@ export function gardenVine(scene){
     grips.forEach((g,i)=>g.align(fade.held[i],next[i],u))
     ground()
   }
-  function reset(){
+  function reset(restart=false){
     if(fade)for(const {o,base,turn,values} of fade.parts){
       if(o){o.position.copy(base);o.quaternion.copy(turn)}
       else for(let i=0;i<values.length;i++)values[i]=base[i]
@@ -120,6 +120,7 @@ export function gardenVine(scene){
       rings[i].quaternion.copy(saved[i].rotation)
     }
     changed=false
+    if(restart){fade=null;clock=-1;last='';lastPose=0}
     scene.position.set(0,0,0);scene.quaternion.identity()
   }
   function mount(){

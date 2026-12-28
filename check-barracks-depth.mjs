@@ -1,13 +1,15 @@
 // One B1 threshold and three entrances to a separate 1F reserve. The regular
 // winch, supplies and story spine remain walkable. Uses actual game journeys.
 import assert from 'node:assert/strict'
+import {clearChartCart} from './check-wall.mjs'
+import {passForge} from './test-royal-forge.mjs'
+import {fallPose,flightGuide} from './dist/workshop-ruins-paths.js'
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {buildMap} from './dist/area.js'
 import {cellarDirections} from './dist/cellar-floor.js'
 import {wallDirections,wallGuide,sectionOf,depthLock} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
-import {briefing} from './dist/first-battle.js'
 import {altarPages,prayerPage} from './dist/altar-story.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
 const modes=['challenge','all-cards'],mode=process.argv[2]
@@ -51,7 +53,7 @@ function fight(){
   encounters++
   const name=s.battle.enemies.map(e=>e.monsterId).join('+'),phase=()=>s.openingLesson?.phase
   for(let t=0;s.battle&&t<100;t++){
-    if(phase()==='briefing'){for(let i=1;i<=briefing.length;i++)j.lessonPage(i);continue}
+    if(phase()==='guide'){assert(j.lessonAdvance(s.openingLesson.step,true));continue}
     if(phase()==='assist'){
       j.introduceAssist()
       const n=s.openingLesson.step,a=j.assistBeat(n);assert(a);j.finishBeat(a.step);continue
@@ -62,8 +64,7 @@ function fight(){
   assert.equal(j.receipt?.outcome,'win',mode+' '+s.zone+':'+s.node+' '+name+' Lv'+s.lv+' '+s.atk+'/'+s.def)
   j.leave();j.enter(p,0);equip()
 }
-function step(t){
-  const q=pos(t)
+function step(t,q=pos(t)){
   for(let n=0;n<800;n++){
     let dx=q.x-p.x,dz=q.z-p.z,dist=Math.hypot(dx,dz);if(dist<.02)break
     const k=Math.min(1,.72/dist),old={...p}
@@ -76,17 +77,28 @@ function step(t){
   }
   assert(Math.hypot(q.x-p.x,q.z-p.z,q.y-p.y)<.055,'blocked '+j.state.zone+':'+t.id+' from '+JSON.stringify(p)+' target '+JSON.stringify(q));steps++
 }
-function reach(target){
+function reach(target,foot){
   const tree=m.survey?cellarDirections(target,false):wallDirections(m,target),here=()=>m.at(p.x,p.z,p.y)
   assert(tree.has(here()),'no route '+s.zone+':'+s.node+' → '+target.id)
   step(here())
   for(let n=0;here()!==target&&n<6000;n++){
     const t=here(),to=tree.get(t)?.to;assert(to)
-    if(t.drop===to){assert(j.interact().drop===to);p=pos(to);j.enter(p,0);fight()}
+    const guide=flightGuide(t,to,p)
+    if(guide)step(t,guide.point)
+    else if(t.drop!==to&&t.h!==to.h&&t.x===to.x&&t.z===to.z){
+      assert(j.interact().ladder===to)
+      p=pos(to);j.enter(p,0);fight()
+    }else if(t.drop===to){
+      const d=t.ruinDrop
+      if(d)step(t,fallPose(d,0))
+      assert(j.interact().drop===to);p=d?fallPose(d,1):pos(to);j.enter(p,0);fight()
+      step(to)
+    }
     else step(to)
     if(s.safe&&s.hp<s.maxhp)pray()
   }
   assert.equal(here(),target)
+  if(foot)step(target,foot)
 }
 function through(to){
   const port=j.passage();assert(port?.to===to,'closed portal '+s.zone+':'+s.node+' → '+to)
@@ -192,7 +204,8 @@ reach(w.outer.back)
 assert(j.interact().talk==='gate'&&j.finishBarracks('gate'))
 reach(w.breach.trigger);assert(j.interact().talk==='breach'&&j.finishBarracks('breach'))
 assert.equal(campCount(),20)
-operate(w.royal);operate(w.outer);operate(w.clock);operate(w.tree)
+operate(w.royal);operate(w.outer);passForge(j,reach);chest(22,3)
+clearChartCart(j,reach);operate(w.clock);operate(w.tree)
 reach(at(33));pray();reach(at(43));assert(j.interact().ok);fight()
 assert(s.bosses['0:43']&&!g.open);operate(w.gate);through(1)
 // Once the inner gate is open even All Cards' broad atlas return must not admit the reserve.

@@ -1031,10 +1031,14 @@ export function buildCastle(scene,layout,kit,lights){
   // their shadow and reflected prefixes retain every original submission.
   const chapterTwo=region===1||region===7||region===11
   const eyes=(region===0?[1,4]:chapterTwo?[1]:[]).map(bit=>({bit,frustum:new T.Frustum(),matrix:new T.Matrix4()}))
-  const trimmedBatches=chapterTwo?batches.filter(({mat})=>{
-    const d=mat.defines||{}
-    return !(d.TURN||d.DRAPE||d.FLAME||d.PETAL||d.TIDE)
-  }):batches
+  // Opt in only the original castle surfaces with rigid vertex positions.
+  // A painter may make its own material (e.g. swaying wine jets or packed
+  // furniture flames) without the common animation defines; even a clone
+  // of an approved surface is not eligible. Unknown materials stay visible.
+  const rigidSurfaces=chapterTwo?new Set([m.enamel,m.fracture,m.stone,m.edge,m.trim,
+    m.floor,m.seal,m.bronze,m.plain,m.glow,m.glass,m.ruby,m.carpet,
+    m.triumph,m.westview,m.eastview,...m.artworks]):null
+  const trimmedBatches=chapterTwo?batches.filter(({mat})=>rigidSurfaces.has(mat)):batches
   const twin=new T.PerspectiveCamera(),item=new T.Matrix4()
   let trimmed=false,twinPlane
   function trim(camera,plane,refilled){

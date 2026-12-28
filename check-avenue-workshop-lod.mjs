@@ -100,6 +100,42 @@ const untracked=layout(2)
 checkRows(untracked,set,[3]);checkRows(untracked,set,[3])
 console.log('Revisited castle sectors: exact-size reuse, stale capacity fallback and generation isolation.')
 
+// The surface whitelist must fail closed for painter-owned shaders. These
+// real Avenue batches use custom vertex motion with *no* DRAPE/FLAME/etc.
+// Before checking general visibility, exercise the exact old false-eligible
+// views, including each packed flame's active vertex data and the wine jet.
+function checkMovingSurfaces(){
+  const cam=new T.PerspectiveCamera(59,1.36,.035,700),eye=new T.Vector3()
+  const batches=scene.children.filter(o=>o.name==='Castle masonry'),original=new Map(batches.map(o=>[o,o.layers.mask]))
+  const cases=[[5,0,'wine jet'],[1,2,'Cellar / silversmith'],[29,1,'Cellar / libation'],[46,0,'Cellar / royalFire'],[46,0,'Cellar / altar'],[84,0,'Cellar / goldFire'],[100,0,'Cellar / forge']]
+  let checks=0
+  for(const [room,turn,name] of cases){
+    const zone=trip.map.zones.get(room),c=zone.center||zone.cells[0]
+    eye.set(c.x,c.h+1.65,c.z);cam.position.copy(eye);cam.rotation.set(.03,turn*Math.PI/2+.06,0,'YXZ');cam.updateMatrixWorld()
+    for(const [time,wet] of [[.19,0],[.71,1]]){
+      lights.U.time.value=time;lights.U.wet.value=wet
+      castle.update(eye,0,cam,c.h)
+      const target=batches.filter(o=>{
+        if(!o.visible||!o.count||o.count>16)return false
+        const v=o.material.vertexShader,g=o.geometry
+        if(name==='wine jet')return v.includes('uv.y-time*.54')&&g.attributes.uv&&Array.from({length:g.attributes.uv.count},(_,i)=>g.attributes.uv.getY(i)).some(y=>Math.abs(Math.sin(y*Math.PI))>.03)
+        if(g.name!==name||!v.includes('float phase=world.x*3.78')||!g.attributes.enamel)return false
+        const e=g.attributes.enamel
+        for(let i=0;i<e.count;i++){const f=Math.floor(e.getW(i)*255+.5);if(f>16&&f<75)return true}
+        return false
+      })
+      assert(target.length,'missing live deforming batch '+name+' in '+room)
+      for(const o of target){
+        assert.equal(o.layers.mask,original.get(o),'custom vertex motion was colour-culled: '+name+' in '+room)
+        checks++
+      }
+    }
+  }
+  castle.update(eye,0,undefined,0)
+  console.log(`Avenue: ${checks} live custom wine-jet/furniture-flame checks across seven formerly eligible moving batches (two time/wet phases).`)
+}
+checkMovingSurfaces()
+
 // Chapter II exact eye-frustum omission is an additional *colour* filter.
 // Inspect the real district geometry and its currently filled instance prefix;
 // Three's eight-corner transform is an independent reference for the fast
@@ -109,6 +145,9 @@ function checkChapterEye(id,m,layer,world,light){
   const camera=new T.PerspectiveCamera(64,1.6,.05,800),frozen=new T.Frustum(),vp=new T.Matrix4()
   const matrix=new T.Matrix4(),box=new T.Box3(),eye=new T.Vector3()
   const batches=layer.children.filter(o=>o.name==='Castle masonry'),original=new Map(batches.map(o=>[o,o.layers.mask]))
+  // Only the named original lighting materials have rigid vertices; a
+  // different identity is not made safe by identical common defines.
+  const approved=new Set(['enamel','fracture','stone','edge','trim','floor','seal','bronze','plain','glow','glass','ruby','carpet','triumph','westview','eastview'].map(k=>light.surfaces[k]).concat(light.surfaces.artworks))
   const rooms=id===1?[0,45,48,158]:[0,2,18,36,46]
   const points=[...m.ports.map(p=>p.cell),...rooms.map(n=>m.zones.get(n)?.cells.find(c=>!c.step&&m.clear(c.x,c.z,.29,0,c.h))).filter(Boolean)]
   assert(points.length>=4,'test must cover real rooms and entrances: '+id)
@@ -117,11 +156,11 @@ function checkChapterEye(id,m,layer,world,light){
     frozen.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     for(const o of batches){
       if(!o.count||!o.visible)continue
-      const layers=original.get(o),d=o.material.defines||{}
+      const layers=original.get(o)
       assert.equal(o.layers.mask&~1,layers&~1,`non-colour layer changed in ${id}`)
-      if(o.count>16||d.TURN||d.PETAL||d.DRAPE||d.FLAME||d.TIDE){
+      if(o.count>16||!approved.has(o.material)){
         protectedGroups++
-        assert.equal(o.layers.mask,layers,`dense or animated batch changed in ${id}`)
+        assert.equal(o.layers.mask,layers,`dense or unapproved batch changed in ${id}`)
         continue
       }
       if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
@@ -170,7 +209,7 @@ function checkChapterEye(id,m,layer,world,light){
   }
   assert(hidden>0&&visible>0&&protectedGroups>0&&restored>0&&reused>0,`incomplete colour cases in ${id}`)
   layer.clear()
-  console.log(`Chapter II ${id}: ${views} doorway/room views, ${hidden} safe omissions, ${restored} restores, ${protectedGroups} protected dense/animated groups.`)
+  console.log(`Chapter II ${id}: ${views} doorway/room views, ${hidden} safe omissions, ${restored} restores, ${protectedGroups} protected dense or unapproved groups.`)
 }
 // The first two sections above reused the real Avenue. Build each Clock
 // Tower level once and clear the test layer afterwards.

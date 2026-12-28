@@ -8,7 +8,7 @@ import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
-import {buildCastle} from './dist/castle.js'
+import {buildCastle,castlePlacementRows} from './dist/castle.js'
 import {readPainter} from './dist/district-painters.js'
 
 const read=p=>readFileSync(new URL('./dist/'+p,import.meta.url),'utf8')
@@ -60,3 +60,42 @@ for(const z of trip.map.zones.values()){
 }
 assert.equal(used.size,floor.length,'A legitimate distant floor stopped drawing')
 console.log('Avenue: close walls and stock have near geometry only; all four long-range floor LODs remain drawable.')
+
+// A capacity from the previous build must not determine what is rendered.
+// Interleave sectors across a scratch page; include both over/underestimates.
+const layout=id=>({area:{id},tiles:new Map(),zones:new Map(),walls:[],arches:[],steps:[],curtain:{}})
+function checkRows(map,kit,counts,expected=[]){
+  const store=castlePlacementRows(map,kit)
+  const cells=counts.map((_,i)=>{const c={};store.begin(c,i);return c})
+  const first=cells.map(c=>c.data)
+  assert.deepEqual(first.map(a=>(a?.length??0)/6),counts.map((_,i)=>expected[i]??0))
+  for(let j=0;j<Math.max(...counts);j++)for(let i=0;i<counts.length;i++)if(j<counts[i]){
+    const v=j*4+i
+    store.record(cells[i],-v,v+.1,v,v/7,v+1,v+2,v,v+3,0xff000001,v+4)
+  }
+  store.finish(cells)
+  cells.forEach(({data,refs,count,parts},i)=>{
+    assert.equal(count,counts[i]);assert.equal(parts,null)
+    assert.equal(data.buffer.byteLength,count*48);assert.equal(refs.buffer.byteLength,count*16)
+    if(count&&count===expected[i])assert.equal(data,first[i],'an exact warm sector must not allocate a second copy')
+    for(let j=0;j<count;j++){
+      const v=j*4+i
+      assert.deepEqual(Array.from(data.subarray(j*6,j*6+6)),[-v,v+.1,v,v/7,v+1,v+2])
+      assert.deepEqual(Array.from(refs.subarray(j*4,j*4+4)),[v,v+3,0xff000001,v+4])
+    }
+  })
+}
+const site=layout(0),other=layout(1),set={},sizes=[2048,3,1],changed=[2050,1,1,2]
+checkRows(site,set,sizes)
+checkRows(other,set,[2])
+checkRows(site,set,sizes,sizes)
+checkRows(site,set,changed,sizes)
+checkRows(site,set,changed,changed)
+site.curtain.ruins={}
+checkRows(site,set,[1])
+checkRows(site,{},[1])
+checkRows(layout(0),set,[1])
+checkRows(other,set,[2],[2])
+const untracked=layout(2)
+checkRows(untracked,set,[3]);checkRows(untracked,set,[3])
+console.log('Revisited castle sectors: exact-size reuse, stale capacity fallback and generation isolation.')

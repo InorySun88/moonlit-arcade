@@ -83,6 +83,9 @@ for(const [quality,tier] of [[1,'lite'],[2,'full']]){
    bell.worldToLocal(left.localToWorld(v.set(-.0385,-.0605,0)))
    assert(Math.hypot(v.x,v.z)<.001&&Math.abs(v.y-1.041)<.001,tier+' left hand missed the carry grip')
   }
+  checkHands(frame)
+ }
+ function checkHands(frame){
   let depth=0
   for(const {mesh,indices} of surfaces){
    local.copy(bell.matrixWorld).invert().multiply(mesh.matrixWorld)
@@ -94,7 +97,23 @@ for(const [quality,tier] of [[1,'lite'],[2,'full']]){
   }
   if(depth>.1)crossed.push([tier,frame,depth.toFixed(2)])
  }
+ // Start with the palm on the cap, chain all three hammer swings, then
+ // interrupt a return to idle. A closed left palm must already be on the shaft.
+ const hand=model.getObjectByName('left_hand'),skin=model.getObjectByName('Complexion')
+ const close=()=>skin.morphTargetInfluences[skin.morphTargetDictionary['Grip.L']]
+ for(const [move,n] of [[null,1],['sweep',41],['rise',39],[null,8],['quake',48],[null,16]]){
+  for(let i=0;i<n;i++){
+   const castAction=move&&{id:'weapon_hammer',age:i*dt,move,hits:[{at:.5}]}
+   actor.drawCast(time+=dt,{castAction})
+   hero.root.updateMatrixWorld(true)
+   checkHands((move||'rest')+' '+i)
+   if(i===n-1&&n>=16)assert.equal(close(),move?1:0)
+   if(close()<.999)continue
+   bell.worldToLocal(hand.localToWorld(v.set(-.0385,-.0605,0)))
+   assert(Math.hypot(v.x,v.z)<.001&&v.y>1.04&&v.y<1.057,tier+' closed hand misses hammer during '+move+' '+i)
+  }
+ }
  actor.hide()
 }
 assert.deepEqual(crossed,[],'Yae hands inside the wooden shaft [tier, frame from zero, depth in mm]')
-console.log('Yae shipping receipt:',JSON.stringify(counts),'13 clips, three restored pleats, both actual runtime tiers, hand clearance through starts and stops.')
+console.log('Yae shipping receipt:',JSON.stringify(counts),'13 clips, three restored pleats, both actual runtime tiers, hand clearance through starts, stops, strikes and recovery.')

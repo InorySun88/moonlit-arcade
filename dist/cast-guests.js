@@ -46,7 +46,15 @@ export function castGuest(hero,id){
       poses.delete(skin.scene)
     }
     actor.hide=()=>{restore();hide()}
-    actor.drawCast=(t,p)=>{restore();drawCast(t,p)}
+    actor.drawCast=(t,p)=>{
+      restore();drawCast(t,p)
+      // The mixer carries the hammer with the right hand. Let the left
+      // hand leave the cap late and let go early, before the head turns.
+      const blend=skin.castWeight
+      if(!blend&&!p.castAction)return
+      const bones=stride.body?.bones
+      if(bones)fitHands(bones,skin.scene.getObjectByName('EveningBell'),blend**2,false)
+    }
     actor.walk=(t,dt,speed)=>{
       restore();walk(t,dt,speed)
       const bones=stride.body?.bones,hand=bones?.['right hand'],bell=skin.scene?.getObjectByName('EveningBell')
@@ -55,8 +63,9 @@ export function castGuest(hero,id){
       bell.parent.worldToLocal(grip).sub(bell.position).normalize()
       axis.set(0,1,0).applyQuaternion(bell.quaternion)
       bell.quaternion.premultiply(turn.setFromUnitVectors(axis,grip))
-      const blend=stride.gait
-      if(blend<1e-6)return
+      if(stride.gait>=1e-6)fitHands(bones,bell,stride.gait,true)
+    }
+    function fitHands(bones,bell,blend,walking){
       const joints=[],shapes=[]
       poses.set(skin.scene,{joints,shapes})
       function shape(m,name,value){
@@ -66,10 +75,10 @@ export function castGuest(hero,id){
       }
       const open=T.MathUtils.smoothstep(blend,0,.75)
       bell.updateWorldMatrix(true,false)
-      for(const side of ['right','left']){
+      if(blend)for(const side of ['right','left']){
         const arm=bones[side+' arm'],elbow=bones[side+' elbow'],palm=bones[side+' hand']
         for(const joint of [arm,elbow,palm])joints.push({joint,q:joint.quaternion.clone()})
-        fitYaeHand(arm,elbow,palm,bell,side==='left',blend,open)
+        fitYaeHand(arm,elbow,palm,bell,side==='left',blend,open,walking)
       }
       // As in Lift, uncurl the fingertips before passing around the shaft.
       const close=T.MathUtils.smoothstep(blend,.76,.95)
@@ -78,7 +87,7 @@ export function castGuest(hero,id){
         shape(m,'Rest',1-open);shape(m,'Hook',open-close);shape(m,'Grip.L',close)
       }
       // A high step outpaces the baked skirt. Apply the same lift to all its finishes.
-      if(!hero.stride?.stairs)return
+      if(!walking||!hero.stride?.stairs)return
       const knee=grip.copy(bones['right shin'].position).applyQuaternion(bones['right thigh'].quaternion)
       const lift=.6*T.MathUtils.smoothstep(knee.y,-.185,-.057)
       if(lift<=0)return
@@ -107,7 +116,7 @@ export function castGuest(hero,id){
 
 // The two hands close along their local Z axes. Fit each wrist in the original
 // upper-arm frame so turning the fingers needn't stretch either arm or change its roll.
-function fitYaeHand(arm,elbow,hand,bell,left,blend,open){
+function fitYaeHand(arm,elbow,hand,bell,left,blend,open,walking){
   arm.updateWorldMatrix(true,false)
   const relative=new T.Matrix4().copy(arm.matrixWorld).invert().multiply(bell.matrixWorld)
   const shaft=new T.Vector3(0,1,0).transformDirection(relative)
@@ -117,15 +126,23 @@ function fitYaeHand(arm,elbow,hand,bell,left,blend,open){
   const goal=offset.clone().applyQuaternion(palm).add(fore).add(elbow.position)
   const facing=new T.Vector3(0,0,1).applyQuaternion(palm)
   const turn=new T.Quaternion().setFromUnitVectors(facing,shaft)
-  palm.premultiply(left?new T.Quaternion().slerp(turn,open):turn)
-  if(left){
+  // Let the open palm turn freely above the cap. Align its bore with the
+  // shaft on approach, before the fingers curl.
+  const fit=walking?open:T.MathUtils.smoothstep(blend,.45,.78)
+  palm.premultiply(left?new T.Quaternion().slerp(turn,fit):turn)
+  const base=new T.Vector3().setFromMatrixPosition(relative)
+  if(!left)goal.sub(base).projectOnVector(shaft).add(base)
+  else{
     // Rest on the cap, swing clear of its 50 mm rim, then approach the
     // 1.041 m carry grip through the open side of the Hook finger shape.
-    const base=new T.Vector3().setFromMatrixPosition(relative)
     const side=new T.Vector3(1,0,0).applyQuaternion(palm).projectOnPlane(shaft).normalize()
     const smooth=T.MathUtils.smoothstep,u=Math.min(1,blend/.75),arc=4*u*(1-u)
     // Idle's grip marker is 1.170706 m up the handle and 0.110334 m off its axis.
-    const height=T.MathUtils.lerp(1.170706+.025*arc,1.041,smooth(blend,.07,.5))
+    // The striking hand slides 15 mm along the handle during a swing.
+    const hold=walking?1.041:T.MathUtils.clamp(goal.clone().sub(base).dot(shaft),1.041,1.056)
+    // Raise the fingertips over the cap when the shaft sweeps back under them.
+    const lift=walking ? .025*arc : Math.min(.10,.4*Math.sqrt(blend))
+    const height=T.MathUtils.lerp(1.170706+lift,hold,smooth(blend,.07,.5))
     const reach=(T.MathUtils.lerp(.110334,.056,open)+.05*arc)*(1-smooth(blend,.6,.8))
     goal.sub(base).projectOnPlane(shaft).normalize().lerp(side,smooth(blend,.3,.75)).setLength(reach)
     goal.addScaledVector(shaft,height).add(base)

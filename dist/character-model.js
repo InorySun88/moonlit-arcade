@@ -255,14 +255,18 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     action.time=take?Math.min(take[1],clip.duration):t%clip.duration
     mixer.update(0)
     if(shown){
+      settle.fromCast=settle.castWeight
       settle.from=t;settle.ease=take?.12:.2;settle.drop=floor-low();settle.floor=floor-view.scene.matrixWorld.elements[13];settle.carried=carried
       for(const [i,{bone,dp,dq}] of joints.entries()){
         dp.subVectors(shown[i][0],bone.position);dq.copy(bone.quaternion).invert().multiply(shown[i][1])
       }
     }
+    settle.castWeight=take?1:0
     const u=(t-settle.from)/settle.ease
     if(u>=1||u<0)return
     const left=1-u*u*(3-2*u),now=low(),held=settle.grip&&inHand()
+    // Hold the same blend on the free hand when the next card interrupts a release.
+    settle.castWeight=T.MathUtils.lerp(settle.castWeight,settle.fromCast,left)
     // A foot can come down faster than a fixed offset fades. Soles pass from the height they
     // had on screen, above the actor's own root, to the new clip's, and never go below both.
     const ground=soles?now+(settle.floor+view.scene.matrixWorld.elements[13]-now)*left:now+settle.drop*left
@@ -418,6 +422,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     },
     stop(district=false){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear(district===true)},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
+    get castWeight(){return settle?.castWeight??0},
     enablePracticeRetry,refresh,sample,reel,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }

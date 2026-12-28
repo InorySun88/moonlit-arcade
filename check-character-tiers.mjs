@@ -475,8 +475,50 @@ for (const id of ['sosuke','yayoi','yae']){
     set('2');unchanged()
     assert.equal(failures,1);assert.equal(rigs,1)
     assert.deepEqual(gets.slice(start),['Akari-Field.glb','Akari.glb','Akari-Field.glb','Akari-Field.glb'])
+    // A failed Full on entry or on upgrade leaves a usable Lite. Re-selecting
+    // Akari must try Full again without first tearing down that visible Lite.
+    for(const initialFull of [true,false]){
+      const pendingFull=[]
+      let fullReads=0
+      globalThis.fetch=async(url,opt)=>{
+        if(String(url).endsWith('akari.bin'))return new Response(readFileSync(new URL('dist/art/akari.bin',import.meta.url)))
+        if(!String(url).endsWith('Akari.glb'))return serve(url,opt)
+        if(++fullReads===1)return new Response('',{status:503})
+        return new Promise(resolve=>pendingFull.push(ok=>resolve(ok?serve(url,opt):new Response('',{status:503}))))
+      }
+      set(initialFull?'2':'1')
+      await choose()
+      const lite=h.root.getObjectByName('Cast akari lite')
+      if(!initialFull){set('2');await wait(0)}
+      assert.equal(fullReads,1);assert.equal(commits,1)
+      const retained=()=>{
+        assert(lite?.visible&&!actor.model.visible&&!h.rig.visible)
+        assert.equal(h.root.getObjectByName('Cast akari lite'),lite)
+        assert.equal(commits,1)
+      }
+      retained()
+      for(const success of [false,true]){
+        const previous=failures
+        const retry=choice.select('akari',f=>{
+          assert.equal(f.actor,actor);assert(actor.retryPracticeVisual());commits++
+        },()=>{failures++})
+        await until(()=>pendingFull.length||commits!==1||failures!==previous)
+        assert.equal(pendingFull.length,1,'explicit retry must request Full')
+        retained()
+        pendingFull.shift()(success);await retry
+        assert.equal(failures,previous+Number(!success))
+        if(!success)retained()
+      }
+      assert.equal(commits,2);assert.equal(fullReads,3);assert(!lite.parent)
+      const full=h.root.getObjectByName('Cast akari full')
+      assert(full?.visible&&!actor.model.visible)
+      assert.equal((await picker.load('akari')).actor,actor)
+      assert(actor.retryPracticeVisual());assert.equal(fullReads,3)
+      assert.equal(h.root.getObjectByName('Cast akari full'),full)
+      actor.hide();commits=0;unchanged()
+    }
   }finally{globalThis.fetch=serve;T.ObjectLoader.prototype.parseImagesAsync=parse}
-  console.log('PASS: Akari waits for first skin, retries Lite after 503, switches twice and cancels re-entry.')
+  console.log('PASS: Akari waits for first skin, retries Lite, cancels re-entry and recovers Full after fallback or failed upgrade.')
 }
 // Every card a practice character can play needs a motion of its own. A missing clip used to
 // fall back to Idle, and the hit landed on a figure standing still.

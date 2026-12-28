@@ -49,6 +49,7 @@ export function akari(hero,model,gait=gaits.akari){
   const flourish=mixer.clipAction(clip).setLoop(T.LoopOnce,1)
   let ready=0,gestureTime=null
   const skin=characterModel('akari',hero.root,on=>{model.visible=!on}),stride=dress(skin,hero,gait,motion,nagiTravel)
+  const rewind=skin.enablePracticeRetry()
   function attach(a,held){
     const {blade,hand,hold,bind,seat,sheathed}=a
     const parent=held?hand:hips
@@ -184,8 +185,9 @@ export function akari(hero,model,gait=gaits.akari){
       Object.assign(c,{family:'daggers',form:0,heavy:false,ranged:false,pierce:false})
     },
     prepare(){
-      if(!modelTier||model.parent)return true
-      skin.visible(false)
+      if(!modelTier)return true
+      // Join a pending tier or retry a failed one. Only an unclaimed preview is hidden.
+      if(!model.parent)skin.visible(false)
       return skin.start()
     },
     cancelPreview(){if(!model.parent)skin.stop()},
@@ -197,9 +199,9 @@ export function akari(hero,model,gait=gaits.akari){
       hero.rig.visible=false;ready=0
     },
     retryPracticeVisual(){
-      if(!model.parent||!skin.scene)return false
+      if(!model.parent||!rewind())return false
       stopFlourish();stride.stop();ready=0
-      skin.visible(true);skin.sample('Idle',0)
+      skin.visible(true)
       return true
     },
     sheathe(){for(const mesh of body)mesh.layers.enable(0)},

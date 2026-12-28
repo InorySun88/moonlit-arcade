@@ -473,7 +473,7 @@ export function buildCastle(scene,layout,kit,lights){
     put(cube,m.bronze,(x+X)/2,(y+Y)/2+1.056,(z+Z)/2,Math.hypot(length,dy),.021,.134,brass,r,0,slope,32)
   }
   let screeBed
-  function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large,rubble,ruinRamp}){
+  function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large,rubble,ruinRamp,sunStair}){
     if(ruinRamp)return ruinsFlight({put,box,cube,m},{x,z,base,h,dx,dz,length,width,kind:ruinRamp})
     if(rubble){
       // The terrace's collapsed bank has one worn line, not a paved slab
@@ -528,7 +528,7 @@ export function buildCastle(scene,layout,kit,lights){
       const inset=length-(i+.5)*tread
       // In the cellar each tread bears on solid masonry down to the lower floor.
       const skirt=(!region&&base<0||region===1&&large)?.16*i:0
-      stone(x-inset*dx,base+.16*i+.071-skirt*.5,z-inset*dz,width+.126,.176+skirt,tread+.018,pale,r,avenue&&width>5?302:skirt?99:46)
+      stone(x-inset*dx,base+.16*i+.071-skirt*.5,z-inset*dz,width+.126,.176+skirt,tread+.018,pale,r,sunStair?138:avenue&&width>5?302:skirt?99:46)
       gold(cube,x-(inset+tread*.5)*dx,base+.16*i+.127,z-(inset+tread*.5)*dz,width,.019,.018,r,0xb49869,23)
       if(votive){
         const u=z+inset,y=base+i*.16
@@ -594,14 +594,19 @@ export function buildCastle(scene,layout,kit,lights){
   const wind=random(409)
   if(!layout.survey)for(const tile of layout.tiles.values()){
     const {id,x,z,h,u,v,cut,log}=tile
-    if(log)continue
+    if(log||tile.fracture)continue
     const rp=slabPanels(tile);if(rp){for(const [cx,cz,w,d] of rp)slab(cx,h,cz,w,d)}
     else if(!cut)slab(x,h,z,span,span)
     else{
       // Three floor pieces leave the upper half of the stair uncovered.
       const {dx,dz,width:w,inset:k}=cut,side=(span-w)*.5
+      if(cut.sunStair&&id===87){
+        slab(x,h,z,w,span-2*k)
+        continue
+      }
       slab(x+dx*k*.5,h,z+dz*k*.5,span-abs(dx)*k,span-abs(dz)*k)
       for(const s of [-1,1]){
+        if(cut.sunStair&&s===1)continue
         const a=x-dx*(half-k*.5),b=z-dz*(half-k*.5)
         slab(a+s*dz*(half-side*.5),h,b+s*dx*(half-side*.5),dx?k:side,dx?side:k)
         box(a+s*dz*w*.5,h-k/2,b+s*dx*w*.5,dx?k:.095,k,dx?.095:k,m.stone)

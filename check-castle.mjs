@@ -53,6 +53,11 @@ function walkRooms(map){
       }
       continue
     }
+    const fixed=map.curtain?.ruins?.forge.ladder
+    if(fixed&&t===fixed.foot&&!reached.has(fixed.trigger)){
+      reached.set(fixed.trigger,reached.get(t)+1)
+      queue.push(fixed.trigger)
+    }
     if(map.avenuePlan){
       const ladder=map.avenuePlan.ladders.find(g=>g.open&&t===g.foot)
       const dest=ladder?.trigger
@@ -283,6 +288,7 @@ function explore(map,kit){
   if(map.curtain||map.avenuePlan){
     const w=map.curtain,gates=w?[w.royal,w.outer,w.tree]:map.avenuePlan.seals.slice(0,2)
     if(w)w.winch.open=w.breach.open=w.clock.open=true
+    if(w?.ruins)w.ruins.forge.open=true // full route after the on-foot detour
     const boss=map.curtain?map.zones.get(43).cells[0]:map.zones.get(44).center
     for(let mask=0;mask<1<<gates.length;mask++){
       gates.forEach((gate,i)=>gate.open=!!(mask&(1<<i)))
@@ -295,7 +301,7 @@ function explore(map,kit){
         const trail=[]
         for(let c=t;c;c=tree.get(c)?.to)trail.push(c)
         if(mask<5){
-          assert.equal(trail.indexOf(w.jump.to),w.ruins?119:162,'approach to the Observatory')
+          assert.equal(trail.indexOf(w.jump.to),w.ruins?82:162,'approach to the Observatory')
           assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),w.ruins?80:147,'first four-floor descent')
           assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),7,'front gate to the lord')
         }else{
@@ -321,6 +327,7 @@ function explore(map,kit){
     assert.equal(walkRooms(map),map.tiles.size-map.curtain.ladders.filter(g=>!g.ruin).length)
     for(const g of map.curtain.seals)g.open=false
     for(const g of map.curtain.tideSeals)g.open=false
+    if(map.curtain.ruins)map.curtain.ruins.forge.open=false
     map.curtain.winch.open=map.curtain.breach.open=false
   }
   if(map.area.id===1){
@@ -648,7 +655,7 @@ export function checkCastle(newRun,world,slot,G){
     }
     if(!z.id){
       royalDoors=map.arches.filter(e=>[e.cell,e.other].every(t=>t.id>=750&&t.id<870)).length
-      assert.equal(royalDoors,map.curtain.ruins?156:141)
+      assert.equal(royalDoors,map.curtain.ruins?69:141)
     }
     doors+=map.arches.length;tiles+=map.tiles.size;rooms+=map.zones.size;stops+=map.lift.stops.length
     if(!z.id)continue
@@ -675,7 +682,9 @@ export function checkCastle(newRun,world,slot,G){
   const insideObservatory=t=>t.id>=870&&t.id<990
   const eastArches=trip.area(0).arches.filter(e=>insideObservatory(e.cell)&&insideObservatory(e.other)).length
   assert.equal(eastArches,trip.area(0).curtain.ruins?166:145) // Authored extra same-floor bays; historical count remains explicit.
-  assert.deepEqual([rooms,tiles,doors-eastArches-royalDoors,links,stops],[2142,105835,2939-140-152,38,0])
+  const fallen=trip.area(0).curtain.ruins?1:0
+  assert.deepEqual([rooms,tiles,doors-eastArches-royalDoors,links,stops],
+    [2142-51*fallen,105835-202*fallen,2939-140-152,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   Object.assign(explorer.state.roomExploration.chapterTwoSealRoute,{legacyChapel:true,legacyTowerMask:3})

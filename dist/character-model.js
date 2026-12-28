@@ -1,4 +1,5 @@
 import * as T from './vendor/three.js'
+import {nagiWrists} from './nagi-wrists.js'
 import {gardenFinish} from './garden-vine.js'
 import {boundSkin,joinSkins} from './skin-bounds.js'
 import {plainCopy,shippedFiles,tierFor,loadFieldModel,standingGuests} from './character-assets.js'
@@ -243,6 +244,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         settle.joints.push({bone,p:bone.position.clone(),q:bone.quaternion.clone(),dp:new T.Vector3(),dq:new T.Quaternion()})
         if(/^(r|l|right|left)_?foot$/i.test(bone.name))settle.feet.push({bone,points:footing(bone,soles)})
       }})
+      if(id==='akari')settle.wrists=nagiWrists(view.scene)
       if(grip)settle.grip=grip.map(name=>view.scene.getObjectByName(name))
     }
     const {joints}=settle,clip=clips.get(name)||view.animations[0],turn=action?.getClip()!==clip
@@ -273,6 +275,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
       bone.position.addScaledVector(dp,left);bone.quaternion.multiply(turned.identity().slerp(dq,left))
     }
     settle.covered=true
+    settle.wrists?.(u,!take)
     // Two bent legs meet halfway a little too long. Keep the lower foot on its line.
     if(settle.feet.length)joints[0].bone.position.y+=ground-low()
     if(held){

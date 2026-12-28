@@ -4,6 +4,7 @@ import './check-foe-warmup.mjs'
 import './test-district-painters.mjs'
 import './check-outer-fitting-proxy.mjs'
 import assert from 'node:assert/strict'
+import {checkFloorWayfinding} from './check-floor-wayfinding.mjs'
 import {checkRoyalCircuitGeometry} from './check-royal-floor-circuits.mjs'
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -133,6 +134,7 @@ function visibleMeshes(p,h){
 }
 const w=map.curtain,start=map.zones.get(0).cells[0],throne=map.zones.get(43).cells[0]
 assert.equal(map.lift.stops.length,0)
+checkFloorWayfinding(map,scene,castle,lights,kit)
 // Check the installed solids on both sides of the gate at the same world
 // coordinates. Three parallel sections distinguish a wall from a line of props.
 {
@@ -915,8 +917,8 @@ for(const mode of ['all-cards','challenge']){
   assert.equal(j.state.node,33)
   walk(0,z+7.6)
   assert.equal(j.state.node,43)
-  assert(actors.blocks(0,z+2.87,p),'living lord must still block the carpet')
-  // Leave steering room on both sides of the gold inlay.
+  assert(actors.blocks(0,z+2.87,p),'living lord must still block the centre aisle')
+  // Keep the original two clear side approaches past the living lord.
   const x=-2.34+(mode==='challenge'?.32:-.32)
   walk(x,z+5.37);walk(x,z+.37);walk(0,z-1.97)
   walk(gate.trigger.x,gate.trigger.z)

@@ -7,7 +7,7 @@ import {fragments} from './workshop-fragments.js'
 // Dress the V2 openings at their measured edges. These meshes never create map blocks.
 export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns}){
   const {fractures,exterior,broken,drops}=layout.curtain.ruins
-  const pieces=solidKit(fragments),rand=random(987),weather=random(955)
+  const pieces=solidKit(fragments,true),rand=random(987),weather=random(955)
   for(const [name,g] of Object.entries(pieces))g.name='Fracture · '+name
   const {course,spall,scree,timber,splint,rib,bead,sleeve,stud,bond,scantling}=pieces
   spall.userData.detailRange=19

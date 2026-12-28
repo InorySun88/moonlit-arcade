@@ -1747,6 +1747,7 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc},reuseNea
       part(gem,gold,0,3.418,0,.112,.178,.112)
       break
     case 'arrow':
+      // The existing post and plaques remain solid fixtures, without directional arrowheads.
       part(k.plinth,slate,0,0,0,.386,.195,.276)
       part(k.abacus,bronze,0,.187,0,.268,.089,.209)
       rod(0,.376,0,.124,.211,iron)
@@ -1757,9 +1758,7 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc},reuseNea
         for(const t of sides){
           box(0,1.786+s*.34+t*.224,.217,1.862,.046,.046,gold)
           part(gem,bronze,-s*.799,1.786+s*.34+t*.112,.226,.047)
-          box(s*.527,1.786+s*.337+t*.103,.223,.284,.043,.031,gold,-t*s*.71)
         }
-        for(const t of sides)box(s*.763,1.786+s*.337+t*.117,.219,.377,.067,.043,gold,-t*s*.71)
         star(0,1.786+s*.336,.223,.13)
       }
       break

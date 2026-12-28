@@ -779,13 +779,13 @@ async function boot(){
     const segment=flightGuide(t,to,player)
     if(segment){const {flight:crossing,point:goal}=segment
       aimGuide(Math.atan2(goal.x-player.x,player.z-goal.z)-yaw)
-      const tag=txt('Follow the marked gallery',crossing.kind==='stair'?'贴墙行走 · 双折便道':'沿断梁或斜坡行走')
+      const tag=txt('Follow the gallery',crossing.kind==='stair'?'贴墙行走 · 双折便道':'沿断梁或斜坡行走')
       if(tag!==targetName.textContent)targetName.textContent=tag;return
     }
     if(t.drop===to||t.transfer?.to===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
       const lip=dropGuide(t,to,player)
       aimGuide(lip&&Math.hypot(lip.x-player.x,lip.z-player.z)>.12?Math.atan2(lip.x-player.x,player.z-lip.z)-yaw:null)
-      const tag=t.ruinDrop?.to===to?txt('Drop to the marked landing',t.ruinDrop.name):t.drop===to?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?.end===to?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
+      const tag=t.ruinDrop?.to===to?txt('Drop to the landing below',t.ruinDrop.name):t.drop===to?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?.end===to?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
       if(tag!==targetName.textContent)targetName.textContent=tag
       return
     }
@@ -1608,7 +1608,7 @@ async function boot(){
       // title's non-saving model viewer remains independent of campaign progress.
       const activeTour=visit&&view==='walk'&&!tour?.title&&trip.active
       const lock=activeTour?trip.depthReason(area.area.id,area.at(pos.x,pos.z,pos.y)):''
-      const why=visit?lock:trip.travelReason(area.area.id,pos,method)||(walking?walking+'请沿路标步行或从相连的门通过':'')
+      const why=visit?lock:trip.travelReason(area.area.id,pos,method)||(walking?walking+'请步行或从相连的门通过':'')
       const reason=why===depthLock?txt(depthLockEn,depthLock):why
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)

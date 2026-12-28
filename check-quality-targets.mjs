@@ -12,7 +12,7 @@ try{
   for(const halfFloat of [true,false]){
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(),canvas={clientWidth:320,clientHeight:180}
     let color,allocated,disposals=0,ratio=0,clears=0
-    const renderer={domElement:canvas,extensions:{has:()=>halfFloat},shadowMap:{},
+    const renderer={domElement:canvas,extensions:{has:()=>halfFloat},shadowMap:{},properties:{},
       setPixelRatio:r=>{ratio=r},setSize(){clears++},
       getDrawingBufferSize:v=>v.set(Math.floor(canvas.clientWidth*ratio),Math.floor(canvas.clientHeight*ratio)),
       setRenderTarget(t){
@@ -47,6 +47,31 @@ try{
       pipe.render(0,0,focus,1,false,0,rift)
       assert.equal(color.resolveDepthBuffer,resolved)
     }
+    // Three creates a new property store on restore, even if the WebGL context object
+    // and the camera are unchanged. Count draws into the actual custom sun target.
+    let fills=0,fail=false
+    const original=renderer.render.bind(renderer)
+    renderer.render=function(s,c){
+      if(s===scene&&c.layers.mask===2){
+        assert.equal(this.target.texture.format,T.RedFormat)
+        assert(this.target.depthTexture&&s.overrideMaterial.isMeshDepthMaterial)
+        if(fail)throw Error('interrupted sun draw')
+        fills++
+      }
+      original(s,c)
+    }
+    const draw=(transition=0)=>pipe.render(0,0,0,1,halfFloat,transition)
+    draw();assert.equal(fills,0,'a stationary live context must reuse its shadow')
+    renderer.properties={}
+    draw(.25);assert.equal(fills,0,'a post-only transition must not consume the restore')
+    assert.equal(pipe.rehearse(new T.Group()),false) // asset rehearsal may observe the restore first
+    draw();assert.equal(fills,1,'first full frame after restore must rebuild the world shadow')
+    camera.position.x+=.5;draw();assert.equal(fills,1)
+    camera.position.x+=.75;draw();assert.equal(fills,1,'keep the original strict 1.25 threshold')
+    camera.position.x+=.01;draw();assert.equal(fills,2)
+    renderer.properties={};fail=true;assert.throws(draw,/interrupted sun draw/)
+    assert.equal(scene.overrideMaterial,null);fail=false
+    draw();draw();assert.equal(fills,3,'retry the failed pass exactly once at the same position')
   }
   // Lit programs are rebuilt when the number of visible point lights changes, so a guard,
   // a chest or battle must take the spare slot instead of adding one.

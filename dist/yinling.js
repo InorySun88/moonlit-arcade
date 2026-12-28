@@ -709,7 +709,7 @@ export function createYinling(tex,kit){
   // A change in intent begins a step. The body can slow immediately while the
   // planted boot finishes supporting it and the free foot completes its arc.
   function pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed){
-    input={dt,speed,wish,turn,look,tilt}
+    input={dt,speed,wish,turn,look,tilt,ground}
     rig.rotation.set(0,0,0);rig.position.set(0,0,0)
     const heading=root.rotation.y,c=cos(heading),q=sin(heading)
     const idle=sin(t*2.16),f=1-exp(-dt*13)

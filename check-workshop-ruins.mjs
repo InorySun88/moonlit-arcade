@@ -77,6 +77,33 @@ export function drive(j,p,sample){
  }
  j.enter(p,0);settle();return {at,reach,move,encounters,get walked(){return walked},metrics(){return [walked,exposure,roaming]}}
 }
+// Walk from the earned roof arrival into a lost rest room on the complete
+// plan. Both saved positions must retreat to actual prior visits.
+function checkCollapsedRest(mode,roof){
+ const key=saveSlot(mode),db=new Map([[key,roof]])
+ const store={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)}
+ const load=ruinedWorkshops=>createJourney(world,buildMap({...data,ruinedWorkshops}),store,221,mode)
+ const old=load(false),p=old.begin()
+ drive(old,p).reach(plain(old.map)(983))
+ assert(old.interact().rest)
+ const bytes=db.get(key),before=JSON.parse(bytes)
+ assert.equal(before.state.node,983);assert.equal(before.state.checkpoint.node,983)
+ const next=load(true)
+ assert(next.saved&&next.checkArrival(mount))
+ assert.equal(db.get(key),bytes)
+ const pos=next.begin(),after=JSON.parse(db.get(key))
+ for(const [a,b] of [[before.state,after.state],[before.state.checkpoint,after.state.checkpoint]]){
+   assert(a.visited['0:'+b.node]&&next.map.zones.has(b.node))
+   assert.deepEqual(b.visited,a.visited)
+   assert.deepEqual(b.roomExploration.wallDoors,a.roomExploration.wallDoors)
+   assert.deepEqual(b.worldState.receipts,a.worldState.receipts)
+ }
+ assert.deepEqual(load(true).begin(),pos)
+ for(const invalid of [{...before,observatoryRevision:1},{...before,place:{...before.place,y:0}}]){
+   const bad=JSON.stringify(invalid);db.set(key,bad)
+   assert(!load(true).saved);assert.equal(db.get(key),bad)
+ }
+}
 export function testMode(mode,earned,onSave=()=>{}){
  const key=saveSlot(mode),memory=new Map([[key,earned]]),store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
  let sampled=false;
@@ -103,6 +130,7 @@ export function testMode(mode,earned,onSave=()=>{}){
      reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open);reach(w.ruins.lookout);reload('vista')
    }else{assert(j.clearedBoss(m.zones.get(840).bossTile));reach(w.jump.from);assert.equal(j.interact().drop,w.jump.to);Object.assign(p,pos(w.jump.to));j.enter(p,0);reload('roof')}
    if(n===1){
+     checkCollapsedRest(mode,memory.get(key))
      reach(w.ruins.starView);reload('star-exterior');reach(w.ruins.shafts[1].cells.at(-1));reload('star');
      // Negative control uses an earned current-v8 save, changes only the live coordinates
      // into each actual hole, and proves the exact unchanged bytes cannot become Continue.

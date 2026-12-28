@@ -1,5 +1,6 @@
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
 import {surfaceY,unsupported} from './workshop-ruins-paths.js'
+import {region as ruinSector} from './workshop-ruins-plan.js'
 import {districts,thresholds} from './districts.js'
 import {cellarFloor} from './cellar-floor.js'
 import {cellar,cellarGates} from './cellar-plan.js'
@@ -17,7 +18,8 @@ import {installCurtain,registerRoyalGuide} from './outer-wall-plan.js'
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
-export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[],ruinedWorkshops=true}){
+export function buildMap(source){
+  let {rooms,doors,region=0,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[],ruinedWorkshops=true}=source
   const additions=[belfries,west,crown,clock]
   if(!region){
     rooms=rooms.concat(vaultPlan.rooms,...additions.map(a=>a.rooms))
@@ -41,6 +43,8 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   const baseAt=(x,z,y)=>atLevel(1-Math.round(z/span),46+Math.round(x/span),y)
   const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
   for(const [id,name,u,v,w,d,mask,type,en,upper] of rooms){
+    // Omit the entire bay before stacking floors, finding neighbours or building collision.
+    if(!region&&ruinedWorkshops&&id>=870&&id<990&&!ruinSector.has(id))continue
     const level=upper??floorOf(area,v+area.start-46+(d-1)/2)
     const height=level*rise
     const zone={id,type,name,en,u,v,w,d,height,level:level+1,cells:[]}
@@ -139,7 +143,9 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
           const dx=nx*slope,dz=nz*slope,width=broadStair?5.61:large?3.62:5.54
           // Reserve a landing on the side that takes a turn. A straight
           // flight can still run almost to the centre of the next tile.
-          const extent=t=>region===1&&!broadStair&&[-1,1].some(s=>{
+          // The cellar flights meet at a right angle. Keep both runs
+          // outside the width of the other, including their handrails.
+          const extent=t=>!region&&ruinedWorkshops&&t.id===439?half-width/2-.24:region===1&&!broadStair&&[-1,1].some(s=>{
             const side=atLevel(t.u+s*nx,t.v+s*nz,t.h)
             return side?.h===t.h&&(side.id===t.id||links.has(pair(t.id,side.id)))
           })?2.2:3.28
@@ -208,7 +214,10 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     }
   }
   const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts),arches,west.reserveDoors):null
-  if(curtain&&ruinedWorkshops)installRuins(zones,arches,curtain,block,walls)
+  if(curtain&&ruinedWorkshops){
+    installRuins(zones,arches,curtain,block,walls)
+    curtain.intactPlan=()=>buildMap({...source,ruinedWorkshops:false})
+  }
   // Keep the two warded pockets separate in walk and campaign-map checks.
   if(curtain)for(const [id,,,,,,,,,level] of west.rooms){
     if(level<0)zones.get(id).tideWing='depth'

@@ -673,9 +673,15 @@ export function checkCastle(newRun,world,slot,G){
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===G.areaTier(z.id)))
   }
   const insideObservatory=t=>t.id>=870&&t.id<990
-  const eastArches=trip.area(0).arches.filter(e=>insideObservatory(e.cell)&&insideObservatory(e.other)).length
-  assert.equal(eastArches,trip.area(0).curtain.ruins?166:145) // Authored extra same-floor bays; historical count remains explicit.
-  assert.deepEqual([rooms,tiles,doors-eastArches-royalDoors,links,stops],[2142,105835,2939-140-152,38,0])
+  const east=trip.area(0),bays=[...east.zones.values()].filter(insideObservatory)
+  const eastArches=east.arches.filter(e=>insideObservatory(e.cell)&&insideObservatory(e.other)).length
+  if(east.curtain.ruins)assert(bays.length<=120*.6,'at least 40% of the observatory must be destroyed')
+  else assert.deepEqual([bays.length,eastArches],[120,145])
+  // Keep the rest of the castle fixed. The bottom of stair 89 lost its
+  // doorway when 879 fell, so only its landing at 915 remains accessible.
+  const missingExit=east.zones.has(879)?0:1
+  assert.deepEqual([rooms-bays.length,tiles-bays.reduce((n,z)=>n+z.cells.length,0),doors-eastArches-royalDoors+missingExit,links,stops],
+    [2142-120,105835-349,2939-140-152,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   Object.assign(explorer.state.roomExploration.chapterTwoSealRoute,{legacyChapel:true,legacyTowerMask:3})

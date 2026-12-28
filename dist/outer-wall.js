@@ -133,6 +133,8 @@ function stonework(parts){
   const haunch=new T.ExtrudeGeometry(spandrel,{depth:.87,bevelEnabled:false,curveSegments:12}).translate(0,0,-.435)
   function dress(t,nx,nz,r,tall=1,late=false){
     const choices=decor[t.id]
+    // Keep the elbows, the drop landings and the inspection ladder clear.
+    if(t.id>=870&&(t.ruinRoom||t.ruinShaft||t.ruinBrokenDeck))return
     if(!choices||t.mirror||t.rear||t.steps||t.id===37&&nz===1||t.zone.type==='休息'&&t.zone.cells[0]===t)return
     const n=used.get(t.id)||0
     used.set(t.id,n+1)
@@ -232,7 +234,7 @@ function stonework(parts){
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
     if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
-    if(e.ruinWindow||e.starArcade)continue // The ruins supply the sill and guard.
+    if(e.ruinWindow||e.starArcade||e.starScar)continue // The ruins supply the masonry and guards.
     if(e.seal){portal(e);continue}
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue
     const high=layout.curtain.ladders.some(g=>!g.ruin&&(g.trigger===cell&&nz===1||g.foot===cell&&nz===-1))
@@ -285,7 +287,6 @@ function stonework(parts){
   // Reuse the actual interior carvings on the outboard observation
   // platforms and under 494, beyond the walkable edges.
   if(layout.curtain.ruins)for(const [key,x,y,z,s,yaw] of [
-    ['telescope',32.23,26.88,-418,2.43,-1.19],['chart',32.47,17.92,-418,1.58,-PI/2],
     ['armillary',24.74,22.4,-402.8,1.23,-PI/2],['bench',25.18,.01,-395.2,1.35,-PI/2],
     ['shelf',25.53,.01,-387.6,1.4,-PI/2],['chart',47.54,.35,-463.6,1.51,-PI/2],
     ['bottles',47.9,.35,-471.2,1.32,-PI/2],['cask',47.8,.35,-478.8,1.44,-PI/2],

@@ -33,12 +33,14 @@ const W=m.curtain;
 // No fresh approach through the destroyed side gate. An older pose at
 // the former edge can retreat onto the same tile, never cross the rift.
 const court=m.zones.get(85).cells.filter(t=>t.ruinCuts)
-assert.equal(court.length,3)
-for(const t of court)for(const [a,b,c,d] of t.ruinCuts){
+assert.deepEqual(court.map(t=>t.u),[53,54,55,56,57])
+const lips=[...court,...m.zones.get(89).cells]
+assert(lips.every(t=>t.ruinCuts?.length===3))
+for(const t of lips)for(const [a,b,c,d] of t.ruinCuts){
  const x=t.x+(a+c)/2,z=t.z+(b+d)/2
  assert(!slabPanels(t).some(([u,v,w,h])=>Math.abs(x-u)<w/2&&Math.abs(z-v)<h/2))
  assert(!move({...p(t),z},x,z))
- if(base.clear(x,z,.29,0,0))assert(move({x,y:0,z},t.x,z))
+ if(base.clear(x,z,.29,0,t.h))assert(move({x,y:t.h,z},t.x,z))
 }
 const {from,to,edge}=W.jump,run=p(from)
 assert.equal(from.drop,to);assert(!to.drop)

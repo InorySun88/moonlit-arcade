@@ -51,12 +51,23 @@ for(const [i,card] of ['bells_4','falcon_2','clock_6','lastlight_1'].entries()){
   assert(readFileSync('dist/textures/painting'+i+'.webp').equals(readFileSync('dist/art/card_arts_'+card+'.webp')),card)
 }
 const castle=buildCastle(scene,area,kit,lighting(scene,{}))
-assert(area.zones.size>=510)
 const visited=new Set(),queue=[area.zones.get(0).cells[0]]
 for(const g of [...area.curtain.seals,area.curtain.winch,area.curtain.breach,...area.curtain.tideSeals])g.open=!g.ruinBlocked
-// Preserve the old 16-shutter contract on the actual historical floor data,
-// and separately test every original fixture in the production ruined map.
+// Measure actual voids against the complete pre-impact floor masks. A missing
+// label does not count if a replacement room occupies its old slab.
 const original=buildMap({...data,ruinedWorkshops:false})
+const bays=[...original.zones.values()].filter(z=>z.id>=870&&z.id<990)
+const lost=bays.filter(z=>!area.zones.has(z.id))
+assert.equal(bays.length,120)
+assert(lost.length*5>=bays.length*2,'destroy at least 40% of the observatory rooms')
+const slabs=lost.flatMap(z=>z.cells)
+for(const {x,z,h,id} of slabs)assert.notEqual(area.at(x,z,h)?.h,h,'replacement deck in lost room '+id)
+assert.equal(area.zones.size,original.zones.size-lost.length)
+assert.equal(area.tiles.size,original.tiles.size-slabs.length)
+for(const z of original.zones.values())if(!lost.includes(z))assert.equal(area.zones.get(z.id)?.cells.length,z.cells.length,z.name)
+console.log('Observatory collapse:',lost.length,'of',bays.length,'rooms and',slabs.length,'floor cells lost')
+// The pre-impact layout keeps all shutters. Only grilles with two surviving
+// rooms can rise in the ruined map.
 const oldReturns=original.curtain.observatory.flatMap(c=>c.shutters)
 assert.equal(oldReturns.length,16)
 for(const g of oldReturns){
@@ -66,15 +77,15 @@ for(const g of oldReturns){
 syncObservatory(original.curtain,{visited:{'0:92':true},roomExploration:{}})
 assert(oldReturns.every(g=>g.open&&original.clear(g.edge.x,g.edge.z,.29,0,g.edge.base)))
 const returns=area.curtain.observatory.flatMap(c=>c.shutters)
-assert.equal(returns.length,16)
+assert.deepEqual(returns.map(g=>g.key),oldReturns.filter(g=>area.zones.has(g.trigger.id)&&area.zones.has(g.back.id)).map(g=>g.key))
 assert.deepEqual(returns.filter(g=>g.ruinSheared).map(g=>g.key),['observatory-977-973','observatory-938-937','observatory-915-912'])
-assert.deepEqual(returns.filter(g=>g.ruinBlocked).map(g=>g.key),['observatory-944-943','observatory-939-945','observatory-950-941','observatory-905-909','observatory-910-905','observatory-881-887','observatory-889-887'])
+assert.deepEqual(returns.filter(g=>g.ruinBlocked).map(g=>g.key),['observatory-910-905'])
 for(const g of returns){
   const {x,z,base}=g.edge
   assert.equal(g.open,!!g.ruinSheared,g.key)
   assert.equal(area.clear(x,z,.29,0,base),!!g.ruinSheared,'actual shutter '+g.key)
 }
-// A completed floor can lift the six surviving shutters, but cannot mend a
+// A completed floor can lift the surviving shutters, but cannot mend a
 // collapsed arch; even an explicit saved old-open flag is not a route.
 const oldOpen=Object.fromEntries(returns.filter(g=>g.ruinBlocked).map(g=>[g.key,true]))
 syncObservatory(area.curtain,{visited:{'0:92':true},roomExploration:{wallDoors:oldOpen}})
@@ -286,7 +297,7 @@ for(const sign of [-1,1]){
   }
 }
 // Check the skinned heel edges on a turn and the knees on a sprint.
-const west=area.steps.find(s=>s.dx===-1&&s.base===0)
+const west=area.arches.find(e=>e.stair?.dx===-1&&!e.ruinBarrier&&e.base>=0).stair
 function stairPose(dt,speed,turn=0,map=area){
   const p=y.root.position,a=y.root.rotation.y,c=Math.cos(a),s=Math.sin(a)
   y.pose(time+=dt,dt,speed,turn,0,0,(x,z,tread=true)=>
@@ -299,7 +310,7 @@ function stairPose(dt,speed,turn=0,map=area){
 }
 for(let i=0;i<24;i++){
   const p=y.root.position
-  p.set(west.x+west.length*14.5/west.count,0,west.z)
+  p.set(west.x+west.length*14.5/west.count,west.base,west.z)
   p.y=area.floor(p.x,p.z,false,west.base)
   y.root.rotation.y=i*Math.PI/12
   stairPose(1,0)

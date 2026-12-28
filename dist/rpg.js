@@ -14,8 +14,7 @@ import {atNeedleWinch,atNeedleSeal,walkNeedleMark,inspectNeedleWinch,inspectNeed
 import {connectTower} from './avenue-plan.js'
 import * as chapterTwo from './chapter-two-route.js'
 import {atWindSeal,walkWindMark,windGuide,inspectWindSeal} from './keep-plan.js'
-import {areaMap,span} from './area.js'
-import {rise} from './tower.js'
+import {areaMap} from './area.js'
 import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
 import {fallPose} from './workshop-ruins-paths.js'
@@ -187,9 +186,8 @@ export function restoreCell(map,p){
   if(!p||![p.x,p.y,p.z].every(Number.isFinite))return
   const tile=map.at(p.x,p.z,p.y)
   if(!tile||tile.log&&!tile.log.open)return
-  // The replaced workshops have no legacy pose migration. A late obstacle's
-  // escape allowance is for someone already moving, not an entitlement to load
-  // a saved foot position through a railing or in the middle of a missing slab.
+  // A late obstacle's escape allowance is for someone already moving.
+  // Never accept a saved foot position in a hole or across a railing.
   const strict=map.curtain?.ruins&&tile.id>=750&&tile.id<990
   if(Math.abs(map.floor(p.x,p.z,false,p.y)-p.y)<.001&&map.clear(p.x,p.z,.29,0,p.y,strict?undefined:p))return tile
 }
@@ -391,6 +389,42 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return target.avenuePlan?tile===tile.zone.shrine:
       (r.type==='入口'||r.type==='休息')&&(!target.survey||tile===tile.zone.center)
   }
+  // A pre-collapse v8 save may have both feet and a checkpoint in lost
+  // rooms. Require its exact old cell and visit record. Only retreat along
+  // its own history, never grant a room, shutter, fight or reward.
+  function retreatFromCollapse(at,p,rollback,originalPlan){
+    const id=at.node,key='0:'+id
+    if(at.zone!==0||!at.visited?.[key]||!p||![p.x,p.y,p.z,p.yaw].every(Number.isFinite))return
+    const zone=entry.zones.get(id),log=at.roomExploration.rooms
+    if(zone){
+      if(rollback||![37,89,439,440].includes(id)||restoreCell(entry,p))return
+    }else if(id<870||id>=990)return
+    // Some earlier openings are walls in the intact plan. Use its cell
+    // mask and stair height here. The destination still has to pass valid().
+    const plan=originalPlan(),old=plan.at(p.x,p.z,p.y)
+    if(!old||old.id!==id||old.zone.cells.indexOf(old)+1!==log[key]?.position||
+       Math.abs(plan.floor(p.x,p.z,false,p.y)-p.y)>.001||
+       rollback&&(!at.safe||old.zone.type!=='休息'))return
+    if(zone){
+      // On the widened turn both flights retain the same horizontal
+      // coordinates. The lost end of 89 retreats to its own landing.
+      const t=zone.cells.find(t=>t.u===old.u&&t.v===old.v)
+      if(id===89)Object.assign(p,{x:t.x,y:t.h,z:t.z})
+      else p.y=entry.floor(p.x,p.z,false,p.y)
+      return
+    }
+    for(const key of Object.keys(at.visited).reverse()){
+      const [zone,id]=key.split(':').map(Number)
+      if(zone||!at.visited[key]||id!==495&&(id<870||id>=990))continue
+      const tile=entry.zones.get(id)?.cells.find(t=>t.cell===log[key]?.position)
+      if(!tile)continue
+      const safe=safeSpot(entry,tile,room(id,0))
+      if(rollback&&!safe)continue
+      at.node=id;at.safe=safe
+      Object.assign(p,{x:tile.x,y:tile.h,z:tile.z})
+      return
+    }
+  }
   function valid(p,at,rollback=false){
     if(!Number.isInteger(at.zone)||!Number.isInteger(at.node)||!room(at.node,at.zone)||!Number.isFinite(p?.yaw))return false
     const target=area(at.zone)
@@ -424,7 +458,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         return false
       }
       const data=JSON.parse(original),state=data?.state
-      // Neither the live position nor the rollback point may need a fallback.
+      // Validate both snapshots independently before starting play.
       const copies=[state,state?.checkpoint]
       // All Cards omits campaignMode, including on older story versions.
       const expectedMode=mode==='challenge'?'challenge':undefined
@@ -438,7 +472,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         incompatible=true
         return false
       }
+      const saved=state.checkpoint.roomExploration.rooms
+      for(const key in saved)if(saved[key]===0)saved[key]=structuredClone(state.roomExploration.rooms[key])
+      let intact
+      const originalPlan=()=>intact??=wall.intactPlan()
       for(const [at,pose] of [[state.checkpoint,data.checkpoint],[state,data.place]]){
+        if(wall.ruins&&!Object.hasOwn(data,'observatoryRevision'))retreatFromCollapse(at,pose,at===state.checkpoint,originalPlan)
         // Never infer progress from a bad saved location. Limit compatibility
         // strictly to a prior pose in one of the newly gated, flat doorways.
         if(!wall.ruins&&at.zone===0&&at.node>=870&&at.node<990){
@@ -447,8 +486,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         }
       }
       if(!valid(data.checkpoint,state.checkpoint,true)||!valid(data.place,state))throw Error('存档地点无效')
-      const saved=state.checkpoint.roomExploration?.rooms
-      for(const key in saved)if(saved[key]===0)saved[key]=structuredClone(state.roomExploration.rooms[key])
       // A saved roll may refer to a non-contiguous editor cell ID. Limit the
       // decoded count to both copies of the castle, independent of those IDs.
       let remaining=2*zones.reduce((n,z)=>n+z.nodes.reduce((k,r)=>k+(r?.cells?.length||0),0),0)
@@ -568,7 +605,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         return
       }
       if(already&&raw===null){storageError=saveProblems.deleted;suspend();return}
-      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
+      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,observatoryRevision:wall.ruins?1:undefined,state:saveProgress(s),place,checkpoint,receipt}))
       original=undefined
       already=true;storageError=null
       return true

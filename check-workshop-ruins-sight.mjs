@@ -25,6 +25,27 @@ function viewFrom(t,eye,target){
  })
  return {cam,objs}
 }
+// Test the opaque faces themselves. A collision block with only a railing
+// above the floor used to pass movement checks while revealing every room.
+{
+ const east=t=>t?.id>=870&&t.id<990
+ const walls=map.walls.filter(e=>east(e.cell)&&east(e.other)&&!e.seal&&e.base===e.h)
+ assert(walls.length&&walls.some(e=>e.starScar)&&walls.some(e=>!e.starScar))
+ for(const e of walls){
+   const {cell:t,x,z,nx,nz,h}=e
+   assert(!e.ruinWindow&&!e.starArcade&&e.block.top>=2)
+   if(e.starScar)assert(Math.hypot(x-39,z+413)<15)
+   const eye=new T.Vector3(x-2*nx,h+1.68,z-2*nz),normal=new T.Vector3(nx,0,nz)
+   const {objs}=viewFrom(t,eye,eye.clone().add(normal))
+   assert(!map.clear(x,z,.29,0,h),'missing wall collision '+t.id+' to '+e.other.id)
+   for(const a of [-2.5,0,2.5])for(const y of e.starScar?[1.68]:[1.68,3.8]){
+     eye.set(x-2*nx+a*nz,h+y,z-2*nz-a*nx)
+     const hits=new T.Raycaster(eye,normal,1.53,2.47).intersectObjects(objs,false)
+     assert(hits.some(hit=>!hit.object.material.transparent),'see-through masonry '+t.id+' to '+e.other.id)
+   }
+ }
+ console.log('Observatory walls opaque at eye level:',walls.length,'with high chips:',walls.filter(e=>e.starScar).length)
+}
 // The gable seen from across the castle used to plant a post in the
 // landing. Check the actual rendered approach as well as the map blocks.
 {
@@ -68,6 +89,20 @@ for(const p of map.curtain.ruins.flights){
  for(const feet of [at(u-.72,z,h-.72*(h-y)/(u-x)),at(u,z+.99,h),at(u,v-.99,h)]){
   const ray=new T.Raycaster(feet,new T.Vector3(0,1,0),.28,1.83)
   assert(!ray.intersectObjects(objs,false).length,'obstruction on flight to '+p.high.id)
+ }
+}
+
+// Test the normal stairs too. A beam beneath a cut slab can span its
+// ramp even though the floor resolver and both landing centres are clear.
+for(const e of map.arches)if(e.stair&&!e.ruinBarrier&&[89,90,91,37,439,440,441,449].includes(e.cell.id)){
+ const s=e.stair,up=new T.Vector3(0,1,0)
+ const eye=new T.Vector3(e.x,(s.h+s.base)/2+1.68,e.z)
+ const {objs}=viewFrom(e.cell,eye,new T.Vector3(s.x,s.h+1.68,s.z))
+ for(let i=0;i<=16;i++)for(const a of [-1,0,1]){
+   const d=i*s.length/16
+   const foot=new T.Vector3(s.x-s.dx*d+a*s.dz,s.h-(s.h-s.base)*i/16,s.z-s.dz*d-a*s.dx)
+   assert(Math.abs(map.floor(foot.x,foot.z,false,foot.y)-foot.y)<.001,'overlapping steps to '+e.other.id)
+   assert(!new T.Raycaster(foot,up,.25,1.85).intersectObjects(objs,false).length,'obstruction over stair '+e.cell.id+' to '+e.other.id+' at '+foot.toArray())
  }
 }
 

@@ -75,7 +75,10 @@ export function ladderAxis(g){
 // enemy tables, the RNG, the accumulated field distance and the Continue format are unchanged.
 const firstSpines=[[[751,36],[752,1],[754,3],[760,10],[768,2],[770,5],[778,7],[786,6],[789,1],[791,1],[792,2],[795,1],[796,14],[800,7],[804,3],[805,2],[807,6],[814,5],[815,28],[819,3],[820,192],[821,1],[822,14],[823,9],[827,1],[829,7],[830,2],[833,3],[840,3],[841,11],[842,1],[844,3],[850,14],[851,26],[854,6],[855,7],[857,1],[858,3],[859,7],[861,3]],[[881,84],[883,3],[885,5],[889,3],[890,1],[892,2],[894,3],[898,3],[899,3],[906,3],[907,14],[910,7],[915,4],[917,15],[920,3],[921,1],[922,12],[924,1],[925,1],[926,1],[935,15],[936,5],[937,5],[938,1],[939,1],[940,7],[944,2],[948,7],[949,12],[956,1],[960,3],[965,3],[967,3],[973,11],[977,9],[979,5],[981,3],[987,1]]]
 export function moveRuinPacing(zones){
-  for(let id=750;id<990;id++){const z=zones.get(id);z.workshopPace=undefined;for(const t of z.cells)t.workshopPace=undefined}
+  for(const z of zones.values())if(z.id>=750&&z.id<990){
+    z.workshopPace=undefined
+    for(const t of z.cells)t.workshopPace=undefined
+  }
   firstSpines.forEach((list,n)=>{
     const pace={scale:n?.38:.15,complete:s=>!!s.visited?.['0:'+(n?92:22)]}
     for(const [id,mask] of list){const z=zones.get(id);z.workshopPace=pace;z.cells.forEach((t,i)=>{if(mask&(1<<i))t.workshopPace=pace})}

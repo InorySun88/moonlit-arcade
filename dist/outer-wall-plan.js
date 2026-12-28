@@ -91,7 +91,7 @@ export const wallSections=[
   ['Barracks B1','军营地下',0],['Barracks 1F','军营地面',18],
   ['The rift','两门与地裂',85],['Battlements','外城墙与天台',491],
   ...['王家工坊','占星工坊'].flatMap((zh,i)=>[1,2,3,4].map(f=>
-    [(i?'Observatory ':'Royal Works ')+f+'F',zh+' '+f+'F',750+120*i+30*(f-1)])),
+    [(i?'Observatory ':'Royal Works ')+f+'F',zh+' '+f+'F',i?[881,910,940,973][f-1]:750+30*(f-1)])),
   ['Wine Vault','地下酒窖',442],['Inner walls','内城两翼',488],
   ['Gale Watch','守风楼',1001],['Afterbeat','余摆楼',1041]
 ]

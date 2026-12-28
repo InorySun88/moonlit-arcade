@@ -42,10 +42,41 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
         w,.77,w*.91,rubble(),.33*rand()-.16,0,i===height-1?.49:.12*rand(),122)
     }
   }
+  // Cracked bays still bear the deck. A small high wound between the
+  // courses admits light without exposing the aisle behind the wall.
+  const crack=random(910)
+  for(const e of layout.walls)if(e.starScar){
+    const q=front(put,e.x,e.h,e.z,Math.atan2(e.nx,e.nz))
+    const u=crack()*3.2-1.6,sill=2.27+crack()*.81,r=e.other?.57:.97
+    const drop=e.other?0:e.cell.overpass?.65:3.8
+    q(cube,m.stone,0,(sill-drop)*.5,0,7.62,sill+drop,.78,stone,0,0,0,148)
+    const top=sill+4*.61
+    q(cube,m.stone,0,(8.04+top)*.5,0,7.62,8.04-top,.78,stone,0,0,0,148)
+    for(const y of [.19,7.78])q(cube,m.trim,0,y,0,7.6,.4,.78,slate,0,0,0,100)
+    for(let i=0;i<4;i++)for(const s of sides){
+      const edge=u+s*r*(i===1||i===2?.98:.53)+.3*crack()
+      const y=sill+(i+.5)*.61
+      q(cube,m.stone,(s*3.81+edge)/2,y,0,3.81-s*edge,.61,.78,stone,0,0,0,148)
+      q(spall,m.fracture,edge,y,0,.48,.64,.92,rubble(),s*.23,.08,crack()-.5,115)
+    }
+    for(const s of sides)q(course,m.fracture,u+s*.4,sill,.03,.83,.28,.95,ash,.06,.09,s*.11,93)
+  }
   // The old vertical circulation is inside these balustrades. Keep the
   // whole wall socket closed to movement, including both returns of each stair.
   for(const e of ruins.exterior)if(e.starArcade){
     const q=front(put,e.x,e.h,e.z,Math.atan2(e.nx,e.nz))
+    if(e.cell.id===89){
+      for(const [x,b,X,c] of e.cell.ruinCuts){
+        const u=(b+c)/2,d=x-X
+        q(course,m.fracture,u,-.48,d,c-b+.3,.85,.96,slate,0,0,.11,139)
+        for(let j=-1;j<=1;j++){
+          q(spall,m.fracture,u+j*.67,-.31+rand()*.23,d+.52,1.15,.52+rand()*.59,.88,rubble(),rand()*.4,.11,rand()-.5,131)
+          q(scree,m.fracture,u+j*.81,.017,d-.14,.72,.14,.54,rubble(),rand(),.04,0,77)
+        }
+        if(d> -2.5)q(timber,m.fracture,u,-.86,d+.44,3.83,.42,.44,0xab815d,PI/2,0,-.14-rand()*.48,143)
+      }
+      continue
+    }
     q(cube,m.trim,0,-.44,0,7.62,.61,.87,stone,0,0,0,153)
     for(let i=-3;i<=3;i++){
       const h=.86+rand()*.21
@@ -55,23 +86,30 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
     q(cube,m.bronze,0,.96,0,7.62,.112,.126,brass,0,0,0,113)
     q(cube,m.edge,0,.48,0,7.62,.064,.079,teal,0,0,0,63)
   }
-  // The top storey has lost most of its front wall. Lower bays transfer
-  // the surviving floors onto the two stone piers beside the stair.
-  for(const [i,lo,hi] of [[0,-3,-2],[1,-3,0],[2,-3,0]]){
-    const y=i*8.96
-    for(let b=lo;b<=hi;b++){
-      const u=7.6*b
-      vault(p,u,y,.24)
-      pier(p,u-3.8,y,.24,4.38)
-      if((i-b)%2){
-        p(cube,m.trim,u-3.8,y+2.44,.88,.4,.23,.8,iron)
-        lamp(p,u-3.8,y+2.99,1.18)
-      }
+  // Leave fragments of the masonry skin at the actual broken floor edges.
+  // The foot rail stays on the deck, ragged stones project into the void.
+  const shear=random(944)
+  for(const e of ruins.exterior){
+    const {cell:t,nx,nz}=e
+    if(t.id<870||t.id===987||t.ruinExteriorLook||nx>0)continue
+    const q=front(put,e.x,e.h,e.z,Math.atan2(nx,nz))
+    const loose=t.ruinBrokenDeck?2:3
+    for(let i=-loose;i<=loose;i++){
+      const u=i*1.06,bite=.52+shear()*.93
+      q(spall,m.fracture,u,-.19-bite*.25,.39,1.39,bite,1.24,rubble(),.3*shear(),.39*shear(),shear()-.5,137)
+      if(i%3===0)q(timber,m.fracture,u,-.87,.65,2.36+shear()*2.18,.46,.41,
+        0xa47751,PI/2,.17*shear(),shear()*.39,120)
     }
-    pier(p,hi*7.6+3.8,y,.24,4.38)
+    if(!t.ruinBrokenDeck){
+      const s=(t.u+t.v)%2?1:-1
+      jagged(q,s*3.23,.03,.47,4+Math.floor(shear()*6),1.3)
+      jagged(q,s*2.17,.03,.51,2+Math.floor(shear()*3),1.17)
+    }
   }
-  for(const [u,y,n] of [[-11.4,26.88,7],[-3.8,26.88,2],[3.8,26.88,4],[11.4,26.88,8],[-11.4,4.48,9],[3.8,22.4,3],[11.4,22.4,6],[19,22.4,9]]){
-    jagged(p,u,y,y===26.88?.36:7.71,n)
+  // The upper gallery has fallen through the front three bays. Only the
+  // stair returns and the west springing of the inner bridge are standing.
+  for(const [u,y,n] of [[-11.4,4.48,6],[3.8,22.4,3],[11.4,22.4,5],[19,22.4,8]]){
+    jagged(p,u,y,7.71,n)
   }
   for(const [u,y] of [[7.6,4.48],[7.6,13.44],[15.2,13.44]]){
     vault(p,u,y,7.74)
@@ -81,14 +119,16 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
   pier(p,11.4,4.48,7.74,4.38)
   pier(p,19,13.44,7.74,4.38)
   // The forecourt edge follows the same cuts the player collides with.
-  const fissure=random(85)
+  const fissure=random(85),chips=random(89)
   for(const t of layout.zones.get(85).cells)if(t.ruinCuts){
     for(const [a,b,,c] of t.ruinCuts){
       let u=t.z+410.4+(b+c)/2,d=34.2-t.x-a
       p(cube,m.stone,u,-7.6,d+.89,c-b+.02,14.23,1.79,slate,0,0,0,154)
+      if(Math.abs(u)<9)for(let j=0;j<3;j++)
+        p(spall,m.fracture,u+chips()-.5,-1.14-j*1.34,d-.23,1.23+chips(),1.71,1.48,ash,.33,0,chips()-.5,115)
       for(let i=-2;i<=2;i++){
         const h=.19+.53*rand()
-        p(spall,m.fracture,u+i*.53,h*.22-.18,d-.19,.83,h+.51,.77,rubble(),rand(),.2,rand()-.5,116)
+        p(spall,m.fracture,u+i*.53,h*.22-.29,d-.34,.83,h+.51,.77,rubble(),rand(),.2,rand()-.5,116)
         p(scree,m.fracture,u+i*.53,.001,d+.03+rand()*.85,.62,.093,.61,rubble(),rand()*3,.06,0,60)
       }
       // Fissures taper into the intact flags, stopping short of the main path.
@@ -98,6 +138,22 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
         if(i===1)p(scree,m.fracture,u+.2,.038,d,.68,.094,.43,ash,v,0,0,49)
         u+=v;d+=s
       }
+    }
+  }
+  // Below grade the two footings step around the real B3–B4 cellar stair.
+  // Where a lower room is gone, the first surviving slab still bears on
+  // the old pier and its crossing beams, with rubble at their feet.
+  box(72.2,-9.4,-410.4,76,9.8,68.4,m.stone,slate,0,170)
+  box(83.6,-9.4,-448.4,53.2,9.8,7.6,m.stone,slate,0,170)
+  const bed=random(881)
+  for(const t of layout.tiles.values())if(t.id>=870&&t.id<990&&!t.overpass&&t.h>0&&!t.cut){
+    const q=front(put,t.x,-4.5,t.z),h=t.h+4.5
+    q(k.clusteredPier,m.stone,0,0,0,1.26,h-1.2,1.26,slate,0,0,0,162)
+    q(k.abacus,m.edge,0,h-2.03,0,1.84,.92,1.84,stone,0,0,0,155)
+    for(const a of [0,PI/2])q(cube,m.stone,0,h-.96,0,7.6,1.13,1.41,slate,a,0,0,132)
+    for(let i=0;i<4;i++){
+      const s=2.4+bed()*2.35
+      q(spall,m.fracture,(bed()-.5)*4.63,s*.31,(bed()-.5)*4.6,s,s*.94,s,rubble(),bed()*3,.3,bed(),123)
     }
   }
   // Foundations outside the playable walk. Leave a single opening in
@@ -115,19 +171,50 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
       pier(p,u-3.8,y,1.1,1.84)
       if(i!==0)lamp(p,u,y+1.42,1.77)
     }
-    vault(p,u,-3.4,7.39,7.88)
-    pier(p,u-3.8,-3.4,7.39,3.75)
-    pier(p,u-3.8,-13.5,7.39,10.1)
+    if(i)vault(p,u,-3.4,6.14,7.36)
+    pier(p,u-3.8,-3.4,6.14,3.75)
+    pier(p,u-3.8,-13.5,6.14,10.1)
   }
-  pier(p,11.4,-3.4,7.39,3.75)
-  pier(p,11.4,-13.5,7.39,10.1)
+  pier(p,11.4,-3.4,6.14,3.75)
+  pier(p,11.4,-13.5,6.14,10.1)
+  for(const s of sides){
+    p(rib,m.fracture,3.73*s,.26,5.76,2.23,2.47,3.11,stone,s===1?PI:0,0,s*.11,134)
+    p(timber,m.fracture,s*2.88,1.28,7.42,7.52,.58,.71,0x956848,.26*s,0,s*1.25,139)
+    p(bead,m.bronze,3.73*s,.26,5.83,2.23,2.47,3.11,brass,s===1?PI:0,0,s*.11,128)
+  }
   for(let i=0;i<58;i++){
     const u=rand()*22-11,d=rand()*13+2
     p(spall,m.fracture,u,-14+rand(),d,2+rand()*2,2.1,2.45,rubble(),rand()*4,.36,rand(),98)
   }
-  // A fractured corbel carries the court armillary. Its plinth is outside
-  // the existing rail of 89. The playable aisle passes behind it.
-  const sky=front(put,25.33,4.48,-411.96,-PI/2)
+  // The surviving third-floor corbel projects off 944 over the collapsed
+  // stair. The real sighted instrument remains down the shaft in 881.
+  const sky=front(put,44.05,17.92,-414.2,-PI/2)
+  // A second, split plate has pitched forward against the head of the
+  // lower stair. Its exposed brick core and joists sag over the opening.
+  p(course,m.fracture,-3.89,15.21,-4.11,10.72,1.54,10.23,slate,.05,.094,.146,158)
+  for(let i=-5;i<=5;i++){
+    const u=-3.87+i,y=14.88+i*.145
+    p(spall,m.fracture,u,y,.51,1.62,1.68,.98,rubble(),.29*bed(),.24,bed()*.48,157)
+    p(course,m.fracture,u,y+.75,.19,1.34,.52,1.66,stone,bed()*.28,.22,.17,141)
+    if(i%3===0)p(timber,m.fracture,u,y-.73,.59,3.65+bed()*1.97,.53,.66,0xa47248,PI/2,0,.23+bed()*.17,133)
+  }
+  for(const s of sides){
+    p(rib,m.fracture,-3.8+s*4.77,10.26,.27,3.67,4.03,4.36,stone,s===1?PI:0,0,.19*s,129)
+    p(bead,m.bronze,-3.8+s*4.77,10.26,.51,3.67,4.03,4.36,brass,s===1?PI:0,0,.19*s,122)
+  }
+  pier(p,.97,4.48,-.24,5.94)
+  p(k.abacus,m.edge,.97,9.85,.28,.96,.62,.92,stone)
+  p(course,m.fracture,-8.62,10.04,.02,2.03,.91,1.52,stone,.24,0,-.17,147)
+  p(timber,m.fracture,-10.1,11.58,.5,5.48,.42,.68,0x9d7350,0,0,1.44,143)
+  sky(course,m.fracture,0,-1.19,-2.21,8.55,1.46,8.27,stone,.05,-.08,.06,160)
+  for(const s of sides){
+    sky(timber,m.fracture,s*2.32,-3.08,-2.2,9.15,.63,.68,0x8a5e44,PI/2,0,.49,150)
+    sky(rib,m.fracture,s*3.29,-5.89,-5.2,4.18,4.29,3.16,ash,-PI/2,0,0,142)
+  }
+  for(let i=0;i<13;i++){
+    const a=i*PI/12
+    sky(spall,m.fracture,3.9*cos(a),-.64,3.9*sin(a),1.28,1+rand()*.7,1.21,rubble(),-a,.25,rand()*.29,148)
+  }
   for(const [r,h,y,mat,c] of [[3.84,.65,-.48,m.edge,slate],[3.92,.18,-.19,m.bronze,brass],[3.84,.16,-.094,m.stone,ash],
     [1.76,.23,.097,m.bronze,brass],[1.49,.34,.38,m.edge,slate],[1.52,.14,.6,m.bronze,gold],
     [.87,.61,.93,m.bronze,brass],[1.16,.22,1.31,m.bronze,gold],[.56,1.17,1.9,m.bronze,brass]]){
@@ -201,11 +288,11 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
       const t=x*b+v*a
       p(g,mat,u+x*a-v*b,y+t*c-z*s,d+t*s+z*c,w,h,l,tint,0,roll,tilt+r,far)
     }
-    set(cube,m.stone,0,.02,0,len,.53,depth,0x64769a)
+    const tear=random(Math.round(1000+u*13+y*7))
     for(let i=0;i<=depth/2;i++){
-      const z=depth/2-i*2
-      set(timber,m.fracture,.31,-.54,z,len+1.1+rand(),.67,.47,0xab7957)
-      set(splint,m.fracture,len*.5+.76,-.5,z,1.79,.46,.36,0xe1ba7e,rand()*.34-.27)
+      const z=depth/2-i*2,end=len*.5+(i?tear()*2:-2)
+      set(timber,m.fracture,(end-len*.5)*.5,-.54,z,len*.5+end+.58,.67,.47,0xab7957)
+      set(splint,m.fracture,end+.19,-.5,z,1.79,.46,.36,0xe1ba7e,tear()*.34-.27)
     }
     for(let i=-1;i<=1;i++){
       const x=i*len*.41
@@ -214,12 +301,22 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
     }
     const n=Math.ceil(len/1.28)
     for(let i=0;i<n;i++){
-      const x=len*((i+.5)/n-.5),w=len/n,z=depth/2-.48*rand()
-      set(cube,m.edge,x,.28,z-depth/2,w+.23,.21,depth, i%2?0x7387aa:0x637499,-.089)
-      set(cube,m.plain,x+w*.5,.329,z-depth/2,.094,.091,depth,0x243454,0,104)
-      for(let j=0;j<4;j++)if(i<n-2||rand()>.45)
-        set(k.slab,m.edge,x,.41,depth/2-.67-j*1.18+(i%2)*.35,w+.14,.162,1.16,
-          j%2?0x7b8eac:0x8c9bb5,-.112,i>n-3?123:64)
+      // The sheathing breaks between rafters. Shorter courses expose
+      // individual boards and their splintered ends at the eaves.
+      const x=len*((i+.5)/n-.5),w=len/n
+      const loss=.14+tear()*1.26+Math.max(0,3.7-(n-i))*.94
+      const z=depth/2-loss,l=depth-loss
+      set(cube,m.stone,x,0,-loss/2,w+.04,.54,l,0x617191)
+      set(cube,m.edge,x,.28,-loss/2,w+.13,.18,l+.13,i%2?0x7387aa:0x637499,-.089)
+      set(cube,m.plain,x+w*.5,.353,-loss/2,.094,.091,l,0x2c405e,0,104)
+      set(timber,m.fracture,x,-.22,z+.44,.34,.52,1.33+tear()*1.67,0xc69966,.29*tear()-.16,140)
+      set(spall,m.fracture,x,-.02,z,w,.64,.87,slate,tear()*.42-.17,135)
+      for(let j=0;j<Math.min(5,l/1.18);j++){
+        const loose=j===0&&tear()>.48
+        set(k.slab,m.edge,x,.41+(loose?.16:0),z-.43-j*1.18+(i%2)*.21,w+.12,.182,1.16,
+          j%2?0x657aaa:0x8c9bb5,loose?.31*tear():-.112,j<2?152:79)
+      }
+      if(i%3===0)set(cube,m.bronze,x,.52,-loss/2,.14,.116,l+.28,teal,0,138)
     }
   }
   // Under the fallen roof the two skewed decks bear on a crushed vault.
@@ -233,7 +330,7 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
     for(let j=-3;j<=3;j++)p(spall,m.fracture,u+j*1.54,y+j*1.54*Math.tan(a),d+l*.48,2.02,1.43,1.1,rubble(),.22*rand(),0,a+.3*rand(),130)
     p(timber,m.fracture,u,y-1.07,d+l*.47,w+.87,.52,.57,0xa47257,0,0,a,130)
     for(let j=0;j<16;j++){
-      const x=-w*.43+rand()*w*.86
+      const x=Math.min(-13.1-u,-w*.43+rand()*w*.86)
       p(spall,m.fracture,u+x,y+1.05+x*Math.tan(a),d+rand()*l-l*.43,2.24,1.56,1.89,rubble(),rand()*2,.26,rand(),115)
     }
   }
@@ -241,8 +338,21 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
     p(rib,m.fracture,u,y,d,3.86,3.59,3.62,ash,0,0,a,131)
     p(bead,m.bronze,u,y,d+.21,3.86,3.59,3.62,brass,0,0,a,119)
   }
-  roof(-20.02,17.73,7.24,22.1,9.3,-.78,.41)
-  roof(-22.8,23.84,4.57,10.34,7.92,-.38,.59)
+  // The upper wall landed in one piece. Course lines, mullions and
+  // window sills share the same tilt as the long roof bearing down on it.
+  const lean=-.57
+  function fallen(g,mat,u,y,d,w,h,l,c,yaw=0,rx=0,rz=0,far=134){
+    p(g,mat,-20.63+u*cos(lean)-y*sin(lean),10.38+u*sin(lean)+y*cos(lean),7.43+d,
+      w,h,l,c,yaw,rx,lean+rz,far)
+  }
+  fallen(cube,m.stone,0,3.6,-.97,14.92,7.54,2.14,slate)
+  for(const u of [-7.4,0,7.4])pier(fallen,u,0,.19,7.37)
+  for(const u of [-5.19,-2.18,2.18])lancet(fallen,u,1.16,.24,.94,4.67)
+  fallen(cube,m.trim,0,7.36,.28,15.57,.82,1.57,stone)
+  fallen(cube,m.bronze,0,7.01,1,15.66,.15,.3,brass)
+  fallen(rib,m.fracture,6.84,1.92,.48,2.92,3.36,2.55,ash,PI,0,-.29)
+  roof(-16.78,18.27,3.81,19.57,11.32,lean,.31)
+  roof(-24.51,26.2,-2.27,10.38,10.23,-.17,.31)
   p(timber,m.fracture,-19.97,15.19,10.36,16.27,.72,.58,0xb2825f,0,0,-.47,154)
   p(timber,m.fracture,-21.84,17.26,10.18,9.19,.7,.67,0x81513a,0,0,-1.27,142)
   p(rib,m.bronze,-16.33,13.77,10.36,4.85,5.64,1.94,teal,PI,0,-.06,154)
@@ -309,14 +419,49 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
     q(k.archivolt,m.trim,u,y-.12,d+.42,w+.22,h+.22,.47,stone,0,0,0,141)
     q(cube,m.edge,u,y-.16,d+.21,w*2.52,.22,1.13,ash,0,0,0,122)
   }
-  for(const u of [-22.8,-15.2]){
-    for(const s of sides)lancet(p,u+s*1.51,28.13,.49,.96,4.64)
-    pier(p,u-3.8,26.78,.66,7.63)
-    p(cube,m.trim,u,34.61,.48,7.63,.64,1.39,stone,0,0,0,170)
-    p(cube,m.bronze,u,34.29,.93,7.58,.12,.39,brass,0,0,0,151)
+  // The second arch stops below the sloping flight from 912 to 90.
+  for(const u of [0,7.6]){
+    vault(p,u,4.48,.32,u?5.48:8.96)
+    lancet(p,u,6.91,.53,u?.94:1.23,u?2.34:4.82)
+    if(!u){
+      p(cube,m.trim,u,14.66,-.17,7.6,2.82,.99,slate,0,0,0,142)
+      p(cube,m.bronze,u,15.99,.57,7.62,.13,.39,brass)
+    }
+    for(const s of sides){
+      p(k.clusteredPier,m.edge,u+3.56*s,4.47,-.04,.29,8.12,.29,ash)
+      p(k.abacus,m.trim,u+3.56*s,8.29,.25,.5,.42,.6,stone)
+      lamp(p,u+2.87*s,7.62,.86)
+    }
   }
-  pier(p,-11.4,26.83,.69,7.74)
-  jagged(p,-11.4,34.56,.59,1,1.64)
+  // Clad the exposed ends of the half-storeys, with a single open
+  // observation bay above the first flight.
+  const end=front(put,30.4,13.44,-406.6,PI)
+  for(const y of [0,8.96]){
+    vault(end,0,y,.57,8.04)
+    lancet(end,0,y+1.31,.45,1.17,4.61)
+    pier(end,3.61,y,.36,3.83)
+  }
+  for(const [u,y] of [[15.2,13.44],[22.8,13.44],[15.2,22.4]]){
+    vault(p,u,y,8.12,8.04)
+    lancet(p,u,y+1.23,8.03,1.13,4.81)
+  }
+  // The back of the hall is the outside of the surviving rooms. Their
+  // windows and ribs stay on the masonry when viewed from the torn roof.
+  for(const e of layout.walls){
+    const {cell:t,nx,nz}=e
+    if(e.other||e.ruinWindow||e.starScar||t.id<870||t.id>=987||t.h<17||e.x<48||e.z<-446||nx>0||nz>0)continue
+    const q=front(put,e.x,t.h,e.z,Math.atan2(nx,nz))
+    vault(q,0,0,.52,8.04)
+    for(const s of sides)q(k.clusteredPier,m.edge,s*3.58,0,.49,.34,4,.32,stone,0,0,0,138)
+    if((t.u+t.v)%3)lancet(q,0,1.58,.51,1.06,4.23)
+    else{
+      q(k.pennon,m.plain,0,.93,.48,1.28,5.11,.81,0x243455,0,0,0,144)
+      q(k.dialRim,m.bronze,0,4,.75,.98,.98,1.41,brass,0,0,0,135)
+      q(k.star,m.bronze,0,4,.81,.79,1.28,1.11,gold,0,0,0,157)
+    }
+  }
+  // A fractured strip of the upper choir still bears on the bridge head.
+  for(const [u,n] of [[-26.4,7],[-25.2,6],[-24,3],[-22.8,4],[-21.6,2]])jagged(p,u,25.96,.3,n,1.49)
   // A clipped corner of the roof has come away with its supporting wall.
   p(cube,m.stone,22.8,6.37,3.82,22.81,12.84,7.57,slate,0,0,0,169)
   p(cube,m.stone,30.36,18.49,3.82,7.59,11.55,7.57,slate,0,0,0,169)
@@ -359,6 +504,19 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
     const u=9.36+rand()*8,d=11.7+rand()*3
     p(spall,m.fracture,u,u<11.45?-1.68:rand()*.68,d,1.63,1.64,2.48,rubble(),rand()*4,.2,rand(),93)
   }
+  // The facing of the old stair slid down the broken springer. The
+  // column shaft, collar and fragments all lie on the same incline.
+  const leanPier=.56
+  p(k.clusteredPier,m.stone,5.48,-1.23,12.04,.97,15.58,.97,ash,0,0,-leanPier,161)
+  for(const h of [1.2,1.86,7.36,12.97,14.66]){
+    const u=5.48+h*sin(leanPier),y=-1.23+h*cos(leanPier)
+    p(k.abacus,m.edge,u,y,12.04,1.38,.68,1.38,slate,0,0,-leanPier,149)
+    p(cube,m.bronze,u,y,12.04,2.35,.13,2.24,brass,0,0,-leanPier,143)
+  }
+  for(let j=0;j<7;j++)for(let i=0;i<7-j;i++){
+    const u=7.34+i*1.43+j*.75,y=.08+j*1.13
+    p(spall,m.fracture,u,y+bed()*.27,12.77+bed()*.98,1.65+bed(),1.7,1.8,rubble(),bed()*3,.4,bed()-.55,129)
+  }
   // Two returns around the live inner-wall door at 494. The room over
   // this arch is a launch platform, so keep its broken north corners open.
   const quay=front(put,38,17.92,-444.32,PI)
@@ -372,11 +530,9 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
   quay(cube,m.stone,0,4.32,-.48,7.58,8.94,.79,slate,0,0,0,164)
   lancet(quay,0,1.42,-.18,1.79,5.74)
   p(cube,m.stone,-30.4,22.17,-.33,7.57,8.96,.86,slate,0,0,0,152)
-  for(const y of [17.92,26.88]){
-    vault(p,-30.4,y,.44)
-    pier(p,-34.2,y,.49,4.45)
-    lancet(p,-30.4,y+1.37,.67,1.56,4.71)
-  }
+  vault(p,-30.4,17.92,.44)
+  pier(p,-34.2,17.92,.49,4.45)
+  lancet(p,-30.4,19.29,.67,1.56,4.71)
   // A weathered ridge leads the eye to the shear line. Keep the roof low
   // enough to see down to the rift from the inner wall.
   box(22.8,6.96,-448.4,7.61,6.16,7.61,m.stone,slate,0,144)
@@ -396,8 +552,8 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
     for(const s of sides)put(cube,m.bronze,22.8+s*2.11,11.87,z,5.08,.17,.16,brass,0,0,-s*.53,124)
   }
   // Inner wall 494 rests on a two-storey service arcade. The paving
-  // ends at the outer face of 439, above the ceiling of the real B2 stair.
-  box(38,-.33,-475,22.8,.57,60.8,m.stone,slate,0,159)
+  // ends at the outer face of 439 and clears the return stair to 449.
+  box(38,-.126,-475,22.8,.17,60.8,m.stone,slate,0,159)
   put(plane,m.floor,38,-.031,-475,22.8,60.8,1,stone,0,-PI/2,0,165)
   const corner=front(put,45.6,0,-452.2,PI)
   function arcade(q,u,d,last){
@@ -435,49 +591,34 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
     put(timber,m.fracture,30.21,1.74,-455.04+s*2.14,3.21,.16,.17,0xb57e57,0,0,.53,113)
     for(const i of [0,2,4,5])box(31.42-i*.49,1.99-i*.28,-455.04+s*2.14,.15,1.06,.15,m.bronze,iron)
   }
-  // The old swift orreries still hang on the queen posts. Only the
-  // cladding above the front bays is gone. Carry each cable on its own ring.
-  for(const [x,z,r] of [[41.8,-414.2,4.25],[45.6,-395.2,1.42],[72.2,-399,4.25]]){
+  // Two hanging instruments keep their ties. The former third one and
+  // the long ridge across the lost floors have fallen with the clerestory.
+  for(const [x,z,r] of [[45.6,-395.2,1.42],[72.2,-399,4.25]]){
     put(ring,m.bronze,x,36.37,z,4.25,r,6.21,teal,0,PI/2,0,132)
     box(x,36.55,z,8.94,.36,.36,m.bronze,teal,0,142)
     box(x,36.42,z,.36,.44,r*2+.27,m.bronze,brass,0,112)
-    box(x,36.45,-409.25,.69,.64,30.41,m.stone,slate,0,175)
+    box(x,35.71,z,.69,.64,10.32,m.stone,slate,0,175)
   }
-  for(const u of [-12.19,15.2]){
-    p(scantling,m.fracture,u,36.26,-22.8,.76,.96,47.8,0x956446,0,0,0,174)
-    p(cube,m.bronze,u,35.68,-22.8,.52,.15,47.9,teal,0,0,0,162)
-    for(const d of [-43.3,-36.6,-28.5,-19.5,-11.4,-4.2]){
-      p(cube,m.bronze,u,36.19,d,.92,1.19,.46,brass,0,0,0,116)
-      p(scantling,m.fracture,u,35.26,d,.92,1.43,.92,0x8f694e,0,0,0,118)
-    }
-  }
-  for(const [u,y,d,w,s] of [[-11.28,28.02,.66,6.29,1],[15.26,27.06,.31,8.43,-1]]){
-    pier(p,u,26.8,d,5.32)
+  // The broken ends of the gallery face each other across the void.
+  for(const [u,y,d,w,s] of [[-12.4,26.93,-22.73,5.92,1],[15.26,27.06,.31,7.65,-1]]){
+    pier(p,u,26.8,d,4.79)
     p(rib,m.fracture,u,y+2,d,w,4.17,3.86,stone,s===1?0:PI,0,0,156)
     p(bead,m.bronze,u,y+2,d+.2,w,4.17,3.86,brass,s===1?0:PI,0,0,152)
-    p(timber,m.fracture,u+s*2.97,33.77,d+.7,8.52,.53,.51,0x956748,0,0,.76*s,147)
-    p(scantling,m.bronze,u+s*2.97,33.47,d+.96,8.58,.12,.22,brass,0,0,.76*s,139)
+    p(timber,m.fracture,u+s*2.97,32.96,d+.7,8.52,.53,.51,0x956748,0,0,.76*s,147)
+    p(scantling,m.bronze,u+s*2.97,32.66,d+.96,8.58,.12,.22,brass,0,0,.76*s,139)
     p(k.star,m.bronze,u,31.13,d+1.18,.83,1.11,.99,gold,0,0,.12,149)
   }
-  // Broken roofline, with the eaves reaching farther out than the exposed ties.
-  roof(-19.17,35.83,-5.46,15.37,14.5,-.057,.16)
-  roof(-30.21,35.52,-4.68,8.49,12.33,-.1,.14)
-  roof(15.64,36.28,-5.89,11.54,14.87,.106,.15)
-  for(const [u,d,w] of [[-7.31,-18.87,8.88],[7.94,-22.11,7.74],[1.14,-35.28,8.51]]){
-    roof(u,36.28,d,w,11.88,.041,.147)
-    for(let j=-1;j<=1;j++)p(timber,m.fracture,u+j*2.71,34.75,d+7.14,.46,.63,6.67+rand()*3.27,
-      0x996749,0,.23+rand()*.36,0,126)
+  roof(-31,26.36,-4.68,8.39,12.33,-.1,.14)
+  roof(15.64,35.58,-6.72,10.54,14.87,.19,.24)
+  roof(-14.82,27.6,-20.7,19.54,11.8,.65,.19)
+  roof(8.34,35.57,-37.83,12.51,14.23,.18,.17)
+  // The observatory kiosk sits against the surviving 91 parapet.
+  p(cube,m.stone,7.6,21.93,9.42,7.63,.91,3.81,stone,0,0,0,154)
+  for(const s of sides){
+    p(timber,m.fracture,7.6+s*2.75,20.28,9.42,4.32,.45,.38,0xa87656,PI/2,0,-.74,141)
+    lamp(p,7.6+s*3.26,23.03,10.93)
   }
-  // Star pennants, bench lights and outboard telescope platforms.
-  for(const [u,y,d,w] of [[-7.6,26.88,1.65,7.68],[7.6,22.4,9.42,7.63],[-7.6,17.92,1.39,7.64]]){
-    p(cube,m.stone,u,y-.47,d,w,.91,3.81,stone,0,0,0,154)
-    p(cube,m.trim,u,y-.17,d+1.9,w+.19,.29,.42,ash,0,0,0,148)
-    for(const s of sides){
-      p(timber,m.fracture,u+s*2.75,y-2.12,d,4.32,.45,.38,0xa87656,PI/2,0,-.74,141)
-      lamp(p,u+s*3.26,y+.63,d+1.51)
-    }
-  }
-  for(const [u,y,d] of [[-11.4,29.41,1.85],[3.8,25.64,8.76],[18.98,22.51,9.14],[-3.8,17.71,1.15]]){
+  for(const [u,y,d] of [[3.8,25.64,8.76],[18.98,22.51,9.14],[-26.4,24,1.09]]){
     p(cube,m.bronze,u,y,d,3.09,.18,.25,brass,0,0,0,143)
     p(k.pennon,m.plain,u,y-7.93,d,1.28,7.92,.68,0x253c68,0,0,0,156)
     p(k.dialRim,m.bronze,u,y-2.61,d+.19,.82,.82,1.1,brass,0,0,0,96)

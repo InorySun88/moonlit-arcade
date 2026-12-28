@@ -2,6 +2,7 @@ import * as T from './vendor/three.js'
 import {worldPoint} from './workshop-ruins-paths.js'
 import {opening,openings,ladderAxis} from './workshop-ruins.js'
 import {workshopFractures} from './workshop-fractures.js'
+import {observatoryCollapse} from './observatory-collapse.js'
 import {front} from './outer-gate.js'
 import {royalCollapse} from './royal-collapse.js'
 // Opaque slabs use the same height sampler and footprint as movement. No textures, art
@@ -33,6 +34,7 @@ export function ruinsFlight({put,box,cube,m},{x,z,base,h,dx,dz,length,width,kind
 export function ruinsScenery(parts){
   const {scene,layout,put,box,cube,m,stage}=parts
   const rocks=workshopFractures(parts),cart=royalCollapse(parts,rocks)
+  const crossing=observatoryCollapse(parts,rocks)
   const {sleeve,stud,scantling,course,bond,spall,timber,lip,chips}=rocks
   const {shafts,lifts}=layout.curtain.ruins,items=[]
   for(const shaft of shafts){
@@ -151,13 +153,17 @@ export function ruinsScenery(parts){
   w.silhouettes=[
    feature('Ruins sight · fallen wall course',489,1.80,[[1.8,1.4,0,4.1,1.50,1.28,-.38],[-1.1,.30,0,2.4,1.25,1.52,.26]],m.stone,0xc6a991),
    feature('Ruins sight · outer gate merlon',491,2.05,[[.78,2.20,.95,1.26,4.40,1.15],[-1.44,1.47,.97,1.05,3.08,1.07],[.18,4.51,.95,2.56,.36,1.31]],m.trim,0xb3b2af),
-   feature('Ruins sight · observatory gable',495,4.90,[[.65,2.0,.10,4.16,.45,1.66,.58],[3.86,2.0,.10,4.16,.45,1.66,-.58],[2.15,3.13,.05,.32,1.1,.36],[-.79,-1.86,.08,.34,5.72,.42],[5.28,-1.86,.08,.34,5.72,.42]],m.bronze,0x8ab7b9)]
+   feature('Ruins sight · observatory gable',495,4.90,[[.65,2.0,.10,4.16,.45,1.66,.58],[3.86,2.0,.10,4.16,.45,1.66,-.58],[2.15,3.13,.05,.32,1.1,.36]],m.bronze,0x598e9a)]
   // Tie the tilted course and merlons to the existing side walls. All
   // bearings stay on the perimeter, with clear headroom over the stair.
   for(const t of w.landmarks){
     const p=front(put,t.x,t.h,t.z)
     if(t.id===495){
-      for(const x of [-.79,5.28])p(course,m.fracture,x,.114,.08,.46,.30,.49,0xab998b,0,0,0,180)
+      for(const x of [-.79,5.28]){
+        p(scantling,m.fracture,x,5.65,.08,.4,.42,7.42,0x956341,0,0,0,180)
+        // The north-west corner is supported by the lintel over 967.
+        for(const s of [-1,1])if(s>0||x>0)p(sleeve,m.edge,x,2.82,3.64*s,.42,5.68,.44,0x8ab7b9,0,0,0,180)
+      }
       continue
     }
     for(const [x,y] of t.id===489?[[1.8,2.53],[-1.1,2.33]]:[[.78,2.16],[-1.44,2.16]]){
@@ -176,6 +182,16 @@ export function ruinsScenery(parts){
     for(let i=1;i<d/.42;i++)mesh(.90,.062,.09,0,.42*i,0)
     scene.add(group)
     const brake=front(put,x+.60,g.trigger.h,z-1.10)
+    if(g.ruin.material==='clock'){
+      // The service ladder stows in a hood inside the stone shaft.
+      const hood=front(put,x,g.high.h,z)
+      hood(timber,m.fracture,0,-.28,0,3.09,.47,.58,0x735d4a)
+      hood(cube,m.edge,0,-.06,0,1.53,.18,.51,0x336274)
+      for(const s of [-1,1]){
+        hood(sleeve,m.edge,s*.54,-1.18,0,.16,2.09,.19,0x827468)
+        hood(cube,m.bronze,s*.54,-2.16,0,.25,.16,.33,g.ruin.color)
+      }
+    }
     brake(course,m.fracture,0,.087,0,.39,.22,.36,0xc7b7a3)
     brake(sleeve,m.fracture,0,.48,0,.218,.86,.22,0x6c6261)
     for(const y of [.25,.83])brake(sleeve,m.bronze,0,y,0,.27,.094,.26,g.ruin.color)
@@ -188,6 +204,9 @@ export function ruinsScenery(parts){
       group.instanceMatrix.needsUpdate=true;group.computeBoundingBox();group.computeBoundingSphere()
     }})
   }
-  return (dt,p)=>{cart(dt,p);for(const item of items){const {g,x,z,group}=item;group.visible=!stage.value&&Math.hypot(p.x-x,p.z-z)<110
+  return (dt,p)=>{
+    cart(dt,p)
+    crossing(dt,p)
+    for(const item of items){const {g,x,z,group}=item;group.visible=!stage.value&&Math.hypot(p.x-x,p.z-z)<110
     if(item.open!==g.open){item.write(g.open);item.open=g.open}}}
 }

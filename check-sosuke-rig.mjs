@@ -51,20 +51,20 @@ function checkSpear(actor,scene,bone,thrust,sweep,crane){
   const at=(name,x=0,y=0,z=0)=>new T.Vector3(x,y,z).applyMatrix4(bone(name).matrixWorld)
   const grip=side=>at(side+'Hand',side==='Right' ? .0246 : -.0246,-.0756,.012)
   const points=()=>[at('Saikaze'),at('Saikaze',0,1),grip('Right'),grip('Left')]
-  function contact(t,c,side,limit){
+  function checkGrip(t,c,side,limit,age=c.hits[0].at){
     // The hidden first-person model keeps the original clip. Compare both
     // grip centres and the point of the spear at exactly the same beat.
-    const age=c.hits[0].at
     draw(t,c,age,true)
     const original=points()
     for(let i=0;i<2;i++){
       draw(t,c,age)
       for(const [j,p] of points().entries())assert(p.distanceTo(original[j])<1e-5,'spear or grip drift')
       const hand=at(side+'Hand'),forearm=hand.clone().sub(at(side+'Elbow'))
-      assert(forearm.angleTo(at(side+'Hand',0,-1).sub(hand))<limit*Math.PI/180,side+' wrist folded on contact')
+      assert(forearm.angleTo(at(side+'Hand',0,-1).sub(hand))<limit*Math.PI/180,side+' wrist folded at '+age)
     }
   }
-  contact(14,thrust,'Left',85)
+  checkGrip(14,thrust,'Right',90,.15)
+  checkGrip(14,thrust,'Left',85)
   actor.drawCast(14.6,{})
   actor.drawCast(14.9,{})
   draw(15,sweep,0)
@@ -76,7 +76,7 @@ function checkSpear(actor,scene,bone,thrust,sweep,crane){
   assert.equal(bone('LeftDigits').morphTargetInfluences[0],0)
   const axis=at('Saikaze',0,1).sub(at('Saikaze')).normalize()
   assert(grip('Left').sub(at('Saikaze')).cross(axis).length()<.01,'guide hand missed catch')
-  contact(15,sweep,'Right',50)
+  checkGrip(15,sweep,'Right',50)
   draw(15,sweep,sweep.hits[0].at+.06)
   const elbow=at('RightElbow'),upper=elbow.clone().sub(at('RightArm'))
   assert(upper.angleTo(at('RightHand').sub(elbow))<146*Math.PI/180,'rear elbow jammed on follow-through')
@@ -86,7 +86,7 @@ function checkSpear(actor,scene,bone,thrust,sweep,crane){
   assert(wrist.clone().sub(back).angleTo(at('RightHand',0,-1).sub(wrist))<65*Math.PI/180,'wrist folded on the backswing')
   actor.drawCast(15.9,{})
   draw(16,crane,0)
-  contact(16,crane,'Right',85)
+  checkGrip(16,crane,'Right',85)
   // The hands can slide after impact but may never drag the spear with them.
   for(const age of [.5,.525,.6]){
     draw(16,crane,age,true)

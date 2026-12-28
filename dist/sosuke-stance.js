@@ -71,7 +71,9 @@ function sosukeStance(scene){
       // A high or flared rear elbow has room to roll. Keep the guide arm
       // clear of the jacket as the spear comes back across the body.
       weight*=fade(alignment,.39,-.07)*(rear
-        ?Math.max(fade(joint.x,-.16,-.34),fade(joint.y,.11,.25),.10*fade(joint.z,.16,.21)*fade(joint.x,-.09,-.15))
+        ?Math.max(fade(joint.x,-.16,-.34),fade(joint.y,.11,.25),
+          // Roll as the elbow reaches forward, then ease off before the arms cross.
+          (.10*fade(joint.z,.16,.21)+.24*fade(joint.z,.255,.30)*fade(bend,113,105))*fade(joint.x,-.09,-.15))
         :fade(wrist.z,.165,.27))
       if(rear){
         // Draw the shoulder back with the butt of the spear on a tight fold.

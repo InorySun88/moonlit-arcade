@@ -25,10 +25,12 @@ export function makeObservatoryShutters(barricade,zones){
     const pace={scale,complete:s=>!!s.roomExploration?.wallDoors?.['92-26']||landings.some(k=>s.visited[k])}
     for(const [j,mask] of masks.entries())if(mask){
       const z=zones.get(first+j)
+      if(!z)continue
       z.workshopPace=pace
       z.cells.forEach((t,bit)=>{if(mask&(1<<bit))t.workshopPace=pace})
     }
-    const shutters=spec.edges.map(([a,b])=>{
+    const edges=spec.edges.filter(([a,b])=>zones.has(a)&&zones.has(b))
+    const shutters=edges.map(([a,b])=>{
       const g={name:spec.name,open:false,observatory:true,key:'observatory-'+a+'-'+b}
       const e=g.edge=barricade(g,a,b)
       if(e.h!==e.base)throw Error('Layer mismatch on observatory return door '+a+'-'+b)
@@ -36,7 +38,7 @@ export function makeObservatoryShutters(barricade,zones){
       g.back=g.trigger===e.cell?e.other:e.cell
       return g
     })
-    return {...spec,shutters}
+    return {...spec,edges,shutters}
   })
 }
 // A v7 save that already reached the descent or opened the ground-floor front

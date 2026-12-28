@@ -257,6 +257,7 @@ export function cues(events,action,lord,actors,guest,staged=true){
         if(action.type==='assist'&&source==='fujino'&&!clip.assistant&&clip.family==='greatsword'&&!clip.drawSword){
           if(!hits.length){clip.magic=true;clip.impact=clip.last=.258}
           direct(clip)
+          if(clip.stage?.go.lift)clip.allyLift=max(...clip.stage.go.lift.map(([,y])=>y))
         }
       }
       out.push(clip);if(falls.length)out.push({kind:'vanish',falls,span:.72});continue
@@ -1426,7 +1427,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(ally){
       // A side view keeps both hands clear of Yinling in either camera mode.
       const jump=clip.dive?flourish(age,0,firstAt*.35,firstAt*.72,firstAt+.08):0
-      const high=drift?max(jump,highestLift*.6):1
+      // Open the shot before her leap, even if the target stays on the floor.
+      // With camera motion off, keep one distance for the whole tutorial.
+      const lift=clip.allyLift?clip.allyLift*flourish(q,0,.28,.84,1):0
+      const high=drift?max(jump,highestLift*.6,lift*.6):clip.assistant?1:1.5
       pos.set(home-1,1.44,4.12+2.12*high)
       target.set(home-1,1.3+.57*high,foe.home.z+.2)
       camera.fov=Math.atan(max(.389,.5/r))*360/PI

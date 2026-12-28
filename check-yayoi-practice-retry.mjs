@@ -77,6 +77,35 @@ for(const [value,tier] of [['1','lite'],['2','full']]){
       assert(point.distanceTo(reference.getObjectByName(name).localToWorld(marker))<.00025,id+' shifts '+name)
     }
   }
+  // The two prism accents must lead from the forearm, not just roll the palm.
+  // Use the game cue clock, including the exact strike instants between ticks.
+  for(const [id,side,span,beats,frame] of [
+    ['arts_prism_5','L',.950,[.254,.428,.660],27],
+    ['arts_prism_1','R',.711,[.346],22]
+  ]){
+    assert(actor.retryPracticeVisual()&&clean.retryPracticeVisual())
+    const times=[...new Set([...Array(Math.ceil(span*60)+1)].map((_,i)=>Math.min(i/60,span)).concat(beats))].sort((a,b)=>a-b)
+    const mid=scene=>scene.getObjectByName(side+'_elbow').getWorldPosition(new Vector3())
+      .lerp(scene.getObjectByName(side+'_hand').getWorldPosition(new Vector3()),.5)
+    for(const age of times){
+      const castAction={id,age,span,hits:beats.map(at=>({at}))}
+      actor.drawCast(age,{castAction});clean.drawCast(age,{castAction,eyeView:true})
+      const grip=scene=>scene.getObjectByName('ReverseSand').getWorldPosition(new Vector3())
+      assert(grip(body).distanceTo(grip(reference))<.00025,tier+' '+id+' moved the grip at '+age)
+      for(const name of ['StarCore','IndexStar']){
+        const marker=scene=>scene.getObjectByName(name).localToWorld(new Vector3(.103,0,0))
+        assert(marker(body).distanceTo(marker(reference))<.00025,tier+' '+id+' moved the dial at '+age)
+      }
+      if(age!==frame/60)continue
+      const hand=body.getObjectByName(side+'_hand'),palm=new Vector3(0,-1,0).applyQuaternion(hand.quaternion)
+      assert(hand.position.angleTo(palm)<.80,tier+' '+id+' leaves a folded '+side+' wrist')
+      const change=mid(body).sub(mid(reference))
+      assert(change.y<-.03,tier+' '+id+' only changed the hand, not the raised forearm')
+      // The free elbow reaches forward. The staff hand stays on its cylinder,
+      // keeping its forearm within two centimetres of the authored reach.
+      assert(change.z>(side==='L'?.020:-.020),tier+' '+id+' pulls the forearm behind its reach')
+    }
+  }
   assert(actor.retryPracticeVisual());assert(clean.retryPracticeVisual())
   assert.deepEqual(pose(body),initial,'cast arm corrections must clear on retry')
   if(value==='1')setModelQuality('0') // both presets use the identical installed Lite export

@@ -65,3 +65,49 @@ for(const tiles of [631,3011]){
   assert.ok(partial>0&&empty>0)
   console.log(n+' dust points: ordering, mirrored/moving views, empty draw and return verified')
 }
+
+// Four groups of whole 128-point blocks; the last one ends in a short block.
+// Independent axis-aligned cameras see A+C, B+C, B+D or A alone. Swapping
+// the first group and then the second group before upload requires BOTH writes.
+for(const tilesPerGroup of [128,768]){
+  const sites=[[-8,100,150],[160,-20,-20],[-32,-20,150],[160,100,-20]]
+  const tiles=sites.flatMap(([x,h,z],i)=>Array(tilesPerGroup+Number(i===3)).fill({x,h,z}))
+  const scene=new T.Scene()
+  atmosphere(scene,{tiles},{flames:[],stages:[],beamSites:[]},{time:{value:0},pixels:{value:600},limit:{value:-200}})
+  const dust=scene.children.filter(o=>o.isPoints)[1],g=dust.geometry,idx=g.index,n=idx.count,group=tilesPerGroup*23
+  const resident=new idx.array.constructor(n),expected=new idx.array.constructor(n)
+  let uploaded=-1,initialized=false
+  function view(axis,groups,flush,offset=0){
+    const m=new T.Matrix4().elements
+    m[2]=m[6]=m[10]=0;m[axis]=1;m[14]=offset
+    dust.onBeforeRender(null,null,{matrixWorldInverse:{elements:m}})
+    let count=0
+    for(const id of groups)for(let i=id*group;i<(id===3?n:(id+1)*group);i++)expected[count++]=i
+    assert.equal(g.drawRange.count,count)
+    assert.deepEqual(idx.array.subarray(0,count),expected.subarray(0,count),'packed dust order')
+    if(!flush)return
+    if(!initialized){resident.set(idx.array);initialized=true} // Full upload after creation/restore.
+    else if(uploaded!==idx.version){
+      if(!idx.updateRanges.length)resident.set(idx.array)
+      for(const {start,count:length} of idx.updateRanges){
+        assert.ok(length>0&&start>=0&&start+length<=n)
+        resident.set(idx.array.subarray(start,start+length),start)
+      }
+      idx.clearUpdateRanges()
+    }
+    uploaded=idx.version
+    assert.deepEqual(resident.subarray(0,count),expected.subarray(0,count),'stale dust index in uploaded buffer')
+  }
+  view(2,[0,2],true)
+  // Three keeps the first full bufferData's ranges; drain them with a real update.
+  view(10,[1,3],true);view(2,[0,2],true)
+  for(let i=0;i<6;i++)view(6,[1,2],false)
+  view(10,[1,3],true) // Prefix write from the previous camera, suffix from this one.
+  view(2,[0,2],false);view(2,[0],true,-20) // Only A is flushed, not the discarded C tail.
+  view(2,[0,2],true) // C must be written again; the resident tail still contains D.
+  view(10,[],false,200);initialized=false;view(10,[1,3],true)
+  view(6,[1,2],true);view(10,[1,3],false)
+  // B stayed in place; this update only covers D.
+  assert.deepEqual(idx.updateRanges,[{start:group,count:n-3*group}])
+  view(10,[1,3],true)
+}

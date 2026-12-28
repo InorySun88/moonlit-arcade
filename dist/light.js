@@ -449,7 +449,7 @@ function depthLimitDust(points){
     }
     boxes.push((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,(x1-x0)/2,(y1-y0)/2,(z1-z0)/2)
   }
-  let px=NaN,py=NaN,pz=NaN,pt=NaN
+  let filled=0,px=NaN,py=NaN,pz=NaN,pt=NaN
   points.onBeforeRender=(_renderer,_scene,camera)=>{
     const m=camera.matrixWorldInverse.elements,x=m[2],y=m[6],z=m[10],t=m[14]
     if(x===px&&y===py&&z===pz&&t===pt)return
@@ -463,14 +463,35 @@ function depthLimitDust(points){
       if(keep!==mask[i]){mask[i]=keep;changed=true}
     }
     if(!changed)return
-    let written=0
+    // Every packed block is a run of consecutive indices. Only the last source
+    // block can be short, and it is always last in the packed result too.
+    const out=index.array
+    let written=0,first=n,last=0
     for(let b=0;b<mask.length;b++)if(mask[b]){
       const begin=b*step,end=Math.min(n,begin+step)
-      for(let i=begin;i<end;i++)index.array[written++]=i
+      if(written<filled&&out[written]===begin){written+=end-begin;continue}
+      first=Math.min(first,written)
+      for(let i=begin;i<end;i++)out[written++]=i
+      last=written
     }
+    filled=Math.max(filled,written)
     g.setDrawRange(0,written)
-    index.clearUpdateRanges()
-    if(written){index.addUpdateRange(0,written);index.needsUpdate=true}
+    // Three clears this range on upload. Several camera passes may run first.
+    const pending=index.updateRanges[0]
+    if(pending&&written&&pending.start+pending.count>written){
+      // Don't upload an invisible tail. Treat its slots as unknown until they
+      // re-enter the draw. Keep a nonempty range: zero ranges means full upload.
+      filled=written
+      pending.start=Math.min(pending.start,written-1)
+      pending.count=written-pending.start
+    }
+    if(!last)return // A shorter draw can reuse the entire resident prefix.
+    if(pending){
+      const start=Math.min(pending.start,first)
+      pending.count=Math.max(pending.start+pending.count,last)-start
+      pending.start=start
+    }else index.addUpdateRange(first,last-first)
+    index.needsUpdate=true
   }
   registerDepthSortedDust(points)
 }
@@ -752,7 +773,9 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   reflected.layers.set(2)
   reflected.userData.viewer=camera // The eyes in a reflection follow the same viewer.
   const drawSun=()=>renderer.render(scene,sun)
-  const lastLight=V(-1000,0,0)
+  const lastLight=V()
+  // Three replaces renderer.properties on context restore: the old depth texture contents are gone.
+  let sunContext=null
   const direction=V(),target=V(),res=new T.Vector2()
   // Lit programs are compiled for an exact point light count. Walking has two, and a guard, a chest
   // or battle adds a third. Hold that slot with a black light so nothing relinks mid-play.
@@ -850,7 +873,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     settings.pixel.value.set(1/res.x,1/res.y)
     U.shadowSize.value=[768,1536,2048][q]
     shadow.setSize(U.shadowSize.value,U.shadowSize.value)
-    lastLight.x=-1000
+    sunContext=null
     return true
   }
   let fitted=''
@@ -875,15 +898,17 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     camera.updateMatrixWorld()
     camera.getWorldDirection(direction)
     target.copy(camera.position).addScaledVector(direction,4)
-    if(target.distanceTo(lastLight)>1.25){
-      lastLight.copy(target)
+    if(sunContext!==renderer.properties||target.distanceTo(lastLight)>1.25){
       sun.position.copy(target).addScaledVector(U.moon.value,33)
       sun.lookAt(target);sun.updateMatrixWorld()
       U.lightMatrix.value.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
       scene.overrideMaterial=depth
-      renderer.setRenderTarget(shadow)
-      if(renderMasonrySun)renderMasonrySun(sun,drawSun);else drawSun()
-      scene.overrideMaterial=null
+      try{
+        renderer.setRenderTarget(shadow)
+        if(renderMasonrySun)renderMasonrySun(sun,drawSun);else drawSun()
+      }finally{scene.overrideMaterial=null}
+      lastLight.copy(target)
+      sunContext=renderer.properties
     }
     U.depthMap.value=shadow.depthTexture
     if(U.wet.value&&camera.position.y>plane+.05&&!emptyGround(scene,camera,plane,ordinaryWalk)){

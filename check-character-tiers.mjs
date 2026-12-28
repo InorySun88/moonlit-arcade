@@ -189,6 +189,44 @@ function checkQiangwei(skin){
   assert(lash.items[0].visible,'the next ordinary whip must return')
   for(const m of lash.items){m.geometry.dispose();m.material.dispose()}
 }
+// The neck bends in the portrait pose. Its origin must not slide off the rig.
+function checkAkari(skin){
+  const file=modelFile('akari',skin.tier),bytes=readFileSync(new URL('dist/art/cast/'+file,import.meta.url))
+  assert(bytes.length<=(skin.tier==='lite'?5_000_000:25*1024**2),file+' exceeds its raw budget')
+  const glb=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert(glb.buffers.length===1&&!glb.buffers[0].uri&&glb.images.every(i=>i.bufferView!=null&&!i.uri))
+  const get=name=>skin.scene.getObjectByName(name),faces=[],palms=[]
+  skin.scene.traverse(o=>{
+    if(o.morphTargetDictionary?.Blink===0)faces.push(o)
+    if(o.morphTargetDictionary?.Cup===1)palms.push(o)
+  })
+  assert(faces.length>0);assert.equal(palms.length,2)
+  for(const [blade,hand] of [['Asanagi','RightHand'],['Yunagi','LeftHand']]){
+    assert.equal(get(blade).parent,get(hand))
+    assert.equal(get(blade).userData.grip,'reverse')
+  }
+  const head=get('Head'),neck=get('Neck')
+  assert.equal(head.parent,neck)
+  skin.sample('Idle',0)
+  const bind=head.position.clone()
+  assert(Math.abs(bind.length()-.05016)<.00001)
+  for(const clip of ['Portrait','Butterfly','Walk','Run','Draw','Sheathe']){
+    assert(skin.has(clip))
+    skin.sample(clip,0,.5)
+    assert(head.position.distanceTo(bind)<1e-6,file+' stretches the neck in '+clip)
+  }
+  for(let i=1;i<=8;i++){
+    const clip='E0'+i
+    assert(skin.has(clip));skin.sample(clip,0)
+    for(const o of faces)assert.deepEqual(o.morphTargetInfluences,Array.from({length:8},(_,j)=>Number(i>1&&j===i-1)),clip)
+  }
+  skin.sample('Blink',.12)
+  for(const o of faces)assert(o.morphTargetInfluences[0]>.99)
+  for(const [clip,t] of [['Draw',.112],['Sheathe',.688]]){
+    skin.sample(clip,t)
+    for(const palm of palms)assert(palm.morphTargetInfluences[1]>.99,clip+' needs its half grip')
+  }
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
@@ -203,6 +241,7 @@ for(const id of Object.keys(characterAssets)){
     else{
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+      if(id==='akari'&&v!=='0')checkAkari(skin)
       if(id==='tsubaki')checkTsubaki(skin)
       if(id==='lord_6'&&v!=='0')checkQiangwei(skin)
       if(id==='yayoi'&&v!=='0')checkYayoi(skin)
@@ -375,7 +414,7 @@ assert(images>=100)
 }
 function synthetic(label){const scene=new T.Group();scene.name=label;return {scene,animations:[new T.AnimationClip('Idle',1,[])]}}
 // A late parse after switching back or leaving must never replace the current body.
-for(const id of Object.keys(standingGuests)){
+for(const id of ['akari',...Object.keys(standingGuests)]){
   const host=new T.Group(),requests=[]
   const actor=characterModel(id,host,()=>{},()=>{},(_,tier,signal)=>new Promise((ok,bad)=>requests.push({tier,signal,ok,bad})))
   set('2')
@@ -472,6 +511,95 @@ for (const id of ['sosuke','yayoi','yae']){
   await choice.select('yayoi',()=>false,fail)
   assert.equal(hero.root.getObjectByName('Cast sosuke full'),live);assert(!hero.rig.visible)
   selected.actor.hide();const done=gets.length;set('1');assert.equal(gets.length,done)
+}
+// The picker must wait for the first visible Akari, not just her legacy combat rig.
+{
+  const {createYinling}=await import('./dist/yinling.js')
+  const h=createYinling(null),picker=practiceRoster(()=>h),choice=latestChoice(picker.load,picker.discard)
+  const serve=globalThis.fetch,parse=T.ObjectLoader.prototype.parseImagesAsync
+  const baseline=h.root.children.slice(),requests=[],start=gets.length
+  let commits=0,failures=0,rigs=0,actor
+  const choose=()=>choice.select('akari',f=>{commits++;actor=f.actor;actor.show()},()=>{failures++})
+  const unchanged=()=>{
+    assert(h.rig.visible);assert.equal(commits,0);assert.equal(h.root.children.length,baseline.length)
+    baseline.forEach((o,i)=>assert.equal(h.root.children[i],o))
+  }
+  T.ObjectLoader.prototype.parseImagesAsync=async images=>Object.fromEntries(images.map(a=>[a.uuid,new T.Source({data:new Uint8Array(4),width:1,height:1})]))
+  globalThis.fetch=async(url,opt)=>{
+    if(String(url).endsWith('akari.bin')){rigs++;return new Response(readFileSync(new URL('dist/art/akari.bin',import.meta.url)))}
+    if(!String(url).endsWith('Akari-Field.glb'))return serve(url,opt)
+    return new Promise(resolve=>requests.push({signal:opt.signal,finish:ok=>resolve(ok?serve(url,opt):new Response('',{status:503}))}))
+  }
+  try{
+    set('1')
+    const first=choose()
+    await until(()=>requests.length||commits||failures)
+    unchanged();assert.equal(requests.length,1)
+    requests[0].finish(false);await first
+    unchanged();assert.equal(failures,1)
+    const retry=choose()
+    await until(()=>requests.length===2)
+    unchanged();requests[1].finish(true);await retry
+    assert.equal(commits,1);assert(!actor.model.visible&&!h.rig.visible)
+    const live=h.root.getObjectByName('Cast akari lite')
+    assert(live?.visible)
+    assert.equal((await picker.load('akari')).actor,actor)
+    assert(actor.retryPracticeVisual());assert.equal(h.root.getObjectByName('Cast akari lite'),live)
+    set('2');await until(()=>h.root.getObjectByName('Cast akari full'))
+    set('1');await until(()=>requests.length===3);requests[2].finish(true)
+    await until(()=>h.root.getObjectByName('Cast akari lite'))
+    actor.hide();commits=0;unchanged()
+    const pending=choose()
+    await until(()=>requests.length===4)
+    unchanged();choice.cancel();assert(requests[3].signal.aborted)
+    requests[3].finish(true);await pending
+    set('2');unchanged()
+    assert.equal(failures,1);assert.equal(rigs,1)
+    assert.deepEqual(gets.slice(start),['Akari-Field.glb','Akari.glb','Akari-Field.glb','Akari-Field.glb'])
+    // A failed Full on entry or on upgrade leaves a usable Lite. Re-selecting
+    // Akari must try Full again without first tearing down that visible Lite.
+    for(const initialFull of [true,false]){
+      const pendingFull=[]
+      let fullReads=0
+      globalThis.fetch=async(url,opt)=>{
+        if(String(url).endsWith('akari.bin'))return new Response(readFileSync(new URL('dist/art/akari.bin',import.meta.url)))
+        if(!String(url).endsWith('Akari.glb'))return serve(url,opt)
+        if(++fullReads===1)return new Response('',{status:503})
+        return new Promise(resolve=>pendingFull.push(ok=>resolve(ok?serve(url,opt):new Response('',{status:503}))))
+      }
+      set(initialFull?'2':'1')
+      await choose()
+      const lite=h.root.getObjectByName('Cast akari lite')
+      if(!initialFull){set('2');await wait(0)}
+      assert.equal(fullReads,1);assert.equal(commits,1)
+      const retained=()=>{
+        assert(lite?.visible&&!actor.model.visible&&!h.rig.visible)
+        assert.equal(h.root.getObjectByName('Cast akari lite'),lite)
+        assert.equal(commits,1)
+      }
+      retained()
+      for(const success of [false,true]){
+        const previous=failures
+        const retry=choice.select('akari',f=>{
+          assert.equal(f.actor,actor);assert(actor.retryPracticeVisual());commits++
+        },()=>{failures++})
+        await until(()=>pendingFull.length||commits!==1||failures!==previous)
+        assert.equal(pendingFull.length,1,'explicit retry must request Full')
+        retained()
+        pendingFull.shift()(success);await retry
+        assert.equal(failures,previous+Number(!success))
+        if(!success)retained()
+      }
+      assert.equal(commits,2);assert.equal(fullReads,3);assert(!lite.parent)
+      const full=h.root.getObjectByName('Cast akari full')
+      assert(full?.visible&&!actor.model.visible)
+      assert.equal((await picker.load('akari')).actor,actor)
+      assert(actor.retryPracticeVisual());assert.equal(fullReads,3)
+      assert.equal(h.root.getObjectByName('Cast akari full'),full)
+      actor.hide();commits=0;unchanged()
+    }
+  }finally{globalThis.fetch=serve;T.ObjectLoader.prototype.parseImagesAsync=parse}
+  console.log('PASS: Akari waits for first skin, retries Lite, cancels re-entry and recovers Full after fallback or failed upgrade.')
 }
 // Every card a practice character can play needs a motion of its own. A missing clip used to
 // fall back to Idle, and the hit landed on a figure standing still.

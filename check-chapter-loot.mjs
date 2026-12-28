@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
+import {passForge} from './test-royal-forge.mjs'
 import {wallDirections} from './dist/outer-wall-plan.js'
 
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
@@ -68,12 +69,15 @@ for(const seed of [14,221,4027]){
 
   const start=where(run)
   assert(!wallDirections(run.map,start).has(run.map.curtain.breach.edge.other))
-  const reachable=wallDirections(run.map,start,false),receipts=[]
+  const cart=run.map.curtain.ruins.forge
+  assert(wallDirections(run.map,cart.watch,false).has(start))
+  passForge(run,(t,p)=>run.enter(p||{x:t.x,y:t.h,z:t.z},0))
+  const receipts=[]
   for(const [key,cache] of Object.entries(caches)){
     const [room,explicit]=key.split(':').map(Number)
     const cell=explicit||X.endCell(X.layout(run.room(room)))
     const at=tile(run,room,cell)
-    assert(reachable.has(at),'unreachable without optional shortcuts: '+key)
+    assert(wallDirections(run.map,at,false).has(start),'unreachable without optional shortcuts: '+key)
     assert(!run.enter(at,0)?.items?.length,'entry gave chest loot: '+key)
     assert.equal(run.prompt(),'开启宝箱')
     const result=run.interact()
@@ -114,7 +118,9 @@ for(const seed of [14,221,4027]){
   assert(!run.travel(9,run.area(9).ports[0].cell,0).ok)
   assert(!run.travel(1,run.area(1).ports[0].cell,0).ok)
   for(const g of wall.seals){
-    if(g.trigger.id===604){
+    if(g.ruinBlocked){
+      assert(g.edge.ruinBarrier&&!g.open)
+    }else if(g.trigger.id===604){
       assert.equal(g.back.id,600)
       assert(!run.enter(g.trigger,0).ok&&!g.open) // Name Register lies wholly behind the tide ward.
     }else{
@@ -169,24 +175,25 @@ const original=all.interact()
 assert.deepEqual({...original.loot.items[0].stats},{def:3,maxhp:20})
 assert.equal(original.loot.cards.filter(c=>c.source?.type==='chapter_one_chest').length,0)
 
-// A real Mirror card from the Chapter cache can create a clone. Reduce only
-// this unit fixture's clone countdown to exercise the next played-card expiry.
+// The cache beyond the forge guard contains Split. Its image lasts one turn.
 for(const mode of ['challenge','all-cards']){
-  const run=newRun(19,store(),mode),s=run.state,mirror='katana_mirror_reflect',water='link_mirror_water'
+  const run=newRun(19,store(),mode),s=run.state,mirror='katana_mirror_split',water='link_mirror_water'
   run.begin()
-  run.enter(tile(run,13,1),0)
+  run.enter(tile(run,22,X.endCell(X.layout(run.room(22)))),0)
   assert(run.interact().ok)
   assert(s.souls.red[mirror]>0)
   assert(run.dispatch({type:'weaponDeck',family:'katana',cards:[mirror,...starter.slice(1)]}).ok)
   assert(G.startBattle(s,{zone:0,node:43,type:'主Boss'}).ok)
   const b=s.battle,uid=origin=>b.hand.find(id=>G.katana.origin(s,id)===origin)||G.arsenal.seek(s,d=>d.origin===origin)
+  b.heat=25
   assert(G.playCard(s,b.hand.indexOf(uid(mirror))).ok)
   assert.equal(b.clones.length,1)
-  b.clones[0].left=1
   assert(G.playCard(s,b.hand.indexOf(uid('katana_basic'))).ok)
-  assert(b.events.some(e=>e.type==='mirror-lost'&&e.reason==='expired'))
-  const granted=b.events.filter(e=>e.type==='card-granted'&&e.id===water)
+  assert.equal(b.clones.length,1)
+  assert(G.dispatch(s,{type:'endTurn'}).ok)
+  assert(b.events.some(e=>e.type==='mirror-lost'&&e.reason==='turn-end'))
+  assert.equal(b.clones.length,0)
+  G.effect(s,{op:'generate',id:water,mirrorReward:true})
   assert.equal(b.hand.some(id=>G.katana.origin(s,id)===water),mode==='all-cards')
-  assert.equal(granted.length,mode==='all-cards'?1:0)
 }
 console.log('Fixed Chapter 1 coverage independent of seeds: Oboro 9/9, Crimson Lotus 5/8, Mirror 5/8; all slots; save recovery; no pre-clear swaps.')

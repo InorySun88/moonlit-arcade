@@ -1,5 +1,6 @@
 // Fresh campaigns only. No test-only inventory, enemy/HP edits, RNG overrides,
 // map jumps, save reloads, mocked fights or calls into a combat's private state.
+import {clearChartCart} from './check-wall.mjs'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
@@ -8,6 +9,7 @@ import {buildMap} from './dist/area.js'
 import {buildCastle} from './dist/castle.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
+import {passForge} from './test-royal-forge.mjs'
 import {wallDirections} from './dist/outer-wall-plan.js'
 import {fallPose,fallProx,worldPoint} from './dist/workshop-ruins-paths.js'
 const read=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
@@ -138,7 +140,7 @@ function campaign(seed,kind,route){
     assert(Math.hypot(p.x-target.x,p.z-target.z,p.y-target.y)<.05,'blocked edge for '+t.id+'/'+t.cell+' from '+JSON.stringify(p)+' toward '+JSON.stringify(target)+' clear='+j.map.clear(target.x,target.z,.29,0,target.y)+' nearby='+JSON.stringify(j.map.blocks.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<3&&Math.abs((b.layer??0)-p.y)<9).map(b=>[b.x,b.z,b.rx,b.rz,b.layer,b.top,b.gate?.key,b.late])))
   }
   const tile=(id,cell)=>{const z=j.map.zones.get(id);assert(z,'unknown '+id);return cell==null?z.cells[0]:z.cells.find(t=>t.cell===cell)}
-  function reach(t){
+  function reach(t,stop){
     assert(t,'unknown target')
     const way=wallDirections(j.map,t)
     let here=j.map.at(p.x,p.z,p.y);assert(way.has(here),'unreachable '+t.id+'/'+t.cell)
@@ -179,6 +181,7 @@ function campaign(seed,kind,route){
         if(here===j.map.curtain.clock.trigger&&roofStep!=null&&eastDescentSteps==null)eastDescentSteps=steps-roofStep
       }
     }
+    if(!stopped&&stop)stepPoint(stop,t)
     if(!stopped)camp()
   }
   function cache(a){
@@ -193,6 +196,7 @@ function campaign(seed,kind,route){
   for(const i of indexes)if(!stopped)cache(authored[i])
   const w=j.map.curtain
   function unlock(g){
+    if(!stopped&&g===w.clock)clearChartCart(j,reach,()=>stopped)
     if(stopped)return
     reach(g.trigger)
     if(!stopped)assert(j.interact().cut&&g.open,g.name)
@@ -214,6 +218,7 @@ function campaign(seed,kind,route){
     unlock(w.outer)
     royalWell={room:w.royal.trigger.id,extra:steps-before-oldApproach-oldReturn}
   }
+  passForge(j,reach,()=>stopped)
   if(kind==='completion'&&!stopped){
     // All named first-map gear and school caches; optional landmarks and finite
     // supply caches, then local farming; never follow a postern into a later map.
@@ -280,8 +285,8 @@ function campaign(seed,kind,route){
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)
   const royalReturnGates=w.seals.filter(g=>['774-766','776-773','791-795','819-823','817-820','840-843'].includes(g.key)&&g.open).length
-  const westMetrics=kind==='normal'?{westApproachSteps,royalReturnGates}:{royalReturnGates}
-  const result={...westMetrics,ruinsLayout:!!w.ruins,ruinReturnLadders:w.ruins?.lifts.filter(g=>g.open).length??0,retiredRuinsGates:w.seals.filter(g=>g.ruinBlocked).length,seed,kind,route:route%3,win:done,steps,...(kind==='normal'?{eastDescentSteps,...(royalWell?{royalWell}:{})}:{}),metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
+  const westMetrics=kind==='normal'?{westApproachSteps,royalReturnGates,chartCart:!!w.ruins?.cart.open}:{royalReturnGates}
+  const result={...westMetrics,ruinsLayout:!!w.ruins,forgeReturn:!!w.ruins?.forge,ruinReturnLadders:w.ruins?.lifts.filter(g=>!g.fixed&&g.open).length??0,retiredRuinsGates:w.seals.filter(g=>g.ruinBlocked).length,seed,kind,route:route%3,win:done,steps,...(kind==='normal'?{eastDescentSteps,...(royalWell?{royalWell}:{})}:{}),metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
     deferredDepthChests:[...j.map.zones.values()].filter(z=>z.tideWing==='depth'&&z.type==='宝箱').map(z=>z.id),
     deferredCampChests:[...j.map.zones.values()].filter(z=>z.tideWing==='reserve'&&z.type==='宝箱').map(z=>z.id),
     shortcuts:j.map.curtain.seals.filter(g=>g.open).length,starter,chests,shrines:s.permanent.prayerShrines||[],acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,

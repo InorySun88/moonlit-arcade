@@ -8,7 +8,7 @@ import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
-import {buildCastle} from './dist/castle.js'
+import {buildCastle,castlePlacementRows} from './dist/castle.js'
 import {readPainter} from './dist/district-painters.js'
 
 const read=p=>readFileSync(new URL('./dist/'+p,import.meta.url),'utf8')
@@ -60,3 +60,163 @@ for(const z of trip.map.zones.values()){
 }
 assert.equal(used.size,floor.length,'A legitimate distant floor stopped drawing')
 console.log('Avenue: close walls and stock have near geometry only; all four long-range floor LODs remain drawable.')
+
+// A capacity from the previous build must not determine what is rendered.
+// Interleave sectors across a scratch page; include both over/underestimates.
+const layout=id=>({area:{id},tiles:new Map(),zones:new Map(),walls:[],arches:[],steps:[],curtain:{}})
+function checkRows(map,kit,counts,expected=[]){
+  const store=castlePlacementRows(map,kit)
+  const cells=counts.map((_,i)=>{const c={};store.begin(c,i);return c})
+  const first=cells.map(c=>c.data)
+  assert.deepEqual(first.map(a=>(a?.length??0)/6),counts.map((_,i)=>expected[i]??0))
+  for(let j=0;j<Math.max(...counts);j++)for(let i=0;i<counts.length;i++)if(j<counts[i]){
+    const v=j*4+i
+    store.record(cells[i],-v,v+.1,v,v/7,v+1,v+2,v,v+3,0xff000001,v+4)
+  }
+  store.finish(cells)
+  cells.forEach(({data,refs,count,parts},i)=>{
+    assert.equal(count,counts[i]);assert.equal(parts,null)
+    assert.equal(data.buffer.byteLength,count*48);assert.equal(refs.buffer.byteLength,count*16)
+    if(count&&count===expected[i])assert.equal(data,first[i],'an exact warm sector must not allocate a second copy')
+    for(let j=0;j<count;j++){
+      const v=j*4+i
+      assert.deepEqual(Array.from(data.subarray(j*6,j*6+6)),[-v,v+.1,v,v/7,v+1,v+2])
+      assert.deepEqual(Array.from(refs.subarray(j*4,j*4+4)),[v,v+3,0xff000001,v+4])
+    }
+  })
+}
+const site=layout(0),other=layout(1),set={},sizes=[2048,3,1],changed=[2050,1,1,2]
+checkRows(site,set,sizes)
+checkRows(other,set,[2])
+checkRows(site,set,sizes,sizes)
+checkRows(site,set,changed,sizes)
+checkRows(site,set,changed,changed)
+site.curtain.ruins={}
+checkRows(site,set,[1])
+checkRows(site,{},[1])
+checkRows(layout(0),set,[1])
+checkRows(other,set,[2],[2])
+const untracked=layout(2)
+checkRows(untracked,set,[3]);checkRows(untracked,set,[3])
+console.log('Revisited castle sectors: exact-size reuse, stale capacity fallback and generation isolation.')
+
+// The surface whitelist must fail closed for painter-owned shaders. These
+// real Avenue batches use custom vertex motion with *no* DRAPE/FLAME/etc.
+// Before checking general visibility, exercise the exact old false-eligible
+// views, including each packed flame's active vertex data and the wine jet.
+function checkMovingSurfaces(){
+  const cam=new T.PerspectiveCamera(59,1.36,.035,700),eye=new T.Vector3()
+  const batches=scene.children.filter(o=>o.name==='Castle masonry'),original=new Map(batches.map(o=>[o,o.layers.mask]))
+  const cases=[[5,0,'wine jet'],[1,2,'Cellar / silversmith'],[29,1,'Cellar / libation'],[46,0,'Cellar / royalFire'],[46,0,'Cellar / altar'],[84,0,'Cellar / goldFire'],[100,0,'Cellar / forge']]
+  let checks=0
+  for(const [room,turn,name] of cases){
+    const zone=trip.map.zones.get(room),c=zone.center||zone.cells[0]
+    eye.set(c.x,c.h+1.65,c.z);cam.position.copy(eye);cam.rotation.set(.03,turn*Math.PI/2+.06,0,'YXZ');cam.updateMatrixWorld()
+    for(const [time,wet] of [[.19,0],[.71,1]]){
+      lights.U.time.value=time;lights.U.wet.value=wet
+      castle.update(eye,0,cam,c.h)
+      const target=batches.filter(o=>{
+        if(!o.visible||!o.count||o.count>16)return false
+        const v=o.material.vertexShader,g=o.geometry
+        if(name==='wine jet')return v.includes('uv.y-time*.54')&&g.attributes.uv&&Array.from({length:g.attributes.uv.count},(_,i)=>g.attributes.uv.getY(i)).some(y=>Math.abs(Math.sin(y*Math.PI))>.03)
+        if(g.name!==name||!v.includes('float phase=world.x*3.78')||!g.attributes.enamel)return false
+        const e=g.attributes.enamel
+        for(let i=0;i<e.count;i++){const f=Math.floor(e.getW(i)*255+.5);if(f>16&&f<75)return true}
+        return false
+      })
+      assert(target.length,'missing live deforming batch '+name+' in '+room)
+      for(const o of target){
+        assert.equal(o.layers.mask,original.get(o),'custom vertex motion was colour-culled: '+name+' in '+room)
+        checks++
+      }
+    }
+  }
+  castle.update(eye,0,undefined,0)
+  console.log(`Avenue: ${checks} live custom wine-jet/furniture-flame checks across seven formerly eligible moving batches (two time/wet phases).`)
+}
+checkMovingSurfaces()
+
+// Chapter II exact eye-frustum omission is an additional *colour* filter.
+// Inspect the real district geometry and its currently filled instance prefix;
+// Three's eight-corner transform is an independent reference for the fast
+// placement bounds used inside the castle. The first district's existing
+// colour/mirror/sun restrictions are separate and must remain intact.
+function checkChapterEye(id,m,layer,world,light){
+  const camera=new T.PerspectiveCamera(64,1.6,.05,800),frozen=new T.Frustum(),vp=new T.Matrix4()
+  const matrix=new T.Matrix4(),box=new T.Box3(),eye=new T.Vector3()
+  const batches=layer.children.filter(o=>o.name==='Castle masonry'),original=new Map(batches.map(o=>[o,o.layers.mask]))
+  // Only the named original lighting materials have rigid vertices; a
+  // different identity is not made safe by identical common defines.
+  const approved=new Set(['enamel','fracture','stone','edge','trim','floor','seal','bronze','plain','glow','glass','ruby','carpet','triumph','westview','eastview'].map(k=>light.surfaces[k]).concat(light.surfaces.artworks))
+  const rooms=id===1?[0,45,48,158]:[0,2,18,36,46]
+  const points=[...m.ports.map(p=>p.cell),...rooms.map(n=>m.zones.get(n)?.cells.find(c=>!c.step&&m.clear(c.x,c.z,.29,0,c.h))).filter(Boolean)]
+  assert(points.length>=4,'test must cover real rooms and entrances: '+id)
+  let hidden=0,visible=0,protectedGroups=0,restored=0,views=0,reused=0
+  function inspect(){
+    frozen.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(const o of batches){
+      if(!o.count||!o.visible)continue
+      const layers=original.get(o)
+      assert.equal(o.layers.mask&~1,layers&~1,`non-colour layer changed in ${id}`)
+      if(o.count>16||!approved.has(o.material)){
+        protectedGroups++
+        assert.equal(o.layers.mask,layers,`dense or unapproved batch changed in ${id}`)
+        continue
+      }
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+      let seen=false
+      for(let i=0;i<o.count&&!seen;i++){
+        o.getMatrixAt(i,matrix)
+        box.copy(o.geometry.boundingBox).applyMatrix4(matrix).expandByScalar(.2)
+        seen=frozen.intersectsBox(box)
+      }
+      const expected=seen?layers:layers&~1
+      assert.equal(o.layers.mask,expected,`incorrect main visibility: ${id} ${o.geometry.name} / ${o.count}`)
+      if(seen)visible++;else hidden++
+    }
+  }
+  for(const p of points){
+    // Includes small (below prefix-rebuild threshold) movement, a full turn,
+    // upward/downward views, mixed wet/dry passes and FOV changes.
+    let before
+    for(const [dx,dz,h,pitch,fov,wet,restore] of [[0,0,.45,.07,64,0,0],[.02,.01,.46,.075,64,0,0],[-.3,.2,2.7,-.34,64,1,0],[.3,-.2,4.4,.52,56,1,1]]){
+      eye.set(p.x+dx,p.h+1.72,p.z+dz)
+      camera.position.copy(eye);camera.rotation.set(pitch,h,0,'YXZ');camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld()
+      light.U.wet.value=wet
+      world.update(eye,0,camera,p.h);views++;inspect()
+      const now=batches.map(o=>[o.layers.mask,o.count,o.instanceMatrix.version,o.instanceColor?.version])
+      if(h===.46){
+        // The exact eye must track small changes while the coarse prefix
+        // remains cached from the previous frame.
+        assert.deepEqual(now.map(x=>x.slice(1)),before.map(x=>x.slice(1)))
+        reused++
+      }
+      before=now
+      // A stopped camera must not dirty the prefix or alter any layers.
+      world.update(eye,0,camera,p.h)
+      assert.deepEqual(batches.map(o=>[o.layers.mask,o.count,o.instanceMatrix.version,o.instanceColor?.version]),before)
+      if(!restore)continue
+      // Battle/non-camera update restores every original bit on exactly
+      // the same prefix; no new instance uploads or reflection changes.
+      world.update(eye,0,undefined,p.h)
+      for(let i=0;i<batches.length;i++){
+        const o=batches[i];assert.equal(o.layers.mask,original.get(o))
+        assert.deepEqual([o.count,o.instanceMatrix.version,o.instanceColor?.version],before[i].slice(1))
+        if(o.count&&before[i][0]!==o.layers.mask)restored++
+      }
+      world.update(eye,0,camera,p.h);inspect()
+    }
+  }
+  assert(hidden>0&&visible>0&&protectedGroups>0&&restored>0&&reused>0,`incomplete colour cases in ${id}`)
+  layer.clear()
+  console.log(`Chapter II ${id}: ${views} doorway/room views, ${hidden} safe omissions, ${restored} restores, ${protectedGroups} protected dense or unapproved groups.`)
+}
+// The first two sections above reused the real Avenue. Build each Clock
+// Tower level once and clear the test layer afterwards.
+checkChapterEye(1,trip.map,scene,castle,lights)
+for(const id of [7,11]){
+  await readPainter(id)
+  const layer=new T.Scene(),light=lighting(layer,{}),map=trip.area(id)
+  const world=buildCastle(layer,map,kit,light)
+  checkChapterEye(id,map,layer,world,light)
+}

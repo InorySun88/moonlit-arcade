@@ -16,6 +16,19 @@ const soleAt=[[-4.6,3.1],[-4.6,-3.1],[6,4.2],[6,-4.2],[16.5,4.7],[16.5,-4.7],[23
 // A jump in the floor of more than a riser is a wall. The sole's outline is tested against it.
 const wall=25,outline=[[-4.6,0],[16.5,4.7],[16.5,-4.7],[25,0]]
 
+// Same contact test for the lead boot and measured soles. Each row is
+// forward, down and optionally sideways from the ankle, in centimetres.
+const outlineUnder=[[-1.7,11],[6,10.8],[11,10.7],[16.5,10.65],[21.8,10.6]]
+export function treadDepth(pitch,yaw,x,y,z,at,points=outlineUnder){
+  const s=sin(yaw),c=cos(yaw),sp=sin(pitch),cp=cos(pitch)
+  let deep=0
+  for(const [d,h,w=0] of points){
+    const a=d*cp-h*sp
+    deep=max(deep,at(x+a*s+w*c,z+a*c-w*s)-(y-h*cp-d*sp))
+  }
+  return deep
+}
+
 export function stairGait(){
   const feet=[-1,1].map(s=>({s,swinging:false,x:0,y:0,z:0,yaw:0,edge:21.73,land:0,touch:0,late:0,
     from:{x:0,y:0,z:0,pitch:0,yaw:0},to:null,goal:null,arc:0,p:0,p0:0,p1:1,clock:-1,time:0,up:0,rise:0,
@@ -350,13 +363,7 @@ export function stairGait(){
   // The leg may still not get there. Bring the boot in under the hip until it does, and
   // over any nosing on the way, rather than let the shin drag it through the stone.
   function buried(o,x,y,z){
-    const s=sin(o.yaw),c=cos(o.yaw),sp=sin(o.pitch),cp=cos(o.pitch)
-    let deep=0
-    for(const [d,h] of [[-1.7,11],[6,10.8],[11,10.7],[16.5,10.65],[21.8,10.6]]){
-      const a=d*cp-h*sp
-      deep=max(deep,state.at(x+a*s,z+a*c)-(y-h*cp-d*sp))
-    }
-    return deep
+    return treadDepth(o.pitch,o.yaw,x,y,z,state.at)
   }
   function rescue(f,h,dt,warp){
     const o=f.out,hipY=h.y-state.drop

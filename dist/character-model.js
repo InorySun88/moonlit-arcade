@@ -25,22 +25,28 @@ export function bindModelQuality(select,renderer){
 // Exact reviewed GLB layouts; attestation covers the JSON (including every view, image and
 // extension), not the large BIN. A re-export with a different layout keeps the stock parser.
 const roseFull={jsonBytes:1093804,binBytes:20353184,metadataHash:'288681e822e4e17674e8f666ed1d22efaeddab19bcdd1daea9ef77ea829519d8'}
+const yaeFull={jsonBytes:344412,binBytes:22069420,metadataHash:'78bcc3a00e56537cab1173c59c00bfc53e898f9076a2117b82978a1ea681794c'}
 const fujinoFull={jsonBytes:287896,binBytes:10026360,metadataHash:'c616b23896b85b2cc1efdf5bd6757558a2678f2946a2ad6a30f65e094f14d8f6'}
 // The resident's reviewed Full metadata includes KHR_materials_specular. Three still parses materials.
 const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30d3367f51eac053bd734cb64fd3f1f783eb8dc151be017b098'}
+const ziweiFull={jsonBytes:856304,binBytes:15702576,metadataHash:'092c0a6a59c9e867762963a943d0abcafb0050617caedfbb98eeb40542666309'}
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
-  const required=id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
+  const required=id==='akari'?['Idle','Walk','Run','Draw','Sheathe','Butterfly','Expressions','Blink','Portrait','E01','E02','E03','E04','E05','E06','E07','E08']:
+    id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
     id==='lord_6'?['Idle','Invitation','Recover','Expressions','Kata_aspect_6_18']:
     Object.hasOwn(standingGuests,id)?standingGuests[id].clips:
     plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
-  const bones=id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
+  const bones=id==='akari'?['Pelvis','Neck','Head','RightHand','LeftHand','Asanagi','Yunagi','RightHanger','LeftHanger']:
+    id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
     id==='lord_6'?['Origin','Stem','LeftHand','RightHand','Vine0','Vine40']:undefined
   let owned
   if(tier==='full'){
     if(id==='lord_6'&&files.length===2&&files[0]==='Qiangwei.glb.gz.1'&&files[1]==='Qiangwei.glb.gz.2')owned=roseFull
+    else if(id==='yae'&&files.length===2&&files[0]==='Yae.glb.gz.1'&&files[1]==='Yae.glb.gz.2')owned=yaeFull
     else if(id==='fujino'&&files.length===1&&files[0]==='Fujino.glb')owned=fujinoFull
     else if(id==='juzo'&&files.length===1&&files[0]==='Juzo.glb')owned=juzoFull
+    else if(id==='lord_3'&&files.length===1&&files[0]==='Ziwei.glb')owned=ziweiFull
   }
   try{return await readFiles(files,signal,required,bones,owned)}
   catch(error){
@@ -53,10 +59,14 @@ async function readFiles(paths,signal,required,bones,owned){
   const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal,...behind})
+    // Each of Yae’s two packed responses must come directly from the reviewed URL.
+    if(owned===yaeFull&&(res.redirected||res.url!==new URL(paths[i],base).href))owned=null
     if(!res.ok)throw Error(paths[i]+': '+res.status)
     return res
   }
   const [first,{GLTFLoader}]=await Promise.all([part(0),import('./vendor/GLTFLoader.js')])
+  // Do not trust redirects or opaque/synthetic responses for Ziwei's reviewed single-file layout.
+  if(owned===ziweiFull&&(first.redirected||first.url!==new URL(paths[0],base).href))owned=null
   let body=first
   if(paths.length>1){
     let i=0,reader=first.body.getReader()
@@ -193,7 +203,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   let joints=null,reeled=[] // the bones that give way when she is struck
   const turned=new T.Quaternion(),boots=new WeakMap()
   let rememberPracticePose=false
-  const keepUntilReady=id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
+  const keepUntilReady=id==='akari'||id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
@@ -343,24 +353,32 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   }
   // Cloth, hair and weapon for dist/locomotion.js, all on the one beat it supplies. It
   // writes the listed bones afterwards.
-  function stride(t,phase,walk,run,bones){
+  function stride(t,phase,walk,run,bones,fittings){
     last[0]=idle;last[1]=t;last[2]=null
     if(!view)return
     if(!gait){
       if(settle){unsettle();mixer.stopAllAction()}
       action?.stop();action=settle=null
       // A model may leave out Walk and Run. Its cloth and held arms then stay on the idle.
-      gait=[idle,'Walk','Run'].map(name=>{if(!clips.has(name))return null;const a=mixer.clipAction(clips.get(name));a.play();a.paused=true;return a})
       under=bones.map(bone=>({bone,p:bone.position.clone(),q:bone.quaternion.clone()}))
+      const carry=fittings?.(view.scene,clips,mixer,under)
+      const actions=carry?.bodies||[idle,'Walk','Run'].map(name=>{
+        if(!clips.has(name))return null
+        const a=mixer.clipAction(clips.get(name))
+        a.play();a.paused=true;return a
+      })
+      gait={actions,carry}
     }
     lift()
-    const [still,walking,running]=gait,at=(a,share,time)=>{a.weight=share;a.time=time*a.getClip().duration}
+    gait.carry?.weight(t,walk,run,phase)
+    const [still,walking,running]=gait.actions,at=(a,share,time)=>{a.weight=share;a.time=time*a.getClip().duration}
     if(walking)at(walking,walk,phase);else walk=0
     if(running)at(running,run,phase);else run=0
     if(still)at(still,1-walk-run,t/still.getClip().duration%1)
     mixer.update(0)
     for(const {bone,p,q} of under){p.copy(bone.position);q.copy(bone.quaternion)}
     covered=true
+    return gait.carry
   }
   function endMotion(){
     mixer.stopAllAction();mixer.uncacheRoot(view.scene)
@@ -389,7 +407,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(tier===next&&view){request?.abort();request=null;attempt=next;return true}
     attempt=next
     request?.abort();const controller=request=new AbortController()
-    // Guests and the garden keep the current face until the replacement decodes.
+    // Keep the visible actor on screen while its replacement decodes.
     if(!keepUntilReady&&tier==='full'&&next==='lite')clear()
     controller.done=(async()=>{
       try{

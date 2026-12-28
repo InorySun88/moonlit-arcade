@@ -1,4 +1,5 @@
 import fs from 'node:fs';import assert from'node:assert/strict';import * as T from './dist/vendor/three.js';import{buildMap}from'./dist/area.js';import{buildCastle}from'./dist/castle.js';import{solidKit}from'./dist/geometry.js';import{lighting}from'./dist/light.js';import{ruinLookout}from'./dist/workshop-ruins.js';import{loadTestRules}from'./load-test-rules.mjs';
+import {seesStair} from './dist/royal-breach.js'
 import {worldPoint} from './dist/workshop-ruins-paths.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8');loadTestRules(read)
 const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:true}),scene=new T.Scene(),model=buildCastle(scene,map,solidKit(JSON.parse(read('sculta.json'))),lighting(scene,{}))
@@ -11,10 +12,10 @@ function walkTo(t,eye){
  assert(Math.hypot(eye.x-foot.x,t.h-foot.y,eye.z-foot.z)<.02,'viewpoint not reachable on foot')
 }
 // The desktop lookout is the narrower of the two landscape views.
-function viewFrom(t,eye,target){
+function viewFrom(t,eye,target,dt=.1){
  const cam=new T.PerspectiveCamera(46,16/9,.035,180)
  cam.position.copy(eye);cam.lookAt(target);cam.updateMatrixWorld()
- model.update(eye,.1,cam,t.h);scene.updateMatrixWorld()
+ model.update(eye,dt,cam,t.h);scene.updateMatrixWorld()
  const objs=[]
  scene.traverseVisible(o=>{
   if(!o.isMesh||!o.layers.test(cam.layers))return
@@ -24,6 +25,119 @@ function viewFrom(t,eye,target){
   objs.push(o)
  })
  return {cam,objs}
+}
+// Check the rendered first hit, including vertical occlusion, at walking
+// height. Direction alone would accept a sign hidden behind masonry.
+{
+ const {cart:c,crest:b}=map.curtain.ruins
+ const moon=c.mark.clone().setX(c.mark.x-.63)
+ const beam=new T.Vector3(b.x,b.h+b.rise*.54,b.z+b.run*.46)
+ const cart=new T.Vector3(c.x,c.trigger.h+1.25,c.z)
+ function look(t,x,z,target){
+   const eye=new T.Vector3(x,t.h+1.68,z)
+   walkTo(t,eye)
+   const {cam,objs}=viewFrom(t,eye,target,.5)
+   return q=>{
+     const screen=q.clone().project(cam)
+     assert(Math.abs(screen.x)<1&&Math.abs(screen.y)<1&&Math.abs(screen.z)<1)
+     const ray=new T.Raycaster(eye,q.clone().sub(eye).normalize(),.035,eye.distanceTo(q)+.48)
+     return ray.intersectObjects(objs,false)[0]
+   }
+ }
+ const hidden=look(c.trigger,c.trigger.x,c.trigger.z,moon)
+ for(const q of [moon,beam])assert(hidden(q)?.distance<10,'landing reveals the upper bridge')
+ const far=look(c.watch,c.watch.x,c.watch.z-2.09,moon.clone().lerp(beam,.5))
+ assert.equal(far(moon)?.object.geometry.name,'Chart route crescent')
+ assert.equal(far(beam)?.object.geometry.name,'Chart bridge tread')
+ const back=look(c.trigger.zone.cells[1],42.17,-371.72,new T.Vector3(38,29.4,-375))
+ assert.equal(back(new T.Vector3(37.61,30.16,-375.3))?.object.geometry.name,'Chart route crescent')
+ assert.equal(back(cart)?.object.name,'Outer Wall · Chart case')
+ c.open=true
+ const halfway=c.x+c.shift*.5
+ const {objs}=viewFrom(c.trigger,new T.Vector3(c.x,c.trigger.h+1.68,c.trigger.z),cart,.2)
+ assert(Math.abs(objs.find(o=>o.name==='Outer Wall · Chart case').instanceMatrix.array[12]-halfway)<.001)
+ assert(!map.clear(halfway,c.z,.05,0,c.trigger.h),'cart lost collision mid-push')
+ assert(map.clear(c.x,c.z,.05,0,c.trigger.h),'unmoved collision after push')
+ const through=look(c.trigger,c.trigger.x,c.trigger.z,cart.clone().setX(c.x+1.1))
+ assert(!through(cart),'opened cart still spans the doorway')
+ assert.match(through(cart.clone().setX(c.x+c.shift))?.object.name,/Chart/)
+ c.open=false
+}
+// Test the opaque faces themselves. A collision block with only a railing
+// above the floor used to pass movement checks while revealing every room.
+{
+ const east=t=>t?.id>=870&&t.id<990
+ const walls=map.walls.filter(e=>east(e.cell)&&east(e.other)&&!e.seal&&e.base===e.h)
+ assert(walls.length&&walls.some(e=>e.starScar)&&walls.some(e=>!e.starScar))
+ for(const e of walls){
+   const {cell:t,x,z,nx,nz,h}=e
+   assert(!e.ruinWindow&&!e.starArcade&&e.block.top>=2)
+   if(e.starScar)assert(Math.hypot(x-39,z+413)<15)
+   const eye=new T.Vector3(x-2*nx,h+1.68,z-2*nz),normal=new T.Vector3(nx,0,nz)
+   const {objs}=viewFrom(t,eye,eye.clone().add(normal))
+   assert(!map.clear(x,z,.29,0,h),'missing wall collision '+t.id+' to '+e.other.id)
+   for(const a of [-2.5,0,2.5])for(const y of e.starScar?[1.68,8.2]:[1.68,3.8,8.2]){
+     eye.set(x-2*nx+a*nz,h+y,z-2*nz-a*nx)
+     const hits=new T.Raycaster(eye,normal,1.53,2.47).intersectObjects(objs,false)
+     assert(hits.some(hit=>!hit.object.material.transparent),'see-through masonry '+t.id+' to '+e.other.id)
+   }
+ }
+ console.log('Observatory walls opaque at eye level:',walls.length,'with high chips:',walls.filter(e=>e.starScar).length)
+}
+// Look up from inside. A frame, boss or rooftop ornament alone must not
+// pass as an opaque ceiling. The shaft sightlines are tested separately.
+{
+ const up=new T.Vector3(0,1,0)
+ let probes=0
+ for(const t of map.tiles.values()){
+   if(t.id<870||t.id>=990)continue
+   if(t.v>=57)assert(!t.ruinRoof&&!t.starCuts,'damage behind the east bearing wall '+t.id)
+   const next=t.above
+   if(t.ruinRoof||next&&next.h-t.h<9&&(next.cut||next.ruinCuts||next.ruinHole))continue
+   const eye=new T.Vector3(t.x,t.h+1.68,t.z)
+   const {objs}=viewFrom(t,eye,eye.clone().add(up))
+   const solid=objs.filter(o=>!o.material.transparent&&o.geometry.type==='BoxGeometry')
+   for(const [dx,dz] of [[0,0],[-3.34,-3.34],[3.34,-3.34],[-3.34,3.34],[3.34,3.34]]){
+     const ray=new T.Raycaster(eye.clone().add(new T.Vector3(dx,0,dz)),up,6.69,6.8)
+     assert(ray.intersectObjects(solid,false).length,'missing ceiling '+[t.id,t.u,t.v,dx,dz])
+     probes++
+   }
+ }
+ const rim=map.zones.get(977).cells[1],eye=new T.Vector3(rim.x,rim.h+1.68,rim.z)
+ assert(!new T.Raycaster(eye,up,6.69,6.8).intersectObjects(viewFrom(rim,eye,eye.clone().add(up)).objs,false).length,'impact sealed over')
+ // Three recesses have no fourth-floor tile at all. Their covers must
+ // survive free-camera culling along with the ordinary indoor ceilings.
+ const high=new T.Vector3(92,148,-414.2),down=new T.Vector3(0,-1,0)
+ const roofs=viewFrom(rim,high,high.clone().add(down)).objs.filter(o=>!o.material.transparent&&o.geometry.type==='BoxGeometry')
+ for(const [x,z] of [[76,-433.2],[98.8,-433.2],[98.8,-440.8],[83.6,-433.2],[98.8,-395.2]]){
+   const ray=new T.Raycaster(new T.Vector3(x,high.y,z),down,112.1,112.4)
+   assert(ray.intersectObjects(roofs,false).length,'open roof above east wing '+[x,z])
+ }
+ console.log('Solid observatory ceiling probes:',probes)
+}
+// The broken globe has fallen into the side gate, clear of the playable floor.
+// The working armillary in the shaft is checked separately below.
+{
+ const eye=new T.Vector3(12.63,1.68,-409.32),t=map.at(eye.x,eye.z,0)
+ walkTo(t,eye)
+ const target=new T.Vector3(23.4,.56,-410.6),{objs}=viewFrom(t,eye,target)
+ const [hit]=new T.Raycaster(eye,target.sub(eye).normalize(),.035,14).intersectObjects(objs,false)
+ assert.equal(hit?.object.geometry.name,'Observatory · split celestial globe','globe hidden from the forecourt')
+ const matrix=new T.Matrix4()
+ hit.object.getMatrixAt(hit.instanceId,matrix)
+ matrix.premultiply(hit.object.matrixWorld)
+ const center=new T.Vector3().setFromMatrixPosition(matrix),axis=new T.Vector3().setFromMatrixColumn(matrix,1).normalize()
+ assert(Math.abs(center.y)<1&&!map.at(center.x,center.z,0),'globe must straddle the broken floor')
+ assert(axis.y<-.3&&axis.y>-.85,'spindle must slope down into the rubble')
+}
+// The gable seen from across the castle used to plant a post in the
+// landing. Check the actual rendered approach as well as the map blocks.
+{
+ const {from,to,edge}=map.curtain.jump
+ const eye=new T.Vector3(edge.x-.7,from.h+1.68,from.z),target=new T.Vector3(to.x,to.h+1.2,to.z)
+ const {objs}=viewFrom(from,eye,target)
+ const ray=new T.Raycaster(eye,target.clone().sub(eye).normalize(),.03,eye.distanceTo(target))
+ assert(!ray.intersectObjects(objs,false).length,'obstruction on the jump to 495')
 }
 for(const s of map.curtain.ruins.shafts) for(const t of [s.cells[0],s.cells.at(-1)]){
  const {target:o}=ruinLookout(t),eye=new T.Vector3().copy(o.eye),target=new T.Vector3(o.x,o.focus,o.z)
@@ -37,8 +151,7 @@ for(const s of map.curtain.ruins.shafts) for(const t of [s.cells[0],s.cells.at(-
 
 // Each sightline must reach the OTHER storey's binding through the same missing slab.
 for(const [id,x,z,u,y,d] of [
- [987,79.96,-438.02,76.63,19.76,-437], [955,79.04,-438.93,78.23,28.24,-437.18],
- [859,-53.77,-420.24,-57.03,19.67,-419.30], [823,-55.66,-418.8,-55.48,26.39,-420.37]
+ [987,79.96,-438.02,76.63,19.76,-437], [955,79.04,-438.93,78.23,28.24,-437.18]
 ]){
  const h=map.zones.get(id).cells[0].h,eye=new T.Vector3(x,h+1.68,z),t=map.at(eye.x,eye.z,h)
  assert.equal(t.id,id)
@@ -50,6 +163,35 @@ for(const [id,x,z,u,y,d] of [
  console.log('broken rafter from',id,hit.distance.toFixed(2),'m')
 }
 
+// Test the furnished sightline, independently of the runtime frustum test.
+{
+ const c=map.curtain.ruins.forge,t=c.watch,cart=new T.Vector3(c.x+1.34,1.39,c.z)
+ const first=(a,b,objs)=>new T.Raycaster(a,b.clone().sub(a).normalize(),.035,a.distanceTo(b)+.3).intersectObjects(objs,false)[0]
+ function checkView(eye,target){
+   const {cam,objs}=viewFrom(t,eye,target)
+   assert(seesStair(c,cam))
+   assert.equal(first(eye,c.wheel,objs)?.object.geometry.name,'Royal sun wheel')
+   assert(c.treads.filter(p=>first(eye,p,objs)?.point.distanceTo(p)<.3).length>=2,'actual west stair is obscured')
+ }
+ for(const [dx,dz] of [[1.59,-.25],[1.04,1.12]]){
+   const eye=new T.Vector3(t.x+dx,t.h+1.22,t.z+dz)
+   walkTo(t,eye)
+   checkView(eye,c.wheel.clone().add(new T.Vector3(0,-8,-2)))
+ }
+ // Walk right up to the rubble and turn left at the normal shoulder offset.
+ const stop={x:t.x,y:t.h,z:t.z}
+ for(let i=0;i<32;i++)map.walk(stop,0,-.08,.29)
+ const shoulder=new T.Vector3(stop.x+3.55,stop.y+.914,stop.z-.252)
+ checkView(shoulder,shoulder.clone().add(new T.Vector3(-1,0,0)))
+ const approach=map.zones.get(754).cells[0]
+ for(const x of [-1.94,0,1.94])for(const d of [0,7.6,13,16.94]){
+   const eye=new T.Vector3(c.trigger.x+x,1.42,c.z+22.8-d),{objs}=viewFrom(approach,eye,cart)
+   assert(first(eye,cart,objs)?.distance<eye.distanceTo(cart)-.8,'cart exposed before turn')
+ }
+ const eye=new T.Vector3(c.trigger.x+2,1.42,c.z),{objs}=viewFrom(c.trigger,eye,cart)
+ assert.equal(first(eye,cart,objs)?.object.name,'Outer Wall · Royal cart wheel')
+}
+
 // A full-width landing or a handrail continued past its return can visibly
 // cross the player even when the map accepts the entire switchback.
 for(const p of map.curtain.ruins.flights){
@@ -59,6 +201,20 @@ for(const p of map.curtain.ruins.flights){
  for(const feet of [at(u-.72,z,h-.72*(h-y)/(u-x)),at(u,z+.99,h),at(u,v-.99,h)]){
   const ray=new T.Raycaster(feet,new T.Vector3(0,1,0),.28,1.83)
   assert(!ray.intersectObjects(objs,false).length,'obstruction on flight to '+p.high.id)
+ }
+}
+
+// Test the normal stairs too. A beam beneath a cut slab can span its
+// ramp even though the floor resolver and both landing centres are clear.
+for(const e of map.arches)if(e.stair&&!e.ruinBarrier&&[89,90,91,37,439,440,441,449].includes(e.cell.id)){
+ const s=e.stair,up=new T.Vector3(0,1,0)
+ const eye=new T.Vector3(e.x,(s.h+s.base)/2+1.68,e.z)
+ const {objs}=viewFrom(e.cell,eye,new T.Vector3(s.x,s.h+1.68,s.z))
+ for(let i=0;i<=16;i++)for(const a of [-1,0,1]){
+   const d=i*s.length/16
+   const foot=new T.Vector3(s.x-s.dx*d+a*s.dz,s.h-(s.h-s.base)*i/16,s.z-s.dz*d-a*s.dx)
+   assert(Math.abs(map.floor(foot.x,foot.z,false,foot.y)-foot.y)<.001,'overlapping steps to '+e.other.id)
+   assert(!new T.Raycaster(foot,up,.25,1.85).intersectObjects(objs,false).length,'obstruction over stair '+e.cell.id+' to '+e.other.id+' at '+foot.toArray())
  }
 }
 

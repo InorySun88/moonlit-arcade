@@ -26,7 +26,12 @@ export function barbican({layout,box,put,m,kit:k,cube}){
   for(let i=west;i<=east;i++){
     const x=i*bay,roof=i>=-7&&i<=-5||i>=5&&i<=8
     const top=roof?(near?near.jump.to.h:26.88)-.55:h,base=i===0?5.62:i===-8?5.36:-.2
-    box(x,(top+base)/2,wall,7.61,top-base,7.49,m.stone,slate,0,620)
+    if(near?.ruins&&Math.abs(x-near.jump.from.x)<.01){
+      // The broken ledge overhangs the undercut face of the high walk.
+      const spring=near.jump.to.h+.38
+      box(x,(spring+base)/2,wall,7.61,spring-base,7.49,m.stone,slate,0,620)
+      box(x-.76,(top+spring)/2,wall,6.09,top-spring,7.49,m.stone,slate,0,620)
+    }else box(x,(top+base)/2,wall,7.61,top-base,7.49,m.stone,slate,0,620)
     if(near){
       face(x,wall+3.74,0,i,top)
       if(i!==west&&i!==east)face(x,wall-3.74,PI,i,top)

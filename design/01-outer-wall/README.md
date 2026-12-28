@@ -1,5 +1,7 @@
 # 01　外墙 · 沉钟巡礼道
 
+第一章后续场景建设以[两门之间的损毁前建筑设定（六视角）](specs.md)为蓝本。下文记录玩家实际经历的地裂、破墙和倒树近道，战损任务保留这些变化。
+
 > 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
 [逐室地图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/routes.svg)　·　[城墙接线、机关与存档](construction.md)　·　[实机验收](acceptance.md)　·　[闯关档与掉落](../chapter-one-campaign.md)　·　[全城方位](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.html)

@@ -773,7 +773,9 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   reflected.layers.set(2)
   reflected.userData.viewer=camera // The eyes in a reflection follow the same viewer.
   const drawSun=()=>renderer.render(scene,sun)
-  const lastLight=V(-1000,0,0)
+  const lastLight=V()
+  // Three replaces renderer.properties on context restore: the old depth texture contents are gone.
+  let sunContext=null
   const direction=V(),target=V(),res=new T.Vector2()
   // Lit programs are compiled for an exact point light count. Walking has two, and a guard, a chest
   // or battle adds a third. Hold that slot with a black light so nothing relinks mid-play.
@@ -871,7 +873,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     settings.pixel.value.set(1/res.x,1/res.y)
     U.shadowSize.value=[768,1536,2048][q]
     shadow.setSize(U.shadowSize.value,U.shadowSize.value)
-    lastLight.x=-1000
+    sunContext=null
     return true
   }
   let fitted=''
@@ -896,15 +898,17 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     camera.updateMatrixWorld()
     camera.getWorldDirection(direction)
     target.copy(camera.position).addScaledVector(direction,4)
-    if(target.distanceTo(lastLight)>1.25){
-      lastLight.copy(target)
+    if(sunContext!==renderer.properties||target.distanceTo(lastLight)>1.25){
       sun.position.copy(target).addScaledVector(U.moon.value,33)
       sun.lookAt(target);sun.updateMatrixWorld()
       U.lightMatrix.value.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
       scene.overrideMaterial=depth
-      renderer.setRenderTarget(shadow)
-      if(renderMasonrySun)renderMasonrySun(sun,drawSun);else drawSun()
-      scene.overrideMaterial=null
+      try{
+        renderer.setRenderTarget(shadow)
+        if(renderMasonrySun)renderMasonrySun(sun,drawSun);else drawSun()
+      }finally{scene.overrideMaterial=null}
+      lastLight.copy(target)
+      sunContext=renderer.properties
     }
     U.depthMap.value=shadow.depthTexture
     if(U.wet.value&&camera.position.y>plane+.05&&!emptyGround(scene,camera,plane,ordinaryWalk)){

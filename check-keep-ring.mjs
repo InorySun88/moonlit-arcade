@@ -8,6 +8,7 @@ import {buildCastle} from './dist/castle.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
 import {readPainter} from './dist/district-painters.js'
+import {keepColumns} from './dist/keep-shell.js'
 import * as Three from './dist/vendor/three.js'
 import {enterCity,point} from './test-city-entry.mjs'
 import {atWindSeal,windMarks} from './dist/keep-plan.js'
@@ -18,6 +19,38 @@ const world=JSON.parse(read('rules/world-map.json')),entry=JSON.parse(read('area
 const kit=solidKit(JSON.parse(read('sculta.json')))
 await readPainter(10)
 const modes=process.env.KEEP_RING_CHALLENGE_SAVE?['all-cards','challenge']:['all-cards']
+// Verify reference, key, and layer order; a structurally plausible stale cache
+// must not leak into masonry placement. All recovery cases use the old grouping.
+function checkColumnFallbacks(){
+  const a={i:-1,j:1},b={i:1,j:1},c={i:-1,j:1}
+  const tiles=values=>new Map(values.map((t,i)=>[i,t])),cells=tiles([a,b,c]),k=255,l=257
+  const good=new Map([[k,[a,c]],[l,[b]]]),grid={columns:good,first:k,span:3,count:3}
+  assert.equal(keepColumns({tiles:cells,keepGrid:grid}),good)
+  const cases=[
+    [cells,undefined], [tiles([a,b]),grid], [tiles([b,a,c]),grid], [tiles([{...a},b,c]),grid],
+    [cells,{...grid,columns:new Map([[k,[c,a]],[l,[b]]])}],
+    [cells,{...grid,columns:new Map([[k,[a,c,c]],[l,[b]]])}],
+    [cells,{...grid,columns:new Map([...good,[888,[]]])}],
+    [cells,{...grid,columns:new Map([[l,[b]],[k,[a,c]]])}],
+    [cells,{...grid,span:1}], [cells,{...grid,first:k+1}],
+    [cells,{...grid,span:1e8}], [cells,{...grid,columns:new Map([[k,[a]],[l,[b]]])}]
+  ]
+  for(const [tiles,g] of cases){
+    const actual=keepColumns({tiles,keepGrid:g}),expected=new Map()
+    for(const t of tiles.values()){
+      const n=t.j*256+t.i
+      if(!expected.has(n))expected.set(n,[])
+      expected.get(n).push(t)
+    }
+    assert.notEqual(actual,g?.columns)
+    assert.deepEqual([...actual.keys()],[...expected.keys()])
+    for(const [k,col] of expected){
+      const got=actual.get(k);assert.equal(got.length,col.length)
+      col.forEach((t,i)=>assert.equal(got[i],t))
+    }
+  }
+}
+checkColumnFallbacks()
 function route(start,end,rooms){
   const q=[start],prev=new Map([[start,null]]),allowed=new Set(rooms)
   for(const t of q){
@@ -56,6 +89,7 @@ function check(mode){
   const protectedState=()=>[current().towerLifts,current().cellar,current().keep,current().chapel,current().avenueGates,current().outerWall,j.state.chapterOneCleared,JSON.stringify(j.state.regionMarks),JSON.stringify(j.state.bosses)]
   function mount(){
     map=j.map;const scene=new Three.Scene()
+    assert(map.keepGrid?.columns&&keepColumns(map)===map.keepGrid.columns,'normal Keep mount must reuse navigation columns')
     map.baseBlocks??=map.blocks.length;map.blocks.length=map.baseBlocks
     buildCastle(scene,map,kit,lighting(scene,{}))
     // No made-up blocking wall or collision object has been introduced.

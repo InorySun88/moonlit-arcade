@@ -83,8 +83,73 @@ function weld(g,corners=g.index?.array??Uint32Array.from({length:g.attributes.po
   out.setIndex(index)
   return out
 }
+// A warm rebuild only remembers how many rows each sector used, never its
+// transforms, scene or collision. One weak layout/kit pair per eligible district.
+// Counts are capacity hints, not placement identities or culling decisions.
+const lastSectorSizes=[null,null]
+export function castlePlacementRows(layout,kit){
+  const id=layout.area.id,tracked=id===0||id===1
+  const shape=tracked?[layout.tiles.size,layout.zones.size,layout.walls.length,
+    layout.arches.length,layout.steps.length,!!layout.curtain?.ruins].join(':'):null
+  const prior=tracked&&lastSectorSizes[id]?.get(layout)?.get(kit)
+  const sizes=prior&&prior.shape===shape?prior.sizes:null
+  const pageSize=2048,measures=[],links=[]
+  let spilled=0
+  function begin(cell,index){
+    const n=sizes?.[index]??0
+    cell.count=0;cell.parts=null
+    cell.data=n?new Float64Array(n*6):null
+    cell.refs=n?new Uint32Array(n*4):null
+  }
+  function record(cell,x,y,z,radius,range2,lod2,batch,matrix,tint,clip){
+    let at,a,b
+    if(cell.data&&cell.count<cell.refs.length/4){
+      at=cell.count++;a=cell.data;b=cell.refs
+    }else{
+      // Cold build, new sector, or a longer sector than last time.
+      const n=spilled++,page=n>>>11
+      at=n%pageSize
+      if(!at){measures.push(new Float64Array(pageSize*6));links.push(new Uint32Array(pageSize*4))}
+      a=measures[page];b=links[page]
+      ;(cell.parts??=[]).push(n)
+    }
+    a[at*6]=x;a[at*6+1]=y;a[at*6+2]=z;a[at*6+3]=radius;a[at*6+4]=range2;a[at*6+5]=lod2
+    b[at*4]=batch;b[at*4+1]=matrix;b[at*4+2]=tint;b[at*4+3]=clip
+  }
+  function finish(sectors){
+    // Bound both the retained counts (8 KiB per district) and speculative
+    // final arrays on a later, changed generation (8 MiB per build).
+    let next=tracked&&sectors.length<=4096?new Uint16Array(sectors.length):null,total=0
+    for(let i=0;i<sectors.length;i++){
+      const cell=sectors[i],prefix=cell.count,tail=cell.parts,n=prefix+(tail?.length??0)
+      if(next){
+        total+=n
+        if(total>131072||n>65535)next=null
+        else next[i]=n
+      }
+      if(!cell.data||n!==cell.data.length/6||tail){
+        const data=new Float64Array(n*6),refs=new Uint32Array(n*4)
+        if(prefix){
+          data.set(cell.data.subarray(0,prefix*6));refs.set(cell.refs.subarray(0,prefix*4))
+        }
+        for(let j=0;j<(tail?.length??0);j++){
+          const index=tail[j],page=index>>>11,k=index%pageSize,out=prefix+j
+          const a=measures[page],b=links[page]
+          for(let q=0;q<6;q++)data[out*6+q]=a[k*6+q]
+          for(let q=0;q<4;q++)refs[out*4+q]=b[k*4+q]
+        }
+        cell.data=data;cell.refs=refs
+      }
+      cell.count=n;cell.parts=null
+    }
+    measures.length=links.length=0
+    if(tracked)lastSectorSizes[id]=next?new WeakMap([[layout,new WeakMap([[kit,{shape,sizes:next}]])]]):null
+  }
+  return {begin,record,finish}
+}
 export function buildCastle(scene,layout,kit,lights){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
+  const rows=castlePlacementRows(layout,kit)
   // The outer wall and Avenue copy these carvings into hundreds of fittings.
   // Share identical corners before copying; leave the common source kit untouched.
   const indexedCarvings=!region||region===1
@@ -225,26 +290,15 @@ export function buildCastle(scene,layout,kit,lights){
     s.row=(matrixPages.length-1)*1024+j/9;matrixOffset+=9
     return s
   }
-  // A district holds up to 400,000 placements. Keep each as one row of numbers,
-  // not as an object: x, y, z, radius, range² and detail range² here, then its
-  // batch, matrix, tint and clip numbers below.
-  const rowPage=2048,measures=[],links=[],tints=[],tintIds=new Map(),clips=[]
-  let placements=0
-  function record(x,y,z,radius,range2,lod2,full,matrix,tint,clip){
-    const page=placements>>>11,i=placements%rowPage
-    if(!i){measures.push(new Float64Array(rowPage*6));links.push(new Uint32Array(rowPage*4))}
-    const a=measures[page],b=links[page]
-    a[i*6]=x;a[i*6+1]=y;a[i*6+2]=z;a[i*6+3]=radius;a[i*6+4]=range2;a[i*6+5]=lod2
-    let id=tintIds.get(tint)
-    if(id===undefined)tintIds.set(tint,id=tints.push(tint)-1)
-    b[i*4]=full;b[i*4+1]=matrix;b[i*4+2]=id;b[i*4+3]=clip
-    return placements++
-  }
+  const tints=[],tintIds=new Map(),clips=[]
   function put(g,mat,x,y,z,w=1,h=w,d=w,color=pale,rot=0,rx=0,rz=0,range=39){
     const a=Math.floor(x/cellSize),b=Math.floor(z/cellSize)
     const key=avenue?(a*1024+b)*256+Math.floor(y/22)+(arena?1e8:city?2e8:0):a*1024+b
-    if(!cells.has(key))cells.set(key,{x:(a+.5)*cellSize,z:(b+.5)*cellSize,r2:0,parts:[],arena,city})
-    const cell=cells.get(key)
+    let cell=cells.get(key)
+    if(!cell){
+      cell={x:(a+.5)*cellSize,z:(b+.5)*cellSize,r2:0,arena,city}
+      rows.begin(cell,cells.size);cells.set(key,cell)
+    }
     const linear=basis(w,h,d,rot,rx,rz,x,y,z),matrix=linear.matrix
     if(avenue){
       if(!g.boundingBox)g.computeBoundingBox()
@@ -294,7 +348,9 @@ export function buildCastle(scene,layout,kit,lights){
     const full=batch(g,mat)
     if(proxy)full.far=batch(proxy,mat)
     const radius=avenue?sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-cy,cy-lo.y)**2+max(hi.z-z,z-lo.z)**2):0
-    cell.parts.push(record(x,y,z,radius,range*range,change*change,full.id,linear.row,tint,clip?clip.id:0))
+    let tintId=tintIds.get(tint)
+    if(tintId===undefined)tintIds.set(tint,tintId=tints.push(tint)-1)
+    rows.record(cell,x,y,z,radius,range*range,change*change,full.id,linear.row,tintId,clip?clip.id:0)
   }
   const box=(x,y,z,w,h,d,mat=m.stone,c=blue,r=0,far=39)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
   const stone=(x,y,z,w,h,d,c=pale,r=0,far=28)=>put(kit.slab,m.edge,x,y,z,w,h,d,c,r,0,0,far)
@@ -417,7 +473,7 @@ export function buildCastle(scene,layout,kit,lights){
     put(cube,m.bronze,(x+X)/2,(y+Y)/2+1.056,(z+Z)/2,Math.hypot(length,dy),.021,.134,brass,r,0,slope,32)
   }
   let screeBed
-  function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large,rubble,ruinRamp}){
+  function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large,rubble,ruinRamp,sunStair}){
     if(ruinRamp)return ruinsFlight({put,box,cube,m},{x,z,base,h,dx,dz,length,width,kind:ruinRamp})
     if(rubble){
       // The terrace's collapsed bank has one worn line, not a paved slab
@@ -472,7 +528,7 @@ export function buildCastle(scene,layout,kit,lights){
       const inset=length-(i+.5)*tread
       // In the cellar each tread bears on solid masonry down to the lower floor.
       const skirt=(!region&&base<0||region===1&&large)?.16*i:0
-      stone(x-inset*dx,base+.16*i+.071-skirt*.5,z-inset*dz,width+.126,.176+skirt,tread+.018,pale,r,avenue&&width>5?302:skirt?99:46)
+      stone(x-inset*dx,base+.16*i+.071-skirt*.5,z-inset*dz,width+.126,.176+skirt,tread+.018,pale,r,sunStair?138:avenue&&width>5?302:skirt?99:46)
       gold(cube,x-(inset+tread*.5)*dx,base+.16*i+.127,z-(inset+tread*.5)*dz,width,.019,.018,r,0xb49869,23)
       if(votive){
         const u=z+inset,y=base+i*.16
@@ -538,14 +594,19 @@ export function buildCastle(scene,layout,kit,lights){
   const wind=random(409)
   if(!layout.survey)for(const tile of layout.tiles.values()){
     const {id,x,z,h,u,v,cut,log}=tile
-    if(log)continue
+    if(log||tile.fracture)continue
     const rp=slabPanels(tile);if(rp){for(const [cx,cz,w,d] of rp)slab(cx,h,cz,w,d)}
     else if(!cut)slab(x,h,z,span,span)
     else{
       // Three floor pieces leave the upper half of the stair uncovered.
       const {dx,dz,width:w,inset:k}=cut,side=(span-w)*.5
+      if(cut.sunStair&&id===87){
+        slab(x,h,z,w,span-2*k)
+        continue
+      }
       slab(x+dx*k*.5,h,z+dz*k*.5,span-abs(dx)*k,span-abs(dz)*k)
       for(const s of [-1,1]){
+        if(cut.sunStair&&s===1)continue
         const a=x-dx*(half-k*.5),b=z-dz*(half-k*.5)
         slab(a+s*dz*(half-side*.5),h,b+s*dx*(half-side*.5),dx?k:side,dx?side:k)
         box(a+s*dz*w*.5,h-k/2,b+s*dx*w*.5,dx?k:.095,k,dx?.095:k,m.stone)
@@ -885,17 +946,7 @@ export function buildCastle(scene,layout,kit,lights){
   layout.index()
   // Reject whole bays first. Fill only the visible prefix of each shared instance buffer.
   const sectors=Array.from(cells.values())
-  // Give every bay its own rows, in placement order, and drop the shared pages.
-  for(const cell of sectors){
-    const rows=cell.parts,data=new Float64Array(rows.length*6),refs=new Uint32Array(rows.length*4)
-    for(let n=0;n<rows.length;n++){
-      const page=rows[n]>>>11,i=rows[n]%rowPage,a=measures[page],b=links[page]
-      for(let k=0;k<6;k++)data[n*6+k]=a[i*6+k]
-      for(let k=0;k<4;k++)refs[n*4+k]=b[i*4+k]
-    }
-    cell.count=rows.length;cell.data=data;cell.refs=refs;cell.parts=null
-  }
-  measures.length=links.length=0
+  rows.finish(sectors)
   tintIds.clear();cells.clear()
   for(const group of batches){
     const {g,mat}=group

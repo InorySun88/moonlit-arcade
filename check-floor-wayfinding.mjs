@@ -32,6 +32,15 @@ export function checkFloorWayfinding(map,scene,castle,lights,kit){
   const boss=map.zones.get(43).cells[1]
   for(const dz of [.37,2.87,5.37])
     assert.equal(surface(boss.x-2.34,boss.h,boss.z+dz),floor,'old boss-bypass marking remains')
+  // Walk the approach and both bends of the Royal Works ladder route. Probe
+  // the middle and both former gold borders on each leg in the rendered scene.
+  const forge=map.curtain.ruins?.forge
+  if(forge){
+    const {x,z,h}=forge.trigger
+    for(const [u,v,dx,dz] of [[0,10,1,0],[8,0,0,1],[15.2,-3,1,0]])
+      for(const side of [-1,0,1])
+        assert.equal(surface(x+u+side*dx,h,z+v+side*dz),floor,'ladder route must retain its original paving')
+  }
   // Preserve an actual ceremonial carpet that is not a navigation layer.
   const door=map.zones.get(56).cells[0]
   assert.equal(surface(door.x,door.h,door.z),carpet,'interior gate carpet must remain')

@@ -29,7 +29,21 @@ export function practiceRoster(yinling,loadAkari=hero=>import('./akari.js').then
       entry.ready=entry.ready.catch(e=>{if(cache.get(id)===entry)cache.delete(id);throw e})
       cache.set(id,entry)
     }
-    return cache.get(id).ready
+    const entry=cache.get(id)
+    if(id!=='akari')return entry.ready
+    // Cache the combat rig, but wait for a fresh skin after each real exit.
+    // A cancelled choice can finish loading the rig without starting a GLB.
+    const preview=entry.preview??={}
+    entry.discard=()=>{entry.preview=null;preview.actor?.cancelPreview?.()}
+    return entry.ready.then(async fighter=>{
+      if(entry.preview!==preview)throw Error('Akari selection cancelled')
+      preview.actor=fighter.actor
+      if(fighter.actor.prepare&&!await fighter.actor.prepare()){
+        if(entry.preview===preview)entry.discard()
+        throw Error('Guest model unavailable: akari')
+      }
+      return fighter
+    })
   }
   function discard(id){if(cache.get(id)?.discard?.())cache.delete(id)}
   return {resident,load,discard}

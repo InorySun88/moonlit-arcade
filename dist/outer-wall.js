@@ -175,7 +175,19 @@ function stonework(parts){
     if(!decor[zone.id])continue
     for(const t of zone.cells){
       if(t.above?.cut||t.ruinShaft||t.ruinRoof)continue
-      for(const a of sides)box(t.x,top-.13,t.z,10.72,.26,.25,m.trim,ash,PI*.25*a,33)
+      const cuts=t.above?.ruinCuts
+      // Each diagonal reaches only as far as the first missing slab at either end.
+      for(const a of sides){
+        let lo=-5.36/Math.SQRT2,hi=-lo
+        if(cuts)for(const [x,z,u,v] of cuts){
+          const left=Math.max(x,a<0?z:-v),right=Math.min(u,a<0?v:-z)
+          if(right<=left)continue
+          if(left>0)hi=Math.min(hi,left)
+          else lo=Math.max(lo,right)
+        }
+        const shift=(lo+hi)/2
+        box(t.x+shift,top-.13,t.z-a*shift,(hi-lo)*Math.SQRT2,.26,.25,m.trim,ash,PI*.25*a,33)
+      }
       put(k.abacus,m.bronze,t.x,top-.49,t.z,.44,.43,.44,gold)
     }
     if(zone.type==='隐藏Boss'){
@@ -220,28 +232,7 @@ function stonework(parts){
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
     if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
-    if(e.ruinWindow){
-      const foot=e.base
-      // The collapsed masonry sill is knee-low. The surviving open iron guard is
-      // visually impassable, but does not hide the other hall's floor behind an opaque
-      // waist-high panel. Hidden reward wings still have their original solid walls.
-      box(x,foot+.115,z,7.64,.23,.65,m.stone,ash,r,125)
-      for(const sign of [-1,1])box(x+sign*nz*3.20,foot+.88,z-sign*nx*3.20,.42,1.76,.52,m.trim,slate,r,104)
-      box(x,foot+1.06,z,6.45,.095,.13,m.bronze,slate,r,125)
-      for(const u of [-1.05,1.05])box(x+u*nz,foot+.53,z-u*nx,.13,1.07,.14,m.trim,slate,r,96)
-      if(e.ruinExterior){
-        // A surviving wall skirt supports this balcony above the actual exterior, not empty sky.
-        const drop=cell.overpass?.50:3.35
-        box(x,foot-drop/2-.18,z,7.61,drop,.81,m.stone,slate,r,144)
-        for(const sign of [-1,1]){
-          if(cell.id===855)continue
-          const H=cell.h>24?1.65:2.86
-          put(cube,m.stone,x+sign*nz*3.27,foot+H/2,z-sign*nx*3.27,.96,H,.86,ash,r,0,sign*.06,132)
-          put(cube,m.trim,x+sign*nz*3.04,foot+H-.18,z-sign*nx*3.04,1.10,.36,.89,slate,r,0,-sign*.18,128)
-        }
-      }
-      continue
-    }
+    if(e.ruinWindow)continue // Dressed with its own sill and guard by workshopFractures.
     if(e.seal){portal(e);continue}
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue
     const high=layout.curtain.ladders.some(g=>!g.ruin&&(g.trigger===cell&&nz===1||g.foot===cell&&nz===-1))

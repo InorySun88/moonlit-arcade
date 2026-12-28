@@ -664,6 +664,15 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   const sun=new T.OrthographicCamera(-13,13,13,-13,.1,74), reflected=new T.PerspectiveCamera()
   // The world shadow pass only samples depth; keep its unused color attachment single-channel.
   const shadow=new T.WebGLRenderTarget(1,1,{format:T.RedFormat,depthTexture:new T.DepthTexture(1,1)})
+  // These targets belong only to this pipeline. Retire their attachments in the
+  // generation that created them; their descriptors are reused on restoration.
+  const canvas=renderer.domElement
+  let gpuLost=false
+  canvas.addEventListener?.('webglcontextlost',()=>{
+    gpuLost=true
+    color.dispose();mirror.dispose();shadow.dispose()
+  })
+  canvas.addEventListener?.('webglcontextrestored',()=>{gpuLost=false})
   const depth=new T.MeshDepthMaterial({side:T.DoubleSide})
   const quad=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const settings={rift:{value:new T.Vector4()},transition:{value:0},exposure:{value:1},focus:{value:0},pixel:{value:new T.Vector2()},image:{value:color.texture},depths:{value:color.depthTexture},time:U.time,grain:{value:1}}
@@ -817,6 +826,8 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   let rehearsed=new WeakMap(),context=renderer.properties
   stage.layers.set(stageLayer)
   function rehearse(root){
+    // A true result leaves the hidden model queued for rehearsal after restore.
+    if(gpuLost)return true
     // A restored context starts with new properties and no programs.
     if(context!==renderer.properties){context=renderer.properties;rehearsed=new WeakMap()}
     const shown=root.visible,meshes=[],lit=[]
@@ -878,6 +889,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   }
   let fitted=''
   function render(t,plane,focus,exposure,reflections,transition=0,rift=null,ordinaryWalk=null){
+    if(gpuLost)return
     if(rift)settings.rift.value.copy(rift)
     else settings.rift.value.w=0
     settings.transition.value=transition

@@ -148,6 +148,11 @@ try{
       await change('yayoi');assert.equal(await name(),'弥生')
       assert.deepEqual(await p.locator('#stylePick option').evaluateAll(a=>a.map(o=>o.value)),['clock','elixir','prism'])
       assert(guestAssets.includes('Yayoi-Field.glb'))
+      const modelReads=()=>guestAssets.filter(name=>/^Yayoi(?:-Field)?\.glb$/.test(name)).length
+      const readyReads=modelReads()
+      await p.locator('#stylePick').selectOption('elixir')
+      await change('yayoi');assert.equal(await p.locator('#stylePick').inputValue(),'elixir')
+      assert.equal(modelReads(),readyReads,'same ready Yayoi retry must not fetch the practice body again')
     }
     await change('yinling');assert.equal(await name(),'银绫');assert.equal(await p.locator('#stylePick').inputValue(),original)
   }

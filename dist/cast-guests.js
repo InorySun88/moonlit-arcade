@@ -11,7 +11,7 @@ export const newGuests={
 }
 export function castGuest(hero,id){
   const meta=newGuests[id],holder=new T.Group()
-  let live=false,unclaimed=true,stride
+  let live=false,unclaimed=true,stride,newStride
   const skin=characterModel(id,holder,on=>{if(live)hero.rig.visible=!on})
   const actor={...meta,freeOnly:true,portrait:'./art/card_weapon_'+meta.family+'.webp',
     show(){unclaimed=false;live=true;hero.root.add(holder);skin.visible(true);hero.rig.visible=!skin.scene;skin.start()},
@@ -22,10 +22,19 @@ export function castGuest(hero,id){
       const c=p.castAction
       skin.play(t,c?cardMotion(id,c,skin.has):null,motions[id].grip)
     }}
+  if(id==='yayoi'){
+    const rewind=skin.enablePracticeRetry()
+    actor.retryPracticeVisual=()=>{
+      if(!live||holder.parent!==hero.root||skin.scene?.parent!==holder||!rewind())return false
+      stride.stop();stride=newStride() // a fitted walk also remembers the old step
+      skin.visible(true);hero.rig.visible=false
+      return true
+    }
+  }
   // Before show(), the picker alone owns this off-scene preview. On cancel,
   // unsubscribe immediately; characterModel also disposes a late GLTF parse.
   const ready=Promise.all([skin.start(),import('./locomotion.js')]).then(([ok,{dress,gaits}])=>{
-    stride=dress(skin,hero,gaits[id])
+    newStride=()=>dress(skin,hero,gaits[id]);stride=newStride()
     if(!ok){if(unclaimed)skin.stop();throw Error('Guest model unavailable: '+id)}
     return {id,avatar:hero,actor}
   })

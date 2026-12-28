@@ -1,0 +1,229 @@
+import * as T from './vendor/three.js'
+import {V,clamp,fade,lerp} from './geometry.js'
+
+// Work in the animated rib cage's frame. Saikaze hangs from the rear fist.
+// Rolling the palms about their grip points must leave the whole spear in place.
+function sosukeStance(scene){
+  const bone=name=>scene.getObjectByName(name),ribs=bone('Ribs'),spear=bone('Saikaze')
+  const Q=()=>new T.Quaternion(),chest=Q(),delta=Q(),y=V(0,1,0),z=V(0,0,1)
+  const saved=[ribs,spear],offset=V()
+  const guide=['LeftPalm','LeftDigits','LeftNails'].map(name=>bone(name).morphTargetInfluences)
+  const relax=guide.map(()=>0),shaft=V(),base=V(),bracer=new T.Line3()
+  const upper=V(),lower=V(),shoulder=V(),joint=V(),wrist=V(),grip=V(),target=V()
+  const axis=V(),pole=V(),palm=V(),cross=V(),dir=V(),u=Q(),v=Q(),h=Q(),roll=Q()
+  let back=0,applied=false
+  function catchShaft(centre,reach){
+    // The two cross-body sweeps pass the rear fist under the open guide hand.
+    // Approach the shaft from above while the idle pose fades, within reach.
+    const along=dir.subVectors(grip,base).dot(shaft)
+    const gap=dir.cross(shaft).length()
+    if(gap<.002)return
+    if(reach){
+      const point=pole.copy(base).addScaledVector(shaft,Math.max(along,back+.215))
+      delta.setFromUnitVectors(dir.copy(z).applyQuaternion(h),shaft)
+      target.copy(centre).applyQuaternion(h).applyQuaternion(delta).negate().add(point)
+      const t=reach*fade(target.distanceTo(shoulder),.58,.545)
+      grip.lerp(point,t)
+      h.premultiply(roll.identity().slerp(delta,t))
+      // Bow up to 8 cm round the shaft, leaving the bracer outside it.
+      grip.addScaledVector(dir.set(-.54,.23,0).applyQuaternion(h),t*t*(1-t)*fade(gap,.025,.11))
+    }
+    // The opening fingers must also clear the other forearm.
+    const tip=target.set(-.012,-.145,.008).sub(centre).applyQuaternion(h).add(grip)
+    const room=bracer.closestPointToPoint(tip,true,dir).distanceTo(tip)
+    const open=fade(dir.subVectors(grip,base).cross(shaft).length(),.05,.15)*fade(room,.095,.155)
+    for(const morph of guide)morph[0]=open
+  }
+  function arm(side,rear){
+    const a=bone(side+'Arm'),b=bone(side+'Elbow'),hand=bone(side+'Hand')
+    const centre=V(rear ? .0246 : -.0246,-.0756,.012)
+    saved.push(a,b,hand)
+    function aim(angle){
+      roll.setFromAxisAngle(z,angle)
+      target.copy(centre).applyQuaternion(roll).applyQuaternion(h).negate().add(grip)
+    }
+    return (weight,reach)=>{
+      u.copy(a.quaternion)
+      v.multiplyQuaternions(u,b.quaternion)
+      h.multiplyQuaternions(v,hand.quaternion)
+      upper.copy(b.position).applyQuaternion(u)
+      lower.copy(hand.position).applyQuaternion(v)
+      joint.addVectors(a.position,upper)
+      wrist.addVectors(joint,lower)
+      grip.copy(centre).applyQuaternion(h).add(wrist)
+      if(rear){
+        base.copy(spear.position).applyQuaternion(h).add(wrist)
+        shaft.copy(y).applyQuaternion(spear.quaternion).applyQuaternion(h).normalize()
+        back=dir.subVectors(grip,base).dot(shaft)
+        bracer.set(wrist,joint)
+      }else{
+        shoulder.copy(a.position).applyQuaternion(chest)
+        catchShaft(centre,reach)
+      }
+      const bend=rear?upper.angleTo(lower)*180/Math.PI:0
+      palm.copy(y).applyQuaternion(h).negate()
+      dir.copy(z).applyQuaternion(h)
+      lower.normalize()
+      const twist=cross.crossVectors(palm,lower).dot(dir),alignment=palm.dot(lower)
+      // A high or flared rear elbow has room to roll. Keep the guide arm
+      // clear of the jacket as the spear comes back across the body.
+      weight*=fade(alignment,.39,-.07)*(rear
+        ?Math.max(fade(joint.x,-.16,-.34),fade(joint.y,.11,.25),.10*fade(joint.z,.16,.21)*fade(joint.x,-.09,-.15))
+        :fade(wrist.z,.165,.27))
+      if(rear){
+        // Draw the shoulder back with the butt of the spear on a tight fold.
+        const advance=dir.subVectors(wrist,a.position).normalize().z
+        chest.setFromAxisAngle(y,-.07*weight*fade(bend,95,150)*fade(bend,170,155)*advance)
+        ribs.quaternion.multiply(chest)
+        shoulder.copy(a.position).applyQuaternion(chest)
+      }
+      let angle=weight*clamp(twist*(.92+.44*fade(alignment,.6,-.55)),-1.1,1.1)
+      if(rear){
+        aim(angle)
+        // Don't straighten a wrist by closing an already folded elbow further.
+        const closing=wrist.distanceTo(shoulder)-target.distanceTo(shoulder)
+        angle*=1-.8*fade(bend,115,150)*fade(closing,-.005,.024)
+      }else angle*=.9
+      aim(angle)
+      h.multiply(roll)
+      // Keep both limb lengths. Start on the authored side of the elbow
+      // circle, then let the elbow follow the rolling palm a little.
+      axis.subVectors(target,shoulder)
+      const d=axis.length(),l=b.position.length(),r=hand.position.length()
+      if(d<=Math.abs(l-r)||d>=l+r)return false
+      axis.normalize()
+      const along=(l*l-r*r+d*d)/(2*d)
+      pole.subVectors(joint,shoulder).projectOnPlane(axis).normalize()
+      if(!pole.lengthSq())return false
+      palm.copy(y).applyQuaternion(h)
+      // A deep fold needs room below the shoulder. On a low thrust the
+      // other elbow opens away from the hem.
+      const flare=rear?-Math.min(.46,3.7*weight)*fade(bend,165,171):.7*weight*fade(wrist.y,-.09,-.18)
+      pole.applyAxisAngle(axis,.44*weight*cross.crossVectors(pole,palm).dot(axis)+flare)
+      joint.copy(shoulder).addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,l*l-along*along)))
+      u.premultiply(delta.setFromUnitVectors(upper.normalize(),dir.subVectors(joint,shoulder).normalize()))
+      v.premultiply(delta.setFromUnitVectors(lower,dir.subVectors(target,joint).normalize()))
+      // Share the remaining twist with the forearm, about its own axis.
+      delta.copy(v).invert().premultiply(h)
+      const spin=(dir.x*delta.x+dir.y*delta.y+dir.z*delta.z)*delta.w
+      v.premultiply(delta.setFromAxisAngle(dir,weight*spin))
+      a.quaternion.copy(chest).invert().multiply(u)
+      b.quaternion.copy(u).invert().multiply(v)
+      hand.quaternion.copy(v).invert().multiply(h)
+      if(rear){
+        spear.position.sub(centre).applyQuaternion(roll.invert()).add(centre)
+        spear.quaternion.premultiply(roll)
+      }
+      return true
+    }
+  }
+  const rear=arm('Right',true),front=arm('Left',false),rotations=saved.map(Q)
+  // The mixer can skip unchanged tracks, even on the next card or a walk.
+  function restore(){
+    if(!applied)return
+    for(let i=0;i<saved.length;i++)saved[i].quaternion.copy(rotations[i])
+    for(let i=0;i<guide.length;i++)guide[i][0]=relax[i]
+    spear.position.copy(offset)
+    applied=false
+  }
+  // Keep the full bracer clearance while a palm rolls under its rim.
+  function bracerBend(hand){
+    const w=hand.quaternion.w**2
+    return 1-(applied?Math.min(w,rotations[saved.indexOf(hand)].w**2):w)
+  }
+  return {restore,bracerBend,apply({age,span,id}){
+    const weight=fade(age,0,.14)*fade(span-age,0,.13)
+    if(!weight&&age!==0)return
+    for(let i=0;i<saved.length;i++)rotations[i].copy(saved[i].quaternion)
+    for(let i=0;i<guide.length;i++)relax[i]=guide[i][0]
+    offset.copy(spear.position)
+    applied=true
+    const reach=id==='arts_relay_7'||id==='arts_banner_2'?fade(age,0,.075):0
+    if(!rear(weight)||!front(weight,reach))restore()
+  }}
+}
+
+// Sample only the moving panel in wrist space. Seven small spheres (millimetres)
+// follow the relaxed thumb, fingertips, palm and bracer. Limit the whole fold so
+// its lining and embroidered piping stay attached to the same three bones.
+function sosukeClearance(mesh,hand,panel){
+  const probes=[[-64,-102,40,16],[-10,-152,16,33],[-10,-138,-19,36],[0,-58,17,44],
+    [0,-40,-19,44],[-16,27,-20,64],[-21,113,-29,69]].map(([x,y,z,r])=>[new T.Vector3(x,y,z).multiplyScalar(.001),r*.001])
+  const {position,skinIndex,skinWeight}=mesh.geometry.attributes
+  const inverse=new T.Matrix4(),point=new T.Vector3(),vertices=[]
+  const {bones}=mesh.skeleton
+  for(let i=0;i<position.count;i++){
+    if(position.getY(i)<.52)continue
+    for(let k=0;k<4;k++)if(skinWeight.getComponent(i,k)&&panel.includes(bones[skinIndex.getComponent(i,k)])){
+      vertices.push(i);break
+    }
+  }
+  return ()=>{
+    hand.updateWorldMatrix(true,false)
+    for(const bone of panel[0].parent.children)if(bone.isBone)bone.updateWorldMatrix(false,false)
+    mesh.updateMatrixWorld(true)
+    inverse.copy(hand.matrixWorld).invert().multiply(mesh.matrixWorld)
+    let gap=.020
+    for(const i of vertices){
+      mesh.getVertexPosition(i,point).applyMatrix4(inverse)
+      for(const [centre,radius] of probes){
+        const distance=point.distanceToSquared(centre)
+        if(distance<(radius+gap)**2)gap=Math.sqrt(distance)-radius
+        if(gap<.011)return 1
+      }
+    }
+    return fade(gap,.020,.011)
+  }
+}
+
+// Sosuke's split coat has two independent panels. Follow the posed limbs in
+// their parents' space, leaving the shared gait, grip and card clips alone.
+export function sosukeCloth(scene){
+  const v=new T.Vector3(),panels=[],stance=sosukeStance(scene)
+  const sides=['Left','Right'].map((side,i)=>{
+    const bone=part=>scene.getObjectByName(side+part),sign=i?-1:1
+    const arm=bone('Arm'),elbow=bone('Elbow'),hand=bone('Hand'),mantle=bone('Mantle'),cuff=bone('Cuff')
+    const thigh=bone('Thigh'),shin=bone('Shin'),skirt=bone('Skirt'),gusset=bone('Gusset'),hem=bone('Hem')
+    const clearance=i===0?sosukeClearance(scene.getObjectByName('Jinbaori'),hand,[skirt,gusset,hem]):null
+    panels.push(skirt,gusset,hem)
+    return walking=>{
+      // The embroidered edge lifts with the upper arm. A bent wrist pushes
+      // the rigid end of the bracer up the forearm instead of twisting it.
+      v.copy(elbow.position).applyQuaternion(arm.quaternion).normalize()
+      const lift=fade(v.y+.15*Math.abs(v.z)-.12*sign*v.x,-.1,.48)
+      mantle.position.set(-.06*sign,.074,-.035*v.z).multiplyScalar(lift)
+      cuff.position.copy(hand.position).normalize().multiplyScalar(-.029*fade(stance.bracerBend(hand),.055,.63))
+      if(!walking)return
+      // Only open the panel where the knee overtakes its animated fold.
+      v.copy(shin.position).applyQuaternion(thigh.quaternion).add(thigh.position)
+      const ahead=Math.max(0,Math.min(.095,v.z-.055,v.z-skirt.position.z-.03))
+      const gap=sign*ahead*fade(sign*v.x,.015,.14)*fade(v.y,-.45,-.425)
+      // Tuck the upper fold under the passing hand until the thigh rises or swings forward.
+      const open=Math.max(fade(v.y,-.44,-.4),fade(v.z,.15,.2))
+      if(!gap)return
+      const reach=v.z+skirt.position.z
+      // Roll the left seam forward as the knee lowers beside the free hand.
+      const roll=clearance?fade(Math.abs(v.z-.28),.075,.04)*fade(Math.abs(v.x-.151),.07,.043)
+        *fade(Math.abs(skirt.position.z-.085),.075,.038):0
+      const spread=open*(.4+.8*fade(v.y,-.435,-.29))-.2
+      const fit=amount=>{
+        skirt.position.x+=amount*(1-.9*roll)
+        skirt.position.z+=amount*.65*roll
+        if(roll)skirt.rotateY(6*amount*roll)
+        gusset.position.x+=amount*lerp(spread,.38,roll)
+        gusset.rotation.z+=amount*(3*open-1)
+        hem.position.x+=amount*.5
+      }
+      fit(gap)
+      if(clearance&&reach>.158)fit(-gap*fade(reach,.158,.18)*clearance())
+    }
+  })
+  return {scene,stance,
+    // skin.stride restores the six panel joints before the next mixer update or card.
+    track(body){
+      stance.restore()
+      if(body&&!body.driven.includes(panels[0]))body.driven.push(...panels)
+    },
+    fit(walking){for(const side of sides)side(walking)}
+  }
+}

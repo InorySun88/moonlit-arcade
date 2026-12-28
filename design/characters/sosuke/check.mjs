@@ -54,7 +54,7 @@ for(const tier of ['lite','full']){
   const clips=new Map(g.animations.map(a=>[a.name,a]))
   assert(clips.get('Idle').channels.some(c=>c.target.node===node&&c.target.path==='weights'))
   const moves=new Set()
-  let casts=0,contacts=0,follows=0,thrust
+  let casts=0,contacts=0,follows=0,thrust,sweep
   for(const [school,d] of Object.entries(disciplines)){
     if(d.family!=='spear')continue
     for(const id of d.cards){
@@ -66,6 +66,7 @@ for(const tier of ['lite','full']){
       assert.equal(strikes.length,1,id)
       const [c]=strikes
       if(id==='tech_spear')thrust=c
+      if(id==='arts_relay_7')sweep=c
       const sample=age=>cardMotion('sosuke',{...c,id:c.artId||c.id,age},name=>clips.has(name))
       if(c.magic){
         assert.equal(sample(c.span*.486)?.[0],'Tassels',id)
@@ -88,6 +89,6 @@ for(const tier of ['lite','full']){
   }
   assert.deepEqual([moves.size,contacts,casts,follows],[20,28,7,3])
   setModelQuality(tier==='lite'?'1':'2')
-  await checkSosukeRig(tier,thrust)
+  await checkSosukeRig(tier,thrust,sweep)
   console.log(file,'cloth, expressions, 20 attacks, 28 contacts, 7 casts and 3 follow-ups passed')
 }

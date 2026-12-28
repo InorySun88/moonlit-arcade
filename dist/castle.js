@@ -905,7 +905,7 @@ export function buildCastle(scene,layout,kit,lights){
     // stays at identity across the depth, reflection and colour passes.
     obj.matrixAutoUpdate=obj.matrixWorldAutoUpdate=false
     obj.frustumCulled=false
-    if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat)||g===screeBed)obj.layers.enable(1)
+    if([m.stone,m.edge,m.trim,m.plain,m.cloth,m.fracture].includes(mat)||g===screeBed)obj.layers.enable(1)
     if(mat!==m.floor&&mat!==m.seal)obj.layers.enable(2)
     else if(!region)registerGroundBatch(obj)
     group.layers=obj.layers.mask

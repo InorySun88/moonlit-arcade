@@ -368,6 +368,7 @@ export function lighting(scene,tex){
   }
   const surfaces={
     enamel:Object.assign(make('JOINERY'),{vertexColors:true}),
+    fracture:Object.assign(make('ORNAMENT JOINERY',tex.slate),{vertexColors:true}),
     stone:make('ROCK',tex.wall),edge:make('MARBLE',tex.slate),trim:make('ORNAMENT',tex.carving),
     flame:make('FLAME'),turn:make('BRASS TURN'),tide:make('TIDE'),floor:make('FLOOR',tex.slate),seal:make('FLOOR SEAL',tex.sigil),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
     glass:make('GLASS',tex.glass),ruby:make('GLASS RUBY',tex.glass),cloth:make('DRAPE',tex.banner),carpet:make('CARPET',tex.velvet),

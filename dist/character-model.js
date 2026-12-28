@@ -30,14 +30,15 @@ export async function readCharacterModel(id,tier,signal){
     plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
   const bones=id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
     id==='lord_6'?['Origin','Stem','LeftHand','RightHand','Vine0','Vine40']:undefined
-  try{return await readFiles(files,signal,required,bones)}
+  try{return await readFiles(files,signal,required,bones,id==='lord_6'&&tier==='full'&&files.length===2&&
+    files[0]==='Qiangwei.glb.gz.1'&&files[1]==='Qiangwei.glb.gz.2')}
   catch(error){
     // A lost or damaged packed copy gets one try at the plain export, unless the actor has moved on.
     if(!plain||files.includes(plain)||signal.aborted||error?.name==='AbortError')throw error
     return readFiles([plain],signal,required,bones)
   }
 }
-async function readFiles(paths,signal,required,bones){
+async function readFiles(paths,signal,required,bones,roseFull=false){
   const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal,...behind})
@@ -67,7 +68,50 @@ async function readFiles(paths,signal,required,bones){
   }
   const data=await body.arrayBuffer()
   if(signal.aborted)throw signal.reason
-  return required?loadFieldModel(GLTFLoader,loader=>loader.parseAsync(data,base.href),required,bones,signal):new GLTFLoader().parseAsync(data,base.href)
+  const parse=loader=>roseFull?parseRoseFull(loader,data,base.href,signal):loader.parseAsync(data,base.href)
+  return required?loadFieldModel(GLTFLoader,parse,required,bones,signal):parse(new GLTFLoader())
+}
+// r169 first copies the entire embedded BIN, then copies every buffer view out of it.
+// Only this Full export has a measured peak problem. Pin its reviewed JSON layout;
+// a new export/extension or a browser without Web Crypto simply gets the stock parser.
+async function parseRoseFull(loader,data,base,signal){
+  const jsonBytes=1093804,binBytes=20353184,start=28+jsonBytes
+  const stock=()=>{if(signal.aborted)throw signal.reason;return loader.parseAsync(data,base)}
+  if(!(data instanceof ArrayBuffer)||data.byteLength!==start+binBytes||!globalThis.crypto?.subtle)return stock()
+  const h=new DataView(data)
+  if(h.getUint32(0,true)!==0x46546c67||h.getUint32(4,true)!==2||h.getUint32(8,true)!==data.byteLength||
+     h.getUint32(12,true)!==jsonBytes||h.getUint32(16,true)!==0x4e4f534a||
+     h.getUint32(start-8,true)!==binBytes||h.getUint32(start-4,true)!==0x004e4942)return stock()
+  const metadata=new Uint8Array(data,20,jsonBytes)
+  let hash
+  try{hash=new Uint8Array(await crypto.subtle.digest('SHA-256',metadata))}catch{return stock()}
+  if(signal.aborted)throw signal.reason
+  if(Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('')!=='288681e822e4e17674e8f666ed1d22efaeddab19bcdd1daea9ef77ea829519d8')return stock()
+  const text=new TextDecoder().decode(metadata),json=JSON.parse(text)
+  return parseRoseViews(loader,json,text,base,data,start)
+}
+// No subarray escapes: a small persistent attribute must not keep the entire GLB alive.
+// Each loader is owned by one request. Do not change Three, the loader class, or other actors.
+async function parseRoseViews(loader,json,text,base,source,start){
+  let whole
+  const plugin=parser=>{
+    const binary={
+      name:'KHR_binary_glTF',content:text,header:{magic:'glTF',version:2,length:source.byteLength},
+      beforeRoot(){parser.extensions[binary.name]=binary},
+      get body(){
+        // A caller explicitly requesting buffer 0 gets the normal, independently owned BIN.
+        if(source){whole=source.slice(start);source=null}
+        return whole
+      },
+      loadBufferView(n){
+        const view=json.bufferViews[n],at=view.byteOffset??0,end=at+view.byteLength
+        return Promise.resolve(source?source.slice(start+at,start+end):whole.slice(at,end))
+      }
+    }
+    return binary
+  }
+  loader.register(plugin)
+  try{return await loader.parseAsync(json,base)}finally{loader.unregister(plugin)}
 }
 // Each actor has its own mutable mixer, meshes and skeleton. The HTTP cache can share immutable bytes.
 function discard(asset,district=false){

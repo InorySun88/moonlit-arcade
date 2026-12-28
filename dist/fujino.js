@@ -315,7 +315,7 @@ function lionheart(stand,hero){
   // Both game exports use the field rig, but GLTFLoader sanitises spaces in
   // node names. Keep translations/bind lengths on each body; only the pelvis
   // and the sword travel. Restore the mixer's values before sampling again.
-  const fitted=new WeakMap(),swordAxis=V(1,0,0),offset=V(),basis=new T.Quaternion()
+  const fitted=new WeakMap(),swordAxis=V(1,0,0),offset=V(),carry=V(),basis=new T.Quaternion()
   let covered
   function releasePose(){
     if(!covered)return
@@ -397,7 +397,11 @@ function lionheart(stand,hero){
       const recoil=fade(t,c.impact+.08,c.impact+.25)
       const field=driving&&thrust.field
       const brace=field?hold*fade(t,0,.22):hold
-      const rear=hold*(-2.5-.65*push+(field?-1.11:.85)*join)
+      // Carry the low draw in front of the hip, instead of turning the rear wrist back.
+      // Blend out before contact. Both palms move together with the actual sword.
+      const gather=driving?fade(t,.12,.32)*(1-fade(t,.44,.59)):0
+      if(gather)carry.set(0,-.028,.105).applyQuaternion(aim.copy(hero.rig.quaternion).invert()).multiplyScalar(gather)
+      const rear=-.12*gather+hold*(-2.5-.65*push+(field?-1.11:.85)*join)
       front=hold*(-1.32+(field?1.32:1.45)*join+1.39*push-.52*recoil)
       // Use the actual authored hand targets, not the old attack category.
       // Solve them with her arm lengths before applying the routine's root flip.
@@ -408,11 +412,12 @@ function lionheart(stand,hero){
         // Roll each fist around its own grip on Lionheart, keeping the blade on course.
         let pole
         if(driving){
+          if(gather)wristAt.add(carry)
           const roll=i?rear:front,x=i?-grip.x:grip.x
           wristAt.add(offset.set(x,grip.y,0).applyQuaternion(gripRotation))
           gripRotation.multiply(aim.setFromAxisAngle(shaft,roll))
           wristAt.sub(offset.set(x,grip.y,0).applyQuaternion(gripRotation))
-          pole=i?offset.set(.77+brace*(.6-.15*join),-.91+.47*brace*join,-.746+brace*(2.35-1.8*push-.85*join))
+          pole=i?offset.set(.77+brace*(.6-.15*join),-.91+.47*brace*join,-.746+brace*(2.35-1.8*push-.85*join)-1.1*gather)
                 :offset.set(-.77-1.1*brace,-.91+brace*(.66-.41*join),-.746+.42*brace)
         }
         reachHand(arms[i],1,pole)

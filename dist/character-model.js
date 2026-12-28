@@ -25,6 +25,7 @@ export function bindModelQuality(select,renderer){
 // Exact reviewed GLB layouts; attestation covers the JSON (including every view, image and
 // extension), not the large BIN. A re-export with a different layout keeps the stock parser.
 const roseFull={jsonBytes:1093804,binBytes:20353184,metadataHash:'288681e822e4e17674e8f666ed1d22efaeddab19bcdd1daea9ef77ea829519d8'}
+const yaeFull={jsonBytes:344412,binBytes:22069420,metadataHash:'78bcc3a00e56537cab1173c59c00bfc53e898f9076a2117b82978a1ea681794c'}
 const fujinoFull={jsonBytes:287896,binBytes:10026360,metadataHash:'c616b23896b85b2cc1efdf5bd6757558a2678f2946a2ad6a30f65e094f14d8f6'}
 // The resident's reviewed Full metadata includes KHR_materials_specular. Three still parses materials.
 const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30d3367f51eac053bd734cb64fd3f1f783eb8dc151be017b098'}
@@ -39,6 +40,7 @@ export async function readCharacterModel(id,tier,signal){
   let owned
   if(tier==='full'){
     if(id==='lord_6'&&files.length===2&&files[0]==='Qiangwei.glb.gz.1'&&files[1]==='Qiangwei.glb.gz.2')owned=roseFull
+    else if(id==='yae'&&files.length===2&&files[0]==='Yae.glb.gz.1'&&files[1]==='Yae.glb.gz.2')owned=yaeFull
     else if(id==='fujino'&&files.length===1&&files[0]==='Fujino.glb')owned=fujinoFull
     else if(id==='juzo'&&files.length===1&&files[0]==='Juzo.glb')owned=juzoFull
   }
@@ -53,6 +55,8 @@ async function readFiles(paths,signal,required,bones,owned){
   const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal,...behind})
+    // Each of Yae’s two packed responses must come directly from the reviewed URL.
+    if(owned===yaeFull&&(res.redirected||res.url!==new URL(paths[i],base).href))owned=null
     if(!res.ok)throw Error(paths[i]+': '+res.status)
     return res
   }

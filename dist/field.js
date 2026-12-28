@@ -112,7 +112,11 @@ export function fieldEvents(scene,trip,kit,tex){
     if(!trip.active||!active||!tile||tile.tower){
       outer.hide();gifts.visible=false
       previous=null
-      if(lord){
+      // A duel builds a separate garden lord. Avoid keeping its field copy through a quality switch.
+      if(lord?.id==='lord_6'&&(view==='duel'||view==='title')){
+        lord.release()
+        lord=null
+      }else if(lord){
         lord.root.visible=false
         if(view==='title'||view==='duel')holdModel=true
       }
@@ -133,7 +137,7 @@ export function fieldEvents(scene,trip,kit,tex){
       }
       if(id&&!lord){
         holdModel=false
-        lord=createFoe(id,tex,readFieldModel)
+        lord=createFoe(id,tex,readFieldModel,{scene,trip,role:'field'})
         lord.id=id
         if(lord.lordScale)lord.root.scale.setScalar(lord.lordScale)
         scene.add(lord.root)

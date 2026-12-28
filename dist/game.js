@@ -1314,6 +1314,7 @@ async function boot(){
       // A resumed Field Post battle can reach the assist before Juzo has had a visible frame.
       if(trip.state.battle?.fieldPostAssist==='pending')gunner.rehearse(pipeline3d.rehearse)
       pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition,arena.rift)
+      duel.rehearseGarden(pipeline3d.rehearse)
       return
     }
     nearby.color.setHex(0xffad63)

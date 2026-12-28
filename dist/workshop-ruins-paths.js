@@ -1,10 +1,10 @@
-import {region,reopen} from './workshop-ruins-plan.js'
+import {region,reopen,sealedBays} from './workshop-ruins-plan.js'
 const split=(a,b)=>region.has(a)&&region.has(b)&&region.get(a)!==region.get(b)
 const pair=(a,b)=>Math.min(a,b)+'/'+Math.max(a,b)
-// Cross the split gallery at the instrument. Approach the surviving eastern
-// hearth from the chapel, leaving the fall under 987 and the laurel bolt shut.
+// The eastern hearth is reached from the landing. Keep the fallen arch
+// below 987 and the laurel bolt blocked.
 const blocks=(a,b,old)=>!old&&region.get(a)?.startsWith('w')?pair(a,b)==='840/843':
- pair(a,b)==='855/859'||split(a,b)&&!['973/977','957/959'].includes(pair(a,b))
+ pair(a,b)==='855/859'||split(a,b)&&pair(a,b)!=='955/956'
 const range=(a,b,t)=>Math.max(a,Math.min(b,t)),snap=Math.abs
 // All flight endpoints are real coincident floor tiles. Centres stay legal at both levels.
 // U-shaped stairs/gantries are traversed with the player's movement resolver, never by teleport.
@@ -51,7 +51,10 @@ const tornSlabs=[
  [977,3,{N:[2.98,2.59,3.12,2.41],S:[2.58,3.03,2.83,2.05]}],
  [977,4,{N:[3.08,2.36],S:[2.87,2.14]}]
 ]
-export function ruinLinks(set,key,old){for(const [a,b]of reopen)if(old||b>=870)set.add(key(a,b))}
+export function ruinLinks(set,key,old){
+ for(const [a,b]of sealedBays)set.delete(key(a,b))
+ for(const [a,b]of reopen)if(old||b>=870)set.add(key(a,b))
+}
 export function axis(p,x,z){switch(p.rot){case 0:return [x,z];case 1:return [-z,x];case 2:return [-x,-z];default:return [z,-x]}}
 export function worldPoint(p,x,z,y){const [a,b]=axis(p,x,z);return {x:p.low.x+a,z:p.low.z+b,y}}
 function local(p,x,z){const a=x-p.low.x,b=z-p.low.z;switch(p.rot){case 0:return [a,b];case 1:return [b,-a];case 2:return [-a,-b];default:return [-b,a]}}

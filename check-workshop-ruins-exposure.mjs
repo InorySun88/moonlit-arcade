@@ -102,6 +102,10 @@ for(const {s,seq,cells,w} of runs){const cameras=eyesFor(seq);let optionalFull=[
 const samples=sqs.map(([dx,dz,dy])=>{const x=t.x+dx,z=t.z+dz,y=floorHere(t,x,z);return y===false?null:[x,y+dy,z]});for(const cam of rotated){if(Math.hypot(cam.o[0]-t.x,cam.o[1]-t.h-.85,cam.o[2]-t.z)>lim+1.9)continue;let tally=0,foot=0;for(let j=0;j<samples.length;j++){const b=samples[j];if(!b||!inside(cam.o,cam.f,b,lim,any)||!clear(cam.o,b,method))continue;tally++;if(j<2)foot++;if(tally>=3&&foot)break;}
 if(tally>=3&&foot){const sameLevel=Math.abs((cam.o[1]-1.62)-t.h)<3.1;if(sameLevel){same++;seen=true;break;}hadCross=true;}}
 if(!seen&&hadCross){seen=true;between++}if(seen){set.set(id(t),true);counts[Math.round(t.h/8.96)]++}}
+if(s==='E'&&mode==='look30'){
+  const coverage=(w.size+set.size)/cells.length
+  if(coverage<.7||coverage>.8)throw Error('Observatory first-pass coverage outside 70–80%: '+coverage)
+}
 console.log('LOS',s,mode,cameras.length,'floorCountsVonly',counts,'same',same,'crossOnly',between,'W',w.size,'WV',w.size+set.size,'of',cells.length,'pct',quant(100*(w.size+set.size)/cells.length));}
 }
 console.log('RAYS',casts,checks,hitBVH,'mem',process.memoryUsage().rss,'trees',treeMap.size);

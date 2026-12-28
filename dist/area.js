@@ -99,7 +99,10 @@ export function buildMap(spec,previousForge=false){
     return b
   }
   const offsets=new Map((region===1?flightBays:bays).map(([a,b,n])=>[pair(a,b),n]))
-  if(!region&&ruinedWorkshops)offsets.set(pair(925,926),59)
+  // Place the surviving doors at the far ends of the switchbacks.
+  if(!region&&ruinedWorkshops)for(const [a,b,n] of [
+    [908,914,14],[925,926,59],[940,941,11],[974,978,13],[977,978,56],[979,987,12]
+  ])offsets.set(pair(a,b),n)
   const found=new Set()
   // What a tile meets across one of its four edges.
   function beside(cell,i){

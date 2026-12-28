@@ -107,15 +107,15 @@ export function ladderAxis(g){
 // Only the actual closed, first-pass route receives its single local pacing allowance.
 // Optional and revisited cells have full ordinary risk. Both real guard fights, all
 // enemy tables, the RNG, the accumulated field distance and the Continue format are unchanged.
-const firstSpines=[[[750,1],[751,3],[754,5],[755,28],[757,2],[759,3],[761,3],[763,1],[791,1],[793,1],[798,3],[799,1],[801,3],[805,7],[812,1],[813,30],[818,1],[827,3],[830,7],[840,3],[841,11],[842,1],[844,1],[845,12]],[[493,3],[875,5],[881,14],[884,7],[885,5],[892,62],[898,3],[899,3],[906,3],[907,14],[910,36],[915,4],[917,15],[922,12],[924,3],[926,29],[935,15],[936,5],[940,60],[944,2],[948,7],[949,12],[956,1],[965,2],[967,3],[968,7],[973,11],[977,9],[979,5],[981,3],[987,1]]]
+const firstSpines=[[[750,1],[751,3],[754,5],[755,28],[757,2],[759,3],[761,3],[763,1],[791,1],[793,1],[798,3],[799,1],[801,3],[805,7],[812,1],[813,30],[818,1],[827,3],[830,7],[840,3],[841,11],[842,1],[844,1],[845,12]],[[493,3],[874,6],[875,3],[876,14],[877,3],[881,14],[885,14],[886,1],[892,62],[898,3],[899,3],[906,2],[907,28],[908,1],[910,36],[915,4],[917,15],[922,12],[924,3],[926,29],[935,27],[936,5],[940,56],[941,13],[944,2],[948,7],[949,14],[950,3],[951,11],[956,3],[957,1],[965,2],[967,3],[968,7],[969,4],[970,14],[973,11],[974,7],[977,25],[978,28],[979,7],[980,3],[985,3],[987,13]]]
 export function moveRuinPacing(zones){
   for(const z of zones.values())if(z.id>=750&&z.id<990){
     z.workshopPace=undefined
     for(const t of z.cells)t.workshopPace=undefined
   }
   firstSpines.forEach((list,n)=>{
-    // East includes eight extra bays out to the broken bridge and back.
-    const pace={scale:n?.34:.15,complete:s=>!!s.visited?.['0:'+(n?92:22)]}
+    // East includes the broken bridge round trip and the longer gallery turns.
+    const pace={scale:n?.23:.15,complete:s=>!!s.visited?.['0:'+(n?92:22)]}
     for(const [id,mask] of list){const z=zones.get(id);z.workshopPace=pace;z.cells.forEach((t,i)=>{if(mask&(1<<i))t.workshopPace=pace})}
   })
 }

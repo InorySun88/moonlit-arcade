@@ -302,7 +302,7 @@ function explore(map,kit){
         for(let c=t;c;c=tree.get(c)?.to)trail.push(c)
         if(mask<5){
           assert.equal(trail.indexOf(w.jump.to),w.ruins?82:162,'approach to the Observatory')
-          assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),w.ruins?78:147,'first four-floor descent')
+          assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),w.ruins?110:147,'first four-floor descent')
           assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),7,'front gate to the lord')
         }else{
           assert(!trail.includes(w.jump.to)&&!trail.includes(w.clock.trigger))

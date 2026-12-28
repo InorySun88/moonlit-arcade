@@ -34,7 +34,7 @@ for(const shortcuts of [true,false])assert(!wallDirections(m,focus(m,22),shortcu
 assert(!move(p(forge.trigger),forge.back.x,forge.back.z),'closed ore cart')
 forge.open=true
 assert(move(p(forge.trigger),forge.back.x,forge.back.z),'clear doorway')
-for(const [a,b,ids,levels,before] of [[38,22,[751,755,759,761,86,798,805,87,827,830,793,801,812,818,813,88,845,840],[0,.5,1,1.5,2,1.5,1,1.5,2,2.5,3],124],[495,92,[973,977,987,956,944,915,906,936,940,910,881,875,884,922,926,924,892,37],[3,2,1,2,1,0,1,0],146]]){
+for(const [a,b,ids,levels,before] of [[38,22,[751,755,759,761,86,798,805,87,827,830,793,801,812,818,813,88,845,840],[0,.5,1,1.5,2,1.5,1,1.5,2,2.5,3],124],[495,92,[973,977,978,974,969,970,985,987,956,957,950,944,915,907,908,906,936,941,940,910,881,875,877,886,885,922,926,924,892,37],[3,2,1,2,1,0,1,0],146]]){
  assert.equal(wallDirections(base,focus(base,b)).get(focus(base,a)).steps,before)
  const path=way(a,b),rooms=path.map(t=>t.id);let ix=-1
  for(const id of ids){ix=rooms.indexOf(id,ix+1);assert(ix>=0,'missing '+id)}

@@ -17,7 +17,7 @@ function verify(rows){
       assert.equal(r.seed,1400009+104729*i+(kind==='completion'?700001:0))
       assert.equal(r.route,i%3)
       assert.equal(r.walkSpeed,1.69)
-      if(r.forgeReturn)assert.equal(r.solidColliders,4658)
+      if(r.forgeReturn)assert.equal(r.solidColliders,4666)
       else assert(r.solidColliders>5000&&r.solidColliders<7000)
       assert(Math.abs(r.walkSeconds-r.metres/r.walkSpeed)<2,'walking clock does not match the distance')
       assert.deepEqual(r.starter.deck,{katana_basic:14,katana_combo:3,katana_retreat:3})
@@ -54,7 +54,7 @@ function verify(rows){
           assert.equal(r.royalReturnGates,0)
           assert.equal(r.westApproachSteps,(r.forgeReturn?[66,66,92]:r.ruinsLayout?[93,93,121]:[136,136,166])[r.route])
           // The broken skywalk adds an eight-bay round trip before the descent.
-          assert.equal(r.eastDescentSteps,r.ruinsLayout?r.chartCart?86:80:147)
+          assert.equal(r.eastDescentSteps,r.ruinsLayout?r.chartCart?118:80:147)
           if(r.ruinsLayout){assert.equal(r.retiredRuinsGates,r.forgeReturn?3:10);assert.equal(r.ruinReturnLadders,0)}
           assert.equal(r.steps-r.westApproachSteps-r.eastDescentSteps,[65,67,71][r.route])
           if(r.route===2)assert.deepEqual(r.royalWell,{room:773,extra:8})

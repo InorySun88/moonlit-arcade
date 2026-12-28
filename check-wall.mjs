@@ -483,9 +483,9 @@ export function checkWall(newRun,walk){
     m.walk(p,far.x-near.x,far.z-near.z)
     assert.equal(m.at(p.x,p.z,p.y),near)
     const detour=wallDirections(m,far).get(near)
-    // The approved new interior bays give these surviving gates shorter
+    // The approved new interior bays give these surviving gates different
     // real detours, but the still-closed opening itself remains impassable.
-    const revised={'840-843':3,'886-897':5,'925-924':5,'987-981':3}
+    const revised={'840-843':3,'886-897':9,'925-924':5,'987-981':5}
     if(w.ruins&&Object.hasOwn(revised,g.key))assert.equal(detour?.steps,revised[g.key],g.name)
     else assert(!detour||detour.steps>=7,g.name)
     if(g.ruinBlocked){

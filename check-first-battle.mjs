@@ -592,6 +592,15 @@ if(group==='entry-pose'||group==='entry-pose-challenge'){
   assert(smoke.track&&smoke.stage.routine.gesture);assert.equal(smoke.stage.routine,plainSmoke.stage.routine)
   assert.equal(smoke.impact,.46);assert.equal(smoke.hits.length,0)
   const get=(root,name)=>root.getObjectByName(name)||root.getObjectByName(name.replaceAll(' ','_'))
+  function bends(body,check=false){
+    const pose=[]
+    for(const side of ['right','left'])for(const [joint,arc] of [['shin','knee'],['elbow','elbow']]){
+      const helper=get(body,side+' '+arc+' arc').quaternion
+      if(check)assert(helper.angleTo(new T.Quaternion().slerp(get(body,side+' '+joint).quaternion,.5))<.001,side+' '+arc+' arc stayed in Guard')
+      pose.push(...helper.toArray())
+    }
+    return pose
+  }
   function checkSwing(guide,body,release){
     const readQ=()=>get(body,'Lionheart').getWorldQuaternion(new T.Quaternion())
     const at=(a,t)=>{guide.assist(hero,target,1.5,a,t,t);guide.stand.updateMatrixWorld(true)}
@@ -601,6 +610,7 @@ if(group==='entry-pose'||group==='entry-pose-challenge'){
     assert(before.angleTo(impact)>.4,'the authored thrust changes the actual sword direction')
     if(release){
       assert(body.visible&&!guide.stand.children[0].visible)
+      bends(body,true)
       const fallback=guide.stand.children[0]
       for(const name of ['pelvis','ribs','right hand','left hand','Lionheart']){
         const a=get(body,name),b=get(fallback,name)
@@ -629,6 +639,7 @@ if(group==='entry-pose'||group==='entry-pose-challenge'){
     at(smoke,smoke.impact)
     if(release){
       assert(body.visible&&!guide.stand.children[0].visible)
+      bends(body,true)
       const fallback=guide.stand.children[0]
       for(const name of ['pelvis','ribs','right hand','left hand','Lionheart']){
         const a=get(body,name),b=get(fallback,name)
@@ -655,6 +666,10 @@ if(group==='entry-pose'||group==='entry-pose-challenge'){
     const guide=fujino(layer,button);await guide.arrive()
     const view=guide.stand.children.find(o=>o.userData.cast)
     assert.equal(view?.userData.cast.tier,quality==='1'?'lite':'full')
+    const post={id:1,x:0,h:0,z:0},camera=new T.PerspectiveCamera()
+    const idle=()=>guide.update(post,false,target,camera,0)
+    idle()
+    const rest=bends(view)
     checkSwing(guide,view,true);const smokeContact=checkSmoke(guide,view,true)
     // Finally go through the same duel.run/update presentation entry as play.js.
     const {createDuel}=await import('./dist/duel.js'),noop=()=>{},seen=[],shown=[]
@@ -684,7 +699,26 @@ if(group==='entry-pose'||group==='entry-pose-challenge'){
     }
     assert(!duel.locked&&smokeVisible&&closest<.09,'visible model missed authored no-hit gesture: '+closest)
     assert(seen.some(c=>c.source==='fujino'&&c.stage?.routine===smoke.stage.routine));assert.equal(shown.length,0)
-    duel.close();layer.clear()
+    duel.close()
+    if(quality==='2'){
+      // Drop Full while her cast is paused. The replacement must match the
+      // resident before the next animation tick, then give the post its own pose.
+      guide.assist(hero,target,1.5,smoke,smoke.impact,0)
+      const cast=bends(view,true)
+      const mounted=new Promise(resolve=>{
+        const ready=({child})=>{guide.stand.removeEventListener('childadded',ready);resolve(child)}
+        guide.stand.addEventListener('childadded',ready)
+      })
+      setModelQuality('1')
+      assert(guide.stand.children[0].visible)
+      const lite=await mounted
+      assert.equal(lite.userData.cast.tier,'lite')
+      assert.deepEqual(bends(lite,true),cast)
+      guide.assist(hero,target,1.5,smoke,smoke.impact,0)
+      assert.deepEqual(bends(lite,true),cast)
+      idle();assert.deepEqual(bends(lite),rest)
+    }
+    layer.clear()
   }
   console.log('Tutorial Lion Oath thrust, miss, 烛烟 ground-point gesture, recovery and real Full/Lite/field sword rigs passed.')
 

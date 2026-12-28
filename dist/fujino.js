@@ -154,7 +154,11 @@ export function fujino(layer,button){
     if(!model.animations.length||!['head','pelvis','Lionheart','right arm','left arm','right elbow','left elbow','right hand','left hand'].every(k=>model.getObjectByName(k)))throw Error('藤乃助战骨架不完整')
     head=model.getObjectByName('head')
     mixer=rig
-    skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})},undefined,undefined,quality)
+    skin=characterModel('fujino',stand,on=>{
+      model.visible=!on;body=[]
+      fighter?.refit(skin.scene)
+      skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})
+    },undefined,undefined,quality)
     globalThis.addEventListener?.('online',reconnect)
     dressing=skin.start()
     mixer.clipAction(model.animations[0]).play()
@@ -281,11 +285,24 @@ function lionheart(stand,hero){
     if(!links){
       links=[{from:model,to:view},...[...joints.map(j=>j.b),sword].map(from=>({from,to:view.getObjectByName(from.name.replaceAll(' ','_'))}))]
         .filter(l=>l.to).map(l=>({...l,q:new T.Quaternion(),p:[model,hips,sword].includes(l.from)?V():null}))
+      // Only the releases have these skinning helpers. Their clips bisect the
+      // bend, but Guard no longer matches the limbs solved for a tutorial card.
+      for(const side of ['right','left'])for(const [joint,arc] of [['shin','knee'],['elbow','elbow']]){
+        const from=find(side+' '+joint),to=view.getObjectByName(side+'_'+arc+'_arc')
+        if(from&&to)links.push({from,to,q:new T.Quaternion(),bend:true})
+      }
       fitted.set(view,links)
     }
-    for(const {from,to,q,p} of links){q.copy(to.quaternion);to.quaternion.copy(from.quaternion);if(p){p.copy(to.position);to.position.copy(from.position)}}
+    for(const {from,to,q,p,bend} of links){
+      q.copy(to.quaternion)
+      if(bend)to.quaternion.identity().slerp(from.quaternion,.5)
+      else to.quaternion.copy(from.quaternion)
+      if(p){p.copy(to.position);to.position.copy(from.position)}
+    }
     covered=links
   }
+  // A tier can finish loading between two calls to assist, even while paused.
+  function refit(view){if(covered&&covered[0]?.to!==view)showPose(view)}
   function restore(){
     releasePose()
     for(const {b,idle} of joints)b.quaternion.copy(idle)
@@ -350,5 +367,5 @@ function lionheart(stand,hero){
       showPose(view)
     }
   }
-  return {pose,restore,releasePose}
+  return {pose,restore,releasePose,refit}
 }

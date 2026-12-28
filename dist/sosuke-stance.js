@@ -42,7 +42,10 @@ function sosukeStance(scene){
       roll.setFromAxisAngle(z,angle)
       target.copy(centre).applyQuaternion(roll).applyQuaternion(h).negate().add(grip)
     }
-    return (weight,reach)=>{
+    return (weight,age,sweep,t)=>{
+      const carry=rear?fade(t,.028,.092)*fade(t,.168,.108):0
+      const slide=fade(t,.09,.128)*(rear?fade(t,.343,.238):fade(t,.363,.268))
+      const unwind=fade(t,.208,.27)*fade(t,.338,.27)
       u.copy(a.quaternion)
       v.multiplyQuaternions(u,b.quaternion)
       h.multiplyQuaternions(v,hand.quaternion)
@@ -58,7 +61,7 @@ function sosukeStance(scene){
         bracer.set(wrist,joint)
       }else{
         shoulder.copy(a.position).applyQuaternion(chest)
-        catchShaft(centre,reach)
+        catchShaft(centre,sweep?fade(age,0,.075):0)
       }
       const bend=rear?upper.angleTo(lower)*180/Math.PI:0
       palm.copy(y).applyQuaternion(h).negate()
@@ -73,7 +76,8 @@ function sosukeStance(scene){
       if(rear){
         // Draw the shoulder back with the butt of the spear on a tight fold.
         const advance=dir.subVectors(wrist,a.position).normalize().z
-        chest.setFromAxisAngle(y,-.07*weight*fade(bend,95,150)*fade(bend,170,155)*advance)
+        // Carry the shoulder forward first to clear the lapel on the way up.
+        chest.setFromAxisAngle(y,.11*carry-.07*weight*fade(bend,95,150)*fade(bend,170,155)*advance)
         ribs.quaternion.multiply(chest)
         shoulder.copy(a.position).applyQuaternion(chest)
       }
@@ -84,6 +88,16 @@ function sosukeStance(scene){
         const closing=wrist.distanceTo(shoulder)-target.distanceTo(shoulder)
         angle*=1-.8*fade(bend,115,150)*fade(closing,-.005,.024)
       }else angle*=.9
+      // On a high recovery the rear wrist would fold into the upper arm.
+      // Feed the shaft through the fists. Undo the rear hand's travel in
+      // the weapon mount as well as its roll, so the spear never moves.
+      if(slide){
+        const travel=(rear ? .145 : .07)*slide
+        grip.addScaledVector(shaft,travel)
+        angle+=(rear ? -.63 : .86)*slide
+        if(rear)spear.position.addScaledVector(dir.copy(y).applyQuaternion(spear.quaternion),-travel)
+      }
+      if(rear)angle+=.68*unwind-.18*carry
       aim(angle)
       h.multiply(roll)
       // Keep both limb lengths. Start on the authored side of the elbow
@@ -93,13 +107,20 @@ function sosukeStance(scene){
       if(d<=Math.abs(l-r)||d>=l+r)return false
       axis.normalize()
       const along=(l*l-r*r+d*d)/(2*d)
+      // Keep the tucked elbow below and in front of the shoulder, then
+      // turn both elbows out together as the rear hand slides back.
+      if(rear&&slide)joint.lerp(dir.set(0,-.15,.12).add(shoulder),.7*slide)
       pole.subVectors(joint,shoulder).projectOnPlane(axis).normalize()
       if(!pole.lengthSq())return false
       palm.copy(y).applyQuaternion(h)
       // A deep fold needs room below the shoulder. On a low thrust the
       // other elbow opens away from the hem.
-      const flare=rear?-Math.min(.46,3.7*weight)*fade(bend,165,171):.7*weight*fade(wrist.y,-.09,-.18)
-      pole.applyAxisAngle(axis,.44*weight*cross.crossVectors(pole,palm).dot(axis)+flare)
+      const flare=rear?-(1-slide)*Math.min(.46,3.7*weight)*fade(bend,165,171)-.15*slide
+        :.7*weight*fade(wrist.y,-.09,-.18)+.15*slide
+      // Let the rear elbow drop below the mantle as a sweep finishes.
+      const drop=rear&&sweep?fade(age,.5,.575)*fade(age,.65,.6):0
+      const follow=.44*(1-drop)*weight*cross.crossVectors(pole,palm).dot(axis)
+      pole.applyAxisAngle(axis,follow+flare+.56*unwind-.1*carry)
       joint.copy(shoulder).addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,l*l-along*along)))
       u.premultiply(delta.setFromUnitVectors(upper.normalize(),dir.subVectors(joint,shoulder).normalize()))
       v.premultiply(delta.setFromUnitVectors(lower,dir.subVectors(target,joint).normalize()))
@@ -131,15 +152,19 @@ function sosukeStance(scene){
     const w=hand.quaternion.w**2
     return 1-(applied?Math.min(w,rotations[saved.indexOf(hand)].w**2):w)
   }
-  return {restore,bracerBend,apply({age,span,id}){
+  return {restore,bracerBend,apply({age,span,id,hits}){
     const weight=fade(age,0,.14)*fade(span-age,0,.13)
     if(!weight&&age!==0)return
     for(let i=0;i<saved.length;i++)rotations[i].copy(saved[i].quaternion)
     for(let i=0;i<guide.length;i++)relax[i]=guide[i][0]
     offset.copy(spear.position)
     applied=true
-    const reach=id==='arts_relay_7'||id==='arts_banner_2'?fade(age,0,.075):0
-    if(!rear(weight)||!front(weight,reach))restore()
+    const sweep=id==='arts_relay_7'||id==='arts_banner_2'
+    // These three clips share the same recovery after the strike. The
+    // guide hand stays forward a little longer to let the rear arm pass.
+    const high=id==='arts_gale_3'||id==='arts_relay_6'||id==='arts_banner_1'
+    const t=high?age-hits[0].at:0
+    if(!rear(weight,age,sweep,t)||!front(weight,age,sweep,t))restore()
   }}
 }
 

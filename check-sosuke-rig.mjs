@@ -4,7 +4,7 @@ import * as T from './dist/vendor/three.js'
 import {practiceRoster} from './dist/practice-roster.js'
 import {createYinling} from './dist/yinling.js'
 
-export async function checkSosukeRig(tier,thrust,sweep){
+export async function checkSosukeRig(tier,thrust,sweep,crane){
   const hero=createYinling(null),{actor}=await practiceRoster(()=>hero).load('sosuke')
   actor.show()
   const scene=hero.root.getObjectByName('Cast sosuke '+tier),bone=name=>scene.getObjectByName(name)
@@ -38,11 +38,11 @@ export async function checkSosukeRig(tier,thrust,sweep){
   for(const age of [0,.1])actor.drawCast(14+age,{castAction:{...thrust,id:'tech_spear',age}})
   assert(bone('LeftMantle').position.y>.05,'raised arm must lift the mantle')
   assert(bone('RightCuff').position.y>.01,'bent wrist must clear the bracer')
-  checkSpear(actor,scene,bone,thrust,sweep)
+  checkSpear(actor,scene,bone,thrust,sweep,crane)
   actor.hide()
 }
 
-function checkSpear(actor,scene,bone,thrust,sweep){
+function checkSpear(actor,scene,bone,thrust,sweep,crane){
   const draw=(t,c,age,eyeView=false)=>{
     actor.drawCast(t+age,{eyeView,castAction:{...c,id:c.artId||c.id,age}})
     assert.equal(scene.visible,!eyeView)
@@ -80,15 +80,36 @@ function checkSpear(actor,scene,bone,thrust,sweep){
   draw(15,sweep,sweep.hits[0].at+.06)
   const elbow=at('RightElbow'),upper=elbow.clone().sub(at('RightArm'))
   assert(upper.angleTo(at('RightHand').sub(elbow))<146*Math.PI/180,'rear elbow jammed on follow-through')
+  draw(15,sweep,7/12)
+  const ribs=bone('Ribs'),back=at('RightElbow'),wrist=at('RightHand')
+  assert(ribs.worldToLocal(back.clone()).y<ribs.worldToLocal(at('RightArm')).y,'elbow caught the mantle on the backswing')
+  assert(wrist.clone().sub(back).angleTo(at('RightHand',0,-1).sub(wrist))<65*Math.PI/180,'wrist folded on the backswing')
+  actor.drawCast(15.9,{})
+  draw(16,crane,0)
+  contact(16,crane,'Right',85)
+  // The hands can slide after impact but may never drag the spear with them.
+  for(const age of [.5,.525,.6]){
+    draw(16,crane,age,true)
+    const [base,tip]=points()
+    draw(16,crane,age)
+    const [mount,point,rear,guide]=points(),shaft=point.clone().sub(mount).normalize()
+    assert(mount.distanceTo(base)<1e-5&&point.distanceTo(tip)<1e-5,'spear drift during recovery')
+    for(const hand of [rear,guide])assert(hand.sub(mount).cross(shaft).length()<.005,'hand left the returning spear')
+    const biceps=triangles(bone('LeftBiceps'),(p,i)=>p.getX(i)<-.11&&p.getY(i)>1.248)
+    assert(!intersects(triangles(bone('RightPalm')),biceps),'rear fist buried in the upper arm')
+    const joint=at('RightElbow'),arm=joint.clone().sub(at('RightArm'))
+    assert(arm.angleTo(at('RightHand').sub(joint))<150*Math.PI/180,'rear elbow folded on recovery')
+  }
 }
 
 // Work on the posed meshes, including the Relax shape of the fingers.
 // A box can overlap both layers even when the hand is clear of the cloth.
-function triangles(mesh){
+function triangles(mesh,include){
   const {index,attributes:{position}}=mesh.geometry
   const pts=Array.from({length:position.count},(_,i)=>mesh.getVertexPosition(i,new T.Vector3()).applyMatrix4(mesh.matrixWorld))
   const faces=[]
   for(let i=0;i<index.count;i+=3){
+    if(include&&![0,1,2].every(k=>include(position,index.getX(i+k))))continue
     const p=[pts[index.getX(i)],pts[index.getX(i+1)],pts[index.getX(i+2)]]
     faces.push({p,box:new T.Box3().setFromPoints(p)})
   }

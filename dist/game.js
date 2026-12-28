@@ -256,10 +256,10 @@ async function boot(){
   // Explicit technical tour only; no roster, campaign, encounter or save entry.
   const combatPreview=demo==='makoto'&&params.get('combatPreview')==='shared'?
     (await import('./standing-combat-preview.js')).standingCombatPreview(standModel,hero):null
-  let expression=demo==='makoto'?5:1,faceStart=null
+  let expression=guest?.firstExpression??1,faceStart=null
   // One second per expression. Play only the authored transition, then hold the pose.
   function poseFace(){
-    if(demo==='makoto')return standModel.sample('E0'+expression,0)
+    if(guest.firstExpression)return standModel.sample(guest.clips[expression-1],0)
     if(faceStart===null)return standModel.sample('Idle',motion.checked?time:0)
     const u=motion.checked?min(1,(time-faceStart)/.24):1
     const previous=expression===1?7:expression-2
@@ -268,7 +268,7 @@ async function boot(){
   function faceLabel(){caption('demoFace',combatPreview?combatPreview.label(txt):txt('Expression ','表情 ')+expression+'/8 · E')}
   if(standModel){
     hero.rig.visible=false
-    if(demo==='makoto')poseFace() // Remember his initial E05 while both tiers are still offscreen.
+    if(guest.firstExpression)poseFace() // Apply the initial expression before the first frame.
     if(!await standModel.start()){standModel.stop();throw Error('Standing model unavailable')}
     const picker=$('quality'),buttons=[$('demoRetry'),$('qualityRetry')]
     let latest
@@ -697,7 +697,7 @@ async function boot(){
     if(view==='free')return title()
     leaveLookout()
     entrance=null
-    if(tour?.standing&&demo==='sakuya'){
+    if(tour?.standing&&demo!=='makoto'){
       portrait=figure||portrait==='close'?'figure':'close'
       yaw=-heading
       portraitDistance=portrait==='close'?.64:3.57
@@ -1011,7 +1011,7 @@ async function boot(){
       const liftView=(map.area.id<=1||map.survey)&&!portrait?.32*fade(dist,.68,1.57):0
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       if(tour?.actor&&portrait)pivot.y-=.092
-      if(tour?.standing&&portrait)pivot.y+=demo==='makoto'?lerp(.15,.05,fade(dist,.95,2.6)):(touch?.068:.025)*(1-fade(dist,.9,2.6))
+      if(tour?.standing&&portrait)pivot.y+=demo==='sakuya'?(touch?.068:.025)*(1-fade(dist,.9,2.6)):lerp(.15,.05,fade(dist,.95,2.6))
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
       // Let the broken deck, both lamps and the suspended bottle share

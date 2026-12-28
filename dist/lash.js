@@ -37,7 +37,7 @@ export function braid(scene,light){
       gl_FragColor=vec4(c,.8*k*power*left*left*(1.-smoothstep(.975,1.,u)));}`}))
   veil.geometry.setAttribute('speed',new T.BufferAttribute(new Float32Array(width*(wake+1)),1))
   for(const m of [lash,halo,veil]){m.frustumCulled=false;scene.add(m)}
-  lash.layers.enable(2);halo.renderOrder=6;veil.renderOrder=5
+  lash.name='whip line';lash.layers.enable(2);halo.renderOrder=6;veil.renderOrder=5
 
   const points=Array.from({length:width},()=>V()),ways=[],curves=[],rng=random(311),jags=Array.from({length:12},()=>V())
   const a=V(),b=V(),d=V(),back=V(),fore=V(),side=V(),lift=V(),tmp=V(),via=V()
@@ -131,6 +131,8 @@ export function braid(scene,light){
         points[i].addScaledVector(tmp.lerpVectors(jags[n],jags[n+1],x-n),amount)
       }
     }
+    // Whatever shape it takes, the line lies on the floor and not under it.
+    for(let i=1;i<=links;i++)points[i].y=max(points[i].y,.03)
     draw(live,flow)
     start.copy(a);end.copy(points[links])
   }

@@ -20,7 +20,7 @@ export function stagecraft(parent){
       uniforms:{tint:{value:new T.Color()},age:{value:1},seed:{value:0},power:{value:1},...shader.uniforms}})
     const list=Array.from({length:count},(_,i)=>{
       const mesh=new T.Mesh(geometry,i?material.clone():material)
-      mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=order
+      mesh.name=name;mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=order
       root.add(mesh)
       return {mesh,u:mesh.material.uniforms,t:0,life:0,o:null}
     })
@@ -84,7 +84,7 @@ export function stagecraft(parent){
   })
   // ---- The floor gives way: glowing cracks that cool, under a ring of dust.
   const floor=new T.PlaneGeometry(2,2).rotateX(-PI/2)
-  pool('crack',3,floor,{fragmentShader:`varying vec2 st;uniform vec3 tint;uniform float age,seed,power;${noise}
+  pool('crack',4,floor,{fragmentShader:`varying vec2 st;uniform vec3 tint;uniform float age,seed,power;${noise}
     void main(){
       vec2 p=st*2.-1.;float r=length(p),a=atan(p.y,p.x);
       float bend=a+.5*noise(vec2(r*5.,seed))-.25,n=7.;

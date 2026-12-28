@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
-import {characterAssets,modelFile,packedLite,shippedFiles} from './dist/character-assets.js'
+import {characterAssets,modelFile,packedLite,shippedFiles,standingGuests} from './dist/character-assets.js'
 import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
 import {createFoe} from './dist/foes.js'
 import {practiceRoster,latestChoice} from './dist/practice-roster.js'
@@ -59,6 +59,25 @@ function checkMakoto(skin){
     skin.scene.traverse(o=>{if(o.material?.name===name)map=o.material.map})
     assert(map?.isTexture,'Missing Lite texture: '+name)
   }
+}
+function checkV7(skin){
+  const faces=[],head=skin.scene.getObjectByName('Head')
+  skin.scene.traverse(o=>{if(o.morphTargetInfluences)faces.push(o)})
+  assert(head?.isBone&&faces.length===8)
+  const names=['Tender','Severe','Mock','Disdain','Fury','Laugh','Shock','Grief']
+  assert.deepEqual(standingGuests.v7.clips,names)
+  for(const key of [...names,'Blink','HalfSmile','Defiant']){
+    assert(skin.has(key),key)
+    skin.sample(key,0)
+    for(const face of faces){
+      assert.equal(face.morphTargetInfluences[face.morphTargetDictionary[key]],1,face.name+' '+key)
+      assert.equal(face.morphTargetInfluences.reduce((sum,w)=>sum+w,0),1)
+    }
+    if(key!=='Blink')assert(head.quaternion.angleTo(new T.Quaternion())>0,key)
+  }
+  skin.sample('Idle',1.3)
+  const face=skin.scene.getObjectByName('Acting_Face')
+  assert(face.morphTargetInfluences[face.morphTargetDictionary.Blink]>.99)
 }
 // Juzo uses the post's Carry / Volley clock and the shared exit gait.
 function checkJuzo(skin){
@@ -128,6 +147,7 @@ for(const id of Object.keys(characterAssets)){
     assert(n>0&&bone)
     if(id==='sakuya')checkSakuya(skin)
     else if(id==='makoto')checkMakoto(skin)
+    else if(id==='v7')checkV7(skin)
     else if(id==='juzo')checkJuzo(skin)
     else{
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
@@ -243,7 +263,7 @@ assert(images>=100)
 }
 function synthetic(label){const scene=new T.Group();scene.name=label;return {scene,animations:[new T.AnimationClip('Idle',1,[])]}}
 // A late parse after switching back or leaving must never replace the current body.
-for(const id of ['sakuya','makoto']){
+for(const id of Object.keys(standingGuests)){
   const host=new T.Group(),requests=[]
   const actor=characterModel(id,host,()=>{},()=>{},(_,tier,signal)=>new Promise((ok,bad)=>requests.push({tier,signal,ok,bad})))
   set('2')

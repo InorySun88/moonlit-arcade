@@ -13,13 +13,22 @@ const noop=()=>{},report=process.argv.includes('--report')
 globalThis.document??={querySelector:()=>null}
 const world=JSON.parse(read('rules/world-map.json')),area=JSON.parse(read('area.json'))
 
+// One stage for every play, as in the game. A new one each time would fill the memory.
+const motion={checked:true},theatre=(()=>{
+  const scene=new T.Scene(),tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),hero=createYinling(null)
+  scene.add(hero.root)
+  return {scene,hero,duel:createDuel({scene,hero,tex,motion,camera:new T.PerspectiveCamera(46,1.62,.035,180),
+    trip:createJourney(world,buildMap(area),null,221,'all-cards'),distance:{valueAsNumber:1.62},world:{stages:[172,268]},
+    lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})}
+})()
+
 // `as`: the rules play one card and the stage shows another. Some finishers only follow others.
 function play(family,school,card,air,as,opts={}){
   const trip=createJourney(world,buildMap(area),null,221,'all-cards')
   trip.begin();const s=trip.state;G.awardXP(s,1e7)
   assert(G.dispatch(s,{type:'armWeapon',family}).ok)
   assert(G.dispatch(s,{type:'katanaPreset',key:school,family}).ok,school)
-  assert(G.startBattle(s,{zone:0,node:4,type:'战斗',monsters:['court_thread','court_tide']}).ok)
+  assert(G.startBattle(s,{zone:0,node:4,type:'战斗',monsters:opts.monsters||['court_thread','court_tide']}).ok)
   const b=s.battle
   for(const e of b.enemies){e.hp=e.maxhp=1e6;e.airborne=air}
   G.loadEnemy(s,0)
@@ -31,19 +40,21 @@ function play(family,school,card,air,as,opts={}){
     }
   }
   Object.assign(b,{heat:120,heatCap:300,sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
-  const scene=new T.Scene(),tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),hero=createYinling(null)
-  scene.add(hero.root)
-  const duel=createDuel({scene,hero,trip,tex,camera:new T.PerspectiveCamera(46,1.62,.035,180),
-    distance:{valueAsNumber:1.62},world:{stages:[172,268]},motion:{checked:opts.motion!==false},
-    lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})
+  const {scene,hero,duel}=theatre
+  motion.checked=opts.motion!==false
   const prior=new Set(scene.children)
   // Observe the real presentation boundary, not the routine's predicted target list.
-  const probe=opts.probe,shown=[],observed=[],lowDuring=[Infinity,Infinity],beforeContact=[Infinity,Infinity]
+  const probe=opts.probe,shown=[],observed=[],each=v=>b.enemies.map(()=>v),lowDuring=each(Infinity),beforeContact=each(Infinity)
   const ids=b.enemies.map(e=>e.instanceId),contacts=new Set()
+  // How far each enemy is moved before this card has hurt it: for the whole card if it dodges.
+  const hurt=new Set(),pushed=each(0),lifted=each(-1),tilted=each(0)
+  let hurtAt=Infinity,aftermath=0
   const signature=h=>[h.type,h.target,h.hit,h.hp||0,h.shield||0,h.violet||0,!!h.slam]
   let clip=null,frames=0
   duel.begin(new Proxy({beat(c){clip=c},hit(h){
     if(h.type==='damage'&&h.target)shown.push(h.target)
+    if(h.target&&clip?.kind==='strike')opts.seen?.(h,ids.indexOf(h.target))
+    if(h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0)){hurt.add(h.target);hurtAt=clock}
     if(probe&&clip?.kind==='strike'&&clip.id===probe.id){
       observed.push(signature(h))
       if(h.type==='damage'&&h.hit===probe.last)contacts.add(h.target)
@@ -51,13 +62,14 @@ function play(family,school,card,air,as,opts={}){
   }},{get:(o,k)=>o[k]??noop}),trip);duel.skip()
   if(opts.firstPerson)duel.switchView()
   const parts=o=>{let n=0;o.traverse(()=>n++);return n}
-  const roots=scene.children.filter(o=>!prior.has(o)&&o.isGroup).sort((a,b)=>parts(b)-parts(a)).slice(0,2).sort((a,b)=>scene.children.indexOf(a)-scene.children.indexOf(b))
+  const roots=scene.children.filter(o=>!prior.has(o)&&o.isGroup).sort((a,b)=>parts(b)-parts(a)).slice(0,b.enemies.length).sort((a,b)=>scene.children.indexOf(a)-scene.children.indexOf(b))
   let clock=0
   const step=()=>duel.update(clock+=1/120,1/120)
-  assert.equal(roots.length,2,'two enemy models on stage')
+  assert.equal(roots.length,b.enemies.length,'every enemy model is on stage')
   const settle=()=>{for(let i=0;i<180;i++)step()}
   settle()
   const action={type:'play',index:0}
+  if(opts.pick)G.selectEnemy(s,opts.pick)
   if(opts.launchBoth){
     for(const [i,id] of ids.entries()){
       G.selectEnemy(s,i);hand('arts_zenith_1')
@@ -69,17 +81,23 @@ function play(family,school,card,air,as,opts={}){
     }
     G.selectEnemy(s,0);shown.length=0
   }
-  if(opts.evade!=null)b.enemies[opts.evade].states.push({id:'evasion',chance:1,remaining:2})
+  for(const i of [opts.evade??[]].flat())b.enemies[i].states.push({id:'evasion',chance:1,remaining:2})
   hand(card,...(opts.extra||[]))
+  if(opts.fullBrew)b.brew=5 // Fully mixed elixir cards reach every enemy.
   const start=roots.map(o=>o.position.y),result=trip.dispatch(action)
   assert(result.ok,card+' '+result.reason)
+  // One blow turned into a dodge.
+  if(opts.turn)result.events=result.events.map(h=>h.type==='damage'&&opts.turn(h,ids.indexOf(h.target))?{...h,type:'evade',hp:0,shield:0,violet:0}:h)
+  // Hit first, dodged from then on.
+  if(opts.dodgeAfter)result.events=result.events.map(h=>h.type==='damage'&&h.hit>opts.dodgeAfter?{...h,type:'evade',hp:0,shield:0,violet:0}:h)
   const hit=b.enemies.map(e=>result.events.some(h=>h.type==='damage'&&h.target===e.instanceId))
   const rules=JSON.stringify(s)
   duel.run(as?result.events.map(e=>e.id===card?{...e,id:as}:e):result.events,action)
-  const low=[9,9],early=[9,9];let first=null
+  const low=each(9),early=each(9),from=roots.map(o=>o.position.clone());let first=null
+  hurt.clear();hurtAt=Infinity
   for(let i=0;duel.locked&&i<2400;i++){
     const watching=probe&&clip?.kind==='strike'&&clip.id===probe.id
-    step()
+    step();opts.each?.(scene,roots)
     if(watching){
       frames++
       for(const [k,o] of roots.entries()){
@@ -87,7 +105,14 @@ function play(family,school,card,air,as,opts={}){
         if(!contacts.has(ids[k]))beforeContact[k]=Math.min(beforeContact[k],o.position.y)
       }
     }
+    // Any real recoil is over by then: whatever still moves her was no hit.
+    if(clock-hurtAt>.8)aftermath=Math.max(aftermath,Math.hypot(roots[0].position.x-from[0].x,roots[0].position.z-from[0].z))
     for(const [k,o] of roots.entries()){
+      if(!hurt.has(ids[k])){
+        pushed[k]=Math.max(pushed[k],Math.hypot(o.position.x-from[k].x,o.position.z-from[k].z))
+        lifted[k]=Math.max(lifted[k],o.position.y-from[k].y)
+        tilted[k]=Math.max(tilted[k],Math.abs(o.rotation.x)+Math.abs(o.rotation.z))
+      }
       low[k]=Math.min(low[k],o.position.y)
       if(!first)early[k]=Math.min(early[k],o.position.y)
     }
@@ -98,6 +123,7 @@ function play(family,school,card,air,as,opts={}){
   assert.equal(JSON.stringify(s),rules,card+' is only a picture of what the rules decided')
   for(let i=0;i<180;i++)step()
   const end=roots.map(o=>o.position.y),floats=b.enemies.map(e=>!!e.airborne)
+  if(opts.firstPerson)duel.switchView()
   duel.close()
   if(probe){
     let watch=false
@@ -109,8 +135,25 @@ function play(family,school,card,air,as,opts={}){
     assert(frames>20&&expected.length,probe.id+' must actually play')
     assert.deepEqual(observed,expected,probe.id+' must show the original targets, order, HP, shields and slams')
   }
-  return {start,low,early,end,hit,floats,observed,lowDuring,beforeContact,ids}
+  return {start,low,early,end,hit,floats,observed,lowDuring,beforeContact,ids,pushed,lifted,tilted,aftermath}
 }
+// Molten Gold paints the ground at every target even if all four fit in one rules beat.
+// Observe the first visible frame: a three-slot ring would overwrite an earlier target before drawing.
+for(const motion of [true,false]){
+  let cracks,coverage
+  const r=play('special','elixir','arts_elixir_8',false,null,{motion,fullBrew:true,
+    monsters:['mob_0_0','mob_0_1','mob_0_2','mob_0_0'],probe:{id:'arts_elixir_8',last:1},
+    each(scene,roots){
+      if(coverage)return
+      if(!cracks){cracks=[];scene.traverse(o=>{if(o.name==='crack')cracks.push(o)})}
+      const active=cracks.filter(o=>o.visible)
+      if(!active.length)return
+      coverage=roots.map(r=>active.filter(o=>Math.hypot(o.position.x-r.position.x,o.position.z-r.position.z)<.4&&Math.abs(o.position.y-.026)<.001).length)
+    }})
+  assert.equal(new Set(r.observed.map(h=>h[1])).size,4,'流金 reaches all four combatants')
+  assert.deepEqual(coverage,[1,1,1,1],'流金 needs a separate first-frame floor crack at every target')
+}
+
 const cards=[['katana','oboro','katana_swallow'],['katana','lotus','katana_lotus_pluck','katana_lotus_crown'],['katana','lotus','katana_lotus_pluck','katana_mirror_shatter'],['katana','lotus','katana_lotus_pluck','katana_mirror_thousand'],
   ['greatsword','oath','arts_oath_9'],['greatsword','zenith','arts_zenith_9'],['greatsword','zenith','arts_zenith_7'],['greatsword','lastlight','arts_lastlight_9'],
   ['hammer','bells','arts_bells_9'],['spear','banner','arts_banner_9'],['daggers','twilight','arts_twilight_9'],['bow','focus','arts_focus_9'],['whip','coil','arts_coil_9'],['special','clock','arts_clock_9']]
@@ -165,4 +208,129 @@ for(const evade of [0,null]){
   if(evade==null)assert(r.lowDuring[0]<.9&&r.lowDuring[0]>.55,'天华: successful hit still dips A')
   else assert(r.lowDuring[0]>1.119,'天华: no-contact A must remain at full float height: '+r.lowDuring[0])
   if(report)console.log('焚苑 → 天华',evade==null?'hit':'evade','before contact',r.beforeContact,'lowest',r.lowDuring)
+}
+
+// A great bell comes down over everyone. It breaks on whoever its last stroke hurts, and only there.
+// The four are the third wave behind the wall the player blows open in the first area.
+const wave=['mob_0_0','mob_0_1','mob_0_2','mob_0_0']
+for(const [monsters,evade,air] of [[null,[0,1],true],[null,0,true],[null,1,true],[null,null,true],[wave,null,false],[wave,[1,2],false],[wave,[0],true]]){
+  // Pieces round each enemy in the frame its bell breaks, how high they are, and the bells just before.
+  let near=null,height=[],bells=[],stood=[]
+  const r=play('hammer','bells','arts_bells_9',air,null,{monsters,evade,each(scene,roots){
+    if(near)return
+    const now=roots.map(()=>0),tall=roots.map(()=>0),here=roots.map(()=>null)
+    const closest=(x,z)=>roots.map((e,k)=>[Math.hypot(e.position.x-x,e.position.z-z),k]).sort((a,b)=>a[0]-b[0])[0][1]
+    scene.traverse(o=>{
+      if(!o.visible)return
+      if(o.name==='bell')here[closest(o.position.x,o.position.z)]=o.position.y
+      const {spin,where}=o.geometry?.attributes||{}
+      if(spin&&where)for(let i=0;i<o.geometry.instanceCount;i++)if(spin.getZ(i)===4){
+        const k=closest(where.getX(i),where.getZ(i))
+        now[k]++;tall[k]+=where.getY(i)
+      }
+    })
+    if(now.some(Boolean)){near=now;height=tall.map((y,k)=>y/now[k]);bells=stood}
+    else stood=here
+  }})
+  const dodged=[evade??[]].flat()
+  if(report)console.log('暮钟·大祷',r.hit.length,'enemies, evade',evade,'pieces',near,'height',height,'bells',bells)
+  if(r.hit.every(x=>!x)){assert.equal(near,null,'nobody is hurt, no bell breaks');continue}
+  for(const [k,hit] of r.hit.entries()){
+    const name=`大祷, ${r.hit.length} enemies, enemy ${k}`
+    assert.equal(hit,!dodged.includes(k),name)
+    assert(bells[k]!=null&&Math.abs(bells[k]-bells[0])<.02,name+' stands under a bell on the ground')
+    // In a crowd a few pieces already fly past the neighbour, so there the sum below decides.
+    if(!hit){if(!monsters)assert.equal(near[k],0,name+' dodged and its bell broke')}
+    else {
+      assert(near[k]>=5,name+': its bell breaks in the very frame of the blow, '+near[k])
+      assert(Math.abs(height[k]-height.find(Number.isFinite))<.35,name+': the pieces start where the others do, '+height)
+    }
+  }
+  // Every broken bell sheds the same share. One more bell would show as one share more.
+  const broken=r.hit.filter(Boolean).length
+  assert.equal(near.reduce((a,b)=>a+b),broken*Math.ceil(22*Math.min(1,1.3/broken)),'only the bells over the ones who were hit break')
+}
+
+// 霜羽 opens with the bow itself. Its limb reaches the body at the first hit, whoever she picked.
+const corner=new T.Vector3()
+const solid=m=>m.isMesh&&![m.material].flat().some(x=>x.transparent||x.isShaderMaterial)
+function skin(root,most){
+  const out=[]
+  root.traverseVisible(m=>{
+    if(!solid(m))return
+    const n=m.geometry.attributes.position.count,step=Math.max(1,Math.floor(n/most))
+    for(let i=0;i<n;i+=step)out.push(m.getVertexPosition(i,corner).clone().applyMatrix4(m.matrixWorld))
+  })
+  return out
+}
+for(const air of [false,true])for(const pick of [0,1]){
+  let frame=0,gap=9
+  play('bow','falcon','arts_falcon_3',air,null,{pick,each(scene,roots){
+    // The first hit lands 0.46 s in.
+    if(++frame<54||frame>56)return
+    scene.updateMatrixWorld(true)
+    let bow;scene.traverse(o=>{if(/· bow$/.test(o.name))bow=o})
+    const body=skin(roots[pick],2500)
+    for(const a of skin(bow,1200))for(const b of body)gap=Math.min(gap,a.distanceTo(b))
+  }})
+  if(report)console.log('霜羽',air?'floating':'standing','enemy',pick,'bow to body',gap)
+  assert(gap<.06,'霜羽: the bow does not reach '+(air?'floating':'standing')+' enemy '+pick+': '+gap)
+}
+
+// These routines touch the mark between their real blows. Nobody is pushed or lifted before this card
+// has hurt them, and whoever dodges all of it is left alone.
+const touches=[['hammer','forge','arts_forge_9'],['hammer','bells','arts_bells_9'],['hammer','geode','arts_geode_9'],
+  ['spear','relay','arts_relay_2'],['spear','relay','arts_relay_7'],['whip','briar','arts_briar_3'],['whip','briar','arts_briar_8'],
+  ['whip','briar','arts_briar_9'],['whip','coil','arts_coil_8'],['whip','coil','arts_coil_9'],['special','clock','arts_clock_3'],
+  ['special','prism','arts_prism_9'],['greatsword','oath','arts_oath_9'],['katana','oboro','katana_swallow']]
+let dodges=0
+for(const [family,school,card] of touches)for(const [air,evade] of [[true,[0,1]],[true,0],[false,null]]){
+  const r=play(family,school,card,air,null,{evade})
+  for(const k of [0,1]){
+    const name=card+(air?' floating':' standing')+' enemy '+k+(r.hit[k]?'':', not hurt')
+    if(report)console.log(name,'pushed',r.pushed[k].toFixed(4),'lifted',r.lifted[k].toFixed(3),'tilted',r.tilted[k].toFixed(4))
+    assert(r.pushed[k]<.005,name+' is pushed without a hit: '+r.pushed[k])
+    assert(r.lifted[k]<(air?.1:.01),name+' is lifted without a hit: '+r.lifted[k])
+    assert(r.tilted[k]<.005,name+' leans without a hit: '+r.tilted[k])
+    if(!r.hit[k])dodges++
+  }
+}
+for(const [family,school,card] of [['hammer','forge','arts_forge_9'],['hammer','geode','arts_geode_9']]){
+  const r=play(family,school,card,true,null,{dodgeAfter:3})
+  if(report)console.log(card,'hit three times, then dodges: moved later',r.aftermath)
+  assert(r.hit[0]&&r.aftermath<.005,card+' pushes an enemy that dodges after three hits: '+r.aftermath)
+}
+assert(dodges>=touches.length*2,'both enemies dodge whole cards')
+console.log(`Touches between blows: ${touches.length} cards, ${dodges} enemies who were not hurt stayed where they were.`)
+
+// The whip may lie on the floor but never sinks into it, however wildly the line jumps.
+for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false]){
+  let deepest=9,drawn=0
+  play('whip',card.split('_')[1],card,true,null,{evade:1,motion,each(scene){
+    scene.traverse(o=>{
+      if(o.name!=='whip line'||!o.visible)return
+      drawn++
+      const p=o.geometry.attributes.position
+      for(let i=0;i<p.count;i++)deepest=Math.min(deepest,p.getY(i))
+    })
+  }})
+  if(report)console.log(card,'lowest point of the line',deepest)
+  assert(drawn>60&&deepest>0,card+' the line goes through the floor: '+deepest)
+}
+
+// 深渊 hauls its mark up just before the last blow. Dodging the blow before that is enough to stay out of it.
+{
+  let now=0,dodged=0,again=0,top=0,dive=0
+  play('whip','coil','arts_coil_9',true,null,{turn:(h,k)=>k===0&&h.hit===11,
+    seen(h,k){if(k)return;if(h.type==='evade')dodged=now;else if(dodged&&h.type==='damage')again||=now},
+    each(scene,roots){
+      now+=1/120
+      const y=roots[0].position.y
+      if(!dodged)dive=Math.max(dive,y)
+      // The recoil of the tenth blow has half a second to settle.
+      else if(!again&&now-dodged>.5)top=Math.max(top,y)
+    }})
+  if(report)console.log('深渊, eleventh blow dodged',{dodged,again,dive,top})
+  assert(dodged&&again>dodged+1&&dive>1.3,'深渊 lifts A, misses once and hits again')
+  assert(top>1&&top<1.2,'深渊 lifts an enemy that has just dodged: '+top)
 }

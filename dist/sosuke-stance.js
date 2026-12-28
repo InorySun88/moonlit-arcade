@@ -11,8 +11,13 @@ function sosukeStance(scene){
   const relax=guide.map(()=>0),shaft=V(),base=V(),bracer=new T.Line3()
   const upper=V(),lower=V(),shoulder=V(),joint=V(),wrist=V(),grip=V(),target=V()
   const axis=V(),pole=V(),palm=V(),cross=V(),dir=V(),u=Q(),v=Q(),h=Q(),roll=Q()
-  let back=0,applied=false
-  function catchShaft(centre,reach){
+  const approach=V()
+  // An immediately preceding high recovery places the free hand high and forward.
+  // Follow that measured pose, not a card name; an idle start needs no detour.
+  let back=0,applied=false,late=0,lastAge=-1,previous='',guideElbow=0
+  function catchShaft(centre,reach,sweep,age){
+    guideElbow=0
+    if(sweep&&age<.035)late=Math.max(late,fade(grip.y,-.012,.041)*fade(grip.z,.36,.405))
     // The two cross-body sweeps pass the rear fist under the open guide hand.
     // Approach the shaft from above while the idle pose fades, within reach.
     const along=dir.subVectors(grip,base).dot(shaft)
@@ -20,18 +25,34 @@ function sosukeStance(scene){
     if(gap<.002)return
     if(reach){
       const point=pole.copy(base).addScaledVector(shaft,Math.max(along,back+.215))
+      let align=1
+      if(sweep&&age<.088)late=Math.max(late,fade(point.y,.13,.29)*fade(gap,.20,.35))
+      guideElbow=late*fade(age,0,.052)*fade(age,.100,.087)
+      if(late&&age<.100){
+        // Intercept the shaft as it comes out ahead of the left shoulder,
+        // instead of pursuing the rear fist up and across the face.
+        const t=late*fade(age,0,.032)*fade(age,.100,.093)
+        const ready=fade(age,.024,.070)
+        approach.set(Math.max(point.x,lerp(grip.x,.210,ready)),Math.min(point.y,lerp(grip.y,.080,ready)),Math.max(point.z,.255+.18*fade(age,.098,.073)))
+        // Begin aligning the open hand before the shaft returns.
+        point.lerp(approach,t)
+        align=1-t*(1-fade(age,.056,.095))
+      }
       delta.setFromUnitVectors(dir.copy(z).applyQuaternion(h),shaft)
       target.copy(centre).applyQuaternion(h).applyQuaternion(delta).negate().add(point)
       const t=reach*fade(target.distanceTo(shoulder),.58,.545)
       grip.lerp(point,t)
-      h.premultiply(roll.identity().slerp(delta,t))
+      h.premultiply(roll.identity().slerp(delta,t*align))
       // Bow up to 8 cm round the shaft, leaving the bracer outside it.
       grip.addScaledVector(dir.set(-.54,.23,0).applyQuaternion(h),t*t*(1-t)*fade(gap,.025,.11))
     }
     // The opening fingers must also clear the other forearm.
     const tip=target.set(-.012,-.145,.008).sub(centre).applyQuaternion(h).add(grip)
     const room=bracer.closestPointToPoint(tip,true,dir).distanceTo(tip)
-    const open=fade(dir.subVectors(grip,base).cross(shaft).length(),.05,.15)*fade(room,.095,.155)
+    const distance=dir.subVectors(grip,base).cross(shaft).length()
+    // Keep the guide fingers open until the returning shaft enters their span.
+    const closing=late*fade(age,.074,.086)*fade(age,.100,.096)
+    const open=lerp(fade(distance,.05,.15),fade(distance,.002,.028),closing)*fade(room,.095,.155)
     for(const morph of guide)morph[0]=open
   }
   function arm(side,rear){
@@ -61,7 +82,7 @@ function sosukeStance(scene){
         bracer.set(wrist,joint)
       }else{
         shoulder.copy(a.position).applyQuaternion(chest)
-        catchShaft(centre,sweep?fade(age,0,.075):0)
+        catchShaft(centre,sweep?fade(age,0,.075):0,sweep,age)
       }
       const bend=rear?upper.angleTo(lower)*180/Math.PI:0
       palm.copy(y).applyQuaternion(h).negate()
@@ -112,6 +133,7 @@ function sosukeStance(scene){
       // Keep the tucked elbow below and in front of the shoulder, then
       // turn both elbows out together as the rear hand slides back.
       if(rear&&slide)joint.lerp(dir.set(0,-.15,.12).add(shoulder),.7*slide)
+      if(!rear&&guideElbow)joint.lerp(approach.copy(y).applyQuaternion(h).multiplyScalar(r).add(target),.85*guideElbow)
       pole.subVectors(joint,shoulder).projectOnPlane(axis).normalize()
       if(!pole.lengthSq())return false
       palm.copy(y).applyQuaternion(h)
@@ -162,6 +184,8 @@ function sosukeStance(scene){
     offset.copy(spear.position)
     applied=true
     const sweep=id==='arts_relay_7'||id==='arts_banner_2'
+    if(!sweep||id!==previous||age<lastAge)late=0
+    previous=id;lastAge=age
     // These three clips share the same recovery after the strike. The
     // guide hand stays forward a little longer to let the rear arm pass.
     const high=id==='arts_gale_3'||id==='arts_relay_6'||id==='arts_banner_1'

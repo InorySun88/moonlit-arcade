@@ -4,7 +4,7 @@ import * as T from './dist/vendor/three.js'
 import {practiceRoster} from './dist/practice-roster.js'
 import {createYinling} from './dist/yinling.js'
 
-export async function checkSosukeRig(tier,thrust,sweep,crane){
+export async function checkSosukeRig(tier,thrust,sweep,crane,banner){
   const hero=createYinling(null),{actor}=await practiceRoster(()=>hero).load('sosuke')
   actor.show()
   const scene=hero.root.getObjectByName('Cast sosuke '+tier),bone=name=>scene.getObjectByName(name)
@@ -39,6 +39,7 @@ export async function checkSosukeRig(tier,thrust,sweep,crane){
   assert(bone('LeftMantle').position.y>.05,'raised arm must lift the mantle')
   assert(bone('RightCuff').position.y>.01,'bent wrist must clear the bracer')
   checkSpear(actor,scene,bone,thrust,sweep,crane)
+  checkHighCatch(actor,scene,bone,crane,[sweep,banner])
   actor.hide()
 }
 
@@ -99,6 +100,57 @@ function checkSpear(actor,scene,bone,thrust,sweep,crane){
     assert(!intersects(triangles(bone('RightPalm')),biceps),'rear fist buried in the upper arm')
     const joint=at('RightElbow'),arm=joint.clone().sub(at('RightArm'))
     assert(arm.angleTo(at('RightHand').sub(joint))<150*Math.PI/180,'rear elbow folded on recovery')
+  }
+}
+
+// A lone sweep still catches at .075 (above). After a high recovery the very
+// same shaft is crossing the head at that beat: intercept it in front instead.
+// Play the real cues through the production mixer, including its frame of idle.
+function checkHighCatch(actor,scene,bone,previous,sweeps){
+  const at=(n,x=0,y=0,z=0)=>new T.Vector3(x,y,z).applyMatrix4(bone(n).matrixWorld)
+  const worldQ=()=>bone('LeftHand').getWorldQuaternion(new T.Quaternion())
+  // Ignore shared elbow seams: test only disjoint skin strongly bound to
+  // the upper arm vs the forearm. A wrist-only fix can fold them together.
+  const skin=bone('LeftBiceps'),{skinIndex,skinWeight}=skin.geometry.attributes
+  const region=name=>{
+    const id=skin.skeleton.bones.indexOf(bone(name))
+    return (_,i)=>[0,1,2,3].some(k=>skinIndex.getComponent(i,k)===id&&skinWeight.getComponent(i,k)>.75)
+  }
+  const upper=region('LeftArm'),fore=region('LeftElbow')
+  const draw=(clock,c,age)=>actor.drawCast(clock,{castAction:{...c,id:c.artId||c.id,age}})
+  let time=20
+  for(const next of sweeps){
+    for(let i=0;i<30;i++)actor.drawCast(time+=1/60,{})
+    for(let i=0;i<=Math.ceil(previous.span*60);i++)draw(time+=1/60,previous,Math.min(i/60,previous.span))
+    actor.drawCast(time+=1/60,{})
+    let before=null
+    for(let f=0;f<=28;f++){
+      const age=f/240
+      draw(time+1/60+age,next,age)
+      scene.updateWorldMatrix(true,true)
+      const q=worldQ(),grip=at('LeftHand',-.0246,-.0756,.012),base=at('Saikaze')
+      const gap=grip.sub(base).cross(at('Saikaze',0,1).sub(base).normalize()).length()
+      if(f===18)assert(gap>.05,'guide followed the high shaft through the head')
+      if(f>=23)assert(gap<.01,'guide hand missed the return of the spear')
+      if(f===14||f===16){
+        assert(!intersects(triangles(skin,upper),triangles(skin,fore)),'guide forearm cuts the upper arm')
+      }
+      if(f>=12&&f<=17){
+        const e=at('LeftElbow')
+        assert(e.clone().sub(at('LeftArm')).angleTo(at('LeftHand').sub(e))<115*Math.PI/180,
+          'guide elbow folded its inner skin before the shaft returned')
+      }
+      if(f>=12&&before)assert(before.angleTo(q)<.37,'guide hand snapped round before the catch')
+      before=q
+      if(![16,18,20,22].includes(f))continue
+      const h=at('LeftHand'),forearm=h.clone().sub(at('LeftElbow'))
+      assert(forearm.angleTo(at('LeftHand',0,-1).sub(h))<Math.PI*.46,'folded guide wrist during a high hand-off')
+      const hand=['LeftPalm','LeftDigits','LeftNails'].flatMap(n=>triangles(bone(n)))
+      for(const part of ['LeftBracer','Jinbaori','Profile','Staff']){
+        assert(!intersects(hand,triangles(bone(part))),'guide hand cuts '+part+' before catching the spear')
+      }
+    }
+    time+=1
   }
 }
 

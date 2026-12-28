@@ -576,7 +576,7 @@ let played=0,lent=0
       if(who==='sosuke'){
         const {checkSosukeRig}=await import('./check-sosuke-rig.mjs')
         const move=id=>strikes.find(({c})=>(c.artId||c.id)===id).c
-        await checkSosukeRig(tier,move('tech_spear'),move('arts_relay_7'),move('arts_gale_3'))
+        await checkSosukeRig(tier,move('tech_spear'),move('arts_relay_7'),move('arts_gale_3'),move('arts_banner_2'))
       }
       // Leaving a battle halfway through a change of pose must not leave anything behind.
       const clean=()=>{skin.sample('Idle',2);host.updateMatrixWorld(true);return joints.map(b=>b.matrixWorld.elements.slice())}

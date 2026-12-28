@@ -53,6 +53,11 @@ function walkRooms(map){
       }
       continue
     }
+    const fixed=map.curtain?.ruins?.forge.ladder
+    if(fixed&&t===fixed.foot&&!reached.has(fixed.trigger)){
+      reached.set(fixed.trigger,reached.get(t)+1)
+      queue.push(fixed.trigger)
+    }
     if(map.avenuePlan){
       const ladder=map.avenuePlan.ladders.find(g=>g.open&&t===g.foot)
       const dest=ladder?.trigger
@@ -283,7 +288,7 @@ function explore(map,kit){
   if(map.curtain||map.avenuePlan){
     const w=map.curtain,gates=w?[w.royal,w.outer,w.tree]:map.avenuePlan.seals.slice(0,2)
     if(w)w.winch.open=w.breach.open=w.clock.open=true
-    if(w?.ruins)w.ruins.cart.open=true
+    if(w?.ruins)w.ruins.forge.open=w.ruins.cart.open=true // both detours completed
     const boss=map.curtain?map.zones.get(43).cells[0]:map.zones.get(44).center
     for(let mask=0;mask<1<<gates.length;mask++){
       gates.forEach((gate,i)=>gate.open=!!(mask&(1<<i)))
@@ -296,7 +301,7 @@ function explore(map,kit){
         const trail=[]
         for(let c=t;c;c=tree.get(c)?.to)trail.push(c)
         if(mask<5){
-          assert.equal(trail.indexOf(w.jump.to),w.ruins?119:162,'approach to the Observatory')
+          assert.equal(trail.indexOf(w.jump.to),w.ruins?82:162,'approach to the Observatory')
           assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),w.ruins?78:147,'first four-floor descent')
           assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),7,'front gate to the lord')
         }else{
@@ -322,6 +327,7 @@ function explore(map,kit){
     assert.equal(walkRooms(map),map.tiles.size-map.curtain.ladders.filter(g=>!g.ruin).length)
     for(const g of map.curtain.seals)g.open=false
     for(const g of map.curtain.tideSeals)g.open=false
+    if(map.curtain.ruins)map.curtain.ruins.forge.open=false
     map.curtain.winch.open=map.curtain.breach.open=false
     if(map.curtain.ruins)map.curtain.ruins.cart.open=false
   }
@@ -650,7 +656,7 @@ export function checkCastle(newRun,world,slot,G){
     }
     if(!z.id){
       royalDoors=map.arches.filter(e=>[e.cell,e.other].every(t=>t.id>=750&&t.id<870)).length
-      assert.equal(royalDoors,map.curtain.ruins?156:141)
+      assert.equal(royalDoors,map.curtain.ruins?69:141)
     }
     doors+=map.arches.length;tiles+=map.tiles.size;rooms+=map.zones.size;stops+=map.lift.stops.length
     if(!z.id)continue
@@ -680,11 +686,11 @@ export function checkCastle(newRun,world,slot,G){
   if(east.curtain.ruins)assert(bays.length<=120*.6,'at least 40% of the observatory must be destroyed')
   else assert.deepEqual([bays.length,eastArches],[120,145])
   // Stair 90 now reaches the two remaining landings via three extra bays.
-  const landingTiles=east.curtain.ruins?3:0
+  const fallen=east.curtain.ruins?1:0
   // The replacement exits into 930 and 910 leave two fewer outside links.
   const missingExit=[879,912].filter(id=>!east.zones.has(id)).length
   assert.deepEqual([rooms-bays.length,tiles-bays.reduce((n,z)=>n+z.cells.length,0),doors-eastArches-royalDoors+missingExit,links,stops],
-    [2142-120,105835-349+landingTiles,2939-140-152,38,0])
+    [2142-120-51*fallen,105835-349+(3-202)*fallen,2939-140-152,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   Object.assign(explorer.state.roomExploration.chapterTwoSealRoute,{legacyChapel:true,legacyTowerMask:3})

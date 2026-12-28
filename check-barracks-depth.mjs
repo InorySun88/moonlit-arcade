@@ -2,6 +2,7 @@
 // winch, supplies and story spine remain walkable. Uses actual game journeys.
 import assert from 'node:assert/strict'
 import {clearChartCart} from './check-wall.mjs'
+import {passForge} from './test-royal-forge.mjs'
 import {fallPose,flightGuide} from './dist/workshop-ruins-paths.js'
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
@@ -76,7 +77,7 @@ function step(t,q=pos(t)){
   }
   assert(Math.hypot(q.x-p.x,q.z-p.z,q.y-p.y)<.055,'blocked '+j.state.zone+':'+t.id+' from '+JSON.stringify(p)+' target '+JSON.stringify(q));steps++
 }
-function reach(target){
+function reach(target,foot){
   const tree=m.survey?cellarDirections(target,false):wallDirections(m,target),here=()=>m.at(p.x,p.z,p.y)
   assert(tree.has(here()),'no route '+s.zone+':'+s.node+' → '+target.id)
   step(here())
@@ -84,7 +85,10 @@ function reach(target){
     const t=here(),to=tree.get(t)?.to;assert(to)
     const guide=flightGuide(t,to,p)
     if(guide)step(t,guide.point)
-    else if(t.drop===to){
+    else if(t.drop!==to&&t.h!==to.h&&t.x===to.x&&t.z===to.z){
+      assert(j.interact().ladder===to)
+      p=pos(to);j.enter(p,0);fight()
+    }else if(t.drop===to){
       const d=t.ruinDrop
       if(d)step(t,fallPose(d,0))
       assert(j.interact().drop===to);p=d?fallPose(d,1):pos(to);j.enter(p,0);fight()
@@ -94,6 +98,7 @@ function reach(target){
     if(s.safe&&s.hp<s.maxhp)pray()
   }
   assert.equal(here(),target)
+  if(foot)step(target,foot)
 }
 function through(to){
   const port=j.passage();assert(port?.to===to,'closed portal '+s.zone+':'+s.node+' → '+to)
@@ -199,7 +204,7 @@ reach(w.outer.back)
 assert(j.interact().talk==='gate'&&j.finishBarracks('gate'))
 reach(w.breach.trigger);assert(j.interact().talk==='breach'&&j.finishBarracks('breach'))
 assert.equal(campCount(),20)
-operate(w.royal);operate(w.outer);chest(22,3)
+operate(w.royal);operate(w.outer);passForge(j,reach);chest(22,3)
 clearChartCart(j,reach);operate(w.clock);operate(w.tree)
 reach(at(33));pray();reach(at(43));assert(j.interact().ok);fight()
 assert(s.bosses['0:43']&&!g.open);operate(w.gate);through(1)

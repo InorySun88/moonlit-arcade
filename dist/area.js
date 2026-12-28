@@ -11,17 +11,20 @@ import {regions,roomLabel,floorOf} from './regions.js'
 import {vaultPlan} from './outer-vault-plan.js'
 import {belfries,innerShift} from './outer-belfries.js'
 import {plan as west} from './ward-west.js'
-import {plan as crown,royalBay,newRoyalDoor,markRoyalAscent} from './ward-crown.js'
+import {plan as crown,ruinedCrown,forgeLanding,royalBay,newRoyalDoor,markRoyalAscent} from './ward-crown.js'
 import {plan as clock} from './ward-clock.js'
 import {installCurtain,registerRoyalGuide} from './outer-wall-plan.js'
 
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
-export function buildMap(source){
-  let {rooms,doors,region=0,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[],ruinedWorkshops=true}=source
-  const additions=[belfries,west,crown,clock]
+export function buildMap(spec,previousForge=false){
+  const {region=0,ruinedWorkshops=true}=spec
+  let {rooms,doors,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[]}=spec
+  const collapsed=!region&&ruinedWorkshops&&!previousForge
+  const additions=[belfries,west,collapsed?ruinedCrown:crown,clock]
   if(!region){
+    if(collapsed)rooms=rooms.map(forgeLanding)
     rooms=rooms.concat(vaultPlan.rooms,...additions.map(a=>a.rooms))
     doors=doors.concat(vaultPlan.doors,...additions.map(a=>a.doors))
     bays=bays.concat(vaultPlan.landings,...additions.map(a=>a.landings||[]))
@@ -32,7 +35,7 @@ export function buildMap(source){
   const area=regions[region],lift=spire(area,span),deckHeight=lift.height
   const tiles=new Map(),zones=new Map(),walls=[],arches=[],posts=new Map(),steps=[],blocks=[]
   const links=new Set(doors.map(([a,b])=>pair(a,b)))
-  if(!region&&ruinedWorkshops)ruinEdges(links,pair)
+  if(!region&&ruinedWorkshops)ruinEdges(links,pair,previousForge)
   const key=(u,v)=>u+','+v
   // A shaft may cross both a street and a roof. Follow the nearest deck continuously.
   function atLevel(u,v,y){
@@ -116,14 +119,12 @@ export function buildMap(source){
     const {id,u,v,x,z,h}=cell
     for(let i=0;i<4;i++){
       const [du,dv]=dirs[i],other=beside(cell,i)
-      const bay=!region&&royalBay(cell,other)
+      const bay=!region&&!collapsed&&royalBay(cell,other)
       if(other&&(other.id===id&&bay!=='screen'||i>=2))continue
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
       const broadStair=region===1&&i===0&&abs(x)<8&&u>=33&&u<40
       const offset=other&&offsets.get(pair(id,other.id))
-      // A narrow service door reconnects the old distinct outer gallery (765/773) to
-      // its original floor; it cannot cross any progression partition.
-      const shoulderExit=!region&&ruinedWorkshops&&id===763&&other?.id===765&&u===54&&v===41
+      const shoulderExit=previousForge&&id===763&&other?.id===765&&u===54&&v===41
       const portal=shoulderExit||bay==='portal'||other&&(offset==null||offset===(nx?u:v-46))&&links.has(pair(id,other.id))&&
         (broadStair||!found.has(pair(id,other.id)))
       const edge={x:cx,z:cz,h:max(h,other?.h??h),base:min(h,other?.h??h),nx,nz,angle:-i*Math.PI/2,cell,other}
@@ -225,8 +226,10 @@ export function buildMap(source){
   }
   const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts),arches,west.reserveDoors):null
   if(curtain&&ruinedWorkshops){
-    installRuins(zones,arches,curtain,block,walls)
-    curtain.intactPlan=()=>buildMap({...source,ruinedWorkshops:false})
+    installRuins(zones,arches,curtain,block,walls,previousForge)
+    // Only a pre-collapse save inside this wing needs a second collision map.
+    if(collapsed)curtain.ruins.previousForge=()=>buildMap(spec,true)
+    curtain.intactPlan=()=>buildMap({...spec,ruinedWorkshops:false})
   }
   // Keep the two warded pockets separate in walk and campaign-map checks.
   if(curtain)for(const [id,,,,,,,,,level] of west.rooms){
@@ -350,7 +353,10 @@ export function areaMap(compiled,id,entry,north,chapel){
       zone.focus={x:anchor.x,z:anchor.z}
     }
   }
-  if(id===0){markRoyalAscent(map.zones);if(map.curtain.ruins)moveRuinPacing(map.zones)}
+  if(id===0){
+    if(map.curtain.ruins)moveRuinPacing(map.zones)
+    else markRoyalAscent(map.zones)
+  }
   // Leave the room centre for its scripted encounter, vault or rest point.
   if(spec&&!map.keep)for(const g of map.survey.devices){
     const r=compiled[id].nodes[g.id]

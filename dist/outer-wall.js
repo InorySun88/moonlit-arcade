@@ -29,7 +29,7 @@ export function buildOuterWall(parts){
   buildVotives(parts)
   const actions=[observatoryGrilles(parts),outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
     hardware(parts,winch,winch.exit),hardware(parts,winch,winch.west),...layout.curtain.devices
-    .filter(g=>!g.ruin&&!g.ruinBlocked&&(g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach)).map(g=>hardware(parts,g))].filter(Boolean)
+    .filter(g=>g!==layout.curtain.ruins?.forge&&!g.ruin&&!g.ruinBlocked&&(g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach)).map(g=>hardware(parts,g))].filter(Boolean)
   return (dt,pos)=>{for(const tick of actions)tick(dt,pos)}
 }
 
@@ -125,9 +125,10 @@ const decor={
 
 function stonework(parts){
   const {layout,put,box,kit:k,m,cube,arch,plane,lanterns}=parts
+  const royal=t=>layout.curtain.ruins&&t.id>=750&&t.id<870
   // The observatory slab starts 8.40 m above the lower paving.
   const observatory=t=>layout.curtain.ruins&&t.id>=870&&t.id<990
-  const height=t=>t.h+(observatory(t)?8.44:
+  const height=t=>t.h+(royal(t)?8.42:observatory(t)?8.44:
     t.id===43?14.5:t.h<0||t.id>=600&&t.id<990||t.id>=86&&t.id<=91?8.04:9.6)
   const fitting=wallFittings(parts,true),used=new Map()
   const spandrel=new T.Shape().moveTo(-3.81,0).lineTo(-2.28,0)
@@ -135,6 +136,9 @@ function stonework(parts){
     .lineTo(3.81,0).lineTo(3.81,2.86).lineTo(-3.81,2.86).closePath()
   const haunch=new T.ExtrudeGeometry(spandrel,{depth:.87,bevelEnabled:false,curveSegments:12}).translate(0,0,-.435)
   function dress(t,nx,nz,r,tall=1,late=false){
+    // The switchbacks turn against the rebuilt walls. Keep furniture off
+    // the landings and the approach to the narrow sighting window.
+    if(royal(t)&&(t.ruinRoom||t.ruinGlimpse||t.ruinShaft||t.fracture||[751,755,763,799,791,827].includes(t.id)))return
     const choices=decor[t.id]
     // Keep the elbows, the drop landings and the inspection ladder clear.
     if(t.id>=870&&(t.ruinRoom||t.ruinShaft||t.ruinBrokenDeck))return
@@ -168,10 +172,11 @@ function stonework(parts){
     p(k.giltRib,m.bronze,0,.34,.67,2.49,7.84*tall,.079,gold)
     for(const a of sides)p(k.clusteredPier,m.edge,a*3.53,0,.43,.27,8.84*tall,.27,ash)
   }
-  // An indoor flight or inspection shaft opens the floor between rooms.
-  // Only damage to the roof itself opens the observatory to the sky.
-  const roof=t=>!t.ruinRoof&&!t.ruinBalcony&&(observatory(t)?
-    !t.above||t.above.h-t.h>9:!t.above&&!t.ruinShaft&&!t.ruinRoom)
+  // Only a neighbouring floor can cap a room. The observatory's indoor
+  // stairs and sight wells end under a roof unless the shell is broken.
+  const roof=t=>!t.ruinRoof&&!t.ruinBalcony&&
+    (!t.above||(royal(t)||observatory(t))&&t.above.h-t.h>9)&&
+    (observatory(t)||!t.ruinShaft&&!t.ruinRoom)
   for(const zone of layout.zones.values()){
     if(zone.grotto||!zone.inside)continue
     const {x,z}=zone.cells[0],top=height(zone.cells[0]),range=observatory(zone)?190:104
@@ -237,7 +242,8 @@ function stonework(parts){
       }
     }
   }
-  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.ruinDrop&&!e.ruinLintel&&!e.ruinBarrier)portal(e)
+  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.stair?.sunStair&&e!==layout.curtain.ruins?.forge.edge&&!e.ruinDrop&&
+    (!e.ruinBarrier||royal(e.cell)&&!e.stair))portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
     if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue

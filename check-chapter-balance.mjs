@@ -6,16 +6,10 @@ import {spawn} from 'node:child_process'
 import {checkCrownRun,checkCrownCohorts} from './area01-crown-contract.mjs'
 import {gzipSync} from 'node:zlib'
 import {availableParallelism} from 'node:os'
-import {buildMap} from './dist/area.js'
-import area from './dist/area.json' with {type:'json'}
 const path=process.argv[2]
 const plan=[['normal',96],['completion',24]]
 function verify(rows){
   assert.equal(rows.length,120)
-  // Preserve the intact map's minimum collision density per floor bay.
-  // A destroyed room no longer carries its furniture or its wall colliders.
-  const map=buildMap(area)
-  const minSolids=5000*map.tiles.size/buildMap({...area,ruinedWorkshops:false}).tiles.size
   for(const [kind,n] of plan){
     const a=rows.filter(r=>r.kind===kind).sort((l,r)=>l.seed-r.seed)
     assert.equal(a.length,n)
@@ -23,7 +17,8 @@ function verify(rows){
       assert.equal(r.seed,1400009+104729*i+(kind==='completion'?700001:0))
       assert.equal(r.route,i%3)
       assert.equal(r.walkSpeed,1.69)
-      assert(r.solidColliders>minSolids&&r.solidColliders<7000)
+      if(r.forgeReturn)assert.equal(r.solidColliders,4658)
+      else assert(r.solidColliders>5000&&r.solidColliders<7000)
       assert(Math.abs(r.walkSeconds-r.metres/r.walkSpeed)<2,'walking clock does not match the distance')
       assert.deepEqual(r.starter.deck,{katana_basic:14,katana_combo:3,katana_retreat:3})
       assert.deepEqual(r.starter.gear.weapon,['solo_katana_01','common',0])
@@ -41,14 +36,14 @@ function verify(rows){
         // Historical cohorts predate one or both sealed wings.
         if(r.deferredDepthChests)assert.deepEqual(r.deferredDepthChests,[669,675,703,705,712,742,743])
         if(r.deferredCampChests)assert.deepEqual(r.deferredCampChests,[620,624,629,630])
-        assert.equal(new Set(r.chests).size,67-(r.deferredDepthChests?.length||0)-(r.deferredCampChests?.length||0))
+        assert.equal(new Set(r.chests).size,(r.forgeReturn?64:67)-(r.deferredDepthChests?.length||0)-(r.deferredCampChests?.length||0))
         // Archived runs touched 22 generic altars; current completion runs pray at real statues.
         if(r.shrines)assert(new Set(r.shrines).size>=3)
         else assert.equal(new Set(r.altars).size,22)
         const west=r.royalReturnGates??0 // archived cohorts predate the Royal Works return latches
         if(r.ruinsLayout){
-          assert.equal(west,0);assert.equal(r.retiredRuinsGates,10);assert.equal(r.ruinReturnLadders,2)
-          assert.equal(r.shortcuts,16) // original operating seals minus the ten physically ruined doors
+          assert.equal(west,0);assert.equal(r.retiredRuinsGates,r.forgeReturn?3:10);assert.equal(r.ruinReturnLadders,2)
+          assert.equal(r.shortcuts,r.forgeReturn?15:16)
         }else{
           if(Object.hasOwn(r,'royalReturnGates'))assert.equal(west,6)
           assert.equal(r.shortcuts-west,r.deferredCampChests?20:21)
@@ -57,10 +52,10 @@ function verify(rows){
         if(Object.hasOwn(r,'westApproachSteps')&&Object.hasOwn(r,'eastDescentSteps')){
           // West and east are independently measured; the original remainder is neither.
           assert.equal(r.royalReturnGates,0)
-          assert.equal(r.westApproachSteps,(r.ruinsLayout?[93,93,121]:[136,136,166])[r.route])
+          assert.equal(r.westApproachSteps,(r.forgeReturn?[66,66,92]:r.ruinsLayout?[93,93,121]:[136,136,166])[r.route])
           // The broken skywalk adds an eight-bay round trip before the descent.
-          assert.equal(r.eastDescentSteps,r.ruinsLayout?r.chartCart?88:80:147)
-          if(r.ruinsLayout){assert.equal(r.retiredRuinsGates,10);assert.equal(r.ruinReturnLadders,0)}
+          assert.equal(r.eastDescentSteps,r.ruinsLayout?r.chartCart?86:80:147)
+          if(r.ruinsLayout){assert.equal(r.retiredRuinsGates,r.forgeReturn?3:10);assert.equal(r.ruinReturnLadders,0)}
           assert.equal(r.steps-r.westApproachSteps-r.eastDescentSteps,[65,67,71][r.route])
           if(r.route===2)assert.deepEqual(r.royalWell,{room:773,extra:8})
           else assert(!Object.hasOwn(r,'royalWell'),'only the well route spends those eight steps')

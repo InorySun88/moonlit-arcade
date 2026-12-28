@@ -4,6 +4,7 @@ import {opening,openings,ladderAxis} from './workshop-ruins.js'
 import {workshopFractures} from './workshop-fractures.js'
 import {observatoryCollapse} from './observatory-collapse.js'
 import {front} from './outer-gate.js'
+import {royalCollapse} from './royal-collapse.js'
 // Opaque slabs use the same height sampler and footprint as movement. No textures, art
 // downloads, physics actor, transparent sorting, or geometry allocated inside the frame loop.
 function surface(nx,nz,point){
@@ -32,9 +33,9 @@ export function ruinsFlight({put,box,cube,m},{x,z,base,h,dx,dz,length,width,kind
 }
 export function ruinsScenery(parts){
   const {scene,layout,put,box,cube,m,stage}=parts
-  const fragments=workshopFractures(parts)
-  const crossing=observatoryCollapse(parts,fragments)
-  const {sleeve,stud,scantling,course,bond,spall,timber,lip,chips}=fragments
+  const rocks=workshopFractures(parts),cart=royalCollapse(parts,rocks)
+  const crossing=observatoryCollapse(parts,rocks)
+  const {sleeve,stud,scantling,course,bond,spall,timber,lip,chips}=rocks
   const {shafts,lifts}=layout.curtain.ruins,items=[]
   for(const shaft of shafts){
     const {x,z,cells,color,material}=shaft,{lo,hi}=opening,mid=(lo+hi)/2,w=hi-lo,top=cells.at(-1).h,bottom=cells[0].h
@@ -204,6 +205,7 @@ export function ruinsScenery(parts){
     }})
   }
   return (dt,p)=>{
+    cart(dt,p)
     crossing(dt,p)
     for(const item of items){const {g,x,z,group}=item;group.visible=!stage.value&&Math.hypot(p.x-x,p.z-z)<110
     if(item.open!==g.open){item.write(g.open);item.open=g.open}}}

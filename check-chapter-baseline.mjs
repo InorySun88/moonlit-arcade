@@ -42,7 +42,11 @@ const grab=stage=>{
     assert.equal(saved.avenueRevision,1)
     delete saved.avenueRevision
   }
-  if(j.map.curtain.ruins&&(!root||Object.hasOwn(saved,'observatoryRevision'))){
+  if(j.map.curtain.ruins?.forge){
+    assert.equal(saved.forgeRevision,1)
+    delete saved.forgeRevision
+  }
+  if(j.map.curtain.ruins?.cart){
     assert.equal(saved.observatoryRevision,2)
     delete saved.observatoryRevision
   }

@@ -666,7 +666,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       }
       if(!id){
         for(const g of area.curtain.devices)if(!g.ruinBlocked&&g.trigger.zone===z&&
-          (g===area.curtain.ruins?.cart?g.open:g!==winch&&g!==area.curtain.royal||discovered(g)))
+          (g!==area.curtain.ruins?.cart||g.open)&&
+          (g!==area.curtain.ruins?.forge||g.seen||g.open)&&(g!==winch&&g!==area.curtain.royal||discovered(g)))
           mark(drawn,b,g.trigger.u+.5,g.trigger.v+.5,'horn'+(g.open?' raised':''))
         if(z.type==='休息'||z.type==='入口')mark(drawn,b,z.cells[0].u+.45,z.cells[0].v+.25,'votive')
         for(const t of z.caches||[])if(trip.unopened(t))mark(drawn,b,t.u+.78,t.v+.23,'cache')

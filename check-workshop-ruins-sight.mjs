@@ -1,4 +1,5 @@
 import fs from 'node:fs';import assert from'node:assert/strict';import * as T from './dist/vendor/three.js';import{buildMap}from'./dist/area.js';import{buildCastle}from'./dist/castle.js';import{solidKit}from'./dist/geometry.js';import{lighting}from'./dist/light.js';import{ruinLookout}from'./dist/workshop-ruins.js';import{loadTestRules}from'./load-test-rules.mjs';
+import {seesStair} from './dist/royal-breach.js'
 import {worldPoint} from './dist/workshop-ruins-paths.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8');loadTestRules(read)
 const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:true}),scene=new T.Scene(),model=buildCastle(scene,map,solidKit(JSON.parse(read('sculta.json'))),lighting(scene,{}))
@@ -150,8 +151,7 @@ for(const s of map.curtain.ruins.shafts) for(const t of [s.cells[0],s.cells.at(-
 
 // Each sightline must reach the OTHER storey's binding through the same missing slab.
 for(const [id,x,z,u,y,d] of [
- [987,79.96,-438.02,76.63,19.76,-437], [955,79.04,-438.93,78.23,28.24,-437.18],
- [859,-53.77,-420.24,-57.03,19.67,-419.30], [823,-55.66,-418.8,-55.48,26.39,-420.37]
+ [987,79.96,-438.02,76.63,19.76,-437], [955,79.04,-438.93,78.23,28.24,-437.18]
 ]){
  const h=map.zones.get(id).cells[0].h,eye=new T.Vector3(x,h+1.68,z),t=map.at(eye.x,eye.z,h)
  assert.equal(t.id,id)
@@ -161,6 +161,35 @@ for(const [id,x,z,u,y,d] of [
  assert.equal(hit?.object.geometry.name,'Fracture · sleeve','obstructed broken rafter from '+id)
  assert(hit.point.distanceTo(target)<.4,'wrong binding from '+id)
  console.log('broken rafter from',id,hit.distance.toFixed(2),'m')
+}
+
+// Test the furnished sightline, independently of the runtime frustum test.
+{
+ const c=map.curtain.ruins.forge,t=c.watch,cart=new T.Vector3(c.x+1.34,1.39,c.z)
+ const first=(a,b,objs)=>new T.Raycaster(a,b.clone().sub(a).normalize(),.035,a.distanceTo(b)+.3).intersectObjects(objs,false)[0]
+ function checkView(eye,target){
+   const {cam,objs}=viewFrom(t,eye,target)
+   assert(seesStair(c,cam))
+   assert.equal(first(eye,c.wheel,objs)?.object.geometry.name,'Royal sun wheel')
+   assert(c.treads.filter(p=>first(eye,p,objs)?.point.distanceTo(p)<.3).length>=2,'actual west stair is obscured')
+ }
+ for(const [dx,dz] of [[1.59,-.25],[1.04,1.12]]){
+   const eye=new T.Vector3(t.x+dx,t.h+1.22,t.z+dz)
+   walkTo(t,eye)
+   checkView(eye,c.wheel.clone().add(new T.Vector3(0,-8,-2)))
+ }
+ // Walk right up to the rubble and turn left at the normal shoulder offset.
+ const stop={x:t.x,y:t.h,z:t.z}
+ for(let i=0;i<32;i++)map.walk(stop,0,-.08,.29)
+ const shoulder=new T.Vector3(stop.x+3.55,stop.y+.914,stop.z-.252)
+ checkView(shoulder,shoulder.clone().add(new T.Vector3(-1,0,0)))
+ const approach=map.zones.get(754).cells[0]
+ for(const x of [-1.94,0,1.94])for(const d of [0,7.6,13,16.94]){
+   const eye=new T.Vector3(c.trigger.x+x,1.42,c.z+22.8-d),{objs}=viewFrom(approach,eye,cart)
+   assert(first(eye,cart,objs)?.distance<eye.distanceTo(cart)-.8,'cart exposed before turn')
+ }
+ const eye=new T.Vector3(c.trigger.x+2,1.42,c.z),{objs}=viewFrom(c.trigger,eye,cart)
+ assert.equal(first(eye,cart,objs)?.object.name,'Outer Wall · Royal cart wheel')
 }
 
 // A full-width landing or a handrail continued past its return can visibly

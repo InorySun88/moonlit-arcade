@@ -59,7 +59,17 @@ follow(zone(0).cells[0],w.breach.trigger,false)
 follow(w.breach.trigger,w.winch.trigger,false);campRoute(634,w.breach.trigger,false)
 w.winch.open=true;follow(w.winch.trigger,w.outer.back,false);campRoute(636,w.outer.back,false)
 follow(w.outer.back,w.breach.trigger,true);campRoute(634,w.breach.trigger,true)
-w.breach.open=true;follow(w.breach.trigger,w.jump.from,true)
+w.breach.open=true
+const cart=w.ruins.forge
+follow(w.breach.trigger,cart.watch,true)
+for(const txt of [zh,en])assert.doesNotMatch(wallGuide(w,751,true,true,txt,true,cart.trigger),/carpet|runner|毯/i,
+  'the forge sign must not direct the player along a removed floor marking')
+assert.match(wallGuide(w,791,true,true,zh,true,cart.watch),/左/)
+cart.seen=true;w.revision++
+follow(cart.watch,cart.trigger,true)
+assert.match(wallGuide(w,751,true,true,zh,true,cart.trigger),/推得动/)
+cart.open=true;w.revision++
+follow(w.breach.trigger,w.jump.from,true)
 if(w.ruins){
   const {cart}=w.ruins
   follow(w.jump.to,cart.watch,true)
@@ -71,7 +81,7 @@ follow(w.jump.to,w.clock.trigger,true)
 // The forecourt shortcut does not shorten the climb. A felled tree does.
 w.royal.open=w.outer.open=true;follow(w.breach.trigger,w.jump.from,true)
 w.clock.open=w.tree.open=true;follow(w.breach.trigger,zone(43).cells[0],true);follow(w.clock.trigger,zone(43).cells[0],true)
-for(const id of [763,86,795,88,843])assert(!wallGuide(w,id,true,true,zh,true),'no climb once the rift is bridged')
+for(const id of [763,86,798,88,843])assert(!wallGuide(w,id,true,true,zh,true),'no climb once the rift is bridged')
 // The same rooms point toward the post until the route via the outer gate
 // AND the fallen tree is usable. Opening the Royal Works door is optional.
 for(const royal of [false,true])for(const fallen of [false,true])for(const outer of [false,true]){

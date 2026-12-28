@@ -794,7 +794,8 @@ async function boot(){
     const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
-    const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk&&knowsJuzo(trip.state)&&!trip.state.worldState?.flags?.field_post_juzo_departed?txt('Juzo','重藏'):
+    const goal=trail.target===map.curtain?.ruins?.forge.watch?txt('Upper gallery','上层回廊'):
+      trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk&&knowsJuzo(trip.state)&&!trip.state.worldState?.flags?.field_post_juzo_departed?txt('Juzo','重藏'):
       trail.target===map.curtain?.winch.exit.other?txt('Barracks Gate','军营正门'):
       trail.target===map.curtain?.outer.back&&trail.auto?txt('Fujino','藤乃'):txt(z.en,z.name)
     const tag=goal+' · '+Math.round(metres)+' m'
@@ -1242,6 +1243,8 @@ async function boot(){
         stamp()
         if(view==='walk'&&!tour&&trip.active){
           play.walk(player,yaw,!vista&&!paused()?footDistance:0)
+          if(map.curtain?.ruins&&trip.state.node===791&&
+             trip.observeForge(player,yaw,!ride&&!vista&&!portrait&&!paused()&&!duel.active?camera:null,dt))play.fieldUI(true)
           if(trip.state.node===493&&map.curtain?.ruins&&!vista&&!paused()&&!duel.active&&
             trip.observeStarBridge(player,yaw,camera))play.fieldUI(true)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){

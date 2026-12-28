@@ -100,6 +100,11 @@ for(const z of bays)if(!lost.includes(z))for(const t of z.cells){
   assert(q?.id===z.id&&q.h===t.h,'surviving bay lost original floor '+z.id)
 }
 console.log('Observatory collapse:',lost.length,'of',bays.length,'rooms and',slabs.length,'floor cells lost. Over half torn away:',half)
+assert.equal(original.zones.size-area.zones.size-lost.length,51)
+const smith=area.curtain.ruins.forge
+assert(!area.clear(smith.x,smith.z,.29,0,0))
+smith.open=true
+assert(area.clear(smith.x,smith.z,.29,0,0))
 // The pre-impact layout keeps all shutters. Only grilles with two surviving
 // rooms can rise in the ruined map.
 const oldReturns=original.curtain.observatory.flatMap(c=>c.shutters)
@@ -142,6 +147,7 @@ while(queue.length){
   const c=queue.pop()
   if(visited.has(c))continue
   visited.add(c)
+  if(c===smith.ladder.low)queue.push(smith.ladder.high)
   if(c.mirror)queue.push(c.mirror.end)
   if(c.drop){
     if(c.ruinDrop){
@@ -189,8 +195,8 @@ while(queue.length){
 assert.equal(visited.size,area.tiles.size-area.curtain.ladders.filter(g=>!g.ruin).length)
 assert.equal(routes,2*edges.length)
 assert.equal(ruinedDirections,2*edges.filter(e=>e.ruinBarrier).length)
-assert.equal(flights,18);assert.equal(drops,9)
-assert.equal(closedPartitions,6,'both directions of the three furnace screens stay solid')
+assert.equal(flights,6);assert.equal(drops,5)
+assert.equal(closedPartitions,0,'the water aisle now uses whole walls')
 assert.equal(area.walls.filter(w=>w.exit).length,0)
 assert(area.steps.length>=27&&area.steps.every(s=>s.large))
 // The first rendered slab already rises one step above the lower landing.
@@ -313,7 +319,7 @@ for(const speed of [.41,1.69,4.15]){
 }
 // The same flight of 28 treads in both directions, sampled from heel to toe. On a
 // descent the boot rolls off its ball at the nosing, with the toe past the edge.
-const stair=area.steps.find(s=>s.large&&s.dz===-1)
+const stair=area.steps.find(s=>s.large&&!s.ruinRamp&&s.dz===-1)
 const feet=['left foot','right foot'].map(n=>y.root.getObjectByName(n))
 for(const sign of [-1,1]){
   const p=y.root.position,dt=1/60
@@ -359,8 +365,8 @@ for(let i=0;i<45;i++){
 assert(Math.max(...contacts(area))<.01,'boot above stair after stopping')
 for(const sign of [1,-1]){
   const p=y.root.position
-  const east=area.steps.find(s=>s.dx===1&&s.base===0)
-  p.set(east.x-(sign>0?east.length+.62:-.46),sign>0?0:rise,east.z)
+  const east=area.steps.find(s=>s.dx===1&&s.large&&!s.rubble&&!s.ruinRamp)
+  p.set(east.x-(sign>0?east.length+.62:-.46),sign>0?east.base:east.h,east.z)
   y.root.rotation.y=sign*Math.PI/2
   stairPose(1,0)
   for(let i=0;i<110;i++){

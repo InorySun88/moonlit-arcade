@@ -22,10 +22,13 @@ function sosukeCloth(scene){
       if(!walking)return
       // Only open the panel where the knee overtakes its animated fold.
       v.copy(shin.position).applyQuaternion(thigh.quaternion).add(thigh.position)
-      const gap=sign*Math.max(0,Math.min(.095,v.z-.055,v.z-skirt.position.z-.03))*fade(sign*v.x,.015,.14)
+      const ahead=Math.max(0,Math.min(.095,v.z-.055,v.z-skirt.position.z-.03))
+      const gap=sign*ahead*fade(sign*v.x,.015,.14)*fade(v.y,-.45,-.425)
+      // Tuck the upper fold under the passing hand until the thigh rises or swings forward.
+      const open=Math.max(fade(v.y,-.44,-.4),fade(v.z,.15,.2))
       skirt.position.x+=gap
-      gusset.position.x+=gap*(.2+.8*fade(v.y,-.435,-.29))
-      gusset.rotation.z+=2*gap
+      gusset.position.x+=gap*(open*(.4+.8*fade(v.y,-.435,-.29))-.2)
+      gusset.rotation.z+=gap*(3*open-1)
       hem.position.x+=gap*.5
     }
   })

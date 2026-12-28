@@ -25,6 +25,17 @@ async function checkCloth(tier,thrust){
   const hero=createYinling(null),{actor}=await castGuest(hero,'sosuke').ready
   actor.show()
   const scene=hero.root.getObjectByName('Cast sosuke '+tier),bone=name=>scene.getObjectByName(name)
+  // Lifting the mantle exposes the top of each deltoid. Match directed
+  // edges by position because the material seam duplicates its vertices.
+  const {index,attributes:{position:p}}=bone('LeftBiceps').geometry
+  const rim=new Map(),point=i=>[p.getX(i),p.getY(i),p.getZ(i)].join(',')
+  for(let i=0;i<index.count;i++){
+    const a=index.getX(i),b=index.getX(i-i%3+(i+1)%3)
+    if(Math.abs(p.getX(a))<.16||Math.min(p.getY(a),p.getY(b))<1.5468)continue
+    const x=point(a),y=point(b),key=x<y?x+' '+y:y+' '+x
+    rim.set(key,(rim.get(key)||0)+(x<y?1:-1))
+  }
+  assert(rim.size>0&&[...rim.values()].every(n=>!n),'unsealed or reversed shoulder cap')
   // The rails and studs used to stay behind on the pelvis as the plate tilted.
   const trim=bone('BuckleEdge'),{position,skinIndex,skinWeight}=trim.geometry.attributes
   const spine=trim.skeleton.bones.indexOf(bone('Spine'))
@@ -36,13 +47,17 @@ async function checkCloth(tier,thrust){
   }
   assert(studs>0)
   const fold=bone('LeftGusset'),dt=1/60
-  let peak=0
-  for(let i=1;i<=90;i++){
-    hero.pose(i*dt,dt,4.15,0,0,0,()=>0,4.15)
-    actor.walk(i*dt,dt,4.15)
+  let peak=0,tucked=false,speed=0
+  for(let i=1;i<=104;i++){
+    const wish=i<=90?4.15:0
+    speed+=(wish-speed)*(1-Math.exp(-13*dt))
+    hero.pose(i*dt,dt,speed,0,0,0,()=>0,wish)
+    actor.walk(i*dt,dt,speed)
     peak=Math.max(peak,fold.rotation.z)
+    if(fold.rotation.z<-.005)tucked=true
   }
   assert(peak>.05&&peak<.2,'coat should open for the knee without accumulating offsets')
+  assert(tucked,'upper fold must tuck back as the leg comes down')
   actor.drawCast(2,{})
   assert(Math.abs(fold.rotation.z)<1e-6,'walk adjustment leaked into idle')
   for(const age of [0,.1])actor.drawCast(3+age,{castAction:{...thrust,id:'tech_spear',age}})

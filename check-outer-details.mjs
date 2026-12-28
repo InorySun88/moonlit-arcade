@@ -133,6 +133,24 @@ function visibleMeshes(p,h){
 }
 const w=map.curtain,start=map.zones.get(0).cells[0],throne=map.zones.get(43).cells[0]
 assert.equal(map.lift.stops.length,0)
+// Room 636 turns a corner: sample both orientations of the actual runner, not its source text.
+{
+  const {carpet,bronze,glow}=lights.surfaces,down=new T.Vector3(0,-1,0)
+  const route=wallDirections(map,map.zones.get(43).cells[1],false)
+  for(const t of map.zones.get(636).cells){
+    const to=route.get(t).to,forward=new T.Vector3(to.x-t.x,0,to.z-t.z).normalize()
+    const right=new T.Vector3(-forward.z,0,forward.x),foot=new T.Vector3(t.x,t.h+.18,t.z)
+    castle.update(foot);scene.updateMatrixWorld(true)
+    const meshes=scene.children.filter(o=>o.visible&&o.isInstancedMesh&&o.count&&[carpet,bronze,glow].includes(o.material))
+    for(const o of meshes)o.computeBoundingSphere()
+    const surface=(across,along)=>new T.Raycaster(foot.clone().addScaledVector(right,across)
+      .addScaledVector(forward,along),down,0,.18).intersectObjects(meshes,false)[0]?.object.material
+    assert.equal(surface(.08,.55),carpet,'sword blade still covers the runner')
+    assert.equal(surface(.003,1.56),carpet,'sword glint still floats over the runner')
+    assert.equal(surface(.983,.1),bronze,'lost the gold border')
+    assert.equal(surface(0,3.03),bronze,'lost the embroidered star')
+  }
+}
 // Check the installed solids on both sides of the gate at the same world
 // coordinates. Three parallel sections distinguish a wall from a line of props.
 {

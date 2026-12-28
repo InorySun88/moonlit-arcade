@@ -70,20 +70,8 @@ function casting({put,kit:k,m,ring,drum},broken,Z){
 
 export function buildNave(parts){
   const {put,layout,kit:k,m,plane}=parts
-  // The inlaid swords always tell the first journey, even on a late save.
-  const sword=new T.Shape()
-  sword.moveTo(0,2.26)
-  for(const [x,y] of [[.132,.99],[.104,-.62],[.643,-.37],[.445,-.72],[.071,-.88],
-    [.054,-1.39],[.161,-1.54],[0,-1.83],[-.161,-1.54],[-.054,-1.39],[-.071,-.88],
-    [-.445,-.72],[-.643,-.37],[-.104,-.62],[-.132,.99]])sword.lineTo(x,y)
-  const fuller=new T.Path()
-  fuller.moveTo(0,1.63)
-  fuller.lineTo(.044,-.41)
-  fuller.lineTo(0,-.59)
-  fuller.lineTo(-.044,-.41)
-  sword.holes.push(fuller)
-  const blade=new T.ShapeGeometry(sword)
-  const pattern=[blade]
+  // Keep the runner's embroidered trim; live wayfinding belongs on the minimap.
+  const pattern=[]
   for(const s of sides){
     for(const a of [.983,1.119])pattern.push(plane.clone().scale(a<1?.046:.014,7.6,1).translate(s*a,0,0))
     for(let i=-3;i<=3;i++)pattern.push(k.star.clone().scale(.076,.159,.022).translate(1.05*s,i*1.068,0))
@@ -97,7 +85,6 @@ export function buildNave(parts){
     const w=ruinHole?1.06:ruinRoom&&ruinCuts?1.26:2.36
     put(plane,m.carpet,x,h+.014,z,w,7.6,1,0xffb2b0,r,-quarter,0,64)
     put(inlay,m.bronze,x,h+.022,z,w/2.36,1,1,gold,r,-quarter,0,48)
-    put(k.star,m.glow,x-sin(r)*1.56,h+.026,z-cos(r)*1.56,.054,.39,.014,amber,r,-quarter)
     for(const a of joins){
       const d=3.8-w/2,u=x-sin(a)*(3.8-d/2),v=z-cos(a)*(3.8-d/2)
       put(plane,m.carpet,u,h+.014,v,w,d,1,0xffb2b0,a,-quarter,0,64)

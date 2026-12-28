@@ -57,7 +57,8 @@ export function standingCombatPreview(skin,driver){
       markers.visible=!!body
       if(!body)return false
       const age=t-started,clock=animated?Math.max(0,age)%modes[selected].duration:0
-      driver.combat(clock,sharedPreviewPose(selected,age,animated))
+      const pose=sharedPreviewPose(selected,age,animated)
+      driver.combat(clock,pose)
       body.fight()
       // Makoto's rigid plates and upper arm share a socket on the clavicle.
       // Follow the lift without forearm twist, sliding clear of the collar.
@@ -70,6 +71,9 @@ export function standingCombatPreview(skin,driver){
         const lift=point.crossVectors(rest,aim).length()
         plate.position.copy(arm.position).addScaledVector(aim,.07*lift)
         plate.position.x+=.03*lift
+        // The driver rolls a weapon through the cut. Makoto is unarmed.
+        // Keep the fist in line with the forearm through the follow-through.
+        if(pose.cut||pose.follow)body.bones['right hand'].quaternion.slerp(swing.identity(),Math.min(1,pose.cut+pose.follow))
       }
       scene.updateWorldMatrix(true,true)
       for(const {name,dot} of hands){

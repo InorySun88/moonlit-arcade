@@ -248,6 +248,13 @@ assert(images>=100)
     const idle=draw(0,false);checkPose()
     preview.next(0)
     assert(draw(1,false).distanceTo(idle)>.4)
+    const fist=bones['right hand']
+    for(const t of [1,1.23,1.35]){
+      draw(t,true)
+      // Palm centre in the glove, measured from Hand.R on both exports.
+      v.set(-.003,-.057,.008).applyQuaternion(fist.quaternion)
+      assert(v.angleTo(fist.position)<Math.PI/5,tier+' right fist folds on the follow-through at '+t)
+    }
     for(const t of [0,.25,.5,.65,.75,.8,.85,1,1.35,1.75,2.1]){draw(t,true);checkPose()}
     preview.next(0)
     assert(draw(.4,false).distanceTo(idle)>.08)

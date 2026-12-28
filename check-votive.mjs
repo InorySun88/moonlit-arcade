@@ -26,7 +26,15 @@ for(const layout of [buildMap(area),buildMap({region:1,rooms,doors}),cellarFloor
   for(const zone of sites){
     const t=zone.shrine||zone.center||zone.cells[0],a=votiveAt(zone)
     assert(!layout.clear(a.x,a.z,.29,0,a.y),zone.name)
+    const cart=layout.curtain?.ruins?.cart
+    if(t===cart?.trigger){
+      // The blocked north doorway must not occupy the kneeling pose or its approach.
+      for(let i=0;i<=15;i++)assert(layout.clear(t.x,t.z-i*.1,.29,0,t.h),zone.name)
+      assert(!layout.clear(t.x,t.z-3,.29,0,t.h))
+      cart.open=true
+    }
     for(let i=-30;i<=30;i++)assert(layout.clear(t.x,t.z+i*.1,.29,0,t.h),zone.name)
+    if(t===cart?.trigger)cart.open=false
   }
   shrines+=sites.length
 }

@@ -46,6 +46,21 @@ function viewFrom(t,eye,target){
  }
  console.log('Observatory walls opaque at eye level:',walls.length,'with high chips:',walls.filter(e=>e.starScar).length)
 }
+// The broken globe has fallen into the side gate, clear of the playable floor.
+// The working armillary in the shaft is checked separately below.
+{
+ const eye=new T.Vector3(12.63,1.68,-409.32),t=map.at(eye.x,eye.z,0)
+ walkTo(t,eye)
+ const target=new T.Vector3(23.4,.56,-410.6),{objs}=viewFrom(t,eye,target)
+ const [hit]=new T.Raycaster(eye,target.sub(eye).normalize(),.035,14).intersectObjects(objs,false)
+ assert.equal(hit?.object.geometry.name,'Observatory · split celestial globe','globe hidden from the forecourt')
+ const matrix=new T.Matrix4()
+ hit.object.getMatrixAt(hit.instanceId,matrix)
+ matrix.premultiply(hit.object.matrixWorld)
+ const center=new T.Vector3().setFromMatrixPosition(matrix),axis=new T.Vector3().setFromMatrixColumn(matrix,1).normalize()
+ assert(Math.abs(center.y)<1&&!map.at(center.x,center.z,0),'globe must straddle the broken floor')
+ assert(axis.y<-.3&&axis.y>-.85,'spindle must slope down into the rubble')
+}
 // The gable seen from across the castle used to plant a post in the
 // landing. Check the actual rendered approach as well as the map blocks.
 {

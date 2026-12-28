@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {PI,tau,cos,sin,random,V} from './geometry.js'
+import {PI,tau,cos,sin,random,V,grid,join} from './geometry.js'
 import {front} from './outer-gate.js'
 
 const slate=0x737894,stone=0xc6c5c7,ash=0xebe2d1,iron=0x474356,teal=0x5eacc0
@@ -186,9 +186,6 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
     const u=rand()*22-11,d=rand()*13+2
     p(spall,m.fracture,u,-14+rand(),d,2+rand()*2,2.1,2.45,rubble(),rand()*4,.36,rand(),98)
   }
-  // The surviving third-floor corbel projects off 944 over the collapsed
-  // stair. The real sighted instrument remains down the shaft in 881.
-  const sky=front(put,44.05,17.92,-414.2,-PI/2)
   // A second, split plate has pitched forward against the head of the
   // lower stair. Its exposed brick core and joists sag over the opening.
   p(course,m.fracture,-3.89,15.21,-4.11,10.72,1.54,10.23,slate,.05,.094,.146,158)
@@ -206,53 +203,119 @@ export function observatoryCollapse({layout,put,kit:k,m,box,cube,drum,ring,disc,
   p(k.abacus,m.edge,.97,9.85,.28,.96,.62,.92,stone)
   p(course,m.fracture,-8.62,10.04,.02,2.03,.91,1.52,stone,.24,0,-.17,147)
   p(timber,m.fracture,-10.1,11.58,.5,5.48,.42,.68,0x9d7350,0,0,1.44,143)
-  sky(course,m.fracture,0,-1.19,-2.21,8.55,1.46,8.27,stone,.05,-.08,.06,160)
+  // The platform tore away at its corbels. The rear joists and a piece of
+  // the dial are still bolted to 944. The shaft instrument in 881 is separate.
+  const shelf=front(put,44.05,17.92,-414.2,-PI/2)
+  shelf(course,m.fracture,0,-1.42,-4.12,8.55,1.46,5.12,stone,.05,.21,.06,160)
   for(const s of sides){
-    sky(timber,m.fracture,s*2.32,-3.08,-2.2,9.15,.63,.68,0x8a5e44,PI/2,0,.49,150)
-    sky(rib,m.fracture,s*3.29,-5.89,-5.2,4.18,4.29,3.16,ash,-PI/2,0,0,142)
+    shelf(timber,m.fracture,s*2.32,-3.41,-2.92,7.68,.63,.68,0x8a5e44,PI/2,0,.59,150)
+    shelf(rib,m.fracture,s*3.29,-5.89,-5.2,4.18,4.29,3.16,ash,-PI/2,0,0,142)
   }
   for(let i=0;i<13;i++){
-    const a=i*PI/12
-    sky(spall,m.fracture,3.9*cos(a),-.64,3.9*sin(a),1.28,1+rand()*.7,1.21,rubble(),-a,.25,rand()*.29,148)
+    const u=(i-6)*.65,y=.75+rand()*.68,d=1.8+.6*sin(5*i)
+    shelf(spall,m.fracture,u,-1.66,-d,1.14,y,1.32,rubble(),.4*i,.25,rand()*.29,148)
+    if(i%2===0)shelf(splint,m.fracture,u,-2.12,-d+.37,3.04,.39,.43,0xe0aa73,PI/2,0,.21+i*.056,127)
   }
-  for(const [r,h,y,mat,c] of [[3.84,.65,-.48,m.edge,slate],[3.92,.18,-.19,m.bronze,brass],[3.84,.16,-.094,m.stone,ash],
-    [1.76,.23,.097,m.bronze,brass],[1.49,.34,.38,m.edge,slate],[1.52,.14,.6,m.bronze,gold],
-    [.87,.61,.93,m.bronze,brass],[1.16,.22,1.31,m.bronze,gold],[.56,1.17,1.9,m.bronze,brass]]){
-    sky(drum,mat,0,y,0,r,h,r,c,0,0,0,143)
+  const arc=new T.TorusGeometry(1,.044,7,44,PI*1.49)
+  arc.name='Observatory · torn meridian'
+  shelf(arc,m.bronze,.28,-1.22,-2.51,3.66,2.65,3.31,brass,.1,1.95,.92,152)
+  // A sheared plate is wedged diagonally between the lower stair corbel
+  // and the sunken gate pier. It terminates inside the non-walkable cut.
+  p(course,m.fracture,-4.46,-1.71,10.49,9.5,1.42,6.28,stone,.04,.3,-.28,156)
+  p(timber,m.fracture,-3.65,-2.51,12.57,10.93,.59,.74,0xa5724d,.16,0,-.29,151)
+  p(timber,m.fracture,-3.48,-2.34,10.66,10.54,.59,.74,0xa5724d,-.21,0,-.22,151)
+  p(timber,m.fracture,1.2,-3.31,11.57,10.61,.84,1.14,0x996344,-.528,0,-.2,148)
+  const impact=random(879)
+  for(let i=0;i<39;i++){
+    const u=-8+impact()*9.46,d=8.12+impact()*4.72
+    const y=Math.min(-1.06-(u+4.46)*.29-(d-10.49)*.27+impact()*.82,-2.24+.19*((u+1)**2+(d-10.8)**2))
+    p(spall,m.fracture,u,y,d,1.1+impact(),1.55,1.74,ash,impact()*PI,.21,impact()-.5,128)
   }
-  sky(disc,m.plain,0,.018,0,3.74,3.74,1,0x203150,0,-PI/2)
-  for(const r of [3.59,2.76])sky(ring,m.bronze,0,.032,0,r,r,.83,brass,0,PI/2)
+  // Skewed ledger below the socket and crushed masonry around the axle.
+  p(course,m.fracture,-5.03,1.45,9.25,5.38,1.73,4.17,stone,-.29,.12,-.67,148)
+  p(timber,m.fracture,-6.13,2.17,10.65,7.31,.48,.45,0xbc814a,.18,.11,-.87,146)
+  for(const [u,y,d,s] of [[-6.64,3.08,10.69,2.53],[-7.85,2.28,9.22,2.66],[-5.42,1.37,10.19,1.98],
+    [-4.37,.81,11.48,1.53],[-3.48,.42,11.87,1.46],[-2.57,-.49,12.96,1.54],[-1,-.73,13.12,1.73],
+    [.39,-.86,12.52,1.41],[1.4,-.67,11.68,1.54],[2.59,-1.22,11.05,1.82],[2.12,-2.49,11.76,2.26]]){
+    p(spall,m.fracture,u,y,d,s,s*.97,s,stone,impact()*PI,.3,impact(),148)
+    p(scree,m.fracture,u+.08,y+s*.39,d+.31,s*.68,.33,s*.54,ash,impact()*PI,.27,-.26,90)
+  }
+  p(scree,m.enamel,-2.19,.04,13.22,1.23,.17,.74,0x397eff,.45,.41,-.51,97)
+  p(scree,m.enamel,.88,-.12,12.37,.71,.17,.89,0x2463de,-.47,.58,.41,97)
+  p(scree,m.enamel,-3.2,.84,12.25,.83,.17,.64,0x2764cb,-.31,.27,-.49,97)
+  // Compose the spindle and its damaged rings once, in their own tilted
+  // frame, then feed the regular, static castle batches.
+  function tipped(place,x,y,z,yaw,pitch,roll){
+    const angles=new T.Euler(pitch,yaw,roll,'YXZ')
+    const tilt=new T.Quaternion().setFromEuler(angles),q=new T.Quaternion(),v=V()
+    return (g,mat,u,h,d,w,a,b,c,r=0,rx=0,rz=0,far=135)=>{
+      v.set(u,h,d).applyQuaternion(tilt)
+      q.setFromEuler(angles.set(rx,r,rz)).premultiply(tilt)
+      angles.setFromQuaternion(q,'YXZ')
+      place(g,mat,x+v.x,y+v.y,z+v.z,w,a,b,c,angles.y,angles.x,angles.z,far)
+    }
+  }
+  const patina=0x806047,bronze=0xbf884b
+  const axis=tipped(p,-4.94,3.47,9.33,-.36,0,-2.18)
+  for(const [r,h,y,mat,c] of [[2.32,.64,-.48,m.edge,slate],[2.39,.18,-.19,m.bronze,bronze],[2.32,.16,-.094,m.stone,ash],
+    [1.76,.23,.097,m.bronze,patina],[1.49,.34,.38,m.edge,slate],[1.52,.14,.6,m.bronze,gold],
+    [.87,.61,.93,m.bronze,patina],[1.16,.22,1.31,m.bronze,bronze],[.56,1.76,2.16,m.bronze,patina],
+    [.64,.16,2.48,m.bronze,bronze],[.72,.26,2.94,m.bronze,brass]]){
+    axis(drum,mat,0,y,0,r,h,r,c,0,0,0,155)
+  }
+  axis(disc,m.plain,0,.018,0,2.28,2.28,1,0x203150,0,-PI/2)
+  axis(ring,m.bronze,0,.032,0,2.21,2.21,.88,brass,0,PI/2)
   for(let i=0;i<16;i++){
     const a=i*PI/8
-    sky(k.star,m.bronze,2.37*sin(a),.056,2.37*cos(a),.28,i%2?.54:.92,.43,gold,a,PI/2)
-    sky(stud,m.bronze,1.487*sin(a),.39,1.487*cos(a),.165,.19,.14,gold,a)
+    axis(k.star,m.bronze,1.98*sin(a),.056,1.98*cos(a),.14,.18,.22,gold,a,PI/2)
+    axis(stud,m.bronze,1.487*sin(a),.39,1.487*cos(a),.165,.19,.14,gold,a)
   }
-  const globe=new T.SphereGeometry(1,32,20),pos=globe.attributes.position,col=[]
-  for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
-    const d=Math.max(0,.73*z+.43*y-.53*x)**4+.15*(1+y)+.043*cos(19*y+5*x)
-    col.push(.058+1.4*d*d,.41+4.88*d,2.13+4.78*d)
-  }
-  globe.setAttribute('color',new T.Float32BufferAttribute(col,3))
-  sky(globe,m.enamel,0,5.08,0,1.91,1.91,1.91,0xffffff,0,0,0,160)
-  for(let i=0;i<5;i++)sky(ring,m.glow,0,5.08,0,1.885,1.885,.41,ice,i*PI/5,.046,0,61)
-  for(const y of [-.98,0,.98]){
-    const r=Math.sqrt(1.92**2-y*y)
-    sky(ring,m.glow,0,5.08+y,0,r,r,.47,ice,0,PI/2,0,61)
+  // Two thick enamel shells split along a shared jagged edge. A section
+  // broke free on impact, exposing the dim blue inner sphere.
+  const edge=Array.from({length:48},()=>impact()*.32-.16)
+  const shell=join(sides.flatMap(s=>Array.from({length:6},(_,sector)=>
+    grid(8,13,(u,v)=>{
+      const j=8*(sector+u),t=Math.max(0,(13*v-1)/12)
+      const a=j*tau/48+.057*sin(41*t+s)+.025*sin(82*t)+(.5-u)*.039*(1-t)
+      const gap=.048+Math.max(0,cos(a+.37)-.74)*(s>0?1.27:.47)+Math.max(0,-cos(a-.34)-.83)*.82
+      const b=(edge[Math.round(j)%48]+s*gap)*(1-t)+s*t*PI/2
+      const r=v===0?.85:1,x=sin(a)*cos(b),y=sin(b),z=cos(a)*cos(b)
+      const light=.075+.6*Math.max(0,.68*z-.62*x-.47*y)**5+.019*cos(19*y+5*x)
+      const dye=v===0?[.009,.023,.078]:[.013+.31*light,.062+1.47*light,.27+3.62*light]
+      return [r*x,r*y+s*.027,r*z,.86+u*.12,v,...dye]
+    },false,s<0))))
+  shell.name='Observatory · split celestial globe'
+  axis(shell,m.enamel,0,5.08,0,2.02,2.02,2.02,0xffffff,0,0,0,167)
+  const heart=grid(28,12,(u,v)=>{
+    const a=u*tau,b=(v-.5)*PI,z=cos(a)*cos(b)
+    const glow=.12+Math.max(0,z-.22*sin(a)-.11*sin(b))**15
+    return [sin(a)*cos(b),sin(b),z,.84,v,.04+.18*glow,.23+2.65*glow,.57+3.83*glow]
+  },true)
+  axis(heart,m.enamel,0,5.08,0,1.31,1.31,1.31,0xffffff,0,0,0,155)
+  for(const a of [-.92,.39,1.43])axis(ring,m.bronze,0,5.08,0,1.5,1.5,1.83,bronze,a,.23,0,104)
+  axis(ring,m.bronze,0,5.08,0,1.61,1.61,1.56,brass,0,1.43,0,122)
+  for(const y of [-.94,.94]){
+    const r=Math.sqrt(2.04**2-y*y)
+    axis(ring,m.bronze,0,5.08+y,0,r,r,.71,brass,0,PI/2,0,90)
   }
   for(let i=0;i<34;i++){
     const a=rand()*tau,b=rand()*2.2-1.1,r=.04+rand()*.096
-    sky(k.star,m.glow,1.924*cos(b)*sin(a),5.08+1.924*sin(b),1.924*cos(b)*cos(a),r,r*1.41,r,ash,a,-b,0,49)
+    if(Math.abs(b)<.46)continue
+    axis(k.star,m.glow,2.095*cos(b)*sin(a),5.08+2.095*sin(b),2.095*cos(b)*cos(a),r,r*1.41,r,ice,a,-b,0,70)
   }
-  for(const [radius,yaw,pitch] of [[3.43,-.45,.04],[3.08,.96,-.26],[3.85,.33,1.91],[2.56,-1.14,1.16]]){
-    sky(ring,m.bronze,0,5.08,0,radius,radius,4.31,gold,yaw,pitch,0,168)
-    sky(ring,m.bronze,0,5.08,0,radius-.16,radius-.16,1.98,brass,yaw,pitch,0,124)
-    for(let i=0;i<16;i++){
-      const a=i*PI/8,x=radius*cos(a),y=radius*sin(a),z=y*sin(pitch),r=i%4?.109:.218
-      sky(stud,m.bronze,x*cos(yaw)+z*sin(yaw),5.08+y*cos(pitch),z*cos(yaw)-x*sin(yaw),r,r,r*2.1,gold,yaw,pitch,a,80)
+  for(const [w,h,yaw,pitch,turn] of [[3.76,3.06,-.44,.11,1.97],[3.3,2.36,.87,-.24,-.42],[3.67,3.14,.35,1.94,.51]]){
+    const band=tipped(axis,0,5.08,0,yaw,pitch,turn)
+    band(arc,m.bronze,0,0,0,w,h,5.19,patina,0,0,0,168)
+    band(arc,m.bronze,0,0,.214,w-.04,h-.04,1.24,brass,0,0,0,134)
+    for(let i=0;i<=12;i++){
+      const a=i*PI*1.49/12,r=i%4?.103:.215
+      band(stud,m.bronze,w*cos(a),h*sin(a),.217,r,r,r*1.72,bronze,0,0,a,96)
     }
   }
-  sky(k.pinnacle,m.bronze,0,8.49,0,.24,.74,.24,brass,0,0,0,129)
+  axis(drum,m.bronze,0,7.84,0,.27,1.74,.27,patina)
+  axis(drum,m.bronze,0,7.32,0,.46,.19,.46,brass)
+  axis(drum,m.bronze,0,8.51,0,.37,.12,.37,brass)
+  axis(k.pinnacle,m.bronze,.08,8.54,0,.38,1.04,.38,bronze,.1,0,-.51,146)
   // The portal between the plaza and the workshop fell into the vault.
   // Its two doors and keystone are below the walk, with no bridging plank.
   const gate=front(put,20.36,-7.75,-410.4,-PI/2)

@@ -3,12 +3,14 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {readFileSync} from 'node:fs'
-import {gzipSync} from 'node:zlib'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {characterAssets,modelFile,packedLite,shippedFiles,standingGuests} from './dist/character-assets.js'
 import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
 import {createFoe} from './dist/foes.js'
+import {gardenVine} from './dist/garden-vine.js'
+import {braid} from './dist/lash.js'
 import {practiceRoster,latestChoice} from './dist/practice-roster.js'
 import {guideWhip} from './dist/tsubaki-contact.js'
 globalThis.self??=globalThis
@@ -138,6 +140,34 @@ function checkTsubaki(skin){
   skin.sample('Idle',1.72)
   for(const face of faces)assert.equal(face.morphTargetInfluences[7],1,face.name+' idle blink')
 }
+function checkQiangwei(skin){
+  const parts=shippedFiles('lord_6',skin.tier).map(name=>readFileSync(new URL('dist/art/cast/'+name,import.meta.url)))
+  const bytes=parts.length===1?parts[0]:gunzipSync(Buffer.concat(parts))
+  assert(bytes.length<=(skin.tier==='lite'?5_000_000:25*1024**2),'Qiangwei raw byte budget')
+  const glb=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert(glb.buffers.length===1&&!glb.buffers[0].uri&&glb.images.every(i=>i.bufferView!=null&&!i.uri))
+  const face=skin.scene.getObjectByName('Qiangwei_Face')
+  const names=['Smile','Focus','Surprise','Anger','Pain','Tears','Laugh','Wink']
+  assert(skin.has('Expressions')&&skin.has('Garden')&&skin.has('Recover'))
+  for(const [i,name] of names.entries()){
+    const clip='E0'+(i+1)+'_'+name
+    assert(skin.has(clip));skin.sample(clip,1.07)
+    assert.deepEqual(names.map(k=>face.morphTargetInfluences[face.morphTargetDictionary[k]]),names.map(k=>Number(k===name)),clip)
+  }
+  // One live assist uses a single contact from the original double. The skinned tip owns the hit.
+  const garden=gardenVine(skin.scene),lash=braid(new T.Group(),{color:new T.Color()})
+  const mark=new T.Vector3(.4,1,-2),start=new T.Vector3(),end=new T.Vector3()
+  assert(skin.has('Kata_aspect_6_18')&&skin.has('Kata_aspect_6_18_single'))
+  skin.sample('Kata_aspect_6_18_single',.519)
+  garden.mount()
+  lash.bend(.519,{gardenVine:garden.follow,reach:1,weight:1},mark,start,end)
+  assert(!lash.items[0].visible&&end.distanceTo(mark)<1e-5)
+  assert(skin.scene.getObjectByName('Vine40').getWorldPosition(end).distanceTo(mark)<1e-5)
+  garden.reset()
+  lash.bend(.6,null,mark,start,end)
+  assert(lash.items[0].visible,'the next ordinary whip must return')
+  for(const m of lash.items){m.geometry.dispose();m.material.dispose()}
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
@@ -153,6 +183,7 @@ for(const id of Object.keys(characterAssets)){
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
       if(id==='tsubaki')checkTsubaki(skin)
+      if(id==='lord_6'&&v!=='0')checkQiangwei(skin)
       if(id==='yayoi'&&v!=='0')checkYayoi(skin)
     }
     if(v!=='0')size.push(n)

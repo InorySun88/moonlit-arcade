@@ -3,12 +3,15 @@ import * as T from './vendor/three.js'
 import {V,PI,tau,cos,sin,abs,max,min,grid,ellipsoid,rings,lerp} from './geometry.js'
 
 // Local head coordinates are centimetres. Everything below the collar is modelled in metres.
-export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,landing,animations,cloth,velvet,satin,ivory,black,gold,darkGold,light,iris,core,
+export function regalia({design,styleOnly,trial,arms,breast,head,hair,neck,torso,lower,landing,animations,cloth,velvet,satin,ivory,black,gold,darkGold,light,iris,core,
   is,has,add,ball,gem,horn,loop,rod,trail,joint,lining,silk,metal,guard,scales,sweep,crimson}){
   const sides=[-1,1]
   const ranged=is('raven','fox','moth','mermaid','tide','shrine','bishop','gorgon','seal','oracle','lotus','python','spore','sand','weaver','rose','volt','horologe','butterfly','kelpie')
   const flying=has('wings')||is('harpy','imp','butterfly','horologe','beetle','ash','oracle','volt')
   const heavy=is('scorpion','axe','knight','rider','oni','beetle','mantis','coral','bull','ember')
+  const orbit=is('rose','spore','lotus','butterfly','oracle')?1:is('horologe','sand','weaver','python')?-1:0
+  const lift=is('volt','seal','weaver')?0:is('kelpie','python')?-.48:is('lotus','rose','oracle','spore')?1.16:.53
+  if(styleOnly)return {ranged,flying,heavy,key:design.key,orbit,arc:lift}
   const box=(o,m,x,y,z,w,h,d,r=0)=>add(o,m,new T.BoxGeometry(w,h,d).rotateZ(r).translate(x,y,z))
   const oval=(o,m,x,y,z,w,h,d,a=0)=>add(o,m,ellipsoid(0,0,0,w,h,d,14).rotateZ(a).translate(x,y,z))
   const arc=(o,m,x,y,z,r,t0,t1,w=.013,thick=1)=>add(o,m,new T.TorusGeometry(r,w,6,36,t1-t0).rotateZ(t0).scale(1,1,thick).translate(x,y,z))
@@ -1290,8 +1293,6 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     }
     hair.rotation.z=.047*sin(2*t)+.109*cut
   })
-  const orbit=is('rose','spore','lotus','butterfly','oracle')?1:is('horologe','sand','weaver','python')?-1:0
-  const lift=is('volt','seal','weaver')?0:is('kelpie','python')?-.48:is('lotus','rose','oracle','spore')?1.16:.53
   const prop=held?{polearm,reach,two,heel:blade?.269:is('maid')?1.16:is('kelpie')?.63:.861}:null
   const angle=new T.Euler()
   function balance(t,p,a,low){

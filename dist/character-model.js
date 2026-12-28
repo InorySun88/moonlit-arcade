@@ -146,7 +146,11 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(gait||settle){lift();unsettle();mixer.stopAllAction();gait=settle=action=null}
     const clip=clips.get(name)||clips.get(idle)||view.animations[0]
     if(!clip)return
-    if(action?.getClip()!==clip){action?.stop();action=mixer.clipAction(clip);action.play();action.paused=true}
+    if(action?.getClip()!==clip){
+      action?.stop();action=mixer.clipAction(clip)
+      action.weight=1 // stride() may have muted this cached idle during the run.
+      action.play();action.paused=true
+    }
     const duration=clip.duration||1
     action.time=progress===null?(Math.max(0,t)%duration):Math.max(0,Math.min(1,progress))*duration
     mixer.update(0)

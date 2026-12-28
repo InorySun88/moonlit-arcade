@@ -6,6 +6,7 @@ import {arcAt,footwork,gesture} from './strikes.js'
 import {steps} from './kata.js'
 import {weaponArms} from './yinling.js'
 import {gaits,wear,strideLength} from './locomotion.js'
+import {joints as gaitJoints} from './locomotion-data.js'
 
 // Mesh resources belong to the district. Each rig owns its skeleton and textures.
 export function resident(layer,id,ready,remove,releaseView=()=>{}){
@@ -133,7 +134,7 @@ export function fujino(layer,button){
       o.frustumCulled=on
     }
   }
-  let mixer,head,turn=0,site,fighter,skin,dressing
+  let mixer,head,turn=0,site,fighter,skin,dressing,refitRun
   // Across rooms keep the current body. Lower presets still release Full immediately; a
   // higher preset waits until her next post, scene or support call. Never refetch per step.
   let offPost=false,retainedTier=null
@@ -156,7 +157,8 @@ export function fujino(layer,button){
     mixer=rig
     skin=characterModel('fujino',stand,on=>{
       model.visible=!on;body=[]
-      fighter?.refit(skin.scene)
+      if(refitRun&&skin.scene)refitRun(skin.scene)
+      else fighter?.refit(skin.scene)
       skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})
     },undefined,undefined,quality)
     globalThis.addEventListener?.('online',reconnect)
@@ -164,7 +166,7 @@ export function fujino(layer,button){
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
-    mixer=head=site=fighter=dressing=retainedTier=null;turn=0;offPost=false
+    mixer=head=site=fighter=dressing=retainedTier=refitRun=null;turn=0;offPost=false
   },()=>{
     globalThis.removeEventListener?.('online',reconnect)
     skin?.stop();skin=null
@@ -178,6 +180,7 @@ export function fujino(layer,button){
       if(!button.hidden)button.hidden=true
       return
     }
+    refitRun=null
     fighter?.releasePose()
     if(post!==site){
       fighter?.restore();fighter=null
@@ -230,8 +233,19 @@ export function fujino(layer,button){
         body.at(1,phase)
       }
       sample(stand.children[0],false);sample(skin?.scene,true)
+      // A tier can arrive between ticks, after the duel has posed the player.
+      // The shared gait writes to her skeleton, so return it exactly as found.
+      refitRun=view=>{
+        const saved=gaitJoints.map(name=>{
+          const b=hero.rig.getObjectByName(name)
+          return [b,b.position.clone(),b.quaternion.clone()]
+        })
+        try{sample(view,true)}
+        finally{for(const [b,p,q] of saved){b.position.copy(p);b.quaternion.copy(q)}}
+      }
       return
     }
+    refitRun=null
     // A Continue at the draw restarts presentation, not the committed card.
     const at=t-arrival
     // The release and the field fallback use the same authored body and

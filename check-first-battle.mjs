@@ -701,22 +701,46 @@ if(group==='entry-pose'||group==='entry-pose-challenge'){
     assert(seen.some(c=>c.source==='fujino'&&c.stage?.routine===smoke.stage.routine));assert.equal(shown.length,0)
     duel.close()
     if(quality==='2'){
+      function change(q){
+        const mounted=new Promise(resolve=>{
+          const ready=({child})=>{guide.stand.removeEventListener('childadded',ready);resolve(child)}
+          guide.stand.addEventListener('childadded',ready)
+        })
+        setModelQuality(q)
+        if(q==='1')assert(guide.stand.children[0].visible)
+        return mounted
+      }
       // Drop Full while her cast is paused. The replacement must match the
       // resident before the next animation tick, then give the post its own pose.
       guide.assist(hero,target,1.5,smoke,smoke.impact,0)
       const cast=bends(view,true)
-      const mounted=new Promise(resolve=>{
-        const ready=({child})=>{guide.stand.removeEventListener('childadded',ready);resolve(child)}
-        guide.stand.addEventListener('childadded',ready)
-      })
-      setModelQuality('1')
-      assert(guide.stand.children[0].visible)
-      const lite=await mounted
+      const lite=await change('1')
       assert.equal(lite.userData.cast.tier,'lite')
       assert.deepEqual(bends(lite,true),cast)
       guide.assist(hero,target,1.5,smoke,smoke.impact,0)
       assert.deepEqual(bends(lite,true),cast)
       idle();assert.deepEqual(bends(lite),rest)
+      // A mount between ticks must also restore the run before the first draw.
+      for(const q of ['2','1']){
+        const run=()=>guide.assist(hero,target,1.5,clip,.52,.52)
+        run()
+        hero.combat(.52,{})
+        const hand=hero.grip.getWorldPosition(new T.Vector3())
+        const next=await change(q)
+        assert.equal(next.userData.cast.tier,q==='1'?'lite':'full')
+        assert(hero.grip.getWorldPosition(new T.Vector3()).distanceTo(hand)<1e-6,'changing Fujino moved the player')
+        const pose=()=>['right foot','right hand','Lionheart'].map(name=>{
+          const bone=get(next,name)
+          bone.updateWorldMatrix(true,false)
+          return bone.matrixWorld.clone()
+        })
+        const mounted=pose()
+        run()
+        for(const [i,m] of pose().entries())
+          assert(m.elements.every((x,k)=>Math.abs(x-mounted[i].elements[k])<1e-6),'Fujino lost her entry pose on tier '+q)
+        guide.assist(hero,target,1.5,clip,clip.entry+.33,0)
+        idle();assert.deepEqual(bends(next),rest)
+      }
     }
     layer.clear()
   }

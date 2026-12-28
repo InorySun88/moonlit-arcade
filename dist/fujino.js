@@ -3,6 +3,7 @@ import {V,PI,clamp,fade,sin} from './geometry.js'
 import {characterModel,assistClip,behind,modelTier} from './character-model.js'
 import {contact} from './magic.js'
 import {arcAt,footwork,gesture} from './strikes.js'
+import {steps} from './kata.js'
 import {weaponArms} from './yinling.js'
 import {gaits,wear,strideLength} from './locomotion.js'
 
@@ -173,6 +174,7 @@ export function fujino(layer,button){
       if(!button.hidden)button.hidden=true
       return
     }
+    fighter?.releasePose()
     if(post!==site){
       fighter?.restore();fighter=null
       site=post
@@ -205,6 +207,7 @@ export function fujino(layer,button){
       head.rotation.y-=turn;turn=0
       fighter=lionheart(stand,hero)
     }
+    fighter.releasePose()
     mixer.setTime(clock) // Keep her blink, tassels and sleeve moving under the combat pose.
     // The first support card is her real, non-damaging sword draw. First run
     // onto its mark using the shared gait; never teleport beside the target.
@@ -227,6 +230,13 @@ export function fujino(layer,button){
     }
     // A Continue at the draw restarts presentation, not the committed card.
     const at=t-arrival
+    // The release and the field fallback use the same authored body and
+    // Lionheart grip. The unlisted bones keep her own blink and cloth.
+    if(clip.track){
+      skin?.sample('Guard',clock)
+      fighter.pose(target,height,clip,at,clock,skin?.scene)
+      return
+    }
     fighter.pose(target,height,clip,at,clock)
     const take=clip.drawSword?'Draw':clip.kind==='vanish'?'Recover':clip.hits?.length?assistClip(clip.move):'Guard'
     skin?.sample(take,clock,Math.min(1,at/(clip.span-arrival)))
@@ -247,37 +257,75 @@ function lionheart(stand,hero){
     if(source)joints.push({b,source,idle:b.quaternion.clone(),arm:/ (arm|elbow|hand)$/.test(b.name)})
   })
   const arms=['right','left'].map((side,i)=>({s:i?1:-1,arm:find(side+' arm'),elbow:find(side+' elbow'),hand:find(side+' hand')}))
-  const {weaponHands}=weaponArms(stand,hips,arms,1,1.235)
+  const {weaponHands,reachHand,wristAt,wrist:gripRotation}=weaponArms(stand,hips,arms,1,1.235)
   const rest=hips.position.clone(),grip=sword.position.clone(),down=sword.quaternion.clone()
   // The field sword points down its local -Y, the combat grip points along +Z.
   const raised=new T.Quaternion().setFromAxisAngle(V(1,0,0),-PI/2)
   const planted=sword.getWorldQuaternion(new T.Quaternion()).premultiply(stand.quaternion.clone().invert())
   const wrist=new T.Quaternion(),aim=new T.Quaternion()
   const toWrist=()=>arms[0].hand.getWorldQuaternion(wrist).invert().multiply(stand.quaternion)
+  // Both game exports use the field rig, but GLTFLoader sanitises spaces in
+  // node names. Keep translations/bind lengths on each body; only the pelvis
+  // and the sword travel. Restore the mixer's values before sampling again.
+  const fitted=new WeakMap(),swordAxis=V(1,0,0),offset=V(),basis=new T.Quaternion()
+  let covered
+  function releasePose(){
+    if(!covered)return
+    for(const {to,q,p} of covered){to.quaternion.copy(q);if(p)to.position.copy(p)}
+    covered=null;model.rotation.set(0,0,0);model.position.set(0,0,0)
+  }
+  function showPose(view){
+    covered=[]
+    if(!view)return
+    let links=fitted.get(view)
+    if(!links){
+      links=[{from:model,to:view},...[...joints.map(j=>j.b),sword].map(from=>({from,to:view.getObjectByName(from.name.replaceAll(' ','_'))}))]
+        .filter(l=>l.to).map(l=>({...l,q:new T.Quaternion(),p:[model,hips,sword].includes(l.from)?V():null}))
+      fitted.set(view,links)
+    }
+    for(const {from,to,q,p} of links){q.copy(to.quaternion);to.quaternion.copy(from.quaternion);if(p){p.copy(to.position);to.position.copy(from.position)}}
+    covered=links
+  }
   function restore(){
+    releasePose()
     for(const {b,idle} of joints)b.quaternion.copy(idle)
     hips.position.copy(rest);sword.position.copy(grip);sword.quaternion.copy(down)
     shadow.position.y=.016
   }
-  function pose(target,height,c,t,clock){
+  function pose(target,height,c,t,clock,view){
     const attack=c.kind==='assist'&&c.hits.length
     const arc=attack?arcAt(c,t):null,g=arc&&gesture(c,t)
-    const feet=arc&&footwork(c,t,g),lift=feet?.lift||0,wind=feet?.wind||0
+    const feet=c.track?steps(c,t,g):arc&&footwork(c,t,g),lift=feet?.lift||0,wind=feet?.wind||0
     const ready=c.drawSword?fade(t,.06,.82):c.kind==='vanish'?1-fade(t,.04,c.span):1
     const stance=fade(ready,0,1)
-    const cast=c.kind==='assist'&&!attack&&!c.drawSword?sin(PI*clamp(t/c.span))**2:0
+    const cast=c.kind==='assist'&&!attack&&!c.drawSword&&!c.track?sin(PI*clamp(t/c.span))**2:0
     const drive=arc?feet.forward*Math.max(arc.weight,feet.sink):0
     const follow=arc?fade(t,c.last-.021,c.last+.11)*(1-fade(t,c.last+.148,c.span)):0
     if(g)Object.assign(g,{x:arc.x,y:arc.y,reach:arc.reach,aim:clamp((height-1.125-lift)*.9,-.89,1.08)})
     const distance=1.93+.23*wind-.31*drive+.46*(1-ready)
     stand.position.set(target.x-distance,target.y+lift,target.z+.4)
-    stand.rotation.y=Math.atan2(distance,-.4)
+    const heading=Math.atan2(distance,-.4)
+    stand.rotation.y=heading+(feet?.turn||0)
+    if(c.track){
+      stand.position.x+=Math.sin(heading)*feet.ahead+Math.cos(heading)*feet.side
+      stand.position.z+=Math.cos(heading)*feet.ahead-Math.sin(heading)*feet.side
+    }
     shadow.position.y=.016-lift
-    hero.combat(clock,{family:'greatsword',motionPose:g,arc,feet,wind,follow,cast,
-      swing:arc?.reach||0,hop:feet?.air||0,charge:.26+.74*drive})
+    const swing={family:'greatsword',motionPose:g,arc,feet,wind,follow,cast,
+      swing:arc?.reach||0,hop:feet?.air||0,charge:.26+.74*drive}
+    if(c.track){if(arc)arc.aim=g.aim;swing.kata={clip:c,age:t,ghost:true}}
+    hero.combat(clock,swing)
     for(const {b,source,idle,arm} of joints)if(!arm)b.quaternion.slerpQuaternions(idle,source.quaternion,stance)
     hips.position.copy(sourceHips.position).multiplyScalar(.01).lerp(rest,1-stance)
-    weaponHands('greatsword',g,cast+.5*sin(PI*ready),0,0,0,false)
+    if(c.track){
+      // Use the actual authored hand targets, not the old attack category.
+      // Solve them with her arm lengths before applying the routine's root flip.
+      basis.copy(hero.rig.getWorldQuaternion(aim)).invert()
+      for(const [i,hand] of [hero.grip,hero.offhand].entries()){
+        hero.rig.worldToLocal(hand.getWorldPosition(wristAt)).multiplyScalar(.01)
+        gripRotation.copy(basis).multiply(hand.getWorldQuaternion(aim));reachHand(arms[i],1)
+      }
+    }else weaponHands('greatsword',g,cast+.5*sin(PI*ready),0,0,0,false)
     sword.quaternion.copy(raised)
     if(ready<1){
       // Lift the point in character space while the hands change grip.
@@ -287,7 +335,20 @@ function lionheart(stand,hero){
       sword.quaternion.multiplyQuaternions(toWrist(),aim)
     }
     // Slide the gauntlet towards the guard to leave room for the second hand.
-    sword.position.z=grip.z-.056*fade(ready,.32,1)
+    sword.position.copy(grip);sword.position.z-=.056*fade(ready,.32,1)
+    if(c.track){
+      model.quaternion.copy(hero.rig.quaternion)
+      model.position.copy(hips.position).sub(offset.copy(hips.position).applyQuaternion(model.quaternion))
+      if(swing.trick){
+        const {spin,x,y,z,choke}=swing.trick
+        // Her blade points along local -Y; the generic game weapon points +Z.
+        sword.quaternion.premultiply(aim.setFromAxisAngle(swordAxis,spin))
+        sword.translateY(choke)
+        offset.set(x,y,z).applyQuaternion(stand.getWorldQuaternion(aim)).add(sword.getWorldPosition(wristAt))
+        sword.position.copy(sword.parent.worldToLocal(offset))
+      }
+      showPose(view)
+    }
   }
-  return {pose,restore}
+  return {pose,restore,releasePose}
 }

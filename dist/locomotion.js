@@ -2,6 +2,7 @@ import * as T from './vendor/three.js'
 import {V,sin,cos,abs,max,min,exp,sqrt,tau,clamp,lerp,fade} from './geometry.js'
 import {createYinling,weaponArms,strideClock} from './yinling.js'
 import {joints,outsole,clips} from './locomotion-data.js'
+import {treadDepth} from './stair-gait.js'
 import {gaitClip} from './character-model.js'
 
 // One walk and one run for the whole cast. Yinling's approved export supplies the
@@ -27,10 +28,11 @@ const limits={
   lean:[-.15,.2,0],    // extra forward pitch of the back at full stride, radians
   turnout:[-.2,.35,0]  // extra outward angle of each boot, radians
 }
-export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=[],groundBoots=false,bellSkirt=false,...style}={}){
+export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=[],groundBoots=false,bellSkirt=false,treadBoots=false,...style}={}){
   if(!hold.every(side=>side==='right'||side==='left'))throw Error(name+': hold lists right, left or both')
   if(typeof bellSkirt!=='boolean')throw Error(name+': bellSkirt is a boolean')
-  const gait={name,height,splay,cadence,hold,groundBoots,bellSkirt,fight:{body:1,x:1,z:1,...fight}}
+  if(typeof treadBoots!=='boolean')throw Error(name+': treadBoots is a boolean')
+  const gait={name,height,splay,cadence,hold,groundBoots,bellSkirt,treadBoots,fight:{body:1,x:1,z:1,...fight}}
   for(const key of Object.keys(style))if(!limits[key])throw Error(`${name}: unknown gait setting "${key}". Use ${Object.keys(limits).join(', ')}`)
   for(const [key,[low,high,normal]] of Object.entries(limits)){
     const v=style[key]??normal
@@ -43,6 +45,7 @@ export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=
 // modelled into the right and left boot. fight: reach of the shared combat stance.
 // cadence 'hero': shares the hero's footsteps instead of stepping to her own leg length.
 // groundBoots: place each measured sole on the floor instead of preserving a tiny exported bind-pose gap.
+// treadBoots: use both sides of the exported sole to clear the edge of a stair.
 // bellSkirt: leave room for a wide, closed skirt and keep the boot under it on a flight.
 // hold: arms that carry a weapon and so stay on the model's own clip, on the same beat.
 export const gaits={
@@ -50,7 +53,7 @@ export const gaits={
   fujino:defineGait('fujino',{cadence:'hero',hold:['right','left']}),
   // Both Juzo exports use the same held arms and boot clearance.
   juzo:defineGait('juzo',{hold:['right','left'],groundBoots:true,stride:.96}),
-  akari:defineGait('akari',{cadence:'hero',height:.94,hold:['right','left'],fight:{body:.8,x:.8,z:.8}}),
+  akari:defineGait('akari',{treadBoots:true,cadence:'hero',height:.94,hold:['right','left'],fight:{body:.8,x:.8,z:.8}}),
   // A shorter step keeps her knees inside the long skirt.
   tsubaki:defineGait('tsubaki',{splay:[-.25,.307],stride:.9,hold:['right','left'],fight:{x:.88,z:.9}}),
   sosuke:defineGait('sosuke',{hold:['right']}),
@@ -251,7 +254,7 @@ export function readSkeleton(model){
   return {bones,bind}
 }
 // Lower edge of the actual boot, as forward and down distances from the ankle.
-export function measureBoot(model,foot,rest,splay=0){
+export function measureBoot(model,foot,rest,splay=0,treadBoots=false){
   const rows=[],p=V()
   model.traverse(m=>{
     if(!m.isSkinnedMesh)return
@@ -263,7 +266,7 @@ export function measureBoot(model,foot,rest,splay=0){
       for(let k=0;k<4;k++)if(skinIndex.getComponent(i,k)===at)w+=skinWeight.getComponent(i,k)
       if(w<.6)continue
       p.fromBufferAttribute(position,i).applyMatrix4(m.bindMatrix).sub(rest).applyAxisAngle(Y,-splay)
-      rows.push([p.z,-p.y])
+      rows.push(treadBoots?[p.z,-p.y,p.x]:[p.z,-p.y])
     }
   })
   if(rows.length<8)throw Error('No boot is weighted to '+foot.name)
@@ -273,7 +276,18 @@ export function measureBoot(model,foot,rest,splay=0){
     for(const row of rows){const y=row[1]*cos(a)+row[0]*sin(a);if(y>high){high=y;best=row}}
     edge.add(best)
   }
-  return bootRoll([...edge])
+  const boot=bootRoll([...edge])
+  if(treadBoots){
+    // Lower edge on both sides, including the instep and heel. One row per millimetre.
+    const sections=new Map(),sole=boot.support(0)
+    for(const [z,h,x] of rows)if(h>sole*.54){
+      const key=2*Math.floor(1000*z)+(x>0?1:0),prev=sections.get(key)
+      // Prefer the lower point, then the outer edge. The stair solver uses cm.
+      if(!prev||prev[1]+.1*abs(prev[2])<100*(h+.1*abs(x)))sections.set(key,[100*z,100*h,100*x])
+    }
+    boot.tread=[...sections.values()]
+  }
+  return boot
 }
 
 const yinlingLeg=.8512
@@ -288,7 +302,7 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
   const legs=['right','left'].map((side,i)=>{
     const [thigh,shin,foot,arm,elbow,hand]=['thigh','shin','foot','arm','elbow','hand'].map(k=>bones[side+' '+k])
     const upper=span(side+' thigh',side+' shin'),lower=span(side+' shin',side+' foot'),rest=bind[side+' foot'].clone()
-    const boot=measureBoot(model,foot,rest,gait.splay[i])
+    const boot=measureBoot(model,foot,rest,gait.splay[i],clips&&gait.treadBoots)
     return {s:i?1:-1,side,thigh,shin,foot,arm,elbow,hand,knee:shin,rest,boot,upper:upper.length(),lower:lower.length(),
       reach:upper.length()+lower.length()-.0002,joint:span('pelvis',side+' thigh'),down:upper.clone(),up:lower.clone(),alongUpper:upper.normalize(),alongLower:lower.normalize(),
       hip:V(),goal:V(),sole:quat(),heldGoal:V(),heldSole:quat(),heldPole:V(),fix:quat().setFromAxisAngle(Y,-gait.splay[i]),pole:V()}
@@ -406,7 +420,9 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
     }
   }
   // weight<1 blends from whatever idle pose the model is holding.
+  let recovery=0,pelvisY
   function fit(marks,weight,{body,x,z,bend},live=false){
+    const surface=live&&clips&&gait.treadBoots?driver.stride:null
     if(weight<1)heldLegs()
     if(cloth.length)for(const [i,l] of legs.entries())clipThigh[i].copy(l.thigh.quaternion)
     if(loose.length){world(bones.ribs,pelvis.parent,ribs).invert();place(pelvis.parent,ribsAt)}
@@ -448,6 +464,10 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
         v.set(0,0,1).applyQuaternion(q.copy(sole).multiply(r.copy(fix).invert()))
         goal.y=max(goal.y,boot.support(Math.asin(clamp(-v.y,-1,1)))+flat[i]+lift*weight)
       }
+      if(boot.tread&&surface?.stairs&&surface.ground){
+        const depth=treadDepth(pitch,yaw,100*goal.x,100*goal.y,100*goal.z,surface.ground,boot.tread)
+        if(depth<24)goal.y+=depth*.01 // Skip walls outside the step range.
+      }
       hip.copy(l.joint).applyQuaternion(pelvis.quaternion).add(pelvis.position)
       const reach=sqrt(max(0,l.reach**2-(goal.x-hip.x)**2-(goal.z-hip.z)**2))
       // Both legs share one pelvis. Lower it for a bearing boot, not for a free one.
@@ -455,6 +475,22 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
     }
     // The flight solver has already balanced the hips over the supporting tread.
     if(stairs)drop*=1-stairs
+    // A short shoe leaves the tread sooner than a long one. Release the
+    // support offset at a finite speed as the trailing boot lifts.
+    if(surface){
+      drop=max(drop,recovery-1.08*surface.dt)
+      recovery=drop
+    }else recovery=0
+    // Dampen the upward rebound between descending steps. Keep the
+    // supporting ankle within the reach already solved for this stride.
+    if(surface?.stairs&&surface.climb<-.03){
+      const y=pelvis.position.y-drop
+      if(pelvisY!==undefined){
+        drop+=max(0,y-pelvisY)*exp(-surface.dt*9)
+        drop=min(drop,pelvis.position.y-pelvisY+1.42*surface.dt)
+      }
+      pelvisY=pelvis.position.y-drop
+    }else pelvisY=undefined
     pelvis.position.y-=drop
     for(const l of legs){
       const {hip,goal,sole,pole,upper,lower,reach,thigh,shin,foot,alongUpper,alongLower}=l
@@ -487,6 +523,7 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
       const marks=lead?ref.marks:ref.step(scale,input)
       under?.(ref.clock)
       if(weight>(room ? .0001 : .002))fit(marks,weight,walking,true)
+      else {recovery=0;pelvisY=undefined}
     },
     fight(){ref.clock.reset();fit(ref.solved(),1,gait.fight)},
     at(run,phase){fit(ref.at(run,phase,scale),1,walking)},
@@ -543,7 +580,7 @@ export function locomotion(model,gait){
 // A released GLB, loaded and swapped between quality tiers by characterModel(). Her own
 // clips keep idle, hair, cloth and weapon arms. Pelvis, legs, torso and free arms are shared.
 // A skeleton this module cannot read falls back to the baked walk and run.
-export function dress(skin,driver,gait,lead){
+export function dress(skin,driver,gait,lead,fittings){
   let blend=0
   // A fit reaches every bone, and so the whole model. Tie it to the scene it belongs to:
   // when characterModel() drops that scene, on hide or for another tier, both can go.
@@ -567,7 +604,12 @@ export function dress(skin,driver,gait,lead){
       const body=fitted()
       if(!body)return skin.sample(gaitClip(speed),t)
       driver.setStride?.(body.stride,gait.bellSkirt)
-      body.walk(blend,input,({phase,run})=>skin.stride(t,phase,blend*(1-run),blend*run,body.driven))
+      // Sample the hands on the shared beat. Attach equipment after the torso and hips settle.
+      let carry
+      body.walk(blend,input,({phase,run})=>{
+        carry=skin.stride(t,phase,blend*(1-run),blend*run,body.driven,fittings)
+      })
+      carry?.place(driver.stride)
     },
     // Give the driver its own step back.
     stop(){blend=0;driver.setStride?.(1)}

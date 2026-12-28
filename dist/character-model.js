@@ -22,6 +22,13 @@ export function bindModelQuality(select,renderer){
   const sync=()=>setModelQuality(select.value,renderer)
   sync();select.addEventListener('input',sync)
 }
+// Exact reviewed GLB layouts; attestation covers the JSON (including every view, image and
+// extension), not the large BIN. A re-export with a different layout keeps the stock parser.
+const roseFull={jsonBytes:1093804,binBytes:20353184,metadataHash:'288681e822e4e17674e8f666ed1d22efaeddab19bcdd1daea9ef77ea829519d8'}
+const yaeFull={jsonBytes:344412,binBytes:22069420,metadataHash:'78bcc3a00e56537cab1173c59c00bfc53e898f9076a2117b82978a1ea681794c'}
+const fujinoFull={jsonBytes:287896,binBytes:10026360,metadataHash:'c616b23896b85b2cc1efdf5bd6757558a2678f2946a2ad6a30f65e094f14d8f6'}
+// The resident's reviewed Full metadata includes KHR_materials_specular. Three still parses materials.
+const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30d3367f51eac053bd734cb64fd3f1f783eb8dc151be017b098'}
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
   const required=id==='akari'?['Idle','Walk','Run','Draw','Sheathe','Butterfly','Expressions','Blink','Portrait','E01','E02','E03','E04','E05','E06','E07','E08']:
@@ -32,17 +39,26 @@ export async function readCharacterModel(id,tier,signal){
   const bones=id==='akari'?['Pelvis','Neck','Head','RightHand','LeftHand','Asanagi','Yunagi','RightHanger','LeftHanger']:
     id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
     id==='lord_6'?['Origin','Stem','LeftHand','RightHand','Vine0','Vine40']:undefined
-  try{return await readFiles(files,signal,required,bones)}
+  let owned
+  if(tier==='full'){
+    if(id==='lord_6'&&files.length===2&&files[0]==='Qiangwei.glb.gz.1'&&files[1]==='Qiangwei.glb.gz.2')owned=roseFull
+    else if(id==='yae'&&files.length===2&&files[0]==='Yae.glb.gz.1'&&files[1]==='Yae.glb.gz.2')owned=yaeFull
+    else if(id==='fujino'&&files.length===1&&files[0]==='Fujino.glb')owned=fujinoFull
+    else if(id==='juzo'&&files.length===1&&files[0]==='Juzo.glb')owned=juzoFull
+  }
+  try{return await readFiles(files,signal,required,bones,owned)}
   catch(error){
     // A lost or damaged packed copy gets one try at the plain export, unless the actor has moved on.
     if(!plain||files.includes(plain)||signal.aborted||error?.name==='AbortError')throw error
     return readFiles([plain],signal,required,bones)
   }
 }
-async function readFiles(paths,signal,required,bones){
+async function readFiles(paths,signal,required,bones,owned){
   const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal,...behind})
+    // Each of Yae’s two packed responses must come directly from the reviewed URL.
+    if(owned===yaeFull&&(res.redirected||res.url!==new URL(paths[i],base).href))owned=null
     if(!res.ok)throw Error(paths[i]+': '+res.status)
     return res
   }
@@ -69,7 +85,51 @@ async function readFiles(paths,signal,required,bones){
   }
   const data=await body.arrayBuffer()
   if(signal.aborted)throw signal.reason
-  return required?loadFieldModel(GLTFLoader,loader=>loader.parseAsync(data,base.href),required,bones,signal):new GLTFLoader().parseAsync(data,base.href)
+  // A redirected single-file response is not the registered asset URL.
+  if(owned&&paths.length===1&&((first.url&&first.url!==new URL(paths[0],base).href)||(owned===juzoFull&&first.redirected)))owned=null
+  const parse=loader=>owned?parseOwnedFull(loader,data,base.href,signal,owned):loader.parseAsync(data,base.href)
+  return required?loadFieldModel(GLTFLoader,parse,required,bones,signal):parse(new GLTFLoader())
+}
+// r169 first copies the entire embedded BIN, then copies every buffer view out of it.
+// Only the opted-in Full paths reach this check; a digest failure keeps Three's stock semantics.
+async function parseOwnedFull(loader,data,base,signal,{jsonBytes,binBytes,metadataHash}){
+  const start=28+jsonBytes
+  const stock=()=>{if(signal.aborted)throw signal.reason;return loader.parseAsync(data,base)}
+  if(!(data instanceof ArrayBuffer)||data.byteLength!==start+binBytes||!globalThis.crypto?.subtle)return stock()
+  const h=new DataView(data)
+  if(h.getUint32(0,true)!==0x46546c67||h.getUint32(4,true)!==2||h.getUint32(8,true)!==data.byteLength||
+     h.getUint32(12,true)!==jsonBytes||h.getUint32(16,true)!==0x4e4f534a||
+     h.getUint32(start-8,true)!==binBytes||h.getUint32(start-4,true)!==0x004e4942)return stock()
+  const metadata=new Uint8Array(data,20,jsonBytes)
+  let hash
+  try{hash=new Uint8Array(await crypto.subtle.digest('SHA-256',metadata))}catch{return stock()}
+  if(signal.aborted)throw signal.reason
+  if(Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('')!==metadataHash)return stock()
+  const text=new TextDecoder().decode(metadata),json=JSON.parse(text)
+  return parseOwnedViews(loader,json,text,base,data,start)
+}
+// No subarray escapes: a small persistent attribute must not keep the entire GLB alive.
+// Each loader is owned by one request. Do not change Three, the loader class, or other actors.
+async function parseOwnedViews(loader,json,text,base,source,start){
+  let whole
+  const plugin=parser=>{
+    const binary={
+      name:'KHR_binary_glTF',content:text,header:{magic:'glTF',version:2,length:source.byteLength},
+      beforeRoot(){parser.extensions[binary.name]=binary},
+      get body(){
+        // A caller explicitly requesting buffer 0 gets the normal, independently owned BIN.
+        if(source){whole=source.slice(start);source=null}
+        return whole
+      },
+      loadBufferView(n){
+        const view=json.bufferViews[n],at=view.byteOffset??0,end=at+view.byteLength
+        return Promise.resolve(source?source.slice(start+at,start+end):whole.slice(at,end))
+      }
+    }
+    return binary
+  }
+  loader.register(plugin)
+  try{return await loader.parseAsync(json,base)}finally{loader.unregister(plugin)}
 }
 // Each actor has its own mutable mixer, meshes and skeleton. The HTTP cache can share immutable bytes.
 function discard(asset,district=false){

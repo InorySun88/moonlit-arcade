@@ -54,8 +54,22 @@ export function braid(scene,light){
     const o=list.length<most?make():list.pop()
     o.t=last;list.unshift(o);return o
   }
+  function record(){
+    const c=remember(curves,kept,()=>({p:new Float32Array(width*3)})).p
+    for(let i=0;i<=links;i++)points[i].toArray(c,i*3)
+  }
   function bend(t,g,mark,start,end,flow){
-    if(last===null||t<last||t-last>.3){ways.length=curves.length=0}
+    const line=!g?.gardenVine
+    if(lash.visible!==line||last===null||t<last||t-last>.3){ways.length=curves.length=0}
+    lash.visible=line
+    // The garden carries its own skinned thorns. Trace their actual path with the same halo and wake.
+    if(g?.gardenVine){
+      last=t
+      g.gardenVine(mark,g.reach||0,start,end,points)
+      record()
+      draw(g.weight||0,flow)
+      return
+    }
     if(t!==last||!ways.length){last=t;remember(ways,48,()=>({d:V()})).d.subVectors(end,start).normalize()}
     a.copy(end)
     fore.subVectors(mark,a);const far=fore.length();fore.y=0;fore.normalize()
@@ -120,8 +134,7 @@ export function braid(scene,light){
       tmp.set(a.x+.36*sin(tau*u),max(.039,a.y-1.75*u+.73*u*u+.166*sin(u*tau)),a.z+.31*sin(tau*u)-.27*u)
       points[i].lerp(tmp,1-live)
     }
-    const c=remember(curves,kept,()=>({p:new Float32Array(width*3)})).p
-    for(let i=0;i<=links;i++)points[i].toArray(c,i*3)
+    record()
     if(flow?.jag){
       // Lightning keeps no shape for longer than a blink.
       const beat=Math.floor(t*26)
@@ -141,7 +154,7 @@ export function braid(scene,light){
     for(let i=0;i<=links;i++){
       const u=i/links,b=points[i],r=(.017-.008*u)*(1+.22*cos(u*tau*28))
       d.subVectors(points[min(links,i+1)],points[max(0,i-1)])
-      for(let j=0;j<=7;j++){
+      if(lash.visible)for(let j=0;j<=7;j++){
         const q=tau*j/7
         p.setXYZ(i*8+j,b.x+r*cos(q),b.y+r*sin(q),b.z+r*cos(q+.77))
       }
@@ -170,7 +183,8 @@ export function braid(scene,light){
       }
       s.position.needsUpdate=s.speed.needsUpdate=true
     }
-    p.needsUpdate=h.position.needsUpdate=h.along.needsUpdate=true
+    if(lash.visible)p.needsUpdate=true
+    h.position.needsUpdate=h.along.needsUpdate=true
   }
   return {bend,items:[lash,halo,veil]}
 }

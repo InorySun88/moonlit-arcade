@@ -91,7 +91,7 @@ const worst={},note=(family,key,value,name)=>{
   const w=(worst[family]??={})
   if(!w[key]||value>w[key][0])w[key]=[+value.toFixed(3),name]
 }
-let frames=0
+let frames=0,cuffFrames=0
 for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [reaches[c.family]||0,2.9]){
   const {family}=c,name=`${school}/${c.id}${c.form?'#'+c.form:''} ${c.move}`,landing=c.ranged?2.9:reaches[family]
   const from=c.ranged?2.9:distance,first=c.impact,last=c.last,drawCut=c.move==='draw'&&family==='katana'&&!c.stage?.go.sheath
@@ -119,6 +119,15 @@ for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [r
     if(!c.ranged)for(const [i,t] of c.track.beats.entries())if(c.track.list[i].wind)
       assert.deepEqual([...sample(c.track,t)].map(x=>+x.toFixed(6)),[...c.track.list[i].hit].map(x=>+x.toFixed(6)),name+' passes through contact')
   }
+  // Check the playable cuff even when the rest of the suite uses the control rig.
+  const wrists=[]
+  if(c.id==='arts_storm_1')for(const eyeView of [false,true]){
+    const actor=await runtimeHero()
+    actor.firstPerson(eyeView)
+    const sleeve=actor.root.getObjectByName('Yinling playable model').getObjectByName('Sleeve')
+    const cuff=sleeve.skeleton.bones.find(b=>b.parent?.userData.name==='right hand')
+    wrists.push({actor,eyeView,cuff})
+  }
   hero.resetFlow()
   let before=null,clock=1
   const frame=(age,strike)=>{
@@ -132,6 +141,14 @@ for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [r
     const p={family,motionPose:g,arc,sheath,feet:gather?{...feet,pivot}:feet,
       kata:{clip:strike?c:null,age,key:strike?c:null,distance:from-landing}}
     hero.combat(clock,p)
+    for(const {actor,eyeView,cuff} of wrists){
+      actor.combat(clock,{...p,eyeView})
+      if(strike&&Math.abs(age-.525)<.026){
+        assert(cuff.position.length()<(eyeView?.018:.016)&&cuff.quaternion.angleTo(new T.Quaternion())<Math.PI/4,
+          name+' cuff pulls off the wrist at '+age+' eyeView='+eyeView)
+        cuffFrames++
+      }
+    }
     m.updateMatrixWorld(true)
     for(const b of bones)assert(Number.isFinite(b.quaternion.x+b.quaternion.w+b.position.y),name+' finite pose')
     return {feet,sheath,p}
@@ -171,6 +188,7 @@ for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [r
     note(family,'beside',Math.min(beside(hero.grip,p.trick),family==='daggers'?beside(hero.offhand,p.offTrick):9),name+' hit '+i)
   }
 }
+if(!only||only==='whip')assert.equal(cuffFrames,28,'seven wrist samples at each distance and viewpoint')
 if(report)for(const [family,w] of Object.entries(worst))console.log(family,Object.entries(w).map(([k,[n,at]])=>`${k} ${n} (${at})`).join(', '))
 // Metres and metres per second.
 const limits={sunk:.004,floating:.01,tipInFloor:0,short:0,beside:.56,handSpeed:22,slip:0}

@@ -104,13 +104,17 @@ function modelView(asset,driver){
   function fitCuffs(){
     for(const cuff of cuffs){
       const q=cuff.parent.quaternion,angle=2*Math.acos(Math.min(1,Math.abs(q.w)))
-      // Follow up to 60°, easing back near a half turn where the twist axis flips.
-      const limit=Math.min(Math.PI/3,3*(Math.PI-angle))
+      // Let the opening follow a deep palm bend about local X, but keep the
+      // twist limit and ease back before the rotation axis flips at 180°.
+      const flex=smooth(q.x*q.x-q.y*q.y-q.z*q.z,.5,.65)
+      const bend=flex*(1-smooth(angle,3*Math.PI/4,5*Math.PI/6))
+      const limit=Math.min(Math.PI/3+bend*Math.PI/6,3*(Math.PI-angle))
       cuff.quaternion.identity()
       if(angle>limit)cuff.quaternion.slerp(q,1-limit/angle).invert()
-      // Keep the opening centred on the hand 28 mm below the wrist.
-      cuff.position.set(0,.028,0).applyQuaternion(cuff.quaternion)
-      cuff.position.y-=.028
+      // Bring the pivot closer to the wrist as the palm folds into the cuff.
+      const depth=lerp(.028,.021,bend)
+      cuff.position.set(0,depth,0).applyQuaternion(cuff.quaternion)
+      cuff.position.y-=depth
     }
   }
   const hair=new Set([...bones].filter(([name])=>hairName.test(name)).map(([,bone])=>bone.name))

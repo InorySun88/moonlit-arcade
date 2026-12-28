@@ -23,7 +23,7 @@ const verified=async(file,sha)=>{
   assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),sha)
   return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
 }
-const field=await verified('Yinling-Field.glb','87ef0dce0bbb0a5d9d69ff768968b694696c5b7c')
+const field=await verified('Yinling-Field.glb','8229a77db8598f409dfd4348e70f379b7c94dd70')
 const near=await verified('Yinling.glb','6399481bb665169476869618495dc1d3da083857')
 assert(textures>=16)
 let request=0,resolveNear
@@ -308,7 +308,7 @@ await verify('portrait button starts the near request even without a draw frame'
   }
 })
 await verify('failed near download retries once on the next visit, never on every frame',async()=>{
-  const fresh=await verified('Yinling-Field.glb','87ef0dce0bbb0a5d9d69ff768968b694696c5b7c')
+  const fresh=await verified('Yinling-Field.glb','8229a77db8598f409dfd4348e70f379b7c94dd70')
   let n=0,resume
   const options=playableYinling(fresh,()=>{n++;if(n===1)return Promise.reject(new Error('expected QA failure'))
     return new Promise(r=>{resume=r})})
@@ -324,7 +324,7 @@ await verify('failed near download retries once on the next visit, never on ever
   assert.equal(n,2);assert.equal(options.modelLOD,'near')
 })
 await verify('close-up sheets leave the GPU after three seconds away or in battle, and only then',async()=>{
-  const options=playableYinling(await verified('Yinling-Field.glb','87ef0dce0bbb0a5d9d69ff768968b694696c5b7c'),()=>
+  const options=playableYinling(await verified('Yinling-Field.glb','8229a77db8598f409dfd4348e70f379b7c94dd70'),()=>
     verified('Yinling.glb','6399481bb665169476869618495dc1d3da083857'))
   options.detail(true)
   // The loader keeps the field model on failure; don't poll until the CI job expires.

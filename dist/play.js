@@ -141,9 +141,9 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       if(training!==session||!chooser.open)return false
       // Prepare fully before touching the current opponent, camera, or actor.
       const next=practiceRound(campaign.state,session,fighter,trip)
-      end(true)
+      const kept=end(true,session.fighter===fighter?fighter.actor:null)
       session.fighter=fighter
-      fighter.actor?.show?.()
+      if(!kept)fighter.actor?.show?.()
       trip=next;s=trip.state;speed=1
       chooser.close();begin()
     },()=>{if(training===session&&chooser.open)$('rosterStatus').textContent='角色暂时未能载入。可点角色重试，或关闭继续当前演武。'})
@@ -1312,12 +1312,16 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
     duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
-  function end(switching=false){
+  function end(switching=false,retryActor=null){
+    let kept=false
     tutor.clear()
     preparedHand=null;playingBeat=null;hud.inert=false;$('allyTurn').hidden=true
     cancelDrag();toggleAuto(false);duel.close();recoveryBeat()
     if(trip.style){
-      trip.actor?.hide?.()
+      // The round still ends. Only an explicit retry of the very same live actor may
+      // rewind its ready visual instead of destroying it and reading the GLB again.
+      kept=!!(switching&&retryActor&&trip.actor===retryActor&&retryActor.retryPracticeVisual?.())
+      if(!kept)trip.actor?.hide?.()
       if(!switching){
         choice.cancel()
         training?.origin?.actor?.show?.();training=null
@@ -1329,6 +1333,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     cast.hidden=hud.hidden=true;document.body.classList.remove('fighting')
     if(!switching&&chooser.open)chooser.close()
     $('numbers').replaceChildren()
+    return kept
   }
   function depart(){
     if(!trip.receipt||duel.locked||teaching())return

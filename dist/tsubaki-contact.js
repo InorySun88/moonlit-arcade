@@ -355,6 +355,9 @@ function braid(scene){
       let step=rows[j].line.distanceTo(rows[j-1].line)
       while(at+step<u*size&&j<n){at+=step;j++;step=rows[j].line.distanceTo(rows[j-1].line)}
       b.position.lerpVectors(rows[j-1].line,rows[j].line,(size*u-at)/Math.max(1e-9,step))
+      // Re-spacing Lite's sparse controls cuts across the returning loops.
+      // Preserve their shape past the outlet once the tip is free.
+      if(anchor&&sparse)b.position.lerp(rows[i].line,(1-mix)*fade(rows[i].id,12,23))
     }
     for(let i=1;i<=n;i++){
       const prev=rows[i-1],next=rows[Math.min(i+1,n)]

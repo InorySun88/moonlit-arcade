@@ -582,6 +582,18 @@ let played=0,lent=0
           if(c.id==='arts_coil_5'){
             play(c.impact+.28);guide.aim(mark)
             checkWhipGrip(at,tier+' Coil recovery')
+            if(tier==='lite'){
+              // Each hexagonal ring has a duplicated seam. Measure the
+              // rendered braid between ring centres, including the loops.
+              skin.scene.updateMatrixWorld(true)
+              const lash=skin.scene.getObjectByName('Kaeritoge_Lash')
+              const centre=i=>lash.getVertexPosition(i,new T.Vector3()).lerp(lash.getVertexPosition(i+3,new T.Vector3()),.5)
+              let length=0,prev=centre(0)
+              for(let i=7;i<lash.geometry.attributes.position.count;i+=7){
+                const next=centre(i);length+=prev.distanceTo(next);prev=next
+              }
+              assert(Math.abs(length-3.81)<.07,'Lite braid length on recovery '+length)
+            }
             guide.restore()
           }
           if(c.id==='arts_briar_7'||c.id==='arts_coil_9'){

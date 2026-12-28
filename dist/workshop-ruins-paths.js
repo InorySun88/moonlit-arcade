@@ -3,26 +3,29 @@ const region=new Map(Object.entries(sectors).flatMap(([s,rooms])=>rooms.map(id=>
 // The two halves of the fourth-floor star gallery meet only at the real instrument overlook.
 for(let i=975;i<990;i++)region.set(i,'e0b')
 const split=(a,b)=>region.has(a)&&region.has(b)&&region.get(a)!==region.get(b)
-const blocks=(a,b)=>a===855&&b===859||a===859&&b===855||split(a,b)&&!(a===973&&b===977||b===973&&a===977)
+const blocks=(a,b,old)=>!old&&region.get(a)?.startsWith('w')?pair(a,b)==='840/843':
+ pair(a,b)==='855/859'||split(a,b)&&pair(a,b)!=='973/977'
 const pair=(a,b)=>Math.min(a,b)+'/'+Math.max(a,b)
 const range=(a,b,t)=>Math.max(a,Math.min(b,t)),snap=Math.abs
 // All flight endpoints are real coincident floor tiles. Centres stay legal at both levels.
 // U-shaped stairs/gantries are traversed with the player's movement resolver, never by teleport.
-const survey=[
+const previous=[
  [54,39,751,792,0,'stair'],[54,40,791,819,1,'stair'],[54,41,819,850,3,'stair'],
  [56,39,823,859,3,'drop'],[55,39,795,823,1,'drop'],[56,37,796,820,2,'beam'],
  [57,33,805,830,0,'drop'],[58,37,778,807,2,'drop'],[53,35,760,789,1,'slope'],
- [52,36,786,814,3,'beam'],[56,31,827,858,1,'stair'],
+ [52,36,786,814,3,'beam'],[56,31,827,858,1,'stair']]
+const east=[
  [58,57,956,987,1,'drop'],[56,53,915,944,0,'drop'],[53,59,906,936,3,'beam'],
  [54,52,910,937,2,'drop'],[54,54,881,910,0,'drop'],[58,57,899,922,1,'stair'],
  [59,53,892,924,3,'drop']]
 export const noReveal=new Set([758,779,784,794,835,836,838,839,864,865,868,869,
  873,877,896,897,903,904,928,954,958,959,983,988,989])
-export function ruinLinks(set,key){for(const [a,b]of reopen)set.add(key(a,b));set.add(key(751,754))}
+export function ruinLinks(set,key,old){for(const [a,b]of reopen)if(old||a>=870)set.add(key(a,b))}
 export function axis(p,x,z){switch(p.rot){case 0:return [x,z];case 1:return [-z,x];case 2:return [-x,-z];default:return [z,-x]}}
 export function worldPoint(p,x,z,y){const [a,b]=axis(p,x,z);return {x:p.low.x+a,z:p.low.z+b,y}}
 function local(p,x,z){const a=x-p.low.x,b=z-p.low.z;switch(p.rot){case 0:return [a,b];case 1:return [b,-a];case 2:return [-a,-b];default:return [-b,a]}}
-export function installPassages(zones,w,arches,walls,block){
+export function installPassages(zones,w,arches,walls,block,old){
+ const survey=(old?previous:[[53,34,786,815,3,'beam']]).concat(east)
  const locate=(id,u,v)=>zones.get(id)?.cells.find(t=>t.u===u&&t.v===v),flights=[],drops=[],broken=[]
  for(const [u,v,lo,hi,rot,kind]of survey){
   const low=locate(lo,u,v),high=locate(hi,u,v);if(!low||!high||high.h-low.h<8)throw Error('Unaligned historic floors '+lo+':'+hi)
@@ -45,7 +48,7 @@ export function installPassages(zones,w,arches,walls,block){
  }
  const rebar=(e,closedGate=false)=>{
   if(!e.other)return
-  if(!blocks(e.cell.id,e.other.id))return
+  if(!blocks(e.cell.id,e.other.id,old))return
   // The two original east stair galleries remain explorable blind branches:
   // their lower portals are intact, the next higher flight visibly collapses.
   if(e.stair&&[e.cell,e.other].some(t=>[89,90].includes(t.id)&&t.h===e.h))return
@@ -67,14 +70,10 @@ export function installPassages(zones,w,arches,walls,block){
  // They are no longer return passages, even after the old floor receipt.
  for(const {shutters} of w.observatory)for(const g of shutters)if(g.edge.ruinBarrier)g.ruinBlocked=true
  for(const g of w.seals){rebar(g.edge,true);if(g.edge.ruinBarrier)g.ruinBlocked=true}
- // Ruined interior cross-walls keep their actual boundary/rail but lose their opaque upper
- // panels. Distant spaces are visible, not walkable. Far reward wings retain solid walls.
+ // Only the observatory uses open internal bays. The forge has solid rooms.
  for(const e of walls){
-  if(e.seal||e.other?.zone.grotto)continue
   const a=e.cell,b=e.other
-  if(a.id>=750&&a.id<990&&b?.id>=750&&b.id<990&&a.h===b.h&&!noReveal.has(a.id)&&!noReveal.has(b.id)){e.ruinWindow=true}
-  // Open the external side of the early forge railway and the real observation balcony.
-  if(a.id<870&&a.id>=840&&a.v>=39&&a.u>=51&&a.u<=58&&(!b||b.id>=840&&b.id<870)){e.ruinWindow=true}
+  if(!e.seal&&a.id>=870&&a.id<990&&b?.id>=870&&b.id<990&&a.h===b.h&&!noReveal.has(a.id)&&!noReveal.has(b.id))e.ruinWindow=true
  }
  // Outer curtain faces are damaged selectively, rather than making every wall glass.
  // Roofs and outer deck corners progressively fail on higher storeys. Keep all central
@@ -83,14 +82,13 @@ export function installPassages(zones,w,arches,walls,block){
  const exterior=[],fractures=[]
  for(const e of walls){
    const t=e.cell,level=1+Math.round(t.h/8.96)
-   if(e.other||e.seal||!e.block||t.id<750||t.id>=990||noReveal.has(t.id))continue
+   if(e.other||e.seal||!e.block||t.id<(old?750:870)||t.id>=990||noReveal.has(t.id))continue
    const hard=t.zone.type==='通道'||t.zone.type==='楼梯'
-   const sight=t.id===967&&t.u===52&&t.v===51&&e.nx===-1
-   const oldVista=t.ruinBalcony||t.id===855
-   if(level<2||!hard&&!sight&&!oldVista)continue
-   if(!sight&&!oldVista&&((t.u*7+t.v*11+Math.round(e.angle*2))%7+7)%7>level)continue
+   const sight=old&&t.id===855||t.id===967&&t.u===52&&t.v===51&&e.nx===-1
+   if(level<2||!hard&&!sight)continue
+   if(!sight&&((t.u*7+t.v*11+Math.round(e.angle*2))%7+7)%7>level)continue
    e.ruinWindow=true;e.ruinExterior=true;e.block.top=1.18
-   t.ruinRoof=!t.above&&(level>=3||sight||oldVista);exterior.push(e)
+   t.ruinRoof=!t.above&&(level>=3||sight);exterior.push(e)
    if(level<3||!hard||t.cut||t.ruinCuts||t.ruinShaft||t.ruinFlights||t.ruinDrop||sight||
       fractures.some(f=>f.t===t))continue
    // One outward corner per damaged slab. Axes are preserved, as are all four door centres.
@@ -106,7 +104,7 @@ export function installPassages(zones,w,arches,walls,block){
    else {add((a+c)/2,e.nz>0?b:d,c-a,.10);add(sign>0?a:c,(b+d)/2,.10,d-b)}
    fractures.push({t,rect,rails})
  }
- for(const e of arches)if(e.cell.id>=750&&e.cell.id<990&&e.other.id>=750&&e.other.id<990&&e.h===e.base&&!noReveal.has(e.cell.id)&&!noReveal.has(e.other.id))e.ruinLintel=true
+ for(const e of arches)if(e.cell.id>=870&&e.cell.id<990&&e.other.id>=870&&e.other.id<990&&e.h===e.base&&!noReveal.has(e.cell.id)&&!noReveal.has(e.other.id))e.ruinLintel=true
  return {flights,drops,broken,region,locate,exterior,fractures}
 }
 export function surfaceY(t,x,z,y){
@@ -119,7 +117,18 @@ export function surfaceY(t,x,z,y){
  }
 }
 export function unsupported(t,x,z,y){
- if(!t?.ruinCuts||!Number.isFinite(y)||snap(y-t.h)>.13)return false
+ if(!t||!Number.isFinite(y)||snap(y-t.h)>.13)return false
+ if(t.cut?.sunStair){
+   const dx=x-t.x,half=t.cut.width/2
+   if(t.id===87)return snap(dx)>half-.2
+   if(dx>half-.2&&z<t.cut.z)return true
+ }
+ if(t.fracture){
+   const {nx,nz,rim}=t.fracture,dx=x-t.x,dz=z-t.z
+   const u=range(0,8,(nx*dz-nz*dx+3.8)/.95),i=Math.min(7,Math.floor(u))
+   return nx*dx+nz*dz>rim[i]+(u-i)*(rim[i+1]-rim[i])-.24
+ }
+ if(!t.ruinCuts)return false
  const lx=x-t.x,lz=z-t.z
  // The game and the visible cut share the same rectangles. The old surface can be
  // exited by legacy occupants but cannot be entered afresh through the side rails.

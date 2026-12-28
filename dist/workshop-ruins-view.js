@@ -3,6 +3,7 @@ import {worldPoint} from './workshop-ruins-paths.js'
 import {opening,openings,ladderAxis} from './workshop-ruins.js'
 import {workshopFractures} from './workshop-fractures.js'
 import {front} from './outer-gate.js'
+import {royalCollapse} from './royal-collapse.js'
 // Opaque slabs use the same height sampler and footprint as movement. No textures, art
 // downloads, physics actor, transparent sorting, or geometry allocated inside the frame loop.
 function surface(nx,nz,point){
@@ -31,7 +32,8 @@ export function ruinsFlight({put,box,cube,m},{x,z,base,h,dx,dz,length,width,kind
 }
 export function ruinsScenery(parts){
   const {scene,layout,put,box,cube,m,stage}=parts
-  const {sleeve,stud,scantling,course,bond,spall,timber,lip,chips}=workshopFractures(parts)
+  const rocks=workshopFractures(parts),cart=royalCollapse(parts,rocks)
+  const {sleeve,stud,scantling,course,bond,spall,timber,lip,chips}=rocks
   const {shafts,lifts}=layout.curtain.ruins,items=[]
   for(const shaft of shafts){
     const {x,z,cells,color,material}=shaft,{lo,hi}=opening,mid=(lo+hi)/2,w=hi-lo,top=cells.at(-1).h,bottom=cells[0].h
@@ -186,7 +188,6 @@ export function ruinsScenery(parts){
       group.instanceMatrix.needsUpdate=true;group.computeBoundingBox();group.computeBoundingSphere()
     }})
   }
-  return (_dt,p)=>{for(const item of items){const {g,x,z,group}=item;group.visible=!stage.value&&Math.hypot(p.x-x,p.z-z)<110
+  return (dt,p)=>{cart(dt,p);for(const item of items){const {g,x,z,group}=item;group.visible=!stage.value&&Math.hypot(p.x-x,p.z-z)<110
     if(item.open!==g.open){item.write(g.open);item.open=g.open}}}
 }
-

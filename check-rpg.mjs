@@ -510,7 +510,7 @@ for(const t of map.tiles.values()){
   const res=j.enter(t,0)
   if(res)assert(res.ok,res.reason)
   if(!s.battle&&j.prompt()){
-    const inspection=j.prompt().startsWith('检查')||j.prompt()==='查看水脉沉闸'
+    const inspection=j.prompt().startsWith('检查')||j.prompt()==='查看水脉沉闸'||j.prompt()==='查看锁住的检修梯'
     assert.equal(j.interact().ok,!inspection,j.current().name)
   }
   if(s.battle)resolve()

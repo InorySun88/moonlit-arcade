@@ -208,6 +208,62 @@ for(const id of Object.keys(characterAssets)){
   globalThis.gc?.()
 }
 assert(images>=100)
+// Equip the real avatar so these checks include the fitted skirt after locomotion.
+{
+  const {equipTsubaki}=await import('./dist/tsubaki.js')
+  const data=JSON.parse(gunzipSync(readFileSync(new URL('./dist/art/tsubaki.bin',import.meta.url))))
+  delete data.images;delete data.textures
+  for(const m of data.materials)for(const k in m)if(/map$/i.test(k))delete m[k]
+  const equip=()=>equipTsubaki(new T.ObjectLoader().parse(data))
+  // Before a GLB is mounted the .bin must itself cover the right thigh in practice.
+  const guest=equip(),at=n=>guest.root.getObjectByName(n).getWorldPosition(new T.Vector3())
+  guest.combat(2,{family:'whip'})
+  guest.root.updateMatrixWorld(true)
+  const mid=at('RightKnee').lerp(at('RightThigh'),.5)
+  const ray=new T.Raycaster(mid,new T.Vector3(0,0,1))
+  const depth=n=>ray.intersectObject(guest.root.getObjectByName(n),false)[0]?.distance
+  assert(depth('skirt_Brocade')>depth('body_Skin'),'Tsubaki fallback thigh through skirt')
+
+  const exposed=[],dt=1/60,tread=.271,n=32
+  for(const [quality,tier] of [['1','lite'],['2','full']]){
+    set(quality)
+    const hero=equip(),{root}=hero,cast=()=>root.getObjectByName('Cast tsubaki '+tier)
+    new T.Group().add(root)
+    await until(cast)
+    const part=name=>cast().getObjectByName(name)
+    // Keep one stride clock through the walk, run, ascent and descent.
+    let time=0
+    for(const [dir,target] of [[0,1.69],[0,4.15],[1,1.69],[-1,1.69]]){
+      root.position.set(0,0,dir<0?n*tread:0)
+      root.rotation.y=dir<0?Math.PI:0
+      const ramp=z=>dir?Math.max(0,Math.min(n,z/tread)):0
+      let v=0
+      for(let i=0;i<180;i++){
+        const wish=i>=10&&i<=140?target:0
+        v+=(wish-v)*(1-Math.exp(-13*dt))
+        root.position.z+=(dir||1)*v*dt
+        const z=root.position.z,y=root.position.y=ramp(z)*.16
+        const ground=(x,d,step=true)=>{
+          const t=ramp(z+dir*d*.01)
+          return 100*((step?Math.ceil(t-1e-9):t)*.16-y)
+        }
+        hero.pose(time+=dt,dt,v,0,0,0,ground,wish)
+        if(dir!==-1||i<45||i>47)continue
+        root.updateMatrixWorld(true)
+        // Facing -Z, the back of the red skirt must be closer than the heel.
+        for(const [h,mesh] of [[-.126,'Edge_Cord_shadow'],[-.02,'LeftBoot_Kid']]){
+          const p=part('LeftFoot').localToWorld(new T.Vector3(-.009,h,-.034))
+          p.z+=.15
+          const ray=new T.Raycaster(p,new T.Vector3(0,0,-1),0,.38)
+          const depth=n=>ray.intersectObject(part(n),false)[0]?.distance
+          if(!(depth('Skirt_Brocade')<depth(mesh)))exposed.push([tier,i,mesh])
+        }
+      }
+    }
+    root.removeFromParent()
+  }
+  assert.deepEqual(exposed,[],'Tsubaki heel through skirt descending stairs')
+}
 // Reverting to Lite during the first texture batch keeps the visible actor and releases the upload.
 {
   set('1')

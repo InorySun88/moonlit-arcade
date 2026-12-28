@@ -154,7 +154,7 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
       brocade?.restore()
       guide.restore()
       const step=motion.pose(t,...args);stride.walk(t,args[0],args[1])
-      brocade?.fit(driver.stride.stairs,stride.gait)
+      brocade?.fit(driver.stride,stride.gait)
       carry()
       lash.bend(t,0)
       return step

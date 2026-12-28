@@ -50,13 +50,6 @@ for(const id of ['yinling','akari','tsubaki','akari','yinling']){
   if(id==='tsubaki'){
     guest=fighter.avatar;assert.equal(guest.guest.name,'椿');assert.equal(guest.weapon.family,'whip')
     assert(!silver.root.visible);assert(guest.root.layers.isEnabled(2))
-    // The .bin fallback used to put the skirt inside the right thigh at rest in practice.
-    guest.root.updateMatrixWorld(true)
-    const part=n=>guest.root.getObjectByName(n),at=n=>part(n).getWorldPosition(new T.Vector3())
-    const mid=at('RightKnee').lerp(at('RightThigh'),.5)
-    const ray=new T.Raycaster(mid,new T.Vector3(0,0,1).transformDirection(part('Tsubaki').matrixWorld))
-    const depth=n=>ray.intersectObject(part(n),false)[0]?.distance
-    assert(depth('skirt_Brocade')>depth('body_Skin'),'Tsubaki fallback thigh through skirt')
   }else{assert(silver.root.visible);if(guest)assert.equal(guest.root.parent,null)}
   for(const school of fighter.actor?Object.keys(disciplines).filter(s=>disciplines[s].family===fighter.actor.family):[round.style]){
     round.choose(school);duel.equip(school)

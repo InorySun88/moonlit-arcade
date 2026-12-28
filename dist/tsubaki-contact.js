@@ -34,7 +34,9 @@ function lineSkirt(scene){
 export function fitBrocade(scene){
   const hem=scene.getObjectByName('Hem')
   if(!hem)return
-  const pleats=hem.children.filter(b=>/^Gore_[3-7]_/.test(b.name)).map(b=>({p:b.position,base:V()}))
+  const pleats=hem.children.filter(b=>/^Gore_[2-7]_/.test(b.name)).map(b=>({
+    p:b.position,base:V(),upper:b.name.startsWith('Gore_2_')
+  }))
   const probes=[],probe=gap=>{
     const point={at:V(),gap,weight:0}
     probes.push(point)
@@ -55,10 +57,12 @@ export function fitBrocade(scene){
       if(active)for(const {p,base} of pleats)p.copy(base)
       active=false
     },
-    fit(stairs=0,gait=0){
+    fit(stride,gait=0){
       hem.updateWorldMatrix(true,false)
       inverse.copy(hem.matrixWorld).invert()
-      const flight=fade(stairs,0,.13)
+      const flight=stride?fade(stride.stairs,0,.13):0
+      const descent=flight?flight*fade(-stride.climb,.1,.55):0
+      const braking=stride?.wish===0&&stride.climb<0?gait:0
       for(const {foot,sign,knee,shin,toe,heel} of legs){
         foot.updateWorldMatrix(true,false)
         boot.multiplyMatrices(inverse,foot.matrixWorld)
@@ -69,24 +73,31 @@ export function fitBrocade(scene){
         toe.at.set(sign*.053,-.112,.183).applyMatrix4(boot)
         // Keep the clip's silhouette for ordinary level strides.
         knee.weight=shin.weight=toe.weight=Math.max(flight,fade(gait,0,.35)*fade(sign*knee.at.x,.17,.21))
-        heel.weight=Math.max(flight,fade(sign*ankle.x,.18,.25))*fade(centre-ankle.z,.06,.18)
+        // The last running step can trail behind the skirt even on the landing.
+        const trailing=braking?braking*fade(centre-heel.at.z,.27,.35):0
+        heel.weight=Math.max(flight,trailing,fade(sign*ankle.x,.18,.25))*fade(centre-ankle.z,.06,.18)
         if(knee.weight||heel.weight)active=true
       }
       if(!active)return
-      // Expand each pleat once along its own radius. Blend across neighbours
-      // and leave the upper two rings and the obi where the clip put them.
-      for(const {p,base} of pleats){
+      // The trailing heel can swing above the third ring on a descent.
+      // Ease the next ring up behind it, widening towards the sides only
+      // on high steps. The waistband and normal level strides stay put.
+      const high=descent?fade(Math.max(legs[0].heel.at.y,legs[1].heel.at.y),-.375,-.255):0
+      for(const {p,base,upper} of pleats){
         base.copy(p)
-        const x=p.x,z=p.z-centre,r=Math.hypot(x,z)
+        const x=p.x,z=p.z-centre,rear=descent?descent*fade(.17*high-z,0,.17):0
+        if(upper&&!rear)continue
+        const r=Math.hypot(x,z),margin=.1*rear*high
         let push=0
         for(const {at,gap,weight} of probes){
           if(!weight)continue
-          const dx=at.x-x,dz=at.z-p.z,reach=(dx*x+dz*z)/r+gap
+          const dx=at.x-x,dz=at.z-p.z,reach=(dx*x+dz*z)/r+gap+margin
           if(reach<=push)continue
           const across=fade(Math.abs(dx*z-dz*x)/r,.32,.14)
           push=Math.max(push,reach*weight*across*fade(Math.abs(p.y-at.y),.31,.06))
         }
-        const scale=Math.min(.16,push)/r
+        const offset=Math.min(.16*(1+rear),upper?push*rear:push),scale=offset/r
+        if(upper)p.y+=.2*offset
         p.x+=x*scale;p.z+=z*scale
       }
     }

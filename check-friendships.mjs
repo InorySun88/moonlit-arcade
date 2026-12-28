@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
+import {passForge} from './test-royal-forge.mjs'
 import {fujinoPost,wallDirections} from './dist/outer-wall-plan.js'
 import './check-satchel-finds.mjs'
 const read=f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
@@ -31,6 +32,11 @@ function source(j,index){
 const collect=(j,index)=>{
   const t=source(j,index),s=j.state,count=status(s,'fujino').held
   const from=j.map.at(j.place.x,j.place.z,j.place.y)
+  const cart=j.map.curtain?.ruins?.forge
+  if(t.id===50&&cart&&!cart.open){
+    assert(wallDirections(j.map,cart.watch,false).has(from))
+    passForge(j,(cell,p)=>p?j.enter(p,0):visit(j,cell))
+  }
   assert(wallDirections(j.map,t,false).has(from),'no lawful nominal route for covenant source '+index+' '+from?.id+'→'+t.id)
   visit(j,t)
   assert.equal(status(s,'fujino').held,count)

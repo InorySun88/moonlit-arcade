@@ -103,6 +103,21 @@ function checkJuzo(skin){
   const bow=skin.scene.getObjectByName('Ballista'),back=bow.position.clone()
   skin.sample('Volley',3.966)
   assert(face.morphTargetInfluences[6]>.85&&bow.position.distanceTo(back)>.6,'aims with the bow off his back')
+  // The sling and belt share a seam but have separate vertices at the waist.
+  skin.scene.updateMatrixWorld(true)
+  const strap=skin.scene.getObjectByName('Tunic_Forearm'),{position}=strap.geometry.attributes
+  const seam=new Map()
+  let pairs=0
+  for(let i=0;i<position.count;i++){
+    const p=new T.Vector3().fromBufferAttribute(position,i)
+    if(p.x>-.2||p.y<1.1||p.y>1.125)continue
+    const key=p.toArray().join(','),posed=strap.getVertexPosition(i,p)
+    if(seam.has(key)){
+      assert(posed.distanceTo(seam.get(key))<.0001,'Juzo sling separates from the belt while aiming')
+      pairs++
+    }else seam.set(key,posed)
+  }
+  assert(pairs>=18,'missing Juzo belt seam')
   assert(Math.abs(skin.scene.animations.find(c=>c.name==='Volley').duration-6.6)<1e-5)
 }
 // Neutral plus seven authored expressions, with separate blink and calibration controls.

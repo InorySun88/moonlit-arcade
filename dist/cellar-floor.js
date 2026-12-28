@@ -176,6 +176,9 @@ export function cellarFloor(area){
   // bounds of the packed (i,j) keys, not a second snapshot of the tiles.
   if(keyName==='archive')map.archiveGrid={columns:stacks,count:tiles.size,
     first:key(v-46-east,u-1-north),span:key(V-v,U-u)+1}
+  // Let the lower Keep reuse its own navigation index while painting the shell.
+  if(keyName==='keep')map.keepGrid={columns:stacks,count:tiles.size,
+    first:key(v-46-east,u-1-north),span:key(V-v,U-u)+1}
   // Saved positions are checked before the first mesh is mounted.
   if(chapel)chapelPlan.installGalleries(map)
   plan?.installFixtures?.(map,X,Z)

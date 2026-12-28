@@ -23,8 +23,8 @@ const verified=async(file,sha)=>{
   assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),sha)
   return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
 }
-const field=await verified('Yinling-Field.glb','41842b52ad305425ec16e7925bee5a9faa64cc1e')
-const near=await verified('Yinling.glb','9cd179774c18b68681238b0361e9527236f75793')
+const field=await verified('Yinling-Field.glb','a04f037a7d4437dd4eb3d4db114005766db59fbb')
+const near=await verified('Yinling.glb','45ae3eab9aa432c2280fda1b486a67ba785b7c08')
 assert(textures>=16)
 let request=0,resolveNear
 const hero=playableYinling(field,()=>{request++;return new Promise(r=>{resolveNear=r})})
@@ -298,7 +298,7 @@ await verify('portrait button starts the near request even without a draw frame'
   }
 })
 await verify('failed near download retries once on the next visit, never on every frame',async()=>{
-  const fresh=await verified('Yinling-Field.glb','41842b52ad305425ec16e7925bee5a9faa64cc1e')
+  const fresh=await verified('Yinling-Field.glb','a04f037a7d4437dd4eb3d4db114005766db59fbb')
   let n=0,resume
   const options=playableYinling(fresh,()=>{n++;if(n===1)return Promise.reject(new Error('expected QA failure'))
     return new Promise(r=>{resume=r})})
@@ -309,13 +309,13 @@ await verify('failed near download retries once on the next visit, never on ever
   // The draw loop can hide and redisplay the body near a wall: not a new visit.
   options.detail(false,false);options.detail(true,false);await turn();assert.equal(n,1)
   options.detail(false);options.detail(true);await turn();assert.equal(n,2)
-  options.detail(false);resume(await verified('Yinling.glb','9cd179774c18b68681238b0361e9527236f75793'))
+  options.detail(false);resume(await verified('Yinling.glb','45ae3eab9aa432c2280fda1b486a67ba785b7c08'))
   await turn();assert.equal(options.modelLOD,'field');options.detail(true)
   assert.equal(n,2);assert.equal(options.modelLOD,'near')
 })
 await verify('close-up sheets leave the GPU after three seconds away or in battle, and only then',async()=>{
-  const options=playableYinling(await verified('Yinling-Field.glb','41842b52ad305425ec16e7925bee5a9faa64cc1e'),()=>
-    verified('Yinling.glb','9cd179774c18b68681238b0361e9527236f75793'))
+  const options=playableYinling(await verified('Yinling-Field.glb','a04f037a7d4437dd4eb3d4db114005766db59fbb'),()=>
+    verified('Yinling.glb','45ae3eab9aa432c2280fda1b486a67ba785b7c08'))
   options.detail(true)
   // The loader keeps the field model on failure; don't poll until the CI job expires.
   const deadline=performance.now()+10_000

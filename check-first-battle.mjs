@@ -620,6 +620,18 @@ if(group==='entry-pose'||group==='entry-pose-challenge'){
     for(const [i,elbow] of elbows.entries())
       assert(elbow.getWorldPosition(new T.Vector3()).distanceTo(start[i])<.05,'elbow jumped on the first thrust frame')
     at(attack,pre);const before=readQ()
+    // Follow the actual rear wrist through the low draw, not the sleeve silhouette.
+    for(const t of [contact-.30,contact-.22,contact-.18]){
+      at(attack,t)
+      const hand=get(body,'left hand'),w=hand.getWorldPosition(new T.Vector3())
+      const fore=w.clone().sub(elbows[1].getWorldPosition(new T.Vector3()))
+      const palm=hand.localToWorld(new T.Vector3(-.0167,-.0652,.0147))
+      const grip=sword.worldToLocal(palm.clone())
+      const reach=w.clone().sub(chest.getWorldPosition(new T.Vector3())).applyQuaternion(guide.stand.getWorldQuaternion(new T.Quaternion()).invert())
+      assert(reach.z>.055,'rear wrist tucked behind the torso during the low draw')
+      assert(fore.angleTo(palm.sub(w))<.82,'rear fist folds backward in the windup')
+      assert(Math.hypot(grip.x,grip.z)<.001&&Math.abs(grip.y-.09)<.005,'rear palm leaves the handle in the windup')
+    }
     at(attack,contact-.18)
     assert(relativeHilt().y<-.13,'the thrust must load below the chest')
     at(attack,contact);const impact=readQ()

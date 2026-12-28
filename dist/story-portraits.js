@@ -29,8 +29,7 @@ export const storyPortrait=(who,zh)=>who==='yinling'?'yinling':face.get(who+zh)|
 // Stage the approved standing art until matching half-body expression art is
 // available. Keep the expression cues above (and their existing assets) intact;
 // a square expression study is not a replacement for a standing pose.
-// The two *-standing assets are unchanged approved runtime art from before
-// the expression studies were staged (6361f9a).
+// Akari's standing portrait is the approved dual-blade painting, cropped for the gate.
 const standing={yinling:'yinling',fujino:'guide',juzo:'juzo-standing',akari:'akari-standing'}
 export const standingPortrait=who=>standing[who]
 // Fujino stays beside Yinling while others talk. Hold the face of her latest

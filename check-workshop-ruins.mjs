@@ -1,9 +1,11 @@
 import './check-workshop-ruins-geometry.mjs'
+import {clearChartCart} from './check-wall.mjs'
 // Real game traversal, both modes. Can be run standalone. The old fixture is earned by
 // walking, fighting and speaking to Juzo; do not fabricate a "post-wall" save or unlock bit.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {buildMap} from './dist/area.js'
+import {sightForge} from './test-royal-forge.mjs'
 import {wallDirections} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {fallProx,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
@@ -77,6 +79,58 @@ export function drive(j,p,sample){
  }
  j.enter(p,0);settle();return {at,reach,move,encounters,get walked(){return walked},metrics(){return [walked,exposure,roaming]}}
 }
+// Walk from the earned roof arrival into a lost rest room on the complete
+// plan. Both saved positions must retreat to actual prior visits.
+function checkCollapsedRest(mode,roof){
+ const key=saveSlot(mode),db=new Map([[key,roof]])
+ const store={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)}
+ const load=ruinedWorkshops=>createJourney(world,buildMap({...data,ruinedWorkshops}),store,221,mode)
+ const old=load(false),p=old.begin()
+ drive(old,p).reach(plain(old.map)(983))
+ assert(old.interact().rest)
+ const bytes=db.get(key),before=JSON.parse(bytes)
+ assert.equal(before.state.node,983);assert.equal(before.state.checkpoint.node,983)
+ const next=load(true)
+ assert(next.saved&&next.checkArrival(mount))
+ assert.equal(db.get(key),bytes)
+ const pos=next.begin(),after=JSON.parse(db.get(key))
+ for(const [a,b] of [[before.state,after.state],[before.state.checkpoint,after.state.checkpoint]]){
+   assert(a.visited['0:'+b.node]&&next.map.zones.has(b.node))
+   assert.deepEqual(b.visited,a.visited)
+   assert.deepEqual(b.roomExploration.wallDoors,a.roomExploration.wallDoors)
+   assert.deepEqual(b.worldState.receipts,a.worldState.receipts)
+ }
+ assert.deepEqual(load(true).begin(),pos)
+ for(const invalid of [{...before,observatoryRevision:1},{...before,place:{...before.place,y:0}}]){
+   const bad=JSON.stringify(invalid);db.set(key,bad)
+   assert(!load(true).saved);assert.equal(db.get(key),bad)
+ }
+}
+// Walk to a room on the former floor plan and save there. A supported
+// old pose can move to a visited room. A missing slab must stay rejected.
+function previousRoom(mode,bytes){
+ const key=saveSlot(mode),memory=new Map([[key,bytes]])
+ const store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
+ const old=createJourney(world,buildMap({...data,ruinedWorkshops:false}),store,221,mode)
+ const p=old.begin(),d=drive(old,p)
+ d.reach(plain(old.map)(766))
+ assert(old.save(p,0))
+ const raw=JSON.parse(memory.get(key))
+ delete raw.forgeRevision
+ const resume=data0=>{
+   const source=JSON.stringify(data0)
+   return createJourney(world,buildMap(data),{getItem:k=>k===key?source:null,setItem:()=>assert.fail('unexpected migration write')},221,mode)
+ }
+ const next=resume(raw)
+ assert(next.saved&&next.checkArrival(mount))
+ assert(raw.state.visited['0:'+next.state.node]&&next.state.node!==766)
+ assert.equal(next.state.checkpoint.node,raw.state.checkpoint.node)
+ assert.equal(JSON.stringify(next.state.worldState.receipts),JSON.stringify(raw.state.worldState.receipts))
+ assert(!next.map.curtain.ruins.forge.open)
+ assert(!resume({...raw,forgeRevision:1}).saved)
+ raw.place.y+=8.96
+ assert(!resume(raw).saved)
+}
 export function testMode(mode,earned,onSave=()=>{}){
  const key=saveSlot(mode),memory=new Map([[key,earned]]),store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
  let sampled=false;
@@ -98,11 +152,36 @@ export function testMode(mode,earned,onSave=()=>{}){
    const l=w.ruins.lifts[n],r=w.ruins.shafts[n],before=dirs(m,l.foot,l.trigger)
    assert(!l.open);assert(before>=10)
    assert(!j.clearedBoss(m.zones.get(n===0?840:37).bossTile),'first visit guard must be unearned');
-   if(n===0){reach(get(38));reload('breach');reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
+   if(n===0){reach(get(38));reload('breach');previousRoom(mode,memory.get(key));reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
      assert(!w.outer.open&&!w.tree.open&&!w.clock.open)
-     reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open);reach(w.ruins.lookout);reload('vista')
+     reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open)
+     const c=w.ruins.forge
+     reach(c.trigger);d.move(c.x+2,c.z)
+     assert.notEqual(j.prompt(),'推开运料车');assert(!j.interact().ok&&!c.open)
+     d.move(c.trigger.x,c.trigger.z);reach(c.watch);sightForge(j);reload('clue')
+     assert(w.ruins.forge.seen&&!w.ruins.forge.open)
+     reach(w.ruins.forge.trigger);d.move(c.x+2,c.z)
+     assert.equal(j.prompt(),'推开运料车');assert(j.interact().ok&&w.ruins.forge.open)
+     reload('cart');assert(w.ruins.forge.open)
+     reach(w.ruins.lookout);reload('vista')
    }else{assert(j.clearedBoss(m.zones.get(840).bossTile));reach(w.jump.from);assert.equal(j.interact().drop,w.jump.to);Object.assign(p,pos(w.jump.to));j.enter(p,0);reload('roof')}
    if(n===1){
+     checkCollapsedRest(mode,memory.get(key))
+     clearChartCart(j,t=>{
+       if(t===w.ruins.cart.trigger&&j.state.roomExploration.starBridgeSeen){
+         // Continue after sighting the moon, before moving the second cart.
+         const raw=memory.get(key),data=JSON.parse(raw)
+         assert.equal(data.forgeRevision,1);assert.equal(data.observatoryRevision,2)
+         const resumed=load().j,{forge,cart}=resumed.map.curtain.ruins
+         assert(forge.seen&&forge.open&&resumed.state.roomExploration.starBridgeSeen&&!cart.open)
+         assert(resumed.map.clear(forge.x,forge.z,.29,0,0))
+         assert(!resumed.map.clear(cart.x,cart.z,.29,0,cart.trigger.h))
+       }
+       reach(t)
+     })
+     reload('chart-cart')
+     assert(w.ruins.cart.open&&j.state.roomExploration.starBridgeSeen&&w.ruins.forge.open&&w.ruins.forge.seen)
+     assert(m.clear(w.ruins.cart.x,w.ruins.cart.z,.29,0,w.ruins.cart.trigger.h))
      reach(w.ruins.starView);reload('star-exterior');reach(w.ruins.shafts[1].cells.at(-1));reload('star');
      // Negative control uses an earned current-v8 save, changes only the live coordinates
      // into each actual hole, and proves the exact unchanged bytes cannot become Continue.
@@ -150,8 +229,19 @@ export function testMode(mode,earned,onSave=()=>{}){
    reload(n?'clock-prayer':'forge-prayer')
    assert(j.state.permanent.prayerShrines.includes('0:'+shrine.id))
    reach(n?w.ruins.shafts[1].cells[0]:w.ruins.shafts[0].cells.at(-1));reload(n?'armillary':'hoist');
+   if(n===1){
+     const rest=m.zones.get(924)
+     reach(rest.shrine)
+     assert.deepEqual(j.interact().prayer,votiveAt(rest))
+     reload('before-annealing-drop')
+   }
    reach(get(b));if(n===0)assert(j.clearedBoss(m.zones.get(840).bossTile))
-   else{assert(j.clearedBoss(m.zones.get(37).bossTile));reach(w.clock.trigger);assert(j.interact().ok&&w.clock.open);assert(!w.tree.open)
+   else{assert(j.clearedBoss(m.zones.get(37).bossTile))
+     // Detour at the guarded fork. Descend to the first press, come back
+     // up on foot, then take the other branch through the workshop door.
+     for(const id of [439,440,441,442,441,440,439,37]){reach(get(id));assert.equal(d.at().id,id)}
+     assert(!w.clock.open&&!w.tree.open)
+     reach(w.clock.trigger);assert(j.interact().ok&&w.clock.open);assert(!w.tree.open)
      reach(w.tree.trigger);assert(j.interact().ok&&w.tree.open);reach(w.tree.back);reach(w.outer.back);reload('camp');assert(w.tree.open&&w.royal.open&&w.clock.open&&w.outer.open);reach(get(33));assert.equal(d.at().id,33);reach(get(43));assert.equal(d.at().id,43)}
    assert(sampled,'actual mid-flight save must be exercised');console.log(mode,'loop',n+1,before,'→1; true guard receipt, reverse-side unlock and reload',r.material, 'walked over ground before shortcut',via.toFixed(1),'m including fall arc; ladder rise',Math.abs(l.high.h-l.low.h).toFixed(2),'m')
  }

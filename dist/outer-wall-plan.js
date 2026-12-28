@@ -68,6 +68,10 @@ function avenueEntrance(map,state,tile){
   return front.route.has(tile||fujinoPost(map,state)||w.outer.back)?w.gate.trigger:w.postern.trigger
 }
 
+export function observatoryTarget(w,seen){
+  const c=w.ruins?.cart
+  return c&&!c.open?(seen?c.trigger:c.watch):w.clock.trigger
+}
 export function wallTarget(map,state,tile){
   const w=map.curtain,throne=map.zones.get(43),seen=state.visited
   if(state.roomExploration.outerWall&crossed){
@@ -82,7 +86,9 @@ export function wallTarget(map,state,tile){
   if(!w.breach.open&&state.worldState?.receipts?.wall_guard_5?.status!=='done')return w.winch.exit.other
   if(!w.breach.open)return state.roomExploration.gateTalk?w.breach.trigger:w.outer.back
   if(w.clock.open)return throne.cells[0]
-  return seen['0:495']?w.clock.trigger:w.jump.to
+  const cart=w.ruins?.forge
+  if(cart&&!cart.open&&!seen['0:495'])return cart.seen?cart.trigger:cart.watch
+  return seen['0:495']?observatoryTarget(w,state.roomExploration.starBridgeSeen):w.jump.to
 }
 
 // The atlas shows one walkable plan at a time. Tower positions remain in
@@ -91,7 +97,7 @@ export const wallSections=[
   ['Barracks B1','军营地下',0],['Barracks 1F','军营地面',18],
   ['The rift','两门与地裂',85],['Battlements','外城墙与天台',491],
   ...['王家工坊','占星工坊'].flatMap((zh,i)=>[1,2,3,4].map(f=>
-    [(i?'Observatory ':'Royal Works ')+f+'F',zh+' '+f+'F',750+120*i+30*(f-1)])),
+    [(i?'Observatory ':'Royal Works ')+f+'F',zh+' '+f+'F',i?[881,910,940,973][f-1]:750+30*(f-1)])),
   ['Wine Vault','地下酒窖',442],['Inner walls','内城两翼',488],
   ['Gale Watch','守风楼',1001],['Afterbeat','余摆楼',1041]
 ]
@@ -231,6 +237,8 @@ export function postGuards(map,nodes,court){
 export function operateWall(wall,g,inside=false){
   g.open=true
   wall.revision++
+  if(g===wall.ruins?.cart)return {ok:true,cut:true}
+  if(g===wall.ruins?.forge)return {ok:true,event:{text:'运料车沿旧轨滑开，露出一道矮门。',en:'The cart rolls aside, revealing a low doorway.'}}
   if(g===wall.winch||g===wall.royal)return {ok:true,cut:true,event:{text:'某处的门开了。',en:'Somewhere, a gate opened.'}}
   const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
     g===wall.postern?'运酒暗门已开，穿过鹰门桥下即可抵达大道。':
@@ -257,7 +265,7 @@ export function wallDirections(layout,destination,shortcuts=true){
   }
   const seals=layout.curtain?.seals||[]
   for(const {cell:a,other:b,gate,ruinDrop,ruinBarrier} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
-    if(ruinBarrier)continue
+    if(ruinBarrier||gate&&!gate.open&&(gate===layout.curtain?.ruins?.forge||gate===layout.curtain?.ruins?.cart))continue
     if(ruinDrop){link(ruinDrop.to,ruinDrop.from);continue}
     // Live routes always honour the shutters and the wall, including when
     // inspecting a landmark.
@@ -276,7 +284,7 @@ export function wallDirections(layout,destination,shortcuts=true){
   for(const {origin,landing} of ward?.mirrors||[]){
     link(origin,landing);link(landing,origin)
   }
-  for(const g of ward?.ladders||[])if(shortcuts&&g.open){
+  for(const g of ward?.ladders||[])if((shortcuts||g.fixed)&&g.open){
     link(g.foot,g.trigger);link(g.trigger,g.foot)
   }
   const offsets=[[0,-7.6],[7.6,0],[0,7.6],[-7.6,0]],inward=offsets.slice().reverse()
@@ -308,7 +316,8 @@ function royalTurn(w,id,number,txt){
   const {map}=c,z=map.zones.get(id),t=number?.zone===z?number:z?.cells.find(t=>t.cell===number)||z?.cells[0]
   if(!t)return
   if(!c.path||w.revision!==c.rev){
-    c.path=wallDirections(map,map.zones.get(22).cells[1])
+    const cart=w.ruins?.forge
+    c.path=wallDirections(map,cart&&!cart.open?(cart.seen?cart.trigger:cart.watch):map.zones.get(22).cells[1])
     c.rev=w.revision
   }
   let a=t,b=c.path.get(t)?.to
@@ -321,11 +330,11 @@ function royalTurn(w,id,number,txt){
 
 // Read the first real doorway on the live route, not a stale list of room names.
 const observatoryWays=new WeakMap()
-function observatoryGuide(w,id,p,txt){
-  const m=w.observatoryMap,z=m.zones.get(id)
+function observatoryGuide(w,id,p,txt,seen){
+  const m=w.observatoryMap,z=m.zones.get(id),target=observatoryTarget(w,seen)
   let entry=observatoryWays.get(w)
-  if(!entry||entry.revision!==w.revision){
-    entry={revision:w.revision,way:wallDirections(m,w.clock.trigger)}
+  if(!entry||entry.revision!==w.revision||entry.target!==target){
+    entry={revision:w.revision,target,way:wallDirections(m,target)}
     observatoryWays.set(w,entry)
   }
   const way=entry.way,actual=p&&m.at(p.x,p.z,p.y??p.h)
@@ -340,9 +349,9 @@ function observatoryGuide(w,id,p,txt){
     at=next
   }
 }
-export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p){
+export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,starBridgeSeen=false){
   const cell=typeof p==='object'&&p&&'x' in p?(w.observatoryMap?.at(p.x,p.z,p.y??p.h)||p):p
-  if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495))return observatoryGuide(w,id,p,txt)
+  if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495||id===493&&w.ruins))return observatoryGuide(w,id,p,txt,starBridgeSeen)
   // A locked or adjacent return ladder is not the mandatory path. Its exact
   // interaction already explains the latch; the route sign must still point
   // at the next actual landing (including a one-way fall).
@@ -397,6 +406,18 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p){
     txt('An old tree leans over the rift. Northeast to the Queen’s Landing.','老树伸向南岸　·　东北进领主前厅')
   if(id===92)return w.clock.open?txt('West through the front door to Crescent Court.','西出正门，前往月弧中庭'):
     txt('Unbar the front door from inside. North to the coopers’ postern.','在门内卸下横闩　·　北侧通运桶暗门')
+  const cart=w.ruins?.forge
+  if(cart&&!cart.open&&!w.tree.open){
+    if(id===791)return cart.seen?txt('A stair under the sun wheel! Go south to the ladder.','金轮旗下有座石阶！往南回检修梯。'):
+      txt('The way is buried. Look left across the break.','前面塌了。往左看看断口对面。')
+    if(id===799)return cart.seen?txt('Climb down to the forge.','从检修梯下去，回大锻厅。'):
+      txt('Take the gallery north.','沿回廊往北走。')
+    if(id===751)return cart.seen?txt('The cart bears the same wheel. It might move.','车上也有金轮纹。这辆车好像推得动。'):
+      txt('The maintenance ladder is east of the forge hammer.','锻锤东侧有一座检修梯。')
+    if(id===750)return cart.seen?txt('Go west to the forge. Look for rails.','向西回大锻厅，找地上的车轨。'):
+      txt('Take the north arch to the brass ladder.','穿过北拱门，找灯下的铜梯。')
+    if(id===763&&!cart.seen)return txt('Climb up the brass ladder.','沿铜梯上二楼。')
+  }
   if(id===773&&!w.royal.open&&(cell==null||cell===w.royal.trigger||cell===w.royal.trigger.cell))return txt('There’s a mechanism by the well. What happens if you pull it?','井栏旁有个机关。扳一下，会发生什么？')
   if(!w.tree.open&&(id>=750&&id<870||id>=86&&id<=88)){
     const route=royalTurn(w,id,cell,txt)

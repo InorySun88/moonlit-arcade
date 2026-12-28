@@ -22,29 +22,51 @@ export function bindModelQuality(select,renderer){
   const sync=()=>setModelQuality(select.value,renderer)
   sync();select.addEventListener('input',sync)
 }
+// Exact reviewed GLB layouts; attestation covers the JSON (including every view, image and
+// extension), not the large BIN. A re-export with a different layout keeps the stock parser.
+const roseFull={jsonBytes:1093804,binBytes:20353184,metadataHash:'288681e822e4e17674e8f666ed1d22efaeddab19bcdd1daea9ef77ea829519d8'}
+const yaeFull={jsonBytes:344412,binBytes:22069420,metadataHash:'78bcc3a00e56537cab1173c59c00bfc53e898f9076a2117b82978a1ea681794c'}
+const fujinoFull={jsonBytes:287896,binBytes:10026360,metadataHash:'c616b23896b85b2cc1efdf5bd6757558a2678f2946a2ad6a30f65e094f14d8f6'}
+// The resident's reviewed Full metadata includes KHR_materials_specular. Three still parses materials.
+const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30d3367f51eac053bd734cb64fd3f1f783eb8dc151be017b098'}
+const ziweiFull={jsonBytes:856304,binBytes:15702576,metadataHash:'092c0a6a59c9e867762963a943d0abcafb0050617caedfbb98eeb40542666309'}
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
-  const required=id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
+  const required=id==='akari'?['Idle','Walk','Run','Draw','Sheathe','Butterfly','Expressions','Blink','Portrait','E01','E02','E03','E04','E05','E06','E07','E08']:
+    id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
     id==='lord_6'?['Idle','Invitation','Recover','Expressions','Kata_aspect_6_18']:
     Object.hasOwn(standingGuests,id)?standingGuests[id].clips:
     plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
-  const bones=id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
+  const bones=id==='akari'?['Pelvis','Neck','Head','RightHand','LeftHand','Asanagi','Yunagi','RightHanger','LeftHanger']:
+    id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
     id==='lord_6'?['Origin','Stem','LeftHand','RightHand','Vine0','Vine40']:undefined
-  try{return await readFiles(files,signal,required,bones)}
+  let owned
+  if(tier==='full'){
+    if(id==='lord_6'&&files.length===2&&files[0]==='Qiangwei.glb.gz.1'&&files[1]==='Qiangwei.glb.gz.2')owned=roseFull
+    else if(id==='yae'&&files.length===2&&files[0]==='Yae.glb.gz.1'&&files[1]==='Yae.glb.gz.2')owned=yaeFull
+    else if(id==='fujino'&&files.length===1&&files[0]==='Fujino.glb')owned=fujinoFull
+    else if(id==='juzo'&&files.length===1&&files[0]==='Juzo.glb')owned=juzoFull
+    else if(id==='lord_3'&&files.length===1&&files[0]==='Ziwei.glb')owned=ziweiFull
+  }
+  try{return await readFiles(files,signal,required,bones,owned)}
   catch(error){
     // A lost or damaged packed copy gets one try at the plain export, unless the actor has moved on.
     if(!plain||files.includes(plain)||signal.aborted||error?.name==='AbortError')throw error
     return readFiles([plain],signal,required,bones)
   }
 }
-async function readFiles(paths,signal,required,bones){
+async function readFiles(paths,signal,required,bones,owned){
   const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal,...behind})
+    // Each of Yae’s two packed responses must come directly from the reviewed URL.
+    if(owned===yaeFull&&(res.redirected||res.url!==new URL(paths[i],base).href))owned=null
     if(!res.ok)throw Error(paths[i]+': '+res.status)
     return res
   }
   const [first,{GLTFLoader}]=await Promise.all([part(0),import('./vendor/GLTFLoader.js')])
+  // Do not trust redirects or opaque/synthetic responses for Ziwei's reviewed single-file layout.
+  if(owned===ziweiFull&&(first.redirected||first.url!==new URL(paths[0],base).href))owned=null
   let body=first
   if(paths.length>1){
     let i=0,reader=first.body.getReader()
@@ -67,7 +89,51 @@ async function readFiles(paths,signal,required,bones){
   }
   const data=await body.arrayBuffer()
   if(signal.aborted)throw signal.reason
-  return required?loadFieldModel(GLTFLoader,loader=>loader.parseAsync(data,base.href),required,bones,signal):new GLTFLoader().parseAsync(data,base.href)
+  // A redirected single-file response is not the registered asset URL.
+  if(owned&&paths.length===1&&((first.url&&first.url!==new URL(paths[0],base).href)||(owned===juzoFull&&first.redirected)))owned=null
+  const parse=loader=>owned?parseOwnedFull(loader,data,base.href,signal,owned):loader.parseAsync(data,base.href)
+  return required?loadFieldModel(GLTFLoader,parse,required,bones,signal):parse(new GLTFLoader())
+}
+// r169 first copies the entire embedded BIN, then copies every buffer view out of it.
+// Only the opted-in Full paths reach this check; a digest failure keeps Three's stock semantics.
+async function parseOwnedFull(loader,data,base,signal,{jsonBytes,binBytes,metadataHash}){
+  const start=28+jsonBytes
+  const stock=()=>{if(signal.aborted)throw signal.reason;return loader.parseAsync(data,base)}
+  if(!(data instanceof ArrayBuffer)||data.byteLength!==start+binBytes||!globalThis.crypto?.subtle)return stock()
+  const h=new DataView(data)
+  if(h.getUint32(0,true)!==0x46546c67||h.getUint32(4,true)!==2||h.getUint32(8,true)!==data.byteLength||
+     h.getUint32(12,true)!==jsonBytes||h.getUint32(16,true)!==0x4e4f534a||
+     h.getUint32(start-8,true)!==binBytes||h.getUint32(start-4,true)!==0x004e4942)return stock()
+  const metadata=new Uint8Array(data,20,jsonBytes)
+  let hash
+  try{hash=new Uint8Array(await crypto.subtle.digest('SHA-256',metadata))}catch{return stock()}
+  if(signal.aborted)throw signal.reason
+  if(Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('')!==metadataHash)return stock()
+  const text=new TextDecoder().decode(metadata),json=JSON.parse(text)
+  return parseOwnedViews(loader,json,text,base,data,start)
+}
+// No subarray escapes: a small persistent attribute must not keep the entire GLB alive.
+// Each loader is owned by one request. Do not change Three, the loader class, or other actors.
+async function parseOwnedViews(loader,json,text,base,source,start){
+  let whole
+  const plugin=parser=>{
+    const binary={
+      name:'KHR_binary_glTF',content:text,header:{magic:'glTF',version:2,length:source.byteLength},
+      beforeRoot(){parser.extensions[binary.name]=binary},
+      get body(){
+        // A caller explicitly requesting buffer 0 gets the normal, independently owned BIN.
+        if(source){whole=source.slice(start);source=null}
+        return whole
+      },
+      loadBufferView(n){
+        const view=json.bufferViews[n],at=view.byteOffset??0,end=at+view.byteLength
+        return Promise.resolve(source?source.slice(start+at,start+end):whole.slice(at,end))
+      }
+    }
+    return binary
+  }
+  loader.register(plugin)
+  try{return await loader.parseAsync(json,base)}finally{loader.unregister(plugin)}
 }
 // Each actor has its own mutable mixer, meshes and skeleton. The HTTP cache can share immutable bytes.
 function discard(asset,district=false){
@@ -106,6 +172,28 @@ function bootPoints(scene,foot){
   }
   return far.length?far.map(i=>new T.Vector3(at[i],at[i+1],at[i+2])):[new T.Vector3()]
 }
+// Save the installed model's original local pose, not a second scene or a loader/parser.
+// The battle mixer removes root tracks and the shared gait writes bones outside the mixer.
+function practicePose(scene,clips){
+  const nodes=[],tracks=clips.map(c=>c.tracks)
+  let count=0
+  scene.traverse(o=>{nodes.push(o);count+=10+(o.morphTargetInfluences?.length||0)})
+  const local=new Float64Array(count)
+  let i=0
+  for(const o of nodes){
+    o.position.toArray(local,i);o.quaternion.toArray(local,i+3);o.scale.toArray(local,i+7);i+=10
+    for(const value of o.morphTargetInfluences||[])local[i++]=value
+  }
+  return ()=>{
+    clips.forEach((clip,j)=>{clip.tracks=tracks[j]})
+    let i=0
+    for(const o of nodes){
+      o.position.fromArray(local,i);o.quaternion.fromArray(local,i+3);o.scale.fromArray(local,i+7);i+=10
+      const morph=o.morphTargetInfluences
+      if(morph)for(let j=0;j<morph.length;j++)morph[j]=local[i++]
+    }
+  }
+}
 // The caller owns the gameplay skeleton, hit tests, camera, weapon contacts and the old visual.
 // Only the active actor subscribes, and only one visual is mounted. Failed loads keep the fallback.
 export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel,quality=()=>selected){
@@ -114,7 +202,8 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   let settle=null // between two clips of a card battle
   let joints=null,reeled=[] // the bones that give way when she is struck
   const turned=new T.Quaternion(),boots=new WeakMap()
-  const keepUntilReady=id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
+  let rememberPracticePose=false
+  const keepUntilReady=id==='akari'||id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
@@ -264,29 +353,52 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   }
   // Cloth, hair and weapon for dist/locomotion.js, all on the one beat it supplies. It
   // writes the listed bones afterwards.
-  function stride(t,phase,walk,run,bones){
+  function stride(t,phase,walk,run,bones,fittings){
     last[0]=idle;last[1]=t;last[2]=null
     if(!view)return
     if(!gait){
       if(settle){unsettle();mixer.stopAllAction()}
       action?.stop();action=settle=null
       // A model may leave out Walk and Run. Its cloth and held arms then stay on the idle.
-      gait=[idle,'Walk','Run'].map(name=>{if(!clips.has(name))return null;const a=mixer.clipAction(clips.get(name));a.play();a.paused=true;return a})
       under=bones.map(bone=>({bone,p:bone.position.clone(),q:bone.quaternion.clone()}))
+      const carry=fittings?.(view.scene,clips,mixer,under)
+      const actions=carry?.bodies||[idle,'Walk','Run'].map(name=>{
+        if(!clips.has(name))return null
+        const a=mixer.clipAction(clips.get(name))
+        a.play();a.paused=true;return a
+      })
+      gait={actions,carry}
     }
     lift()
-    const [still,walking,running]=gait,at=(a,share,time)=>{a.weight=share;a.time=time*a.getClip().duration}
+    gait.carry?.weight(t,walk,run,phase)
+    const [still,walking,running]=gait.actions,at=(a,share,time)=>{a.weight=share;a.time=time*a.getClip().duration}
     if(walking)at(walking,walk,phase);else walk=0
     if(running)at(running,run,phase);else run=0
     if(still)at(still,1-walk-run,t/still.getClip().duration%1)
     mixer.update(0)
     for(const {bone,p,q} of under){p.copy(bone.position);q.copy(bone.quaternion)}
     covered=true
+    return gait.carry
+  }
+  function endMotion(){
+    mixer.stopAllAction();mixer.uncacheRoot(view.scene)
+    action=gait=settle=joints=null;under=[];reeled=[];covered=false
   }
   function clear(district=false){
     if(!view)return
-    view.scene.removeFromParent();mixer.stopAllAction();mixer.uncacheRoot(view.scene)
-    discard(view,district);view=mixer=clips=action=tier=gait=settle=joints=null;under=[];reeled=[];covered=false;changed(false)
+    view.scene.removeFromParent();endMotion()
+    discard(view,district);view=mixer=clips=tier=null;changed(false)
+  }
+  // Only the roster opts in, before its first start(). A real exit or tier replacement
+  // drops the snapshot with its view. Failed/fallback/in-flight tiers use normal hide/show.
+  function enablePracticeRetry(){
+    rememberPracticePose=true
+    return ()=>{
+      if(!view?.restorePracticePose||request||tier!==quality()||attempt!==tier||!listeners.has(refresh))return false
+      endMotion();view.restorePracticePose()
+      mixer=new T.AnimationMixer(view.scene);sample(idle,0)
+      return true
+    }
   }
   async function refresh(renderer){
     const next=quality()
@@ -295,7 +407,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(tier===next&&view){request?.abort();request=null;attempt=next;return true}
     attempt=next
     request?.abort();const controller=request=new AbortController()
-    // Guests and the garden keep the current face until the replacement decodes.
+    // Keep the visible actor on screen while its replacement decodes.
     if(!keepUntilReady&&tier==='full'&&next==='lite')clear()
     controller.done=(async()=>{
       try{
@@ -332,6 +444,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         clear()
         // The active actor needs the original scene and clips, not GLTFLoader's parser/binary caches.
         view={scene:asset.scene,animations:asset.animations};tier=loaded;mixer=new T.AnimationMixer(asset.scene)
+        const rest=rememberPracticePose?practicePose(view.scene,view.animations):null
         clips=new Map(asset.animations.map(c=>[c.name,c]))
         if(id==='lord_6')gardenFinish(clips)
         asset.scene.name='Cast '+id+' '+tier;asset.scene.userData.cast={id,tier}
@@ -357,6 +470,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         if(id==='juzo')asset.scene.animations=asset.animations
         else sample(...last)
         changed(shown)
+        if(rest)view.restorePracticePose=rest
         return true
       }catch(e){if(!controller.signal.aborted)console.warn('Character model '+id+' ('+next+'):',e);return false}
       finally{
@@ -378,7 +492,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     },
     stop(district=false){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear(district===true)},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
-    refresh,sample,reel,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
+    enablePracticeRetry,refresh,sample,reel,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }
 export const gaitClip=speed=>speed>2.6?'Run':speed>.08?'Walk':'Idle'

@@ -42,6 +42,14 @@ const grab=stage=>{
     assert.equal(saved.avenueRevision,1)
     delete saved.avenueRevision
   }
+  if(j.map.curtain.ruins?.forge){
+    assert.equal(saved.forgeRevision,1)
+    delete saved.forgeRevision
+  }
+  if(j.map.curtain.ruins?.cart){
+    assert.equal(saved.observatoryRevision,2)
+    delete saved.observatoryRevision
+  }
   if(catalog.monsters.secret_9_0)for(const s of [saved.state,saved.state.checkpoint])
     assert.equal(s.roomExploration.cellarRevision,4)
   if(print||!expectAltar)return hash(saved)

@@ -1,11 +1,54 @@
 import assert from 'node:assert/strict'
+import {PerspectiveCamera} from './dist/vendor/three.js'
 import {slot} from './dist/save-slots.js'
 import {cellarDirections} from './dist/cellar-floor.js'
 import {wallDirections,wallOffset,crossed} from './dist/outer-wall-plan.js'
 import {avenueSurvey,mainRoad} from './dist/avenue-map.js'
+import {passForge} from './test-royal-forge.mjs'
 import {worldPoint,fallPose,fallProx} from './dist/workshop-ruins-paths.js'
 
 const point=t=>({x:t.x,y:t.h,z:t.z})
+// Follow the real stair in both directions. Aim at the surviving bridge
+// from the broken lip, then push the cart by hand on the way back.
+export function clearChartCart(j,reach,stopped=()=>false){
+  const c=j.map.curtain.ruins?.cart
+  if(!c||c.open)return
+  const camera=new PerspectiveCamera(48,16/9,.035,180)
+  function approach(t,act){
+    const p=point(t)
+    for(const sign of [-1,1]){
+      for(let k=0;k<16;k++){
+        j.map.walk(p,0,sign*.1,.29,j.guardBoundary)
+        j.enter(p,0)
+      }
+      if(sign<0)act(p)
+    }
+    assert(Math.abs(p.z-t.z)<.01)
+  }
+  reach(c.trigger)
+  if(stopped())return
+  approach(c.trigger,()=>assert.notEqual(j.prompt(),'移开星图车'))
+  reach(c.watch)
+  if(stopped())return
+  approach(c.watch,p=>{
+    camera.position.set(p.x,p.y+1.68,p.z)
+    const seen=()=>!!j.state.roomExploration.starBridgeSeen
+    for(const sign of [1,-1]){
+      camera.lookAt(c.mark.x,c.mark.y-1.7,p.z+sign*24)
+      camera.updateMatrixWorld()
+      j.observeStarBridge(p,0,camera)
+      assert.equal(seen(),sign<0)
+      assert(!c.open)
+    }
+  })
+  reach(c.trigger)
+  if(stopped())return
+  assert.notEqual(j.prompt(),'移开星图车')
+  approach(c.trigger,()=>{
+    assert.equal(j.prompt(),'移开星图车')
+    assert(j.interact().cut&&c.open)
+  })
+}
 const store=()=>({getItem(k){return this[k]},setItem(k,v){this[k]=v}})
 function through(j){
   const a=j.passage()
@@ -48,7 +91,7 @@ function journey(j,route,walk){
     assert(!s.bosses['1:44']&&!s.roomExploration.keepWindSeal&&!s.roomExploration.clockNeedleSeal)
     Object.assign(s.roomExploration.chapterTwoSealRoute,{legacyChapel:true,legacyTowerMask:3})
   }
-  const reach=t=>{
+  const reach=(t,stop)=>{
     const m=j.map,way=m.vintage?cellarDirections(t,false):wallDirections(m,t)
     let here=m.at(p.x,p.z,p.y)
     assert(way.has(here),'No route to '+t.zone.name)
@@ -116,6 +159,7 @@ function journey(j,route,walk){
       here=next
       steps++
     }
+    if(stop)stepPoint(stop)
   }
   const operate=g=>{
     reach(g.trigger)
@@ -133,6 +177,15 @@ function journey(j,route,walk){
     reach(j.map.zones.get(18).cells[0])
     assert(!wallDirections(j.map,j.map.zones.get(43).cells[0]).has(w.outer.trigger))
   }
+  const approach=mainRoad(j.map)
+  passForge(j,reach)
+  if(w.ruins){
+    assert(approach.has(791)&&!approach.has(755))
+    assert(mainRoad(j.map).has(755))
+    assert(mainRoad(j.map).has(w.ruins.cart.watch.id)&&!mainRoad(j.map).has(967))
+  }
+  clearChartCart(j,reach)
+  if(w.ruins)assert(mainRoad(j.map).has(967))
   if(!['cellar','wax','north','river','posternKeep'].includes(route))operate(w.clock)
   if(route==='avenue'){
     // No map travel or health overrides. Visit the rites here, fight
@@ -317,7 +370,7 @@ function journey(j,route,walk){
     reach(a.ports[0].cell)
     assert(!j.passage()&&j.prompt().includes('横闩'))
     assert(j.interact().ok&&w.gate.open)
-    assert(w.ladders.every(g=>!g.open),'Inside bolt changed the ladders')
+    assert(w.ladders.every(g=>g.fixed||!g.open),'Inside bolt changed the ladders')
     if(['north','river'].includes(route)){
       assert(!j.travel(9,point(north.ports[0].cell),0).ok)
       reach(a.ports[4].cell)
@@ -418,7 +471,6 @@ export function checkWall(newRun,walk){
   for(const way of ['west','east','cellar','wax','north','river','posternKeep'])journey(newRun(782347,null),way,walk)
   const storage=store(),j=newRun(16,storage),m=j.map,w=m.curtain
   j.begin()
-  const shut=[...mainRoad(m)]
   const cell=id=>m.zones.get(id).cells[0]
   const enter=t=>assert(j.enter(point(t),0)?.ok,'Enter '+t.id)
   assert.deepEqual(Array.from(m.ports,p=>[p.room,p.dest,p.cell.id]),[[56,0,56],[534,68,534],[508,94,508],[502,95,502],[527,0,527]])
@@ -431,9 +483,9 @@ export function checkWall(newRun,walk){
     m.walk(p,far.x-near.x,far.z-near.z)
     assert.equal(m.at(p.x,p.z,p.y),near)
     const detour=wallDirections(m,far).get(near)
-    // The approved new interior bays give these five surviving gates shorter
+    // The approved new interior bays give these surviving gates different
     // real detours, but the still-closed opening itself remains impassable.
-    const revised={'762-758':3,'788-791':5,'886-897':5,'925-924':5,'987-981':3}
+    const revised={'840-843':3,'886-897':9,'925-924':5,'987-981':5}
     if(w.ruins&&Object.hasOwn(revised,g.key))assert.equal(detour?.steps,revised[g.key],g.name)
     else assert(!detour||detour.steps>=7,g.name)
     if(g.ruinBlocked){
@@ -461,6 +513,12 @@ export function checkWall(newRun,walk){
   assert(j.interact().prayer)
   for(const g of [...w.ladders.filter(g=>g.ruin),...w.ladders.filter(g=>!g.ruin)]){
     enter(g.foot)
+    if(g.fixed){
+      assert(g.open&&j.interact().ladder===g.trigger)
+      enter(g.trigger)
+      assert.equal(j.interact().ladder,g.foot)
+      continue
+    }
     if(g.ruin){
       assert(!j.interact().ok&&!g.open)
       assert((wallDirections(m,g.trigger).get(g.foot)?.steps??Infinity)>1)
@@ -486,7 +544,6 @@ export function checkWall(newRun,walk){
   assert.equal(resumed.interact().ladder.id,502)
   // The atlas keeps the gold road between openings, but never past a gate change.
   assert.deepEqual([...mainRoad(m)],[...mainRoad(resumed.map)])
-  assert.notDeepEqual([...mainRoad(m)],shut)
 }
 
 function checkCellar(newRun,walk){

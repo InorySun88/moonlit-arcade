@@ -18,13 +18,13 @@ const heading=(a,b)=>a.x===b.x&&a.z===b.z&&a.h!==b.h?(a.h<b.h?'U':'D'):Math.abs(
 // These older signs name the next landmark past the door, not the door itself.
 const landmark=new Set([3,12,38,638,648])
 const walked=new Set()
-function follow(from,to,talked){
+function follow(from,to,talked,seen=false){
   const way=wallDirections(map,to)
   for(let at=from;at!==to;at=way.get(at).to){
     const next=way.get(at).to;walked.add(at.id)
     if(next.id===at.id)continue
     for(const [i,txt] of [zh,en].entries()){
-      const line=wallGuide(w,at.id,true,talked,txt,true,at),label=at.id+' '+at.zone.en+' → '+next.id+': '+line
+      const line=wallGuide(w,at.id,true,talked,txt,true,at,seen),label=at.id+' '+at.zone.en+' → '+next.id+': '+line
       assert(line,label)
       if(i)assert.doesNotMatch(line,/[\u3000-\u9fff]/,label)
       if(!landmark.has(at.id))assert.match(line,compass[heading(at,next)][i],label)
@@ -59,13 +59,29 @@ follow(zone(0).cells[0],w.breach.trigger,false)
 follow(w.breach.trigger,w.winch.trigger,false);campRoute(634,w.breach.trigger,false)
 w.winch.open=true;follow(w.winch.trigger,w.outer.back,false);campRoute(636,w.outer.back,false)
 follow(w.outer.back,w.breach.trigger,true);campRoute(634,w.breach.trigger,true)
-w.breach.open=true;follow(w.breach.trigger,w.jump.from,true)
-const roof=()=>follow(w.jump.to,w.clock.trigger,true)
-roof()
+w.breach.open=true
+const cart=w.ruins.forge
+follow(w.breach.trigger,cart.watch,true)
+for(const txt of [zh,en])assert.doesNotMatch(wallGuide(w,751,true,true,txt,true,cart.trigger),/carpet|runner|毯/i,
+  'the forge sign must not direct the player along a removed floor marking')
+assert.match(wallGuide(w,791,true,true,zh,true,cart.watch),/左/)
+cart.seen=true;w.revision++
+follow(cart.watch,cart.trigger,true)
+assert.match(wallGuide(w,751,true,true,zh,true,cart.trigger),/推得动/)
+cart.open=true;w.revision++
+follow(w.breach.trigger,w.jump.from,true)
+if(w.ruins){
+  const {cart}=w.ruins
+  follow(w.jump.to,cart.watch,true)
+  follow(cart.watch,w.jump.to,true,true)
+  assert(!wallDirections(map,w.clock.trigger).has(w.jump.to))
+  cart.open=true
+}
+follow(w.jump.to,w.clock.trigger,true)
 // The forecourt shortcut does not shorten the climb. A felled tree does.
 w.royal.open=w.outer.open=true;follow(w.breach.trigger,w.jump.from,true)
 w.clock.open=w.tree.open=true;follow(w.breach.trigger,zone(43).cells[0],true);follow(w.clock.trigger,zone(43).cells[0],true)
-for(const id of [763,86,795,88,843])assert(!wallGuide(w,id,true,true,zh,true),'no climb once the rift is bridged')
+for(const id of [763,86,798,88,843])assert(!wallGuide(w,id,true,true,zh,true),'no climb once the rift is bridged')
 // The same rooms point toward the post until the route via the outer gate
 // AND the fallen tree is usable. Opening the Royal Works door is optional.
 for(const royal of [false,true])for(const fallen of [false,true])for(const outer of [false,true]){

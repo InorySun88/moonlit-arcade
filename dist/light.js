@@ -449,7 +449,7 @@ function depthLimitDust(points){
     }
     boxes.push((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,(x1-x0)/2,(y1-y0)/2,(z1-z0)/2)
   }
-  let px=NaN,py=NaN,pz=NaN,pt=NaN
+  let filled=0,px=NaN,py=NaN,pz=NaN,pt=NaN
   points.onBeforeRender=(_renderer,_scene,camera)=>{
     const m=camera.matrixWorldInverse.elements,x=m[2],y=m[6],z=m[10],t=m[14]
     if(x===px&&y===py&&z===pz&&t===pt)return
@@ -463,14 +463,35 @@ function depthLimitDust(points){
       if(keep!==mask[i]){mask[i]=keep;changed=true}
     }
     if(!changed)return
-    let written=0
+    // Every packed block is a run of consecutive indices. Only the last source
+    // block can be short, and it is always last in the packed result too.
+    const out=index.array
+    let written=0,first=n,last=0
     for(let b=0;b<mask.length;b++)if(mask[b]){
       const begin=b*step,end=Math.min(n,begin+step)
-      for(let i=begin;i<end;i++)index.array[written++]=i
+      if(written<filled&&out[written]===begin){written+=end-begin;continue}
+      first=Math.min(first,written)
+      for(let i=begin;i<end;i++)out[written++]=i
+      last=written
     }
+    filled=Math.max(filled,written)
     g.setDrawRange(0,written)
-    index.clearUpdateRanges()
-    if(written){index.addUpdateRange(0,written);index.needsUpdate=true}
+    // Three clears this range on upload. Several camera passes may run first.
+    const pending=index.updateRanges[0]
+    if(pending&&written&&pending.start+pending.count>written){
+      // Don't upload an invisible tail. Treat its slots as unknown until they
+      // re-enter the draw. Keep a nonempty range: zero ranges means full upload.
+      filled=written
+      pending.start=Math.min(pending.start,written-1)
+      pending.count=written-pending.start
+    }
+    if(!last)return // A shorter draw can reuse the entire resident prefix.
+    if(pending){
+      const start=Math.min(pending.start,first)
+      pending.count=Math.max(pending.start+pending.count,last)-start
+      pending.start=start
+    }else index.addUpdateRange(first,last-first)
+    index.needsUpdate=true
   }
   registerDepthSortedDust(points)
 }

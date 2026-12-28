@@ -480,7 +480,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       let a=actors.get(e.instanceId)
       if(a?.id!==e.monsterId){
         if(a){a.release();a.shadow.removeFromParent()}
-        a=createFoe(e.monsterId,tex)
+        a=createFoe(e.monsterId,tex,undefined,{scene,trip,role:'battle'})
         a.id=e.monsterId;a.key=e.instanceId;a.shadow=contact()
         scene.add(a.root,a.shadow);actors.set(e.instanceId,a)
         a.home=V(...(line[i]||[1+i*.41,0,-1.96]))

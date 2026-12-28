@@ -131,12 +131,76 @@ export function scarletSurfaces(full){
   return assemble('lord_0',new Proxy({},{get:()=>placeholder}),full,true)
 }
 
-export function createFoe(id,tex,readModel){
+// Room 44 has two independent procedural Riders: the field copy stays alive
+// while its battle copy plays. Only their immutable UV/index CPU storage may
+// alias. Each BufferAttribute (and hence each WebGL buffer) stays actor-owned.
+
+const fieldRiders=new WeakMap()
+
+function riderAttribute(a){
+  return a?.isBufferAttribute&&!a.isInstancedBufferAttribute&&ArrayBuffer.isView(a.array)&&
+    a.array.buffer instanceof ArrayBuffer&&a.array.byteOffset===0&&a.array.byteLength===a.array.buffer.byteLength
+}
+function sameRiderLayout(a,b){
+  return a.array.constructor===b.array.constructor&&a.count===b.count&&a.itemSize===b.itemSize&&
+    a.normalized===b.normalized&&a.gpuType===b.gpuType
+}
+function staticSlot(a,uv){
+  return a.version===0&&a.usage===T.StaticDrawUsage&&!a.normalized&&
+    (uv?a.itemSize===2&&a.array instanceof Float32Array:a.itemSize===1&&(a.array instanceof Uint16Array||a.array instanceof Uint32Array))
+}
+// Compare bits, including signed zero in UVs. Uint16 indices may have a final half-word.
+function identical(a,b){
+  const n=Math.floor(a.byteLength/4),x=new Uint32Array(a.buffer,0,n),y=new Uint32Array(b.buffer,0,n)
+  for(let i=0;i<n;i++)if(x[i]!==y[i])return false
+  return !(a.byteLength%4)||a[a.length-1]===b[b.length-1]
+}
+
+function pairRiderArrays(field,battle){
+  if(field.length!==battle.length)return
+  const edits=[],seen=new Set()
+  for(let i=0;i<field.length;i++){
+    const left=field[i],right=battle[i],a=left.geometry,b=right.geometry
+    // An unaudited skin/morph, grouped mesh or changed attribute layout opts the entire pair out.
+    if(left.type!=='Mesh'||right.type!=='Mesh'||a===b||a.type!==b.type||a.groups.length||b.groups.length||
+      a.drawRange.start!==b.drawRange.start||a.drawRange.count!==b.drawRange.count||
+      Object.keys(a.morphAttributes).length||Object.keys(b.morphAttributes).length||!!a.index!==!!b.index)return
+    const keys=Object.keys(a.attributes)
+    if(keys.length!==Object.keys(b.attributes).length||Object.hasOwn(a.attributes,'index')||!a.attributes.position||!a.attributes.uv)return
+    for(const key of a.index?[...keys,'index']:keys){
+      const index=key==='index',uv=key==='uv',p=index?a.index:a.attributes[key],q=index?b.index:b.attributes[key]
+      if(!riderAttribute(p)||!riderAttribute(q)||!sameRiderLayout(p,q))return
+      // Fail closed for overlapping views or any buffer also used by a mutable
+      // attribute in either model. Posed positions and normals are never shared.
+      const x=p.array.buffer,y=q.array.buffer
+      if(x===y||seen.has(x)||seen.has(y))return
+      seen.add(x);seen.add(y)
+      if(!index&&!uv)continue
+      if(!staticSlot(p,uv)||!staticSlot(q,uv)||!identical(p.array,q.array))return
+      edits.push([q,p.array])
+    }
+  }
+  // Validate every mesh before installing anything; the GLB is not in these builder lists.
+  for(const [attr,array] of edits)attr.array=array
+}
+
+function linkRiderFallback({scene,trip,role},tex,full,meshes){
+  if(trip?.map?.area?.id!==1||trip.current?.()?.id!==44)return
+  if(role==='field'){
+    const record={trip,map:trip.map,tex,full,meshes}
+    fieldRiders.set(scene,record)
+    return ()=>{if(fieldRiders.get(scene)===record)fieldRiders.delete(scene)}
+  }
+  const field=fieldRiders.get(scene)
+  if(role==='battle'&&field?.trip===trip&&field.map===trip.map&&field.tex===tex&&field.full===full)pairRiderArrays(field.meshes,meshes)
+}
+
+export function createFoe(id,tex,readModel,roomSource){
   // Standalone portraits start at full detail. The game binds the player's
   // setting before it creates the first encounter.
-  return assemble(id,tex,modelTier!=='lite',false,readModel)
+  return assemble(id,tex,modelTier!=='lite',false,readModel,roomSource)
 }
-function assemble(id,tex,full,remesh,readModel){
+function assemble(id,tex,full,remesh,readModel,roomSource){
   const scarlet=id==='lord_0'
   for(const key of ['hide','wing','brocade','pearl']){
     // The lazy wing sheet is unused by Ember and Scarlet Moon.
@@ -919,7 +983,8 @@ function assemble(id,tex,full,remesh,readModel){
   // Merged inputs can be collected now; live singleton outputs are held by the meshes.
   batches.clear()
   if(remesh)return meshes
-  const off=scarlet?followScarlet(meshes,full,conformSkirt):null
+  const off=scarlet?followScarlet(meshes,full,conformSkirt):
+    id==='lord_1'&&roomSource?linkRiderFallback(roomSource,tex,full,meshes):null
   function battleMaterial(mat){
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()
     mat.customProgramCacheKey=()=>key+'-wraith'

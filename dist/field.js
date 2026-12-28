@@ -133,7 +133,7 @@ export function fieldEvents(scene,trip,kit,tex){
       }
       if(id&&!lord){
         holdModel=false
-        lord=createFoe(id,tex,readFieldModel)
+        lord=createFoe(id,tex,readFieldModel,{scene,trip,role:'field'})
         lord.id=id
         if(lord.lordScale)lord.root.scale.setScalar(lord.lordScale)
         scene.add(lord.root)

@@ -128,6 +128,12 @@ function checkYayoi(skin){
   assert(weight('L_Digits_Blush','IndexPress')>.9&&weight('R_Digits_Blush','Grip')>.99)
   skin.sample('Set the Star',288/60);assert(weight('L_Digits_Blush','IndexGlide')>.75)
 }
+function checkWhipGrip(at,label){
+  // Measure against the physical handle, 132.4 mm behind its outlet.
+  const wrist=at('RightHand'),outlet=at('Lash0'),back=outlet.clone().sub(at('Lash2')).normalize()
+  const grasp=outlet.addScaledVector(back,.1324),forearm=wrist.clone().sub(at('RightElbow'))
+  assert(grasp.sub(wrist).angleTo(forearm)<.85,label+' folded casting wrist')
+}
 function checkTsubaki(skin){
   const names=['Confused','Pain','Sorrow','Guarded','Shock','Remorse','Relief','Blink']
   const faces=['Face_Wine_eyes','Lid_Lashes','Iris_Wine','Lacrimal_Glass'].map(name=>skin.scene.getObjectByName(name))
@@ -223,6 +229,10 @@ assert(images>=100)
   const ray=new T.Raycaster(mid,new T.Vector3(0,0,1))
   const depth=n=>ray.intersectObject(guest.root.getObjectByName(n),false)[0]?.distance
   assert(depth('skirt_Brocade')>depth('body_Skin'),'Tsubaki fallback thigh through skirt')
+  const release={weight:1,x:0,y:0,reach:1,offset:0,move:'sweep'}
+  guest.combat(2.403,{family:'whip',motionPose:release,swing:1})
+  guest.weapon.pose(2.403,1,0,0,0,release,new T.Vector3(0,1.18,2.73))
+  checkWhipGrip(at,'Tsubaki fallback')
 
   const exposed=[],dt=1/60,tread=.271,n=32
   for(const [quality,tier] of [['1','lite'],['2','full']]){
@@ -546,6 +556,7 @@ let played=0,lent=0
         // Move the target off the authored line. Check the visible rig at each
         // direct hit and give the uncorrected pose back to the mixer afterwards.
         const guide=guideWhip(skin),tip=skin.scene.getObjectByName('Lash160'),mark=new T.Vector3(.25,1.18,2.73)
+        const at=n=>skin.scene.getObjectByName(n).getWorldPosition(new T.Vector3())
         let direct=0
         for(const {c} of strikes){
           const play=age=>{
@@ -555,11 +566,23 @@ let played=0,lent=0
           guide.play(clock+=1,null);play(0)
           for(const h of c.hits)if(!h.follow&&h.type==='damage'){
             play(h.at)
-            const rest=tip.position.clone()
+            const rest=tip.position.clone(),pose=local(),label=tier+' '+c.id+' at '+h.at
             guide.aim(mark)
-            assert(tip.getWorldPosition(new T.Vector3()).distanceTo(mark)<.0005,tier+' '+c.id+' at '+h.at)
+            assert(at('Lash160').distanceTo(mark)<.0005,label)
+            const reach=at('RightHand').distanceTo(at('RightArm'))
+            assert(reach>.40&&reach<.535,label+' casting elbow must extend without locking')
+            if(c.id==='weapon_whip')assert(at('RightArm').z-at('LeftArm').z>.06,label+' missing shoulder turn')
+            assert(at('LeftHand').distanceTo(at('LeftArm'))>.28,label+' support hand folded into shoulder')
+            assert(Math.abs(at('Lash2').distanceTo(at('Lash3'))-.02381)<.002,label+' detached ferrule')
+            checkWhipGrip(at,label)
             guide.restore();assert(tip.position.equals(rest))
+            assert(joints.every((b,i)=>b.quaternion.equals(pose[i])),label+' pose leaked into mixer')
             direct++
+          }
+          if(c.id==='arts_coil_5'){
+            play(c.impact+.28);guide.aim(mark)
+            checkWhipGrip(at,tier+' Coil recovery')
+            guide.restore()
           }
           if(c.id==='arts_briar_7'||c.id==='arts_coil_9'){
             play(c.span)

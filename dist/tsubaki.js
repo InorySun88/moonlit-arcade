@@ -2,7 +2,7 @@ import * as T from './vendor/three.js'
 import {V,clamp,lerp,fade,sin,cos,PI,tau} from './geometry.js'
 import {characterModel} from './character-model.js'
 import {cardMotion} from './card-motions.js'
-import {guideWhip,fitBrocade} from './tsubaki-contact.js'
+import {guideWhip,fitBrocade,steadyGrip} from './tsubaki-contact.js'
 import {locomotion,dress,gaits} from './locomotion.js'
 
 export async function tsubaki(){
@@ -90,7 +90,7 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
   const local=b=>root.worldToLocal(b.getWorldPosition(V()))
   const held=legs.map(({hand})=>({p:local(hand),q:hand.getWorldQuaternion(Q())}))
   const forward=V(0,0,1),grip=Q().setFromUnitVectors(V(...model.userData.axis),forward)
-  const {wrist,wristAt,reachHand}=arms
+  const {wrist,wristAt,reachHand}=arms,castTo=V()
   let release=0,ownEyes=false
   function carry(p){
     const g=p?.motionPose,weight=p?1:motion.gait
@@ -121,6 +121,12 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
         from.x=Math.min(.18,from.x)
         from.z=Math.max(from.z,.37+.24*fade(Math.abs(from.x),.54,.12))
         from.y=Math.max(from.y,pelvis.position.y+.14)
+        if(release&&model.visible){
+          // In eye view and on the fallback, let the loop take the widest
+          // part of the sweep while the wrist stays ahead of the shoulder.
+          castTo.set(-.18-.19*(g.x||0),pelvis.position.y+.27+.15*(g.y||0),.54+.23*(g.reach||0)+.66*pelvis.position.z)
+          from.lerp(castTo,release*.68)
+        }
         wristAt.lerp(from,release)
         const aim=root.getWorldQuaternion(Q()).invert().multiply(source.getWorldQuaternion(Q()))
         const axis=forward.clone().applyQuaternion(aim)
@@ -129,6 +135,7 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
         wrist.slerp(aim,release)
       }
       reachHand(limb,weight)
+      if(!i&&release&&model.visible)steadyGrip(limb.hand,fade(release,.1,.65))
     }
     for(const m of cup)m.morphTargetInfluences[0]=release
     if(model.visible&&!ownEyes)skirt()

@@ -108,14 +108,15 @@ export function fitBrocade(scene){
 // planted frame, so its tip needs the arena target after the root has moved.
 export function guideWhip(skin){
   const bindings=new WeakMap()
-  let weight=0,elapsed=0
+  let weight=0,elapsed=0,action=null
   return {
     restore(){
-      weight=elapsed=0
+      action=null;weight=elapsed=0
       bindings.get(skin.scene)?.restore()
     },
     play(t,take){
       const scene=skin.scene
+      if(!take)action=null
       if(!scene)return skin.play(t,take)
       if(!bindings.has(scene)){
         const strand=braid(scene)
@@ -148,6 +149,7 @@ export function guideWhip(skin){
       if(age>=0&&age<span)s.hold(s.from,take&&name!=='Return'?s.draw:s.idle,fade(age,0,span))
     },
     sample(c,take){
+      action=take?c:null
       weight=0
       elapsed=take?Math.min(.12,c.age):0
       if(!take)return take
@@ -193,10 +195,83 @@ export function guideWhip(skin){
       const scene=skin.scene
       if(!scene?.visible)return
       const s=bindings.get(scene)
-      if(weight&&mark)s?.bend(mark,weight)
+      if(mark)s?.bend(mark,weight,action)
       if(s&&s.name!=='Idle'&&s.name!=='Return')s.release()
     }
   }
+}
+
+// On both rigs the grasp centre is 132.4 mm behind the ferrule in the
+// right hand. Ease excess wrist bend out of the swing, retaining the roll.
+const grasp=V(-.0408,-.0835,.0317).normalize(),down=V(0,-1,0),across=V()
+const ease=new T.Quaternion(),straighten=new T.Quaternion()
+export function steadyGrip(hand,weight){
+  across.copy(grasp).applyQuaternion(hand.quaternion)
+  const bend=across.angleTo(down)
+  if(bend<=.55)return
+  const limit=.55+.2*Math.tanh((bend-.55)*3)
+  straighten.setFromUnitVectors(across,down)
+  hand.quaternion.premultiply(ease.identity().slerp(straighten,weight*(1-limit/bend)))
+}
+
+// Lead with the shoulder, then unfold the casting arm. The other palm
+// counterbalances only while open, yielding to the two turns on the catch.
+function castWhip(scene){
+  const get=n=>scene.getObjectByName(n)
+  const ribs=get('Ribs'),neck=get('Neck'),arm=get('RightArm'),elbow=get('RightElbow'),hand=get('RightHand')
+  const left=get('LeftArm'),lower=get('LeftElbow'),palm=get('LeftHand'),cup=get('LeftCup_Skin')
+  const base=[ribs,neck,arm,elbow,hand,left,lower,palm].map(b=>({b,q:b.quaternion.clone()}))
+  const q=new T.Quaternion(),r=q.clone(),old=q.clone(),local=q.clone(),dir=V(),up=V(0,1,0)
+  const anchor=V(),axis=V(),ferrule=get('Lash2')
+  let active=false
+  function restore(){
+    if(active)for(const {b,q} of base)b.quaternion.copy(q)
+    active=false
+  }
+  function move(c,curve,start){
+    if(!c||c.magic||!c.hits?.length)return
+    const open=cup.morphTargetInfluences[0],free=fade(open,.15,.92)
+    const guided=fade(open,.005,.13)*fade(c.age,.12,.16)
+    if(!guided)return
+    let lead=0,reach=0,load=0,hit=false
+    for(const h of c.hits)if(!h.follow&&h.type==='damage'){
+      const t=c.age-h.at
+      lead=Math.max(lead,fade(t,-.225,-.072)*fade(t,.082,.001))
+      reach=Math.max(reach,fade(t,-.172,-.016)*fade(t,.08,.003))
+      load=Math.max(load,fade(t,-.34,-.215)*fade(t,-.098,-.205))
+      hit=true
+    }
+    if(!hit)return
+    for(const {b,q} of base)q.copy(b.quaternion)
+    active=true
+    const power=free*reach
+    hand.worldToLocal(curve.localToWorld(anchor.copy(start.position)))
+    hand.getWorldQuaternion(old)
+    ribs.quaternion.multiply(q.setFromAxisAngle(up,free*(.22*lead-.12*load)))
+    neck.quaternion.premultiply(q.invert()) // Keep the gaze on the original target.
+    ribs.getWorldQuaternion(r).invert().multiply(scene.getWorldQuaternion(q))
+    dir.set(-.27,-.27,.92).normalize().applyQuaternion(r)
+    arm.quaternion.slerp(q.setFromUnitVectors(down,dir),power*.7)
+    local.copy(arm.quaternion).invert().multiply(r)
+    dir.set(.16,.13,.98).normalize().applyQuaternion(local)
+    elbow.quaternion.slerp(q.setFromUnitVectors(down,dir),power*.7)
+    hand.quaternion.copy(elbow.getWorldQuaternion(q).invert().multiply(old))
+    steadyGrip(hand,guided)
+    // Follow part of the torso turn with the open hand.
+    r.slerp(q.identity(),.38)
+    dir.set(.64,-.68,-.16-.38*lead).normalize().applyQuaternion(r)
+    left.quaternion.slerp(q.setFromUnitVectors(down,dir),free)
+    local.copy(left.quaternion).invert().multiply(r)
+    dir.set(.56,-.21,.66-.43*reach+.2*dir.z).normalize().applyQuaternion(local)
+    lower.quaternion.slerp(q.setFromUnitVectors(down,dir),free)
+    palm.quaternion.slerp(q.setFromAxisAngle(dir.set(0,0,1),-2.86+.25*lead),free)
+    curve.worldToLocal(hand.localToWorld(anchor))
+    if(anchor.distanceToSquared(start.position)<1e-12)return
+    curve.worldToLocal(ferrule.getWorldPosition(axis))
+    axis.subVectors(anchor,axis)
+    return anchor
+  }
+  return {move,restore,axis}
 }
 
 function braid(scene){
@@ -222,8 +297,10 @@ function braid(scene){
     }
     return sum
   }
-  const coil=gather(scene,rows,end,sparse)
-  function bend(mark,mix,from,to,t){
+  const coil=gather(scene,rows,end,sparse),stroke=castWhip(scene)
+  function bend(mark,mix,c,from,to,t){
+    const anchor=c&&stroke.move(c,curve,rows[0].b)
+    if(!anchor&&!mix&&!from)return
     let rest=0
     for(let i=0;i<=n;i++){
       const {p,q,b}=rows[i]
@@ -238,15 +315,27 @@ function braid(scene){
       rest=from.length+(to.length-from.length)*t
       rows[0].b.position.copy(rows[0].base)
     }else{
-      const a=rows[0].p,tip=rows[n].p
+      const a=rows[0].p,tip=rows[n].p,origin=anchor||a
       goal.lerpVectors(tip,curve.worldToLocal(e.copy(mark)),mix)
       d.subVectors(tip,a)
-      e.subVectors(goal,a).clampLength(0,rest-.0001)
-      goal.addVectors(a,e)
+      e.subVectors(goal,origin).clampLength(0,rest-.0001)
+      goal.addVectors(origin,e)
       turn.setFromUnitVectors(before.copy(d).normalize(),after.copy(e).normalize())
       for(const r of rows){
         r.wave.subVectors(r.p,a).addScaledVector(d,-r.u).applyQuaternion(turn)
-        r.base.lerpVectors(a,goal,r.u)
+        r.base.lerpVectors(origin,goal,r.u)
+        // Leave the ferrule along its new axis before rejoining the wave.
+        if(anchor&&r.id<11){
+          const k=fade(r.id,11,4)
+          r.base.lerp(e.copy(origin).addScaledVector(stroke.axis,r.id-3),k)
+          r.wave.multiplyScalar(1-k)
+        }
+      }
+      if(anchor){
+        const joint=rows[0].b
+        joint.position.copy(anchor)
+        before.set(0,1,0).applyQuaternion(joint.quaternion)
+        joint.quaternion.premultiply(turn.setFromUnitVectors(before,stroke.axis.normalize()))
       }
       for(const r of rows)r.f=(1-mix)*r.arc/rest+mix*r.u
       rest+=(3.81031847*157/160-rest)*Math.sqrt(mix)
@@ -282,6 +371,7 @@ function braid(scene){
   // Return the precise mixer output before sampling again. The mixer skips
   // unchanged joints, including those at an action's final frame.
   function restore(){
+    stroke.restore()
     if(!active)return
     for(const {p,q,b} of rows){b.position.copy(p);b.quaternion.copy(q)}
     active=false
@@ -292,7 +382,7 @@ function braid(scene){
     for(const {b,p,q} of rows){p.copy(b.position);q.copy(b.quaternion)}
     active=true
   }
-  return {bend,restore,release:()=>solve(remember),read:coil.read,hold:(a,b,t)=>bend(null,0,a,b,t)}
+  return {bend,restore,release:()=>solve(remember),read:coil.read,hold:(a,b,t)=>bend(null,0,null,a,b,t)}
 }
 
 // Station 59 on the idle and 67 on a throw both rest in the same palm.

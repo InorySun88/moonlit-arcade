@@ -1,4 +1,5 @@
 import * as T from './vendor/three.js'
+import {gardenVine} from './garden-vine.js'
 import {V,PI,tau,sin,cos,max,min,abs,lerp,fade,grid,join,tube,rings,ellipsoid,random,vertexNormals,Spline} from './geometry.js'
 import {filigree} from './hizuki-gold.js'
 import {scarletHair} from './hizuki-hair.js'
@@ -131,12 +132,75 @@ export function scarletSurfaces(full){
   return assemble('lord_0',new Proxy({},{get:()=>placeholder}),full,true)
 }
 
-export function createFoe(id,tex,readModel){
+const fieldRiders=new WeakMap()
+
+function riderAttribute(a){
+  return a?.isBufferAttribute&&!a.isInstancedBufferAttribute&&ArrayBuffer.isView(a.array)&&
+    a.array.buffer instanceof ArrayBuffer&&a.array.byteOffset===0&&a.array.byteLength===a.array.buffer.byteLength
+}
+function sameRiderLayout(a,b){
+  return a.array.constructor===b.array.constructor&&a.count===b.count&&a.itemSize===b.itemSize&&
+    a.normalized===b.normalized&&a.gpuType===b.gpuType
+}
+function staticSlot(a,uv){
+  return a.version===0&&a.usage===T.StaticDrawUsage&&!a.normalized&&
+    (uv?a.itemSize===2&&a.array instanceof Float32Array:a.itemSize===1&&(a.array instanceof Uint16Array||a.array instanceof Uint32Array))
+}
+// Compare bits, including signed zero in UVs. Uint16 indices may have a final half-word.
+function identical(a,b){
+  const n=Math.floor(a.byteLength/4),x=new Uint32Array(a.buffer,0,n),y=new Uint32Array(b.buffer,0,n)
+  for(let i=0;i<n;i++)if(x[i]!==y[i])return false
+  return !(a.byteLength%4)||a[a.length-1]===b[b.length-1]
+}
+
+function pairRiderArrays(field,battle){
+  if(field.length!==battle.length)return
+  const edits=[],seen=new Set()
+  for(let i=0;i<field.length;i++){
+    const left=field[i],right=battle[i],a=left.geometry,b=right.geometry
+    // An unaudited skin/morph, grouped mesh or changed attribute layout opts the entire pair out.
+    if(left.type!=='Mesh'||right.type!=='Mesh'||a===b||a.type!==b.type||a.groups.length||b.groups.length||
+      a.drawRange.start!==b.drawRange.start||a.drawRange.count!==b.drawRange.count||
+      Object.keys(a.morphAttributes).length||Object.keys(b.morphAttributes).length||!!a.index!==!!b.index)return
+    const keys=Object.keys(a.attributes)
+    if(keys.length!==Object.keys(b.attributes).length||Object.hasOwn(a.attributes,'index')||!a.attributes.position||!a.attributes.uv)return
+    for(const key of a.index?[...keys,'index']:keys){
+      const index=key==='index',uv=key==='uv',p=index?a.index:a.attributes[key],q=index?b.index:b.attributes[key]
+      if(!riderAttribute(p)||!riderAttribute(q)||!sameRiderLayout(p,q))return
+      // Fail closed for overlapping views or any buffer also used by a mutable
+      // attribute in either model. Posed positions and normals are never shared.
+      const x=p.array.buffer,y=q.array.buffer
+      if(x===y||seen.has(x)||seen.has(y))return
+      seen.add(x);seen.add(y)
+      if(!index&&!uv)continue
+      if(!staticSlot(p,uv)||!staticSlot(q,uv)||!identical(p.array,q.array))return
+      edits.push([q,p.array])
+    }
+  }
+  // Validate every mesh before installing anything; the GLB is not in these builder lists.
+  for(const [attr,array] of edits)attr.array=array
+}
+
+function linkRiderFallback({scene,trip,role},tex,full,meshes){
+  if(trip?.map?.area?.id!==1||trip.current?.()?.id!==44)return
+  if(role==='field'){
+    const record={trip,map:trip.map,tex,full,meshes}
+    fieldRiders.set(scene,record)
+    return ()=>{if(fieldRiders.get(scene)===record)fieldRiders.delete(scene)}
+  }
+  const field=fieldRiders.get(scene)
+  if(role==='battle'&&field?.trip===trip&&field.map===trip.map&&field.tex===tex&&field.full===full)pairRiderArrays(field.meshes,meshes)
+}
+
+export function createFoe(id,tex,readModel,usage){
   // Standalone portraits start at full detail. The game binds the player's
   // setting before it creates the first encounter.
-  return assemble(id,tex,modelTier!=='lite',false,readModel)
+  const roomSource=usage&&typeof usage==='object'?usage:undefined
+  return assemble(id,tex,modelTier!=='lite',false,readModel,roomSource?undefined:usage,roomSource)
 }
-function assemble(id,tex,full,remesh,readModel){
+function assemble(id,tex,full,remesh,readModel,usage,roomSource){
+  const guest=usage==='guest'&&id==='lord_6'
+  let fallback
   const scarlet=id==='lord_0'
   for(const key of ['hide','wing','brocade','pearl']){
     // The lazy wing sheet is unused by Ember and Scarlet Moon.
@@ -896,7 +960,13 @@ function assemble(id,tex,full,remesh,readModel){
       jaw.rotation.x=.22+.048*sin(t*4.79)+.677*p+.229*a
     })
   }
-  if(snake)cobra()
+  // A garden assist needs the move profile immediately. Build the procedural
+  // backup only if the cast actually begins without the GLB.
+  if(guest){
+    style=regalia({design,is,has,styleOnly:true})
+    height=1.91;shade=.82
+  }
+  else if(snake)cobra()
   else if(spider)weave()
   else if(crow||moth)avian()
   else if(gargoyle||wolf)beast()
@@ -919,7 +989,8 @@ function assemble(id,tex,full,remesh,readModel){
   // Merged inputs can be collected now; live singleton outputs are held by the meshes.
   batches.clear()
   if(remesh)return meshes
-  const off=scarlet?followScarlet(meshes,full,conformSkirt):null
+  const off=scarlet?followScarlet(meshes,full,conformSkirt):
+    id==='lord_1'&&roomSource?linkRiderFallback(roomSource,tex,full,meshes):null
   function battleMaterial(mat){
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()
     mat.customProgramCacheKey=()=>key+'-wraith'
@@ -942,13 +1013,23 @@ function assemble(id,tex,full,remesh,readModel){
   for(const mat of materials)battleMaterial(mat)
   // The CPU opponent continues to own hit targets, aim, stage logic and physics.
   // The GLB is a sibling, in the same metre-scale frame as the procedural body.
-  const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{torso.visible=!on},battleMaterial,readModel):null
+  const skin=usage!=='fallback'&&Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{
+    torso.visible=!on
+    if(on&&fallback){fallback.release();fallback=null}
+  },battleMaterial,readModel):null
   skin?.start()
   let previousLow=0,standingUp=false,entryStride=0
   // How a staged blow bends the body: {power,back,side,twist,late}, or null. Set every frame.
   let blow=null
   function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null,progress=null,entry=null){
     entryStride=entry==null?0:sin(tau*entry*1.5)*sin(PI*entry)
+    if(guest&&!skin?.scene){
+      if(!fallback){
+        fallback=assemble(id,tex,modelTier!=='lite',false,undefined,'fallback')
+        root.add(fallback.root)
+      }
+      return fallback.pose(...arguments)
+    }
     pulse.value=h*h
     if(blow)h=max(h,blow.power)
     ash.value=max(dissolve,fade(d,.53,1))
@@ -987,19 +1068,27 @@ function assemble(id,tex,full,remesh,readModel){
       // half instead of restarting the clip (or accumulating a rotation on recovery).
       if(Math.abs(low-previousLow)>.0001)standingUp=low<previousLow
       previousLow=low
-      if(low>.001)skin.sample('Recover',t,(standingUp?2.011-.751*low:.128+.656*low)/2.35)
-      else if(entry!=null){
+      const garden=id==='lord_6'&&skin.scene?gardenVine(skin.scene):null
+      garden?.reset()
+      if(low<=.001&&entry!=null){
         // Use the actor's own approved locomotion when present. End on
         // natural idle rather than snapping from a stride on the last step.
         const weight=1-fade(entry,.65,1),run=skin.has('Run')?weight*(1-fade(entry,0,.65)):0
         skin.stride(t,entry*1.5%1,weight-run,run,[])
       }
-      else if(move)skin.sample(move,t,progress)
-      else skin.sample(frame&&!frame.dying?'Invitation':'Idle',t)
+      else {
+        const vine=garden&&low<=.001&&move?.startsWith('Kata_aspect_6_')&&skin.has(move)
+        const name=low>.001?'Recover':move||(frame&&!frame.dying?'Invitation':'Idle')
+        const at=low>.001?(standingUp?2.011-.751*low:.128+.656*low)/2.35:move?progress:null
+        if(garden)garden.sample(skin,name,t,at)
+        else skin.sample(name,t,at)
+        if(vine){garden.mount();return garden.follow}
+      }
       if(blow&&low<.05&&d<.05&&entry==null)skin.reel(blow.back,blow.side,blow.twist,blow.late)
     }
   }
   function release(){
+    fallback?.release()
     off?.()
     skin?.stop()
     for(const skeleton of bound)skeleton.dispose()
@@ -1007,5 +1096,18 @@ function assemble(id,tex,full,remesh,readModel){
     for(const mat of materials)mat.dispose()
     root.removeFromParent()
   }
-  return {root,pose,reel(b){blow=b},post,motion,height,lift,shade,energy,hand,release,style,face,lordScale}
+  function restart(){
+    root.rotation.set(0,0,0)
+    blow=null;previousLow=0;standingUp=false
+    post?.reset()
+    if(skin?.scene)gardenVine(skin.scene)?.reset(true)
+    pose(0)
+    return actor()
+  }
+  function actor(){
+    return {root,pose,reel(b){blow=b},post,motion,height,lift,shade,energy,release,style,face,lordScale,
+      refreshSkin:skin?.refresh,restart,
+      get hand(){return id==='lord_6'&&skin?.scene?.getObjectByName('Stem')||fallback?.hand||hand}}
+  }
+  return actor()
 }

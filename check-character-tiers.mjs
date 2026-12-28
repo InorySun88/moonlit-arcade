@@ -3,12 +3,14 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {readFileSync} from 'node:fs'
-import {gzipSync} from 'node:zlib'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {characterAssets,modelFile,packedLite,shippedFiles,standingGuests} from './dist/character-assets.js'
 import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
 import {createFoe} from './dist/foes.js'
+import {gardenVine} from './dist/garden-vine.js'
+import {braid} from './dist/lash.js'
 import {practiceRoster,latestChoice} from './dist/practice-roster.js'
 import {guideWhip} from './dist/tsubaki-contact.js'
 globalThis.self??=globalThis
@@ -138,6 +140,34 @@ function checkTsubaki(skin){
   skin.sample('Idle',1.72)
   for(const face of faces)assert.equal(face.morphTargetInfluences[7],1,face.name+' idle blink')
 }
+function checkQiangwei(skin){
+  const parts=shippedFiles('lord_6',skin.tier).map(name=>readFileSync(new URL('dist/art/cast/'+name,import.meta.url)))
+  const bytes=parts.length===1?parts[0]:gunzipSync(Buffer.concat(parts))
+  assert(bytes.length<=(skin.tier==='lite'?5_000_000:25*1024**2),'Qiangwei raw byte budget')
+  const glb=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert(glb.buffers.length===1&&!glb.buffers[0].uri&&glb.images.every(i=>i.bufferView!=null&&!i.uri))
+  const face=skin.scene.getObjectByName('Qiangwei_Face')
+  const names=['Smile','Focus','Surprise','Anger','Pain','Tears','Laugh','Wink']
+  assert(skin.has('Expressions')&&skin.has('Garden')&&skin.has('Recover'))
+  for(const [i,name] of names.entries()){
+    const clip='E0'+(i+1)+'_'+name
+    assert(skin.has(clip));skin.sample(clip,1.07)
+    assert.deepEqual(names.map(k=>face.morphTargetInfluences[face.morphTargetDictionary[k]]),names.map(k=>Number(k===name)),clip)
+  }
+  // One live assist uses a single contact from the original double. The skinned tip owns the hit.
+  const garden=gardenVine(skin.scene),lash=braid(new T.Group(),{color:new T.Color()})
+  const mark=new T.Vector3(.4,1,-2),start=new T.Vector3(),end=new T.Vector3()
+  assert(skin.has('Kata_aspect_6_18')&&skin.has('Kata_aspect_6_18_single'))
+  skin.sample('Kata_aspect_6_18_single',.519)
+  garden.mount()
+  lash.bend(.519,{gardenVine:garden.follow,reach:1,weight:1},mark,start,end)
+  assert(!lash.items[0].visible&&end.distanceTo(mark)<1e-5)
+  assert(skin.scene.getObjectByName('Vine40').getWorldPosition(end).distanceTo(mark)<1e-5)
+  garden.reset()
+  lash.bend(.6,null,mark,start,end)
+  assert(lash.items[0].visible,'the next ordinary whip must return')
+  for(const m of lash.items){m.geometry.dispose();m.material.dispose()}
+}
 const sizes={}
 for(const id of Object.keys(characterAssets)){
   const group=new T.Group(),skin=characterModel(id,group),size=[]
@@ -153,6 +183,7 @@ for(const id of Object.keys(characterAssets)){
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
       if(id==='tsubaki')checkTsubaki(skin)
+      if(id==='lord_6'&&v!=='0')checkQiangwei(skin)
       if(id==='yayoi'&&v!=='0')checkYayoi(skin)
     }
     if(v!=='0')size.push(n)
@@ -519,6 +550,55 @@ let played=0,lent=0
     skin.stop()
   }
   assert.deepEqual(Object.keys(seen).sort(),Object.keys(listed).sort())
+}
+// A new practice match can start during the previous hit. Retain the downloaded rig, never the hit clock.
+{
+  const {G}=await import('./dist/rpg.js'),{practice}=await import('./dist/practice.js')
+  const {createDuel}=await import('./dist/duel.js'),{createYinling}=await import('./dist/yinling.js')
+  const campaign={state:G.newGame(50,'all-cards')},round=practice(campaign.state,'greatsword')
+  const scene=new T.Scene(),hero=createYinling(null),noop=()=>{}
+  scene.add(hero.root)
+  const duel=createDuel({trip:campaign,scene,hero,tex,camera:new T.PerspectiveCamera(46,1.62,.035,180),
+    world:{stages:[172,268]},lights:{sky:{material:{uniforms:{stage:{value:0}}}}},motion:{checked:true},audio:{effect:noop}})
+  let time=0,damage=0
+  const tick=()=>duel.update(time+=1/60,1/60)
+  const hud=new Proxy({hit(h){if(h.type==='damage')damage+=h.hp}},{get:(o,k)=>o[k]??noop})
+  async function restart(phase=0){
+    const {prepared,ready}=duel.prepareGarden()
+    assert(await ready)
+    if(duel.active)duel.close('lord_6')
+    round.match('lord_6','infinite',phase)
+    duel.begin(hud,round,prepared)
+    duel.skip()
+  }
+  set('1')
+  const count=()=>gets.filter(n=>n==='Qiangwei-Field.glb').length,prior=count()
+  await restart()
+  const model=scene.getObjectByName('Cast lord_6 lite'),root=model.parent
+  const joints=[root,...['Origin','Head','Stem','LeftHand','RightHand'].map(k=>model.getObjectByName(k))]
+  const pose=()=>joints.flatMap(o=>[...o.position.toArray(),...o.quaternion.toArray()])
+  const fresh=Array.from({length:300},()=>{tick();return pose()})
+  const attack={type:'play',index:0},result=round.dispatch(attack)
+  assert(result.ok&&result.events.some(e=>e.id==='weapon_greatsword'))
+  duel.run(result.events,attack)
+  for(let i=0;!damage&&i<180;i++)tick()
+  assert(damage>0)
+  const resolved=damage
+  for(let i=0;i<8;i++)tick()
+  assert(Math.abs(root.rotation.x)+Math.abs(root.rotation.z)>1e-4,'retry inside knockback')
+  await restart()
+  assert.equal(scene.getObjectByName('Cast lord_6 lite'),model)
+  for(const frame of fresh){tick();assert.deepEqual(pose(),frame,'rematch starts from a fresh pose')}
+  assert.equal(damage,resolved,'no stale hit after restarting')
+  await restart(2);tick()
+  assert.equal(round.startPhase,2)
+  assert.equal(count(),prior+1)
+  duel.close('mob_0_2')
+  round.match('mob_0_2','infinite',0)
+  duel.begin(hud,round);tick()
+  assert(!root.parent&&!model.parent)
+  duel.close()
+  assert(!scene.getObjectByName('Cast lord_6 lite'))
 }
 // Fujino's idle must fit the spheres that let the view, the shadow and the wet ground skip her, in both
 // tiers. They keep their centres, which sort the draws, and an assist is never culled by them.

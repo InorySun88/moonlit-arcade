@@ -1,6 +1,40 @@
 import * as T from './vendor/three.js'
 import {characterModel} from './character-model.js'
 import {cardMotion,motions} from './card-motions.js'
+import {fade} from './geometry.js'
+
+// Sosuke's split coat has two independent panels. Follow the posed limbs in
+// their parents' space, leaving the shared gait, grip and card clips alone.
+function sosukeCloth(scene){
+  const v=new T.Vector3(),panels=[]
+  const sides=['Left','Right'].map((side,i)=>{
+    const bone=part=>scene.getObjectByName(side+part),sign=i?-1:1
+    const arm=bone('Arm'),elbow=bone('Elbow'),hand=bone('Hand'),mantle=bone('Mantle'),cuff=bone('Cuff')
+    const thigh=bone('Thigh'),shin=bone('Shin'),skirt=bone('Skirt'),gusset=bone('Gusset'),hem=bone('Hem')
+    panels.push(skirt,gusset,hem)
+    return walking=>{
+      // The embroidered edge lifts with the upper arm. A bent wrist pushes
+      // the rigid end of the bracer up the forearm instead of twisting it.
+      v.copy(elbow.position).applyQuaternion(arm.quaternion).normalize()
+      const lift=fade(v.y+.15*Math.abs(v.z)-.12*sign*v.x,-.1,.48)
+      mantle.position.set(-.06*sign,.074,-.035*v.z).multiplyScalar(lift)
+      cuff.position.copy(hand.position).normalize().multiplyScalar(-.029*fade(1-hand.quaternion.w**2,.055,.63))
+      if(!walking)return
+      // Only open the panel where the knee overtakes its animated fold.
+      v.copy(shin.position).applyQuaternion(thigh.quaternion).add(thigh.position)
+      const gap=sign*Math.max(0,Math.min(.095,v.z-.055,v.z-skirt.position.z-.03))*fade(sign*v.x,.015,.14)
+      skirt.position.x+=gap
+      gusset.position.x+=gap*(.2+.8*fade(v.y,-.435,-.29))
+      gusset.rotation.z+=2*gap
+      hem.position.x+=gap*.5
+    }
+  })
+  return {scene,
+    // skin.stride restores the six panel joints before the next mixer update or card.
+    track(body){if(body&&!body.driven.includes(panels[0]))body.driven.push(...panels)},
+    fit(walking){for(const side of sides)side(walking)}
+  }
+}
 
 // Guests without a historical game-body use the existing player's movement, weapon, camera
 // and card engine. The imported skin supplies only the third-person performance.
@@ -11,16 +45,27 @@ export const newGuests={
 }
 export function castGuest(hero,id){
   const meta=newGuests[id],holder=new T.Group()
-  let live=false,unclaimed=true,stride,newStride
-  const skin=characterModel(id,holder,on=>{if(live)hero.rig.visible=!on})
+  let live=false,unclaimed=true,stride,newStride,cloth
+  const skin=characterModel(id,holder,on=>{
+    if(live)hero.rig.visible=!on
+    if(id==='sosuke'&&cloth?.scene!==skin.scene)
+      cloth=skin.scene?.getObjectByName('LeftMantle')&&sosukeCloth(skin.scene)
+  })
   const actor={...meta,freeOnly:true,portrait:'./art/card_weapon_'+meta.family+'.webp',
     show(){unclaimed=false;live=true;hero.root.add(holder);skin.visible(true);hero.rig.visible=!skin.scene;skin.start()},
     hide(){live=false;skin.stop();stride.stop();holder.removeFromParent();hero.rig.visible=true},
-    walk(t,dt,speed){skin.visible(true);stride.walk(t,dt,speed)},
+    walk(t,dt,speed){
+      skin.visible(true)
+      const body=cloth&&stride.body
+      cloth?.track(body)
+      stride.walk(t,dt,speed)
+      cloth?.fit(!!body)
+    },
     drawCast(t,p){
       skin.visible(!p.eyeView)
       const c=p.castAction
       skin.play(t,c?cardMotion(id,c,skin.has):null,motions[id].grip)
+      cloth?.fit(false)
     }}
   if(id==='yayoi'){
     const rewind=skin.enablePracticeRetry()

@@ -5,6 +5,9 @@ import {readFileSync} from 'node:fs'
 import {loadTestRules} from '../../../load-test-rules.mjs'
 import {modelFile} from '../../../dist/character-assets.js'
 import {cardMotion} from '../../../dist/card-motions.js'
+import {castGuest} from '../../../dist/cast-guests.js'
+import {setModelQuality} from '../../../dist/character-model.js'
+import {createYinling} from '../../../dist/yinling.js'
 
 const read=path=>readFileSync(new URL('../../../dist/'+path,import.meta.url))
 loadTestRules(path=>read(path).toString())
@@ -12,14 +15,50 @@ const {G}=await import('../../../dist/rpg.js')
 const {disciplines,practice}=await import('../../../dist/practice.js')
 const {cues}=await import('../../../dist/duel.js')
 
+// Exercise the live guest, including the transition from a fitted step to a card.
+const nativeFetch=globalThis.fetch
+globalThis.self??=globalThis
+globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
+globalThis.fetch=async(url,opts)=>String(url.url??url).startsWith('blob:')?nativeFetch(url,opts):new Response(readFileSync(url))
+async function checkCloth(tier,thrust){
+  setModelQuality(tier==='lite'?'1':'2')
+  const hero=createYinling(null),{actor}=await castGuest(hero,'sosuke').ready
+  actor.show()
+  const scene=hero.root.getObjectByName('Cast sosuke '+tier),bone=name=>scene.getObjectByName(name)
+  // The rails and studs used to stay behind on the pelvis as the plate tilted.
+  const trim=bone('BuckleEdge'),{position,skinIndex,skinWeight}=trim.geometry.attributes
+  const spine=trim.skeleton.bones.indexOf(bone('Spine'))
+  let studs=0
+  for(let i=0;i<position.count;i++){
+    if(Math.abs(position.getX(i))>.072||position.getY(i)<1.13||position.getY(i)>1.19||position.getZ(i)<.143)continue
+    assert([0,1,2,3].some(k=>skinIndex.getComponent(i,k)===spine&&skinWeight.getComponent(i,k)>.3),'loose waist trim')
+    studs++
+  }
+  assert(studs>0)
+  const fold=bone('LeftGusset'),dt=1/60
+  let peak=0
+  for(let i=1;i<=90;i++){
+    hero.pose(i*dt,dt,4.15,0,0,0,()=>0,4.15)
+    actor.walk(i*dt,dt,4.15)
+    peak=Math.max(peak,fold.rotation.z)
+  }
+  assert(peak>.05&&peak<.2,'coat should open for the knee without accumulating offsets')
+  actor.drawCast(2,{})
+  assert(Math.abs(fold.rotation.z)<1e-6,'walk adjustment leaked into idle')
+  for(const age of [0,.1])actor.drawCast(3+age,{castAction:{...thrust,id:'tech_spear',age}})
+  assert(bone('LeftMantle').position.y>.05,'raised arm must lift the mantle')
+  assert(bone('RightCuff').position.y>.01,'bent wrist must clear the bracer')
+  actor.hide()
+}
+
 let reference
 for(const tier of ['lite','full']){
   const file=modelFile('sosuke',tier),bytes=read('art/cast/'+file)
   const g=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
   assert.equal(g.skins.length,1)
   const joints=g.skins[0].joints.map(i=>g.nodes[i].name)
-  assert.equal(joints.length,43)
-  assert.equal(new Set(joints).size,43)
+  assert.deepEqual(joints.slice(43),['LeftMantle','RightMantle','LeftCuff','RightCuff'])
+  assert.equal(new Set(joints).size,47)
   assert.equal(g.animations.length,24)
   // Both tiers drive the same rig and face on the same clock, even during a strike.
   const bin=28+bytes.readUInt32LE(12)
@@ -47,7 +86,7 @@ for(const tier of ['lite','full']){
   const clips=new Map(g.animations.map(a=>[a.name,a]))
   assert(clips.get('Idle').channels.some(c=>c.target.node===node&&c.target.path==='weights'))
   const moves=new Set()
-  let casts=0,contacts=0,follows=0
+  let casts=0,contacts=0,follows=0,thrust
   for(const [school,d] of Object.entries(disciplines)){
     if(d.family!=='spear')continue
     for(const id of d.cards){
@@ -58,6 +97,7 @@ for(const tier of ['lite','full']){
       const strikes=cues(res.events,action,false,undefined,{family:'spear'}).filter(c=>c.kind==='strike')
       assert.equal(strikes.length,1,id)
       const [c]=strikes
+      if(id==='tech_spear')thrust=c
       const sample=age=>cardMotion('sosuke',{...c,id:c.artId||c.id,age},name=>clips.has(name))
       if(c.magic){
         assert.equal(sample(c.span*.486)?.[0],'Tassels',id)
@@ -79,5 +119,6 @@ for(const tier of ['lite','full']){
     }
   }
   assert.deepEqual([moves.size,contacts,casts,follows],[20,28,7,3])
-  console.log(file,'expressions, 20 attacks, 28 contacts, 7 casts and 3 follow-ups passed')
+  await checkCloth(tier,thrust)
+  console.log(file,'cloth, expressions, 20 attacks, 28 contacts, 7 casts and 3 follow-ups passed')
 }

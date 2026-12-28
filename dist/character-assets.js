@@ -10,7 +10,7 @@ export const characterAssets={
 // Standalone portrait tours have authored facial clips, but no playable fallback rig.
 export const standingGuests={
   sakuya:{english:'Sakuya',name:'雨宫朔夜',clips:['Idle','Expressions']},
-  v7:{english:'V7',name:'V7',firstExpression:2,clips:['Tender','Severe','Mock','Disdain','Fury','Laugh','Shock','Grief']},
+  v7:{english:'Ritsu',name:'月城律',firstExpression:2,clips:['Tender','Severe','Mock','Disdain','Fury','Laugh','Shock','Grief']},
   makoto:{english:'Makoto',name:'月城真',firstExpression:5,clips:['E01','E02','E03','E04','E05','E06','E07','E08']}
 }
 export const tierFor=value=>String(value)==='2'?'full':'lite'

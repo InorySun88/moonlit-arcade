@@ -1,5 +1,9 @@
 # 双刀 · 朱里　AKARI
 
+当前游戏使用「月下铃兰」造型，粉色长发、蓝紫眼、铃兰发饰和白紫花瓣裙。右手朝凪，左手夕凪。见[双档导出与动作说明](blender/README.md)和[游戏持刀立绘](../../../dist/art/awakening/akari-standing.webp)。下文记录旧版设计。
+
+## 旧版设计记录
+
 > 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
 [Blender 重制与实测](blender/README.md)　·　[全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/akari/blender/Akari.blend)　·　[同步对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/akari/blender/viewer.html)　·　[动作短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/akari/blender/review/motion.mp4)

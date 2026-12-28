@@ -4,6 +4,7 @@ import './check-foe-warmup.mjs'
 import './test-district-painters.mjs'
 import './check-outer-fitting-proxy.mjs'
 import assert from 'node:assert/strict'
+import {checkFloorWayfinding} from './check-floor-wayfinding.mjs'
 import {checkRoyalCircuitGeometry} from './check-royal-floor-circuits.mjs'
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -133,24 +134,7 @@ function visibleMeshes(p,h){
 }
 const w=map.curtain,start=map.zones.get(0).cells[0],throne=map.zones.get(43).cells[0]
 assert.equal(map.lift.stops.length,0)
-// Room 636 turns a corner: sample both orientations of the actual runner, not its source text.
-{
-  const {carpet,bronze,glow}=lights.surfaces,down=new T.Vector3(0,-1,0)
-  const route=wallDirections(map,map.zones.get(43).cells[1],false)
-  for(const t of map.zones.get(636).cells){
-    const to=route.get(t).to,forward=new T.Vector3(to.x-t.x,0,to.z-t.z).normalize()
-    const right=new T.Vector3(-forward.z,0,forward.x),foot=new T.Vector3(t.x,t.h+.18,t.z)
-    castle.update(foot);scene.updateMatrixWorld(true)
-    const meshes=scene.children.filter(o=>o.visible&&o.isInstancedMesh&&o.count&&[carpet,bronze,glow].includes(o.material))
-    for(const o of meshes)o.computeBoundingSphere()
-    const surface=(across,along)=>new T.Raycaster(foot.clone().addScaledVector(right,across)
-      .addScaledVector(forward,along),down,0,.18).intersectObjects(meshes,false)[0]?.object.material
-    assert.equal(surface(.08,.55),carpet,'sword blade still covers the runner')
-    assert.equal(surface(.003,1.56),carpet,'sword glint still floats over the runner')
-    assert.equal(surface(.983,.1),bronze,'lost the gold border')
-    assert.equal(surface(0,3.03),bronze,'lost the embroidered star')
-  }
-}
+checkFloorWayfinding(map,scene,castle,lights,kit)
 // Check the installed solids on both sides of the gate at the same world
 // coordinates. Three parallel sections distinguish a wall from a line of props.
 {
@@ -933,8 +917,8 @@ for(const mode of ['all-cards','challenge']){
   assert.equal(j.state.node,33)
   walk(0,z+7.6)
   assert.equal(j.state.node,43)
-  assert(actors.blocks(0,z+2.87,p),'living lord must still block the carpet')
-  // Leave steering room on both sides of the gold inlay.
+  assert(actors.blocks(0,z+2.87,p),'living lord must still block the centre aisle')
+  // Keep the original two clear side approaches past the living lord.
   const x=-2.34+(mode==='challenge'?.32:-.32)
   walk(x,z+5.37);walk(x,z+.37);walk(0,z-1.97)
   walk(gate.trigger.x,gate.trigger.z)

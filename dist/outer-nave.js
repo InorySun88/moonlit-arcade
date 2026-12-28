@@ -2,7 +2,6 @@ import * as T from './vendor/three.js'
 import {PI,tau,sin,cos,V,join,grid} from './geometry.js'
 import {front} from './outer-gate.js'
 import {wallFittings} from './outer-fittings.js'
-import {wallDirections} from './outer-wall-plan.js'
 
 const sides=[-1,1], quarter=PI/2
 const pearl=0xd1d7df,stone=0x909ab8,night=0x343147,gold=0xf6c276,brass=0xb28054
@@ -69,36 +68,7 @@ function casting({put,kit:k,m,ring,drum},broken,Z){
 }
 
 export function buildNave(parts){
-  const {put,layout,kit:k,m,plane}=parts
-  // Keep the runner's embroidered trim; live wayfinding belongs on the minimap.
-  const pattern=[]
-  for(const s of sides){
-    for(const a of [.983,1.119])pattern.push(plane.clone().scale(a<1?.046:.014,7.6,1).translate(s*a,0,0))
-    for(let i=-3;i<=3;i++)pattern.push(k.star.clone().scale(.076,.159,.022).translate(1.05*s,i*1.068,0))
-    pattern.push(k.star.clone().scale(.17,.397,.02).translate(0,s*3.03,0))
-  }
-  const inlay=join(pattern)
-  const hem=join(sides.map(s=>plane.clone().scale(.046,2.62,1).translate(s*.983,0,0)))
-  function runner({x,z,h,steps,ruinHole,ruinRoom,ruinCuts},r,...joins){
-    if(steps)return
-    // Keep the sword and both hems on the surviving central strip, clear of the void.
-    const w=ruinHole?1.06:ruinRoom&&ruinCuts?1.26:2.36
-    put(plane,m.carpet,x,h+.014,z,w,7.6,1,0xffb2b0,r,-quarter,0,64)
-    put(inlay,m.bronze,x,h+.022,z,w/2.36,1,1,gold,r,-quarter,0,48)
-    for(const a of joins){
-      const d=3.8-w/2,u=x-sin(a)*(3.8-d/2),v=z-cos(a)*(3.8-d/2)
-      put(plane,m.carpet,u,h+.014,v,w,d,1,0xffb2b0,a,-quarter,0,64)
-      put(hem,m.bronze,u,h+.022,v,w/2.36,d/2.62,1,gold,a,-quarter,0,48)
-    }
-  }
-  const route=wallDirections(layout,layout.zones.get(43).cells[1],false)
-  let prev
-  for(let t=layout.zones.get(0).cells[0];t;t=route.get(t).to){
-    const {to}=route.get(t),r=to?Math.atan2(t.x-to.x,t.z-to.z):0
-    const joins=prev&&to&&prev.x!==to.x&&prev.z!==to.z?[Math.atan2(t.x-prev.x,t.z-prev.z)]:[]
-    runner(t,r,...joins)
-    prev=t
-  }
+  // Exploration guidance is provided by the minimap, not by a fixed road over the floor.
   decorate(parts,true)
   decorate(parts,false)
 }
@@ -309,10 +279,4 @@ function decorate(parts,lower){
   rose(-3.19,8.45,seat,quarter,2.58,true)
   rose(3.19,9.97,z,-quarter,2.66,true)
 
-  // The side inlay leaves the carpet before the boss and rejoins it at the exit.
-  put(plane,m.bronze,-2.34,.02,z+2.87,.064,5,1,gold,0,-quarter)
-  for(const s of sides){
-    put(plane,m.bronze,-1.73,.02,z+2.87+s*3.11,.064,1.74,1,gold,s*PI/4,-quarter)
-    put(k.star,m.glow,-2.34,.024,z+2.87+s*2.5,.15,.28,.012,amber,0,-quarter)
-  }
 }

@@ -800,8 +800,7 @@ export function observatoryCollapse(parts,fragments){
     p(k.star,m.bronze,u,y-2.61,d+.28,.76,1.53,.81,gold,0,0,0,146)
     for(const s of sides)p(cube,m.bronze,u+s*1.23,y-3.42,d+.04,.063,6.86,.06,brass,0,0,0,126)
   }
-  // Repeat the clock-door seal at the two turns beyond the cellar guard.
-  // The descending stair retains its own red wine-drop lamps and handrail.
+  // Keep the star motifs on the lintels and the red wine lamps on the stair.
   const {clock}=layout.curtain
   for(const [x,z,a] of [[15.2,-452.2,0],[clock.edge.x,clock.edge.z,PI/2]]){
     const q=front(put,x,0,z,a)
@@ -814,13 +813,6 @@ export function observatoryCollapse(parts,fragments){
     }
     q(k.dialRim,m.bronze,0,7.24,.68,.81,.81,.89,brass)
     q(k.star,m.glow,0,7.24,.92,.48,.71,.24,ice)
-  }
-  for(const t of [layout.zones.get(37).cells[0],clock.trigger]){
-    const x=t===clock.trigger?t.x+1.13:t.x
-    put(disc,m.plain,x,.014,t.z,1.77,1.77,1,0x132944,0,-PI/2)
-    for(const r of [1.21,1.71])put(ring,m.bronze,x,.023,t.z,r,r,.53,brass,0,-PI/2)
-    put(k.star,m.bronze,x,.04,t.z,1.54,1.54,.19,gold,0,-PI/2)
-    put(k.star,m.glow,x,.058,t.z,.58,.58,.12,ice,PI/4,-PI/2)
   }
   return chartCrossing(parts,fragments)
 }

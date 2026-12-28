@@ -6,11 +6,11 @@ import {wallFittings} from './dist/outer-fittings.js'
 // Probe the actual runtime floor and meshes, not the source text. Use the scene
 // already built by the legacy and current-workshop geometry checks.
 export function checkFloorWayfinding(map,scene,castle,lights,kit){
-  const {floor,carpet,bronze,glow}=lights.surfaces,down=new T.Vector3(0,-1,0)
+  const {floor,carpet,bronze,glow,plain}=lights.surfaces,down=new T.Vector3(0,-1,0)
   function surface(x,h,z){
     const foot=new T.Vector3(x,h+.18,z)
     castle.update(foot);scene.updateMatrixWorld(true)
-    const meshes=scene.children.filter(o=>o.visible&&o.isInstancedMesh&&o.count&&[floor,carpet,bronze,glow].includes(o.material))
+    const meshes=scene.children.filter(o=>o.visible&&o.isInstancedMesh&&o.count&&[floor,carpet,bronze,glow,plain].includes(o.material))
     for(const o of meshes)o.computeBoundingSphere()
     return new T.Raycaster(foot,down,0,.181).intersectObjects(meshes,false)[0]?.object.material
   }
@@ -28,6 +28,11 @@ export function checkFloorWayfinding(map,scene,castle,lights,kit){
     cells++
   }
   assert(cells>=8,'exercise the tutorial approach and both turns of room 636')
+  // The Observatory gate insignia belong on the lintels. Check the centre,
+  // backing disc and both former rings on the actual paving.
+  for(const [t,x] of [[map.zones.get(37).cells[0],0],[map.curtain.clock.trigger,1.13]])
+    for(const dz of [0,.8,1.21,1.71])
+      assert.equal(surface(t.x+x,t.h,t.z+dz),floor,'floor route marker in '+t.id)
   // This small gold line and stars used to steer players past Scarlet Moon.
   const boss=map.zones.get(43).cells[1]
   for(const dz of [.37,2.87,5.37])

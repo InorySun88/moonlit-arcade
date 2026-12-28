@@ -169,11 +169,25 @@ function fitYaeHand(arm,elbow,hand,bell,left,blend,open,walking){
     goal.sub(base).projectOnPlane(shaft).normalize().lerp(side,smooth(blend,.3,.75)).setLength(reach)
     goal.addScaledVector(shaft,height).add(base)
   }
+  // On a high sweep the leading wrist hooks down over the handle. Roll
+  // around the fixed grip and lower the elbow as the forearm reaches out.
+  let settle=0
+  if(!walking&&!left&&blend>.72){
+    const height=elbow.position.clone().applyQuaternion(arm.quaternion).y
+    const down=new T.Vector3(0,-1,0).applyQuaternion(palm)
+    const drop=Math.max(0,-down.clone().applyQuaternion(arm.quaternion).y)
+    const twist=fore.clone().normalize().cross(down).dot(shaft)
+    const smooth=T.MathUtils.smoothstep
+    settle=smooth(blend,.72,.96)*smooth(height,-.09,.06)*smooth(drop*twist,.13,.31)*twist
+    if(settle)palm.premultiply(turn.setFromAxisAngle(shaft,-.8*settle))
+  }
   goal.sub(offset.applyQuaternion(palm))
-  // Keep the animated elbow's bend plane and swing the two links by the shortest arcs.
+  // Turn the bend plane about the line from shoulder to wrist so the
+  // elbow can settle without stretching either link or shifting the grip.
   const a=elbow.position.length(),b=fore.length(),d=goal.length()
   const axis=goal.clone().normalize(),along=(d*d+a*a-b*b)/(2*d)
   const joint=elbow.position.clone().projectOnPlane(axis).setLength(Math.sqrt(Math.max(0,a*a-along*along))).addScaledVector(axis,along)
+  if(settle)joint.applyAxisAngle(axis,.18*settle)
   const upper=new T.Quaternion().setFromUnitVectors(elbow.position.clone().normalize(),joint.clone().normalize())
   const lower=new T.Quaternion().setFromUnitVectors(fore.normalize(),goal.sub(joint).normalize())
   arm.quaternion.multiply(upper)

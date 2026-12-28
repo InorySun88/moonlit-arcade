@@ -116,34 +116,46 @@ for(const [quality,tier] of [[1,'lite'],[2,'full']]){
    assert(Math.hypot(v.x,v.z)<.001&&v.y>1.04&&v.y<1.057,tier+' closed hand misses hammer during '+move+' '+i)
   }
  }
- // The two contact clips crossfade during these two real arena cards. A hand
- // can stay on the handle while the supporting forearm kinks underneath it.
+ // Check the striking arm at the hook contact and both arms during the
+ // two-contact crossfade. A centred grip alone can hide a folded wrist.
  const leftElbow=model.getObjectByName('left_elbow'),rightElbow=model.getObjectByName('right_elbow'),rightHand=model.getObjectByName('right_hand')
  const wrist=(elbow,palm)=>{
   const fore=palm.getWorldPosition(new T.Vector3()).sub(elbow.getWorldPosition(new T.Vector3())).normalize()
   const along=new T.Vector3(0,-1,0).transformDirection(palm.matrixWorld)
   return {bend:T.MathUtils.radToDeg(fore.angleTo(along)),elevation:T.MathUtils.radToDeg(Math.asin(fore.y))}
  }
- for(const cid of ['arts_forge_5','arts_bells_5']){
+ for(const cid of ['arts_forge_3','arts_forge_5','arts_bells_5']){
   const school=Object.keys(disciplines).find(key=>disciplines[key].cards.includes(cid))
   const arena=practice(G.newGame(178,'all-cards'),'hammer');arena.choose(school)
   const play={type:'play',index:arena.state.battle.hand.indexOf(cid)},result=arena.dispatch(play)
   assert(result.ok,cid)
   const cue=cues(result.events,play,false,undefined,{family:'hammer'}).find(e=>e.kind==='strike')
-  assert.equal(cue.move,'cross');assert.equal(cue.hits.length,2)
+  const hook=cid==='arts_forge_3'
+  assert.equal(cue.move,hook?'hook':'cross');assert.equal(cue.hits.length,hook?1:2)
   for(let i=0;i<18;i++)actor.drawCast(time+=dt,{})
   let measured=0
   for(let i=0;i<=Math.ceil(cue.span/dt);i++){
-   const age=Math.min(i*dt,cue.span),phase=(age-cue.hits[0].at)/(cue.hits[1].at-cue.hits[0].at)
+   const age=Math.min(i*dt,cue.span),since=age-cue.hits[0].at
    actor.drawCast(time+=dt,{castAction:{...cue,id:cue.artId||cue.id,age}})
-   if(phase<.48||phase>.6)continue
+   if(hook){
+    if(Math.abs(since)>.02)continue
+   }else{
+    const phase=since/(cue.hits[1].at-cue.hits[0].at)
+    if(phase<.48||phase>.6)continue
+   }
    hero.root.updateMatrixWorld(true);const l=wrist(leftElbow,hand),r=wrist(rightElbow,rightHand)
-   assert(l.bend<60&&r.bend<55&&l.elevation<15,`${tier} ${cid} ${age.toFixed(3)}s forearm/hand axis L=${l.bend.toFixed(1)} R=${r.bend.toFixed(1)} left forearm elevation=${l.elevation.toFixed(1)}`)
+   if(hook){
+    const point=bone=>model.worldToLocal(bone.getWorldPosition(new T.Vector3()))
+    const elbow=point(rightElbow),drop=point(model.getObjectByName('right_arm')).y-elbow.y,reach=point(rightHand).z-elbow.z
+    assert(r.bend<40&&drop>.025&&reach>.125,`${tier} ${cid} ${age.toFixed(3)}s striking wrist ${r.bend.toFixed(1)}° elbow drop ${drop} reach ${reach}`)
+    bell.worldToLocal(rightHand.localToWorld(v.set(.0385,-.0605,0)))
+    assert(Math.hypot(v.x,v.z)<.001&&Math.abs(v.y-.927)<.001,`${tier} ${cid} lost the striking grip`)
+   }else assert(l.bend<60&&r.bend<55&&l.elevation<15,`${tier} ${cid} ${age.toFixed(3)}s forearm/hand axis L=${l.bend.toFixed(1)} R=${r.bend.toFixed(1)} left forearm elevation=${l.elevation.toFixed(1)}`)
    assert(close()>.999);bell.worldToLocal(hand.localToWorld(v.set(-.0385,-.0605,0)))
    assert(Math.hypot(v.x,v.z)<.001&&v.y>1.04&&v.y<1.057,`${tier} ${cid} lost the supporting grip`)
    checkHands(cid+' '+i);measured++
   }
-  assert(measured>=2,`${cid}: no measured two-contact transition`)
+  assert(measured>=2,`${cid}: insufficient forearm samples`)
  }
  actor.hide()
 }

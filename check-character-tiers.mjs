@@ -127,6 +127,24 @@ function checkYayoi(skin){
   skin.sample('Set the Star',275/60)
   assert(weight('L_Digits_Blush','IndexPress')>.9&&weight('R_Digits_Blush','Grip')>.99)
   skin.sample('Set the Star',288/60);assert(weight('L_Digits_Blush','IndexGlide')>.75)
+  // Long diagonals in the two front pleats folded the cloth back through a raised knee.
+  const skirt=get('Bodice_Jacquard'),{index,attributes:{position}}=skirt.geometry
+  const front=i=>Math.abs(position.getX(i))<.08&&position.getZ(i)>.10
+  for(const [clip,t] of [['Walk',35/60],['elixir_09',.4]]){
+    assert(skin.has(clip));skin.sample(clip,t);skin.scene.updateMatrixWorld(true)
+    const normals=new Map(),points=Array.from({length:position.count},(_,i)=>skirt.getVertexPosition(i,new T.Vector3()))
+    let worst=Infinity
+    for(let i=0;i<index.count;i+=3){
+      const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2)
+      const normal=T.Triangle.getNormal(points[a],points[b],points[c],new T.Vector3())
+      for(const [u,v] of [[a,b],[b,c],[c,a]])if(front(u)&&front(v)){
+        const other=normals.get(v*position.count+u)
+        if(other)worst=Math.min(worst,other.dot(normal))
+        normals.set(u*position.count+v,normal)
+      }
+    }
+    assert(worst<=1&&worst>Math.cos(150*Math.PI/180),file+' front pleat folds over in '+clip)
+  }
 }
 function checkTsubaki(skin){
   const names=['Confused','Pain','Sorrow','Guarded','Shock','Remorse','Relief','Blink']

@@ -383,11 +383,9 @@ export function buildShell(parts){
       put(frame,m.bronze,u,h+.006,v,1,1,1,0x8e7058,0,-PI/2,0,55)
     }
   }
-  // Trace the threshold inlays back to the nearest aisle over the real
-  // walking graph. The route bends around stairwells and projecting walls.
-  const inlays=new Map()
+  // Room lighting and the fixed architectural aisles remain independent of exits.
   for(const zone of layout.zones.values()){
-    const {id,center,cells,kind}=zone,H=height(center)
+    const {id,center,kind}=zone,H=height(center)
     if(kind==='core'||kind==='drain')continue
     if(H>=11&&procession.has(id)&&!spans.has(id)){
       const {x,h,z}=center,y=Math.min(6.16,H*.422)
@@ -395,25 +393,6 @@ export function buildShell(parts){
       lanterns.at(-1).taper=true
       if(H>y+6)put(drum,m.bronze,x,h+(H+y+5.9)*.5,z,.047,H-y-5.9,.047,gold,0,0,0,39)
       put(kit.garnet,m.glow,x,h+y-.673,z,.149,.871,.149,amber,0,0,0,34)
-    }
-    const aisle=cells.filter(t=>!t.step&&(id===37?t.j===zone.j:t.i===zone.i))
-    const back=new Map(aisle.map(t=>[t,null]))
-    for(const t of aisle)for(const {to} of t.links){
-      if(to.id!==id||to.step||back.has(to))continue
-      back.set(to,t)
-      aisle.push(to)
-    }
-    function line(t,to){
-      if(!inlays.has(t))inlays.set(t,new Set())
-      inlays.get(t).add(Math.atan2(to.x-t.x,to.z-t.z))
-    }
-    for(const t of cells)if(!t.step)for(const {to} of t.links){
-      if(to.id===id&&!to.step)continue
-      line(t,to)
-      for(let p=t;back.get(p);p=back.get(p)){
-        line(p,back.get(p))
-        line(back.get(p),p)
-      }
     }
   }
   function floor(t){
@@ -475,23 +454,6 @@ export function buildShell(parts){
           }
         }else if(!(j%2))put(kit.crownMark,m.bronze,x,h+.045,z,.84,1.49,.035,gold,0,-PI/2,0,48)
       }
-      const branches=inlays.get(t)
-      if(branches){
-        const silk=crypt||procession.has(t.id)
-        const shade=silk?commissions[t.id][2]:0x495265
-        const run=silk?m.carpet:m.floor
-        if(!path){
-          put(plane,run,x,h+.013,z,1.72,1.72,1,shade,0,-PI/2,0,68)
-          put(kit.star,m.bronze,x,h+.032,z,.281,.342,.149,gold,0,-PI/2,0,46)
-        }
-        const inset=!path?.86:carts.has(t.id)?1.66:procession.has(t.id)?2.16:crypt?1.105:1.66
-        for(const angle of branches){
-          if(path&&Math.abs(t.id===37?cos(angle):sin(angle))<.5)continue
-          const p=face({x,h,z,angle}),d=3.8-inset
-          p(plane,run,0,.013,3.8-d/2,1.72,d,1,shade,68,0,-PI/2)
-          for(const s of sides)p(cube,m.bronze,.761*s,.022,3.8-d/2,.057,.014,d,gold,58)
-        }
-      }
     }
     inlaidFloor(t)
     // The underside of each elevated walk forms a coffered ceiling over the court.
@@ -511,7 +473,7 @@ export function buildShell(parts){
   function stairs(t){
     const {step:s,x,h,z}=t,r=s.angle
     // Dress both ends of each flight, including the landings inside a room.
-    // The chevrons point up or down as seen from the level approach.
+    // Keep the physical arch, torches and heraldry; the map shows the stair direction.
     for(const {to} of t.links){
       if(to.step)continue
       const dir=to.h>h?1:-1
@@ -530,7 +492,6 @@ export function buildShell(parts){
         torch(p,u,3.233,.389,col)
         p(kit.pennon,m.plain,u*.817,4.889,.164,.413,2.124,.227,commissions[to.id][2],64)
         p(kit.star,m.bronze,u*.817,6.126,.225,.188,.371,.374,gold,47)
-        for(const y of [6.342,6.683])p(cube,m.glow,.294*k,y,.441,.732,.122,.097,col,56,0,0,dir*k*.499)
         const lamp=V(a+k*dir*s.dz*3.39,to.h+3.144,b-k*dir*s.dx*3.39)
         lamp.taper=dir<0
         lanterns.push(lamp)

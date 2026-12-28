@@ -62,7 +62,7 @@ export function fujinoAdvice(t,trip){
     [t('Back to Juzo','回去找重藏'),t('Come on, let’s go find the old man!',
       '快去找大叔吧！')]:
     [t('Enter the city','进城'),t('Climb the Barracks Ascent. The way to the outer gate is barred. Try the west wing, by the Field Post.',
-      '想进城，先顺着红毯走，沿军营地梯上去。通往外城门的大路落了闸，去西边的旧军邮站看看吧。')]
+      '想进城，就沿军营地梯上去。通往外城门的大路落了闸，去西边的旧军邮站看看吧。')]
   if(!w.winch.open)return [t('Explore the barracks','探索军营'),
     t('There are still parts of the barracks we haven’t seen. Let’s look around.','军营里还有地方没看过呢。再四处看看吧。')]
   if(target===w.winch.exit.other||target===w.outer.back)return [t('Meet at the outer gate','去外城门见藤乃'),
@@ -100,14 +100,14 @@ function lessons(t,touch,first,challenge,party){
     ['walk',t('Explore','探索'),'welcome',
       '<div class="compass">'+icon('lamp')+'</div>',
       touch?t('Move with the stick · Drag to look','左摇杆移动　·　拖动环视'):key('W A S D','移动','Move')+'　'+key('Shift','走跑切换','Walk / run'),
-      t('Follow the golden sword woven into the carpet. Look around as you walk. When a chest or mechanism is within reach, use the prompt to interact.',
-        '看脚下，红毯上的金剑指向北门。走近宝箱或机关时，'+(touch?'点画面上出现的提示':'按 E 调查')+'。别只顾着赶路，侧门里常有好东西。')],
+      t('Use the minimap to find your way. Look around as you walk. When a chest or mechanism is within reach, use the prompt to interact.',
+        '认路看小地图。走近宝箱或机关时，'+(touch?'点画面上出现的提示':'按 E 调查')+'。别只顾着赶路，侧门里常有好东西。')],
     ['map',t('Map','地图'),'map',
       '<div class="route">'+[t('Barracks Ascent','军营地梯'),t('Candle Altar','烛火祭坛'),t('Fallen Bell','沉钟葬堂')].map(s=>'<span>'+s+'</span>').join('')+'</div>',
       icon('carto')+' '+key('M','地图','Map')+'　›　'+t('Choose a destination','选择目的地'),
       party?t('On the map, choose Guide to main route. You can talk to me from Party while we travel.','可以在地图中查看主线指路。同行时，从「队伍」就能找我。'):
-        first?t('Pick a destination and follow the arrow. Map Teleport is a tour. It won’t save. Follow the carpet to the enemy at the Candle Altar.',
-        '点小地图，选个目的地，跟着箭头走。冒险时别勾「点图传送」，那只是参观，不会存档。沿红毯去烛火祭坛，走近那里的敌人。'):
+        first?t('Pick a destination and follow the arrow. Map Teleport is a tour. It won’t save. Use the minimap to reach the enemy at the Candle Altar.',
+        '点小地图，选个目的地，跟着箭头走。冒险时别勾「点图传送」，那只是参观，不会存档。看小地图前往烛火祭坛，走近那里的敌人。'):
         t('Lost the arrow? Open the map, turn off Map Teleport and choose Guide to main route. My name marks where you can find me.',
           '找不到箭头了？打开地图，取消「点图传送」，再选「主线指路」。地点旁标着我名字的，就是我等你的地方。')],
     ['deck',t('Deck','牌组'),'cards','<div class="sampleCards">'+cards+'</div>',

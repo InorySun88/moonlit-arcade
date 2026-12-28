@@ -1,4 +1,5 @@
 import * as T from './vendor/three.js'
+import {gardenFinish} from './garden-vine.js'
 import {boundSkin,joinSkins} from './skin-bounds.js'
 import {plainCopy,shippedFiles,tierFor,loadFieldModel,standingGuests} from './character-assets.js'
 
@@ -24,9 +25,11 @@ export function bindModelQuality(select,renderer){
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
   const required=id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
+    id==='lord_6'?['Idle','Invitation','Recover','Expressions','Kata_aspect_6_18']:
     Object.hasOwn(standingGuests,id)?standingGuests[id].clips:
     plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
-  const bones=id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:undefined
+  const bones=id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
+    id==='lord_6'?['Origin','Stem','LeftHand','RightHand','Vine0','Vine40']:undefined
   try{return await readFiles(files,signal,required,bones)}
   catch(error){
     // A lost or damaged packed copy gets one try at the plain export, unless the actor has moved on.
@@ -103,6 +106,28 @@ function bootPoints(scene,foot){
   }
   return far.length?far.map(i=>new T.Vector3(at[i],at[i+1],at[i+2])):[new T.Vector3()]
 }
+// Save the installed model's original local pose, not a second scene or a loader/parser.
+// The battle mixer removes root tracks and the shared gait writes bones outside the mixer.
+function practicePose(scene,clips){
+  const nodes=[],tracks=clips.map(c=>c.tracks)
+  let count=0
+  scene.traverse(o=>{nodes.push(o);count+=10+(o.morphTargetInfluences?.length||0)})
+  const local=new Float64Array(count)
+  let i=0
+  for(const o of nodes){
+    o.position.toArray(local,i);o.quaternion.toArray(local,i+3);o.scale.toArray(local,i+7);i+=10
+    for(const value of o.morphTargetInfluences||[])local[i++]=value
+  }
+  return ()=>{
+    clips.forEach((clip,j)=>{clip.tracks=tracks[j]})
+    let i=0
+    for(const o of nodes){
+      o.position.fromArray(local,i);o.quaternion.fromArray(local,i+3);o.scale.fromArray(local,i+7);i+=10
+      const morph=o.morphTargetInfluences
+      if(morph)for(let j=0;j<morph.length;j++)morph[j]=local[i++]
+    }
+  }
+}
 // The caller owns the gameplay skeleton, hit tests, camera, weapon contacts and the old visual.
 // Only the active actor subscribes, and only one visual is mounted. Failed loads keep the fallback.
 export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel,quality=()=>selected){
@@ -111,7 +136,8 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   let settle=null // between two clips of a card battle
   let joints=null,reeled=[] // the bones that give way when she is struck
   const turned=new T.Quaternion(),boots=new WeakMap()
-  const standing=id==='juzo'||Object.hasOwn(standingGuests,id)
+  let rememberPracticePose=false
+  const keepUntilReady=id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
@@ -280,10 +306,25 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     for(const {bone,p,q} of under){p.copy(bone.position);q.copy(bone.quaternion)}
     covered=true
   }
+  function endMotion(){
+    mixer.stopAllAction();mixer.uncacheRoot(view.scene)
+    action=gait=settle=joints=null;under=[];reeled=[];covered=false
+  }
   function clear(district=false){
     if(!view)return
-    view.scene.removeFromParent();mixer.stopAllAction();mixer.uncacheRoot(view.scene)
-    discard(view,district);view=mixer=clips=action=tier=gait=settle=joints=null;under=[];reeled=[];covered=false;changed(false)
+    view.scene.removeFromParent();endMotion()
+    discard(view,district);view=mixer=clips=tier=null;changed(false)
+  }
+  // Only the roster opts in, before its first start(). A real exit or tier replacement
+  // drops the snapshot with its view. Failed/fallback/in-flight tiers use normal hide/show.
+  function enablePracticeRetry(){
+    rememberPracticePose=true
+    return ()=>{
+      if(!view?.restorePracticePose||request||tier!==quality()||attempt!==tier||!listeners.has(refresh))return false
+      endMotion();view.restorePracticePose()
+      mixer=new T.AnimationMixer(view.scene);sample(idle,0)
+      return true
+    }
   }
   async function refresh(renderer){
     const next=quality()
@@ -292,8 +333,8 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(tier===next&&view){request?.abort();request=null;attempt=next;return true}
     attempt=next
     request?.abort();const controller=request=new AbortController()
-    // Guests and the post gunner have no fallback rig. Keep the current face until the replacement is decoded.
-    if(!standing&&tier==='full'&&next==='lite')clear()
+    // Guests and the garden keep the current face until the replacement decodes.
+    if(!keepUntilReady&&tier==='full'&&next==='lite')clear()
     controller.done=(async()=>{
       try{
         let loaded=next,asset
@@ -329,7 +370,9 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         clear()
         // The active actor needs the original scene and clips, not GLTFLoader's parser/binary caches.
         view={scene:asset.scene,animations:asset.animations};tier=loaded;mixer=new T.AnimationMixer(asset.scene)
+        const rest=rememberPracticePose?practicePose(view.scene,view.animations):null
         clips=new Map(asset.animations.map(c=>[c.name,c]))
+        if(id==='lord_6')gardenFinish(clips)
         asset.scene.name='Cast '+id+' '+tier;asset.scene.userData.cast={id,tier}
         const enemy=/^(lord|court)_/.test(id)
         if(enemy)joinSkins(asset.scene)
@@ -337,6 +380,13 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         asset.scene.traverse(o=>{if(o.isMesh){
           o.layers.enable(2);o.frustumCulled=false
           if(enemy&&o.isSkinnedMesh&&!o.morphTargetInfluences)boundSkin(o)
+          // A shared shadow uniform retains the old petals' ImageBitmap across
+          // battles. Keep textured casters' depth materials on the same lifetime.
+          if(id==='lord_6'&&o.material.map&&!o.material.transparent){
+            const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
+            o.customDepthMaterial=depth
+            o.material.addEventListener('dispose',()=>depth.dispose())
+          }
           o.castShadow=!o.material.transparent;o.receiveShadow=true
           for(const mat of [].concat(o.material))materials.add(mat)
         }})
@@ -346,12 +396,13 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         if(id==='juzo')asset.scene.animations=asset.animations
         else sample(...last)
         changed(shown)
+        if(rest)view.restorePracticePose=rest
         return true
       }catch(e){if(!controller.signal.aborted)console.warn('Character model '+id+' ('+next+'):',e);return false}
       finally{
         if(request===controller){
           request=null
-          if(standing||id==='fujino')attempt=tier // The field can retry a failed selection without toggling quality.
+          if(keepUntilReady||id==='fujino')attempt=tier // The field can retry a failed selection without toggling quality.
         }
       }
     })()
@@ -367,7 +418,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     },
     stop(district=false){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear(district===true)},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
-    refresh,sample,reel,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
+    enablePracticeRetry,refresh,sample,reel,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }
 export const gaitClip=speed=>speed>2.6?'Run':speed>.08?'Walk':'Idle'

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {setTimeout as delay} from 'node:timers/promises'
+import {Vector3} from './dist/vendor/three.js'
 import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
 import {setModelQuality} from './dist/character-model.js'
 import {createYinling} from './dist/yinling.js'
@@ -52,6 +53,32 @@ for(const [value,tier] of [['1','lite'],['2','full']]){
   const {hero:other,actor:clean}=await guest();clean.show()
   assert.deepEqual(pose(locate(other,tier)),initial)
   const loaded=counts()
+  // The hidden body supplies the authored dial and pointer path at the same
+  // time as the visible cast. Both must keep the original right-hand grip.
+  const reference=locate(other,tier)
+  for(const [id,age] of [['arts_clock_7',25/60],['arts_clock_7',32/60],['arts_prism_5',0],['arts_prism_5',16/60],['arts_prism_5',27/60]]){
+    const castAction={id,age,span:1,hits:[{at:.5}]},t=id==='arts_clock_7'?age:1+age
+    actor.drawCast(t,{castAction});clean.drawCast(t,{castAction,eyeView:true})
+    const once=pose(body)
+    actor.drawCast(t,{castAction})
+    assert.deepEqual(pose(body),once,'repeating a frame must not wind up the wrists')
+    const get=name=>body.getObjectByName(name)
+    for(const side of ['L','R']){
+      const hand=get(side+'_hand'),palm=new Vector3(0,-1,0).applyQuaternion(hand.quaternion)
+      assert(hand.position.angleTo(palm)<1.45,tier+' '+id+' folds the '+side+' wrist at '+age)
+    }
+    const staff=get('ReverseSand')
+    assert.equal(staff.parent,get('R_hand'))
+    assert(staff.position.distanceTo(reference.getObjectByName('ReverseSand').position)<1e-6)
+    assert(get('R_Digits_Blush').morphTargetInfluences[0]>.99)
+    for(const name of ['ReverseSand','StarCore','IndexStar']){
+      const marker=new Vector3(name==='IndexStar' ? .103 : 0,0,0)
+      const point=get(name).localToWorld(marker.clone())
+      assert(point.distanceTo(reference.getObjectByName(name).localToWorld(marker))<.00025,id+' shifts '+name)
+    }
+  }
+  assert(actor.retryPracticeVisual());assert(clean.retryPracticeVisual())
+  assert.deepEqual(pose(body),initial,'cast arm corrections must clear on retry')
   if(value==='1')setModelQuality('0') // both presets use the identical installed Lite export
   for(let i=0;i<5;i++){
     // Leave the body in a different gait and a half-finished card, in first person.

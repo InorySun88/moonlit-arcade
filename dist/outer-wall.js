@@ -126,7 +126,10 @@ const decor={
 function stonework(parts){
   const {layout,put,box,kit:k,m,cube,arch,plane,lanterns}=parts
   const royal=t=>layout.curtain.ruins&&t.id>=750&&t.id<870
-  const height=t=>t.h+(royal(t)?8.42:t.id===43?14.5:t.h<0||t.id>=600&&t.id<990||t.id>=86&&t.id<=91?8.04:9.6)
+  // The observatory slab starts 8.40 m above the lower paving.
+  const observatory=t=>layout.curtain.ruins&&t.id>=870&&t.id<990
+  const height=t=>t.h+(royal(t)?8.42:observatory(t)?8.44:
+    t.id===43?14.5:t.h<0||t.id>=600&&t.id<990||t.id>=86&&t.id<=91?8.04:9.6)
   const fitting=wallFittings(parts,true),used=new Map()
   const spandrel=new T.Shape().moveTo(-3.81,0).lineTo(-2.28,0)
     .quadraticCurveTo(-2.28,1.56,0,2.66).quadraticCurveTo(2.28,1.56,2.28,0)
@@ -137,6 +140,8 @@ function stonework(parts){
     // the landings and the approach to the narrow sighting window.
     if(royal(t)&&(t.ruinRoom||t.ruinGlimpse||t.ruinShaft||t.fracture||[751,755,763,799,791,827].includes(t.id)))return
     const choices=decor[t.id]
+    // Keep the elbows, the drop landings and the inspection ladder clear.
+    if(t.id>=870&&(t.ruinRoom||t.ruinShaft||t.ruinBrokenDeck))return
     if(!choices||t.mirror||t.rear||t.steps||t.id===37&&nz===1||t.zone.type==='休息'&&t.zone.cells[0]===t)return
     const n=used.get(t.id)||0
     used.set(t.id,n+1)
@@ -167,19 +172,20 @@ function stonework(parts){
     p(k.giltRib,m.bronze,0,.34,.67,2.49,7.84*tall,.079,gold)
     for(const a of sides)p(k.clusteredPier,m.edge,a*3.53,0,.43,.27,8.84*tall,.27,ash)
   }
-  // When an entire intermediate storey is gone the slab two storeys up
-  // cannot serve as the ceiling of an intact room.
-  const covered=t=>t.above&&!(royal(t)&&t.above.h-t.h>9)||
-    t.ruinShaft||t.ruinRoom||t.ruinBalcony||t.ruinRoof
+  // Only a neighbouring floor can cap a room. The observatory's indoor
+  // stairs and sight wells end under a roof unless the shell is broken.
+  const roof=t=>!t.ruinRoof&&!t.ruinBalcony&&
+    (!t.above||(royal(t)||observatory(t))&&t.above.h-t.h>9)&&
+    (observatory(t)||!t.ruinShaft&&!t.ruinRoom)
   for(const zone of layout.zones.values()){
     if(zone.grotto||!zone.inside)continue
-    const {x,z}=zone.cells[0],top=height(zone.cells[0])
+    const {x,z}=zone.cells[0],top=height(zone.cells[0]),range=observatory(zone)?190:104
     const midX=(zone.v-46+(zone.d-1)/2)*7.6,midZ=(1-zone.u-(zone.w-1)/2)*7.6
     // Where two floors coincide, the cut slab above is already the ceiling.
-    if(zone.cells.length===zone.w*zone.d&&!zone.cells.some(covered))
-      box(midX,top+.23,midZ,7.6*zone.d+.76,.46,7.6*zone.w+.76,m.stone,slate,0,104)
-    else for(const t of zone.cells)if(!covered(t))
-      box(t.x,top+.23,t.z,8.36,.46,8.36,m.stone,slate,0,104)
+    if(zone.cells.length===zone.w*zone.d&&zone.cells.every(roof))
+      box(midX,top+.23,midZ,7.6*zone.d+.76,.46,7.6*zone.w+.76,m.stone,slate,0,range)
+    else for(const t of zone.cells)if(roof(t))
+      box(t.x,top+.23,t.z,8.36,.46,8.36,m.stone,slate,0,range)
     if(!decor[zone.id])continue
     for(const t of zone.cells){
       if(t.above?.cut||t.ruinShaft||t.ruinRoof)continue
@@ -217,7 +223,7 @@ function stonework(parts){
       if(!hall)put(k.pinnacle,m.edge,u,spring,v,.38,1.33,.38,silver,r)
     }
     if(!hall)return
-    const top=stair&&cell.above&&other.above?base+8.04:
+    const top=stair&&cell.above&&other.above?base+(layout.curtain.ruins&&cell.id>=870&&cell.id<990?8.44:8.04):
       Math.max(cell.zone.inside?height(cell):h,other.zone.inside?height(other):h,spring+2.86)
     put(haunch,m.stone,x,spring,z,1,1,1,ash,r,0,0,108)
     for(const a of sides)box(x+nz*a*3.047,(spring+y)*.5,z-nx*a*3.047,1.521,spring-y,.85,m.stone,ash,r)
@@ -236,12 +242,12 @@ function stonework(parts){
       }
     }
   }
-  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.stair?.sunStair&&e!==layout.curtain.ruins?.forge.edge&&!e.ruinDrop&&!e.ruinLintel&&
+  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.stair?.sunStair&&e!==layout.curtain.ruins?.forge.edge&&!e.ruinDrop&&
     (!e.ruinBarrier||royal(e.cell)&&!e.stair))portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
     if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
-    if(e.ruinWindow)continue // Dressed with its own sill and guard by workshopFractures.
+    if(e.ruinWindow||e.starArcade||e.starScar)continue // The ruins supply the masonry and guards.
     if(e.seal){portal(e);continue}
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue
     const high=layout.curtain.ladders.some(g=>!g.ruin&&(g.trigger===cell&&nz===1||g.foot===cell&&nz===-1))
@@ -291,6 +297,15 @@ function stonework(parts){
       lanterns.push(V(x,h+1.59,z))
     }
   }
+  // Reuse the actual interior carvings on the outboard observation
+  // platforms and under 494, beyond the walkable edges.
+  if(layout.curtain.ruins)for(const [key,x,y,z,s,yaw] of [
+    ['armillary',24.74,22.4,-402.8,1.23,-PI/2],['bench',25.18,.01,-395.2,1.35,-PI/2],
+    ['shelf',25.53,.01,-387.6,1.4,-PI/2],['chart',47.54,.35,-463.6,1.51,-PI/2],
+    ['bottles',47.9,.35,-471.2,1.32,-PI/2],['cask',47.8,.35,-478.8,1.44,-PI/2],
+    ['bench',47.73,.35,-486.4,1.43,-PI/2],['shelf',45.6,.35,-453.47,1.49,PI],
+    ['chart',38,.35,-454.1,1.36,PI],['cask',38.73,0,-458.28,1.24,PI+.31]
+  ])for(const {g,mat,tint} of fitting(key).meshes)put(g,mat,x,y,z,s,s,s,tint,yaw,0,0,y>.4?133:78)
   for(const {x,z,h} of layout.zones.get(56).cells){
     put(plane,m.carpet,x,h+.011,z,3.92,7.61,1,0xfffffd,0,-PI/2)
     for(const a of sides)box(x+1.91*a,h+.019,z,.047,.013,7.6,m.bronze,gold)

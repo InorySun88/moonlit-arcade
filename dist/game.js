@@ -1245,6 +1245,8 @@ async function boot(){
           play.walk(player,yaw,!vista&&!paused()?footDistance:0)
           if(map.curtain?.ruins&&trip.state.node===791&&
              trip.observeForge(player,yaw,!ride&&!vista&&!portrait&&!paused()&&!duel.active?camera:null,dt))play.fieldUI(true)
+          if(trip.state.node===493&&map.curtain?.ruins&&!vista&&!paused()&&!duel.active&&
+            trip.observeStarBridge(player,yaw,camera))play.fieldUI(true)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
             const opened=trip.fieldContact(player,yaw,fieldTime+=dt)
             if(opened?.alert){

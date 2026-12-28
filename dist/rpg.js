@@ -14,15 +14,14 @@ import {atNeedleWinch,atNeedleSeal,walkNeedleMark,inspectNeedleWinch,inspectNeed
 import {connectTower} from './avenue-plan.js'
 import * as chapterTwo from './chapter-two-route.js'
 import {atWindSeal,walkWindMark,windGuide,inspectWindSeal} from './keep-plan.js'
-import {areaMap,span} from './area.js'
-import {rise} from './tower.js'
+import {areaMap} from './area.js'
 import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
 import {fallPose} from './workshop-ruins-paths.js'
 import {besideCart,seesStair} from './royal-breach.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
-import {birth,postGuards,operateWall,wallDirections,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
+import {birth,postGuards,operateWall,wallDirections,observatoryTarget,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {regions,upperGalleries,avenueGuardId} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
@@ -188,8 +187,8 @@ export function restoreCell(map,p){
   if(!p||![p.x,p.y,p.z].every(Number.isFinite))return
   const tile=map.at(p.x,p.z,p.y)
   if(!tile||tile.log&&!tile.log.open)return
-  // A late obstacle's escape allowance is for someone already moving, not an entitlement to load
-  // a saved foot position through a railing or in the middle of a missing slab.
+  // A late obstacle's escape allowance is for someone already moving.
+  // Never accept a saved foot position in a hole or across a railing.
   const strict=map.curtain?.ruins&&tile.id>=750&&tile.id<990
   if(Math.abs(map.floor(p.x,p.z,false,p.y)-p.y)<.001&&map.clear(p.x,p.z,.29,0,p.y,strict?undefined:p))return tile
 }
@@ -264,6 +263,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   let map=area(0)
   map.avenue=area(1)
   const wall=map.curtain,avenue=map.avenue.avenuePlan
+  // The atlas must end on this side of the locked chart cart, like the compass.
+  if(wall.ruins)map.routeTarget=()=>wall.breach.open&&!wall.clock.open&&!wall.ruins.cart.open?
+    observatoryTarget(wall,s.roomExploration.starBridgeSeen):undefined
   const north=area(cellar)
   area(2)
   // Share just the north-facing profile of the rebuilt outer curtain.
@@ -382,6 +384,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const curtain=state.roomExploration?.outerWall||0
     for(const g of [...wall.devices,...wall.mirrors])
       g.open=g.ruinBlocked?false:g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
+    // Existing journeys that already crossed the threshold keep their route.
+    if(wall.ruins&&state.visited?.['0:967'])wall.ruins.cart.open=true
     const cart=wall.ruins?.forge
     if(cart){
       cart.seen=!!state.roomExploration?.forgeStairSeen
@@ -395,6 +399,43 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function safeSpot(target,tile,r){
     return target.avenuePlan?tile===tile.zone.shrine:
       (r.type==='入口'||r.type==='休息')&&(!target.survey||tile===tile.zone.center)
+  }
+  // A pre-collapse v8 save may have both feet and a checkpoint in lost
+  // rooms. Require its exact old cell and visit record. Only retreat along
+  // its own history, never grant a room, shutter, fight or reward.
+  function retreatFromCollapse(at,p,rollback,originalPlan){
+    const id=at.node,key='0:'+id
+    if(at.zone!==0||!at.visited?.[key]||!p||![p.x,p.y,p.z,p.yaw].every(Number.isFinite))return
+    const zone=entry.zones.get(id),log=at.roomExploration.rooms
+    if(zone){
+      if(restoreCell(entry,p)||![37,89,90,439,440,493,495].includes(id)&&(id<870||id>=990))return
+    }else if(id<870||id>=990)return
+    // Some earlier openings are walls in the intact plan. Use its cell
+    // mask and stair height here. The destination still has to pass valid().
+    const plan=originalPlan(),old=plan.at(p.x,p.z,p.y)
+    if(!old||old.id!==id||old.zone.cells.indexOf(old)+1!==log[key]?.position||
+       Math.abs(plan.floor(p.x,p.z,false,p.y)-p.y)>.001||
+       rollback&&(!at.safe||old.zone.type!=='休息'))return
+    if(zone){
+      // On the widened turn both flights retain the same horizontal
+      // coordinates. The lost end of 89 retreats to its own landing.
+      const t=zone.cells.find(t=>t.u===old.u&&t.v===old.v)
+      if(!t)return
+      if(id===89||id===90||id===493||id===495||id>=870)Object.assign(p,{x:t.x,y:t.h,z:t.z})
+      else p.y=entry.floor(p.x,p.z,false,p.y)
+      return
+    }
+    for(const key of Object.keys(at.visited).reverse()){
+      const [zone,id]=key.split(':').map(Number)
+      if(zone||!at.visited[key]||id!==495&&(id<870||id>=990))continue
+      const tile=entry.zones.get(id)?.cells.find(t=>t.cell===log[key]?.position)
+      if(!tile)continue
+      const safe=safeSpot(entry,tile,room(id,0))
+      if(rollback&&!safe)continue
+      at.node=id;at.safe=safe
+      Object.assign(p,{x:tile.x,y:tile.h,z:tile.z})
+      return
+    }
   }
   function valid(p,at,rollback=false){
     if(!Number.isInteger(at.zone)||!Number.isInteger(at.node)||!room(at.node,at.zone)||!Number.isFinite(p?.yaw))return false
@@ -479,6 +520,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         return false
       }
       const data=JSON.parse(original),state=data?.state
+      // Validate both snapshots independently before starting play.
       const copies=[state,state?.checkpoint]
       // All Cards omits campaignMode, including on older story versions.
       const expectedMode=mode==='challenge'?'challenge':undefined
@@ -488,12 +530,21 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       // indexing rooms, restoring gates or decoding a battle.
       if(data?.wallRevision!==wallRevision||data.avenueRevision!==1||data.chapelRevision!==1||
         data.forgeRevision!==undefined&&data.forgeRevision!==1||
+        data.observatoryRevision!==undefined&&![1,2].includes(data.observatoryRevision)||
         copies.some(at=>at?.storySaveVersion!==storyVersion||at.worldState?.flags?.awakening_read!==true||
           at.roomExploration?.cellarRevision!==cellarRevision||!at.roomExploration.rooms||!Array.isArray(at.items))){
         incompatible=true
         return false
       }
+      const saved=state.checkpoint.roomExploration.rooms
+      for(const key in saved)if(saved[key]===0)saved[key]=structuredClone(state.roomExploration.rooms[key])
+      let intact
+      const originalPlan=()=>intact??=wall.intactPlan()
       for(const [at,pose] of [[state.checkpoint,data.checkpoint],[state,data.place]]){
+        // The first collapse left these rooms standing. Migrate only those
+        // old positions, using the same original footprint and visit checks.
+        const lostInRevision2=data.observatoryRevision===1&&[883,889,890,893,894,920,921,933,937,938,939].includes(at.node)
+        if(wall.ruins&&(!Object.hasOwn(data,'observatoryRevision')||lostInRevision2))retreatFromCollapse(at,pose,at===state.checkpoint,originalPlan)
         // Never infer progress from a bad saved location. Limit compatibility
         // strictly to a prior pose in one of the newly gated, flat doorways.
         if(!wall.ruins&&at.zone===0&&at.node>=870&&at.node<990){
@@ -501,8 +552,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
           retainObservatoryPassage(wall,at,pose)
         }
       }
-      const saved=state.checkpoint.roomExploration.rooms
-      for(const key in saved)if(saved[key]===0)saved[key]=structuredClone(state.roomExploration.rooms[key])
       if(wall.ruins&&data.forgeRevision===undefined)retainForge(data)
       if(!valid(data.checkpoint,state.checkpoint,true)||!valid(data.place,state))throw Error('存档地点无效')
       // A saved roll may refer to a non-contiguous editor cell ID. Limit the
@@ -624,7 +673,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         return
       }
       if(already&&raw===null){storageError=saveProblems.deleted;suspend();return}
-      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
+      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(s),place,checkpoint,receipt}))
       original=undefined
       already=true;storageError=null
       return true
@@ -875,6 +924,24 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       return first
     }
   }
+  // The sighting is earned on foot, with the far star and the walkway in
+  // frame. Merely visiting the battlement or using the free camera cannot do it.
+  function observeStarBridge(pos,yaw,camera){
+    const c=wall.ruins?.cart
+    if(!c||c.open||s.roomExploration.starBridgeSeen||location!==c.watch||s.battle||receipt||!ready)return
+    if(Math.abs(pos.x-c.watch.x)>2.29||pos.z>c.watch.z+.18||Math.abs(pos.y-c.watch.h)>.1)return
+    const b=wall.ruins.crest,point=c.mark.clone()
+    const framed=p=>Math.abs(p.x)<.81&&Math.abs(p.y)<.86&&Math.abs(p.z)<1
+    if(!framed(point.project(camera))||!framed(point.set(b.x,b.h+b.rise,b.z).project(camera)))return
+    s.roomExploration.starBridgeSeen=true
+    wall.revision++
+    save(pos,yaw)
+    return true
+  }
+  function nearCart(p){
+    const c=wall.ruins?.cart
+    return c&&!c.open&&s.roomExploration.starBridgeSeen&&p&&Math.abs(p.x-c.x)<1.18&&Math.abs(p.z-c.z)<1.85
+  }
   function observeForge(pos,yaw,camera,dt){
     const c=wall.ruins?.forge
     if(!c||c.seen||c.open)return
@@ -900,9 +967,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         lastFeet.x=pos.x;lastFeet.z=pos.z
         if(near!==besideCart(cart,lastFeet)){save(pos,yaw,true);return {ok:true}}
       }
-      if(tile.ruinDrop){
+      if(tile.ruinDrop||tile===wall.ruins?.cart.trigger){
         const before=!!dropAction()
+        const near=nearCart(lastFeet)
         if(lastFeet){lastFeet.x=pos.x;lastFeet.z=pos.z}else lastFeet={x:pos.x,z:pos.z}
+        if(near!==nearCart(lastFeet)){save(pos,yaw,true);return {ok:true}}
         if(before!==!!dropAction())return {ok:true,dropPrompt:true}
       }
       // A threshold can be approached without crossing a grid boundary.
@@ -925,7 +994,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const sameRoom=location?.zone===tile.zone
     const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
     if(wall.ruins&&location===wall.ruins.forge.watch)wall.ruins.forge.hold=0
-    location=tile;lastFeet=tile.ruinDrop||tile===wall.ruins?.forge.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
+    location=tile;lastFeet=tile.ruinDrop||tile===wall.ruins?.forge.trigger||tile===wall.ruins?.cart.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id),key=s.zone+':'+tile.id
     const freshWorkshop=tile.zone.workshopPace&&!s.visited[key]
@@ -1260,6 +1329,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
     if(map.survey)return map.survey.devices.find(g=>!g.open&&g.trigger===location)
     if(map.curtain)return wall.devices.find(g=>!g.open&&!g.ruinBlocked&&g!==wall.breach&&!g.outward&&g.trigger===location&&
+      (g!==wall.ruins?.cart||nearCart(lastFeet))&&
       (g!==wall.ruins?.forge||besideCart(g,lastFeet)))
     if(map.outerGate&&!wall.gate.open&&location===map.ports[0].cell)return wall.gate
     if(map.avenuePlan)return avenue.devices.find(g=>!g.open&&g.trigger===location)
@@ -1390,6 +1460,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
       if(g===wall.winch||g===wall.royal)return '扳动机关'
+      if(g&&g===wall.ruins?.cart)return '移开星图车'
       if(g&&g===wall.ruins?.forge)return '推开运料车'
       if(location===wall.royal.doorway&&!wall.royal.open)return '查看工坊正门'
       if(g===wall.sluice)return '提起水脉沉闸'
@@ -1722,7 +1793,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},
     get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node)},
-    get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,observeForge,
+    get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,observeStarBridge,observeForge,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},

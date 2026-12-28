@@ -12,6 +12,7 @@ import {awakening} from './awakening.js'
 import {ladderAxis,reachableLip,ruinArrival,ruinLookout} from './workshop-ruins.js'
 import {fallPose,worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
 import {createJourney,saveSlot} from './rpg.js'
+import {avenueTreeRevision} from './chapter-two-route.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {bindModelQuality,behind,characterModel} from './character-model.js'
@@ -717,6 +718,7 @@ async function boot(){
   const gates=()=>map.curtain?map.curtain.revision:map.vintage?
     (trip.state.roomExploration?.cellar||0)|(map.vintage.home.open?8192:0):
     (trip.state.roomExploration?.[map.survey?.key||(map.chapel?'chapel':'avenueGates')]||0)+(map.routeRevision?.()||0)*65536
+  const treeState=()=>map.avenuePlan?avenueTreeRevision(trip.state):gates()
   const direction=document.createElement('button')
   direction.id='wallGuide'
   direction.hidden=true
@@ -763,10 +765,11 @@ async function boot(){
       if(!direction.hidden)direction.hidden=true
       return
     }
-    const state=gates()
-    if(state!==trail.state){
+    const state=treeState()
+    if(state!==trail.state||map.avenuePlan&&trail.run!==trip.runGeneration){
       trail.tree=wallDirections(map,trail.target)
       trail.state=state
+      trail.run=trip.runGeneration
     }
     const path=trail.tree.get(t)
     const hidden=!path?.to
@@ -1620,7 +1623,7 @@ async function boot(){
               else hint(reason)
               return
             }
-            trail={map,target:t,tree,state:gates()}
+            trail={map,target:t,tree,state:treeState(),run:trip.runGeneration}
           }else trail={map,target:t}
           release()
           if(chart.open)chart.close()

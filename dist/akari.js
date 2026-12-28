@@ -1,7 +1,7 @@
 import * as T from './vendor/three.js'
 import {V,PI,sin,cos,fade,lerp,clamp} from './geometry.js'
 import {weaponArms,daggerBeat} from './yinling.js'
-import {characterModel} from './character-model.js'
+import {characterModel,modelTier} from './character-model.js'
 import {cardMotion,motions} from './card-motions.js'
 import {wear,dress,gaits} from './locomotion.js'
 import {nagiTravel} from './nagi-travel.js'
@@ -183,7 +183,25 @@ export function akari(hero,model,gait=gaits.akari){
     borrow(c){
       Object.assign(c,{family:'daggers',form:0,heavy:false,ranged:false,pierce:false})
     },
-    show(){hero.root.add(model);skin.visible(true);skin.start();hero.rig.visible=false;ready=0},
+    prepare(){
+      if(!modelTier||model.parent)return true
+      skin.visible(false)
+      return skin.start()
+    },
+    cancelPreview(){if(!model.parent)skin.stop()},
+    show(){
+      // The original skeleton still drives contacts and first-person hands.
+      model.visible=!modelTier;hero.root.add(model)
+      skin.visible(true)
+      if(!skin.scene)skin.start()
+      hero.rig.visible=false;ready=0
+    },
+    retryPracticeVisual(){
+      if(!model.parent||!skin.scene)return false
+      stopFlourish();stride.stop();ready=0
+      skin.visible(true);skin.sample('Idle',0)
+      return true
+    },
     sheathe(){for(const mesh of body)mesh.layers.enable(0)},
     hide(){stopFlourish();skin.stop();stride.stop();hero.rig.visible=true;model.removeFromParent()},
     previewGesture(t,dt){if(gestureTime===null)return false;walk(t,dt,0);return true},

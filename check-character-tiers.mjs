@@ -431,6 +431,53 @@ for (const id of ['sosuke','yayoi','yae']){
   assert.equal(hero.root.getObjectByName('Cast sosuke full'),live);assert(!hero.rig.visible)
   selected.actor.hide();const done=gets.length;set('1');assert.equal(gets.length,done)
 }
+// The picker must wait for the first visible Akari, not just her legacy combat rig.
+{
+  const {createYinling}=await import('./dist/yinling.js')
+  const h=createYinling(null),picker=practiceRoster(()=>h),choice=latestChoice(picker.load,picker.discard)
+  const serve=globalThis.fetch,parse=T.ObjectLoader.prototype.parseImagesAsync
+  const baseline=h.root.children.slice(),requests=[],start=gets.length
+  let commits=0,failures=0,rigs=0,actor
+  const choose=()=>choice.select('akari',f=>{commits++;actor=f.actor;actor.show()},()=>{failures++})
+  const unchanged=()=>{
+    assert(h.rig.visible);assert.equal(commits,0);assert.equal(h.root.children.length,baseline.length)
+    baseline.forEach((o,i)=>assert.equal(h.root.children[i],o))
+  }
+  T.ObjectLoader.prototype.parseImagesAsync=async images=>Object.fromEntries(images.map(a=>[a.uuid,new T.Source({data:new Uint8Array(4),width:1,height:1})]))
+  globalThis.fetch=async(url,opt)=>{
+    if(String(url).endsWith('akari.bin')){rigs++;return new Response(readFileSync(new URL('dist/art/akari.bin',import.meta.url)))}
+    if(!String(url).endsWith('Akari-Field.glb'))return serve(url,opt)
+    return new Promise(resolve=>requests.push({signal:opt.signal,finish:ok=>resolve(ok?serve(url,opt):new Response('',{status:503}))}))
+  }
+  try{
+    set('1')
+    const first=choose()
+    await until(()=>requests.length||commits||failures)
+    unchanged();assert.equal(requests.length,1)
+    requests[0].finish(false);await first
+    unchanged();assert.equal(failures,1)
+    const retry=choose()
+    await until(()=>requests.length===2)
+    unchanged();requests[1].finish(true);await retry
+    assert.equal(commits,1);assert(!actor.model.visible&&!h.rig.visible)
+    const live=h.root.getObjectByName('Cast akari lite')
+    assert(live?.visible)
+    assert.equal((await picker.load('akari')).actor,actor)
+    assert(actor.retryPracticeVisual());assert.equal(h.root.getObjectByName('Cast akari lite'),live)
+    set('2');await until(()=>h.root.getObjectByName('Cast akari full'))
+    set('1');await until(()=>requests.length===3);requests[2].finish(true)
+    await until(()=>h.root.getObjectByName('Cast akari lite'))
+    actor.hide();commits=0;unchanged()
+    const pending=choose()
+    await until(()=>requests.length===4)
+    unchanged();choice.cancel();assert(requests[3].signal.aborted)
+    requests[3].finish(true);await pending
+    set('2');unchanged()
+    assert.equal(failures,1);assert.equal(rigs,1)
+    assert.deepEqual(gets.slice(start),['Akari-Field.glb','Akari.glb','Akari-Field.glb','Akari-Field.glb'])
+  }finally{globalThis.fetch=serve;T.ObjectLoader.prototype.parseImagesAsync=parse}
+  console.log('PASS: Akari waits for first skin, retries Lite after 503, switches twice and cancels re-entry.')
+}
 // Every card a practice character can play needs a motion of its own. A missing clip used to
 // fall back to Idle, and the hit landed on a figure standing still.
 let played=0,lent=0

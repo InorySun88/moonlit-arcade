@@ -117,6 +117,10 @@ export function castlePlacementRows(layout,kit){
     b[at*4]=batch;b[at*4+1]=matrix;b[at*4+2]=tint;b[at*4+3]=clip
   }
   function finish(sectors){
+    // These two towers build hundreds of cold pages. A spill row is copied once,
+    // even when sectors interleave pages. Release each pair at its last reader.
+    const remaining=(id===10||id===11)&&spilled?new Uint16Array(measures.length).fill(pageSize):null
+    if(remaining)remaining[remaining.length-1]=(spilled-1)%pageSize+1
     // Bound both the retained counts (8 KiB per district) and speculative
     // final arrays on a later, changed generation (8 MiB per build).
     let next=tracked&&sectors.length<=4096?new Uint16Array(sectors.length):null,total=0
@@ -137,6 +141,7 @@ export function castlePlacementRows(layout,kit){
           const a=measures[page],b=links[page]
           for(let q=0;q<6;q++)data[out*6+q]=a[k*6+q]
           for(let q=0;q<4;q++)refs[out*4+q]=b[k*4+q]
+          if(remaining&&--remaining[page]===0)measures[page]=links[page]=null
         }
         cell.data=data;cell.refs=refs
       }

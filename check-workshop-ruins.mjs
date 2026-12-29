@@ -1,4 +1,4 @@
-import './check-workshop-ruins-geometry.mjs'
+import {pathToFileURL} from 'node:url'
 import {clearChartCart} from './check-wall.mjs'
 // Real game traversal, both modes. Can be run standalone. The old fixture is earned by
 // walking, fighting and speaking to Juzo; do not fabricate a "post-wall" save or unlock bit.
@@ -14,6 +14,9 @@ import {buildCastle} from './dist/castle.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
 import {votiveAt} from './dist/votive.js'
+// The risk suite imports drive; only the direct route suite owns the geometry regression.
+const direct=process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href
+if(direct)await import('./check-workshop-ruins-geometry.mjs')
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
 loadTestRules(read)
 const{createJourney,saveSlot}=await import('./dist/rpg.js')
@@ -252,7 +255,7 @@ export function testMode(mode,earned,onSave=()=>{}){
    assert(sampled,'actual mid-flight save must be exercised');console.log(mode,'loop',n+1,before,'→1; true guard receipt, reverse-side unlock and reload',r.material, 'walked over ground before shortcut',via.toFixed(1),'m including fall arc; ladder rise',Math.abs(l.high.h-l.low.h).toFixed(2),'m')
  }
 }
-if(import.meta.url==='file://'+process.argv[1]){
+if(direct){
  const storyCases=(await import('./test-fujino-guidance.mjs')).makeFujinoAssistCases()
  for(const c of storyCases){testSaveNamespaces(c.mode,c.assistReady);testMode(c.mode,c.assistReady)}
 }

@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import {checkRetiredSlots,checkRetiredGateController,checkRetiredSaveEntry} from './check-retired-saves.mjs'
 import {gunzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
-import {birth,fujinoPost,wallTarget} from './dist/outer-wall-plan.js'
+import {birth,fujinoPost,wallDirections,wallTarget} from './dist/outer-wall-plan.js'
 import {buildMap} from './dist/area.js'
 
 checkRetiredSlots()
@@ -419,8 +419,16 @@ for(const mode of [all,challenge]){
   opened.enter(opened.begin(),0)
   const w=opened.map.curtain
   assert(w.winch.open&&w.breach.open&&!opened.barracksTalk)
-  assert.equal(wallTarget(opened.map,opened.state),w.jump.to)
-  opened.enter(w.breach.edge.other,0)
+  // The newly opened breach leads to the broken Royal Works stair. The
+  // opposite roof is a later landing, unreachable until the ore cart moves.
+  const forge=w.ruins.forge,entry=w.breach.edge.other
+  assert(!forge.seen&&!forge.open&&!opened.state.visited['0:'+w.jump.to.id])
+  const goal=wallTarget(opened.map,opened.state)
+  assert.equal(goal,forge.watch,'Continue must point at the clue before the cart or the roof')
+  assert(wallDirections(opened.map,goal).has(entry),'the clue must be reachable from the breach')
+  assert(!wallDirections(opened.map,w.jump.to).has(entry),'no roof bypass while the ore cart is closed')
+  opened.enter(entry,0)
+  assert.equal(wallTarget(opened.map,opened.state,entry),goal,'crossing the breach must not skip the clue')
 
   assert.equal(JSON.parse(memory.get(saveSlot(mode))).state.node,w.breach.edge.other.id)
   rest(opened,637,-.42)

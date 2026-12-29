@@ -331,3 +331,4 @@ for(const e of map.arches)if(e.stair&&!e.ruinBarrier&&[89,90,91,37,439,440,441,4
 
 import {checkWorkshopShadow} from './check-workshop-ruins-shadow.mjs'
 checkWorkshopShadow(scene,model,map)
+await import('./check-leap.mjs')

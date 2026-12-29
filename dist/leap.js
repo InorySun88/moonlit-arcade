@@ -28,7 +28,7 @@ const steps={
 }
 const still=.52,pace=2.6,sprint=4.15
 
-export function leapRide({player,heading,camera,to,ruin,edge}){
+export function leapRide({player,heading,camera,to,ruin,edge,map}){
   const start=player.clone(),fov=camera.fov
   const points=ruin?ruin.path.map(p=>worldPoint(ruin,...p)):
     [{x:edge-.7,y:start.y,z:to.z},{x:to.x,y:to.h,z:to.z}]
@@ -144,9 +144,8 @@ export function leapRide({player,heading,camera,to,ruin,edge}){
   // Swing over from the walking shot around her, at a steady distance, with her in frame.
   const near=camera.position.clone().sub(start),ahead=camera.getWorldDirection(V())
   const sight=camera.position.clone().addScaledVector(ahead,near.length()).sub(start)
-  function frame(dt){
-    // Follow her height a little late, so that the drop reads as a drop.
-    focus=t<=0||ruin&&t>=cut&&t-dt<cut?root.y:lerp(focus,root.y,1-exp(-dt*(ruin?15:7)))
+  const glide=ruin?.5:.62
+  function shoot(){
     if(ruin&&t>=cut){
       camera.position.copy(below[0]).lerp(below[1],fade(t,spring-.05,down+.1))
       aim.set(root.x,focus+.85,root.z)
@@ -154,19 +153,45 @@ export function leapRide({player,heading,camera,to,ruin,edge}){
       camera.position.copy(above)
       aim.set(root.x,focus+.75,root.z)
     }else{
-      camera.position.set(root.x-2.9,focus+3,root.z+4.3)
+      camera.position.set(root.x-2.9,focus+3,to.z+4.3)
       aim.set(root.x+.6,focus+.85,root.z)
     }
+  }
+  function pan(t){
+    const k=fade(t,0,glide),x=camera.position.x-root.x,z=camera.position.z-root.z,from=Math.atan2(near.x,near.z)
+    const turn=from+wrap(Math.atan2(x,z)-from)*k,reach=lerp(Math.hypot(near.x,near.z),Math.hypot(x,z),k)
+    camera.position.set(root.x+sin(turn)*reach,lerp(root.y+near.y,camera.position.y,k),root.z+cos(turn)*reach)
+    aim.sub(root).lerpVectors(sight,aim,k).add(root)
+  }
+  function frame(dt){
+    // Follow her height a little late, so that the drop reads as a drop.
+    focus=t<=0||ruin&&t>=cut&&t-dt<cut?root.y:lerp(focus,root.y,1-exp(-dt*(ruin?15:7)))
+    shoot()
     for(const mark of landings)if(t>=mark)camera.position.y-=.05*exp(-(t-mark)*11)*sin((t-mark)*34)
-    const k=ruin&&t>=cut?1:fade(t,0,ruin?.5:.62)
-    if(k<1){
-      const x=camera.position.x-root.x,z=camera.position.z-root.z,from=Math.atan2(near.x,near.z)
-      const turn=from+wrap(Math.atan2(x,z)-from)*k,reach=lerp(Math.hypot(near.x,near.z),Math.hypot(x,z),k)
-      camera.position.set(root.x+sin(turn)*reach,lerp(root.y+near.y,camera.position.y,k),root.z+cos(turn)*reach)
-      aim.sub(root).lerpVectors(sight,aim,k).add(root)
-    }
+    if(!direct&&t<glide)pan(t)
     camera.quaternion.setFromRotationMatrix(look.lookAt(camera.position,aim,camera.up))
     camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  }
+  // Masonry does not fade during a ride. Where any of it would come between her and the turning
+  // camera, cut to the shot at once.
+  const direct=blocked()
+  function blocked(){
+    // The gate towers and the roof arch are not all in the collision map. Only a view from
+    // behind her run can turn clear of them.
+    if(!ruin&&Math.abs(wrap(Math.atan2(near.x,near.z)+1.83))>.42)return true
+    const mark=t,p=V()
+    let hit=false
+    for(t=0;t<glide&&!hit;t+=1/30){
+      travel(t);focus=root.y;shoot();pan(t)
+      p.copy(root);p.y+=1.2
+      const span=camera.position.distanceTo(p),n=Math.ceil(span/.12)
+      for(let i=0;i<=n&&!hit;i++){
+        const f=i/n,x=lerp(camera.position.x,p.x,f),y=lerp(camera.position.y,p.y,f),z=lerp(camera.position.z,p.z,f)
+        hit=span*(1-f)>.35&&!map.clear(x,z,.2,y-start.y,start.y)
+      }
+    }
+    t=mark;focus=start.y
+    return hit
   }
   function ride(dt){
     t=min(end,t+dt)
@@ -179,7 +204,7 @@ export function leapRide({player,heading,camera,to,ruin,edge}){
     frame(dt)
     return t>=end
   }
-  ride.pose=pose;ride.heading=heading;ride.speed=0;ride.marks={approach,off,touch,spring,down,end,cut}
+  ride.pose=pose;ride.direct=direct;ride.heading=heading;ride.speed=0;ride.marks={approach,off,touch,spring,down,end,cut}
   // Hand the walking camera the side of her that the last shot showed, or the way on from the roof.
   ride.view=ruin?Math.atan2(last.x-below[1].x,below[1].z-last.z):1.25
   return ride

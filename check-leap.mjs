@@ -7,9 +7,9 @@ import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
 import {playableYinling} from './dist/yinling-model.js'
 import {buildMap} from './dist/area.js'
 import {buildCastle} from './dist/castle.js'
-import {solidKit} from './dist/geometry.js'
+import {solidKit,fade,lerp,clamp} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
-import {fallPose} from './dist/workshop-ruins-paths.js'
+import {fallPose,fallProx,unsupported} from './dist/workshop-ruins-paths.js'
 import {leapRide} from './dist/leap.js'
 
 globalThis.self??=globalThis
@@ -29,7 +29,7 @@ function leap(name,{ruin,start,heading,hz=60,view}){
   player.copy(start)
   camera.position.set(start.x-Math.sin(heading)*3.6,start.y+1.6,start.z-Math.cos(heading)*3.6)
   camera.lookAt(start.x,start.y+1.1,start.z);camera.updateMatrixWorld()
-  const to=ruin?ruin.low:jump.to,ride=leapRide({player,heading,camera,to,ruin,edge:jump.edge.x}),{approach,off,touch,spring,down,end,cut}=ride.marks
+  const to=ruin?ruin.low:jump.to,ride=leapRide({player,heading,camera,to,ruin,edge:jump.edge.x,map}),{approach,off,touch,spring,down,end,cut}=ride.marks
   const standing=t=>{hero.root.position.copy(player);hero.root.rotation.y=ride.heading;hero.pose(t,1/hz,ride.speed,0,0,0,null,ride.speed)}
   for(let i=-40;i<0;i++)standing(i/hz+9)
   const prints=[[],[]],crouch=[],report={sink:0,slide:0,hover:0,twitch:0,turn:0,hidden:0,trail:0}
@@ -103,7 +103,98 @@ for(const [name,x,hz,view] of [['roof',31.9,60,true],['roof from the west',27.4,
 // Reduced motion lands at once.
 for(const ruin of [ruins.drops[0],null]){
   player.set(ruin?fallPose(ruin,0).x:31,(ruin?ruin.high:jump.from).h,ruin?fallPose(ruin,0).z:jump.from.z)
-  const ride=leapRide({player,heading:0,camera,to:ruin?ruin.low:jump.to,ruin,edge:jump.edge.x}),land=ruin?fallPose(ruin,1):jump.to
+  const ride=leapRide({player,heading:0,camera,to:ruin?ruin.low:jump.to,ruin,edge:jump.edge.x,map}),land=ruin?fallPose(ruin,1):jump.to
   assert(ride(Infinity));assert(Math.hypot(player.x-land.x,player.z-land.z)<1e-6&&Object.values(camera.position).every(v=>typeof v!=='number'||Number.isFinite(v)))
 }
+
+// She must never vanish behind stone: not while the camera leaves the player's own view, not in
+// the leap, not while it hands back. The collision map does not know every stone, so ask the
+// drawn triangles, on every frame, from every side the player may have been looking.
+function masonry(centre,far){
+  const tris=[],seen=new Set(),m=new T.Matrix4(),s=new T.Sphere(),a=V(),eye=new T.PerspectiveCamera(80,1.6,.035,180)
+  for(const y of [2,-3,-7])for(const [dx,dz] of [[0,1],[1,0],[0,-1],[-1,0]]){
+    eye.position.set(centre.x-dx*3,centre.y+y,centre.z-dz*3);eye.lookAt(centre.x+dx*2,centre.y+y-1,centre.z+dz*2);eye.updateMatrixWorld()
+    world.update(eye.position,.1,eye,centre.y);scene.updateMatrixWorld()
+    scene.traverseVisible(o=>{
+      if(!o.isMesh||o.material.transparent||!o.layers.test(eye.layers))return
+      const g=o.geometry,p=g.attributes.position,index=g.index
+      if(!g.boundingSphere)g.computeBoundingSphere()
+      for(let i=0;i<(o.isInstancedMesh?o.count:1);i++){
+        m.copy(o.matrixWorld);if(o.isInstancedMesh)m.multiply(new T.Matrix4().fromArray(o.instanceMatrix.array,i*16))
+        if(s.copy(g.boundingSphere).applyMatrix4(m).center.distanceTo(centre)-s.radius>far)continue
+        const key=g.uuid+m.elements.map(x=>x.toFixed(2));if(seen.has(key))continue
+        seen.add(key)
+        for(let j=0,n=index?index.count:p.count;j<n;j+=3){
+          const t=[];for(let k=0;k<3;k++)t.push(...a.fromBufferAttribute(p,index?index.getX(j+k):j+k).applyMatrix4(m).toArray())
+          tris.push(t)
+        }
+      }
+    })
+  }
+  const tree=list=>{
+    const b=[0,1,2].map(k=>[Infinity,-Infinity])
+    for(const t of list)for(let i=0;i<9;i++){const e=b[i%3];e[0]=Math.min(e[0],t[i]);e[1]=Math.max(e[1],t[i])}
+    if(list.length<9)return {b,list}
+    const k=[0,1,2].sort((x,y)=>b[y][1]-b[y][0]-b[x][1]+b[x][0])[0],mid=t=>t[k]+t[k+3]+t[k+6]
+    list.sort((x,y)=>mid(x)-mid(y));const half=list.length>>1
+    return {b,parts:[tree(list.slice(0,half)),tree(list.slice(half))]}
+  }
+  const root=tree(tris),ray=new T.Ray(),corner=[V(),V(),V()],hit=V()
+  return (from,to)=>{
+    const length=from.distanceTo(to),o=from.toArray(),d=to.clone().sub(from).divideScalar(length),e=d.toArray(),open=[root]
+    ray.set(from,d)
+    while(open.length){
+      const {b,list,parts}=open.pop();let lo=0,hi=length
+      for(let k=0;k<3;k++){const u=(b[k][0]-o[k])/e[k],v=(b[k][1]-o[k])/e[k];lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v))}
+      if(lo>hi)continue
+      if(parts){open.push(...parts);continue}
+      for(const t of list){corner.forEach((c,i)=>c.fromArray(t,i*3));if(ray.intersectTriangle(...corner,false,hit)&&hit.distanceTo(from)<length-.02)return true}
+    }
+    return false
+  }
+}
+// The walking camera of game.js: distance, shoulder, height and the shorter arm at a wall.
+function walkingView(yaw,dist,pitch=.095){
+  const base=lerp(lerp(1.603,1.249,clamp((dist-.67)/1.1)),.914,fade(dist,1.66,3.07)),lift=.32*fade(dist,.68,1.57),side=.384*Math.min(1,dist/1.33),arm=Math.min(pitch,.046)
+  const pivot=V().set(player.x,player.y+base+lift,player.z),path=V().set(-Math.sin(yaw)*Math.cos(arm)*dist+Math.cos(yaw)*side,-Math.sin(arm)*dist,Math.cos(yaw)*Math.cos(arm)*dist+Math.sin(yaw)*side),q=V()
+  let amount=1
+  for(let j=1;j<=44&&amount===1;j++){
+    q.copy(pivot).addScaledVector(path,j/44)
+    if(!map.clear(q.x,q.z,.24,q.y-player.y-.78*(1-j/44),player.y)||map.at(q.x,q.z,player.y)&&q.y<map.floor(q.x,q.z,false,player.y)+.24)amount=Math.min(.9999,Math.max((j-1)/44,3.55/dist))
+  }
+  camera.position.copy(pivot).addScaledVector(path,Math.min(1,amount));camera.position.y-=lift*(1-fade(dist*amount,3.55,5.4))
+  camera.rotation.set(pitch,-yaw,0,'YXZ');camera.updateMatrixWorld()
+}
+const marks=[1.55,1.2,.9,.45,.12],spot=V()
+function lostFrames(hidden,{ruin,start,yaw,dist,hz,pitch,ground=map}){
+  const seen=()=>marks.filter(h=>!hidden(camera.position,spot.set(player.x,player.y+h,player.z))).length,lost=[]
+  player.copy(start);walkingView(yaw,dist,pitch)
+  const ride=leapRide({player,heading:Math.PI-yaw,camera,to:ruin?ruin.low:jump.to,ruin,edge:jump.edge.x,map:ground})
+  for(let done=false,t=0;!done;){done=ride(1/hz);t+=1/hz;if(seen()<2)lost.push(t.toFixed(3))}
+  const last=camera.position.clone()
+  for(let t=1/hz;t<.75;t+=1/hz){walkingView(ride.view,dist,-.068);camera.position.lerp(last,1-fade(t,0,.71));if(seen()<2)lost.push('+'+t.toFixed(3))}
+  return lost
+}
+let rides=0
+for(const ruin of [...ruins.drops,null]){
+  const tile=ruin?.high||jump.from,lip=ruin?fallPose(ruin,0):{x:jump.edge.x-.7,z:jump.from.z},hidden=masonry(V().set(lip.x,tile.h-(ruin?4:1),lip.z),ruin?11:14)
+  const legal=(x,z)=>(!ruin||fallProx(ruin,x,z))&&map.at(x,z,tile.h)===tile&&!unsupported(tile,x,z,tile.h)&&map.clear(x,z,.29,0,tile.h)
+  // The lip, the way to it, and the outermost legal places around it.
+  const starts=[[lip.x,lip.z],[(lip.x+tile.x)/2,(lip.z+tile.z)/2],[tile.x,tile.z]].filter(p=>legal(...p))
+  for(let a=0;a<8;a++)for(let d=ruin?1.8:4.6;d>.4;d-=.1){const p=[lip.x+Math.sin(a*Math.PI/4)*d,lip.z+Math.cos(a*Math.PI/4)*d];if(legal(...p)){starts.push(p);break}}
+  assert(starts.length>5)
+  if(ruin?.high.id===987){
+    // The view that once swung through the wall. With no walls to ask, it still would.
+    const bad={ruin,start:V().set(85.15,26.88,-433.08),yaw:.2,dist:3.4,hz:24}
+    assert(lostFrames(hidden,{...bad,ground:{clear:()=>true}}).length>4,'the known blind swing is no longer blind')
+    assert.deepEqual(lostFrames(hidden,bad),[])
+  }
+  for(const [n,[x,z]] of starts.entries())for(let side=0;side<8;side++)for(const [k,dist] of [.54,1.62,3.4,5.4].entries()){
+    if((n+side+k)%2&&!process.argv.includes('--full'))continue
+    const hz=[60,24,20][(n+side+k)%3],yaw=side*Math.PI/4+.2,lost=lostFrames(hidden,{ruin,start:V().set(x,tile.h,z),yaw,dist,hz,pitch:side%3?.095:-.5})
+    rides++
+    assert(!lost.length,`${ruin?tile.id:'roof'}: stone hides her from (${x.toFixed(2)}, ${z.toFixed(2)}), yaw ${yaw.toFixed(2)}, ${dist} m, ${hz} Hz at ${lost}`)
+  }
+}
+console.log(rides+' views of the leaps, no frame with her behind stone')
 console.log('Yinling leaps down '+ruins.drops.length+' broken floors and onto the observatory roof with planted boots and a clear view.')

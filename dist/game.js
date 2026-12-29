@@ -1786,7 +1786,7 @@ async function boot(){
       const here=map.at(player.x,player.z,player.y)?.ruinDrop,ruin=here?.to===to?here:null
       if(ruin&&!reachableLip(ruin,player.x,player.z)){hint(txt('Walk up to the broken lip first.','先走到斜面尽头的断口。'));return}
       portrait=false;entrance=null;hero.root.visible=true;body.classList.add('riding')
-      const leap=leapRide({player,heading,camera,to,ruin,edge:map.curtain.jump.edge.x})
+      const leap=leapRide({player,heading,camera,to,ruin,edge:map.curtain.jump.edge.x,map})
       ride=dt=>{
         const done=leap(motion.checked?dt:Infinity)
         heading=leap.heading

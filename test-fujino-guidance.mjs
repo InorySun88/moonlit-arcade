@@ -277,7 +277,7 @@ function walkFrom(j,start){
   return {p,reach,step,discoveries}
 }
 
-function approachWinePostern(j,snapshot){
+function approachWinePostern(j,snapshot,stopAtAssist=false){
   const {map,state:s}=j,w=map.curtain,{p,reach,step,discoveries}=walkFrom(j,beginWalk(j))
   const signAt=(id,t)=>wallGuide(w,id,false,s.roomExploration.gateTalk,t,knowsJuzo(s))
   // The line under the menu speaks the player's language in every room; the two belfries and ladders use their own names.
@@ -407,6 +407,8 @@ function approachWinePostern(j,snapshot){
   assert(j.state.battle?.encounterContext.fieldPostAmbush,'last page must open the ambush')
   assert(!j.canPartyTalk);assert.equal(j.offer('fujino',0,true).reason,'away')
   clearAmbush(j,snapshot);assert(j.canPartyTalk)
+  // The fixture already owns its earned save. Only the full story suite walks on to the postern.
+  if(stopAtAssist)return
 
   // The outer gate is still barred, but Juzo has nothing left to say.
   assert(!w.outer.open);assert.match(signAt(5,zh),/北墙缺口/);assert.match(signAt(5,en),/breach/);readSigns('breach')
@@ -530,7 +532,7 @@ function checkRoute(mode,stopAtAssist=false){
     else if(kind==='assistReady')assistReady=saved.get(key)
     else if(kind==='gate')atGate=saved.get(key)
     else atPost=saved.get(key)
-  })
+  },stopAtAssist)
   if(stopAtAssist){
     assert(assistReady,'the actual route must have earned the assist token')
     j.suspend()

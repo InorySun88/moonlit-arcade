@@ -46,6 +46,30 @@ export function innerGateCourts({layout,put,box,cube,disc,drum,rock,ring,proxies
     const outer=Math.abs(walk)+bay/2-.015,edge=(Math.abs(outerWall)-.5)*bay+.08
     const n=innerNorth,s=innerSouth,cz=(n+s)/2,cx=(bay/2+inner)/2
     at(bay/2-.025,inner,n,s,-.085,.55,m.stone,paving)
+    // The actual u68/u69 merlon gaps also see the base behind the south
+    // garden edge. Stop at the south face of u67: the eastern u66 stair
+    // and the old-tree fault farther south are independent playable space.
+    // The east boundary tucks against the existing side chamber; don't cap it.
+    const footEast=side>0?1.5*bay-.025:bay/2-.025
+    const footSouth=z(66.54)
+    at(footEast,inner,s-.03,footSouth,-.18,.48,m.stone,masonry,102)
+    // Interrupted coping and a few half-buried masonry blocks terminate the
+    // blind terrace instead of a continuous invitation to walk farther south.
+    for(const [a,b] of [[footEast,footEast+7.4],[inner-9.2,inner]])
+      at(a,b,footSouth-.48,footSouth-.03,.31,.56,m.stone,paving,97)
+    for(const [a,d,w,angle] of [[footEast+10.8,1.1,1.57,.29],[inner-12.4,1.95,2.04,-.47],[inner-8.7,3.2,1.12,.74]])
+      put(rock,m.stone,x(a),-.03,footSouth-d,w,.37,w*.64,paving,angle,.18,side*.10,96)
+    // The west room 46 side wall is visible further south around the u69
+    // merlon. Its narrow *outside* footing has no playable tiles: abut the
+    // terrace and existing wall, not the east cellar stairs or old-tree fault.
+    if(side<0){
+      const end=z(64.5)-.02
+      at(11.42,26.6,footSouth,end,-.18,.48,m.stone,masonry,102)
+      for(const [a,b] of [[11.54,16.4],[21.95,26.6]])
+        at(a,b,end-.38,end-.02,.27,.45,m.stone,paving,96)
+      for(const [u,v,w,rot] of [[25.7,end-1.9,1.42,.37],[24.5,end-3.1,1.08,-.65]])
+        put(rock,m.stone,x(u),-.03,v,w,.36,w*.71,paving,rot,.17,-.13,96)
+    }
     // The narrow lane is still the only way to 56: a continuous low terrace lip,
     // not another doorway or staircase into the sunken ornamental courts.
     at(bay/2+.08,bay/2+.88,n,s,1.03,1.14,m.stone,masonry)

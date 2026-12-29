@@ -49,6 +49,52 @@ for(const [room,side] of [[488,-1],[494,1]])for(const lawn of [false,true]){
   moveTo(foot,v(aim.x,t.h,foot.z));assert.equal(world.at(foot.x,foot.z,foot.y)?.id,room)
   assert(Math.abs(foot.y-t.h)<.04&&Math.abs(foot.x-t.x)<3.5,'parapet no longer stops the player')
 }
+// The adjoining foundation must close the visible rectangle behind the
+// courtyard; these are the four normal downward views seen in independent QA.
+for(const [room,side] of [[488,-1],[494,1]])for(const [u,dz,off] of [[68,0,-1.25],[68,6,-1.25],[69,6,.95]]){
+  const t=world.zones.get(room).cells.find(c=>c.u===u),foot=v(t.x,t.h,t.z)
+  const target=v(t.x-side*3.05,t.h,t.z+off)
+  moveTo(foot,target);assert(foot.distanceTo(target)<.03)
+  const eye=foot.clone().add(v(0,1.68,0)),aim=v(side*26.2,-.18,t.z+dz)
+  const cam=new T.PerspectiveCamera(52,16/9,.035,180)
+  cam.position.copy(eye);cam.lookAt(aim);cam.updateMatrixWorld()
+  castle.update(eye,.22,cam,t.h);scene.updateMatrixWorld()
+  const surfaces=[];scene.traverseVisible(o=>{
+    if(!o.isMesh||o.material.transparent||!o.layers.test(cam.layers))return
+    if(o.isInstancedMesh)o.computeBoundingSphere()
+    surfaces.push(o)
+  })
+  const hit=new T.Raycaster(eye,aim.clone().sub(eye).normalize(),.035,aim.distanceTo(eye)+2).intersectObjects(surfaces,false)[0]
+  assert(hit&&hit.object.material.defines.ROCK&&hit.point.distanceTo(aim)<.35,
+    'visible foundation hole behind courtyard '+room+' u'+u+' delta '+dz)
+  assert(!world.at(aim.x,aim.z,0)||world.at(aim.x,aim.z,0).h< -1,'foundation became another landing')
+  moveTo(foot,v(aim.x,t.h,foot.z));assert.equal(world.at(foot.x,foot.z,foot.y)?.id,room)
+  assert(Math.abs(foot.y-t.h)<.04&&Math.abs(foot.x-t.x)<3.5,'parapet no longer stops the player')
+}
+// Four ground projections of the remaining blue rectangle in the real west
+// u69 frame, outside room 46. Check from an actual nearby reachable crenel.
+for(const [x,z] of [[-17.36,-497.38],[-17.34,-493.02],[-21.21,-495.52],[-16.03,-489.78]]){
+  const aim=v(x,-.18,z)
+  assert(!world.at(x,z,0),'decorative outside footing became another playable tile')
+  let seen=false
+  for(const u of [67,68,69])for(const off of [-1.25,.95]){
+    if(seen)continue
+    const t=world.zones.get(488).cells.find(c=>c.u===u),foot=v(t.x,t.h,t.z)
+    const target=v(t.x+3.05,t.h,t.z+off)
+    moveTo(foot,target);assert(foot.distanceTo(target)<.03)
+    const eye=foot.clone().add(v(0,1.68,0)),cam=new T.PerspectiveCamera(52,16/9,.035,180)
+    cam.position.copy(eye);cam.lookAt(aim);cam.updateMatrixWorld()
+    castle.update(eye,.22,cam,t.h);scene.updateMatrixWorld()
+    const surfaces=[];scene.traverseVisible(o=>{
+      if(!o.isMesh||o.material.transparent||!o.layers.test(cam.layers))return
+      if(o.isInstancedMesh)o.computeBoundingSphere()
+      surfaces.push(o)
+    })
+    const hit=new T.Raycaster(eye,aim.clone().sub(eye).normalize(),.035,aim.distanceTo(eye)+2).intersectObjects(surfaces,false)[0]
+    seen=!!(hit&&hit.object.material.defines.ROCK&&hit.point.distanceTo(aim)<.33)
+  }
+  assert(seen,'visible west wall footing hole near room 46 at '+x+', '+z)
+}
 for(const room of [450,451,452,453,454,455,456]){
   const c=world.zones.get(room).cells[0]
   assert.equal(world.at(c.x,c.z,c.h)?.id,room)

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
-import {buildMap} from './dist/area.js'
+import {buildMap,span} from './dist/area.js'
+import {wallDirections} from './dist/outer-wall-plan.js'
+import {flightGuide,dropGuide} from './dist/workshop-ruins-paths.js'
+import {rise} from './dist/tower.js'
 import {enterCity,point} from './test-city-entry.mjs'
 import * as route from './dist/chapter-two-route.js'
 const fresh=()=>({zone:1,node:56,ngPlus:1,visited:{'1:68':true},cleared:{},roomWins:{},bosses:{},worldState:{receipts:{}},roomExploration:{}})
@@ -95,3 +98,75 @@ assert(!j.travel(2,point(b),0,'atlas').ok);assert(j.travel(2,point(b),0,'paired'
 assert(r.chapelEntered);assert(j.passage()?.to===1);assert(j.travel(1,point(a),0,'paired').ok)
 j.suspend()
 console.log('Chapter II: 3 lanes and 6 gates, true-receipt guards, all seal combinations/paired-only travel, lower retreats and legacy/NG+ receipts passed.')
+
+// Run the production compass over the real Avenue. Count searches (not elapsed
+// time), and compare every cached arrow to a fresh reverse tree for that goal.
+function streetCompass(j){
+ const map=j.map,player=point(map.zones.get(56).center),game=read('game.js')
+ const between=(a,b)=>{const i=game.indexOf(a),k=game.indexOf(b,i+1);assert(i>=0&&k>i);return game.slice(i,k)}
+ let builds=0
+ const shells={map,trip:j,player,origin:j.area(0),span,rise,flightGuide,dropGuide,avenueTreeRevision:route.avenueTreeRevision,
+   wallDirections:(...args)=>{builds++;return wallDirections(...args)}}
+ const guide=new Function(...Object.keys(shells),`
+   const view='walk',tour=null,duel={},showRoute=true,vista=null,ride=null,yaw=0,
+     direction={lastChild:{}},targetName={},txt=(_,zh)=>zh,arrivalHint=()=>{},aimGuide=()=>{};
+   let trail;
+   `+between('  const gates=()', "  const direction=document.createElement('button')")+
+     between('  function guide(){','  function viewFromRampart(')+
+     'return {guide,gates,trail:()=>trail,select:target=>{trail={map,target}}}')(...Object.values(shells))
+ const cell=(n,c)=>map.zones.get(n).cells.find(t=>t.cell===c),out=cell(56,5),inside=cell(48,2)
+ const sample=(n,label)=>{
+   const before=builds;guide.guide();assert.equal(builds-before,n,label)
+   const {tree,target}=guide.trail(),expected=wallDirections(map,target)
+   assert.equal(tree.size,expected.size,label)
+   for(const [t,step] of expected){const got=tree.get(t);assert(got,label);assert.equal(got.to,step.to,label);assert.equal(got.steps,step.steps,label)}
+ }
+ const cross=(from,to,allowed)=>{
+   Object.assign(player,point(from));j.enter(player,0)
+   for(let i=0;i<32;i++){
+     map.walk(player,(to.x-from.x)/32,(to.z-from.z)/32,.29,j.guardBoundary)
+     j.enter(player,0)
+   }
+   assert.equal(map.at(player.x,player.z,player.y),allowed?to:from)
+ }
+ Object.assign(player,point(out));j.enter(player,0);sample(1,'initial target')
+ const log=j.state.roomExploration,r=log.chapterTwoSealRoute
+ j.state.cleared['1:45']=true;cross(out,inside,false);sample(0,'an ordinary clear did not open the gate')
+ j.state.roomWins['1:45']=1;sample(1,'earned west gate')
+ cross(out,inside,true);assert.equal(r.step,1);sample(1,'first crossing changes the objective')
+ const openGates=guide.gates();cross(inside,out,true);sample(0,'unlocked return')
+ assert.notEqual(guide.gates(),openGates,'the HUD must still receive the occupied side')
+ cross(out,inside,true);sample(0,'unlocked re-entry')
+ guide.select(cell(43,1));sample(1,'new manual destination')
+ cross(inside,out,true);sample(0,'manual destination stays cached')
+ for(const [description,change] of [
+   ['new step',()=>r.step=2],['49 receipt',()=>j.state.worldState.receipts.wing_1_49={status:'done'}],
+   ['158 guard',()=>log.avenue158GuardDefeated=true],['44 boss',()=>j.state.bosses['1:44']=true],
+   ['wind seal',()=>log.keepWindSeal=true],['clock seal',()=>log.clockNeedleSeal=true],
+   ['old 44 access',()=>r.legacy44=true],['old 158 access',()=>r.legacy158=true],
+   ['legacy chapel',()=>r.legacyChapel=true]
+ ]){change();sample(1,description)}
+ const door=map.avenuePlan.devices.find(g=>g.bit)
+ for(const flag of [true,false]){
+   door.open=flag;log.avenueGates=flag?(log.avenueGates||0)|door.bit:log.avenueGates&~door.bit
+   sample(1,'actual device '+flag)
+ }
+ // The route cache can outlive a title-screen reset, and an old character
+ // behind a locked gate can leave but cannot get back in.
+ j.afterErase(false);j.begin({newGame:true})
+ // These upstream facts affect admission to the test district, not its gates.
+ j.state.bosses['0:43']=true;enterCity(j)
+ Object.assign(player,point(inside));j.enter(player,0);sample(1,'fresh gates after reset')
+ cross(inside,out,true);sample(1,'one-way retreat while west gate is locked')
+ cross(out,inside,false);sample(0,'reverse blocked')
+ // With identical permissions, a separate run also invalidates the cached tree.
+ j.afterErase(false);j.begin({newGame:true});j.state.bosses['0:43']=true;enterCity(j)
+ Object.assign(player,point(out));j.enter(player,0);sample(1,'new run with unchanged gates')
+ j.suspend()
+}
+for(const mode of ['challenge','all-cards']){
+ const comp=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,311,mode)
+ comp.begin({newGame:true})
+ if(mode==='challenge')comp.state.bosses['0:43']=true // only seed the prerequisite to reach this district
+ enterCity(comp);streetCompass(comp)
+}

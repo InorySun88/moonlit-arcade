@@ -98,6 +98,24 @@ function viewFrom(t,eye,target,dt=.1){
    assert(!ray(1.62).intersectObjects(opaque,false).length,'parapet closed the eye-level vista at '+dz)
  }
 }
+// The roof across these two cut corners is nearly flush with the floor.
+for(const [id,v,dx,dz] of [[785,38,0,-1],[788,40,-1,0]]){
+ const t=[...map.tiles.values()].find(t=>t.id===id&&t.v===v)
+ const normal=new T.Vector3(dx,0,dz),side=new T.Vector3(-dz,0,-dx)
+ const from=new T.Vector3(t.x,t.h,t.z).addScaledVector(side,2.85)
+ const eye=from.clone().add(new T.Vector3(0,1.62,0))
+ walkTo(t,eye)
+ const {objs}=viewFrom(t,eye,eye.clone().add(normal)),opaque=objs.filter(o=>!o.material.transparent)
+ for(const offset of [-.21,0,.21]){
+   const foot=from.clone().addScaledVector(side,offset)
+   for(let i=0;i<100;i++)map.walk(foot,dx*.08,dz*.08,.29)
+   const d=foot.clone().sub(from).dot(normal)
+   assert(d>(offset===0?2.8:1.5)&&d<3.8&&Math.abs(foot.y-t.h)<.01,'expected blocked roof edge '+[id,offset,d,foot.y])
+   const ray=y=>new T.Raycaster(from.clone().addScaledVector(side,offset).addScaledVector(new T.Vector3(0,1,0),y),normal,2.7,3.94)
+   assert(ray(.21).intersectObjects(opaque,false).length,'missing visible masonry at Royal roof edge '+id+' offset '+offset)
+   assert(!ray(1.62).intersectObjects(opaque,false).length,'roof edge blocks standing view '+id)
+ }
+}
 // Look up from inside. A frame, boss or rooftop ornament alone must not
 // pass as an opaque ceiling. The shaft sightlines are tested separately.
 {

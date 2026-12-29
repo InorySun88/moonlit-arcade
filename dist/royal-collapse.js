@@ -147,6 +147,15 @@ export function royalCollapse(parts,rocks){
     const {nx,nz,rim}=t.fracture
     const xy=(u,v)=>new T.Vector2(nx*v-nz*u,-nz*v-nx*u)
     const path=rim.map((v,i)=>xy(.95*i-3.8,v))
+    // The low smithy roof looks flush with these two blocked corners. Keep
+    // the rest of each fracture exposed, including its views and legal drops.
+    const corner=t.id===785&&t.v===38&&nz===-1?7:t.id===788&&t.v===40&&nx===-1?1:null
+    if(corner!==null){
+      const at=path[corner],tangent=path[corner+1].clone().sub(path[corner-1]).normalize()
+      const angle=Math.atan2(tangent.y,tangent.x),cx=t.x+at.x,cz=t.z-at.y
+      put(course,m.fracture,cx,t.h+.19,cz,.89,.48,.51,0x797681,angle,0,.034,100)
+      put(bond,m.fracture,cx-.045*tangent.x,t.h+.48,cz+.045*tangent.y,.73,.32,.43,ash,angle,0,-.13,100)
+    }
     const shape=new T.Shape([...path,xy(3.8,-3.8),xy(-3.8,-3.8)])
     const slab=new T.ExtrudeGeometry(shape,{depth:.56,bevelEnabled:false}).rotateX(-PI/2)
     plates.push(slab.translate(t.x-x,t.h-.56,t.z-z))

@@ -162,9 +162,8 @@ await verify('unusable packed models retry once and release every failed parser 
     for(const [id,dir,stem,imageCount,meshCount,noRigCount] of specs){
       const raw=stem+'-Field.glb',parts=id==='yinling'?[raw+'.gz.1']:[raw+'.gz.1',raw+'.gz.2']
       const bytes=await readFile(new URL('./dist/art/'+dir+'/'+raw,import.meta.url))
-      for(const mode of ['no-animation','bad-animation','no-rig','missing-walk','both-invalid','bad-texture','both-bad-texture']){
-        const both=mode==='both-invalid'||mode==='both-bad-texture',kind=mode==='both-invalid'?'no-animation':mode==='both-bad-texture'?'bad-texture':mode
-        const badRaw=edited(bytes,kind),bad=gzipSync(badRaw),mid=Math.ceil(bad.length/2)
+      const checkRetry=async(kind,both,badRaw,bad)=>{
+        const mode=!both?kind:kind==='no-animation'?'both-invalid':'both-bad-texture',mid=Math.ceil(bad.length/2)
         const asked=[],decoded=[]
         let badImages=0
         globalThis.createImageBitmap=async blob=>{
@@ -217,13 +216,22 @@ await verify('unusable packed models retry once and release every failed parser 
         assert(decoded.every(im=>im.closed===1),id+' '+mode+' all images released exactly once')
         console.log(id+' '+mode+': '+decoded.length+' decoded / '+decoded.filter(im=>im.closed).length+' closed')
       }
+      // Reuse the same broken bytes, never a parsed scene or a bitmap. Responses,
+      // decoders and ownership checks are fresh for every retry and cancellation.
+      let badTexture
+      for(const kind of ['no-animation','bad-animation','no-rig','missing-walk','bad-texture']){
+        const raw=edited(bytes,kind),packed=gzipSync(raw)
+        await checkRetry(kind,false,raw,packed)
+        if(kind==='no-animation'||kind==='bad-texture')await checkRetry(kind,true,raw,packed)
+        if(kind==='bad-texture')badTexture=packed
+      }
       if(id==='yinling')continue
       // Stop an actor during its real parser, both with an already-completed
       // decode and with a bitmap arriving after the actor's cancellation.
       for(const mode of ['cancel-reject','cancel-resolve','cancel-decoding','cancel-bad-texture','switch-after-root','switch-bad-texture']){
         const gate=deferred(),entered=deferred(),asked=[],decoded=[],shown=[],full=stem+'.glb'
         let parses=0,badImages=0
-        const bad=mode.endsWith('bad-texture')?gzipSync(edited(bytes,'bad-texture')):null
+        const bad=mode.endsWith('bad-texture')?badTexture:null
         GLTFLoader.prototype.parseAsync=function(data,base){
           if(++parses===1&&mode!=='cancel-decoding'&&mode!=='cancel-bad-texture')this.register(()=>({name:'FieldParserFaultProbe',async afterRoot(){
             entered.resolve();await gate.promise

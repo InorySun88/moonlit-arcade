@@ -13,7 +13,7 @@ import {ladderAxis,reachableLip,ruinLookout} from './workshop-ruins.js'
 import {worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
 import {leapRide} from './leap.js'
 import {createJourney,saveSlot} from './rpg.js'
-import {avenueTreeRevision} from './chapter-two-route.js'
+import {avenueGuide,avenueTreeRevision} from './chapter-two-route.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {bindModelQuality,behind,characterModel} from './character-model.js'
@@ -752,7 +752,7 @@ async function boot(){
     const t=map.at(player.x,player.z,player.y)
     const hint=arrivalHint // a route arrival must not replace an active guard warning
     if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
-      const target=map.avenuePlan?(map.routeTarget?.(t)||map.zones.get(trip.state.bosses['1:44']?43:44).center):trip.lessonPost||wallTarget(map,trip.state,t)
+      const target=map.avenuePlan?(map.routeTarget?map.routeTarget(t):map.zones.get(trip.state.bosses['1:44']?43:44).center):trip.lessonPost||wallTarget(map,trip.state,t)
       if(target!==trail?.target)trail=target?{map,target,auto:true}:null
     }
     if(map.vintage&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
@@ -1881,7 +1881,8 @@ async function boot(){
       release()
       chart.close()
       const searching=kind==='road'&&map.curtain&&!trip.lessonPost&&!wallTarget(map,trip.state)
-      hint(searching?txt('Explore the barracks','四处探索军营'):txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
+      const completed=kind==='road'&&map.avenuePlan&&map.routeTarget?.(map.at(player.x,player.z,player.y))===null
+      hint(completed?txt(...avenueGuide(trip.state)):searching?txt('Explore the barracks','四处探索军营'):txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
     }
     function drawMap(initialRegion){
       direct.disabled=view!=='walk'||!!tour

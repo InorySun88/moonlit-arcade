@@ -9,8 +9,9 @@ import {fujino} from './fujino.js'
 import {juzo} from './juzo.js'
 import {volleyCaption} from './field-post-story.js'
 import {awakening} from './awakening.js'
-import {ladderAxis,reachableLip,ruinArrival,ruinLookout} from './workshop-ruins.js'
-import {fallPose,worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
+import {ladderAxis,reachableLip,ruinLookout} from './workshop-ruins.js'
+import {worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
+import {leapRide} from './leap.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {avenueTreeRevision} from './chapter-two-route.js'
 import {createDuel} from './duel.js'
@@ -1208,7 +1209,7 @@ async function boot(){
       let footDistance=0
       if(ride){
         const done=ride(elapsed,player,camera)
-        if(!ride.turnback)walkSpeed=0
+        if(!ride.turnback)walkSpeed=intent=ride.leap?.speed||0
         if(done&&ride.turnback){
           const finish=ride.turnback
           ride=null;body.classList.remove('riding')
@@ -1227,12 +1228,14 @@ async function boot(){
           conversation.altar(notice)
           if(!story.open)hint(message) // a modal would cover the field toast
         }else if(done){
-          const {landing,up,drop}=ride
+          const {landing,up,drop,leap}=ride
           ride=null;body.classList.remove('riding')
           entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
           yaw=0;heading=PI;pitch=-.068;currentRoom=-1
-          if(drop)hint(drop.zone.name)
-          else if(landing){
+          if(drop){
+            yaw=leap.view;heading=leap.heading
+            hint(drop.zone.name)
+          }else if(landing){
             yaw=map.chapel?Math.sign(landing.x)*(up?1:-1)*PI/2:up===!!map.avenuePlan?PI:0
             heading=PI-yaw
             hint(landing.zone.name)
@@ -1344,7 +1347,7 @@ async function boot(){
     tour?.actor?.walk(time,dt,walkSpeed)
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
-    if(ride?.drop)hero.leap(ride.air,ride.bend)
+    if(ride?.leap)hero.leap(ride.leap.pose)
     if((onFoot&&!vista||view==='free')&&currentRoom!==-1){
       radar(map,onFoot?player:camera.position,currentRoom,currentFloor,local?player:null,
         hero.root.rotation.y,-camera.rotation.y,direction.hidden?null:trail.tree,gates())
@@ -1780,36 +1783,17 @@ async function boot(){
       if(ride)return
       release()
       leaveLookout()
-      const ruin=map.at(player.x,player.z,player.y)?.ruinDrop
-      if(ruin&&ruin.to===to){
-        if(!reachableLip(ruin,player.x,player.z)){hint(txt('Walk up to the broken lip first.','先走到斜面尽头的断口。'));return}
-        const start=player.clone(),first=fallPose(ruin,0),end=ruinArrival(ruin),facing=Math.atan2(end.x-first.x,end.z-first.z)
-        heading=facing;portrait=false;entrance=null;hero.root.visible=true;body.classList.add('riding')
-        let time=0
-        ride=(dt,p,cam)=>{time+=motion.checked?dt:3;const t=clamp(time/2.25),q=fallPose(ruin,clamp((t-.11)/.89)),arr=fade(t,0,.11)
-          p.set(lerp(start.x,q.x,arr),lerp(start.y,q.y,arr),lerp(start.z,q.z,arr))
-          ride.air=t<.11?0:Math.max(0,sin(4*PI*(t-.11)/.89));ride.bend=0
-          cam.position.set(p.x-2.1,p.y+2.30,p.z-1.8);cam.lookAt(p.x,p.y+.70,p.z);cam.updateMatrixWorld();return t>=1}
-        ride.drop=to;return
+      const here=map.at(player.x,player.z,player.y)?.ruinDrop,ruin=here?.to===to?here:null
+      if(ruin&&!reachableLip(ruin,player.x,player.z)){hint(txt('Walk up to the broken lip first.','先走到斜面尽头的断口。'));return}
+      portrait=false;entrance=null;hero.root.visible=true;body.classList.add('riding')
+      const leap=leapRide({player,heading,camera,to,ruin,edge:map.curtain.jump.edge.x})
+      ride=dt=>{
+        const done=leap(motion.checked?dt:Infinity)
+        heading=leap.heading
+        if(leap.landed)audio.step()
+        return done
       }
-      const start=player.clone(),lip=map.curtain.jump.edge.x-.7
-      heading=PI/2;portrait=false;entrance=null
-      hero.root.visible=true
-      body.classList.add('riding')
-      let t=0
-      ride=(dt,p,cam)=>{
-        t+=motion.checked?dt:2
-        const run=fade(t,0,.44),air=clamp((t-.44)/1.33)
-        ride.air=sin(air*PI)
-        ride.bend=sin(PI*run)+sin(PI*fade(t,1.74,2))
-        p.set(lerp(lerp(start.x,lip,run),to.x,air),
-          lerp(start.y,to.h,air)+8.68*air*(1-air),lerp(start.z,to.z,run))
-        cam.position.set(p.x-2.8,p.y+3.1,p.z+5.3)
-        cam.lookAt(p.x+.65,p.y+.87,p.z)
-        cam.updateMatrixWorld()
-        return t>=2
-      }
-      ride.drop=to
+      ride.leap=leap;ride.drop=to
     }
     function climbLadder(to){
       if(ride)return

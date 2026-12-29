@@ -1022,18 +1022,30 @@ export function createYinling(tex,kit){
     }
     liftHem()
   }
-  // Hands and opposite boots move in pairs. The supporting pair stays on
-  // the same .35 m rung as the root moves, also when climbing down.
-  function leap(air,bend){
-    hips.position.y-=18*bend
-    spine.rotation.x+=.32*bend+.16*air
-    for(const leg of limbs){
-      const {s,goal,pitch,yaw,arm}=leg
-      positionLeg(leg,goal.x,goal.z+25*s*air,goal.y+(24+10*s)*air,pitch+.35*air,yaw)
-      arm.rotation.z+=s*(.81*air+.24*bend)
+  // A leap from dist/leap.js: pelvis, back, head and arms from one row, and each boot either on
+  // its print or free in the air. `hold` takes a boot over from the stance she stood in.
+  function leap({weight:w,body:[drop,reach,pitch,back,nod,...swing],feet,flow}){
+    stand=1 // the stance of her standing clip, which she rises into
+    const low=fade(-drop,24,44)
+    hips.position.y+=w*drop;hips.position.z+=w*reach
+    hips.rotation.x+=w*pitch
+    inverseHip.copy(hips.quaternion).invert()
+    spine.rotation.x+=w*back*.62;chest.rotation.x+=w*back*.38
+    neck.rotation.x+=w*nod*.4;head.rotation.x+=w*nod*.6
+    for(const [i,leg] of limbs.entries()){
+      const {goal,arm,elbow,tail,tip,s}=leg,f=feet[i],k=f.hold
+      const heel=lerp(leg.pitch*(1-k)+f.pitch,leg.pitch,1-w),roll=w*toeRoll(f.pitch)
+      positionLeg(leg,lerp(goal.x,f.x,k),lerp(goal.z-(f.shift||0),f.z,k)+roll,lerp(goal.y,f.y,k),heel,lerp(leg.yaw,f.yaw,k))
+      const [x,z,bend]=swing.slice(3*i)
+      arm.rotation.x=lerp(arm.rotation.x,x,w);arm.rotation.z=lerp(arm.rotation.z,s*z,w)
+      elbow.rotation.x=lerp(elbow.rotation.x,bend,w)
+      tail.rotation.x+=w*(1.15*flow-.5*pitch+.6*low);tip.rotation.x+=w*(.5*flow+.5*low)
     }
+    hairRoot.rotation.x+=w*(.62*flow-.5*(pitch+back+nod));hairMid.rotation.x+=w*.5*flow;hairTip.rotation.x+=w*.34*flow
     liftHem()
   }
+  // Hands and opposite boots move in pairs. The supporting pair stays on
+  // the same .35 m rung as the root moves, also when climbing down.
   function climb(height,weight){
     const cycles=height/.7
     const step=q=>q-Math.floor(q)

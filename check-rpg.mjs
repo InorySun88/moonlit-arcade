@@ -4,6 +4,13 @@ import {createHash} from 'node:crypto'
 import {loadTestRules} from './load-test-rules.mjs'
 import assert from 'node:assert/strict'
 import {buildMap} from './dist/area.js'
+import * as T from './dist/vendor/three.js'
+import {createFoe} from './dist/foes.js'
+import {wardrobe} from './dist/wardrobe.js'
+import {castellans as designs} from './dist/rules/castellans.js'
+import {createYinling} from './dist/yinling.js'
+import {solidKit,fade} from './dist/geometry.js'
+import {checkCastle,enterCity} from './check-castle.mjs'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
 const {box,scripts}=loadTestRules(input)
 const {G,X,W,catalog,createJourney,slot,hasSave,eraseSave}=await import('./dist/rpg.js')
@@ -28,6 +35,10 @@ function newRun(seed=782347,memory=storage){
   }
   return run
 }
+// Keep the real checks and independent run construction. Let completed scenarios
+// release their journeys, models and scene graphs before the castle sweep.
+async function checkRpgScenarios(){
+{
 // Forget only this game's current slot and backup, even with another journey still open.
 const other={...storage,theme:'night',removeItem(k){delete this[k]}}
 const retired=['v1','v1.backup','v2','v2.backup'].map(k=>'eclipse.moonlit.rpg.'+k)
@@ -44,6 +55,7 @@ assert(!hasSave(other)&&!newRun(783,other).saved)
 assert.equal(other.theme,'night')
 for(const key of retired)assert.equal(other[key],'untouched '+key)
 assert.throws(()=>eraseSave({...other,[slot]:'locked',removeItem(){}}))
+}
 const j=newRun(),s=j.state
 const tile=(id,cell=1)=>map.zones.get(id).cells.find(c=>c.cell===cell)
 const go=(id,cell,run=j)=>run.enter(tile(id,cell),0)
@@ -95,6 +107,7 @@ const first=run=>{
   assert.equal(run.state.battle.enemies[0].rewardKind,'normal')
 }
 first(j)
+{
 // First launch and a pre-collection save, including its separate rollback inventory.
 const mainCards=Object.values(catalog.cards).filter(G.arsenal.isLegal)
 const legalIds=new Set(mainCards.map(d=>d.id))
@@ -165,6 +178,7 @@ assert.equal(newRun(99,memory).state.souls.red.monster_mob_0_0_c,1,'no second gr
 assert(G.loadCheckpoint(persisted.state).ok)
 collection(persisted.state)
 console.log('Collection migration, saved decks and one-time grant passed.')
+}
 const find=(s,test)=>s.battle.hand.findIndex((id,i)=>test(G.definition(s,id),i))
 const choose=(s,id)=>{
   const b=s.battle
@@ -268,6 +282,7 @@ assert(!s.battle)
   restored.begin()
   assert(restored.dispatch({type:'auto'}).ok)
 }
+{
 const kit=newRun(782347,null)
 kit.begin()
 for(const [id,cell,item] of [[2,1,'苔原猎装'],[2,2,'旅鸦软帽'],[12,1,'麻绳缠腕'],[50,7,'止水'],[55,1,'雾隐']]){
@@ -372,6 +387,7 @@ fallen.begin();fallen.leave()
 assert.equal(fallen.state.node,18)
 assert.equal(fallen.state.hp,fallen.state.maxhp)
 assert.equal(map.at(fallen.place.x,fallen.place.z,fallen.place.y).id,18)
+}
 // Reload a partially cleared legacy room twice, with the second enemy selected.
 {
   const old={getItem:storage.getItem,setItem:storage.setItem},test=newRun(2,old)
@@ -451,6 +467,7 @@ assert(!broken.shattered&&!charging.violet&&multi.turn===3)
   assert(act('endTurn',0,run).ok)
   assert.deepEqual([b.wave,b.turn,b.heat,b.heatUsed],[2,2,0,0])
 }
+{
 const waves=newRun(2,null)
 waves.begin();go(8,1,waves)
 const sequence=waves.state.battle
@@ -464,6 +481,7 @@ assert.equal(sequence.wave,3)
 assert.equal(waves.receipt.outcome,'win')
 assert(sequence.allDefeated.every(e=>waves.state.bestiary[e.monsterId].seen>0))
 console.log('Gear, checkpoints, defeat, targeting, independent purple shields, waves and saves passed.')
+}
 // Play through the area without changing character, enemy, deck or reward data.
 const won=[],played=new Set()
 function checkClips(clips){
@@ -586,9 +604,6 @@ for(const kind of ['strike','enemy','portrait','vanish','warning','break'])asser
 console.log(won.length-5+' field encounters, lord victory, independent peony duel, respawn lock and all three trials passed.')
 
 
-import * as T from './dist/vendor/three.js'
-import {createFoe} from './dist/foes.js'
-import {wardrobe} from './dist/wardrobe.js'
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
 const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
 assert.equal(playable.size,128)
@@ -604,7 +619,6 @@ for(const image of [likeness,id=>'./designs/'+id+'.webp']){
     hashes.add(hash)
   }
 }
-import {castellans as designs} from './dist/rules/castellans.js'
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
 assert.equal(regional.length,113)
@@ -752,8 +766,6 @@ console.log(performances.size*playable.size+' post-break trajectories, both reco
 console.log(playable.size+' distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
 
 // Sample the two actual combat cameras, including skip, phase change and release.
-import {createYinling} from './dist/yinling.js'
-import {solidKit,fade} from './dist/geometry.js'
 const vs=newRun(36,null)
 vs.begin()
 assert(vs.dispatch({type:'weaponDeck',cards:[...Array(15).fill('katana_basic'),...Array(3).fill('katana_combo'),'katana_leap','katana_swallow']}).ok)
@@ -1270,5 +1282,6 @@ assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,218)
 assert.equal(JSON.stringify(field.state),savedBefore)
 console.log('All 218 skills and 24 finisher portraits rendered without changing the campaign.')
 
-import {checkCastle,enterCity} from './check-castle.mjs'
+}
+await checkRpgScenarios()
 checkCastle(newRun,world,slot,G)

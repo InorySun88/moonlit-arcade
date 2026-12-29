@@ -168,6 +168,46 @@ function checkQiangwei(skin){
   assert(lash.items[0].visible,'the next ordinary whip must return')
   for(const m of lash.items){m.geometry.dispose();m.material.dispose()}
 }
+// The two palms overlap the forearms at Radius. Check the actual triangles
+// between that ring and the carpal bones, including the first frames of a cut.
+function akariWrists(scene){
+  const wrists=[]
+  scene.traverse(palm=>{
+    if(palm.morphTargetDictionary?.Cup!==1)return
+    const {position,skinIndex,skinWeight}=palm.geometry.attributes,indices=palm.geometry.index.array
+    const ring=new Set(),points=new Map(),edges=[]
+    for(let i=0;i<position.count;i++)for(let j=0;j<4;j++){
+      if(skinWeight.getComponent(i,j)>0&&/Radius$/.test(palm.skeleton.bones[skinIndex.getComponent(i,j)].name))ring.add(i)
+    }
+    for(let i=0;i<indices.length;i++){
+      const a=indices[i],b=indices[i%3===2?i-2:i+1]
+      if(ring.has(a)===ring.has(b))continue
+      for(const j of [a,b])if(!points.has(j))points.set(j,new T.Vector3().fromBufferAttribute(position,j))
+      edges.push([a,b,points.get(a).distanceTo(points.get(b))])
+    }
+    assert(edges.length>0,palm.name+' has no wrist seam')
+    const side=palm.name.startsWith('LeftPalm_')?'Left':'Right'
+    const get=n=>scene.getObjectByName(side+n),blade=scene.getObjectByName(side==='Left'?'Yunagi':'Asanagi')
+    wrists.push({palm,points,edges,blade,hand:get('Hand'),hilt:get('Hilt'),radius:get('Radius'),carpal:get('Carpal')})
+  })
+  assert.equal(wrists.length,2)
+  const a=new T.Vector3(),b=new T.Vector3()
+  return label=>{
+    scene.updateMatrixWorld(true)
+    for(const {palm,points,edges,hand,hilt,blade,radius,carpal} of wrists){
+      for(const [i,v] of points)palm.getVertexPosition(i,v)
+      for(const [a,b,d] of edges){
+        const extra=points.get(a).distanceTo(points.get(b))-d
+        assert(extra<.03,label+' '+palm.name+' stretches by '+(extra*1000).toFixed(1)+' mm')
+      }
+      // In bind space the forearm endpoint is Hand's offset from its elbow.
+      a.copy(hand.position).applyMatrix4(radius.matrixWorld)
+      assert(a.distanceTo(b.setFromMatrixPosition(carpal.matrixWorld))<.012,label+' '+palm.name+' wrist opens')
+      a.setFromMatrixPosition(hilt.matrixWorld)
+      assert(a.distanceTo(b.setFromMatrixPosition(blade.matrixWorld))<.001,label+' loses '+blade.name)
+    }
+  }
+}
 // The neck bends in the portrait pose. Its origin must not slide off the rig.
 function checkAkari(skin){
   const file=modelFile('akari',skin.tier),bytes=readFileSync(new URL('dist/art/cast/'+file,import.meta.url))
@@ -578,7 +618,7 @@ let played=0,lent=0
       const midway=Object.values(motions[who].clips||{})[0]||'Crush',untouched=clean();skin.play(clock,null,grip,soles)
       skin.play(clock+.1,[midway,.3],grip,soles);skin.play(clock+.15,[midway,.35],grip,soles)
       for(const [i,m] of clean().entries())for(const [k,v] of m.entries())assert(Math.abs(v-untouched[i][k])<1e-5,who+' '+joints[i].name)
-      const names=[]
+      const wrists=who==='akari'?akariWrists(skin.scene):null,names=[]
       for(const {c,school} of strikes){
         const id=c.artId||c.id,label=who+' '+tier+' '+id,at=age=>cardMotion(who,{id,move:c.move,magic:c.magic,age,span:c.span,hits:c.hits},skin.has)
         const beats=c.magic?[c.impact]:[...new Set(c.hits.map(h=>h.at))]
@@ -592,6 +632,7 @@ let played=0,lent=0
         skin.play(clock+=1,null,grip,soles);const still=local();let before=still,step=0
         for(let age=0;age<=c.span+.22;age+=1/60){
           skin.play(clock+age,age<=c.span?at(age):null,grip,soles)
+          wrists?.(label+' at '+age.toFixed(3))
           if(c.magic)assert(ankle()>floor-.01,label+' sinks at '+age.toFixed(2))
           if(age>c.span){const now=local();step=Math.max(step,furthest(before,now));before=now}else before=local()
           if(Math.abs(age-beats[0])<1/120)assert(furthest(still,before)>.2,label+' does not leave the idle')
@@ -662,6 +703,7 @@ let played=0,lent=0
           for(let age=0;age<=c.span;age+=1/60){
             const lift=strike&&!c.magic?footwork(c,age,gesture(c,age)).lift:0;host.position.y=lift
             skin.play(clock+=1/60,strike?cardMotion(who,{id:c.artId||c.id,move:c.move,magic:c.magic,age,span:c.span,hits:c.hits,lands:c.lands},skin.has):null,grip,soles)
+            wrists?.(tier+' '+id+' at '+age.toFixed(3))
             const y=low(some)-rest
             assert(y>-.01,who+' '+tier+' '+id+' > '+(c.artId||c.id)+' boot '+(-y*100).toFixed(1)+' cm under the floor at '+age.toFixed(3))
           }

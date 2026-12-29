@@ -245,6 +245,7 @@ function practicePose(scene,clips){
 export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel,quality=()=>selected){
   let request,attempt,tier,view,mixer,clips,action,shown=true,last=['Idle',0,null]
   let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
+  let nagiWrists
   let settle=null // between two clips of a card battle
   let joints=null,reeled=[] // the bones that give way when she is struck
   const turned=new T.Quaternion(),boots=new WeakMap()
@@ -353,6 +354,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         settle.joints.push({bone,p:bone.position.clone(),q:bone.quaternion.clone(),dp:new T.Vector3(),dq:new T.Quaternion()})
         if(/^(r|l|right|left)_?foot$/i.test(bone.name))settle.feet.push({bone,points:footing(bone,soles)})
       }})
+      if(id==='akari')settle.wrists=nagiWrists(view.scene)
       if(grip)settle.grip=grip.map(name=>view.scene.getObjectByName(name))
     }
     const {joints}=settle,clip=clips.get(name)||view.animations[0],turn=action?.getClip()!==clip
@@ -383,6 +385,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
       bone.position.addScaledVector(dp,left);bone.quaternion.multiply(turned.identity().slerp(dq,left))
     }
     settle.covered=true
+    settle.wrists?.(u,!take)
     // Two bent legs meet halfway a little too long. Keep the lower foot on its line.
     if(settle.feet.length)joints[0].bone.position.y+=ground-low()
     if(held){
@@ -463,6 +466,11 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
           // An actor with no previous body can still enter the scene if just the full export is offline.
           if(controller.signal.aborted||next!=='full'||view)throw error
           loaded='lite';asset=await read(id,loaded,controller.signal)
+        }
+        // Only the twin-blade actor needs the wrist solver. Keep it off the title path.
+        if(id==='akari'&&!nagiWrists&&!controller.signal.aborted){
+          try{nagiWrists=(await import('./nagi-wrists.js')).nagiWrists}
+          catch(error){discard(asset);throw error}
         }
         const cancelled=()=>controller.signal.aborted||next!==quality()
         if(cancelled()){discard(asset);return false}

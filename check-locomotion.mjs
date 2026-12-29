@@ -15,6 +15,7 @@ import {hairName} from './dist/yinling-model.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
 import {shippedFiles} from './dist/character-assets.js'
 import {extract,source} from './extract-gait.mjs'
+import {akari} from './dist/akari.js'
 
 globalThis.self??=globalThis
 globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
@@ -28,6 +29,32 @@ const packed=name=>{
 async function glb(file){
   const b=typeof file==='string'?readFileSync(file):file,{scene,animations}=await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'')
   scene.animations=animations;return scene
+}
+// The first-person knives still use akari.bin, independently of the release skins.
+function checkAkariHands(){
+  const hero=createYinling(),model=packed('akari'),actor=akari(hero,model)
+  const pose={family:'daggers',eyeView:true,motionPose:{move:'cross',single:true,weight:1,beat:0}}
+  const edge=()=>({start:V(),end:V()}),a=V(),b=V()
+  actor.show();hero.combat(1,pose);actor.combat(1,pose,{...edge(),second:edge()},V().set(0,1.18,actor.reach),1)
+  hero.root.updateMatrixWorld(true)
+  assert(model.visible&&!hero.rig.visible)
+  for(const side of ['Left','Right']){
+    const sleeve=model.getObjectByName(side==='Left'?'LeftSleeve_Blush':'RightSleeve_Brocade')
+    const {index,attributes:{position}}=sleeve.geometry
+    for(let i=0;i<index.count;i++){
+      const j=index.getX(i),k=index.getX(i%3===2?i-2:i+1)
+      if(position.getY(j)<1.2)continue
+      const rest=a.fromBufferAttribute(position,j).distanceTo(b.fromBufferAttribute(position,k))
+      assert(sleeve.getVertexPosition(j,a).distanceTo(sleeve.getVertexPosition(k,b))<rest+.025,side+' first-person sleeve stretch')
+    }
+    const palm=model.getObjectByName(side+'Palm_Blush_Flex'),arm=model.getObjectByName(side+'Forearm')
+    const p=palm.geometry.attributes.position
+    let low=Infinity
+    for(let i=0;i<p.count;i++)if(p.getY(i)>.879)
+      low=Math.min(low,arm.worldToLocal(palm.localToWorld(palm.getVertexPosition(i,a))).y)
+    assert(Number.isFinite(low)&&low>-.2165,side+' first-person wrist exposed below cuff')
+  }
+  actor.hide()
 }
 // Real vertices on the lower edge of each boot, in the frame of the model's root.
 function boots(model){
@@ -188,6 +215,7 @@ if(file){
   assert.throws(()=>defineGait('x',{stride:3}),/outside/)
   assert.throws(()=>defineGait('x',{hold:['both']}),/hold lists/)
   // The older bodies stand in while a GLB loads, or if it cannot be read.
+  checkAkariHands()
   for(const name of ['akari','tsubaki']){loops(name,packed(name),gaits[name]);const body=packed(name);live(name,plain(body,gaits[name]),body)}
   // Keep the legacy check and exercise the same exit on both shipped GLBs.
   function postExit(model){

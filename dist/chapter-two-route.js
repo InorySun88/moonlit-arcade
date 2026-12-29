@@ -115,7 +115,18 @@ export function localBattleAllowed(s,ctx){
 }
 
 // Presentation uses the same state, not a second set of quest flags.
-export function revision(s){const r=record(s);return !r?0:(r.step||0)|(+has45(s)<<3)|(+has49(s)<<4)|(+has158(s)<<5)|(+has44(s)<<6)|(+!!s.roomExploration.keepWindSeal<<7)|(+!!s.roomExploration.clockNeedleSeal<<8)|(+!!r.legacyChapel<<9)|(+!!(s.zone===1&&s.node===48)<<10)}
+const westChief=1<<3,insideBannerPool=1<<10
+const routeBits=(s,r)=>(r.step||0)|(has45(s)?westChief:0)|(+has49(s)<<4)|(+has158(s)<<5)|(+has44(s)<<6)|(+!!s.roomExploration.keepWindSeal<<7)|(+!!s.roomExploration.clockNeedleSeal<<8)|(+!!r.legacyChapel<<9)|(s.zone===1&&s.node===48?insideBannerPool:0)
+export function revision(s){const r=record(s);return r?routeBits(s,r):0}
+
+// Only a bidirectionally unlocked Banner Pool gate can ignore the occupied
+// side. Keep the HUD revision intact; the tree also needs legacy entry rights.
+export function avenueTreeRevision(s){
+  const r=record(s),bits=r?routeBits(s,r):0
+  const directed=r&&(r.legacyChapel||(bits&westChief))?bits&~insideBannerPool:bits
+  const policy=r?directed|(+!!r.legacy44<<11)|(+!!r.legacy158<<12)|(1<<13):0
+  return (s.roomExploration?.avenueGates||0)+policy*65536
+}
 export function avenueTarget(s,m,at){
   const r=record(s),tile=(id,c)=>m.zones.get(id)?.cells.find(t=>t.cell===c),centre=id=>m.zones.get(id).center
   if(!r||r.legacyChapel)return centre(has44(s)?43:44)

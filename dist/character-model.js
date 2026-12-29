@@ -29,6 +29,8 @@ const yaeFull={jsonBytes:344412,binBytes:22069420,metadataHash:'78bcc3a00e56537c
 const fujinoFull={jsonBytes:287896,binBytes:10026360,metadataHash:'c616b23896b85b2cc1efdf5bd6757558a2678f2946a2ad6a30f65e094f14d8f6'}
 // The resident's reviewed Full metadata includes KHR_materials_specular. Three still parses materials.
 const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30d3367f51eac053bd734cb64fd3f1f783eb8dc151be017b098'}
+// The packed Tsubaki export has reviewed quantized and sparse accessors, still parsed by Three.
+const tsubakiFull={jsonBytes:1783296,binBytes:19828448,metadataHash:'83f5348f85f8deb7105097f3ff8219bf0455b192623e92689834d2a785c90a1d'}
 const ziweiFull={jsonBytes:856304,binBytes:15702576,metadataHash:'092c0a6a59c9e867762963a943d0abcafb0050617caedfbb98eeb40542666309'}
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
@@ -47,6 +49,7 @@ export async function readCharacterModel(id,tier,signal){
     else if(id==='fujino'&&files.length===1&&files[0]==='Fujino.glb')owned=fujinoFull
     else if(id==='juzo'&&files.length===1&&files[0]==='Juzo.glb')owned=juzoFull
     else if(id==='lord_3'&&files.length===1&&files[0]==='Ziwei.glb')owned=ziweiFull
+    else if(id==='tsubaki'&&files.length===2&&files[0]==='Tsubaki.glb.gz.1'&&files[1]==='Tsubaki.glb.gz.2')owned=tsubakiFull
   }
   try{return await readFiles(files,signal,required,bones,owned)}
   catch(error){
@@ -59,8 +62,8 @@ async function readFiles(paths,signal,required,bones,owned){
   const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal,...behind})
-    // Each of Yae’s two packed responses must come directly from the reviewed URL.
-    if(owned===yaeFull&&(res.redirected||res.url!==new URL(paths[i],base).href))owned=null
+    // Each packed response for Yae or Tsubaki must come directly from the reviewed URL.
+    if((owned===yaeFull||owned===tsubakiFull)&&(res.redirected||res.url!==new URL(paths[i],base).href))owned=null
     if(!res.ok)throw Error(paths[i]+': '+res.status)
     return res
   }

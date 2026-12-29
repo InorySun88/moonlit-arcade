@@ -342,7 +342,7 @@ for(const mode of ['challenge','all-cards']){
 
 // Real 02 token, later-area sources, rank gates and save slots. Test the
 // party entry in the district that actually has each seal, not a fake gate NPC.
-const {storyCases}=await import('./check-fujino-guidance.mjs')
+const storyCases=(await import('./test-fujino-guidance.mjs')).makeFujinoAssistCases()
 for(const {mode,key,assistReady} of storyCases){
   const db=storage();db.setItem(key,assistReady)
   const j=reload(mode,db),s=j.state,A=G.partyAssists,ally=A.roster(s).find(x=>x.id==='fujino')

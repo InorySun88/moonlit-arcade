@@ -7,6 +7,7 @@ export const doors=Object.freeze({
   keepChapelMirror:['10:30:3','2:113:1'],clockChapelMirror:['11:30:57','2:116:1'],archive:['3:10:8','2:20:40']
 })
 const lower=[doors.keep,doors.clock],chapel=[doors.chapel,doors.keepPorch,doors.clockPorch,doors.keepChapelMirror,doors.clockChapelMirror,doors.archive]
+const galleryMirrors=[['2:33:23','2:117:5'],['2:34:33','2:127:5']]
 const lane=new Map([['1:56:4','1:48:1'],['1:56:5','1:48:2'],['1:56:6','1:48:3']])
 const loc=k=>k.split(':').map(Number),on=(p,a,b)=>p[0]===a&&p[1]===b
 const matches=(p,a,b)=>on(p,a,b)||on(p,b,a)
@@ -85,6 +86,9 @@ export function pair(s,from,to){
     if(on(p,to,from)&&discovered(s)&&(r.towerMask&mask))return 'south'
   }
   if(dst===2&&!r.legacyChapel){
+    // Only these two round trips stay inside an already admitted chapel.
+    // Keep every other pair on its own external entry/bolt policy.
+    if(src===2&&r.chapelEntered&&discovered(s)&&hasBoth(s)&&galleryMirrors.some(p=>matches(p,from,to)))return 'chapel'
     if(!chapel.some(p=>on(p,from,to)))return 'deny-pair'
     if(!discovered(s)||!hasBoth(s))return 'deny-seals'
     // Archive admission retains all original entitlement. Lower-tower

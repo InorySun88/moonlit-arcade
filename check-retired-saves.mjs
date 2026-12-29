@@ -1,5 +1,5 @@
 // Exact native storage allowlist; only synthetic test fixtures are used.
-// Mandatory npm test entry; the optional real-browser matrix is in check-campaign-modes.mjs.
+// npm test covers synthetic storage/controller cases; CI also runs check-retired-save-webdriver.mjs in real Chrome.
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import {retiredSlots,eraseConfirmedRetired} from './dist/save-slots.js'
@@ -63,7 +63,7 @@ export function checkRetiredSlots(){
 }
 
 // Exercise the production modal controller even on CI hosts without Chromium.
- // The real DOM/keyboard/touch matrix below is separate and remains opt-in.
+// The separate required browser job also exercises the real DOM, keyboard and touch.
 export async function checkRetiredGateController(){
   class Element extends EventTarget{
     hidden=false

@@ -8,6 +8,7 @@ import {armsReserve} from './outer-arms.js'
 import {buildWineVault} from './outer-cellar.js'
 import {buildNave} from './outer-nave.js'
 import {buildApproach} from './outer-approach.js'
+import {innerGateCourts} from './outer-gate-courts.js'
 import {buildVotives} from './votive.js'
 import {belfries} from './outer-belfries.js'
 import {plan as westWing,buildWing as buildWest} from './ward-west.js'
@@ -27,6 +28,7 @@ export function buildOuterWall(parts){
   buildClock(parts)
   armsReserve(parts)
   buildVotives(parts)
+  if(layout.curtain.ruins)innerGateCourts(parts)
   const actions=[observatoryGrilles(parts),outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
     hardware(parts,winch,winch.exit),hardware(parts,winch,winch.west),...layout.curtain.devices
     .filter(g=>g!==layout.curtain.ruins?.forge&&!g.ruin&&!g.ruinBlocked&&(g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach)).map(g=>hardware(parts,g))].filter(Boolean)

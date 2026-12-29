@@ -60,8 +60,45 @@ export async function readCharacterModel(id,tier,signal){
     return readFiles([plain],signal,required,bones)
   }
 }
+// A player can start the Avenue Rider duel while the separate field actor is loading.
+// Only the immutable unfinished transport is shared. Each call gets its own GLTFLoader:
+// r169 reads the source header and slices its own BIN, geometry and texture data.
+const riderReads=new Map()
+function riderBytes(url,signal){
+  if(signal.aborted)return Promise.reject(signal.reason)
+  const key=url.href+'|'+(behind.priority||'auto'),existing=riderReads.get(key)
+  const entry=existing||{controller:new AbortController(),waiters:new Set()}
+  const result=new Promise((resolve,reject)=>{
+    const done=(ok,value)=>{signal.removeEventListener('abort',leave);if(ok)resolve(value);else reject(value)}
+    const leave=()=>{
+      entry.waiters.delete(done);reject(signal.reason)
+      if(!entry.waiters.size&&riderReads.get(key)===entry){riderReads.delete(key);entry.controller.abort()}
+    }
+    entry.waiters.add(done);signal.addEventListener('abort',leave,{once:true})
+  })
+  if(!existing){
+    riderReads.set(key,entry)
+    const finish=(ok,value)=>{
+      if(riderReads.get(key)===entry)riderReads.delete(key) // also evict failures and never remove a newer read
+      for(const done of entry.waiters)done(ok,value)
+      entry.waiters.clear()
+    }
+    ;(async()=>{
+      const res=await fetch(url,{...behind,signal:entry.controller.signal})
+      if(!res.ok)throw Error(url.pathname+': '+res.status)
+      return res.arrayBuffer()
+    })().then(bytes=>finish(true,bytes),error=>finish(false,error))
+  }
+  return result
+}
 async function readFiles(paths,signal,required,bones,owned){
   const base=new URL('./art/cast/',import.meta.url)
+  if(paths.length===1&&(paths[0]==='Rider.glb'||paths[0]==='Rider-Field.glb')&&Object.keys(behind).every(k=>k==='priority')){
+    // Unknown fetch options (e.g. credentials, headers or integrity) keep the unshared path.
+    const [data,{GLTFLoader}]=await Promise.all([riderBytes(new URL(paths[0],base),signal),import('./vendor/GLTFLoader.js')])
+    if(signal.aborted)throw signal.reason
+    return new GLTFLoader().parseAsync(data,base.href)
+  }
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal,...behind})
     // Each packed response for Yae or Tsubaki must come directly from the reviewed URL.

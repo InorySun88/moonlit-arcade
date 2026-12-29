@@ -621,7 +621,7 @@ function checkSurvey(newRun,id,rest,guard){
   encounter(retry,2)
 }
 
-export function checkCastle(newRun,world,slot,G){
+function checkDistrictFixtures(newRun,world,slot,G){
   const trip=newRun(16,null),kit=solidKit(JSON.parse(fs.readFileSync('dist/sculta.json')))
   // Full-district geometry sweep models a legacy all-card atlas that could
   // already inspect the old chapel/lord routes, not the new story sequence.
@@ -691,6 +691,7 @@ export function checkCastle(newRun,world,slot,G){
   const missingExit=[879,912].filter(id=>!east.zones.has(id)).length
   assert.deepEqual([rooms-bays.length,tiles-bays.reduce((n,z)=>n+z.cells.length,0),doors-eastArches-royalDoors+missingExit,links,stops],
     [2142-120-51*fallen,105835-349+(3-202)*fallen,2939-140-152,38,0])
+  {
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   Object.assign(explorer.state.roomExploration.chapterTwoSealRoute,{legacyChapel:true,legacyTowerMask:3})
@@ -716,6 +717,7 @@ export function checkCastle(newRun,world,slot,G){
     }
   }
   assert.equal(found.size,38)
+  }
   const art=JSON.parse(fs.readFileSync('artwork.json')),files=art.castleBosses.portraits
   assert.equal(new Set(Object.values(files).map(f=>f.sourceSha256)).size,96)
   for(const id of Object.keys(castellans)){
@@ -731,6 +733,10 @@ export function checkCastle(newRun,world,slot,G){
     const rest=[...hall.zones.values()].find(z=>z.type==='休息'&&!hall.survey.devices.some(g=>g.trigger===z.center))
     checkSurvey(newRun,id,rest.id,guard.room)
   }
+  return {rooms,tiles,doors,links,stops}
+}
+export function checkCastle(newRun,world,slot,G){
+  const totals=checkDistrictFixtures(newRun,world,slot,G)
   const save=memory(),ride=newRun(16,save)
   enterCity(ride)
   ride.state.roomExploration.chapterTwoSealRoute.legacyTowerMask=3
@@ -759,7 +765,7 @@ export function checkCastle(newRun,world,slot,G){
   checkWall(newRun,walk)
   avenue(newRun,slot)
   checkpoint(newRun)
-  console.log({rooms,tiles,doors,links,stops})
+  console.log(totals)
   if(process.argv.includes('--tour'))campaign(newRun,world,slot)
 }
 

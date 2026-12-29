@@ -129,14 +129,24 @@ console.log('Hidden field foes defer quality reads; the battle copy and first vi
   const [{fieldEvents},{solidKit},{enterCity,point},{setModelQuality}]=await Promise.all([
     import('./dist/field.js'),import('./dist/geometry.js'),import('./test-city-entry.mjs'),import('./dist/character-model.js')])
   const native=globalThis.fetch,tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})
-  const stalled=(url,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))
+  const riderStarts=[]
+  const stalled=(url,{signal})=>{
+    if(/\/Rider(?:-Field)?\.glb$/.test(url.pathname))riderStarts.push([url.pathname,signal])
+    return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))
+  }
   const list=root=>{const a=[];for(const part of root.children)if(!part.userData.cast)part.traverse(m=>{if(m.geometry)a.push(m.geometry)});return a}
   const core=(g,key)=>key==='index'?g.index:g.attributes[key]
   globalThis.fetch=stalled
-  for(const value of ['1','2']){
+  for(const mode of ['all-cards','challenge'])for(const value of ['1','2']){
+    riderStarts.length=0
     const scene=new T.Scene(),hero=createYinling(null)
-    const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,221,'all-cards')
-    enterCity(trip);const s=trip.state,spot=point(trip.map.zones.get(44).bossTile)
+    const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,221,mode)
+    if(mode==='challenge'){
+      trip.begin({newGame:true});trip.state.chapterOneCleared=true
+      assert(trip.enter(point(trip.map.curtain.gate.trigger),0).ok);assert(trip.interact().ok)
+      assert(trip.travel(1,point(trip.area(1).ports[0].cell),0).ok)
+    }else enterCity(trip)
+    const s=trip.state,spot=point(trip.map.zones.get(44).bossTile)
     s.cleared['1:45']=true;s.roomWins['1:45']=1;s.worldState.receipts.wing_1_49={status:'done'}
     s.roomExploration.avenue158GuardDefeated=true;s.roomExploration.chapterTwoSealRoute.step=5
     trip.enter(spot,0);assert.equal(trip.current().id,44);assert.equal(trip.bossReason(),'')
@@ -152,7 +162,10 @@ console.log('Hidden field foes defer quality reads; the battle copy and first vi
       assert(trip.interact(spot,0).ok);assert.equal(s.battle.enemies[0].monsterId,'lord_1')
       duel.begin(hud,trip);duel.skip();field.update('duel',1.25,spot,0)
       const b=actorAdded(before)
-      assert(!f.visible&&b?.visible);const a=list(f),z=list(b)
+      assert(!f.visible&&b?.visible)
+      assert.equal(riderStarts.length,1,'field + battle must share the same ongoing Rider source read')
+      assert(riderStarts[0][0].endsWith(value==='1'?'/Rider-Field.glb':'/Rider.glb'))
+      const a=list(f),z=list(b)
       assert.equal(a.length,z.length)
       let saved=0
       for(let i=0;i<a.length;i++){
@@ -175,8 +188,10 @@ console.log('Hidden field foes defer quality reads; the battle copy and first vi
       assert.equal(trip.receipt?.outcome,'win')
       duel.run(result.events,action);duel.skip();duel.close()
       assert.equal(disposed,0,'retiring the battle must preserve the field geometry')
+      assert(!riderStarts[0][1].aborted,'the hidden field still owns its pending source read')
       trip.leave();trip.enter(spot,0);field.update('walk',1.26,spot,0)
       assert.equal(disposed,a.length,'the field still disposes its own geometry when retired')
+      assert(riderStarts[0][1].aborted,'the last owner retiring cancels the pending source read')
     }finally{
       duel.close();trip.suspend();globalThis.fetch=native
     }
@@ -209,3 +224,6 @@ console.log('Avenue Rider field and battle keep independent geometry and mutable
   }finally{field.release()}
   miss('no stale arrays after field retirement')
 }
+
+// Part of the mandatory victory/lifetime check, not an optional profiling script.
+await import('./check-rider-source.mjs')

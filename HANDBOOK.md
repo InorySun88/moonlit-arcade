@@ -267,7 +267,7 @@
 
 静态目录为 `dist/`，用 HTTP 服务打开即可。浏览器需要 WebGL 2。运行资源可独立加载，不需要第三方 CDN。Three.js r169、Cinzel 和 Cormorant Garamond 的许可随 `dist/vendor/` 提供。
 
-每次开 PR、更新 PR 或推送到 `main`，GitHub Actions 会按 [checks.yml](.github/workflows/checks.yml) 自动运行 `npm test` 列出的检查；往 `test` 里加检查即可生效，不用改配置。`KNOWN_FAILING` 里的检查照跑但只提示，修好后从中移除就会变成必须通过。其中 `design/*/check.mjs` 检查第 2、4、6–12 区的布局、通路、碰撞和机关。云端只下载 `dist/`、`design/qa/`、这些区的设计目录和根目录文件，若要读取别的目录，需加到 `sparse-checkout`。本地用 `node run-checks.mjs` 可并行运行同一批检查。
+每次开 PR、更新 PR 或推送到 `main`，GitHub Actions 会按 [checks.yml](.github/workflows/checks.yml) 自动运行 `npm test` 列出的检查；往 `test` 里加检查即可生效，不用改配置。`KNOWN_FAILING` 为空时不分配额外 runner；如有基线已失败的项，在工作流的 JSON 数组中列出检查名。这些项仍单独运行、只提示；修好移出清单就恢复为必须通过。其中 `design/*/check.mjs` 检查第 2、4、6–12 区的布局、通路、碰撞和机关。Node 套件、非空提示作业和两个浏览器门禁使用 `dist/`、`design/qa/`、这些区的设计目录和根目录文件；需要其他目录时更新对应的 `sparse-checkout`。运行资产门禁单独检出校验脚本、注册表及必要的运行模型。本地用 `node run-checks.mjs` 可并行运行同一批检查。
 
 资产提交约定先验收本次事件的精确提交；通过后，Node 检查与退役旧档浏览器共用一台 runner，全量配额浏览器另行并行。`必须通过` 仍是唯一保护门禁：三个前置作业及四个必需检查步骤都必须成功，取消、跳过或缺少结果均不放行。
 

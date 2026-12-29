@@ -26,6 +26,46 @@ function viewFrom(t,eye,target,dt=.1){
  })
  return {cam,objs}
 }
+// Walk into the five false road segments at the Outer Gate. At each real
+// collision plane the player sees low stone, not an apparently open road;
+// the eye-level view beyond it and routes between the forecourt tiles stay open.
+{
+ const failures=[]
+ for(const [u,v,nx,nz] of [[47,45,0,1],[47,46,0,1],[47,46,1,0],[48,46,1,0],[49,46,1,0]]){
+   const t=map.zones.get(5).cells.find(t=>t.u===u&&t.v===v)
+   const e=map.walls.find(e=>e.cell===t&&!e.other&&e.nx===nx&&e.nz===nz)
+   assert(e&&!e.drop&&!e.port,'forecourt edge is not a closed perimeter')
+   const normal=new T.Vector3(nx,0,nz),eye=new T.Vector3(t.x,t.h+1.62,t.z)
+   const {objs}=viewFrom(t,eye,eye.clone().add(normal)),opaque=objs.filter(o=>!o.material.transparent)
+   // At cell 6 the gate's old side buttress already occupies the northernmost
+   // sight lane. Walk the genuinely open-looking lanes, not through the buttress.
+   for(const offset of u===49?[-2.55,-1.44,0]:[-2.55,0,2.55]){
+     const at=new T.Vector3(t.x+nz*offset,t.h,t.z-nx*offset)
+     for(let i=0;i<90;i++)map.walk(at,nx*.09,nz*.09,.29)
+     const gap=(e.x-at.x)*nx+(e.z-at.z)*nz
+     assert(gap>.3&&gap<.8&&!map.clear(e.x+nz*offset,e.z-nx*offset,.29,0,t.h),'road no longer ends at the visible sill')
+     const ray=y=>new T.Raycaster(new T.Vector3(t.x+nz*offset,t.h+y,t.z-nx*offset),normal,3.35,4.24)
+     for(const y of [.32,.72])if(!ray(y).intersectObjects(opaque,false).length)failures.push([u,v,nx,nz,offset,y])
+     assert(!ray(1.62).intersectObjects(opaque,false).length,'forecourt skyline has been walled off')
+   }
+ }
+ assert.deepEqual(failures,[],'unmarked Outer Gate forecourt stop(s) [u,v,nx,nz,lane,height]')
+ const [southWest,southEast]=map.zones.get(5).cells
+ const p={x:southWest.x,y:southWest.h,z:southWest.z}
+ for(let i=0;i<76;i++)map.walk(p,.10,0,.29)
+ assert(Math.hypot(p.x-southEast.x,p.z-southEast.z)<.02,'inner east-west crossing through room 5 blocked')
+ for(const [lock,end] of [[map.curtain.winch,'exit'],[map.curtain.outer,'edge']]){
+   const {cell,other}=lock[end],prior=lock.open
+   assert.equal(end==='exit'?other.id:cell.id,5)
+   for(const open of [false,true]){
+     lock.open=open
+     const foot={x:cell.x,y:cell.h,z:cell.z},dx=(other.x-cell.x)/76,dz=(other.z-cell.z)/76
+     for(let i=0;i<76;i++)map.walk(foot,dx,dz,.29)
+     assert.equal(Math.hypot(foot.x-other.x,foot.z-other.z)<.02,open,'changed forecourt gate '+cell.id+' to '+other.id)
+   }
+   lock.open=prior
+ }
+}
 // Check the rendered first hit, including vertical occlusion, at walking
 // height. Direction alone would accept a sign hidden behind masonry.
 {

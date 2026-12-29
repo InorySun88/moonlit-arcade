@@ -1439,7 +1439,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(location?.rear&&!location.rear.open&&location===location.rear.trigger)return '抽开'+location.rear.bolt+'门闩'
     const route=chapterDoor()
     if(route?.decision==='south')return ''
-    if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep))return route.decision==='deny-seals'?chapterTwo.sealText(s):'请先沿大道调查礼拜堂北扉。'
+    if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep))return route.decision==='deny-seals'?chapterTwo.sealText(s):chapterTwo.discoveryHint[1]
     if(route?.decision==='chapel'&&passage())return ''
     if(chapterOne(s)&&[10,11].includes(s.zone)&&location?.mirror?.to===1)return '可沿原路返回大道南门。'
     if(lockedExit())return '先击败外墙的绯月'
@@ -1499,7 +1499,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(isLord(r)||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight()
     if(dropAction())return {ok:true,drop:dropAction()}
     const route=chapterDoor()
-    if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep))return route.decision==='deny-seals'?{ok:true,event:{text:chapterTwo.sealText(s)+' · 请分别前往主塔与时计塔下层。',en:'Two seals guard the chapel. Visit the lower Keep and Clock Tower separately.'}}:{ok:false,reason:'请先沿大道调查礼拜堂北扉。'}
+    if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep)){
+      if(route.decision!=='deny-seals')return {ok:false,reason:chapterTwo.discoveryHint[1]}
+      const one=chapterTwo.discovered(s)&&chapterTwo.oneSeal(s)
+      return {ok:true,event:{text:chapterTwo.sealText(s)+(one?'':' · 请分别前往主塔与时计塔下层。'),
+        en:one?chapterTwo.sealTextEn(s):'Two seals guard the chapel. Visit the lower Keep and Clock Tower separately.'}}
+    }
     if(chapterOne(s)&&[10,11].includes(s.zone)&&location?.mirror?.to===1)return {ok:false,reason:'可沿原路返回大道南门。'}
     if(lockedExit())return {ok:false,reason:chapterLocked}
     const post=location?.bolt

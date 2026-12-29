@@ -3,12 +3,14 @@ import {readFileSync} from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap,span} from './dist/area.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
+import {mainRoad} from './dist/avenue-map.js'
 import {flightGuide,dropGuide} from './dist/workshop-ruins-paths.js'
 import {rise} from './dist/tower.js'
 import {enterCity,point} from './test-city-entry.mjs'
 import * as route from './dist/chapter-two-route.js'
 const fresh=()=>({zone:1,node:56,ngPlus:1,visited:{'1:68':true},cleared:{},roomWins:{},bosses:{},worldState:{receipts:{}},roomExploration:{}})
 const stage=s=>s.roomExploration.chapterTwoSealRoute.step
+const galleryPairs=[['2:33:23','2:117:5'],['2:34:33','2:127:5']]
 const pairs=Object.entries(route.doors).filter(([k])=>!['keep','clock'].includes(k)).map(([,p])=>p)
 for(const col of [1,2,3]){
  const s=fresh();route.install(s)
@@ -30,8 +32,12 @@ for(const col of [1,2,3]){
    Object.assign(s.roomExploration,{keepWindSeal:a,clockNeedleSeal:b,keepWindStep:99,clockNeedleStep:99,chapel:65535})
    for(const [from,to] of pairs){const grant=route.pair(s,from,to);assert.equal(grant,a&&b?(from.startsWith('3:')?null:'chapel'):'deny-seals')}
    assert.equal(route.pair(s,'1:0:1','2:1:2'),'deny-pair')
+   for(const [x,y] of galleryPairs){assert.equal(route.pair(s,x,y),'deny-pair');assert.equal(route.pair(s,y,x),'deny-pair')} // not admitted yet, even with both seals
    for(const p of [route.doors.keep,route.doors.clock]){assert.equal(route.pair(s,...p),'south');route.cross(s,...p);assert.equal(route.pair(s,p[1],p[0]),'south')}
  }
+ route.cross(s,...route.doors.chapel) // the external threshold, not a gallery, records admission
+ for(const [x,y] of galleryPairs){assert.equal(route.pair(s,x,y),'chapel');assert.equal(route.pair(s,y,x),'chapel')}
+ assert.equal(route.pair(s,galleryPairs[0][0],galleryPairs[1][1]),'deny-pair') // never pair opposite towers
  assert.equal(s.roomExploration.chapterTwoSealRoute.towerMask,3)
  assert.equal(s.bosses['0:43'],undefined)
  assert.equal(s.chapterOneCleared,undefined)
@@ -39,6 +45,7 @@ for(const col of [1,2,3]){
 // Explicit new/legacy snapshots, and an old victory cannot leak into NG+.
 const old=fresh();old.bosses['1:44']=true;old.visited['10:0']=true;route.install(old,true)
 assert(route.discovered(old));assert(!route.hasBoth(old));assert.equal(route.pair(old,...route.doors.chapel),null);assert.equal(route.pair(old,...route.doors.keep),null) // legal old tower still uses its own bolt
+for(const [x,y] of galleryPairs){assert.equal(route.pair(old,x,y),null);assert.equal(route.pair(old,y,x),null)} // legacy uses original doors
 old.ngPlus=2;old.roomExploration={};old.bosses={};route.install(old);assert(!route.discovered(old))
 const oldHigh=fresh();oldHigh.zone=8;oldHigh.node=0;route.install(oldHigh,true);assert(route.discovered(oldHigh));assert(!route.hasBoth(oldHigh));assert(oldHigh.roomExploration.chapterTwoSealRoute.legacyTowerMask&1);
 const earlyCellar=fresh();earlyCellar.zone=9;route.install(earlyCellar,true);assert(!route.discovered(earlyCellar));
@@ -51,6 +58,7 @@ const unearned=fresh();route.install(unearned);unearned.visited['2:1']=true;rout
 const read=p=>readFileSync(new URL('./dist/'+p,import.meta.url),'utf8')
 loadTestRules(read)
 const {createJourney,G}=await import('./dist/rpg.js')
+const {awakening}=await import('./dist/awakening.js')
 const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,15,'all-cards')
 enterCity(j)
 const m=j.map,cell=(map,n,c)=>map.zones.get(n).cells.find(t=>t.cell===c)
@@ -66,6 +74,11 @@ for(const c of [4,5,6]){
 const s=j.state,log=s.roomExploration,r=log.chapterTwoSealRoute
 // Polling or pressing a locked, as-yet-unvisited south door must not even
 // wire up the destination tower. The next block covers the real opened pair.
+const playSource=read('play.js')
+// Only record toast/translation output; run the real interaction with the
+// actual paired south door and production campaign response in each locale.
+const interactionBody=playSource.slice(playSource.indexOf('  function interact(){'),playSource.indexOf('  function fieldAction('))
+const pressLocked=new Function('trip','s','hint','translate','discoveryHint',interactionBody+';interact()')
 for(const [z,ends] of [[10,route.doors.keep],[11,route.doors.clock]]){
  const p=m.ports.find(p=>p.to===z),post=m.avenuePlan.mirrors.find(g=>g.area===z)
  assert.equal('1:'+p.cell.id+':'+p.cell.cell,ends[0]);assert.equal(p.dest,0)
@@ -76,6 +89,9 @@ for(const [z,ends] of [[10,route.doors.keep],[11,route.doors.clock]]){
    assert.equal(j.prompt(),'请先沿大道调查礼拜堂北扉。')
    assert.equal(j.passage(),undefined)
    assert.deepEqual(j.interact(),{ok:false,reason:'请先沿大道调查礼拜堂北扉。'})
+   let toast
+   pressLocked(j,s,v=>toast=v,(...a)=>a[i],route.discoveryHint)
+   assert.equal(toast,['Follow the Avenue and inspect the chapel entrance first.','请先沿大道调查礼拜堂北扉。'][i])
  }
  assert.equal(JSON.stringify(r),before);assert(!post.returnCell,'closed south door wired up its destination tower')
 }
@@ -95,9 +111,49 @@ for(const z of [10,11]){
 }
 log.clockNeedleSeal=true;j.enter(point(a),0);assert(j.passage()?.to===2)
 assert(!j.travel(2,point(b),0,'atlas').ok);assert(j.travel(2,point(b),0,'paired').ok)
-assert(r.chapelEntered);assert(j.passage()?.to===1);assert(j.travel(1,point(a),0,'paired').ok)
+assert(r.chapelEntered);assert(j.passage()?.to===1)
+const admitted=JSON.stringify(r)
+for(const [x,y] of galleryPairs){
+ const at=key=>cell(j.map,...key.split(':').slice(1).map(Number)),origin=at(x),landing=at(y)
+ const post=j.map.chapel.mirrors.find(g=>g.origin===origin)
+ assert.equal(post.landing,landing)
+ assert(j.enter(point(origin),0).ok)
+ for(const target of [landing,origin]){
+   assert.equal(j.passage()?.end,target)
+   assert(!j.travel(2,point(target),0,'atlas').ok)
+   assert(j.travel(2,point(target),0,'paired').ok)
+   assert(!j.prompt().includes('礼拜堂北扉'))
+ }
+ assert(!post.open&&!post.ladder.open)
+}
+assert.equal(JSON.stringify(r),admitted)
+j.enter(point(b),0);assert(j.travel(1,point(a),0,'paired').ok)
 j.suspend()
 console.log('Chapter II: 3 lanes and 6 gates, true-receipt guards, all seal combinations/paired-only travel, lower retreats and legacy/NG+ receipts passed.')
+
+// Exercise the same Party > Chat buttons in both languages (only the DOM is
+// recorded). The chapter handler must not grant a seal or advance a room.
+function partyLines(j){
+ const previous=globalThis.document
+ function node(){
+   const children=new Map()
+   return {dataset:{},children:[],focus(){},setAttribute(){},showModal(){this.open=true},
+     replaceChildren(...items){this.children=items},
+     querySelector(k){if(!children.has(k))children.set(k,node());return children.get(k)}}
+ }
+ try{
+   globalThis.document={createElement:node}
+   return [0,1].map(lang=>{
+     const txt=(...args)=>args[lang],dialog=node(),ui=awakening(dialog,{trip:j,txt,release(){}})
+     assert(j.canPartyTalk);ui.party();assert(dialog.open)
+     const line=dialog.querySelector('.storyText p'),intro=line.textContent
+     dialog.querySelector('.chat').onclick()
+     assert.equal(line.textContent,intro)
+     assert.equal(dialog.querySelector('#sceneTitle').textContent,txt(j.map.area.en,j.map.area.name))
+     return line.textContent
+   })
+ }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous}
+}
 
 // Run the production compass over the real Avenue. Count searches (not elapsed
 // time), and compare every cached arrow to a fresh reverse tree for that goal.
@@ -113,7 +169,7 @@ function streetCompass(j){
    let trail;
    `+between('  const gates=()', "  const direction=document.createElement('button')")+
      between('  function guide(){','  function viewFromRampart(')+
-     'return {guide,gates,trail:()=>trail,select:target=>{trail={map,target}}}')(...Object.values(shells))
+     'return {guide,gates,trail:()=>trail,main:()=>{trail=null},select:target=>{trail={map,target}}}')(...Object.values(shells))
  const cell=(n,c)=>map.zones.get(n).cells.find(t=>t.cell===c),out=cell(56,5),inside=cell(48,2)
  const sample=(n,label)=>{
    const before=builds;guide.guide();assert.equal(builds-before,n,label)
@@ -162,6 +218,56 @@ function streetCompass(j){
  // With identical permissions, a separate run also invalidates the cached tree.
  j.afterErase(false);j.begin({newGame:true});j.state.bosses['0:43']=true;enterCity(j)
  Object.assign(player,point(out));j.enter(player,0);sample(1,'new run with unchanged gates')
+
+ // Isolate presentation with real district/door/UI consumers and staged
+ // upstream wins. Re-entering the chapel remains a valid manual destination.
+ const s=j.state,flags=s.roomExploration,quest=flags.chapterTwoSealRoute
+ s.worldState.flags.fujino_companion=true
+ for(const [step,en,zh] of [[0,/western camp/,/西营/],[1,/Trumpeter/,/号手/],[2,/guards/,/守军/],
+   [3,/Purple-Hook/,/紫钩/],[4,/Rally Shrine/,/合军歇所/],[5,/lord of the Avenue/,/大道领主/]]){
+   quest.step=step
+   const lines=partyLines(j);assert.match(lines[0],en);assert.match(lines[1],zh)
+ }
+ s.bosses['1:44']=true
+ assert.deepEqual(partyLines(j),['Inspect the chapel entrance.','到礼拜堂北扉调查。'])
+ quest.step=7
+ assert.deepEqual(partyLines(j),['Inspect the seals in the lower Keep and Clock Tower, in either order.','分别前往主塔、时计塔下层解印，顺序不限。'])
+ // Visiting both towers does not count as releasing either seal.
+ for(const [z,n,guideName] of [[10,20,'windGuide'],[11,1,'needleGuide']]){
+   const door=cell(n,1);j.enter(point(door),0)
+   const port=j.passage();assert.equal(port?.to,z);assert(j.travel(z,point(port.end),0,'paired').ok)
+   const local=j[guideName];assert(local);assert.deepEqual(partyLines(j),local)
+   assert(j.travel(1,point(door),0,'paired').ok)
+ }
+ assert.equal(quest.towerMask,3)
+ const entrance=cell(43,1)
+ j.enter(point(entrance),0);assert(!j.passage());assert.match(j.interact().event.en,/Visit the lower Keep and Clock Tower/)
+ for(const [keep,clock,left,right,zh] of [
+   [true,false,'released','sealed','金针望台 未解'],
+   [false,true,'sealed','released','听风楼 未解']]){
+   flags.keepWindSeal=keep;flags.clockNeedleSeal=clock
+   const lines=partyLines(j)
+   assert.equal(lines[0],`Chapel seals: Listening Tower ${left} · Needle Lookout ${right}`)
+   assert.match(lines[1],new RegExp(zh));assert(!quest.chapelEntered)
+   j.enter(point(entrance),0);assert(!j.passage())
+   assert.deepEqual(j.interact().event,{en:lines[0],text:lines[1]})
+ }
+ flags.keepWindSeal=flags.clockNeedleSeal=true
+ assert.deepEqual(partyLines(j),['Both seals are released. Return to the chapel.','双封印已解，返回礼拜堂。'])
+ assert(mainRoad(map).has(43))
+ Object.assign(player,point(cell(79,3)));j.enter(player,0)
+ guide.main();guide.guide();assert(guide.trail().auto);assert.equal(guide.trail().target,entrance)
+ j.enter(point(entrance),0);const port=j.passage();assert.equal(port?.to,2)
+ const chapelDoor=j.area(2).zones.get(1).cells.find(c=>c.cell===2)
+ assert(j.travel(2,point(chapelDoor),0,'paired').ok);assert(quest.chapelEntered)
+ const complete=['Both seals have been released.','两道封印均已解除。']
+ assert.deepEqual(partyLines(j),complete)
+ assert(j.travel(1,point(entrance),0,'paired').ok)
+ j.enter(player,0);assert.deepEqual(partyLines(j),complete);assert.deepEqual(route.avenueGuide(s),complete)
+ guide.guide();assert(!guide.trail(),'completed automatic arrow must not fall back to the Chapel Doors')
+ assert.equal(mainRoad(map).size,0,'cached atlas must not highlight a completed objective')
+ guide.select(entrance);sample(1,'manual return to the chapel is still available')
+ assert.equal(guide.trail().target,entrance)
  j.suspend()
 }
 for(const mode of ['challenge','all-cards']){

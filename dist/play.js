@@ -1,5 +1,5 @@
 import {handDetail} from './spear-mark-preview.js'
-import {avenueGuide,sealTextEn} from './chapter-two-route.js'
+import {avenueGuide,sealTextEn,discoveryHint} from './chapter-two-route.js'
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
 import {farewell,lessonCard,sameCard} from './first-battle.js'
 import {outerLordLevel} from './chapter-enemy-levels.js'
@@ -360,7 +360,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function interact(){
     const res=trip.interact()
     // On short screens the gate's missing seals and return route only appear here.
-    if(!res.ok)return hint(res.reason,trip.map.vintage?.tide.id===s.node?4700:undefined)
+    if(!res.ok)return hint(res.reason===discoveryHint[1]?translate(...discoveryHint):res.reason,trip.map.vintage?.tide.id===s.node?4700:undefined)
     if(s.battle)return begin()
     if(res.talk)return coach.barracks(res.talk)
     if(res.prayer){

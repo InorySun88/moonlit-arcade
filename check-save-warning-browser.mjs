@@ -1,4 +1,5 @@
-// Called by check-campaign-modes.mjs --browser. All storage belongs to disposable
+// CI: check-retired-save-webdriver.mjs --quota; also callable via check-campaign-modes.mjs --browser.
+// All storage belongs to disposable
 // browser contexts on the test server. Never run a storage probe against a player origin.
 import assert from 'node:assert/strict'
 

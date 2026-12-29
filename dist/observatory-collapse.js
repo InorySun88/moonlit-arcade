@@ -89,6 +89,21 @@ export function observatoryCollapse(parts,fragments){
     q(cube,m.bronze,0,.96,0,7.62,.112,.126,brass,0,0,0,113)
     q(cube,m.edge,0,.48,0,7.62,.064,.079,teal,0,0,0,63)
   }
+  // The folded landing at Cantors’ Gate has an intact east rim. Its
+  // opposite side is torn, so the normal exterior renderer skips the entire
+  // bay. Mark just this existing blocked edge, not the two drop openings.
+  for(const e of ruins.exterior)if(e.cell.id===944&&e.cell.ruinDrop?.to.id===915&&e.nx===1&&!e.other){
+    const coping=front(put,e.x,e.h,e.z,PI/2)
+    // The bed course spans the existing collision footprint; the broken
+    // crown stays below its 0.8 m top and leaves the windows in view.
+    coping(cube,m.stone,0,-.035,0,7.6,.74,.60,slate,0,0,0,140)
+    const crown=[.74,.61,.45,.54,.76,.68,.49]
+    for(const [i,top] of crown.entries()){
+      const u=(i-3)*1.08
+      coping(i===2||i===6?spall:course,m.fracture,u,(top+.30)/2,.015,
+        1.11,top-.30,.66,i%3===0?stone:slate,0,0,(i%3-1)*.031,120)
+    }
+  }
   // Leave fragments of the masonry skin at the actual broken floor edges.
   // The foot rail stays on the deck, ragged stones project into the void.
   const shear=random(944)

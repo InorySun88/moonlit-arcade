@@ -210,6 +210,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
     map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
   }
   const root=new T.Group(), animations=[], batches=new Map(),rand=random(912)
+  const sharedSheetIndices=new WeakSet()
   const keeper=id==='secret_9_0'
   const trial=!keeper&&id.startsWith('secret_')?+id.at(-1):-1
   const design=keeper?{key:'keeper',slot:1,zone:9,colors:[0xff365b,0xa31235,0x310f27,0xffdaac]}:
@@ -408,7 +409,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
     const cut=outfit.hair
     const color=satin.color.clone(),accent=color.clone().lerp(new T.Color(energy),.36)
     if(scarlet)scarletHair({head,hair,front,add,full})
-    else dressHair({tex,head,hair,front,rand:random(idSeed),court:{color,accent,hair:cut,part:fox?0:idSeed%2?1:-1,length:peony?46:secret?34:11+idSeed%28,fringe:outfit.fringe,wind:secret||fox||is('rose','dream','queen','garnet','hyacinth','claret','palimpsest','damask')},
+    else dressHair({tex,head,hair,front,sharedSheetIndices,rand:random(idSeed),court:{color,accent,hair:cut,part:fox?0:idSeed%2?1:-1,length:peony?46:secret?34:11+idSeed%28,fringe:outfit.fringe,wind:secret||fox||is('rose','dream','queen','garnet','hyacinth','claret','palimpsest','damask')},
       add(g,m,part){
         if(part!==head)g.translate(-part.position.x,-part.position.y,-part.position.z)
         add(part,m,g)
@@ -973,6 +974,10 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   else lady()
   const materials=new Set(),meshes=[],bound=[]
   for(const [part,set] of batches)for(const [mat,geos] of set){
+    // join copies grouped indices but forwards a singleton as-is. Never lend
+    // shared temporary topology to a mutable mounted mesh (or remesh output).
+    if(geos.length===1&&sharedSheetIndices.has(geos[0].index))
+      geos[0].setIndex(geos[0].index.clone())
     const g=join(geos),rig=geos[0].hizukiRig||part.bindHem?.(g)
     if(remesh){
       meshes.push({name:mat.name,index:g.index,attributes:g.attributes})

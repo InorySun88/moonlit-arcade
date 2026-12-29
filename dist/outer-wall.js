@@ -246,7 +246,29 @@ function stonework(parts){
     (!e.ruinBarrier||royal(e.cell)&&!e.stair))portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
-    if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
+    if(e.drop||cell.log||other?.log||!other&&(cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
+    if(!other&&cell.id===5){
+      // Only the south road and the eastern apron read as through streets.
+      // Mark their five existing collision edges with low stone, not new blocks.
+      const south=nz===1&&cell.u===47&&(cell.v===45||cell.v===46)
+      const east=nx===1&&cell.v===46&&cell.u>=47&&cell.u<=49
+      if(south||east){
+        const p=front(put,x,h,z,r)
+        // Both returns butt into one corner pier rather than overlapping.
+        const corner=cell.u===47&&cell.v===46?(east?1:-1):0
+        const span=7.60-Math.abs(corner)*.78/2,mid=-corner*.78/4
+        p(cube,m.stone,mid,.38,0,span,.76,.66,ash,0,0,0,65)
+        for(let i=0;i<4;i++){
+          const worn=i===(cell.u+cell.v+(east?1:0))%4,rise=worn?.075:.18
+          p(cube,worn?m.stone:m.trim,mid+(i-1.5)*span/4,.76+rise/2,0,span/4-.015,rise,worn?.67:.77,worn?ash:silver,0,0,0,65)
+        }
+        if(corner===1){
+          p(cube,m.stone,3.80,.41,0,.78,.82,.78,ash,0,0,0,65)
+          p(cube,m.trim,3.80,.905,0,.81,.17,.81,silver,0,0,0,65)
+        }
+      }
+      continue
+    }
     if(e.ruinWindow||e.starArcade||e.starScar)continue // The ruins supply the masonry and guards.
     if(e.seal){portal(e);continue}
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue

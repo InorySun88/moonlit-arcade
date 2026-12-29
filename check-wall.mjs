@@ -456,11 +456,14 @@ function checkOutlines(area){
   }
 }
 
-export function checkWall(newRun,walk){
+function checkDistrictOutlines(newRun){
   const sample=newRun(16,null)
   for(let id=0;id<13;id++)checkOutlines(sample.area(id))
   sample.map.curtain.tree.open=true
   checkOutlines(sample.map)
+}
+export function checkWall(newRun,walk){
+  checkDistrictOutlines(newRun)
   for(const keep of [[3],[9,10,15,20,21,22,25,39,24,43,42,41,6,4],[58,60,61,62,77,76,79,80,73,65,66,41,6,5]])
     journey(newRun(782347,null),{keep},walk)
   journey(newRun(782347,null),'avenue',walk)

@@ -26,24 +26,23 @@ jobs:
     outputs:
       policy: ${{ steps.assets.outcome }}
     steps:
-      # Share the original sparse checkout and immutable event SHA across all three runners.
-      - &tested_checkout
-        uses: actions/checkout@v7
+      # Policy evaluates the complete Git trees/history by SHA. Locally it opens
+      # just its JavaScript imports and the registered final runtime model bytes.
+      # Keep wildcard paths so newly registered characters/packed parts are present.
+      - uses: actions/checkout@v7
         id: checkout
         with:
           ref: ${{ github.sha }}
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            dist
-            design/qa
-            design/02-triumphal-avenue
-            design/04-chapel
-            design/06-foundry
-            design/07-tides
-            design/08-crypt
-            design/09-archive
-            design/10-ballroom
-            design/11-clock
-            design/12-skybridge
+            /package.json
+            /check-runtime-assets.mjs
+            /makoto-runtime-release.mjs
+            /dist/character-assets.js
+            /dist/art/cast/*.glb
+            /dist/art/cast/*.glb.gz.*
+            /dist/art/yinling/*.glb
+            /dist/art/yinling/*.glb.gz.*
           persist-credentials: false
       - &verify_revision
         id: revision
@@ -74,7 +73,25 @@ jobs:
       suite: ${{ steps.node_suite.outcome }}
       retired: ${{ steps.retired.outcome }}
     steps:
-      - *tested_checkout
+      # Node and both browser checks still need the original game/test checkout.
+      - &tested_checkout
+        uses: actions/checkout@v7
+        id: checkout
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            dist
+            design/qa
+            design/02-triumphal-avenue
+            design/04-chapel
+            design/06-foundry
+            design/07-tides
+            design/08-crypt
+            design/09-archive
+            design/10-ballroom
+            design/11-clock
+            design/12-skybridge
+          persist-credentials: false
       - *verify_revision
       - *node_26
       - id: node_suite

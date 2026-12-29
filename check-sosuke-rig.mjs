@@ -40,6 +40,7 @@ export async function checkSosukeRig(tier,thrust,sweep,crane,banner){
   assert(bone('RightCuff').position.y>.01,'bent wrist must clear the bracer')
   checkSpear(actor,scene,bone,thrust,sweep,crane)
   checkHighCatch(actor,scene,bone,crane,[sweep,banner])
+  await checkPlayedCatch(actor,scene,bone)
   actor.hide()
 }
 
@@ -131,7 +132,7 @@ function checkHighCatch(actor,scene,bone,previous,sweeps){
       const q=worldQ(),grip=at('LeftHand',-.0246,-.0756,.012),base=at('Saikaze')
       const gap=grip.sub(base).cross(at('Saikaze',0,1).sub(base).normalize()).length()
       if(f===18)assert(gap>.05,'guide followed the high shaft through the head')
-      if(f>=23)assert(gap<.01,'guide hand missed the return of the spear')
+      if(f>=25)assert(gap<.01,'guide hand missed the return of the spear')
       if(f===14||f===16){
         assert(!intersects(triangles(skin,upper),triangles(skin,fore)),'guide forearm cuts the upper arm')
       }
@@ -151,6 +152,78 @@ function checkHighCatch(actor,scene,bone,previous,sweeps){
       }
     }
     time+=1
+  }
+}
+
+// These are consecutive plays in one live hand, not two fresh practice rounds.
+// The mixer starts a sweep from the last card's pose. Testing each card from
+// idle missed a hand crossing the coat and a subtler fold inside the elbow.
+async function checkPlayedCatch(actor,scene,bone){
+  const [{G},{practice},{cues}]=await Promise.all([
+    import('./dist/rpg.js'),import('./dist/practice.js'),import('./dist/duel.js')])
+  const at=(name,x=0,y=0,z=0)=>new T.Vector3(x,y,z).applyMatrix4(bone(name).matrixWorld)
+  const skin=bone('LeftBiceps'),{skinIndex,skinWeight}=skin.geometry.attributes
+  const region=name=>{
+    const id=skin.skeleton.bones.indexOf(bone(name))
+    return (_,i)=>[0,1,2,3].some(k=>skinIndex.getComponent(i,k)===id&&skinWeight.getComponent(i,k)>.75)
+  }
+  const upper=region('LeftArm'),fore=region('LeftElbow')
+  let clock=80
+  for(const [school,before,after,high,otherPart,beat,rate] of [
+    ['relay',8,7,false],['banner',7,2,false],['banner',8,2,false],
+    ['relay',6,7,true],['banner',1,2,true],
+    ['gale',8,'weapon_spear',false,'LeftBracer',[80],60],['banner',4,7,false,'RightPalm',[48],60],
+    ['gale',4,'tech_spear',false,'Filigree',[36],240],
+    ['relay',9,6,false,'Staff',[76],240],['banner',9,1,false,'Staff',[76],240],
+    ['relay',9,9,false,'Staff',[96],240],['gale','weapon_spear',3,false,'Ferrule',[92],240]
+  ]){
+    const trial=practice(G.newGame(178,'all-cards'),'spear',undefined,actor)
+    trial.choose(school)
+    function play(i){
+      const id=typeof i==='string'?i:'arts_'+school+'_'+i
+      const action={type:'play',index:trial.state.battle.hand.indexOf(id)}
+      const result=trial.dispatch(action)
+      assert(result.ok,'not a legal play: '+id)
+      const strike=cues(result.events,action,false,undefined,{family:'spear'}).find(x=>x.kind==='strike')
+      assert.equal(strike.artId||strike.id,id)
+      return {...strike,id}
+    }
+    for(let f=0;f<30;f++)actor.drawCast(clock+=1/60,{})
+    const prev=play(before)
+    for(let f=0;f<=Math.ceil(prev.span*60);f++){
+      actor.drawCast(clock+=1/60,{castAction:{...prev,age:Math.min(f/60,prev.span)}})
+    }
+    actor.drawCast(clock+=1/60,{})
+    const next=play(after),start=clock+1/60
+    const hz=rate||960,probes=beat||(high?[84,88,89,90,91,92,93,96,99]:[64])
+    for(let f=0;f<=Math.round(100*hz/960);f++){
+      const age=f/hz
+      actor.drawCast(start+age,{castAction:{...next,age}})
+      if(!probes.includes(f*960/hz))continue
+      scene.updateWorldMatrix(true,true)
+      const h=at('LeftHand'),e=at('LeftElbow'),lower=h.clone().sub(e)
+      const label=school+' '+before+'→'+after+' @ '+age.toFixed(6)
+      const guide=()=>['LeftPalm','LeftDigits','LeftNails'].flatMap(n=>triangles(bone(n)))
+      if(otherPart){
+        assert(!intersects(guide(),triangles(bone(otherPart))),label+': transferred hand cuts '+otherPart)
+        continue
+      }
+      assert(lower.angleTo(at('LeftHand',0,-1).sub(h))<(high?85:40)*Math.PI/180,label+': folded guide wrist')
+      assert(!intersects(triangles(skin,upper),triangles(skin,fore)),label+': inner elbow intersects')
+      if(high){
+        // This one return can wait to 103ms; neither the shaft nor its hit
+        // is delayed. The hand must have met it, at a natural elbow, by now.
+        if(f===99){
+          const base=at('Saikaze'),shaft=at('Saikaze',0,1).sub(base).normalize()
+          assert(at('LeftHand',-.0246,-.0756,.012).sub(base).cross(shaft).length()<.005,label+': late grip')
+        }
+        continue
+      }
+      const hand=guide()
+      for(const name of ['Jinbaori','LeftLining','LeftBracer','Staff'])
+        assert(!intersects(hand,triangles(bone(name))),label+': guide hand crossed '+name)
+    }
+    clock=start+.5
   }
 }
 

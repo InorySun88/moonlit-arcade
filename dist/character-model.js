@@ -31,6 +31,7 @@ const fujinoFull={jsonBytes:287896,binBytes:10026360,metadataHash:'c616b23896b85
 const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30d3367f51eac053bd734cb64fd3f1f783eb8dc151be017b098'}
 // The packed Tsubaki export has reviewed quantized and sparse accessors, still parsed by Three.
 const tsubakiFull={jsonBytes:1783296,binBytes:19828448,metadataHash:'83f5348f85f8deb7105097f3ff8219bf0455b192623e92689834d2a785c90a1d'}
+const bishopFull={jsonBytes:775284,binBytes:15709168,metadataHash:'c140c992d9db4a8c1fe72a7c286d1ef19ff732d08b88f610ac1c9f477bc5d885'}
 const ziweiFull={jsonBytes:856304,binBytes:15702576,metadataHash:'092c0a6a59c9e867762963a943d0abcafb0050617caedfbb98eeb40542666309'}
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
@@ -48,6 +49,7 @@ export async function readCharacterModel(id,tier,signal){
     else if(id==='yae'&&files.length===2&&files[0]==='Yae.glb.gz.1'&&files[1]==='Yae.glb.gz.2')owned=yaeFull
     else if(id==='fujino'&&files.length===1&&files[0]==='Fujino.glb')owned=fujinoFull
     else if(id==='juzo'&&files.length===1&&files[0]==='Juzo.glb')owned=juzoFull
+    else if(id==='lord_2'&&files.length===1&&files[0]==='Bishop.glb')owned=bishopFull
     else if(id==='lord_3'&&files.length===1&&files[0]==='Ziwei.glb')owned=ziweiFull
     else if(id==='tsubaki'&&files.length===2&&files[0]==='Tsubaki.glb.gz.1'&&files[1]==='Tsubaki.glb.gz.2')owned=tsubakiFull
   }
@@ -105,8 +107,8 @@ async function readFiles(paths,signal,required,bones,owned){
     return res
   }
   const [first,{GLTFLoader}]=await Promise.all([part(0),import('./vendor/GLTFLoader.js')])
-  // Do not trust redirects or opaque/synthetic responses for Ziwei's reviewed single-file layout.
-  if(owned===ziweiFull&&(first.redirected||first.url!==new URL(paths[0],base).href))owned=null
+  // The reviewed single-file paths require their direct, original response URL.
+  if((owned===ziweiFull||owned===bishopFull)&&(first.redirected||first.url!==new URL(paths[0],base).href))owned=null
   let body=first
   if(paths.length>1){
     let i=0,reader=first.body.getReader()

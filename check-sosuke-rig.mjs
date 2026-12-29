@@ -41,6 +41,7 @@ export async function checkSosukeRig(tier,thrust,sweep,crane,banner){
   checkSpear(actor,scene,bone,thrust,sweep,crane)
   checkHighCatch(actor,scene,bone,crane,[sweep,banner])
   await checkPlayedCatch(actor,scene,bone)
+  await checkCrossRecovery(tier)
   actor.hide()
 }
 
@@ -225,6 +226,115 @@ async function checkPlayedCatch(actor,scene,bone){
     }
     clock=start+.5
   }
+}
+
+// The rear fist can remain perfectly on its grip while the *other* forearm
+// rolls through it. Cover the entire shared recovery family after legal plays,
+// not just the particular card that first exposed the crossing.
+async function checkCrossRecovery(tier){
+  const hero=createYinling(null),{actor}=await practiceRoster(()=>hero).load('sosuke')
+  actor.show()
+  const scene=hero.root.getObjectByName('Cast sosuke '+tier),bone=name=>scene.getObjectByName(name)
+  const [{G},{disciplines,practice},{cues}]=await Promise.all([
+    import('./dist/rpg.js'),import('./dist/practice.js'),import('./dist/duel.js')])
+  const skin=bone('LeftBiceps'),{skinIndex,skinWeight}=skin.geometry.attributes
+  const region=name=>{
+    const id=skin.skeleton.bones.indexOf(bone(name))
+    return (_,i)=>[0,1,2,3].some(k=>skinIndex.getComponent(i,k)===id&&skinWeight.getComponent(i,k)>.75)
+  }
+  const upper=region('LeftArm'),fore=region('LeftElbow')
+  const at=(name,x=0,y=0,z=0)=>new T.Vector3(x,y,z).applyMatrix4(bone(name).matrixWorld)
+  const hand=()=>['RightPalm','RightDigits','RightNails'].flatMap(n=>triangles(bone(n)))
+  let clock=180
+  function begin(school,before,after){
+    const trial=practice(G.newGame(178,'all-cards'),'spear',undefined,actor)
+    trial.choose(school)
+    const play=id=>{
+      const action={type:'play',index:trial.state.battle.hand.indexOf(id)}
+      const result=trial.dispatch(action)
+      assert(result.ok,'not a legal play: '+id)
+      const strike=cues(result.events,action,false,undefined,{family:'spear'}).find(x=>x.kind==='strike')
+      assert.equal(strike.artId||strike.id,id)
+      return {...strike,id}
+    }
+    for(let f=0;f<30;f++)actor.drawCast(clock+=1/60,{})
+    const prev=play(before)
+    for(let f=0;f<=Math.ceil(prev.span*60);f++)
+      actor.drawCast(clock+=1/60,{castAction:{...prev,age:Math.min(f/60,prev.span)}})
+    actor.drawCast(clock+=1/60,{})
+    return play(after)
+  }
+  let checked=0
+  for(const [school,after,long] of [
+    ['gale','arts_gale_8',true],['banner','arts_banner_7',true],
+    ['banner','arts_banner_8',true],['gale','tech_spear',false],['relay','arts_relay_8',false]
+  ]){
+    for(const before of disciplines[school].cards){
+      const next=begin(school,before,after),start=clock+1/60
+      for(let f=0;f<=Math.ceil(next.span*60);f++){
+        const age=Math.min(f/60,next.span)
+        actor.drawCast(start+age,{castAction:{...next,age}})
+        if(!(long?[34,35,36,37,40,41]:[34,35]).includes(f))continue
+        hero.root.updateMatrixWorld(true)
+        const label=before+'→'+after+' @ '+age.toFixed(6)
+        const rear=hand()
+        const opposite=long&&f<40?fore:upper
+        assert(!intersects(rear,triangles(skin,opposite)),label+': rear hand cuts opposite arm')
+        if(long&&f<=36)assert(!intersects(rear,triangles(bone('Filigree'))),label+': rear hand cuts chest trim')
+      }
+      clock=start+next.span+.2;checked++
+    }
+  }
+  assert.equal(checked,45,'all legal shared recoveries exercised')
+  for(const [school,before,after,frame,parts] of [
+    ['gale','arts_gale_7','arts_gale_8',12,['Jinbaori','LeftInnerFacing']],
+    ['gale','tech_spear','arts_gale_8',13,['LeftInnerFacing']],
+    ['banner','arts_banner_2','arts_banner_7',21,['Crown']],
+    ['relay','arts_relay_6','arts_relay_7',13,['Jinbaori','BuckleEdge']],
+    ['relay','arts_relay_6','arts_relay_7',14,['Jinbaori']],
+    ['relay','arts_relay_6','arts_relay_7',15,['LeftInnerFacing']],
+    ['banner','arts_banner_1','arts_banner_2',13,['Jinbaori','BuckleEdge']],
+    ['banner','arts_banner_1','arts_banner_2',14,['Jinbaori']],
+    ['banner','arts_banner_1','arts_banner_2',15,['LeftInnerFacing']],
+    ['relay','arts_relay_1','arts_relay_7',19,['BuckleEdge','Binding']],
+    ['relay','arts_relay_3','arts_relay_7',20,['BuckleEdge']]
+  ]){
+    const next=begin(school,before,after),start=clock+1/60
+    for(let f=0;f<=frame;f++)actor.drawCast(start+f/240,{castAction:{...next,age:f/240}})
+    hero.root.updateMatrixWorld(true)
+    const rear=hand(),label=before+'→'+after+' @ '+(frame/240).toFixed(6)
+    for(const part of parts)assert(!intersects(rear,triangles(bone(part))),label+': rear hand cuts '+part)
+    // Finish the animation before beginning the next independent practice run.
+    for(let f=frame+1;f<=Math.ceil(next.span*240);f++){
+      const age=Math.min(f/240,next.span)
+      actor.drawCast(start+age,{castAction:{...next,age}})
+    }
+    clock=start+next.span+.2
+  }
+  // The high return also sweeps past the rear cuff and waist before
+  // the free hand can meet the shaft. These interior samples are between
+  // rendered 240Hz frames; all were clear in the original runtime pose.
+  for(const [school,before,after]of [
+    ['relay','arts_relay_6','arts_relay_7'],['banner','arts_banner_1','arts_banner_2']
+  ]){
+    const next=begin(school,before,after),start=clock+1/60
+    for(let f=0;f<=Math.ceil(next.span*960);f++){
+      const age=Math.min(f/960,next.span)
+      actor.drawCast(start+age,{castAction:{...next,age}})
+      if(f<50||f>61)continue
+      hero.root.updateMatrixWorld(true)
+      const rear=hand(),parts=[]
+      if(f<=58)parts.push('Jinbaori')
+      if(f>=53&&f<=55)parts.push('LeftBracer')
+      if(f===59&&tier==='full')parts.push('BuckleEdge')
+      if(f===60)parts.push('Crossbelts','LeftInnerFacing')
+      if(f===61)parts.push('LeftBrocade')
+      for(const part of parts)
+        assert(!intersects(rear,triangles(bone(part))),before+'→'+after+' @ '+age.toFixed(6)+': rear hand cuts '+part)
+    }
+    clock=start+next.span+.2
+  }
+  actor.hide()
 }
 
 // Work on the posed meshes, including the Relax shape of the fingers.

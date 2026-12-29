@@ -103,7 +103,7 @@ function sosukeStance(scene){
       roll.setFromAxisAngle(z,angle)
       target.copy(centre).applyQuaternion(roll).applyQuaternion(h).negate().add(grip)
     }
-    return (weight,age,sweep,t)=>{
+    return (weight,age,sweep,t,crossRecovery,longRecovery)=>{
       const carry=rear?fade(t,.028,.092)*fade(t,.168,.108):0
       const slide=fade(t,.09,.128)*(rear?fade(t,.343,.238):fade(t,.363,.268))
       const unwind=fade(t,.208,.27)*fade(t,.338,.27)
@@ -138,6 +138,15 @@ function sosukeStance(scene){
         const near=fade(room,.030,.048)*fade(room,.19,.145)
         const pass=near*fade(wristSide/Math.max(room,.001),.42,.68)*fade(age,.045,.064)*fade(age,.147,.113)
         weight*=1-pass
+      }
+      // On the shared crossed-arm recoveries, the guide forearm already follows
+      // the rear hand in the authored clip. Rolling it into that hand crowds the
+      // opposite arm. Preserve that recovery once the real strikes have ended.
+      if(!rear&&crossRecovery)weight*=1-fade(age,.531,.550)*fade(age,.776,.714)
+      if(rear&&sweep&&age<.125&&late<.15){
+        // At belt height the original rear arm already clears the waist.
+        weight*=1-fade(age,.062,.075)*fade(age,.121,.100)*
+          fade(grip.y,-.08,-.12)*fade(grip.z,.22,.14)
       }
       const bend=rear?upper.angleTo(lower)*180/Math.PI:0
       palm.copy(y).applyQuaternion(h).negate()
@@ -175,7 +184,34 @@ function sosukeStance(scene){
         angle+=(rear ? -.63 : .86)*slide
         if(rear)spear.position.addScaledVector(dir.copy(y).applyQuaternion(spear.quaternion),-travel)
       }
-      if(rear)angle+=.68*unwind-.18*carry
+      // During the early cross-body wind-up the grip can feed briefly along
+      // the stationary shaft while the forearm clears the near clothing.
+      // The grip returns to its authored station before any strike.
+      let handoff=0,rolloff=0
+      if(rear&&age<.130){
+        if(longRecovery){
+          const torso=fade(grip.y,.13,.20)*fade(grip.y,.40,.29)*fade(shaft.z,.29,.38)
+          handoff=.032*torso*fade(age,.025,.044)*fade(age,.061,.054)
+          const low=fade(shaft.z,.35,.24)*fade(grip.y,.045,.085)*fade(grip.y,.22,.135)
+          handoff-=.008*low*fade(age,.035,.05)*fade(age,.076,.062)
+          rolloff-=.1*low*fade(age,.035,.05)*fade(age,.076,.062)
+          const face=fade(grip.y,.43,.52)*fade(Math.abs(grip.x),.12,.04)*fade(grip.z,.08,.025)
+          rolloff-=.25*face*fade(age,.071,.083)*fade(age,.115,.101)
+        }else if(sweep){
+          const high=late
+          const before=fade(age,.024,.044)
+          const drawBack=fade(age,.0617,.057)
+          const part=fade(age,.0636,.0625)
+          const after=fade(age,.082,.094)*fade(age,.115,.101)
+          handoff=high*(before*(.011*drawBack+.003*part)+.012*after)
+          rolloff=high*(-.12*before*fade(age,.063,.0615)-.12*after)
+        }
+        if(handoff){
+          grip.addScaledVector(shaft,handoff)
+          spear.position.addScaledVector(dir.copy(y).applyQuaternion(spear.quaternion),-handoff)
+        }
+      }
+      if(rear)angle+=.68*unwind-.18*carry+rolloff
       aim(angle)
       h.multiply(roll)
       // Keep both limb lengths. Start on the authored side of the elbow
@@ -199,7 +235,10 @@ function sosukeStance(scene){
       // Let the rear elbow drop below the mantle as a sweep finishes.
       const drop=rear&&sweep?fade(age,.5,.575)*fade(age,.65,.6):0
       const follow=.44*(1-drop)*weight*cross.crossVectors(pole,palm).dot(axis)
-      pole.applyAxisAngle(axis,follow+flare+.56*unwind-.1*carry)
+      // Lead the high handoff with the forearm; rotating just the palm
+      // would cut through its own rigid wrist guard.
+      const give=rear&&sweep?-.18*late*fade(age,.035,.05)*fade(age,.0612,.058):0
+      pole.applyAxisAngle(axis,follow+flare+.56*unwind-.1*carry+give)
       joint.copy(shoulder).addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,l*l-along*along)))
       u.premultiply(delta.setFromUnitVectors(upper.normalize(),dir.subVectors(joint,shoulder).normalize()))
       v.premultiply(delta.setFromUnitVectors(lower,dir.subVectors(target,joint).normalize()))
@@ -238,6 +277,8 @@ function sosukeStance(scene){
     for(let i=0;i<guide.length;i++)relax[i]=guide[i][0]
     offset.copy(spear.position)
     applied=true
+    const longRecovery=id==='arts_gale_8'||id==='arts_banner_7'||id==='arts_banner_8'
+    const crossRecovery=longRecovery||id==='tech_spear'||id==='arts_relay_8'
     const sweep=id==='arts_relay_7'||id==='arts_banner_2'
     if(id!==previous||age<lastAge)late=carried=0
     previous=id;lastAge=age
@@ -245,7 +286,7 @@ function sosukeStance(scene){
     // guide hand stays forward a little longer to let the rear arm pass.
     const high=id==='arts_gale_3'||id==='arts_relay_6'||id==='arts_banner_1'
     const t=high?age-hits[0].at:0
-    if(!rear(weight,age,sweep,t)||!front(weight,age,sweep,t))restore()
+    if(!rear(weight,age,sweep,t,crossRecovery,longRecovery)||!front(weight,age,sweep,t,crossRecovery,longRecovery))restore()
   }}
 }
 

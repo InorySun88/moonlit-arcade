@@ -125,7 +125,7 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
     ['weapon_greatsword','arts_oath_8','tech_greatsword'],[...chosen,chosen[0]]])assert(!A.configure(s,p.id,ids).ok)
   // Step onto the actual throne-room challenge. The route's map movement is
   // skipped here, not its fight/loot logic or ward/return rules.
-  const tile=j.map.zones.get(43).bossTile;j.enter(tile,0)
+  const tile=j.map.zones.get(26).bossTile;j.enter(tile,0)
   assert.equal(j.bossReason(),'');assert(j.interact().ok,j.prompt());assert.equal(s.battle.roomBossId,'lord_0');checkNoAssist(j)
   assert(shouldWarmGuide(s,true),'ordinary earned assist still prewarms from cold')
   assert(!shouldWarmGuide(s,false))
@@ -151,7 +151,7 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
       const a=ready?{type:'partyAssist',id:'fujino'}:at>=0?{type:'play',index:at}:{type:'endTurn'}
       const r=j.dispatch(a);assert(r.ok,r.reason)
     }
-    assert(!s.battle,'the crowned fight has not finished');assert.equal(s.lastBattle?.outcome,'win');assert(s.bosses['0:43'])
+    assert(!s.battle,'the crowned fight has not finished');assert.equal(s.lastBattle?.outcome,'win');assert(s.bosses['0:26'])
     assert.equal(s.souls.red.soul_lord_0,1);assert(s.bossCopies.boss_lord_0)
     assert.deepEqual(list(s),['fujino','lord_0'])
     j.leave()
@@ -189,7 +189,7 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
     assert.deepEqual(Array.from(migrated.loadouts.katana).filter((_,i)=>i!==pos),original.filter((_,i)=>i!==pos))
     assert(!G.arsenal.legal(migrated,migrated.loadouts.katana,'katana'));assert(list(migrated).includes('lord_0'))
     const afterMigrate=owner(migrated);assert.equal(owner(G.migrate(migrated)),afterMigrate)
-    console.log('Actual Scarlet Moon victory, first-win soul + separate contract, then selected fox assist in optional Peony Court; old active form migrated idempotently.')
+    console.log('Actual Moonbreaker victory, first-win soul + separate contract, then selected fox assist in optional Peony Court; old active form migrated idempotently.')
   }
   // Unit-only entitlement and loadout checks. These do not mint progress in
   // the playable scenario or give a first-run player any extra cards.

@@ -77,7 +77,9 @@ function checkSettledCycle(mode){
   assert.deepEqual(clone(j.receipt),saved.receipt)
   setRemaining(120000)
   for(let i=0;i<2;i++){
-    assert.match(j.bossReason(),/重生还需 .* 秒/);frozen(s,balance)
+    assert.equal(s.node,43);assert.equal(j.bossReason(),'')
+    assert(s.bosses['0:26']&&!s.bosses['0:43']&&G.cycleFor(s,'lord_0').defeated)
+    frozen(s,balance)
     assert.deepEqual(clone(j.receipt),saved.receipt)
   }
   j.leave()
@@ -85,7 +87,7 @@ function checkSettledCycle(mode){
   assert.equal(stored.receipt,null)
   assert.deepEqual(cycle(stored.state),won);assert.equal(stored.state.rng,saved.state.rng)
   j=resume();s=j.state;assert.equal(j.receipt,null);frozen(s,balance)
-  const tile=j.map.zones.get(43).bossTile,pos={x:tile.x,y:tile.h,z:tile.z}
+  const tile=j.map.zones.get(26).bossTile,pos={x:tile.x,y:tile.h,z:tile.z}
   for(let i=0;i<2;i++){
     assert(j.enter(pos,0)?.ok)
     assert.match(j.bossReason(),/重生还需 .* 秒/)
@@ -105,6 +107,7 @@ function checkSettledCycle(mode){
   assert.equal(j.bossReason(),'');j.save();j=resume();s=j.state
   assert.deepEqual(clone(cycle(s)),fresh);assert.equal(s.rng,dice.rng);assert.equal(rewards(s),balance)
   assert(j.enter(pos,0)?.ok);assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0')
+  assert.equal(G.court.pursuit(s.battle.enemies[0],1).power,.72,'rematch keeps full pursuit damage')
   assert.deepEqual(clone(s.battle.challengeTargets).slice(1),next);assert.deepEqual(clone(cycle(s)),fresh)
   assert.deepEqual(clone(s.fragments),saved.state.fragments)
 }

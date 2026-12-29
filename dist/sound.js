@@ -175,6 +175,21 @@ export function ambience(music){
         const melody={win:[293.66,440,554.37,659.26,880],lose:[246.94,196,146.83,123.47],heal:[523.25,659.26,987.77],cut:[73.42,110,587.33],vanish:[392,293.66,146.83]}[kind]
         melody.forEach((n,i)=>{chime(n,kind==='heal'?.92:1.52,.089,i*.087);chime(n*2.003,.91,.021,.021+i*.087)})
       }
+      if(kind==='collapse'){
+        // A deep footfall, a rolling crack and the delayed chips of the stone ring.
+        chime(54,.93,.32)
+        for(const [delay,hz,end,span,volume] of [[0,640,58,1.18,.66],[.027,3900,212,.39,.26],
+          [.11,1240,450,.17,.15],[.19,2900,510,.15,.09],[.34,890,335,.29,.11],[.56,1830,590,.18,.063]]){
+          const t=ctx.currentTime+delay,crack=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+          crack.buffer=air;filter.type='bandpass';filter.Q.value=.54
+          filter.frequency.setValueAtTime(hz,t);filter.frequency.exponentialRampToValueAtTime(end,t+span*.57)
+          gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(volume,t+.007)
+          gain.gain.exponentialRampToValueAtTime(.0001,t+span)
+          crack.connect(filter).connect(gain).connect(master)
+          crack.start(t,Math.random()*3,span);tail(crack,t+span)
+        }
+        return
+      }
       const slide=kind==='slide',rift=kind==='rift',heavy=kind==='sweep',arrow=kind==='release'
       if(arrow){chime(468,.34,.106);chime(936,.162,.055,.016)}
       if(rift){chime(69,.319,.239);chime(1364,.442,.071)}

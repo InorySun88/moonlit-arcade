@@ -312,7 +312,12 @@ export function magic(scene,blade){
     const release=sealed?0:min(1,(t-releaseAt)*2.33)
     const r=h*(1-(1-open)**3+.043*burst+.51*release)
     blood.position.copy(root.position);blood.position.y+=h*(.856-.32*low)
-    blood.scale.set(r,r*(1.018-.36*low),r*(.683+.131*low))
+    // A quadruped's head projects beyond the front feet. Centre the ward at the shoulders.
+    if(actor.id==='lord_0'){
+      blood.position.x+=sin(root.rotation.y)*h*.59
+      blood.position.z+=cos(root.rotation.y)*h*.59
+      blood.scale.set(r,r*(1.018-.36*low),r)
+    }else blood.scale.set(r,r*(1.018-.36*low),r*(.683+.131*low))
     u.pulse.value=burst*burst+release*.48
     u.crack.value=1-(actor.integrity??1)
     u.power.value=(1-.794*low)*(1-release)*(.67+.094*sin(3*t)+.32*burst)

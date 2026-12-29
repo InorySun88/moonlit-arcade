@@ -39,7 +39,7 @@ for(const col of [1,2,3]){
  for(const [x,y] of galleryPairs){assert.equal(route.pair(s,x,y),'chapel');assert.equal(route.pair(s,y,x),'chapel')}
  assert.equal(route.pair(s,galleryPairs[0][0],galleryPairs[1][1]),'deny-pair') // never pair opposite towers
  assert.equal(s.roomExploration.chapterTwoSealRoute.towerMask,3)
- assert.equal(s.bosses['0:43'],undefined)
+ assert.equal(s.bosses['0:26'],undefined)
  assert.equal(s.chapterOneCleared,undefined)
 }
 // Explicit new/legacy snapshots, and an old victory cannot leak into NG+.
@@ -211,12 +211,12 @@ function streetCompass(j){
  // behind a locked gate can leave but cannot get back in.
  j.afterErase(false);j.begin({newGame:true})
  // These upstream facts affect admission to the test district, not its gates.
- j.state.bosses['0:43']=true;enterCity(j)
+ j.state.bosses['0:26']=true;enterCity(j)
  Object.assign(player,point(inside));j.enter(player,0);sample(1,'fresh gates after reset')
  cross(inside,out,true);sample(1,'one-way retreat while west gate is locked')
  cross(out,inside,false);sample(0,'reverse blocked')
  // With identical permissions, a separate run also invalidates the cached tree.
- j.afterErase(false);j.begin({newGame:true});j.state.bosses['0:43']=true;enterCity(j)
+ j.afterErase(false);j.begin({newGame:true});j.state.bosses['0:26']=true;enterCity(j)
  Object.assign(player,point(out));j.enter(player,0);sample(1,'new run with unchanged gates')
 
  // Isolate presentation with real district/door/UI consumers and staged
@@ -292,9 +292,9 @@ function foundryShortcut(j,mode){
  const bits=log.foundry||0,stage=JSON.stringify(r)
  assert(j.interact().cut);assert(lever.open);assert.equal(log.foundry,bits|lever.bit)
  assert.equal(JSON.stringify(r),stage)
- assert(!log.keepWindSeal&&!log.clockNeedleSeal&&!j.state.bosses['0:43']&&!j.state.chapterOneCleared)
+ assert(!log.keepWindSeal&&!log.clockNeedleSeal&&!j.state.bosses['0:26']&&!j.state.chapterOneCleared)
  if(mode==='challenge'){
-   assert.match(j.prompt(),/绯月/);assert(!j.interact().ok);assert(!j.passage())
+   assert.match(j.prompt(),/裂城兽/);assert(!j.interact().ok);assert(!j.passage())
    const far=j.area(5).ports.find(p=>p.to===11&&p.room===water.dest&&p.dest===water.room)
    for(const method of ['paired','atlas'])assert(!j.travel(5,point(far.cell),0,method).ok)
    assert.equal(j.state.zone,11)
@@ -304,6 +304,6 @@ function foundryShortcut(j,mode){
 for(const mode of ['challenge','all-cards']){
  const comp=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,311,mode)
  comp.begin({newGame:true})
- if(mode==='challenge')comp.state.bosses['0:43']=true // only seed the prerequisite to reach this district
+ if(mode==='challenge')comp.state.bosses['0:26']=true // only seed the prerequisite to reach this district
  enterCity(comp);streetCompass(comp);foundryShortcut(comp,mode)
 }

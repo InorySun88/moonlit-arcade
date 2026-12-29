@@ -367,9 +367,9 @@ function migrate(s){
   migrateBlade(s.battle)
   arts.refresh(s.battle,cards)
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
+  chapter.win(s)
   if(s.campaignMode===chapter.mode){
     migrateDaggerCycle(s.battle)
-    chapter.win(s)
     G.restoreSunMastery(s)
     unlock(s)
     refresh(s)

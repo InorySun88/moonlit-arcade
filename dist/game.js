@@ -444,7 +444,7 @@ async function boot(){
   let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner})
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner,takeCourtBoss:events.takeCourtBoss})
   let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave'),retiredDialog=$('retiredSaveGate')
   const retiredGate=bindRetiredSaveGate(retiredDialog,txt,()=>window.localStorage,()=>$('play').focus({preventScroll:true}))
@@ -1279,7 +1279,7 @@ async function boot(){
     }
     guide()
     if(view!=='walk'||ride||staged||vista||duel.active)U.cutaway.value.y=0
-    const firstFoe=events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw)
+    const firstFoe=events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw,audio.effect)
     if(firstFoe){
       foePoint.copy(firstFoe.root.position);foePoint.y+=firstFoe.height+.18;foePoint.project(camera)
       foeLabel.hidden=Math.abs(foePoint.z)>1||Math.abs(foePoint.x)>.92||Math.abs(foePoint.y)>.82

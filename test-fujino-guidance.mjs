@@ -473,7 +473,7 @@ function checkRavenWarlord(mode,key,raw){
   const target=m.zones.get(45).bossTile
   assert.equal(target.cell,5)
   walk.reach(target)
-  const fox=s=>[!!s.bosses['0:43'],!!s.chapterOneCleared,!!s.demoComplete,
+  const fox=s=>[!!s.bosses['0:26'],!!s.chapterOneCleared,!!s.demoComplete,
     !!s.regionMarks.key_moon,s.relics.includes('月影钥匙'),s.bossCopies.boss_lord_0||0,
     s.bestiary.lord_0?.kills||0,s.fragments.lord_0||0]
   const untouched=[false,false,false,false,false,0,0,0]
@@ -538,7 +538,7 @@ function checkRoute(mode,stopAtAssist=false){
     j.suspend()
     return {mode,key,assistReady}
   }
-  assert(!s.bosses['0:43']&&!s.chapterOneCleared&&!w.postern.open&&!j.passage())
+  assert(!s.bosses['0:26']&&!s.chapterOneCleared&&!w.postern.open&&!j.passage())
   assert(!j.travel(1,point(entry.cell),0).ok)
   assert(j.interact().ok&&w.postern.open)
   assert(!(s.roomExploration.outerWall&crossed),'opening the postern is not an Avenue visit')
@@ -582,7 +582,7 @@ function checkRoute(mode,stopAtAssist=false){
   cross(front,outside);cross(outside,front)
   if(mode==='all-cards')checkRavenWarlord(mode,key,saved.get(key))
   cross(front,outside)
-  assert(!s.bosses['0:43']&&!s.chapterOneCleared&&!s.bossCopies.boss_lord_0&&!s.bestiary.lord_0?.kills&&
+  assert(!s.bosses['0:26']&&!s.chapterOneCleared&&!s.bossCopies.boss_lord_0&&!s.bestiary.lord_0?.kills&&
     !s.regionMarks.key_moon&&!s.relics.includes('月影钥匙'),'no fox victory, key, card or chapter clear')
   if(mode==='challenge')assert(!G.arsenal.arm(s,'daggers').ok,'bypass is not a weapon unlock')
   assert(wallTarget(map,s,w.gate.trigger)===w.gate.trigger,'front entrance is usable from its landing');back();secret(j)

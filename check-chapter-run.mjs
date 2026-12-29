@@ -89,7 +89,7 @@ function campaign(seed,kind,route){
       // Observe actual enemy damage, defence cards and thresholds. Never modify the pilot.
       t.crownTelemetry={guardCards:0,shieldAbsorbed:0,evades:0,phases:0}
     }
-    const chapter=!s.bosses['0:43']
+    const chapter=!s.bosses['0:26']
     if(chapter)assert.equal(b.arm,'katana')
     let turns=0
     while(s.battle&&turns++<150){
@@ -118,7 +118,7 @@ function campaign(seed,kind,route){
     t.turns=turns;t.endHP=s.hp;t.damageTaken=b.damageTaken;t.potions=b.potionsUsed;t.win=j.receipt?.outcome==='win';battles.push(t)
     for(const g of Object.values(start.gear))if(g)gearUsed[g.join(':')]=true
     if(!t.win){assert(s.gameOver);stopped=true;return}
-    if(t.kind==='lord'){assert(s.bosses['0:43']);done=true;return}
+    if(t.kind==='lord'){assert(s.bosses['0:26']);done=true;return}
     j.leave();const r=j.enter(p,0);assert(r?.ok!==false,r?.reason);pack()
   }
   function step(t){return stepPoint(point(t),t)}
@@ -281,7 +281,7 @@ function campaign(seed,kind,route){
     training=false
   }
   if(!w.clock.open)unlock(w.clock)
-  if(!stopped){reach(tile(33));if(!stopped)reach(tile(43))}
+  if(!stopped){reach(tile(33));if(!stopped)reach(j.map.zones.get(26).bossTile)}
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)
   const royalReturnGates=w.seals.filter(g=>['774-766','776-773','791-795','819-823','817-820','840-843'].includes(g.key)&&g.open).length

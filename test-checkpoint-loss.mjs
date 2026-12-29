@@ -75,7 +75,7 @@ export function checkCheckpointLoss({G,make,newMemory}){
     let summons=[],win
     if(limited){
       prepareRankedCrown({G,j,home,go,chest})
-      go(j.map.zones.get(43).bossTile);assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0')
+      go(j.map.zones.get(26).bossTile);assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0')
       for(let i=0;s.battle&&i<150;i++)assert(j.dispatch({type:'auto'}).ok)
       win=j.receipt;assert.equal(win.outcome,'win');j.leave()
       summons=Object.entries(s.summonOwned.boss_lord_0)

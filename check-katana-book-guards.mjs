@@ -73,7 +73,7 @@ export function checkBookGuards({G,journey,battle}){
     ok(j.dispatch({type:'weaponDeck',family:'katana',cards}))
     const pos=t=>({x:t.x,y:t.h??t.y,z:t.z})
     if(kind==='fox'){
-      const z=j.map.zones.get(43);ok(j.enter(pos(z.bossTile||z.cells[0]),0));assert(j.prompt().startsWith('挑战'));ok(j.interact())
+      const z=j.map.zones.get(26);ok(j.enter(pos(z.bossTile||z.cells[0]),0));assert(j.prompt().startsWith('挑战'));ok(j.interact())
     }else{
       ok(j.enter(pos(j.map.curtain.gate.trigger),0));ok(j.interact())
       ok(j.travel(1,pos(j.area(1).ports[0].cell),0))
@@ -125,7 +125,7 @@ export function checkBookGuards({G,journey,battle}){
   for(const second of [false,true])for(const [phantom,step] of [[false,false],[false,true],[true,false],[true,true]]){
     const q=encounter(phantom,step),{s,b}=q,u=b.enemies[0]
     const t=cfg(b,u).thresholds.find(x=>second?x.id==='phase_2':x.hits>1)
-    if(!second)assert.deepEqual([t.name,t.hits],['狐火·双响',2])
+    if(!second)assert.deepEqual([t.name,t.hits],['双爪裂阵',2])
     charge(s,u,t)
     if(second)b.extraTurns=1
     const expected=phantom?0:G.setThreat(s,u,false,b.heat,+step)
@@ -189,7 +189,7 @@ export function checkBookGuards({G,journey,battle}){
     seek('isshin')
     b.refined=2;b.bookGauge=25;u.atb=1000
     const skill=cfg(b,u).randomSkills.find(x=>x.id==='minor_combo')
-    assert.deepEqual([skill.name,skill.hits],['狐火连袭',2])
+    assert.deepEqual([skill.name,skill.hits],['交错双撕',2])
     const key=(b.actionCount||0)+':'+G.bossPhase(s)+':'+b.armorBroken
     b.plannedIntent={key,type:skill.id,name:skill.name,mult:skill.power,phaseAttack:1,customSkill:structuredClone(skill)}
     assert.equal(G.intent(s).customSkill.id,skill.id)

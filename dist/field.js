@@ -104,7 +104,14 @@ export function fieldEvents(scene,trip,kit,tex){
     if(!shownLesson||trip.lessonPost)return
     lord?.release();lord=shownLesson=previous=null;gifts.visible=false
   }
-  function update(view,t,player,yaw){
+  // Move the loaded rig into the arena, including any in-flight quality change.
+  function takeCourtBoss(){
+    if(lord?.id!=='lord_0'||map!==trip.map)return
+    const actor=lord
+    lord=previous=null;gifts.visible=false
+    return actor
+  }
+  function update(view,t,player,yaw,effect){
     retireLesson()
     map=trip.map
     const active=view==='walk'
@@ -112,8 +119,8 @@ export function fieldEvents(scene,trip,kit,tex){
     if(!trip.active||!active||!tile||tile.tower){
       outer.hide();gifts.visible=false
       previous=null
-      // A duel builds a separate garden lord. Avoid keeping its field copy through a quality switch.
-      if(lord?.id==='lord_6'&&(view==='duel'||view==='title')){
+      // The arena builds a separate body. Do not hold two sets of skins on a quality switch.
+      if((lord?.id==='lord_6'||lord?.id==='lord_0')&&(view==='duel'||view==='title')){
         lord.release()
         lord=null
       }else if(lord){
@@ -129,6 +136,7 @@ export function fieldEvents(scene,trip,kit,tex){
     if(tile!==previous||lesson!==shownLesson||tile.zone.champion&&trip.guardPost===tile&&champion!==tile){
       previous=tile;shownLesson=lesson
       const isBoss=isLord(room)&&!trip.clearedBoss(tile)
+      if(map.curtain?.court?.intact&&trip.state.bosses['0:26'])map.curtain.court.settle()
       const loot=trip.prompt()==='开启宝箱'
       champion=!isLord(room)&&!loot&&nearbyChampion(tile)
       const id=isBoss?enemyId(room):lesson?trip.sentryId(lesson):champion?champion.zone.champion.id:null
@@ -137,14 +145,15 @@ export function fieldEvents(scene,trip,kit,tex){
       }
       if(id&&!lord){
         holdModel=false
-        lord=createFoe(id,tex,readFieldModel,{scene,trip,role:'field'})
+        lord=createFoe(id,tex,id==='lord_0'?undefined:readFieldModel,{scene,trip,role:'field'})
         lord.id=id
         if(lord.lordScale)lord.root.scale.setScalar(lord.lordScale)
         scene.add(lord.root)
       }
       if(isBoss){
         const f=tile.zone.focus
-        if(lord.lordScale)placement.set(f.x+.43,tile.h,f.z+(map.area.id ? .64:2.87))
+        if(id==='lord_0')placement.set(f.x-3.35,tile.h,f.z-2.84)
+        else if(lord.lordScale)placement.set(f.x+.43,tile.h,f.z+(map.area.id ? .64:2.87))
         else placement.set(f.x+(map.area.id ? .33 : 1.28),tile.h,f.z+(map.area.id ? -1.62 : 2.68))
       }else if(champion){
         placement.set(champion.x,champion.h,champion.z)
@@ -188,7 +197,8 @@ export function fieldEvents(scene,trip,kit,tex){
       lord.root.position.copy(placement)
       if(lord.style?.flying)lord.root.position.y+=.161+(guard?0:.063*sin(2*t))
       lord.root.rotation.y=guard?guard.yaw:Math.atan2(player.x-placement.x,player.z-placement.z)
-      lord.pose(t)
+      if(lord.fieldPose)lord.fieldPose(t,cos(yaw+lord.root.rotation.y)>.68,effect)
+      else lord.pose(t)
       const scale=lord.lordScale||1
       beam.position.set(0,1.11*scale,.47*scale)
       beam.color.setHex(lord.energy)
@@ -209,15 +219,15 @@ export function fieldEvents(scene,trip,kit,tex){
   function blocks(x,z,from){
     if(!giant())return false
     const d=(x-placement.x)**2+(z-placement.z)**2
-    return d<2.24**2&&d<(from.x-placement.x)**2+(from.z-placement.z)**2
+    return d<(lord.id==='lord_0'?3.18:2.24)**2&&d<(from.x-placement.x)**2+(from.z-placement.z)**2
   }
   function tilt(player,yaw,radius,fov){
     if(!giant())return 0
     const x=placement.x-player.x,z=placement.z-player.z,d=Math.hypot(x,z)
     const facing=(x*sin(yaw)-z*cos(yaw))/Math.max(.01,d)
-    const gaze=Math.atan2(lord.lordScale*1.62-1.36,d+radius)
+    const gaze=Math.atan2(lord.lordScale*(lord.id==='lord_0'?3.01:1.62)-1.36,d+radius)
     return fade(facing,.58,.94)*Math.max(0,.068+gaze-fov*PI/720)
   }
   gifts.visible=false
-  return {update,retireLesson,blocks,tilt}
+  return {update,retireLesson,takeCourtBoss,blocks,tilt}
 }

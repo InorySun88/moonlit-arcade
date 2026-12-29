@@ -289,7 +289,7 @@ function explore(map,kit){
     const w=map.curtain,gates=w?[w.royal,w.outer,w.tree]:map.avenuePlan.seals.slice(0,2)
     if(w)w.winch.open=w.breach.open=w.clock.open=true
     if(w?.ruins)w.ruins.forge.open=w.ruins.cart.open=true // both detours completed
-    const boss=map.curtain?map.zones.get(43).cells[0]:map.zones.get(44).center
+    const boss=map.curtain?map.zones.get(26).bossTile:map.zones.get(44).center
     for(let mask=0;mask<1<<gates.length;mask++){
       gates.forEach((gate,i)=>gate.open=!!(mask&(1<<i)))
       const tree=wallDirections(map,boss),p=point(map.zones.get(0).cells[0])
@@ -303,10 +303,10 @@ function explore(map,kit){
         if(mask<5){
           assert.equal(trail.indexOf(w.jump.to),w.ruins?82:162,'approach to the Observatory')
           assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),w.ruins?110:147,'first four-floor descent')
-          assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),7,'front gate to the lord')
+          assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),3,'front gate to the lord')
         }else{
           assert(!trail.includes(w.jump.to)&&!trail.includes(w.clock.trigger))
-          assert.equal(tree.get(t).steps,[54,40,40][mask-5],'fallen-tree shortcut')
+          assert.equal(tree.get(t).steps,[48,34,34][mask-5],'fallen-tree shortcut')
         }
       }
       const limit=Math.ceil((tree.get(t).steps+1)*span/.11)

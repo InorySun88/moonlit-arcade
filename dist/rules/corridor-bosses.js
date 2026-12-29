@@ -110,6 +110,7 @@ function prepareChapterFoes(s,b,ctx){
   const e=b.enemies[0],d=b.monsterData[e.monsterId]?.demoStats
   if(d)Object.assign(e,G._internals.monsterStats(d,e.level,e.kind))
   if(isLord&&firstExpedition)e.speed=Math.round(e.speed*4.3)
+  if(fieldLord&&firstExpedition)e.pursuitPower=.66
   G._internals.loadEnemy(s,0)
 }
 function areaLevel(s,z){
@@ -190,7 +191,7 @@ const pursuits={
   court_ember:['回燃',16,.66],court_thread:['牵丝',8,.76],court_tide:['回潮',10,.78],
   court_frost:['冰裂',8,.74],court_raven:['追雷',10,.68],court_moth:['磷光',12,.66],
   court_bull:['踏碎',8,.84],court_gear:['连齿',10,.74],court_grove:['缠枝',8,.76],
-  court_drake:['余烬',14,.78],lord_0:['狐火追魂',15,.72]
+  court_drake:['余烬',14,.78],lord_0:['逐猎',15,.72]
 }
 // Use the area's existing ids for quests, contracts, collection cards and saved kills.
 const effects={bleed,slow,fury,ward,mend}
@@ -274,12 +275,21 @@ monsters[keeper]={
 }
 G.MONSTERS[keeper]={...monsters[keeper],family:G.MONSTERS.lord_0.family}
 pursuits[keeper]=['劝酒',14,.71]
+// The court keeps its encounter ID, loot, Scarlet Moon contract and cooldown.
+Object.assign(base,{
+  name:'裂城兽',art:'art/moonbreaker.webp',
+  notes:'它挣断了锁在双角上的铁链，一爪踏碎瓮城的双月石环。如今两座工坊之间只剩地裂，爪印一直延伸到中庭的老树下。',
+  randomSkills:base.randomSkills.map((m,i)=>({...m,name:['裂爪横扫','交错双撕','伏角固守'][i]})),
+  burstSkill:{...base.burstSkill,name:'碎月崩城'},
+  thresholds:phaseSkills('moonbreaker',[{name:'破门挑角'},{name:'双爪裂阵',hits:2},{name:'碎月崩城'}])
+})
+for(const [key,p] of Object.entries(base.phases))
+  p.art=key==='normal'?base.art:'art/moonbreaker_'+key+'.webp'
+Object.assign(G.MONSTERS.lord_0,base)
 for(const [id,d] of Object.entries(monsters)){
   if(!d.bossRules)continue
-  if(id==='lord_0'||/^secret_0_[012]$/.test(id)){
-    const secret=id!=='lord_0'
-    d.thresholds=phaseSkills(secret?'briar':'fox',[d.thresholds[0],d.thresholds[2],d.thresholds[4]],secret?Number(id.at(-1)):-1)
-  }
+  if(/^secret_0_[012]$/.test(id))
+    d.thresholds=phaseSkills('briar',[d.thresholds[0],d.thresholds[2],d.thresholds[4]],Number(id.at(-1)))
   d.hpFactor=d.fieldBoss?5:id.startsWith('secret_')?6:7
   Object.assign(G.MONSTERS[id],{hpFactor:d.hpFactor,thresholds:d.thresholds,demoStats:d})
 }
@@ -292,6 +302,6 @@ for(const [key,c] of Object.entries(book.cards))if(c.summonOwner){
 function pursuit(e,turn){
   const [name,heat,power]=pursuits[e.monsterId]||['追击',10,.72]
   const buff=e.stage?.buff
-  return {name,heat:e.heatedTurn===turn?0:heat+(buff?.heat||0),power:power*(1+(buff?.chase||0)/100),id:e.monsterId+'_pursuit'}
+  return {name,heat:e.heatedTurn===turn?0:heat+(buff?.heat||0),power:(e.pursuitPower??power)*(1+(buff?.chase||0)/100),id:e.monsterId+'_pursuit'}
 }
 G.court={prepareChapterFoes,charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,answerPower,answerCost,shieldRule}

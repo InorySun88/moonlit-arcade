@@ -1,4 +1,4 @@
-// Deterministic transport interruption, priority isolation and retry for the two Rider exports.
+// Deterministic transport interruption, priority isolation and retry for the overlapping Avenue Rider and Chapel Bishop exports.
 // A tiny stock binary triangle also makes accidental sharing of decoded resources observable.
 import assert from 'node:assert/strict'
 import {behind,readCharacterModel} from './dist/character-model.js'
@@ -12,11 +12,11 @@ glb.fill(32,20,20+len);text.copy(glb,20);Buffer.from(new Float32Array([0,0,0,1,0
 const native=globalThis.fetch,requests=[],turn=()=>new Promise(resolve=>setImmediate(resolve))
 // A transport may resolve even after abort: an old completion must not evict its replacement.
 globalThis.fetch=(url,options)=>new Promise((resolve,reject)=>requests.push({url,options,resolve,reject}))
-const read=(tier='lite')=>{const c=new AbortController(),p=readCharacterModel('lord_1',tier,c.signal);return {c,p}}
 const take=()=>{assert.equal(requests.length,1);return requests.shift()}
 const finish=r=>{const data=Uint8Array.from(glb).buffer;r.resolve({ok:true,arrayBuffer:async()=>data});return data}
 const rejectCase=async(a,b)=>{await Promise.all([assert.rejects(a.p,/offline/),assert.rejects(b.p,/offline/)])}
-try{
+async function verify(id,stem){
+  const read=(tier='lite')=>{const c=new AbortController(),p=readCharacterModel(id,tier,c.signal);return {c,p}}
   let a=read(),b=read(),r=take(),ca=assert.rejects(a.p,{name:'AbortError'}),cb=assert.rejects(b.p,{name:'AbortError'})
   a.c.abort();assert(!r.options.signal.aborted);b.c.abort();assert(r.options.signal.aborted);await Promise.all([ca,cb])
   a=read();const fresh=take();finish(r);await turn();b=read();assert.equal(requests.length,0)
@@ -36,10 +36,14 @@ try{
     behind[key]=value;group.push(read());delete behind[key]
   }
   assert.equal(requests.length,6);assert.deepEqual(requests.map(r=>r.url.pathname.split('/').at(-1)),
-    ['Rider-Field.glb','Rider.glb',...Array(4).fill('Rider-Field.glb')])
+    [stem+'-Field.glb',stem+'.glb',...Array(4).fill(stem+'-Field.glb')])
   assert.equal(requests[2].options.priority,'low');assert.equal(requests[3].options.credentials,'omit')
   assert.equal(requests[4].options.integrity,'sha256-guard');assert.equal(requests[5].options.headers['X-Mode'],'test')
   for(const r of requests.splice(0))finish(r)
   const assets=await Promise.all(group.map(c=>c.p));for(const o of assets){const m=mesh(o);m.geometry.dispose();m.material.dispose()}
-  console.log('Rider concurrent source identity, independent consumers, cancellation, failure/eviction, tiers and fetch policy passed.')
+}
+try{
+  await verify('lord_1','Rider')
+  await verify('lord_2','Bishop')
+  console.log('Rider and Bishop concurrent source identity, independent consumers, cancellation, failure/eviction, tiers and fetch policy passed.')
 }finally{globalThis.fetch=native;delete behind.priority;delete behind.credentials;delete behind.integrity;delete behind.headers}

@@ -247,7 +247,7 @@ export function testMode(mode,earned,onSave=()=>{}){
  }
 }
 if(import.meta.url==='file://'+process.argv[1]){
- const{storyCases}=await import('./check-fujino-guidance.mjs')
+ const storyCases=(await import('./test-fujino-guidance.mjs')).makeFujinoAssistCases()
  for(const c of storyCases){testSaveNamespaces(c.mode,c.assistReady);testMode(c.mode,c.assistReady)}
 }
 

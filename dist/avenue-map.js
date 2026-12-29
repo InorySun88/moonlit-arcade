@@ -210,9 +210,44 @@ export const surveyFrame=area=>area.keep?{x:-950,z:-1910,w:960,d:890}:area.surve
 // Cell footprints are fixed when a surveyed district is built. Only retain the
 // outline; gate colours, bridges, labels and the current room stay live.
 const surveyPaths=new WeakMap()
-function surveyPath(z){
+function surveyPath(z,trace=roomPath){
   let path=surveyPaths.get(z)
-  if(path===undefined){path=roomPath(z);surveyPaths.set(z,path)}
+  if(path===undefined){path=trace(z);surveyPaths.set(z,path)}
+  return path
+}
+// Survey footprints already contain an ordered grid of walkable cells. Trace
+// only exposed sides; shared sides never reach the SVG. Keep cell/edge order
+// so corners that touch at a single point still form the original loops.
+function cellarOutline(zone){
+  const cells=zone.cells
+  if(!cells.length||zone.w!=null||cells.some(c=>c.log))return roomPath(zone)
+  let u=Infinity,v=Infinity,U=-Infinity,V=-Infinity
+  for(const c of cells){u=Math.min(u,c.u);v=Math.min(v,c.v);U=Math.max(U,c.u);V=Math.max(V,c.v)}
+  const stride=U-u+3,size=stride*(V-v+3)
+  if(!Number.isSafeInteger(size)||size>4096)return roomPath(zone)
+  const occupied=new Uint8Array(size),at=c=>(c.v-v+1)*stride+c.u-u+1
+  for(const c of cells){const i=at(c);if(occupied[i])return roomPath(zone);occupied[i]=1}
+  const next=new Map()
+  function edge(a,b){let ends=next.get(a);if(ends)ends.push(b);else next.set(a,[b])}
+  for(const c of cells){
+    const i=at(c)
+    if(!occupied[i-stride])edge(i,i+1)
+    if(!occupied[i+1])edge(i+1,i+stride+1)
+    if(!occupied[i+stride])edge(i+stride+1,i+stride)
+    if(!occupied[i-1])edge(i+stride,i)
+  }
+  let path=''
+  while(next.size){
+    const start=next.keys().next().value
+    let a=start
+    do{
+      path+=(a===start?'M':'L')+(a%stride+u-1)+' '+(Math.floor(a/stride)+v-1)
+      const ends=next.get(a)
+      if(ends.length===1)next.delete(a)
+      a=ends.pop()
+    }while(a!==start)
+    path+='Z'
+  }
   return path
 }
 export function cellarDiagram(area,here,overview=false){
@@ -223,7 +258,7 @@ export function cellarDiagram(area,here,overview=false){
   const frame=overview?[x,z-210,w,d+420]:[x,z,w,d]
   let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+frame.join(' ')+'" text-anchor="middle">'
   svg+='<rect x="'+x+'" y="'+frame[1]+'" width="'+w+'" height="'+frame[3]+'" fill="#081320"/>'
-  svg+=footprints(area,0,7.6,7.6,z=>color(z.b),overview?.96:.76,surveyPath)
+  svg+=footprints(area,0,7.6,7.6,z=>color(z.b),overview?.96:.76,area.vintage?z=>surveyPath(z,cellarOutline):surveyPath)
   const line=(a,b)=>'M'+point(a)+'L'+point(b)
   svg+='<g pointer-events="none">'
   for(const s of area.steps){

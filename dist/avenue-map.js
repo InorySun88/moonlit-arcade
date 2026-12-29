@@ -152,7 +152,9 @@ function traceRoad(area){
     for(let t=cart.seen?cart.watch:area.curtain.breach.trigger;t;t=way.get(t)?.to)road.add(t.id)
     return road
   }
-  const goal=area.routeTarget?.(area.zones.get(0).center)||area.curtain?.gate.trigger||area.zones.get(43).center
+  const current=area.routeTarget?.(area.zones.get(0).center)
+  if(current===null)return new Set() // Completed Avenue route: no active road to highlight.
+  const goal=current||area.curtain?.gate.trigger||area.zones.get(43).center
   const tree=wallDirections(area,goal,!area.curtain||area.curtain.clock.open)
   const road=new Set()
   if(area.curtain&&!area.curtain.breach.open){

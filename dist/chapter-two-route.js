@@ -7,6 +7,7 @@ export const doors=Object.freeze({
   keepChapelMirror:['10:30:3','2:113:1'],clockChapelMirror:['11:30:57','2:116:1'],archive:['3:10:8','2:20:40']
 })
 const lower=[doors.keep,doors.clock],chapel=[doors.chapel,doors.keepPorch,doors.clockPorch,doors.keepChapelMirror,doors.clockChapelMirror,doors.archive]
+const galleryMirrors=[['2:33:23','2:117:5'],['2:34:33','2:127:5']]
 const lane=new Map([['1:56:4','1:48:1'],['1:56:5','1:48:2'],['1:56:6','1:48:3']])
 const loc=k=>k.split(':').map(Number),on=(p,a,b)=>p[0]===a&&p[1]===b
 const matches=(p,a,b)=>on(p,a,b)||on(p,b,a)
@@ -14,6 +15,7 @@ const seen=(s,z)=>s.zone===z||Object.keys(s.visited||{}).some(k=>k.startsWith(z+
 const cycle=s=>s.ngPlus||1,has45=s=>s.cleared?.['1:45']===true&&((s.roomWins?.['1:45']||0)>0||(s.bestiary?.secret_1_0?.kills||0)>0),
   has49=s=>s.worldState?.receipts?.wing_1_49?.status==='done',has158=s=>s.roomExploration?.avenue158GuardDefeated===true,
   has44=s=>s.bosses?.['1:44']===true
+export const oneSeal=s=>(s.roomExploration?.keepWindSeal===true)!==(s.roomExploration?.clockNeedleSeal===true)
 export const hasBoth=s=>s.roomExploration?.keepWindSeal===true&&s.roomExploration?.clockNeedleSeal===true
 const record=s=>{const r=s.roomExploration?.chapterTwoSealRoute;return r?.version===1&&r.cycle===cycle(s)?r:null}
 export function install(s,legacy=false){
@@ -26,9 +28,10 @@ export function install(s,legacy=false){
 }
 export const discovered=s=>record(s)?.step===7||!!record(s)?.legacyChapel
 export const readyFor44=s=>!!record(s)?.legacyChapel||has44(s)||((record(s)?.step||0)>=5&&has45(s)&&has49(s)&&has158(s))
-export const sealText=s=>!discovered(s)?'请先沿大道调查礼拜堂北扉。':
+export const discoveryHint=['Follow the Avenue and inspect the chapel entrance first.','请先沿大道调查礼拜堂北扉。']
+export const sealText=s=>!discovered(s)?discoveryHint[1]:
   hasBoth(s)?'两道封印均已解除。':`礼拜堂封印：听风楼 ${s.roomExploration?.keepWindSeal===true?'已解':'未解'} · 金针望台 ${s.roomExploration?.clockNeedleSeal===true?'已解':'未解'}`
-export const sealTextEn=s=>!discovered(s)?'Follow the Avenue and inspect the chapel entrance first.':
+export const sealTextEn=s=>!discovered(s)?discoveryHint[0]:
   hasBoth(s)?'Both seals have been released.':`Chapel seals: Listening Tower ${s.roomExploration?.keepWindSeal===true?'released':'sealed'} · Needle Lookout ${s.roomExploration?.clockNeedleSeal===true?'released':'sealed'}`
 const e48=['1:48:9','1:49:1'],e158=['1:26:6','1:158:1'],e40=['1:158:7','1:40:3']
 export function walkReason(s,from,to){
@@ -85,6 +88,9 @@ export function pair(s,from,to){
     if(on(p,to,from)&&discovered(s)&&(r.towerMask&mask))return 'south'
   }
   if(dst===2&&!r.legacyChapel){
+    // Only these two round trips stay inside an already admitted chapel.
+    // Keep every other pair on its own external entry/bolt policy.
+    if(src===2&&r.chapelEntered&&discovered(s)&&hasBoth(s)&&galleryMirrors.some(p=>matches(p,from,to)))return 'chapel'
     if(!chapel.some(p=>on(p,from,to)))return 'deny-pair'
     if(!discovered(s)||!hasBoth(s))return 'deny-seals'
     // Archive admission retains all original entitlement. Lower-tower
@@ -117,7 +123,8 @@ export function localBattleAllowed(s,ctx){
 // Presentation uses the same state, not a second set of quest flags.
 const westChief=1<<3,insideBannerPool=1<<10
 const routeBits=(s,r)=>(r.step||0)|(has45(s)?westChief:0)|(+has49(s)<<4)|(+has158(s)<<5)|(+has44(s)<<6)|(+!!s.roomExploration.keepWindSeal<<7)|(+!!s.roomExploration.clockNeedleSeal<<8)|(+!!r.legacyChapel<<9)|(s.zone===1&&s.node===48?insideBannerPool:0)
-export function revision(s){const r=record(s);return r?routeBits(s,r):0}
+// First chapel entry retires the automatic objective, but changes no path permissions.
+export function revision(s){const r=record(s);return r?routeBits(s,r)|(+!!r.chapelEntered<<11):0}
 
 // Only a bidirectionally unlocked Banner Pool gate can ignore the occupied
 // side. Keep the HUD revision intact; the tree also needs legacy entry rights.
@@ -130,6 +137,7 @@ export function avenueTreeRevision(s){
 export function avenueTarget(s,m,at){
   const r=record(s),tile=(id,c)=>m.zones.get(id)?.cells.find(t=>t.cell===c),centre=id=>m.zones.get(id).center
   if(!r||r.legacyChapel)return centre(has44(s)?43:44)
+  if(r.chapelEntered)return null // An explicit end, not a request for a fallback marker.
   const approach=(a,c,b,k)=>at===tile(a,c)?tile(b,k):tile(a,c)
   switch(r.step){
   case 0:return has45(s)?(at?.id===56?tile(48,2):centre(56)):m.zones.get(45).bossTile||centre(45)
@@ -150,5 +158,17 @@ export function avenueGuide(s){
   if(step===3)return has158(s)?['Proceed through the guard room’s door toward the Revised Score.','从守关房通往改写的乐谱。']:['Defeat the Purple-Hook Captain.','击败紫钩守军长。']
   if(step===4)return ['Follow the eastern route back to Rally Shrine.','沿东院回合军歇所。']
   if(step===5)return has44(s)?['Inspect the chapel entrance.','到礼拜堂北扉调查。']:['Defeat the lord of the Avenue.','击败大道领主。']
+  return sealObjective(s,r)
+}
+function sealObjective(s,r){
+  if(r.chapelEntered||oneSeal(s))return [sealTextEn(s),sealText(s)]
   return hasBoth(s)?['Both seals are released. Return to the chapel.','双封印已解，返回礼拜堂。']:['Inspect the seals in the lower Keep and Clock Tower, in either order.','分别前往主塔、时计塔下层解印，顺序不限。']
+}
+// Only the districts admitted on this route. Legacy travel and the Chapter I
+// cellar/front-gate advice retain their own guidance; never grant progression.
+export function partyRouteGuide(s){
+  if(s.zone===1)return avenueGuide(s)
+  const r=record(s)
+  if(!r||r.legacyChapel||r.step!==7)return
+  if(s.zone===2&&r.chapelEntered||s.zone===10&&(r.towerMask&1)||s.zone===11&&(r.towerMask&2))return sealObjective(s,r)
 }

@@ -27,7 +27,10 @@ const point=V(),sole=[V().set(0,-.11,-.017),V().set(0,-.106,.218)]
 
 // What is drawn around a place, as a tree of triangles. Asks whether any stands between two points.
 function masonry(centre,far){
-  const tris=[],seen=new Set(),m=new T.Matrix4(),s=new T.Sphere(),a=V(),eye=new T.PerspectiveCamera(80,1.6,.035,180)
+  // Keep indexed positions shared by all faces of this instance, in world-space doubles.
+  // Each camera still snapshots exactly the first appearance of an opaque mesh/instance.
+  const meshes=[],seen=new Set(),m=new T.Matrix4(),s=new T.Sphere(),a=V(),eye=new T.PerspectiveCamera(80,1.6,.035,180)
+  let coordinateCount=0,indexCount=0
   for(const y of [2,-3,-7])for(const [dx,dz] of [[0,1],[1,0],[0,-1],[-1,0]]){
     eye.position.set(centre.x-dx*3,centre.y+y,centre.z-dz*3);eye.lookAt(centre.x+dx*2,centre.y+y-1,centre.z+dz*2);eye.updateMatrixWorld()
     world.update(eye.position,.1,eye,centre.y);scene.updateMatrixWorld()
@@ -40,31 +43,41 @@ function masonry(centre,far){
         if(s.copy(g.boundingSphere).applyMatrix4(m).center.distanceTo(centre)-s.radius>far)continue
         const key=g.uuid+m.elements.map(x=>x.toFixed(2));if(seen.has(key))continue
         seen.add(key)
-        for(let j=0,n=index?index.count:p.count;j<n;j+=3){
-          const t=[];for(let k=0;k<3;k++)t.push(...a.fromBufferAttribute(p,index?index.getX(j+k):j+k).applyMatrix4(m).toArray())
-          tris.push(t)
-        }
+        const pos=new Float64Array(p.count*3)
+        for(let j=0;j<p.count;j++)a.fromBufferAttribute(p,j).applyMatrix4(m).toArray(pos,3*j)
+        const corners=new Uint32Array(index?index.count:p.count)
+        for(let j=0;j<corners.length;j++)corners[j]=coordinateCount+3*(index?index.getX(j):j)
+        meshes.push([pos,corners]);coordinateCount+=pos.length;indexCount+=corners.length
       }
     })
   }
+  const pos=new Float64Array(coordinateCount),face=new Uint32Array(indexCount)
+  let start=0,head=0
+  for(const [v,c] of meshes){pos.set(v,start);start+=v.length;face.set(c,head);head+=c.length}
+  meshes.length=0
   const tree=list=>{
-    const b=[0,1,2].map(k=>[Infinity,-Infinity])
-    for(const t of list)for(let i=0;i<9;i++){const e=b[i%3];e[0]=Math.min(e[0],t[i]);e[1]=Math.max(e[1],t[i])}
+    const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]
+    for(const t of list)for(let j=0;j<3;j++){
+      const offset=face[t+j]
+      for(let k=0;k<3;k++){const x=pos[offset+k];b[k]=Math.min(b[k],x);b[k+3]=Math.max(b[k+3],x)}
+    }
     if(list.length<9)return {b,list}
-    const k=[0,1,2].sort((x,y)=>b[y][1]-b[y][0]-b[x][1]+b[x][0])[0],mid=t=>t[k]+t[k+3]+t[k+6]
+    const k=[0,1,2].sort((x,y)=>b[y+3]-b[y]-b[x+3]+b[x])[0],mid=t=>pos[face[t]+k]+pos[face[t+1]+k]+pos[face[t+2]+k]
     list.sort((x,y)=>mid(x)-mid(y));const half=list.length>>1
-    return {b,parts:[tree(list.slice(0,half)),tree(list.slice(half))]}
+    return {b,parts:[tree(list.subarray(0,half)),tree(list.subarray(half))]}
   }
-  const root=tree(tris),ray=new T.Ray(),corner=[V(),V(),V()],hit=V()
+  const order=new Uint32Array(face.length/3)
+  for(let i=0;i<order.length;i++)order[i]=i*3
+  const root=tree(order),ray=new T.Ray(),corner=[V(),V(),V()],hit=V()
   return (from,to)=>{
     const length=from.distanceTo(to),o=from.toArray(),d=to.clone().sub(from).divideScalar(length),e=d.toArray(),open=[root]
     ray.set(from,d)
     while(open.length){
       const {b,list,parts}=open.pop();let lo=0,hi=length
-      for(let k=0;k<3;k++){const u=(b[k][0]-o[k])/e[k],v=(b[k][1]-o[k])/e[k];lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v))}
+      for(let k=0;k<3;k++){const u=(b[k]-o[k])/e[k],v=(b[k+3]-o[k])/e[k];lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v))}
       if(lo>hi)continue
       if(parts){open.push(...parts);continue}
-      for(const t of list){corner.forEach((c,i)=>c.fromArray(t,i*3));if(ray.intersectTriangle(...corner,false,hit)&&hit.distanceTo(from)<length-.02)return true}
+      for(const t of list){corner.forEach((c,i)=>c.fromArray(pos,face[t+i]));if(ray.intersectTriangle(...corner,false,hit)&&hit.distanceTo(from)<length-.02)return true}
     }
     return false
   }

@@ -147,6 +147,15 @@ export function royalCollapse(parts,rocks){
     const {nx,nz,rim}=t.fracture
     const xy=(u,v)=>new T.Vector2(nx*v-nz*u,-nz*v-nx*u)
     const path=rim.map((v,i)=>xy(.95*i-3.8,v))
+    // The low smithy roof looks flush with these two blocked corners. Keep
+    // the rest of each fracture exposed, including its views and legal drops.
+    const corner=t.id===785&&t.v===38&&nz===-1?7:t.id===788&&t.v===40&&nx===-1?1:null
+    if(corner!==null){
+      const at=path[corner],tangent=path[corner+1].clone().sub(path[corner-1]).normalize()
+      const angle=Math.atan2(tangent.y,tangent.x),cx=t.x+at.x,cz=t.z-at.y
+      put(course,m.fracture,cx,t.h+.19,cz,.89,.48,.51,0x797681,angle,0,.034,100)
+      put(bond,m.fracture,cx-.045*tangent.x,t.h+.48,cz+.045*tangent.y,.73,.32,.43,ash,angle,0,-.13,100)
+    }
     const shape=new T.Shape([...path,xy(3.8,-3.8),xy(-3.8,-3.8)])
     const slab=new T.ExtrudeGeometry(shape,{depth:.56,bevelEnabled:false}).rotateX(-PI/2)
     plates.push(slab.translate(t.x-x,t.h-.56,t.z-z))
@@ -191,8 +200,11 @@ function wreckage({layout,m,box,put,cube,kit,lanterns},{spall,timber,scantling,b
   const stone=(x,d,y,w,h,l,tint=iron)=>cast(cube,m.stone,x,d,y,w,h,l,tint)
   const tie=(a,b,w,d)=>beam(timber,m.fracture,at(...a),at(...b),w,d,oak)
   stone(-13,49,-15,81,2,59,0x282b38)
-  for(const [x,d,w,l,h] of [[-12,18,88,19,14],[-49,43,14,47,14],[19,45,12,40,14],[-12,79,60,13,31]]){
-    stone(x,d,h/2-14,w,h,l,0x474458)
+  // Recess the three ground-level plinths beneath the playable floor planes.
+  // The exposed return still reaches 17 m; all four foundations start at -14 m.
+  const plinthTop=-.04,bottom=-14
+  for(const [x,d,w,l,top] of [[-12,18,88,19,plinthTop],[-49,43,14,47,plinthTop],[19,45,12,40,plinthTop],[-12,79,60,13,17]]){
+    stone(x,d,(bottom+top)/2,w,top-bottom,l,0x474458)
   }
   for(const [x,d,y,r,h,n] of [[-10,50,-13,21,16,95],[-20,38,-10,12,17,63],[3,56,-11,9,18,38],[-29,56,-12,9,14,42]]){
     for(let i=0;i<n;i++){

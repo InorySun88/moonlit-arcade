@@ -50,7 +50,10 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
       put(kit.grilleSpike,m.bronze,x+s*.97,g.trigger.h,z+side*.5,.86,1.17,.86,gold)
     }
     for(let i=1;i<=25;i++)bands.push(bar(0,i*.35,1.18,.079,.13))
-    put(cube,m.stone,x,low.h+travel/2,z+side*.73,7.6,travel,.8,slate)
+    // The two outer-wall high landings cover the top of their stone backing.
+    // Shorten it from the top only; its foot, the rungs and collision stay put.
+    const backingHeight=travel-(g.backingTopInset??0)
+    put(cube,m.stone,x,low.h+backingHeight/2,z+side*.73,7.6,backingHeight,.8,slate)
     for(let i=0;i<6;i++)put(cube,m.trim,x,low.h+i*1.48,z+side*.285,7.56,.18,.12,ash)
     const crest=x<0?kit.crownMark:kit.dialRim
     const face=front(put,x,low.h,z,angle)

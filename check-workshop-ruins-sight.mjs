@@ -2,7 +2,7 @@ import fs from 'node:fs';import assert from'node:assert/strict';import * as T fr
 import {seesStair} from './dist/royal-breach.js'
 import {worldPoint} from './dist/workshop-ruins-paths.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8');loadTestRules(read)
-const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:true}),scene=new T.Scene(),model=buildCastle(scene,map,solidKit(JSON.parse(read('sculta.json'))),lighting(scene,{}))
+const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:true}),scene=new T.Scene(),lights=lighting(scene,{}),model=buildCastle(scene,map,solidKit(JSON.parse(read('sculta.json'))),lights)
 function walkTo(t,eye){
  const foot={x:t.x,y:t.h,z:t.z}
  for(let step=0;step<120;step++){
@@ -25,6 +25,35 @@ function viewFrom(t,eye,target,dt=.1){
   objs.push(o)
  })
  return {cam,objs}
+}
+// From the legally walkable upper landing, its paving must be the visible face:
+// a first hit alone is insufficient when the stone top shares the same depth.
+for(const [high,low] of [[508,509],[502,501]]){
+ const ladder=map.curtain.ladders.find(g=>g.trigger.id===high)
+ assert.equal(ladder.foot.id,low)
+ const t=ladder.trigger,eye=new T.Vector3(t.x,t.h+1.69,t.z)
+ assert(map.clear(t.x,t.z,.29,0,t.h),'gallery viewpoint blocked in '+high)
+ const target=dx=>new T.Vector3(t.x+dx,t.h,t.z+3.47)
+ const {objs}=viewFrom(t,eye,target(0)),opaque=objs.filter(o=>!o.material.transparent&&o.material.depthWrite)
+ const hit=q=>new T.Raycaster(eye,q.clone().sub(eye).normalize(),.035,eye.distanceTo(q)+.25).intersectObjects(opaque,false)
+ for(const lane of [-2.5,-.73,2.3]){
+   const q=target(lane),hits=hit(q),p=hits[0]
+   assert(p&&p.object.material===lights.surfaces.floor&&Math.abs(p.point.y-t.h)<.002,'no visible paving at '+high+'/'+lane)
+   const m=new T.Matrix4()
+   const back=hits.find(h=>{
+     if(h.object.material!==lights.surfaces.stone||h.object.geometry.type!=='BoxGeometry')return false
+     h.object.getMatrixAt(h.instanceId,m)
+     return Math.abs(m.elements[12]-t.x)<.02&&Math.abs(m.elements[14]-t.z-3.51)<.02&&m.elements[5]>8
+   })
+   assert(back?.face.normal.y>.99,'missing stone backing behind '+high+'/'+lane)
+   const gap=t.h-back.point.y
+   assert(gap>=.03&&gap<=.045,'ladder backing competes with or pulls away from '+high+': '+gap)
+   const box=back.object.geometry.boundingBox.clone().applyMatrix4(m)
+   assert(Math.abs(box.min.y-ladder.foot.h)<.002&&Math.abs(box.min.x-(t.x-3.8))<.002&&Math.abs(box.max.x-(t.x+3.8))<.002&&
+     Math.abs(box.min.z-(t.z+3.11))<.002&&Math.abs(box.max.z-(t.z+3.91))<.002,'stone foot or footprint moved at '+high)
+ }
+ const blocked=hit(target(1.45))[0]
+ assert(blocked?.object.material===lights.surfaces.edge&&blocked.distance<eye.distanceTo(target(1.45))-.25,'lost the foreground ladder fitting at '+high)
 }
 // Walk into the five false road segments at the Outer Gate. At each real
 // collision plane the player sees low stone, not an apparently open road;

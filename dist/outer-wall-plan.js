@@ -132,7 +132,7 @@ export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
   const sluice={bit:8192,trigger:zones.get(527).cells.at(-1),name:'水脉沉闸'}
   // High landings belong to 01. No first-visit edge reaches them from below.
   const ladders=[[509,508,'主塔',16384],[501,502,'时计塔',32768]].map(([low,high,name,bit])=>
-    ({name:name+'悬梯',bit,trigger:tile(high),foot:tile(low)}))
+    ({name:name+'悬梯',bit,trigger:tile(high),foot:tile(low),backingTopInset:.036}))
   const seals=[[85,5,'外城门',65536],[750,85,'王家工坊正门'],[92,26,'占星工坊正门'],
     [26,85,'裂谷老树'],[449,92,'运桶侧门',131072],...shortcuts].map(([from,to,name,bit,refit])=>{
     const edge=walls.find(e=>e.cell.id===from&&e.other?.id===to||e.other?.id===from&&e.cell.id===to)

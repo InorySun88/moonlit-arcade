@@ -23,8 +23,8 @@ const verified=async(file,sha)=>{
   assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),sha)
   return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
 }
-const field=await verified('Yinling-Field.glb','41842b52ad305425ec16e7925bee5a9faa64cc1e')
-const near=await verified('Yinling.glb','9cd179774c18b68681238b0361e9527236f75793')
+const field=await verified('Yinling-Field.glb','8229a77db8598f409dfd4348e70f379b7c94dd70')
+const near=await verified('Yinling.glb','6399481bb665169476869618495dc1d3da083857')
 assert(textures>=16)
 let request=0,resolveNear
 const hero=playableYinling(field,()=>{request++;return new Promise(r=>{resolveNear=r})})
@@ -50,11 +50,21 @@ assert.equal(hero.modelLOD,'field');hero.detail(true);assert.equal(request,1);as
 const before=hero.modelRevision;hero.detail(false);assert.equal(hero.modelRevision,before+1);assert.equal(tris(),36210);assert.equal(slot.children.length,1)
 const blades=regalia(hero.grip,hero.offhand,scene),ghosts=mirrorParty(scene,hero,blades)
 const readPos=bone=>bone.getWorldPosition(new T.Vector3())
+const cloth=find('Sleeve').skeleton,skin=find('Skin').skeleton
+for(const name of ['Sleeve','Leather','Linen','Enamel']){
+  assert.equal(find(name).skeleton,cloth)
+  assert.equal(active().getObjectByName('View arms '+name).skeleton,cloth)
+}
 for(const family of ['katana','daggers','greatsword','hammer','spear','bow','whip','special']){
   for(const pov of [false,true]){
     hero.firstPerson(pov);blades.equip(family,0xaa88ff);hero.combat(4,{family,eyeView:pov,swing:.32,draw:.18})
     for(const [target,attachment] of [['right hand',hero.grip],['left hand',hero.offhand]]){
-      assert(readPos(find(target)).distanceTo(readPos(attachment))<.001,family+' '+target)
+      const hand=find(target),cuff=cloth.bones[skin.bones.indexOf(hand)]
+      assert(readPos(hand).distanceTo(readPos(attachment))<.001,family+' '+target)
+      const turn=cuff.getWorldQuaternion(new T.Quaternion()).angleTo(hand.parent.getWorldQuaternion(new T.Quaternion()))
+      assert(turn<=Math.PI/3+1e-6,family+' '+target+' sleeve folds back')
+      const opening=new T.Vector3(0,-.028,0)
+      assert(hand.localToWorld(opening.clone()).distanceTo(cuff.localToWorld(opening))<1e-6,family+' '+target+' cuff slipped')
     }
     const seen=parts()
     if(pov){
@@ -298,7 +308,7 @@ await verify('portrait button starts the near request even without a draw frame'
   }
 })
 await verify('failed near download retries once on the next visit, never on every frame',async()=>{
-  const fresh=await verified('Yinling-Field.glb','41842b52ad305425ec16e7925bee5a9faa64cc1e')
+  const fresh=await verified('Yinling-Field.glb','8229a77db8598f409dfd4348e70f379b7c94dd70')
   let n=0,resume
   const options=playableYinling(fresh,()=>{n++;if(n===1)return Promise.reject(new Error('expected QA failure'))
     return new Promise(r=>{resume=r})})
@@ -309,13 +319,13 @@ await verify('failed near download retries once on the next visit, never on ever
   // The draw loop can hide and redisplay the body near a wall: not a new visit.
   options.detail(false,false);options.detail(true,false);await turn();assert.equal(n,1)
   options.detail(false);options.detail(true);await turn();assert.equal(n,2)
-  options.detail(false);resume(await verified('Yinling.glb','9cd179774c18b68681238b0361e9527236f75793'))
+  options.detail(false);resume(await verified('Yinling.glb','6399481bb665169476869618495dc1d3da083857'))
   await turn();assert.equal(options.modelLOD,'field');options.detail(true)
   assert.equal(n,2);assert.equal(options.modelLOD,'near')
 })
 await verify('close-up sheets leave the GPU after three seconds away or in battle, and only then',async()=>{
-  const options=playableYinling(await verified('Yinling-Field.glb','41842b52ad305425ec16e7925bee5a9faa64cc1e'),()=>
-    verified('Yinling.glb','9cd179774c18b68681238b0361e9527236f75793'))
+  const options=playableYinling(await verified('Yinling-Field.glb','8229a77db8598f409dfd4348e70f379b7c94dd70'),()=>
+    verified('Yinling.glb','6399481bb665169476869618495dc1d3da083857'))
   options.detail(true)
   // The loader keeps the field model on failure; don't poll until the CI job expires.
   const deadline=performance.now()+10_000

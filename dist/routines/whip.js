@@ -162,8 +162,8 @@ const book={
     fx:[[0,'tap',{knock:{push:0,pop:-.18,tilt:.05,hold:.2,span:.5}}],[0,'vortex',{on:'floor',size:1.5,life:.9}],[0,'ring',{on:'floor',flat:true,size:1.8,life:.45}],[0,'scatter',{on:'floor',...drop}]]}]},
 
   // ================================================================ 惊雷
-  // Nothing moves but the wrist.
-  arts_storm_1:{family,tail:.5,rest:.7,lash:{jag:.7,roll:.06},beats:[quick(cut(.7,-.5,{wind:{...still,ax:-28,ay:24,az:10,ap:.9,aw:-.8},hit:{...still,ax:-16,ay:42,az:44,ap:.05,aw:0,turn:.14,coil:.2},out:{...still,ax:-6,ay:38,az:40,ap:-.3,aw:.6,turn:.2,coil:.24}}),null,{gap:.44,wait:.03,strike:.055,stop:.05,
+  // Keep the planted stance; the forearm follows through low and forward as the grip unwinds.
+  arts_storm_1:{family,tail:.5,rest:.7,lash:{jag:.7,roll:.06},beats:[quick(cut(.7,-.5,{wind:{...still,ax:-28,ay:24,az:10,ap:.9,aw:-.8},hit:{...still,ax:-16,ay:42,az:44,ap:.05,aw:0,turn:.14,coil:.2},out:{...still,ax:-10,ay:26,az:46,ap:.88,aw:.28,ar:.12,turn:.2,coil:.24}}),null,{gap:.44,wait:.03,strike:.055,stop:.05,
     body:[[-.26,still]],go:{f:[[-.44,0],[-.05,1,'in']]},
     cam:film(.44,{yaw:1.35,pitch:-.02,dist:3.5},{dist:2.95,at:.52,roll:.03},{dist:3.2}),
     fx:[[-.06,'burst',{on:'hilt',size:.5,life:.2}],[0,'bolt',{on:'floor',size:.5,high:2.6,life:.22}],[0,'scatter',{n:18,speed:6,life:.45}]]})]},

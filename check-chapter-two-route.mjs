@@ -10,6 +10,7 @@ import {enterCity,point} from './test-city-entry.mjs'
 import * as route from './dist/chapter-two-route.js'
 const fresh=()=>({zone:1,node:56,ngPlus:1,visited:{'1:68':true},cleared:{},roomWins:{},bosses:{},worldState:{receipts:{}},roomExploration:{}})
 const stage=s=>s.roomExploration.chapterTwoSealRoute.step
+const galleryPairs=[['2:33:23','2:117:5'],['2:34:33','2:127:5']]
 const pairs=Object.entries(route.doors).filter(([k])=>!['keep','clock'].includes(k)).map(([,p])=>p)
 for(const col of [1,2,3]){
  const s=fresh();route.install(s)
@@ -31,8 +32,12 @@ for(const col of [1,2,3]){
    Object.assign(s.roomExploration,{keepWindSeal:a,clockNeedleSeal:b,keepWindStep:99,clockNeedleStep:99,chapel:65535})
    for(const [from,to] of pairs){const grant=route.pair(s,from,to);assert.equal(grant,a&&b?(from.startsWith('3:')?null:'chapel'):'deny-seals')}
    assert.equal(route.pair(s,'1:0:1','2:1:2'),'deny-pair')
+   for(const [x,y] of galleryPairs){assert.equal(route.pair(s,x,y),'deny-pair');assert.equal(route.pair(s,y,x),'deny-pair')} // not admitted yet, even with both seals
    for(const p of [route.doors.keep,route.doors.clock]){assert.equal(route.pair(s,...p),'south');route.cross(s,...p);assert.equal(route.pair(s,p[1],p[0]),'south')}
  }
+ route.cross(s,...route.doors.chapel) // the external threshold, not a gallery, records admission
+ for(const [x,y] of galleryPairs){assert.equal(route.pair(s,x,y),'chapel');assert.equal(route.pair(s,y,x),'chapel')}
+ assert.equal(route.pair(s,galleryPairs[0][0],galleryPairs[1][1]),'deny-pair') // never pair opposite towers
  assert.equal(s.roomExploration.chapterTwoSealRoute.towerMask,3)
  assert.equal(s.bosses['0:43'],undefined)
  assert.equal(s.chapterOneCleared,undefined)
@@ -40,6 +45,7 @@ for(const col of [1,2,3]){
 // Explicit new/legacy snapshots, and an old victory cannot leak into NG+.
 const old=fresh();old.bosses['1:44']=true;old.visited['10:0']=true;route.install(old,true)
 assert(route.discovered(old));assert(!route.hasBoth(old));assert.equal(route.pair(old,...route.doors.chapel),null);assert.equal(route.pair(old,...route.doors.keep),null) // legal old tower still uses its own bolt
+for(const [x,y] of galleryPairs){assert.equal(route.pair(old,x,y),null);assert.equal(route.pair(old,y,x),null)} // legacy uses original doors
 old.ngPlus=2;old.roomExploration={};old.bosses={};route.install(old);assert(!route.discovered(old))
 const oldHigh=fresh();oldHigh.zone=8;oldHigh.node=0;route.install(oldHigh,true);assert(route.discovered(oldHigh));assert(!route.hasBoth(oldHigh));assert(oldHigh.roomExploration.chapterTwoSealRoute.legacyTowerMask&1);
 const earlyCellar=fresh();earlyCellar.zone=9;route.install(earlyCellar,true);assert(!route.discovered(earlyCellar));
@@ -105,7 +111,23 @@ for(const z of [10,11]){
 }
 log.clockNeedleSeal=true;j.enter(point(a),0);assert(j.passage()?.to===2)
 assert(!j.travel(2,point(b),0,'atlas').ok);assert(j.travel(2,point(b),0,'paired').ok)
-assert(r.chapelEntered);assert(j.passage()?.to===1);assert(j.travel(1,point(a),0,'paired').ok)
+assert(r.chapelEntered);assert(j.passage()?.to===1)
+const admitted=JSON.stringify(r)
+for(const [x,y] of galleryPairs){
+ const at=key=>cell(j.map,...key.split(':').slice(1).map(Number)),origin=at(x),landing=at(y)
+ const post=j.map.chapel.mirrors.find(g=>g.origin===origin)
+ assert.equal(post.landing,landing)
+ assert(j.enter(point(origin),0).ok)
+ for(const target of [landing,origin]){
+   assert.equal(j.passage()?.end,target)
+   assert(!j.travel(2,point(target),0,'atlas').ok)
+   assert(j.travel(2,point(target),0,'paired').ok)
+   assert(!j.prompt().includes('礼拜堂北扉'))
+ }
+ assert(!post.open&&!post.ladder.open)
+}
+assert.equal(JSON.stringify(r),admitted)
+j.enter(point(b),0);assert(j.travel(1,point(a),0,'paired').ok)
 j.suspend()
 console.log('Chapter II: 3 lanes and 6 gates, true-receipt guards, all seal combinations/paired-only travel, lower retreats and legacy/NG+ receipts passed.')
 

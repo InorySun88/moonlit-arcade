@@ -200,8 +200,11 @@ function wreckage({layout,m,box,put,cube,kit,lanterns},{spall,timber,scantling,b
   const stone=(x,d,y,w,h,l,tint=iron)=>cast(cube,m.stone,x,d,y,w,h,l,tint)
   const tie=(a,b,w,d)=>beam(timber,m.fracture,at(...a),at(...b),w,d,oak)
   stone(-13,49,-15,81,2,59,0x282b38)
-  for(const [x,d,w,l,h] of [[-12,18,88,19,14],[-49,43,14,47,14],[19,45,12,40,14],[-12,79,60,13,31]]){
-    stone(x,d,h/2-14,w,h,l,0x474458)
+  // Recess the three ground-level plinths beneath the playable floor planes.
+  // The exposed return still reaches 17 m; all four foundations start at -14 m.
+  const plinthTop=-.04,bottom=-14
+  for(const [x,d,w,l,top] of [[-12,18,88,19,plinthTop],[-49,43,14,47,plinthTop],[19,45,12,40,plinthTop],[-12,79,60,13,17]]){
+    stone(x,d,(bottom+top)/2,w,top-bottom,l,0x474458)
   }
   for(const [x,d,y,r,h,n] of [[-10,50,-13,21,16,95],[-20,38,-10,12,17,63],[3,56,-11,9,18,38],[-29,56,-12,9,14,42]]){
     for(let i=0;i<n;i++){

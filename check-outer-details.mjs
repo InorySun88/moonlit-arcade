@@ -1,5 +1,6 @@
 // Historical pre-ruins map contract; current runtime is separately checked by check-workshop-ruins.mjs.
 import './check-observatory-walk.mjs'
+import './check-inner-gate-courts.mjs'
 import './check-foe-warmup.mjs'
 import './test-district-painters.mjs'
 import './check-outer-fitting-proxy.mjs'

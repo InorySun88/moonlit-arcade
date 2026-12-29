@@ -8,6 +8,7 @@ import {armsReserve} from './outer-arms.js'
 import {buildWineVault} from './outer-cellar.js'
 import {buildNave} from './outer-nave.js'
 import {buildApproach} from './outer-approach.js'
+import {innerGateCourts} from './outer-gate-courts.js'
 import {buildVotives} from './votive.js'
 import {belfries} from './outer-belfries.js'
 import {plan as westWing,buildWing as buildWest} from './ward-west.js'
@@ -27,6 +28,7 @@ export function buildOuterWall(parts){
   buildClock(parts)
   armsReserve(parts)
   buildVotives(parts)
+  if(layout.curtain.ruins)innerGateCourts(parts)
   const actions=[observatoryGrilles(parts),outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
     hardware(parts,winch,winch.exit),hardware(parts,winch,winch.west),...layout.curtain.devices
     .filter(g=>g!==layout.curtain.ruins?.forge&&!g.ruin&&!g.ruinBlocked&&(g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach)).map(g=>hardware(parts,g))].filter(Boolean)
@@ -48,7 +50,10 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
       put(kit.grilleSpike,m.bronze,x+s*.97,g.trigger.h,z+side*.5,.86,1.17,.86,gold)
     }
     for(let i=1;i<=25;i++)bands.push(bar(0,i*.35,1.18,.079,.13))
-    put(cube,m.stone,x,low.h+travel/2,z+side*.73,7.6,travel,.8,slate)
+    // The two outer-wall high landings cover the top of their stone backing.
+    // Shorten it from the top only; its foot, the rungs and collision stay put.
+    const backingHeight=travel-(g.backingTopInset??0)
+    put(cube,m.stone,x,low.h+backingHeight/2,z+side*.73,7.6,backingHeight,.8,slate)
     for(let i=0;i<6;i++)put(cube,m.trim,x,low.h+i*1.48,z+side*.285,7.56,.18,.12,ash)
     const crest=x<0?kit.crownMark:kit.dialRim
     const face=front(put,x,low.h,z,angle)
@@ -246,7 +251,29 @@ function stonework(parts){
     (!e.ruinBarrier||royal(e.cell)&&!e.stair))portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
-    if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
+    if(e.drop||cell.log||other?.log||!other&&(cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
+    if(!other&&cell.id===5){
+      // Only the south road and the eastern apron read as through streets.
+      // Mark their five existing collision edges with low stone, not new blocks.
+      const south=nz===1&&cell.u===47&&(cell.v===45||cell.v===46)
+      const east=nx===1&&cell.v===46&&cell.u>=47&&cell.u<=49
+      if(south||east){
+        const p=front(put,x,h,z,r)
+        // Both returns butt into one corner pier rather than overlapping.
+        const corner=cell.u===47&&cell.v===46?(east?1:-1):0
+        const span=7.60-Math.abs(corner)*.78/2,mid=-corner*.78/4
+        p(cube,m.stone,mid,.38,0,span,.76,.66,ash,0,0,0,65)
+        for(let i=0;i<4;i++){
+          const worn=i===(cell.u+cell.v+(east?1:0))%4,rise=worn?.075:.18
+          p(cube,worn?m.stone:m.trim,mid+(i-1.5)*span/4,.76+rise/2,0,span/4-.015,rise,worn?.67:.77,worn?ash:silver,0,0,0,65)
+        }
+        if(corner===1){
+          p(cube,m.stone,3.80,.41,0,.78,.82,.78,ash,0,0,0,65)
+          p(cube,m.trim,3.80,.905,0,.81,.17,.81,silver,0,0,0,65)
+        }
+      }
+      continue
+    }
     if(e.ruinWindow||e.starArcade||e.starScar)continue // The ruins supply the masonry and guards.
     if(e.seal){portal(e);continue}
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue

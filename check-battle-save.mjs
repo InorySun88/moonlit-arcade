@@ -57,6 +57,17 @@ for(const mode of ['all-cards','challenge'])for(const family of mode==='challeng
     row.saveProbe.mutable=2;assert(j.save());assert.equal(JSON.parse(text).state.battle.monsterData[untouched].saveProbe.mutable,2)
     delete row.saveProbe;assert(j.save())
   }
+  if(mode==='all-cards'&&family==='katana'){
+    // A regular combat card still consults this battle's live drop table.
+    const id='battle_reward_fixture',row=b.monsterData.mob_0_0.demoStats||b.monsterData.mob_0_0
+    const saved=Object.getOwnPropertyDescriptor(row,'rareCard')
+    b.cardData[id]={id,name:id,kind:'combat'}
+    assert.equal(G.canAcquireCardDrop(j.state,id),true)
+    row.rareCard=id
+    assert.equal(G.canAcquireCardDrop(j.state,id),false)
+    if(saved)Object.defineProperty(row,'rareCard',saved);else delete row.rareCard
+    delete b.cardData[id]
+  }
   full('opening')
   // A save must see in-place writes through existing references, even a nested
   // object or an alias retained after a replacement. Unrelated marker-like keys
@@ -95,5 +106,26 @@ for(const mode of ['all-cards','challenge'])for(const family of mode==='challeng
   assert.equal(Object.keys(resumed.monsterData).some(id=>!!Object.getOwnPropertyDescriptor(resumed.monsterData,id).get),mode==='all-cards','Continue uses the same mode gate')
   for(let turn=0;turn<12&&next.state.battle===resumed;turn++)
     if(next.dispatch({type:'auto'}).ok&&next.state.battle===resumed)full('resumed turn '+turn,resumed)
+}
+// Finish a real Avenue guard battle through the journey dispatcher. The two
+// seeded auto turns retain the same live battle book; never stringify it here.
+{
+  const memory=new Map(),j=createJourney(world,buildMap(JSON.parse(input('area.json'))),
+    {getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},123,'all-cards')
+  const at=t=>({x:t.x,y:t.h,z:t.z})
+  j.begin({newGame:true});j.state.chapterOneCleared=true
+  assert(j.enter(at(j.map.curtain.gate.trigger),0).ok&&j.interact().ok)
+  assert(j.travel(1,at(j.area(1).ports[0].cell),0).ok)
+  const z=j.map.zones.get(69),tile=z.cells.find(t=>t.cell===j.room(69,1).endCell)
+  j.enter(at(tile),0)
+  const guard={...j.guardPose(tile),y:tile.h}
+  j.fieldContact(guard,0,0);assert(j.fieldContact(guard,0,3).ok)
+  const book=j.state.battle.monsterData,unopened=()=>Object.keys(book).filter(id=>Object.getOwnPropertyDescriptor(book,id).get)
+  const cold=unopened();assert(cold.length>0)
+  for(let n=0;n<8&&j.state.battle;n++)assert(j.dispatch({type:'auto'}).ok)
+  assert.equal(j.receipt?.outcome,'win')
+  const remaining=unopened()
+  assert.equal(remaining.length,cold.length,'victory must not unpack enemies outside this battle')
+  assert.deepEqual(remaining,cold)
 }
 console.log(`Save packing: ${fights} saves in battle hold the current definitions.`)

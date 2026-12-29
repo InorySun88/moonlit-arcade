@@ -117,11 +117,123 @@ async function testGenerationDisposal(){
  dispose(replacement);a.r.dispose();b.r.dispose()
  return 'two restores/two shared renderers: stable pixels, no stale binds/deletes, active GL resources freed, application callbacks intact'
 }
+// The pipeline's own render targets are not covered by geometry/texture disposal above.
+// Exercise real attachments (including MSAA), a hidden warm-up request during loss,
+// a quality change immediately after restoring and two more restores at unchanged quality.
+async function testPipelineTargets(){
+  const T=await import('/vendor/three.js'),{lighting,pipeline}=await import('/light.js')
+  const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+  const canvas=document.createElement('canvas');canvas.style.cssText='width:96px;height:64px';document.body.append(canvas)
+  const gl=canvas.getContext('webgl2',{preserveDrawingBuffer:true}),loss=gl?.getExtension('WEBGL_lose_context')
+  check(loss,'pipeline requires WebGL2 and context loss extension')
+  let generation=0,lost=false,lostCalls=0
+  const ids=new WeakMap(),stale=[],targets=new Set()
+  canvas.addEventListener('webglcontextlost',()=>{lost=true},true)
+  canvas.addEventListener('webglcontextrestored',()=>{generation++;lost=false},true)
+  for(const kind of ['Framebuffer','Renderbuffer','Texture']){
+    const create=gl['create'+kind].bind(gl),del=gl['delete'+kind].bind(gl)
+    gl['create'+kind]=(...a)=>{const v=create(...a);if(v)ids.set(v,generation);return v}
+    gl['delete'+kind]=v=>{
+      if(v&&ids.has(v)&&ids.get(v)!==generation)stale.push([kind,ids.get(v),generation])
+      return del(v)
+    }
+  }
+  const renderer=new T.WebGLRenderer({canvas,context:gl}),scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.1,240)
+  check(renderer.extensions.has('EXT_color_buffer_float'),'MSAA half-float path was not exercised')
+  const texture=new T.DataTexture(new Uint8Array([41,63,104,255]),1,1);texture.needsUpdate=true
+  const lights=lighting(scene,{night:texture,vesper:texture})
+  const marker=new T.Mesh(new T.BoxGeometry(.8,.9,.8),new T.MeshBasicMaterial({color:0x22dc56}))
+  marker.position.y=.45;marker.layers.enable(2);marker.layers.enable(3);scene.add(marker)
+  const floor=new T.InstancedMesh(new T.PlaneGeometry(8,8).rotateX(-Math.PI/2),lights.surfaces.floor,1)
+  floor.setMatrixAt(0,new T.Matrix4());floor.setColorAt(0,new T.Color(.6,.57,.52));scene.add(floor)
+  const pending=new T.Group().add(new T.Mesh(new T.BoxGeometry(.13,.18,.11),new T.MeshBasicMaterial({color:0x976542})))
+  pending.visible=false;scene.add(pending)
+  camera.position.set(.13,1.61,3.5);camera.lookAt(0,.4,0)
+  // Observe targets through the normal renderer API, without adding a production test hook.
+  const bind=renderer.setRenderTarget.bind(renderer)
+  renderer.setRenderTarget=(rt,...args)=>{if(rt)targets.add(rt);if(lost)lostCalls++;return bind(rt,...args)}
+  const draw=renderer.render.bind(renderer)
+  renderer.render=(...args)=>{if(lost)lostCalls++;return draw(...args)}
+  const compile=renderer.compile.bind(renderer)
+  renderer.compile=(...args)=>{if(lost)lostCalls++;return compile(...args)}
+  const pipe=pipeline(renderer,scene,camera,lights)
+  function frame(q){
+    pipe.resize(q);pipe.render(17.25,0,0,1,true)
+    gl.finish()
+    const pixels=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
+    gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+    const err=gl.getError()
+    check(pixels.some((v,i)=>i%4===1&&v>pixels[i-1]+20&&v>pixels[i+1]+20),'marker missing from the rendered scene')
+    return {pixels,err}
+  }
+  const same=(a,b)=>a.pixels.length===b.pixels.length&&a.pixels.every((x,i)=>x===b.pixels[i])
+  const listeners=()=>Array.from(targets,rt=>[rt._listeners?.dispose?.length||0,rt.depthTexture?._listeners?.dispose?.length||0])
+  function handles(){
+    const live=[]
+    for(const rt of targets){
+      const p=renderer.properties.get(rt),t=renderer.properties.get(rt.texture)
+      const add=(kind,o)=>{
+        if(Array.isArray(o))return o.forEach(v=>add(kind,v))
+        if(o&&gl['is'+kind](o))live.push([kind,o])
+      }
+      add('Framebuffer',p.__webglFramebuffer);add('Framebuffer',p.__webglMultisampledFramebuffer)
+      add('Renderbuffer',p.__webglColorRenderbuffer);add('Renderbuffer',p.__webglDepthRenderbuffer);add('Renderbuffer',p.__webglDepthbuffer)
+      add('Texture',t.__webglTexture)
+      if(rt.depthTexture)add('Texture',renderer.properties.get(rt.depthTexture).__webglTexture)
+    }
+    return live
+  }
+  const initial=[0,1,2].map(frame)
+  check(initial.every(f=>f.err===gl.NO_ERROR),'baseline quality switching has an error')
+  check(targets.size===3,'fixture must allocate colour, mirror and custom shadow targets')
+  const colour=[...targets].find(t=>t.depthTexture&&t.texture.format===T.RGBAFormat)
+  check(colour&&colour.samples===4,'high profile must have real MSAA attachments')
+  const bounded=JSON.stringify(listeners())
+  check(handles().some(([k])=>k==='Renderbuffer')&&handles().some(([k])=>k==='Framebuffer'),'missing live attachments')
+  const phases=[]
+  async function cycle(q,next){
+    const gone=new Promise(ok=>canvas.addEventListener('webglcontextlost',ok,{once:true})),
+      back=new Promise(ok=>canvas.addEventListener('webglcontextrestored',ok,{once:true}))
+    loss.loseContext();await gone
+    check(gl.isContextLost(),'loss simulation did not lose the context')
+    for(let i=0;i<3;i++)pipe.render(17.25,0,0,1,true)
+    const waiting=pipe.rehearse(pending)
+    check(!pending.visible,'rehearsal revealed the hidden mesh')
+    await new Promise(ok=>setTimeout(ok,170));loss.restoreContext();await back
+    check(!gl.isContextLost(),'context was not recovered')
+    const result=frame(next)
+    phases.push({q,next,waiting,error:result.err,same:same(result,initial[next]),listeners:listeners()})
+  }
+  frame(1);await cycle(1,0)
+  frame(2);await cycle(2,2);await cycle(2,2)
+  const restoredListeners=JSON.stringify(listeners())
+  const previous=handles(),before=stale.length
+  check(previous.length>=8&&previous.some(([k])=>k==='Renderbuffer'),'did not capture actual current-generation attachments')
+  const low=frame(0)
+  // Every old high-quality handle should be retired by the low-quality resize, not just ignored.
+  check(previous.every(([kind,o])=>!gl['is'+kind](o)),'quality switch did not free current-generation attachments')
+  check(restoredListeners===bounded&&stale.length===before&&stale.length===0&&lostCalls===0&&
+    phases.every(p=>p.waiting&&p.error===gl.NO_ERROR&&p.same),
+    'target lifecycle changed: '+JSON.stringify({bounded,phases,lostCalls,stale:stale.length,staleAfterResize:stale.length-before}))
+  check(low.err===gl.NO_ERROR&&same(low,initial[0]),'low profile changed after multiple restores')
+  const steps=[]
+  for(let i=0;i<90;i++){
+    steps.push(pipe.rehearse(pending));check(!pending.visible,'rehearsal changed visibility')
+    if(!steps.at(-1))break
+    await new Promise(ok=>requestAnimationFrame(ok))
+  }
+  check(steps[0]&&steps.at(-1)===false,'hidden request did not resume/finish')
+  check(gl.getError()===gl.NO_ERROR,'GL error during resumed rehearsal')
+  for(const rt of targets)rt.dispose()
+  renderer.dispose();canvas.remove()
+  return 'pipeline targets: 3 restores, low/regular/high RGBA identical, no lost-window draw or stale deletes, '+previous.length+' live handles released, hidden rehearsal resumed'
+}
+
 const result=Promise.withResolvers(),profile=await mkdtemp(join(tmpdir(),'chest-restore-'))
 const server=createServer(async(req,res)=>{
   try{
     if(req.method==='GET'&&req.url==='/'){
-      const script='(async()=>{const test='+test.toString()+';const generations='+testGenerationDisposal.toString()+';const out=[];for(const parallel of [false,true]){out.push(await test(parallel));document.querySelector("canvas").replaceWith(document.createElement("canvas"))}out.push(await generations());return out.join("\\n")})().then(value=>({value}),e=>({error:e.stack||String(e)})).then(out=>fetch("/result",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(out)}))'
+      const script='(async()=>{const test='+test.toString()+';const generations='+testGenerationDisposal.toString()+';const pipelineTargets='+testPipelineTargets.toString()+';const out=[];for(const parallel of [false,true]){out.push(await test(parallel));document.querySelector("canvas").replaceWith(document.createElement("canvas"))}out.push(await generations());out.push(await pipelineTargets());return out.join("\\n")})().then(value=>({value}),e=>({error:e.stack||String(e)})).then(out=>fetch("/result",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(out)}))'
       res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; connect-src 'self'; media-src 'none'")
       return res.writeHead(200,{'Content-Type':'text/html'}).end('<canvas></canvas><script type="module">'+script+'</script>')
     }

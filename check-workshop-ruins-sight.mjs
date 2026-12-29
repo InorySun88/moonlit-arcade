@@ -2,7 +2,7 @@ import fs from 'node:fs';import assert from'node:assert/strict';import * as T fr
 import {seesStair} from './dist/royal-breach.js'
 import {worldPoint} from './dist/workshop-ruins-paths.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8');loadTestRules(read)
-const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:true}),scene=new T.Scene(),model=buildCastle(scene,map,solidKit(JSON.parse(read('sculta.json'))),lighting(scene,{}))
+const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:true}),scene=new T.Scene(),lights=lighting(scene,{}),model=buildCastle(scene,map,solidKit(JSON.parse(read('sculta.json'))),lights)
 function walkTo(t,eye){
  const foot={x:t.x,y:t.h,z:t.z}
  for(let step=0;step<120;step++){
@@ -25,6 +25,75 @@ function viewFrom(t,eye,target,dt=.1){
   objs.push(o)
  })
  return {cam,objs}
+}
+// From the legally walkable upper landing, its paving must be the visible face:
+// a first hit alone is insufficient when the stone top shares the same depth.
+for(const [high,low] of [[508,509],[502,501]]){
+ const ladder=map.curtain.ladders.find(g=>g.trigger.id===high)
+ assert.equal(ladder.foot.id,low)
+ const t=ladder.trigger,eye=new T.Vector3(t.x,t.h+1.69,t.z)
+ assert(map.clear(t.x,t.z,.29,0,t.h),'gallery viewpoint blocked in '+high)
+ const target=dx=>new T.Vector3(t.x+dx,t.h,t.z+3.47)
+ const {objs}=viewFrom(t,eye,target(0)),opaque=objs.filter(o=>!o.material.transparent&&o.material.depthWrite)
+ const hit=q=>new T.Raycaster(eye,q.clone().sub(eye).normalize(),.035,eye.distanceTo(q)+.25).intersectObjects(opaque,false)
+ for(const lane of [-2.5,-.73,2.3]){
+   const q=target(lane),hits=hit(q),p=hits[0]
+   assert(p&&p.object.material===lights.surfaces.floor&&Math.abs(p.point.y-t.h)<.002,'no visible paving at '+high+'/'+lane)
+   const m=new T.Matrix4()
+   const back=hits.find(h=>{
+     if(h.object.material!==lights.surfaces.stone||h.object.geometry.type!=='BoxGeometry')return false
+     h.object.getMatrixAt(h.instanceId,m)
+     return Math.abs(m.elements[12]-t.x)<.02&&Math.abs(m.elements[14]-t.z-3.51)<.02&&m.elements[5]>8
+   })
+   assert(back?.face.normal.y>.99,'missing stone backing behind '+high+'/'+lane)
+   const gap=t.h-back.point.y
+   assert(gap>=.03&&gap<=.045,'ladder backing competes with or pulls away from '+high+': '+gap)
+   const box=back.object.geometry.boundingBox.clone().applyMatrix4(m)
+   assert(Math.abs(box.min.y-ladder.foot.h)<.002&&Math.abs(box.min.x-(t.x-3.8))<.002&&Math.abs(box.max.x-(t.x+3.8))<.002&&
+     Math.abs(box.min.z-(t.z+3.11))<.002&&Math.abs(box.max.z-(t.z+3.91))<.002,'stone foot or footprint moved at '+high)
+ }
+ const blocked=hit(target(1.45))[0]
+ assert(blocked?.object.material===lights.surfaces.edge&&blocked.distance<eye.distanceTo(target(1.45))-.25,'lost the foreground ladder fitting at '+high)
+}
+// Walk into the five false road segments at the Outer Gate. At each real
+// collision plane the player sees low stone, not an apparently open road;
+// the eye-level view beyond it and routes between the forecourt tiles stay open.
+{
+ const failures=[]
+ for(const [u,v,nx,nz] of [[47,45,0,1],[47,46,0,1],[47,46,1,0],[48,46,1,0],[49,46,1,0]]){
+   const t=map.zones.get(5).cells.find(t=>t.u===u&&t.v===v)
+   const e=map.walls.find(e=>e.cell===t&&!e.other&&e.nx===nx&&e.nz===nz)
+   assert(e&&!e.drop&&!e.port,'forecourt edge is not a closed perimeter')
+   const normal=new T.Vector3(nx,0,nz),eye=new T.Vector3(t.x,t.h+1.62,t.z)
+   const {objs}=viewFrom(t,eye,eye.clone().add(normal)),opaque=objs.filter(o=>!o.material.transparent)
+   // At cell 6 the gate's old side buttress already occupies the northernmost
+   // sight lane. Walk the genuinely open-looking lanes, not through the buttress.
+   for(const offset of u===49?[-2.55,-1.44,0]:[-2.55,0,2.55]){
+     const at=new T.Vector3(t.x+nz*offset,t.h,t.z-nx*offset)
+     for(let i=0;i<90;i++)map.walk(at,nx*.09,nz*.09,.29)
+     const gap=(e.x-at.x)*nx+(e.z-at.z)*nz
+     assert(gap>.3&&gap<.8&&!map.clear(e.x+nz*offset,e.z-nx*offset,.29,0,t.h),'road no longer ends at the visible sill')
+     const ray=y=>new T.Raycaster(new T.Vector3(t.x+nz*offset,t.h+y,t.z-nx*offset),normal,3.35,4.24)
+     for(const y of [.32,.72])if(!ray(y).intersectObjects(opaque,false).length)failures.push([u,v,nx,nz,offset,y])
+     assert(!ray(1.62).intersectObjects(opaque,false).length,'forecourt skyline has been walled off')
+   }
+ }
+ assert.deepEqual(failures,[],'unmarked Outer Gate forecourt stop(s) [u,v,nx,nz,lane,height]')
+ const [southWest,southEast]=map.zones.get(5).cells
+ const p={x:southWest.x,y:southWest.h,z:southWest.z}
+ for(let i=0;i<76;i++)map.walk(p,.10,0,.29)
+ assert(Math.hypot(p.x-southEast.x,p.z-southEast.z)<.02,'inner east-west crossing through room 5 blocked')
+ for(const [lock,end] of [[map.curtain.winch,'exit'],[map.curtain.outer,'edge']]){
+   const {cell,other}=lock[end],prior=lock.open
+   assert.equal(end==='exit'?other.id:cell.id,5)
+   for(const open of [false,true]){
+     lock.open=open
+     const foot={x:cell.x,y:cell.h,z:cell.z},dx=(other.x-cell.x)/76,dz=(other.z-cell.z)/76
+     for(let i=0;i<76;i++)map.walk(foot,dx,dz,.29)
+     assert.equal(Math.hypot(foot.x-other.x,foot.z-other.z)<.02,open,'changed forecourt gate '+cell.id+' to '+other.id)
+   }
+   lock.open=prior
+ }
 }
 // Check the rendered first hit, including vertical occlusion, at walking
 // height. Direction alone would accept a sign hidden behind masonry.
@@ -96,6 +165,49 @@ function viewFrom(t,eye,target,dt=.1){
    assert(!map.clear(e.x,t.z+dz,.29,0,t.h),'the far edge is not a passage')
    assert(ray(.25).intersectObjects(opaque,false).length,'missing visible east parapet at '+dz)
    assert(!ray(1.62).intersectObjects(opaque,false).length,'parapet closed the eye-level vista at '+dz)
+ }
+}
+// Each foundation overlaps a different walkable aisle. Coplanar opaque faces
+// can alternate with camera motion even if a single ray happens to hit the tile first.
+{
+ const down=new T.Vector3(0,-1,0),matrix=new T.Matrix4()
+ for(const [id,u,v] of [[751,53,38],[771,56,32],[765,56,40]]){
+   const t=map.zones.get(id).cells.find(c=>c.u===u&&c.v===v)
+   const eye=new T.Vector3(t.x,t.h+1.62,t.z)
+   const {objs}=viewFrom(t,eye,eye.clone().add(new T.Vector3(1,-.2,0)))
+   const opaque=objs.filter(o=>!o.material.transparent)
+   for(const [dx,dz] of [[-.71,-.63],[.45,.51]]){
+     const x=t.x+dx,z=t.z+dz
+     assert(map.clear(x,z,.29,0,t.h),'not a walkable floor sample: '+id)
+     const hits=new T.Raycaster(new T.Vector3(x,t.h+.12,z),down,0,.3).intersectObjects(opaque,false)
+     const tile=hits.find(h=>h.object.geometry.type==='PlaneGeometry')
+     const plinth=hits.find(({object,instanceId})=>{
+       if(!object.isInstancedMesh||object.geometry.type!=='BoxGeometry')return false
+       object.getMatrixAt(instanceId,matrix)
+       return matrix.elements[0]>10&&matrix.elements[10]>10
+     })
+     assert(tile&&plinth&&Math.abs(tile.point.y-t.h)<.001,'missing royal tile or foundation: '+id)
+     const gap=tile.point.y-plinth.point.y
+     assert(gap>=.03&&gap<=.06&&hits[0]===tile,'royal floor must win depth with clearance: '+[id,dx,dz,gap])
+   }
+ }
+}
+// The roof across these two cut corners is nearly flush with the floor.
+for(const [id,v,dx,dz] of [[785,38,0,-1],[788,40,-1,0]]){
+ const t=[...map.tiles.values()].find(t=>t.id===id&&t.v===v)
+ const normal=new T.Vector3(dx,0,dz),side=new T.Vector3(-dz,0,-dx)
+ const from=new T.Vector3(t.x,t.h,t.z).addScaledVector(side,2.85)
+ const eye=from.clone().add(new T.Vector3(0,1.62,0))
+ walkTo(t,eye)
+ const {objs}=viewFrom(t,eye,eye.clone().add(normal)),opaque=objs.filter(o=>!o.material.transparent)
+ for(const offset of [-.21,0,.21]){
+   const foot=from.clone().addScaledVector(side,offset)
+   for(let i=0;i<100;i++)map.walk(foot,dx*.08,dz*.08,.29)
+   const d=foot.clone().sub(from).dot(normal)
+   assert(d>(offset===0?2.8:1.5)&&d<3.8&&Math.abs(foot.y-t.h)<.01,'expected blocked roof edge '+[id,offset,d,foot.y])
+   const ray=y=>new T.Raycaster(from.clone().addScaledVector(side,offset).addScaledVector(new T.Vector3(0,1,0),y),normal,2.7,3.94)
+   assert(ray(.21).intersectObjects(opaque,false).length,'missing visible masonry at Royal roof edge '+id+' offset '+offset)
+   assert(!ray(1.62).intersectObjects(opaque,false).length,'roof edge blocks standing view '+id)
  }
 }
 // Look up from inside. A frame, boss or rooftop ornament alone must not
@@ -248,3 +360,4 @@ for(const e of map.arches)if(e.stair&&!e.ruinBarrier&&[89,90,91,37,439,440,441,4
 
 import {checkWorkshopShadow} from './check-workshop-ruins-shadow.mjs'
 checkWorkshopShadow(scene,model,map)
+await import('./check-leap.mjs')

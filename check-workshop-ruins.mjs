@@ -22,7 +22,11 @@ const pos=t=>({x:t.x,y:t.h,z:t.z}),code=t=>t.id+':'+t.cell
 const kit=solidKit(JSON.parse(read('sculta.json')))
 function mount(m){
  if(m.baseBlocks!=null)return
- const scene=new T.Scene();buildCastle(scene,m,kit,lighting(scene,{}));scene.clear()
+ const base=m.blocks.length,scene=new T.Scene()
+ buildCastle(scene,m,kit,lighting(scene,{}))
+ // As in game.mount, the checkpoint and live poses use the same furnished map.
+ m.baseBlocks=base
+ scene.clear()
 }
 const plain=m=>id=>m.zones.get(id).cells[0]
 const dirs=(m,a,b)=>wallDirections(m,b).get(a)?.steps
@@ -140,7 +144,9 @@ export function testMode(mode,earned,onSave=()=>{}){
    resumed.suspend();sampled=true;console.log(mode,'real half-flight supported pose restored')
  };
  const load=()=>{const j=createJourney(world,buildMap(data),store,221,mode)
-   mount(j.map);assert(j.checkArrival(mount),'actual furnished room rejects legitimate saved pose');
+   mount(j.map);const furnished=j.map.blocks.length
+   assert(j.checkArrival(mount),'actual furnished room rejects legitimate saved pose')
+   assert.equal(j.map.blocks.length,furnished,'Continue appended the same scenery collisions twice')
    const p=j.begin();assert(j.saved&&!j.replacing&&!j.blocked,'not a playable legacy save');return {j,p,d:drive(j,p,sample)}}
  let {j,p,d}=load(),m=j.map,w=m.curtain
  const get=(id)=>plain(m)(id),reach=t=>d.reach(t)
@@ -247,7 +253,7 @@ export function testMode(mode,earned,onSave=()=>{}){
  }
 }
 if(import.meta.url==='file://'+process.argv[1]){
- const{storyCases}=await import('./check-fujino-guidance.mjs')
+ const storyCases=(await import('./test-fujino-guidance.mjs')).makeFujinoAssistCases()
  for(const c of storyCases){testSaveNamespaces(c.mode,c.assistReady);testMode(c.mode,c.assistReady)}
 }
 

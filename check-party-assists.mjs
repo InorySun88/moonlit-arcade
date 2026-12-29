@@ -95,7 +95,7 @@ function heatCheck(mode,mem){
   console.log(mode,'real full heat '+b.heat+'/'+b.heatCap+'; configuration and three guest beats, one spend, ordinary heat locks preserved')
   return saved
 }
-const {storyCases}=await import('./check-fujino-guidance.mjs')
+const storyCases=(await import('./test-fujino-guidance.mjs')).makeFujinoAssistCases()
 const modeArg=process.argv.find(x=>x==='challenge'||x==='all-cards')
 for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
   const mem=stash(),key=saveSlot(mode);join(mode,mem)

@@ -139,6 +139,14 @@ function modelView(asset,driver){
     registerBoots(kata)
     for(const [arc,joint] of arcs)arc.quaternion.identity().slerp(joint.quaternion,.5)
   }
+  // Ease between the clip she stands in and a solved pose.
+  function mix(weight){
+    const hip=hips.position.clone(),held=links.map(([to])=>to.quaternion.clone())
+    fromSolver()
+    hips.position.lerp(hip,1-weight)
+    for(const [i,[to]] of links.entries())to.quaternion.slerp(held[i],1-weight)
+    for(const [arc,joint] of arcs)arc.quaternion.identity().slerp(joint.quaternion,.5)
+  }
   function morph(mesh,key,value){
     const i=mesh.morphTargetDictionary?.[key]
     if(i!==undefined)mesh.morphTargetInfluences[i]=value
@@ -213,7 +221,7 @@ function modelView(asset,driver){
     once.setLoop(T.LoopOnce,1);once.clampWhenFinished=true;once.play()
     return {tick(dt,progress){player.update(dt);if(!finished)progress?.(once.time);return finished},stop(){player.stopAllAction();player.uncacheRoot(obj)}}
   }
-  return {obj,head,gait,combat,first,fromSolver,bones,storyClip}
+  return {obj,head,gait,combat,first,fromSolver,mix,bones,storyClip}
 }
 
 export function playableYinling(field,loadNear=()=>readYinling('near')){
@@ -284,6 +292,6 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
     combat(t,pose){detail(false);restNear(3);driver.combat(t,pose);if(driver.rig.visible)current.combat(t,pose)},
     pray(t){driver.pray(t);current.fromSolver()},
     climb(t,g){driver.climb(t,g);current.fromSolver()},
-    leap(a,b){driver.leap(a,b);current.fromSolver()}
+    leap(pose){driver.leap(pose);current.mix(pose.weight)}
   }
 }

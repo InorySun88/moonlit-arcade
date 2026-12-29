@@ -588,6 +588,11 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     const legend=preview()?'':area.keep?'金色高廊　银色王廷　青色深层　红线未通':area.chapel?'金色高廊　银色中殿　青色水渠　红线未通':area.survey?'金色浅层　银色中层　青色深层　虚线未通　·　点房间指路':!id?txt('North ↑  Gold road · White statues · Gold chests','北 ↑　金线 主路　白星 圣像　金匣 宝箱')+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Latch ◎   Stair ◆   Door ✦','北 ↑　青环 门闩　◆ 楼梯　✦ 门'):''
     let caption=''
     const note=()=>{$('mapNote').textContent=caption||legend||txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
+    // The next room's focus handler supplies its own label in the same focus move.
+    const leaveRoom=event=>{
+      const next=event.relatedTarget
+      if(next?.parentNode!==container||!next.hasAttribute('data-room'))note()
+    }
     const mark=(z,b,x,y,style)=>{
       if(authored&&!area.survey)[x,y]=[y,-x]
       const dot=document.createElement('i')
@@ -628,7 +633,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       if(z.type==='主Boss')b.classList.add('throne')
       const drawn=plan[i]
       b.onpointerenter=b.onfocus=()=>$('mapNote').textContent=label
-      b.onpointerleave=b.onblur=note
+      b.onpointerleave=note
+      b.onblur=leaveRoom
       if(area.survey){
         const {x,z:top,w,d}=surveyFrame(area)
         if(area.survey.frame){

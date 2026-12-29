@@ -138,6 +138,31 @@ function viewFrom(t,eye,target,dt=.1){
    assert(!ray(1.62).intersectObjects(opaque,false).length,'parapet closed the eye-level vista at '+dz)
  }
 }
+// Each foundation overlaps a different walkable aisle. Coplanar opaque faces
+// can alternate with camera motion even if a single ray happens to hit the tile first.
+{
+ const down=new T.Vector3(0,-1,0),matrix=new T.Matrix4()
+ for(const [id,u,v] of [[751,53,38],[771,56,32],[765,56,40]]){
+   const t=map.zones.get(id).cells.find(c=>c.u===u&&c.v===v)
+   const eye=new T.Vector3(t.x,t.h+1.62,t.z)
+   const {objs}=viewFrom(t,eye,eye.clone().add(new T.Vector3(1,-.2,0)))
+   const opaque=objs.filter(o=>!o.material.transparent)
+   for(const [dx,dz] of [[-.71,-.63],[.45,.51]]){
+     const x=t.x+dx,z=t.z+dz
+     assert(map.clear(x,z,.29,0,t.h),'not a walkable floor sample: '+id)
+     const hits=new T.Raycaster(new T.Vector3(x,t.h+.12,z),down,0,.3).intersectObjects(opaque,false)
+     const tile=hits.find(h=>h.object.geometry.type==='PlaneGeometry')
+     const plinth=hits.find(({object,instanceId})=>{
+       if(!object.isInstancedMesh||object.geometry.type!=='BoxGeometry')return false
+       object.getMatrixAt(instanceId,matrix)
+       return matrix.elements[0]>10&&matrix.elements[10]>10
+     })
+     assert(tile&&plinth&&Math.abs(tile.point.y-t.h)<.001,'missing royal tile or foundation: '+id)
+     const gap=tile.point.y-plinth.point.y
+     assert(gap>=.03&&gap<=.06&&hits[0]===tile,'royal floor must win depth with clearance: '+[id,dx,dz,gap])
+   }
+ }
+}
 // The roof across these two cut corners is nearly flush with the floor.
 for(const [id,v,dx,dz] of [[785,38,0,-1],[788,40,-1,0]]){
  const t=[...map.tiles.values()].find(t=>t.id===id&&t.v===v)

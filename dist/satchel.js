@@ -357,7 +357,9 @@ export function createSatchel(trip,refresh,train){
     rack.scrollTop=y
     if(restartTab){menu.focus({preventScroll:true});menu.blur()}
   }
+  let settleDeck
   function render(message=''){
+    settleDeck=undefined
     forgetRows()
     const list={gear:'装备',deck:'牌组',bag:'道具与契约',journal:'记录'}
     const editing=tab==='deck'&&!s.battle
@@ -366,7 +368,7 @@ export function createSatchel(trip,refresh,train){
     const tabs=s.battle?'':Object.entries(list).map(([k,v])=>action('tab '+k,v+(k==='deck'&&!editing&&editDeck.hasNew()?' <small>新</small>':''),k===tab?'picked':'')).join('')
     menu.innerHTML='<div class="strip tabs"><span>'+(s.battle?'牌库':'银绫')+'</span>'+tabs+action('close','关闭 ×','exit')+'</div>'+
       (editing?'<div id="deckEditor"></div>':(s.battle?reserve():wallet()+(tab==='bag'?locker():tab==='journal'?journal():gear()))+'<div role="status" id="feedback"></div>')
-    if(editing)return editDeck(menu.querySelector('#deckEditor'))
+    if(editing){settleDeck=editDeck(menu.querySelector('#deckEditor'));return}
     menu.querySelector('#feedback').textContent=message
     const sc=menu.querySelector('.scroll')
     if(sc)sc.scrollTop=y
@@ -378,7 +380,7 @@ export function createSatchel(trip,refresh,train){
     if(!unsaved())return menu.close()
     if(tab!=='deck'||!menu.open){tab='deck';render()}
     if(!menu.open)menu.showModal()
-    editDeck.settle(()=>menu.close())
+    settleDeck(()=>menu.close())
   }
   // Escape and the phone's back gesture. Browsers let a repeated one through without
   // a cancel event, so the key is caught first and the close event is the last resort.
@@ -470,7 +472,10 @@ export function createSatchel(trip,refresh,train){
   }
   // A native close event can arrive after B has already reopened the dialog, or not before
   // the page is left. Capturing runs ahead of the listener that writes the last save.
-  const settle=()=>{if(!menu.open)finishVisit()}
+  const settle=()=>{
+    if(menu.open)return // a late close must not discard the replacement view
+    finishVisit();settleDeck=undefined;menu.replaceChildren()
+  }
   menu.addEventListener('close',settle)
   globalThis.addEventListener?.('pagehide',settle,true)
   return function open(name='gear'){

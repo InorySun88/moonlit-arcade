@@ -65,6 +65,19 @@ export async function checkBrowser(fixtures){
     const s=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).state,fixture.key)
     assert.equal(s.items.find(x=>x.uid===fixture.weapon).upgrade,1);assert.equal(s.materials,7)
     assert.equal(s.skillGrowth.steal.level,2);assert.equal(s.souls.green.green_steal,3)
+    // A retained settle callback can keep the entire detached editor alive.
+    // Only keep a WeakRef in the probe; the dialog may hold a draft, not its view.
+    await menu.locator('[data-do="tab deck"]').click()
+    const editor=await page.evaluateHandle(()=>new WeakRef(document.querySelector('#deckEditor')))
+    await menu.locator('[data-do="tab bag"]').click()
+    const cdp=await page.context().newCDPSession(page)
+    try{
+     await cdp.send('HeapProfiler.collectGarbage')
+     assert(await editor.evaluate(ref=>!ref.deref()),'detached deck editor still rooted from the bag')
+    }finally{await editor.dispose();await cdp.detach()}
+    await menu.locator('[data-do="close"]').click()
+    await page.waitForFunction(()=>{const d=document.querySelector('#satchel');return !d.open&&!d.childElementCount})
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'game')
    }
    assert.deepEqual(errors,[]);await browser.close();browser=null
    console.log('Chromium',fixture.mode,fixture.battle?'battle HUD / Steal':'inventory / statue upgrade / dedicated materials')

@@ -199,7 +199,7 @@ const markup='<div class="deckBar deckHeading"><select id="weaponSlot" aria-labe
 
 export function createDeckEditor(trip,refresh,train,rules){
   const s=trip.state, drafts=new Map(), viewed=new Set()
-  let family,previousWeapon,settle,generation=trip.runGeneration
+  let family,previousWeapon,generation=trip.runGeneration
   function unsettled(){
     // The phone title reuses the same state object after a confirmed erase.
     // Never carry drafts, kept flags or undo stacks into the next character.
@@ -381,7 +381,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       if(!popup.open)popup.showModal()
     }
     // Fights use the saved deck, so a changed one is decided on before the menu closes.
-    settle=done=>{
+    const settle=done=>{
       const key=unsettled()
       if(!key)return done()
       if(key!==family)load(key)
@@ -567,6 +567,7 @@ export function createDeckEditor(trip,refresh,train,rules){
     if(equipped!==previousWeapon)family=equipped
     previousWeapon=equipped
     load(family)
+    return settle
   }
-  return Object.assign(mount,{unsettled,hasNew,finishVisit,settle:done=>settle(done)})
+  return Object.assign(mount,{unsettled,hasNew,finishVisit})
 }

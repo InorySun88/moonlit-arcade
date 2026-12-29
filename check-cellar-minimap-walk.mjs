@@ -40,17 +40,17 @@ function mount(map){
 for(const mode of ['challenge','all-cards']){
   const journey=createJourney(world,buildMap(JSON.parse(read('area.json'))),null,221,mode)
   journey.begin({newGame:true})
-  const outer=journey.area(0),map=journey.area(9),chapel=journey.area(2)
-  mount(outer);const cellarWorld=mount(map);mount(chapel)
+  const outer=journey.area(0),map=journey.area(9),chapel=journey.area(2),archive=journey.area(3)
+  mount(outer);const cellarWorld=mount(map);mount(chapel);mount(archive)
   // Stage discovery and gate receipts at the HUD consumer. The campaign
   // travel/reward producers have their own journey checks; walking here uses
   // the actual painted collision, stairs and doors, never teleporting across
   // cellar interiors or replacing the geometry to obtain a cache hit.
   const source={state:journey.state,revision:0,clearedBoss:()=>false,unopened:()=>true}
-  const draw=canvasHUD(source),counts={samples:0,shift:0,floor:0}
-  const gateBits=m=>m===map?m.vintage.devices.reduce((n,g)=>n|(g.open?g.bit:0),0)|(m.vintage.home.open?8192:0):m.curtain?.revision??0
+  const draw=canvasHUD(source),counts={samples:0,shift:0,floor:0,chapelShift:0}
+  const gateBits=m=>m.survey?m.survey.devices.reduce((n,g)=>n|(g.open?g.bit:0),0)|(m.vintage?.home.open?8192:0):m.curtain?.revision??0
   let calls=0,measuring=false
-  for(const m of [outer,map,chapel]){
+  for(const m of [outer,map,chapel,archive]){
     const raw=m.at;m.at=(...args)=>{if(measuring)calls++;return raw(...args)}
   }
   let previous
@@ -73,9 +73,9 @@ for(const mode of ['challenge','all-cards']){
       if(m!==outer||full)assert(n>=16384,mode+' stale terrain after floor/map/gate change: '+n)
       if(m===map&&same&&previous.level!==level)counts.floor++
     }else if(stationary)assert(n<256,'stationary recolour sampled terrain: '+n)
-    else if(m===map&&gates===previous.gates&&Math.abs(previous.x-x)+Math.abs(previous.z-z)===1){
+    else if((m===map||m===chapel)&&gates===previous.gates&&Math.abs(previous.x-x)+Math.abs(previous.z-z)===1){
       assert(n>=1024&&n<2048,mode+' resampled unchanged footprint: '+n)
-      counts.shift++
+      if(m===chapel)counts.chapelShift++;else counts.shift++
     }
     previous={map:m,stamp,x,z,level,gates};counts.samples++
   }
@@ -123,13 +123,40 @@ for(const mode of ['challenge','all-cards']){
   b.x=t.x;map.index();assert(!map.clear(t.x,t.z,.29,0,t.h))
   check(map,pos,{force:true,full:true})
   map.blocks.pop();map.index();check(map,pos,{force:true,full:true})
-  // An unrelated surveyed district is a negative control. Its raster must
-  // still use the original full read, and returning discards that viewport.
-  const a=[...chapel.tiles.values()].find(t=>!t.step&&t.links.some(l=>!l.gate&&!l.to.step&&l.to.h===t.h))
+  // Check the Chapel's real bell rope, its return from the other side, and
+  // two heights of the same authored stair. Each reference HUD starts cold.
+  const bell=chapel.chapel.devices.find(g=>g.id===82),edge=bell.edge
+  assert.equal(bell.open,false)
+  check(chapel,point(bell.trigger))
+  source.revision++;check(chapel,point(bell.trigger),{force:true,stationary:true})
+  assert(!chapel.clear(edge.x,edge.z,.29,0,edge.h),'closed chapel gate passed')
+  bell.open=true;check(chapel,point(bell.trigger),{force:true,full:true})
+  assert(chapel.clear(edge.x,edge.z,.29,0,edge.h),'open chapel gate blocked')
+  check(chapel,point(edge.cell));check(chapel,point(edge.other));check(chapel,point(edge.cell))
+  bell.open=false;check(chapel,point(edge.cell),{force:true,full:true})
+  const stairCell=chapel.zones.get(15).cells.find(t=>t.cell===17),ramp=stairCell.step
+  const onRamp=d=>{
+    const x=stairCell.x+ramp.dx*d*span,z=stairCell.z+ramp.dz*d*span
+    const y=chapel.floor(x,z,false,stairCell.h)
+    assert.equal(chapel.at(x,z,y),stairCell)
+    return {x,y,z}
+  }
+  const lower=onRamp(-.45),upper=onRamp(.45)
+  assert.notEqual(floorAt(chapel,stairCell,lower.x,lower.z,lower.y),
+    floorAt(chapel,stairCell,upper.x,upper.z,upper.y),'real Chapel stair must cross floors')
+  check(chapel,lower);check(chapel,upper,{full:true});check(chapel,lower,{full:true})
+  // Reindex without moving, visiting, or changing the bell. The static
+  // footprint cannot survive collision rebuilt under the same Chapel frame.
+  chapel.index();check(chapel,lower,{force:true,full:true})
+  assert(counts.chapelShift,'no warm Chapel viewport tested')
+  // Keep a negative control in a distinct, unoptimized surveyed district:
+  // a warm adjacent Archive cell still samples the entire footprint.
+  const a=[...archive.tiles.values()].find(t=>!t.step&&t.links.some(l=>!l.gate&&!l.to.step&&l.to.h===t.h))
   const c=a.links.find(l=>!l.gate&&!l.to.step&&l.to.h===a.h).to
-  check(chapel,point(a));check(chapel,point(c),{full:true})
+  check(archive,point(a));check(archive,point(c),{full:true})
+  check(chapel,point(edge.cell),{full:true})
   check(map,pos)
   reach(to.cell);check(outer,point(from.cell));check(map,point(to.cell))
   assert(counts.shift>100,'the walk did not exercise overlapping viewports')
-  console.log('Scarlet Cellar '+mode+': '+counts.samples+' exact HUD draws; '+counts.shift+' reduced sample shifts; '+counts.floor+' floor invalidations.')
+  console.log('Cellar/Chapel '+mode+': '+counts.samples+' exact draws; warm shifts '+counts.shift+'/'+counts.chapelShift+'; '+counts.floor+' cellar floor invalidations.')
 }

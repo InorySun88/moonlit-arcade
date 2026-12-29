@@ -26,6 +26,9 @@ const steps={
   leap:[[[.16,-8,33,25,.22]],[[.16,8,9,-27,1.12]]],
   fall:[[[-.34,-9,6,21,.46],[-.10,-9.5,-3,19,.46]],[[-.34,9,-9,-19,1.02],[-.10,9.5,-7,-3,.74]]]
 }
+// On the solid side of the hole, just off its two near corners. The player may stand across a
+// corner from the lip; she walks round it, never over the gap.
+const corners=[[.3,-.15],[.3,-3]]
 const still=.52,pace=2.6,sprint=4.15
 
 export function leapRide({player,heading,camera,to,ruin,edge,map}){
@@ -33,8 +36,10 @@ export function leapRide({player,heading,camera,to,ruin,edge,map}){
   const points=ruin?ruin.path.map(p=>worldPoint(ruin,...p)):
     [{x:edge-.7,y:start.y,z:to.z},{x:to.x,y:to.h,z:to.z}]
   const [lip,first]=points,last=points.at(-1),yaw1=way(lip,first),yaw2=ruin?way(points[2],last):yaw1
-  const far=Math.hypot(lip.x-start.x,lip.z-start.z),running=!ruin&&far>1.2
-  const approach=running?far/sprint:max(.14,far/pace)
+  const path=walkway(),legs=path.slice(1).map((p,i)=>Math.hypot(p.x-path[i].x,p.z-path[i].z))
+  const far=legs.reduce((a,b)=>a+b),running=!ruin&&far>1.2
+  // A longer way round takes a quicker step, so that no legal start waits much longer.
+  const approach=running?far/sprint:max(.14,far/min(sprint,max(pace,far/.5)))
   // Marks: leaves the lip, meets the ledge, springs off it, lands, stands.
   const rise=ruin?1.9:4.1,off=approach+(running?0:.26),touch=off+flight(rise,lip.y-first.y)
   const spring=ruin?touch+.48:0,down=ruin?spring+flight(rise,first.y-last.y):touch,end=down+still,landings=ruin?[touch,down]:[down]
@@ -54,10 +59,36 @@ export function leapRide({player,heading,camera,to,ruin,edge,map}){
   // Her right boot lands where it stands at rest. The left lands behind it and steps up as she rises.
   const ground=[print(last,yaw2,-9.2,-10.3,-.1),print(last,yaw2,10,-35)],settled=print(last,yaw2,10.5,11,.21)
   const air=[0,1].map(i=>[...at(off,steps.leap[i]),...at(touch,steps.fall[i]),...ruin?[...at(spring,steps.leap[i]),...at(down,steps.fall[i])]:[]])
+  function walkway(){
+    const span=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+    const open=(a,b,brink)=>{
+      const n=Math.ceil(span(a,b)/.06)
+      for(let i=1;i<=n;i++){
+        const x=lerp(a.x,b.x,i/n),z=lerp(a.z,b.z,i/n)
+        if(!map.at(x,z,start.y)||!map.clear(x,z,.29,0,start.y)||Math.abs(map.floor(x,z,false,start.y)-start.y)>.17)return false
+        // She may stand on the brink, but does not walk along it.
+        if(i>(brink?5:1)&&[[.16,0],[-.16,0],[0,.16],[0,-.16]].some(([u,v])=>!map.clear(x+u,z+v,.1,0,start.y)))return false
+      }
+      return true
+    }
+    if(!ruin||open(start,lip,true))return [start,lip]
+    const spot=(x,z)=>worldPoint(ruin,x,z,start.y),o=spot(0,0),e=spot(1,0)
+    const side=(start.x-o.x)*(e.x-o.x)+(start.z-o.z)*(e.z-o.z),ways=[]
+    // From the very brink her first step goes away from the hole.
+    for(const [x,z] of corners)ways.push([spot(x,z)],[spot(side-.12,z),spot(x,z)])
+    const length=w=>[...w,lip].reduce(([sum,a],b)=>[sum+span(a,b),b],[0,start])[0]
+    const via=ways.filter(w=>open(start,w[0],true)&&(!w[1]||open(w[0],w[1]))&&open(w.at(-1),lip)).sort((a,b)=>length(a)-length(b))[0]
+    return [start,...via||[],lip]
+  }
   const root=V(),feet=[{},{}],pose={weight:0,body:null,feet,flow:0}
   let yaw=heading,t=0,sounded=0,focus=start.y
   function travel(t){
-    if(t<approach){const f=t/approach;return root.set(lerp(start.x,lip.x,f),lerp(start.y,lip.y,f),lerp(start.z,lip.z,f))}
+    if(t<approach){
+      let gone=far*t/approach,i=0
+      while(i<legs.length-1&&gone>legs[i])gone-=legs[i++]
+      const f=legs[i]?gone/legs[i]:1
+      return root.set(lerp(path[i].x,path[i+1].x,f),lip.y,lerp(path[i].z,path[i+1].z,f))
+    }
     const fly=(a,b,from,till)=>{
       const f=(t-from)/(till-from),s=t-from
       return root.set(lerp(a.x,b.x,f),a.y+rise*s-G*s*s/2,lerp(a.z,b.z,f))
@@ -74,8 +105,17 @@ export function leapRide({player,heading,camera,to,ruin,edge,map}){
     const f=1-exp(-(t-down)*13)*(1-fade(t,end-.2,end))
     return root.set(lerp(touchdown.x,last.x,f),last.y,lerp(touchdown.z,last.z,f))
   }
+  // She faces the way she walks, then the leap. Turn at a limited rate, in fixed steps.
+  const bearings=[heading],beat=1/120
+  for(let i=1,a=heading;i<=Math.ceil(off/beat);i++){
+    const s=i*beat;let gone=far*(s+.05)/approach,leg=0
+    while(leg<legs.length-1&&gone>legs[leg])gone-=legs[leg++]
+    const goal=far>.45&&s<approach-.06?way(path[leg],path[leg+1]):yaw1
+    bearings.push(a+=clamp(wrap(goal-a)*18,-12,12)*beat)
+  }
   const turned=t=>{
-    let a=lerp(heading,heading+wrap(yaw1-heading),fade(t,0,approach+(running?0:.12)))
+    const i=min(t/beat,bearings.length-1),n=min(Math.floor(i),bearings.length-2),lined=lerp(bearings[n],bearings[n+1],i-n)
+    let a=lined+wrap(yaw1-lined)*fade(t,off,off+.3)
     if(ruin)a+=wrap(yaw2-yaw1)*(.3*fade(t,off+.3,touch)+.7*fade(t,touch+.02,spring-.08))
     return a
   }

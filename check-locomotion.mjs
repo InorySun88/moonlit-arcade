@@ -9,7 +9,7 @@ import * as T from './dist/vendor/three.js'
 import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
 import {locomotion,wear,dress,flatRun,bakeGait,defineGait,gaits,readSkeleton,strideLength} from './dist/locomotion.js'
 import {joints} from './dist/locomotion-data.js'
-import {createYinling} from './dist/yinling.js'
+import {createYinling,explorationRunSpeed,explorationRunReach} from './dist/yinling.js'
 import {nagiTravel} from './dist/nagi-travel.js'
 import {hairName,playableYinling} from './dist/yinling-model.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
@@ -56,6 +56,39 @@ function slip(a,b,dx,dz){
   for(let i=0;i<a.length;i++)if(a[i].y<.0005&&b[i].y<.0005)least=Math.min(least,Math.hypot(b[i].x-a[i].x+dx,b[i].z-a[i].z+dz))
   return least
 }
+// Only live campaign running asks for extra reach. Measure the *actual two GLBs*:
+// a faster clock alone won't pass the step-distance or ankle-excursion checks.
+function campaignRun(actor,model){
+  const rows=boots(model),dt=1/120
+  function trial(speed,reach){
+    const p=actor.root.position;p.set(0,0,0);actor.pose(0,1,0)
+    let previous,phase,first,last,beats=0,low=Infinity,short=Infinity,long=-Infinity
+    const slipSamples=[]
+    for(let i=0;i<480;i++){
+      p.z+=speed*dt;actor.pose(i*dt,dt,speed,0,0,0,()=>0,speed,reach);actor.root.updateMatrixWorld(true)
+      const feet=rows.map(place),next=actor.stride.phase
+      if(i>=120){
+        const ankle=rows[0].bone.getWorldPosition(V()).z-p.z
+        short=Math.min(short,ankle);long=Math.max(long,ankle)
+        if(Math.floor(2*phase)!==Math.floor(2*next)){first??={i,z:p.z};last={i,z:p.z};beats++}
+        for(let k=0;k<2;k++){
+          low=Math.min(low,lowest(feet[k]))
+          const s=slip(previous[k],feet[k],0,0);if(Number.isFinite(s))slipSamples.push(s)
+        }
+      }
+      phase=next;previous=feet
+    }
+    assert(beats>=8&&slipSamples.length>100&&low>-.002,'both feet strike the floor, not an airborne speed-up')
+    slipSamples.sort((a,b)=>a-b)
+    assert(slipSamples[Math.floor(.95*slipSamples.length)]<.001,'loaded boot must not skate')
+    return {extent:long-short,step:(last.z-first.z)/(beats-1),cadence:(beats-1)/((last.i-first.i)*dt)}
+  }
+  assert.equal(explorationRunReach(1.69),1,'ordinary walk stays unchanged')
+  const old=trial(4.15,1),fresh=trial(explorationRunSpeed,explorationRunReach(explorationRunSpeed))
+  assert(fresh.step>old.step*1.05&&fresh.extent>old.extent*1.05&&fresh.cadence>old.cadence*1.04,
+    'manual run should cover more ground per step *and* turn over faster: '+JSON.stringify({old,fresh}))
+}
+
 function loops(name,model,gait){
   const rows=boots(model),baked=bakeGait(model,gait),body=wear(createYinling(),model,gait),report=[]
   for(const [take,run] of [['Walk',0],['Run',1]]){
@@ -188,6 +221,7 @@ if(file){
     const model=await glb(bytes)
     const actor=playableYinling({scene:model,animations:model.animations})
     live(file,{...actor,bones:readSkeleton(model).bones},model)
+    campaignRun(actor,model)
   }
   assert(!joints.some(name=>hairName.test(name)),'hair belongs to each model, never to the shared walk')
   assert(Math.abs(strideLength(0)-1.5773)<.001&&Math.abs(strideLength(1)-2.7667)<.001)

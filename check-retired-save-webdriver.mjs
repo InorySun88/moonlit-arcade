@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import {spawn,spawnSync} from 'node:child_process'
-import {createReadStream,readFileSync,realpathSync,statSync} from 'node:fs'
+import {appendFileSync,createReadStream,readFileSync,realpathSync,statSync} from 'node:fs'
 import {resolve,sep,extname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {setTimeout as sleep} from 'node:timers/promises'
@@ -13,7 +13,10 @@ import {buildMap} from './dist/area.js'
 import {checkRetiredSaveEntry,retiredSaveGameSource,retiredSavePeerPath} from './check-retired-saves.mjs'
 import {checkBattleSaveNotice,quotaFixturePath} from './check-save-warning-browser.mjs'
 
-const quotaOnly=process.argv.includes('--quota')
+const args=process.argv.slice(2)
+assert(args.length===0||(args.length===1&&['--check-static','--quota','--quota=challenge','--quota=all-cards'].includes(args[0])),'Unknown native browser gate arguments')
+const quotaOnly=args[0]?.startsWith('--quota')??false
+const quotaShard=args[0]?.split('=')[1]??'both'
 
 const dist=realpathSync(fileURLToPath(new URL('./dist',import.meta.url)))
 const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css',
@@ -323,8 +326,14 @@ async function main(){
   try{
     await until(async()=>{if(driverError)throw driverError;return (await fetch(base+'/status',{signal:AbortSignal.timeout(1000)})).ok},10_000)
     const browser=new DriverBrowser(base)
-    if(quotaOnly)await checkBattleSaveNotice(browser,url,run,saveSlot,{serverRoutes:true})
-    else await checkRetiredSaveEntry(browser,url,saveSlot,samples,{serverRoutes:true})
+    if(quotaOnly){
+      const completed=await checkBattleSaveNotice(browser,url,run,saveSlot,{serverRoutes:true,quotaShard})
+      const expected=quotaShard==='both'?['challenge','all-cards','first-failure']:quotaShard==='challenge'?['challenge']:['all-cards','first-failure']
+      assert.deepEqual(completed,expected,'Missing or duplicate native quota browser scenario')
+      assert.equal(deniedAudio,0,'Unexpected audio request')
+      console.log('Completed native quota cases:',completed.join(','))
+      if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,'cases='+completed.join(',')+'\n')
+    }else await checkRetiredSaveEntry(browser,url,saveSlot,samples,{serverRoutes:true})
     console.log(quotaOnly?'Native Chrome quota warning/recovery passed':'Native Chrome browser gate: both modes passed','; denied audio requests:',deniedAudio)
   }finally{child.kill();await close(server)}
 }

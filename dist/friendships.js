@@ -79,7 +79,7 @@ export const rankOf=(s,npc)=>bond(s,npc)?.rank||0
 const passed=(s,gate)=>!gate||s.campaignMode!=='challenge'||rankOf(s,gate.npc)>=gate.rank
 export const familyAllowed=(s,family)=>!familyGates[family]||familyGates[family].some(g=>passed(s,g)||bond(s,g.npc)?.veteran)
 export const typeAllowed=(s,type)=>familyAllowed(s,Object.keys(familyGates).find(k=>catalog.arsenal.groups[k][0]===type))
-const lockText='击败绯月后，与对应角色达到好感 5 级，即可领取基础武器与卡组。'
+const lockText='击败裂城兽后，与对应角色达到好感 5 级，即可领取基础武器与卡组。'
 // Signature weapons have one source in Challenge. All Cards and existing
 // legitimate equipment instances keep their normal access and equip behavior.
 const signature=(g)=>signatures[g?.templateId||g?.id]

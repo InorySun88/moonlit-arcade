@@ -306,6 +306,9 @@ async function silence(){
     // never the continuous drone/wind. A genuine new effect is unaffected.
     const first=sources.length
     ring();sound.effect('gatePursuit');sound.effect('gateSigh');sound.effect('slide');sound.step()
+    const beforeSlam=sources.length
+    sound.effect('collapse')
+    assert(sources.length>beforeSlam&&sources.slice(beforeSlam).every(s=>Number.isFinite(s.end)))
     const stranded=sources.slice(first),continuous=sources.filter(s=>!Number.isFinite(s.end))
     assert.ok(stranded.length>8&&continuous.length===5)
     await sound.toggle();graph.state='interrupted';elapse(12000) // no timer delivery

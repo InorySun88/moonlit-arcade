@@ -44,7 +44,8 @@ for(const mode of ['all-cards','challenge']){
   // district: all retain the ordinary risk rate. Quiet places stay quiet.
   enter(969,1);assert(!t.workshopPace&&t.zone.workshopPace);advance(.4,1)
   enter(962,1);assert(!t.workshopPace);advance(.4,1)
-  enter(26,5);assert(!t.zone.workshopPace);advance(.4,1)
+  enter(488,5);assert(!t.zone.workshopPace);advance(.4,1)
+  enter(26,5);assert.equal(j.risk,'safe');advance(.4,0)
   for(const id of [972,988]){enter(id,id===988?2:1);assert.equal(j.risk,'safe');advance(.2,0)}
   // Same floor reached and left by the actual downstairs map record:
   // full rate even on a marked cell that had unused allowance.

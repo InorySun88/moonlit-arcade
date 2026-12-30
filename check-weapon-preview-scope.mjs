@@ -19,7 +19,7 @@ export function checkWeaponPreviewScope({G,journey}){
     ok(j.dispatch({type:'armWeapon',family}));ok(j.dispatch({type:'weaponDeck',family,cards:deck}))
     if(opts.daggers)ok(j.dispatch({type:'weaponDeck',family:'daggers',cards:daggers}))
     if(opts.boss){
-      const room=j.map.zones.get(43);ok(j.enter(room.bossTile||room.cells[0],0));ok(j.interact())
+      const room=j.map.zones.get(26);ok(j.enter(room.bossTile||room.cells[0],0));ok(j.interact())
     }else{
       s.rng=seed
       ok(G.startBattle(s,{zone:1,node:7,type:'战斗',depth:1,roaming:true,waves:[],monsters:[{id:'mob_1_1',level:1},{id:'mob_1_9',level:1}]}))

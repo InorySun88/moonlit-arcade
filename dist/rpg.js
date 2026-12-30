@@ -750,14 +750,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function clearedBoss(tile,id=map.area.id){
     const z=tile.zone
     if(!z?.bossTile)return false
+    // Former ordinary encounters in Crescent Court must not hide its new lord.
+    if(z.type==='主Boss')return !!s.bosses[id+':'+z.id]
     return z.champion?s.worldState?.receipts?.['wall_guard_'+z.id]?.status==='done':
       !!s.cleared[id+':'+z.id]
   }
+  const atTree=()=>location===wall.tree.trigger&&!wall.tree.open
   function bossReason(){
     const r=current()
-    if(!isLord(r))return ''
+    if(!isLord(r)||atTree())return ''
     if(s.zone===1&&r.id===44&&!chapterTwo.readyFor44(s))return '请先完成大道沿途的守关战，再挑战本区领主。'
-    if(r.gateRelic&&!s.relics.includes(r.gateRelic))return '需要'+r.gateRelic+' · 击败绯月'
+    if(r.gateRelic&&!s.relics.includes(r.gateRelic))return '需要'+r.gateRelic+' · 击败裂城兽'
     const reason=W.legacyGate(s,s.zone,r,zones[s.zone].bossId)
     if(reason)return reason
     const cycle=G.cycleFor(s,enemyId(r))
@@ -873,7 +876,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         monsters.push({id:post(3),escort:true})
     }
     const fieldLevel=zone===0?fieldFoeLevel(tile,{opening:worldEventId===openingEnemy,hidden:r.type==='隐藏Boss',
-      lord:r.type==='主Boss'&&node===43,champion:tile===tile.zone.bossTile&&!!tile.zone.champion&&
+      lord:r.type==='主Boss',champion:tile===tile.zone.bossTile&&!!tile.zone.champion&&
         (!worldEventId||worldEventId==='wall_guard_'+node)}):undefined
     // A fixed elite uses the district's ordinary elite level/loot rules, not
     // a lord's chapter unlock, cycle, key or exclusive drop table.
@@ -1433,6 +1436,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(talk==='token'||talk==='recovery'&&W.data(s).flags.field_post_juzo_departed)return '与藤乃交谈'
     if(talk==='after'||talk==='recovery')return '与重藏交谈'
     if(talk)return !knowsJuzo(s)?'与墙边的人交谈':talk==='breach'?'告诉重藏城门的事':'听重藏自言自语'
+    if(atTree())return '砍倒老树 · 搭桥跨过地裂'
     if(location&&clearedBoss(location)&&(!location.zone.champion||location===location.zone.bossTile)){
       if(location!==location.zone.bossTile)return ''
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
@@ -1447,7 +1451,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(route?.decision==='chapel'&&passage())return ''
     if(chapterOne(s)&&[10,11].includes(s.zone)&&location?.mirror?.to===1)return '可沿原路返回大道南门。'
     const g=mechanism()
-    if(lockedExitAction(g))return '先击败外墙的绯月'
+    if(lockedExitAction(g))return '先击败外墙的裂城兽'
     if(map.foundry&&atNeedleSeal(location))return '调查金针封纹'
     if(map.foundry&&atNeedleWinch(location)&&!g&&s.roomExploration.clockNeedleStep===4)return '查看西侧配重'
     if(g&&map.survey&&!g.foot)return g.name
@@ -1470,7 +1474,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       if(g===wall.sluice)return '提起水脉沉闸'
       if(g===wall.gate)return '推开内城大门'
       if(g===wall.postern)return '拉开运酒暗门'
-      if(g===wall.tree)return '砍倒老树 · 搭桥跨过地裂'
       if(g===wall.outer||g===wall.clock)return '从内侧打开'+g.name
       if(g)return '解开'+g.name
     }
@@ -1500,7 +1503,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(W.presentation(s)?.capacityBlocked)return {ok:false,reason:prompt()}
     const talk=barracksTalk()
     if(talk)return {ok:true,talk}
-    if(isLord(r)||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight()
+    if(isLord(r)&&!atTree()||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight()
     if(dropAction())return {ok:true,drop:dropAction()}
     const route=chapterDoor()
     if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep)){
@@ -1806,5 +1809,5 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
-    get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,refreshLegacyNotice,checkArrival,prompt,bossReason,interact,offer,dispatch,setback,leave}
+    atTree,get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,refreshLegacyNotice,checkArrival,prompt,bossReason,interact,offer,dispatch,setback,leave}
 }

@@ -116,6 +116,22 @@ console.log('Victory retires only hidden foes after the reward appears; defeat a
     battle.release();battle=null;trip.skipOpeningLesson();field.retireLesson();view('walk')
     await new Promise(resolve=>setImmediate(resolve))
     assert(!fieldActor.root.parent);assert.deepEqual(requests,[],'a retired field waiter must not resume')
+
+    const tile=trip.map.zones.get(26).bossTile,spot={x:tile.x,y:tile.h,z:tile.z}
+    trip.state.cleared['0:26']=true // an ordinary fight in an old save
+    trip.enter(spot,0);assert(!trip.clearedBoss(tile))
+    const hero=createYinling(null),duel=createDuel({scene,hero,trip,tex,takeCourtBoss:field.takeCourtBoss,
+      camera:new T.PerspectiveCamera(46,1.62,.035,180),distance:{valueAsNumber:1.62},
+      world:{stages:[172,268,364]},motion:{checked:true},lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})
+    setModelQuality('2');field.update('walk',1.25,spot,0)
+    const body=scene.children.at(-1)
+    assert(trip.interact().ok&&trip.state.battle.roomBossId==='lord_0')
+    duel.begin(hud,trip);field.update('duel',1.26,spot,0)
+    assert(body.visible&&body.parent===scene&&Math.abs(body.position.x-364)<3)
+    assert.deepEqual(requests.splice(0),[shippedFiles('moonbreaker','full')[0]],'carry one pending rig into combat')
+    setModelQuality('1')
+    assert.deepEqual(requests.splice(0),[shippedFiles('moonbreaker','lite')[0]],'the arena owns quality changes')
+    duel.close();assert(!body.parent)
   }finally{
     battle?.release()
     trip.skipOpeningLesson();field.retireLesson();trip.suspend();globalThis.fetch=native

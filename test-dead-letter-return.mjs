@@ -60,7 +60,7 @@ export function checkDeadLetterReturn({key,mode,grilleSaves,assistReady},mount=(
   assert.equal(s.j.prompt(),latch)
   const inv=()=>[s.j.state.gold,s.j.state.materials,s.j.state.potions,s.j.state.items.length,s.j.state.metrics.kills]
   const inventory=inv(),doors={...s.j.state.roomExploration.wallDoors}
-  assert(s.j.interact().ok);assert(s.g.open);assert.deepEqual(inv(),inventory)
+  const opened=s.j.interact();assert(opened.ok);assert.match(opened.event.en,/old field post/);assert.match(opened.event.text,/旧军邮站/);assert(s.g.open);assert.deepEqual(inv(),inventory)
   assert.deepEqual({...s.j.state.roomExploration.wallDoors},{...doors,[s.g.key]:true})
   assert.notEqual(s.j.prompt(),latch);assert(!s.j.interact().ok);assert.deepEqual(reward(s),paid)
   assert.equal(wallDirections(s.m,s.g.back).get(s.g.trigger).steps,1)

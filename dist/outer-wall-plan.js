@@ -255,6 +255,7 @@ export function operateWall(wall,g,inside=false){
   g.open=true
   wall.revision++
   if(g===wall.ruins?.cart)return {ok:true,cut:true}
+  if(g===wall.mailReturn)return {ok:true,cut:true,event:{text:'邮袋侧闸已开，可以直接走回旧军邮站。',en:'The dispatch shutter is open. You can walk straight back to the old field post.'}}
   if(g===wall.ruins?.forge)return {ok:true,event:{text:'运料车沿旧轨滑开，露出一道矮门。',en:'The cart rolls aside, revealing a low doorway.'}}
   if(g===wall.winch||g===wall.royal)return {ok:true,cut:true,event:{text:'某处的门开了。',en:'Somewhere, a gate opened.'}}
   const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
@@ -264,7 +265,6 @@ export function operateWall(wall,g,inside=false){
     g===wall.clock?'占星工坊正门已开。西侧的老树向裂谷倾斜。':
     g===wall.tree?'老树横倒在地裂上，可以沿树干往返外城门和内城门了。':
     g===wall.breach?'重藏轰开了北墙。穿过缺口就是王家工坊。':
-    g===wall.mailReturn?'邮袋侧闸已开，可以直接走回旧军邮站。':
     g.ruin?g.name+'已解锁，可以往返。':
     g.foot?g.name+'已放下，可沿梯往返。':
     g.name+'已开。穿门可回到'+g.back.zone.name+'。'

@@ -1,6 +1,7 @@
 // Two enemies on the real stage. A staged card may only move the ones it hits, and only when it hits
 // them. A floating bystander keeps floating, and the rules alone decide who stays on the floor.
 import assert from 'node:assert/strict'
+import {checkThunderFooting} from './check-thunder-footing.mjs'
 import {readFileSync} from 'node:fs'
 import * as T from './dist/vendor/three.js'
 import {loadTestRules} from './load-test-rules.mjs'
@@ -334,3 +335,6 @@ for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false
   assert(dodged&&again>dodged+1&&dive>1.3,'深渊 lifts A, misses once and hits again')
   assert(top>1&&top<1.2,'深渊 lifts an enemy that has just dodged: '+top)
 }
+
+// Reuse this stage rather than load a second copy of the cast in CI.
+checkThunderFooting({G,createJourney,world,map:buildMap(area),...theatre})

@@ -14,6 +14,7 @@ import {stagecraft} from './stagecraft.js'
 import {motifs} from './motifs.js'
 import {foxPace,foxFlight} from './fox-motion.js'
 import {rimepyreId} from './rules/rimepyre.js'
+import {thunderFooting,thunderStep,thunderFacing} from './thunder-footing.js'
 import {rimepyreBridge} from './rimepyre-bridge.js'
 
 const rest={kind:'idle',span:Infinity}
@@ -560,6 +561,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     selected=b.enemyIndex
     if(!incoming)dress(b.morph?.owner||contractId(b.summon?.id))
   }
+  let thunderRest=null
   function approach(c){
     const victim=actors.get(c.hits[0]?.target)||actors.get(c.target)
     retreat=0
@@ -582,10 +584,21 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const reach=c.ranged?c.stage.routine.close:hero.weapon?.reach||trip.actor?.reach||({daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398})[c.family]
     const radius=(victim.surface??(victim.id==='lord_0'?2.45:victim.lordScale?(victim.sealed?1.81:.94):lord?.154:0))+(reach||(c.form===4||c.form===5?1.29:c.form===2?1.54:c.form===3?1.748:1.607))
     landing.set(mark.x+side*radius,0,mark.z+Math.sqrt(1-side*side)*radius)
+    if(c.id==='katana_thunder'&&c.source==='player'&&c.family==='katana'&&!aspect()){
+      const first=c.stage?.marks[0].at??c.impact
+      c.through=thunderFooting(victim,actors,home,start,radius,first)
+      landing.copy(c.through.end)
+    }else if(thunderRest){
+      // Carry the planted side into the next real melee action, including a
+      // retarget. Its attack must not start by running through the victim.
+      const dx=start.x-mark.x,dz=start.z-mark.z,n=Math.hypot(dx,dz)
+      landing.copy(start)
+      if(n>radius)landing.lerp(mark,1-radius/n)
+    }
     if(c.form===5&&c.near)landing.copy(start)
   }
   function withdraw(){
-    if(retreat||anchor.distanceToSquared(basePoint)<.0001)return
+    if(retreat||anchor.distanceToSquared(thunderRest||basePoint)<.0001)return
     start.copy(anchor)
     retreat=.379
   }
@@ -825,6 +838,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     basePoint.copy(heroPoint);basePoint.x+=home
     if(hero.weapon)basePoint.z+=Math.max(0,hero.weapon.reach-3)
     if(trip.current().type==='主Boss'||arena)basePoint.x-=1.41
+    thunderRest=null
     hero.root.position.copy(basePoint);anchor.copy(basePoint)
     retreat=stance=0;poise=null
     shadow.scale.set(1.81,.935,1)
@@ -863,7 +877,18 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(!locked)return
     forgetEntries()
     for(const a of actors.values())if(trip.receipt?.outcome==='win')a.shadow.visible=a.root.visible=false
-    if(inCombo(s().battle)){
+    if(clip.through){anchor.copy(clip.through.end);thunderRest=anchor.clone()}
+    if(queue.some(c=>c.id==='katana_thunder'&&c.family==='katana')){
+      // Skip still resolves the real movement in cue order: a drawn pursuit
+      // can precede the last strike, or a second pursuit can follow it.
+      if(clip.kind==='strike'&&!clip.magic)anchor.copy(landing)
+      for(const c of queue)if(c.kind==='strike'&&!c.magic){
+        approach(c);anchor.copy(landing)
+        if(c.through)thunderRest=anchor.clone()
+      }
+      const last=queue.findLast(c=>c.kind==='strike'&&!c.magic)
+      if(last){poise=last.ready;blade.equip(last.family,last.tint);stance=.32}
+    }else if(inCombo(s().battle)){
       const finalStrike=queue.findLast(c=>c.kind==='strike'&&!c.magic)
       if(finalStrike){approach(finalStrike);poise=finalStrike.ready;blade.equip(finalStrike.family,finalStrike.tint)}
       if(finalStrike||clip.kind==='strike'&&!clip.magic){anchor.copy(landing);stance=.32}
@@ -1047,10 +1072,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(retreat){
       retreat=max(0,retreat-delta)
       const u=1-retreat/.379
-      anchor.lerpVectors(start,basePoint,fade(u,0,1))
+      anchor.lerpVectors(start,thunderRest||basePoint,fade(u,0,1))
       stance=.32*(1-fade(u,0,1))
     }else if(strike){
-      anchor.lerpVectors(start,landing,feet.forward)
+      if(clip.through)thunderStep(anchor,start,clip.through,age,feet.forward)
+      else anchor.lerpVectors(start,landing,feet.forward)
       stance=.32*min(1,anchor.distanceTo(basePoint)*1.5)
     }
     const spring=retreat?sin(PI*retreat/.379):0
@@ -1085,7 +1111,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(motionPose)motionPose.eyeView=pov
     const mark=foe?.home
     const dx=(mark?.x??home)-home
-    const facing=Math.atan2(anchor.x-(mark?.x??home),anchor.z-(mark?.z??-1.35))
+    const facing=clip.through?thunderFacing(clip.through,age):Math.atan2(anchor.x-(mark?.x??home),anchor.z-(mark?.z??-1.35))
     // The planted leg drives the last part of the lunge even at melee range.
     const reach=feet?.brace||0
     const load=staged?0:(thrust?.84:clip.pierce?.48:drawCut?.414:clip.heavy?.237:clip.near?.107:.177)*wind+
@@ -1711,7 +1737,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       focus.copy(model.position);focus.y+=1.02+.12*(1-aimAt)
       point.copy(foe?.root.position||focus);point.y+=(foe?.height||1.8)*(foe?.root.scale.x||1)*(giant?.42:.54)
       focus.lerp(point,aimAt*(giant?.8:1));focus.y+=shot.up+(.5-aimAt)*.95*apart*Math.sign(hung)
-      const yaw=facing+shot.yaw*(crowd?.72:1)
+      const yaw=(clip.through?.enter??facing)+shot.yaw*(crowd?.72:1)
       let back=shot.dist*big*max(1,1.42/r)*(crowd?1.12:1)
       dir.set(sin(yaw)*cos(shot.pitch),sin(shot.pitch),cos(yaw)*cos(shot.pitch))
       if(held){
@@ -1813,7 +1839,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     fx.update(delta,camera,lit*(staged?.86:1),clip.tint||weapon,motionPose,staged?1-.6*fade(age,span-.3,span):0,edge)
     stagefx.update(delta,camera)
-    if(locked&&!entry&&age>=span&&!arrivals.has(impacts?.[clip.cursor]?.target))first()
+    if(locked&&!entry&&age>=span&&!arrivals.has(impacts?.[clip.cursor]?.target)){
+      if(clip.through){anchor.copy(clip.through.end);(thunderRest??=V()).copy(anchor)}
+      else if(thunderRest&&clip.kind==='strike'&&!clip.magic)thunderRest.copy(anchor)
+      first()
+    }
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }

@@ -11,10 +11,10 @@ import {locomotion,wear,dress,flatRun,bakeGait,defineGait,gaits,readSkeleton,str
 import {joints} from './dist/locomotion-data.js'
 import {createYinling} from './dist/yinling.js'
 import {nagiTravel} from './dist/nagi-travel.js'
-import {hairName} from './dist/yinling-model.js'
+import {hairName,playableYinling} from './dist/yinling-model.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
 import {shippedFiles} from './dist/character-assets.js'
-import {extract,source} from './extract-gait.mjs'
+import {checkGait} from './extract-gait.mjs'
 
 globalThis.self??=globalThis
 globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
@@ -181,7 +181,14 @@ if(file){
   loops(label,await glb(file),gait)
   const body=await glb(file);live(label,plain(body,gait),body)
 }else{
-  assert.equal(read('dist/locomotion-data.js').toString(),source(await extract()),'Yinling walks differently now. Run node extract-gait.mjs')
+  checkGait()
+  for(const file of ['Yinling-Field','Yinling']){
+    const bytes=read('dist/art/yinling/'+file+'.glb')
+    loops(file,await glb(bytes),gaits.yinling)
+    const model=await glb(bytes)
+    const actor=playableYinling({scene:model,animations:model.animations})
+    live(file,{...actor,bones:readSkeleton(model).bones},model)
+  }
   assert(!joints.some(name=>hairName.test(name)),'hair belongs to each model, never to the shared walk')
   assert(Math.abs(strideLength(0)-1.5773)<.001&&Math.abs(strideLength(1)-2.7667)<.001)
   assert.throws(()=>defineGait('x',{speed:2}),/unknown gait setting/)

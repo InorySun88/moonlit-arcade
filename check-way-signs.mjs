@@ -134,5 +134,19 @@ for(const mode of ['all-cards','challenge']){
   s.serverClockOffset=181e3;actors.update('walk',2,p,0)
   assert(gone,'the countdown leaves on its own');assert.equal(j.bossReason(),'')
   assert.equal(line(),'An old tree leans over the rift. Northeast to the Queen’s Landing.')
+
+  // The compass ends on one cell of the parapet. Its ordinary walking hint
+  // must not be another G action, appear on the next cell or survive the sight.
+  const c=map.curtain.ruins.cart,watch=c.watch,other=watch.zone.cells.find(t=>t!==watch)
+  const bearing=()=>{play.fieldUI();return panel.innerHTML.match(/<div class="guide starBearing">(.*?)<\/div>/)?.[1]}
+  go(other);assert(!bearing())
+  go(watch);translate=zh;assert.match(bearing(),/断桥.*新月.*礼拜堂/)
+  translate=en;assert.match(bearing(),/crescent.*walking view.*chapel/i)
+  const eye={x:watch.x,y:watch.h,z:watch.z-1.6},cam=new T.PerspectiveCamera(48,16/9,.035,180)
+  j.enter(eye,0);cam.position.set(eye.x,eye.y+1.68,eye.z)
+  cam.lookAt(c.mark.x,c.mark.y-1.7,eye.z+24);cam.updateMatrixWorld()
+  assert(!j.observeStarBridge(eye,0,cam));assert(bearing()&&!c.open)
+  cam.lookAt(c.mark.x,c.mark.y-1.7,eye.z-24);cam.updateMatrixWorld()
+  assert(j.observeStarBridge(eye,0,cam));assert(!bearing()&&!c.open)
 }
 console.log('Way signs:',walked.size,'rooms along the outer wall route have a line in both languages, and the fallen throne points into the city.')

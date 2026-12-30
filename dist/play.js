@@ -344,7 +344,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const openingGuide=trip.waitingPrayer?translate('Return to the white-winged statue and choose Pray · Save.','返回白翼圣像，走近后选择「祈祷存档」。'):trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
     const wind=trip.windGuide
     const route=avenueGuide(s)
-    const line=openingGuide||dest||(wind&&translate(...wind))||note||(route&&translate(...route))||way||''
+    const wall=trip.map.curtain,cart=wall?.ruins?.cart
+    // This lookout also offers a separate chapel panorama. Only the ordinary
+    // walking camera can see the crescent and bridge that unlock the chart cart.
+    const bearing=!trip.tower&&cart&&!cart.open&&!wall.clock.open&&!s.roomExploration.starBridgeSeen&&
+      s.node===cart.watch.id&&n===cart.watch.cell&&translate('At the broken edge, look across the gap at the crescent. Stay in walking view, not the chapel lookout.','走到断桥边，用行走视角看对岸桥上的新月，不用「眺望礼拜堂」。')
+    const line=openingGuide||dest||(wind&&translate(...wind))||note||(route&&translate(...route))||bearing||way||''
     const gear=equipment(s,'weapon'),risk=trip.risk
     const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
     const markup=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
@@ -352,7 +357,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       translate('Roaming: ','随机遇敌：')+riskLabel+'</small></span>','file')+
       '<div class="fieldControls"><div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+
       (trip===campaign&&trip.canPartyTalk?button('party',translate('Party','队伍')):'')+'<span>'+s.gold+' G</span></div>'+
-      '<div class="guide">'+html(line)+(wait?'<span class="respawn">'+(line&&translate(' ','　·　'))+translate('Rematch in ','重生还需 ')+'<i>'+wait+'</i>'+translate(' s.',' 秒')+'</span>':'')+'</div></div>'+
+      '<div class="guide'+(bearing&&line===bearing?' starBearing':'')+'">'+html(line)+(wait?'<span class="respawn">'+(line&&translate(' ','　·　'))+translate('Rematch in ','重生还需 ')+'<i>'+wait+'</i>'+translate(' s.',' 秒')+'</span>':'')+'</div></div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
       (sight?button('pass',hintKey('G',sight.label),'prompt passage'+(prompt?' second':'')):'')+

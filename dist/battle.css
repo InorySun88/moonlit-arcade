@@ -570,6 +570,8 @@
   .file{top:calc(4vh + 3.26rem);--pic:34px;font-size:.73rem}
   .fieldMenu{top:calc(4vh + 6.32rem);gap:.71em;font-size:.73rem}
   .guide{display:none}
+  /* The compass stops on this tile; keep just its camera cue on short screens. */
+  .guide.starBearing{display:block;top:calc(4vh + 8.65rem);max-width:min(47vw,29rem);font-size:12px;line-height:1.35;pointer-events:none}
 }
 @media(prefers-reduced-motion:reduce){#battle *,#battle,.prompt{animation-duration:.01ms!important;transition-duration:.01ms!important}.float{animation-duration:.8s!important}}
 

@@ -1385,48 +1385,81 @@ assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,218)
 assert.equal(JSON.stringify(field.state),savedBefore)
 console.log('All 218 skills and 24 finisher portraits rendered without changing the campaign.')
 
-// A disabled battle camera must not follow a stationary giant's wind-up.
-// Use the real phase-three tell, its hit(s), and the same stage as the card checks.
+// Reduced motion still frames only the two real stationary giant wind-ups.
+// The idle view, ordinary cards, guarding and the first frenzy turn keep
+// their original composition. Widen only within the actual special clip.
 {
   const defaults={aspect:camera.aspect,motion:motion.checked,shoulder:duel.shoulder}
-  for(const [id,move,hitCount] of [['raid_tidemaw','Maelstrom',1],['raid_bellwarden','LastBell',2]])
-    for(const [aspect,enabled,rage] of [[1.6,false],[1.6,true],[393/851,false],[393/851,true],[393/851,false,true]]){
-      const raid=practice(rage?G.newGame(27,'all-cards'):field.state),end={type:'endTurn'}
-      raid.match(id,'raid',rage?0:3)
-      if(rage){
-        // Reach an early enrage by playing real cards; do not set the boss flags.
-        const limit=id==='raid_tidemaw'?92:68
-        for(let n=0;n<limit;n++){
-          const ix=G.combos.hint(raid.state)
-          assert(raid.dispatch(ix>=0&&n%3!==2?{type:'play',index:ix}:end).ok)
+  for(const [id,move,hitCount,frenzyAt] of [['raid_tidemaw','Maelstrom',1,92],['raid_bellwarden','LastBell',2,68]])
+    for(const [aspect,enabled,kind,hz] of [[1.6,false,'special',60],[1.6,true,'special',60],[393/851,false,'special',30],[393/851,true,'special',30],
+      [393/851,false,'frenzy',60],[1.6,false,'card',60],[393/851,false,'card',30],[393/851,false,'enterFrenzy',60]]){
+      const frenzy=kind==='frenzy'||kind==='enterFrenzy'
+      const raid=practice(G.newGame(frenzy?27:413,'all-cards')),end={type:'endTurn'}
+      raid.match(id,'raid',frenzy?0:3)
+      let action=end
+      if(frenzy){
+        // Reach the real frenzy with cards/rules; do not set battle flags.
+        for(let n=0;n<frenzyAt;n++){
+          const ix=G.combos.hint(raid.state),pick=ix>=0&&n%3!==2?{type:'play',index:ix}:end
+          if(kind==='enterFrenzy'){
+            const trial=structuredClone(raid.state)
+            if(pick.type==='play')G.playCard(trial,pick.index);else G.endTurn(trial)
+            if(trial.battle?.bossMode==='burst'&&raid.state.battle?.bossMode!=='burst'){action=pick;break}
+          }
+          assert(raid.dispatch(pick).ok)
         }
-        assert.equal(raid.state.battle.bossMode,'burst')
+        assert.equal(raid.state.battle.bossMode==='burst',kind==='frenzy')
         assert.notEqual(raid.state.battle.enemies[0].stage?.id,'phase_3')
       }else assert.equal(raid.opening.id,'phase_3')
+      if(kind==='card'){
+        const attack=raid.state.battle.hand.findIndex((u,i)=>!G.cardReason(raid.state,i)&&['attack','strike'].includes(G.definition(raid.state,u)?.kind))
+        const ix=attack>=0?attack:raid.state.battle.hand.findIndex((_,i)=>!G.cardReason(raid.state,i))
+        assert(ix>=0);action={type:'play',index:ix}
+      }
       camera.aspect=aspect;motion.checked=enabled
       if(!duel.shoulder)duel.switchView()
-      let clip,samples=0,first,facing,travel=0,angle=0,crop=0,hits=0,clock=0
-      const advance=()=>duel.update(clock+=1/60,1/60)
-      duel.begin({beat:c=>{clip=c},hit:h=>{if(clip?.move===move&&h.type==='damage')hits++},complete(){}},raid)
-      duel.skip();for(let i=0;i<60;i++)advance()
-      const idleFov=camera.fov,reply=raid.dispatch(end);assert(reply.ok)
-      duel.run(reply.events,end)
+      let clip,samples=0,first,facing,travel=0,angle=0,hits=0,ordinary=0,clock=0
+      const fovs=[],contactFovs=[]
+      const advance=()=>duel.update(clock+=1/hz,1/hz)
+      duel.begin({beat:c=>{clip=c},hit:h=>{if(clip?.move===move&&h.type==='damage'){hits++;contactFovs.push(camera.fov)}},boost(){},complete(){}},raid)
+      duel.skip();for(let i=0;i<hz;i++)advance()
+      const baseFov=61+Math.max(0,1/aspect-1)*8
+      assert(Math.abs(camera.fov-baseFov)<1e-6,move+' changed ordinary idle FOV')
+      const reply=raid.dispatch(action);assert(reply.ok)
+      if(kind==='enterFrenzy')assert.equal(raid.state.battle.bossMode,'burst')
+      duel.run(reply.events,action)
       for(let i=0;i<1000&&duel.locked;i++){
         const before=clip;advance()
-        if(before!==clip||clip?.kind!=='enemy'||clip.move!==move||!duel.locked)continue
+        if(before!==clip||!duel.locked)continue
+        if(clip?.kind!=='enemy'||clip.move!==move){
+          if(!enabled&&clip?.kind!=='end')assert(Math.abs(camera.fov-baseFov)<1e-6,clip?.move+' changed non-special FOV')
+          ordinary++;continue
+        }
         first??=camera.position.clone();facing??=camera.quaternion.clone()
         travel=Math.max(travel,first.distanceTo(camera.position))
         angle=Math.max(angle,facing.angleTo(camera.quaternion))
-        crop=Math.max(crop,Math.abs(idleFov-camera.fov));samples++
+        fovs.push(camera.fov);samples++
       }
-      assert(!duel.locked&&samples>100&&hits===hitCount,move+' played through both wind-up and recovery')
-      if(enabled)assert(travel>.8,move+' still has the authored moving shot')
-      else assert(travel<1e-6&&angle<1e-6&&crop<1e-6,move+' moved the reduced-motion camera')
+      assert(!duel.locked);advance()
+      if(!raid.receipt)assert(Math.abs(camera.fov-baseFov)<1e-6,move+' did not restore idle FOV')
+      if(kind==='special'||kind==='frenzy'){
+        assert(samples>hz*2&&hits===hitCount,move+' played through wind-up and recovery')
+        if(enabled)assert(travel>.8,move+' still has the authored moving shot')
+        else{
+          assert(travel<1e-6&&angle<1e-6,move+' moved the reduced-motion camera')
+          const peak=Math.max(...fovs),steps=[baseFov,...fovs,baseFov]
+          assert(steps.every((f,i)=>!i||Math.abs(f-steps[i-1])<5),move+' cut abruptly between fields of view')
+          assert(contactFovs.every(f=>Math.abs(f-peak)<1e-6),move+' zoomed through actual impacts')
+          const wide=id==='raid_bellwarden'||aspect<1
+          assert(wide?peak>baseFov+10:peak===baseFov,move+' did not fit the appropriate aspect')
+        }
+      }else assert(samples===0&&ordinary>0,move+' expected an ordinary action')
       duel.close()
     }
   camera.aspect=defaults.aspect;motion.checked=defaults.motion
   if(duel.shoulder!==defaults.shoulder)duel.switchView()
 }
+
 
 
 }

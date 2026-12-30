@@ -66,6 +66,31 @@ for(const tiles of [631,3011]){
   console.log(n+' dust points: ordering, mirrored/moving views, empty draw and return verified')
 }
 
+// The Chapel has many localised wick glows; small clouds and other districts
+// still draw the original, unindexed points. Use the real EMBER generator.
+{
+  function wickCloud(n,chapel){
+    const flames=Array.from({length:n},(_,i)=>[0,0,[-12,12,-42,-.2][Math.floor(i/128)%4],.2])
+    const scene=new T.Scene()
+    atmosphere(scene,{tiles:[],chapel:chapel&&{basin:new T.Vector3()}},{flames,stages:[],beamSites:[]},
+      {time:{value:0},pixels:{value:600},limit:{value:-200}})
+    return scene.children.find(o=>o.material?.defines?.EMBER===1)
+  }
+  assert.equal(wickCloud(2047,true).geometry.index,null,'small Chapel clouds must stay unindexed')
+  assert.equal(wickCloud(11076,false).geometry.index,null,'large non-Chapel embers must stay unindexed')
+  const points=wickCloud(2048,true),g=points.geometry,camera=new T.PerspectiveCamera()
+  assert.ok(g.index,'the Chapel must select blocks beginning at the existing threshold')
+  function view(z,yaw,expected){
+    camera.position.z=z;camera.rotation.y=yaw;camera.updateMatrixWorld()
+    points.onBeforeRender(null,null,camera)
+    const ids=Array.from(g.index.array.subarray(0,g.drawRange.count))
+    assert.deepEqual(ids,Array.from({length:2048},(_,i)=>i).filter(i=>expected.includes(Math.floor(i/128)%4)))
+  }
+  // Preserve both boundary blocks and point order on the first draw, a turn,
+  // an empty view and the very first draw on return (no one-frame delay).
+  view(0,0,[0,2,3]);view(0,Math.PI,[1,3]);view(200,0,[]);view(0,0,[0,2,3])
+}
+
 // Four groups of whole 128-point blocks; the last one ends in a short block.
 // Independent axis-aligned cameras see A+C, B+C, B+D or A alone. Swapping
 // the first group and then the second group before upload requires BOTH writes.

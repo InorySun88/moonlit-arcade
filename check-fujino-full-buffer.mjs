@@ -1,6 +1,6 @@
 // Regression on the real cold/upgrade input, not an RSS or wall-clock threshold.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
 import {characterAssets} from './dist/character-assets.js'
@@ -11,6 +11,13 @@ const dir=new URL('./dist/art/cast/',import.meta.url),file=name=>readFileSync(ne
 const raw=file('Fujino.glb'),jsonSize=raw.readUInt32LE(12),start=28+jsonSize,bin=raw.subarray(start)
 const json=JSON.parse(raw.subarray(20,20+jsonSize)),signal=new AbortController().signal
 assert.deepEqual(json.buffers,[{byteLength:bin.length}]);assert.equal(json.bufferViews.length,1636)
+// GLSL smoothstep needs strictly increasing edges, including fades to zero.
+const stage=new URL('./dist/fujino/',import.meta.url)
+for(const name of readdirSync(stage).filter(n=>n.endsWith('.js'))){
+  const source=readFileSync(new URL(name,stage),'utf8')
+  for(const [call,lo,hi] of source.matchAll(/\bsmoothstep\s*\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,/g))
+    assert(+lo<+hi,name+' invalid edges in '+call)
+}
 // Both costumes must share the camera clock, including the brief hold before the launch.
 const pack=gunzipSync(file('../fujino-oath.bin'))
 const {frames,impacts,blasts,final}=JSON.parse(pack.subarray(4,4+pack.readUInt32LE(0)))

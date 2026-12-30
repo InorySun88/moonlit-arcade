@@ -262,7 +262,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   let joints=null,reeled=[] // the bones that give way when she is struck
   const turned=new T.Quaternion(),boots=new WeakMap()
   let rememberPracticePose=false
-  const keepUntilReady=id==='makoto_duel'||id==='moonbreaker'||/^raid_/.test(id)||id==='akari'||id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
+  const keepUntilReady=id==='makoto_duel'||id==='moonbreaker'||/^raid_/.test(id)||id==='akari'||id==='lord_6'||id==='juzo'||id==='sosuke'||Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null,from=null){
     last[0]=name;last[1]=t;last[2]=progress;last[3]=from

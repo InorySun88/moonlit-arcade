@@ -113,7 +113,8 @@ console.log('No alternate branch / released return ladder bypasses either origin
 // HUD failure was a valid uphill pose pointing back toward the lower entry.
 const {flightGuide,fallPose,fallProx,worldPoint}=await import('./dist/workshop-ruins-paths.js')
 const T=await import('./dist/vendor/three.js'),{buildCastle}=await import('./dist/castle.js'),{solidKit}=await import('./dist/geometry.js'),{lighting}=await import('./dist/light.js')
-const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dist/sculta.json',import.meta.url),'utf8'))),lights=lighting(stage,{}),castle=buildCastle(stage,m,kit,lights)
+const carving=new T.Texture() // Enable the live TEXTURED path without a WebGL upload.
+const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dist/sculta.json',import.meta.url),'utf8'))),lights=lighting(stage,{carving}),castle=buildCastle(stage,m,kit,lights)
 // The 899→922 return arm rises beneath the surviving Hall crossing. Probe
 // the actual near-LOD stone *and* its fractured trim; the 2F walkway also
 // has to remain traversable. Testing only the stair's centre misses the trim.
@@ -279,6 +280,18 @@ console.log('All authored single-direction ledges have a real collision-clear ru
   const drawn=stage.children.filter(o=>o.visible&&o.isInstancedMesh&&(o.layers.mask&1))
   for(const obj of drawn)obj.computeBoundingSphere()
   const terrain=drawn.filter(o=>o.geometry.name.startsWith('Court · '))
+  // ORNAMENT samples UV directly. A missing attribute silently binds (0,0)
+  // in WebGL, so check the rendered batch, including its thin bevel faces.
+  const trim=terrain.find(o=>o.geometry.name==='Court · trim')
+  assert(trim?.material.defines.ORNAMENT&&trim.material.defines.TEXTURED)
+  assert.equal(trim.material.uniforms.pattern.value,carving)
+  const {position,uv}=trim.geometry.attributes
+  assert(uv?.itemSize===2&&uv.count===position.count,'Court trim needs one UV pair per vertex')
+  for(let i=0;i<position.count;i+=3){
+    const u=uv.getX(i),v=uv.getY(i)
+    const area=(uv.getX(i+1)-u)*(uv.getY(i+2)-v)-(uv.getY(i+1)-v)*(uv.getX(i+2)-u)
+    assert(Number.isFinite(area)&&Math.abs(area)>1e-8,'collapsed carving UV on face '+i/3)
+  }
   const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0)
   function height(x,z,meshes=terrain){
     ray.set(new T.Vector3(x,48,z),down)

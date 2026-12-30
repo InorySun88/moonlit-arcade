@@ -13,6 +13,22 @@ export function impactHeight(x,z){
     nw*(1-b)+heights[j+1][i]*(b-a)+se*a))*.01
 }
 
+// Project the repeating carving onto each face's broadest plane. Keep
+// vertical mouldings upright and use one repeat per 1.65 m ashlar length.
+// Flat, unshared vertices let the bevels turn without collapsing their UVs.
+function carvingUV(g){
+  const {position:p,normal:n}=g.attributes
+  const uv=new T.BufferAttribute(new Float32Array(p.count*2),2)
+  for(let i=0;i<p.count;i++){
+    const x=Math.abs(n.getX(i)),y=Math.abs(n.getY(i)),z=Math.abs(n.getZ(i))
+    const top=y>=x&&y>=z
+    const u=top||z>=x?p.getX(i):-p.getZ(i)
+    const v=top?-p.getZ(i):p.getY(i)
+    uv.setXY(i,u/1.65,v/1.65)
+  }
+  g.setAttribute('uv',uv)
+}
+
 export function impactCourt({put,m}){
   function surface(name,positions,index,mat,tint){
     const mesh=new T.BufferGeometry()
@@ -21,6 +37,7 @@ export function impactCourt({put,m}){
     const g=mesh.toNonIndexed()
     g.name='Court · '+name
     g.computeVertexNormals()
+    if(mat===m.trim)carvingUV(g)
     put(g,mat,0,0,-420,1,1,1,tint,0,0,0,210)
   }
   const material={

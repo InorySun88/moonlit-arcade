@@ -19,7 +19,7 @@ export function sightForge(j){
   assert(!c.seen&&!c.open,'the blocked stair alone must not give the clue')
   look(-1.49)
   assert(c.seen&&!c.open&&j.state.roomExploration.forgeStairSeen,'look across before returning')
-  if(j.map.curtain.breach.open)assert(wallTarget(j.map,j.state,t)===c.trigger,'compass points back to the cart')
+  if(j.map.curtain.breach.open)assert(wallTarget(j.map,j.state,t)===c.release.trigger,'compass points to the actual release')
 }
 
 export function passForge(j,reach,stopped=()=>false){
@@ -27,9 +27,17 @@ export function passForge(j,reach,stopped=()=>false){
   if(!c||stopped())return
   const out=m.zones.get(22).cells[0]
   assert(!wallDirections(m,out).has(c.trigger),'no shortcut past the cart')
-  reach(c.watch)
-  if(stopped())return
-  sightForge(j)
+  if(!c.release.open){
+    if(!c.seen){
+      reach(c.watch)
+      if(stopped())return
+      sightForge(j)
+    }
+    reach(c.release.trigger)
+    if(stopped())return
+    assert.equal(j.prompt(),'扳动机关')
+    assert(j.interact().ok&&c.release.open)
+  }
   reach(c.trigger,{x:c.x+2,y:0,z:c.z})
   if(stopped())return
   assert.equal(j.prompt(),'推开运料车')

@@ -244,6 +244,72 @@ for(const ruin of [...ruins.drops,null]){
     assert(!lost.length,`${ruin?tile.id:'roof'}: stone hides her from (${x.toFixed(2)}, ${z.toFixed(2)}), yaw ${yaw.toFixed(2)}, ${dist} m, ${hz} Hz at ${lost}`)
   }
 }
+// A chest-return shot must frame the real character, not just a floating chest
+// point. The 30° minimum lens in Settings used to crop both feet at impact;
+// testing only that a ray can reach the torso missed the regression.
+{
+  const ruin=ruins.clockFrame.drop,f=ruins.clockFrame,lip=fallPose(ruin,0),hidden=quarries.get(ruin)
+  const starts=[[0,0]]
+  for(let a=0;a<8;a++)for(let d=1.8;d>.2;d-=.1){
+    const x=Math.sin(a*Math.PI/4)*d,z=Math.cos(a*Math.PI/4)*d,u=lip.x+x,v=lip.z+z
+    if(fallProx(ruin,u,v)&&map.at(u,v,lip.y)===ruin.high&&map.clear(u,v,.29,0,lip.y)){starts.push([x,z]);break}
+  }
+  assert(starts.length>=8,'sample the full supported rim, not just the clear centre')
+  const skins=[];hero.root.traverse(o=>{if(o.isSkinnedMesh&&o.visible&&o.layers.isEnabled(0))skins.push(o)})
+  assert(skins.length,'the shipped field meshes must be tested')
+  const narrow=new T.PerspectiveCamera(30,9/16,.035,180),projected=V(),v=V(),p=V()
+  let frames=0,vertices=0,contacts=0
+  for(const [i,[x,z]] of starts.entries()){
+    const hz=[60,24,30,20][i%4],lens=[30,48,74][i%3]
+    camera.aspect=i%2?9/16:16/9;camera.fov=lens;camera.updateProjectionMatrix()
+    player.set(lip.x+x,lip.y,lip.z+z)
+    const heading=i*Math.PI/4
+    camera.position.copy(player).add(V().set(0,1.6,3.6));camera.lookAt(player.x,player.y+1.1,player.z);camera.updateMatrixWorld()
+    const ride=leapRide({player,heading,camera,to:ruin.low,ruin,edge:jump.edge.x,map}),marks=ride.marks
+    for(let n=-40;n<0;n++){
+      hero.root.position.copy(player);hero.root.rotation.y=heading
+      hero.pose(9+n/hz,1/hz,0,0,0,0,null,0)
+    }
+    for(let t=0,done=false,n=0;!done;n++){
+      done=ride(1/hz);t=Math.min(marks.end,t+1/hz);frames++
+      assert.equal(camera.fov,lens,'do not override the selected lens')
+      narrow.position.copy(camera.position);narrow.quaternion.copy(camera.quaternion);narrow.updateMatrixWorld()
+      hero.root.position.copy(player);hero.root.rotation.y=ride.heading
+      hero.pose(9+t,1/hz,ride.speed,0,0,0,null,ride.speed);hero.leap(ride.pose);hero.root.updateMatrixWorld(true)
+      const frame=q=>{
+        projected.copy(q).project(narrow)
+        assert(projected.z>-1&&projected.z<1&&Math.abs(projected.x)<.98&&Math.abs(projected.y)<.98,
+          '930 clockframe clips actor or landing at '+t.toFixed(3)+'s, '+hz+'Hz, '+lens+'°: '+projected.toArray())
+      }
+      for(const j of joints)frame(bones[j].getWorldPosition(v))
+      // At the difficult landing frames and the whole trajectory, check the
+      // actual skinned silhouette incl. hair, sleeves, both boots and cape.
+      // The narrowest permitted lens+portrait width encloses these positions;
+      // widening that lens or aspect mathematically cannot crop them.
+      if(n%4===0||Math.abs(t-marks.touch)<.055||Math.abs(t-marks.down)<.055){
+        for(const skin of skins)for(let k=0;k<skin.geometry.attributes.position.count;k++){
+          frame(skin.getVertexPosition(k,v).applyMatrix4(skin.matrixWorld));vertices++
+        }
+      }
+      const pads=['right','left'].map(side=>sole.map(s=>s.clone().applyMatrix4(bones[side+' foot'].matrixWorld)))
+      for(const band of pads)for(const q of band)frame(q)
+      const one= pads.some(band=>band.some(q=>!hidden(camera.position,q)))
+      assert(one,'both boots hidden during the actual fall at '+t.toFixed(3))
+      if(t>=marks.touch-.11&&t<marks.spring-.11||t>=marks.down-.11){
+        const y=t<marks.spring?f.shelf.h:f.lower.h
+        for(const band of pads)for(const q of band){
+          p.copy(q);p.y=y+.035
+          if(!f.at(p.x,p.z,y))continue
+          frame(p);assert(!hidden(camera.position,p),'clockframe hides the landing beneath her boots');contacts++
+        }
+      }
+    }
+  }
+  camera.aspect=16/9;camera.fov=48;camera.updateProjectionMatrix()
+  assert(contacts>500,'inspect both contacts, including the old failing first landing')
+  console.log('Clockframe full GLB/frustum:',starts.length,'legal rim starts,',frames,'frames,',vertices,'skinned vertices,',contacts,'visible landing samples; 30/48/74°; 20/24/30/60 Hz; unchanged lens and real boots in frame.')
+}
+
 console.log(places+' places to start from, floor under every step, longest drop '+slowest.toFixed(2)+' s')
 console.log(rides+' views of the leaps, no frame with her behind stone')
 console.log('Yinling leaps down '+ruins.drops.length+' broken floors and onto the observatory roof with planted boots and a clear view.')

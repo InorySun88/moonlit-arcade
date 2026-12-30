@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {buildMap} from './dist/area.js'
 import {sightForge} from './test-royal-forge.mjs'
-import {wallDirections} from './dist/outer-wall-plan.js'
+import {wallDirections,wallTarget} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {fallProx,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
 import * as T from './dist/vendor/three.js'
@@ -300,17 +300,35 @@ export function testMode(mode,earned,onSave=()=>{}){
    const l=w.ruins.lifts[n],r=w.ruins.shafts[n],before=dirs(m,l.foot,l.trigger)
    assert(!l.open);assert(before>=10)
    assert(!j.clearedBoss(m.zones.get(n===0?840:37).bossTile),'first visit guard must be unearned');
-   if(n===0){reach(get(38));reload('breach');previousRoom(mode,memory.get(key));reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
-     assert(!w.outer.open&&!w.tree.open&&!w.clock.open)
-     reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open)
-     const c=w.ruins.forge
-     reach(c.trigger);d.move(c.x+2,c.z)
-     assert.notEqual(j.prompt(),'推开运料车');assert(!j.interact().ok&&!c.open)
-     d.move(c.trigger.x,c.trigger.z);reach(c.watch);sightForge(j);reload('clue')
-     assert(w.ruins.forge.seen&&!w.ruins.forge.open)
-     reach(w.ruins.forge.trigger);d.move(c.x+2,c.z)
-     assert.equal(j.prompt(),'推开运料车');assert(j.interact().ok&&w.ruins.forge.open)
-     reload('cart');assert(w.ruins.forge.open)
+   if(n===0){reach(get(38));reload('breach');const entry=memory.get(key);previousRoom(mode,entry)
+     const cart=()=>w.ruins.forge,approach=()=>{reach(cart().trigger);d.move(cart().x+2,cart().z)}
+     const atCart=()=>{approach();assert.equal(j.prompt(),'推开运料车');assert(j.interact().ok&&cart().open)}
+     const expectTarget=t=>assert.equal(wallTarget(m,j.state,d.at()),t)
+     // Discover the release downstairs first. Never visit the gallery, never
+     // fabricate a sighting, and keep the cart a separate physical interaction.
+     expectTarget(cart().watch);approach();assert.notEqual(j.prompt(),'推开运料车');assert(!j.interact().ok)
+     d.move(cart().trigger.x,cart().trigger.z);reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
+     assert(!cart().seen&&!cart().open);expectTarget(cart().trigger);reload('early-switch')
+     assert(!cart().seen&&w.royal.open)
+     const switched=memory.get(key);atCart();reload('early-cart');assert(!cart().seen&&cart().open)
+     // Also handle the player who obeys the old hint and returns upstairs before pushing.
+     memory.set(key,switched);({j,p,d}=load());m=j.map;w=m.curtain
+     reach(cart().watch)
+     // Same actual panorama as the old prerequisite: arriving after the switch must not repopulate the optional clue.
+     const q=new T.PerspectiveCamera(48,16/9,.035,180),v=cart().watch
+     q.position.set(v.x+1.59,v.h+1.22,v.z-.25);q.rotation.set(.095,1.49,0,'YXZ');q.updateMatrixWorld()
+     for(let i=0;i<8;i++)j.observeForge(p,-1.49,q,.05)
+     assert(!cart().seen);expectTarget(cart().trigger);atCart();reload('early-cart-return')
+     assert(!cart().seen&&cart().open)
+     // Normal fresh branch: gallery clue → actual switch → cart. Reloading the
+     // clue can't unlock the cart, and old saves that already opened the cart stay open.
+     memory.set(key,entry);({j,p,d}=load());m=j.map;w=m.curtain
+     reach(cart().watch);sightForge(j);reload('clue');assert(cart().seen&&!w.royal.open&&!cart().open)
+     expectTarget(w.royal.trigger);approach();assert.notEqual(j.prompt(),'推开运料车');assert(!j.interact().ok)
+     d.move(cart().trigger.x,cart().trigger.z);reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
+     reload('switch');expectTarget(cart().trigger)
+     assert(!w.outer.open&&!w.tree.open&&!w.clock.open);reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open)
+     atCart();reload('cart');assert(cart().open)
      reach(w.ruins.lookout);reload('vista')
    }else{assert(j.clearedBoss(m.zones.get(840).bossTile));reach(w.jump.from);assert.equal(j.interact().drop,w.jump.to);Object.assign(p,pos(w.jump.to));j.enter(p,0);reload('roof')}
    if(n===1){

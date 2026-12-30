@@ -946,6 +946,11 @@
 .enemy.charging:not(.marked){opacity:.97}
 .enemy.charging .intent{color:#dfc6ff;letter-spacing:.06em}
 #skill.warning b{color:#f1dfff}
+#skill.omenTitle.unfurl{inset:auto auto 5% 50%;width:min(92vw,44em);text-align:center;transform:translateX(-50%);background:radial-gradient(ellipse,#0c0617c9,transparent 72%)}
+@media(max-width:800px),(max-aspect-ratio:1/1){
+  #battle #skill.omenTitle.unfurl{bottom:calc(3.9em + env(safe-area-inset-bottom))}
+  #battle:has(#skill.unfurl) #skip{top:auto;bottom:calc(1vh + env(safe-area-inset-bottom))}
+}
 #battle:has(#skill.rise) :is(#hand,#leftDock,#turnEnd,#tipLine,#order,#arenaTools,#turn,#chain,#party,#adversaries){visibility:hidden}
 #skill.rise{top:3.5%;min-width:min(22em,95vw);letter-spacing:.12em}
 #skill.rise b{color:var(--tone)}

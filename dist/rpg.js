@@ -799,6 +799,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(!z?.bossTile)return false
     // Former ordinary encounters in Crescent Court must not hide its new lord.
     if(z.type==='主Boss')return !!s.bosses[id+':'+z.id]
+    // Clearing the old patrol in the hall did not defeat its new challenger.
+    if(id===8&&z.id===35)return !!s.bestiary.secret_8_3?.kills
     return z.champion?s.worldState?.receipts?.['wall_guard_'+z.id]?.status==='done':
       !!s.cleared[id+':'+z.id]
   }
@@ -1002,7 +1004,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   }
   function observeForge(pos,yaw,camera,dt){
     const c=wall.ruins?.forge
-    if(!c||c.seen||c.open)return
+    if(!c||c.seen||c.open||c.release.open)return
     if(location!==c.watch||!ready||s.battle||receipt||!camera||Math.abs(pos.y-c.watch.h)>.08||
        Math.abs(pos.z-c.watch.z)>2.65||Math.abs(pos.x-c.watch.x)>2.55||!seesStair(c,camera)){
       c.hold=0

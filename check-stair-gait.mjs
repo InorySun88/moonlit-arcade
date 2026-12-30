@@ -180,12 +180,13 @@ const controls=new Function('G','map','hero','climbStairs','player','initialYaw'
  const active=key=>held.has(key)?1:0,forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
  ${body('  function flightAt(s,margin)','  // Ease in over the lip')}${movement}${body('  function groundOffset(dx,dz','  let altarTurn=')}
  return (dt,time,inputs)=>{
-   held=inputs;const travelled=move(dt)||0
+   held=inputs;if(gate.cameraClose){portrait='figure';yaw=-heading;gate.cameraClose=false}
+   const travelled=move(dt)||0
    hero.root.position.copy(player);hero.root.rotation.y=heading
    const hop=climbStairs.pose
    if(hop){hero.root.position.y+=hop.lift;hero.pose(time,dt,0,0,0,0,null,0);hero.leap(hop)}
    else hero.pose(time,dt,walkSpeed,turn,0,0,support,walkSpeed?intent:0)
-   return {travelled,yaw,heading,hop}
+   return {travelled,yaw,heading,hop,portrait}
  }`)
 const flight=army.steps.find(s=>s.count===28&&Math.abs(s.x+38.52)<.001&&Math.abs(s.z+364.8)<.001)
 assert(flight,'army-camp 28-tread flight')
@@ -209,7 +210,9 @@ async function ascentRun(hz,period,flip,pattern='alternating'){
       assert(controller.active&&pos.equals(same),'input release/pause must preserve active flight')
    }
    const dt=pattern==='jitter'?(i%2?.65:1.35)*step:step
+   if(pattern==='interruption'&&i===Math.round(.65*hz))gate.cameraClose=true
    const active=controller.active,state=tick(dt,time+=dt,keys);distance+=state.travelled
+   if(pattern==='interruption'&&i===Math.round(.65*hz))assert.equal(state.portrait,'figure','ignored movement key reset independent camera')
    if(active){assert(pos.y>=last.y-1e-6,'locked flight moved downhill');assert(Math.abs((pos.x-last.x)*flight.dz-(pos.z-last.z)*flight.dx)<.035,'lateral input breaks flight')}
    cameraTurn+=Math.abs(wrap(state.yaw-priorYaw));priorYaw=state.yaw;last.copy(pos)
    if(controller.active)locked=true
@@ -239,6 +242,7 @@ async function ascentRun(hz,period,flip,pattern='alternating'){
 }
 for(const hz of [30,60])for(const period of [1/6,.2,.3])for(const flip of [false,true])await ascentRun(hz,period,flip)
 await ascentRun(60,.2,false,'interruption')
+await ascentRun(30,.2,true,'jitter')
 
 // Every ordinary stone flight in the actual first two maps and three cellar
 // surveys, including different directions, steepnesses, and long multi-cell
@@ -286,5 +290,5 @@ assert(riskCode.includes('trip.fieldContact(player,yaw,fieldTime+=dt)'),'visible
 // Roof/ordinary flat and ramps do not count as a stair, even when sharing a tile.
 assert(!onStair(army,V().set(flight.x+.29*flight.dx,flight.h,flight.z+.29*flight.dz)))
 
-const go=game.indexOf("    function go(area,pos,facing,name,method='atlas'){"),visit=game.indexOf('const visit',go)
+const go=game.indexOf("    function go(area,pos,facing,name,method='atlas'){")
 assert(go>=0&&game.slice(go,go+170).includes('if(climbStairs.active)'),'atlas bypasses compulsory ascent')

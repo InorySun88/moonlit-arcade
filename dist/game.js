@@ -701,7 +701,6 @@ async function boot(){
     graphics.focus({preventScroll:true})
   }
   function closeup(figure=false){
-    if(climbStairs.active)return
     if(view==='free')return title()
     leaveLookout()
     entrance=null
@@ -1122,15 +1121,6 @@ async function boot(){
     if(standModel&&view==='walk')return
     const run=view==='walk'?sprint:touchSprint||held.has('ShiftLeft')||held.has('ShiftRight')
     const v=active('KeyW')-active('KeyS')-stick.z, h=active('KeyD')-active('KeyA')+stick.x
-    if(v||h||turnKey||active('ArrowUp')||active('ArrowDown')){
-      entrance=null
-      leaveLookout()
-    }
-    if(view==='walk'&&(v||h)){
-      if(portrait){portrait=false;shoulder=.384;pitch=-.068;yaw=PI-heading}
-      // Leave a skyward arrival shot on the first step, keeping manually adjusted views.
-      else if(map.survey&&pitch===map.survey.views[currentRoom]?.[1]&&pitch>=camera.fov*PI/360)pitch=.025
-    }
     // Translation and facing belong to the current flight until its true upper
     // landing. The camera still consumes all of its normal independent input.
     if(climbStairs.active){
@@ -1147,6 +1137,15 @@ async function boot(){
           return jumped.metres
         }
       }
+    }
+    if(v||h||turnKey||active('ArrowUp')||active('ArrowDown')){
+      entrance=null
+      leaveLookout()
+    }
+    if(view==='walk'&&(v||h)){
+      if(portrait){portrait=false;shoulder=.384;pitch=-.068;yaw=PI-heading}
+      // Leave a skyward arrival shot on the first step, keeping manually adjusted views.
+      else if(map.survey&&pitch===map.survey.views[currentRoom]?.[1]&&pitch>=camera.fov*PI/360)pitch=.025
     }
     const travel=forward().multiplyScalar(v*(view==='free'?cos(pitch):1)).addScaledVector(right(),h)
     if(view==='free')travel.y=v*sin(pitch)+active('KeyE')-active('KeyQ')+active('Space')-active('KeyC')

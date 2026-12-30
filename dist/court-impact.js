@@ -49,7 +49,7 @@ export function impactCourt({put,m}){
     surface(name,points.map(n=>n*.01),indices,...material[name])
   // Raised flags share the height field. Close just the exposed part of
   // each edge, avoiding a second copy of their coordinates in the asset.
-  const positions=[],paving=[],broken=[],plates=[],edges=[]
+  const positions=[],paving=[],broken=[],plates=[],edges=[],core=[]
   const corners=[[0,0],[0,1],[1,1],[1,0]]
   const adjacent=[-1,40,1,-40]
   for(let j=0;j<56;j++)for(let i=0;i<40;i++){
@@ -60,7 +60,7 @@ export function impactCourt({put,m}){
       positions.push(x0+u*pitch,(heights[v][u]+lift)*.01,z0+420+v*pitch)
     }
     const depth=Math.min(heights[j][i],heights[j][i+1],heights[j+1][i],heights[j+1][i+1])
-    const target=lift?plates:depth<-29?broken:paving
+    const target=depth<-410?core:lift?plates:depth<-29?broken:paving
     target.push(a,a+1,a+2,a,a+2,a+3)
     if(!lift)continue
     for(let k=0;k<4;k++){
@@ -74,5 +74,51 @@ export function impactCourt({put,m}){
   surface('risers',positions,edges,m.stone,0xad9b89)
   surface('plates',positions,plates,m.floor,0xd4c8b8)
   surface('paving',positions,paving,m.floor,0xbecee1)
+  surface('scour',positions,core,m.stone,0x605765)
   surface('spall',positions,broken,m.stone,0x988885)
+}
+
+// Two broken slabs on the court ridge. The horizontal edges are tile
+// boundaries; both contact heights come from the same mesh as walking.
+export function courtHop(map,p,input,blocked){
+  if(!map.curtain?.ruins||map.at(p.x,p.z,p.y)?.id!==85)return
+  const speed=Math.hypot(input.x,input.z)
+  if(speed<.1)return
+  for(const [axis,side,centre,lo,hi] of [['z','x',-9.5,-421.8,-418.95],['x','z',-391.4,-12.35,-9.5]]){
+    if(Math.abs(p[side]-centre)>1.65||Math.abs(input[axis])<.72*speed)continue
+    const sign=Math.sign(input[axis])
+    for(const edge of [lo,hi]){
+      const distance=(edge-p[axis])*sign
+      if(distance<0||distance>.79)continue
+      const start={x:p.x,y:p.y,z:p.z},end={...start}
+      end[axis]=edge+sign*.72
+      end[side]=centre+Math.max(-.54,Math.min(.54,start[side]-centre))
+      end.y=map.floor(end.x,end.z,false,p.y)
+      const rise=end.y-p.y
+      const up=(edge===lo)===(sign>0)
+      if((up?rise:-rise)<.45||Math.abs(rise)>.66)continue
+      const dx=end.x-p.x,dz=end.z-p.z
+      for(let i=0;i<=16;i++){
+        const x=p.x+dx*i/16,z=p.z+dz*i/16
+        if(map.at(x,z,p.y)?.id!==85||!map.clear(x,z,.29,0,p.y)||blocked?.(x,z,p))return
+      }
+      let t=0
+      function ride(dt){
+        t=Math.min(.54,t+dt)
+        const u=Math.min(1,t/.46),air=4*u*(1-u)
+        // Tuck before crossing an uphill nosing, extend before landing.
+        const delay=Math.max(0,.26-distance*.45)
+        const a=rise>0?Math.max(0,(u-delay)/(1-delay)):Math.min(1,u/(1-delay))
+        p.x=start.x+dx*a;p.z=start.z+dz*a
+        p.y=start.y+rise*u+.69*air
+        const w=Math.min(1,t/.08,(.54-t)/.08)
+        ride.pose={weight:w,flow:.44*air,body:[-9,3,.23,.11,0,.6,.22,-.8,-.55,.16,-.72],
+          feet:[-1,1].map(s=>({x:s*10,y:(s>0?19:9)*air,z:s*12*air,pitch:.23*air,yaw:s*.06,hold:w}))}
+        return t===.54
+      }
+      ride.courtMetres=Math.hypot(dx,dz)
+      ride.heading=Math.atan2(dx,dz)
+      return ride
+    }
+  }
 }

@@ -140,7 +140,7 @@ export function buildApproach(parts){
       for(let j=0;j<4;j++)put(rock,m.stone,x+rand(),-1-rand()*7,z+sign*rand()*4,
         rand(),rand()*1.21,rand(),slate,rand(),rand(),rand(),80)
     }
-    for(let i=1;i<8;i++){
+    for(let i=1;i<=(layout.curtain.ruins?1:7);i++){
       const z=wall-i*7.6
       put(plane,m.bronze,sign*2.55,.023,z,.092,7.43,1,gold,0,-PI/2)
       if(i%2){

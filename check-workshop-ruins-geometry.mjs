@@ -382,9 +382,16 @@ console.log('All authored single-direction ledges have a real collision-clear ru
       assert(Math.abs(height(-38,z,drawn))<.01,'occupied floor lost or covered '+z)
     }
   }
-  for(const t of m.zones.get(85).cells)
-    assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001,'moved a room anchor')
-  const paving=terrain.filter(o=>/paving|spall|plates/.test(o.geometry.name))
+  // Only the approaches stay at grade. The former centre line now crosses the bowl.
+  for(const t of [W.royal.back,W.outer.trigger,W.tree.back,m.at(0,-433.2,0)])
+    assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001,'moved a threshold')
+  assert(m.floor(0,-418,false,0)<-7)
+  for(let x=-2.5;x<=2.5;x+=.5){
+    const q={x,z:-433.2,y:m.floor(x,-433.2,false,0)}
+    m.walk(q,0,47,.29,journey.guardBoundary)
+    assert(q.z<-418,'straight through central fracture at '+x)
+  }
+  const paving=terrain.filter(o=>/paving|spall|plates|scour/.test(o.geometry.name))
   let min=0,max=0,damaged=0,deep=0
   for(let j=0;j<56;j++)for(let i=0;i<40;i++){
     const x=-26.6+(i+.32)*.95,z=-437+(j+.73)*.95
@@ -394,7 +401,7 @@ console.log('All authored single-direction ledges have a real collision-clear ru
     if(y<=-.4)deep++
     assert(Math.abs(y-height(x,z,paving))<.001,'shoe height '+[x,z,y])
   }
-  assert(min<-3.3&&max>.15)
+  assert(min<-8&&max>.15)
   assert(damaged>540&&deep>225,"court damage shrank to isolated pits")
   tree.open=true
   castle.update(new T.Vector3(0,2,-451),0)

@@ -1229,6 +1229,8 @@ async function boot(){
     const a=hero.root.rotation.y
     return 100*groundOffset((x*cos(a)+z*sin(a))*.01,(z*cos(a)-x*sin(a))*.01,tread)
   }
+  // Visual contact only. Never substitute an off-actor shoe sample into map.walk or camera.
+  support.beam=()=>view==='walk'&&trip.active&&!tour&&!demo&&!ride&&map.beamFooting?.(player,hero.root.rotation.y)
   let altarTurn=null
   function lookAtAltar(start=false){
     // Pan the real chapel camera, not the player. The settled shot is still

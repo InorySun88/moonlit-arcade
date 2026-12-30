@@ -224,7 +224,7 @@ function reference(driver,gait,stride,sourceClips){
     now[head].multiply(turn.setFromAxisAngle(X,-gait.lean*(.35+.65*run)))
     return lay(1,1)
   }
-  return {step,at,solved,clock,marks}
+  return {step,at,solved,clock,marks,feet}
 }
 
 // The cast's naming styles: "right thigh", "right_thigh", "RightThigh", "R_thigh", "Thigh.R".
@@ -301,6 +301,46 @@ export function measureBoot(model,foot,rest,splay=0,treadBoots=false){
     for(const [z,h,x] of rows)if(100*z>=tip&&h>sole*.54)boot.tread.push([100*z,100*h,100*x])
   }
   return boot
+}
+
+// Fit the measured outsole to a continuous sloping plank. Preserve the released
+// walk/run swing phase; forward reach shares the available leg length with rise.
+function placeBeamBoot(l,beam,player,mark,move,dt,roll,yaw,pitch,pivot){
+  const {goal,boot}=l,{cs,sn}=beam,sy=sin(yaw),cy=cos(yaw),sp=sin(pitch),cp=cos(pitch)
+  const sx=beam.x*cy-beam.z*sy,sz=beam.x*sy+beam.z*cy
+  let bearing=-Infinity,point
+  for(const row of boot.tread){
+    const [z,h,x]=row,level=sx*x+sz*(z*cp-h*sp)+h*cp+z*sp
+    if(level>bearing){bearing=level;point=row}
+  }
+  const mix=beam.weight*move,air=mark.lift*move
+  goal.x=lerp(goal.x,mark.x+roll*sy,mix)
+  goal.z=lerp(goal.z,mark.z/(1+abs(beam.grade))+roll*cy,mix)
+  // A reversal changes the stance under the body, not the rotation of the old
+  // world-space foothold. Bring the feet back under their respective hips.
+  goal.x=lerp(goal.x,mark.x,pivot)
+  goal.z=lerp(goal.z,mark.z/(1+abs(beam.grade))+roll*cy,pivot)
+  let wx=player.x+cs*goal.x+sn*goal.z,wz=player.z+cs*goal.z-sn*goal.x
+  const planted=air<.018,ss=sn*cy+cs*sy,cc=cs*cy-sn*sy,[rz,rh,rx]=point
+  // During sole roll the ankle moves around the bearing point. Release it into
+  // the swing, and never carry an old planted foot through a teleport.
+  const pin=l.plankPin??={}
+  if(pin.tag===beam.tag&&pivot<1){
+    if(planted&&pin.planted){
+      const oldDist=pin.cp*rz-pin.sp*rh,newDist=cp*rz-sp*rh
+      const px=pin.wx+.01*(oldDist*pin.ss+rx*pin.cc-newDist*ss-rx*cc)
+      const pz=pin.wz+.01*(oldDist*pin.cc-rx*pin.ss-newDist*cc+rx*ss)
+      if(Math.hypot(px-wx,pz-wz)<.64){wx=lerp(px,wx,pivot);wz=lerp(pz,wz,pivot)}
+    }else if(!planted){
+      if(pin.planted){pin.ex=pin.wx-wx;pin.ez=pin.wz-wz}
+      const a=exp(-dt*16);pin.ex*=a;pin.ez*=a;wx+=pin.ex*(1-pivot);wz+=pin.ez*(1-pivot)
+    }
+  }else {pin.tag=beam.tag;pin.ex=0;pin.ez=0}
+  pin.wx=wx;pin.wz=wz;pin.sp=sp;pin.cp=cp;pin.ss=ss;pin.cc=cc;pin.planted=planted&&pivot<1
+  const ex=wx-player.x,ez=wz-player.z
+  goal.x=lerp(goal.x,cs*ex-sn*ez,beam.weight)
+  goal.z=lerp(goal.z,cs*ez+sn*ex,beam.weight)
+  goal.y=lerp(goal.y,beam.h+beam.x*goal.x+beam.z*goal.z+.01*bearing+air,beam.weight)
 }
 
 const yinlingLeg=.8512
@@ -438,6 +478,7 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
   let recovery=0,pelvisY
   function fit(marks,weight,{body,x,z,bend},live=false){
     const surface=live&&clips&&gait.treadBoots?driver.stride:null
+    const beam=surface?.ground?.beam?.(),pivot=beam?fade(abs(surface.turn),.10,.48):0
     if(weight<1)heldLegs()
     if(cloth.length)for(const [i,l] of legs.entries())clipThigh[i].copy(l.thigh.quaternion)
     if(loose.length){world(bones.ribs,pelvis.parent,ribs).invert();place(pelvis.parent,ribsAt)}
@@ -470,7 +511,15 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
     let drop=0
     const base=min(marks[0].lift,marks[1].lift)
     for(const [i,l] of legs.entries()){
-      const {hip,goal,boot,sole,fix}=l,{pitch,yaw,lift}=marks[i],roll=boot.roll(pitch)
+      const {hip,goal,boot,sole,fix}=l,{lift}=marks[i]
+      let {pitch,yaw}=marks[i]
+      if(beam){
+        const mark=ref.feet[i],move=ref.clock.move
+        yaw=lerp(yaw,mark.yaw,beam.weight*move)
+        const grade=Math.atan(beam.z*cos(yaw)+beam.x*sin(yaw))
+        pitch=lerp(pitch,clamp(lerp(pitch,mark.pitch,move)-grade,-.60,1.04),beam.weight)
+      }else if(l.plankPin)l.plankPin.tag=null
+      const roll=boot.roll(pitch)
       goal.set(marks[i].x*x+roll*sin(yaw),boot.support(pitch)+flat[i]+lift,marks[i].z*z+roll*cos(yaw)+toe)
       sole.setFromEuler(euler.set(pitch,yaw,0,'YXZ')).multiply(fix)
       l.pole.set(sin(yaw),0,cos(yaw))
@@ -480,21 +529,23 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
         v.set(0,0,1).applyQuaternion(q.copy(sole).multiply(r.copy(fix).invert()))
         goal.y=max(goal.y,boot.support(Math.asin(clamp(-v.y,-1,1)))+flat[i]+lift*weight)
       }
-      if(boot.tread&&surface?.stairs&&surface.ground){
+      if(beam)placeBeamBoot(l,beam,driver.root.position,ref.feet[i],ref.clock.move,surface.dt,roll,yaw,pitch,pivot)
+      else if(boot.tread&&surface?.stairs&&surface.ground){
         const depth=treadDepth(pitch,yaw,100*goal.x,100*goal.y,100*goal.z,surface.ground,boot.tread)
         if(depth<24)goal.y+=depth*.01 // Skip walls outside the step range.
       }
       hip.copy(l.joint).applyQuaternion(pelvis.quaternion).add(pelvis.position)
       const reach=sqrt(max(0,l.reach**2-(goal.x-hip.x)**2-(goal.z-hip.z)**2))
       // Both legs share one pelvis. Lower it for a bearing boot, not for a free one.
-      drop=max(drop,(hip.y-goal.y-reach)*(bend?1:fade(lift-base,.07,0)))
+      const support=beam?1-fade(ref.feet[i].lift*ref.clock.move,.012,.10):bend?1:fade(lift-base,.07,0)
+      drop=max(drop,(hip.y-goal.y-reach)*support)
     }
     // The flight solver has already balanced the hips over the supporting tread.
-    if(stairs)drop*=1-stairs
+    if(stairs)drop*=1-stairs*(1-(beam?.weight||0))
     // A short shoe leaves the tread sooner than a long one. Release the
     // support offset at a finite speed as the trailing boot lifts.
     if(surface){
-      drop=max(drop,recovery-1.08*surface.dt)
+      drop=max(drop,recovery-(1.08+2.4*pivot)*surface.dt)
       recovery=drop
     }else recovery=0
     // Dampen the upward rebound between descending steps. Keep the
@@ -514,7 +565,7 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
       axis.subVectors(goal,hip)
       // A short leg can land one tread closer on a tight turn. Check the
       // reachable ankle, since the original mark may be on the lower step.
-      if(surface?.stairs&&surface.ground&&axis.lengthSq()>reach*reach){
+      if(!beam&&surface?.stairs&&surface.ground&&axis.lengthSq()>reach*reach){
         v.addVectors(hip,axis.setLength(reach))
         const {pitch,yaw}=marks[i]
         const depth=treadDepth(pitch,yaw,100*v.x,100*v.y,100*v.z,surface.ground,l.boot.tread)

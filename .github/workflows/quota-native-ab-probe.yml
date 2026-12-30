@@ -1,0 +1,108 @@
+name: Isolated quota native browser ABBA
+on:
+  push:
+    branches: [experiment/dot-quota-native-ab-e2b6a891]
+permissions:
+  contents: read
+concurrency:
+  group: quota-probe-e2b6a891
+  cancel-in-progress: false
+jobs:
+  serial_a1:
+    name: A1 original serial
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps: &serial
+      - &check
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*.mjs
+            /package.json
+            /dist/
+            !/dist/music/*
+            /dist/music/tracks.js
+      - &setup
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - &verify
+        name: Verify common input, runner type, original adapters, and no audio
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          base=$(git rev-parse HEAD^)
+          test "$base" = "e2b6a8914c12ce4ad72afa194bfbbd283cda99b7"
+          test -z "$(find dist -type f \( -iname '*.mp3' -o -iname '*.aac' -o -iname '*.wav' -o -iname '*.ogg' -o -iname '*.m4a' -o -iname '*.flac' -o -iname '*.opus' -o -iname '*.mid' \) -print -quit)"
+          printf 'Runner=%s Image=%s:%s\n' "$RUNNER_NAME" "$ImageOS" "$ImageVersion"
+          lscpu | grep -E '^(Architecture|CPU\(s\)|Model name):'
+          node --version; google-chrome --version; chromedriver --version
+          for f in check-retired-save-webdriver.mjs check-save-warning-browser.mjs; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/$f?ref=$base" > "$RUNNER_TEMP/base-$f"
+            test "$(git hash-object "$RUNNER_TEMP/base-$f")" = "$(git rev-parse HEAD^:"$f")"
+          done
+      - name: Use exact original serial scripts
+        run: |
+          set -euo pipefail
+          for f in check-retired-save-webdriver.mjs check-save-warning-browser.mjs; do
+            cp "$RUNNER_TEMP/base-$f" "$f"
+            test "$(git hash-object "$f")" = "$(git rev-parse HEAD^:"$f")"
+          done
+      - name: Original native quota cases
+        run: |
+          set -euo pipefail
+          /usr/bin/time -f 'native wall=%e user=%U system=%S' node check-retired-save-webdriver.mjs --quota | tee "$RUNNER_TEMP/quota.log"
+          for msg in 'challenge: native quota warning visible in tutorial battle, last good Continue and successful retry verified.' 'all-cards: native quota warning visible in tutorial battle, last good Continue and successful retry verified.' 'New campaign: real quota failure retains all archive keys and keeps the exploration warning clear of controls.' 'Native Chrome quota warning/recovery passed ; denied audio requests: 0'; do
+            test "$(grep -Fxc "$msg" "$RUNNER_TEMP/quota.log")" -eq 1
+          done
+  split_b1:
+    name: B1 ${{ matrix.shard }}
+    needs: serial_a1
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    strategy: &two
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [challenge, all-cards]
+    steps: &split
+      - *check
+      - *setup
+      - *verify
+      - name: Candidate native quota shard
+        id: native
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          /usr/bin/time -f 'native wall=%e user=%U system=%S' node check-retired-save-webdriver.mjs "--quota=$SHARD" | tee "$RUNNER_TEMP/quota.log"
+          test "$(grep -Fxc 'Native Chrome quota warning/recovery passed ; denied audio requests: 0' "$RUNNER_TEMP/quota.log")" -eq 1
+      - name: Assert actual completed scenario receipt
+        env:
+          SHARD: ${{ matrix.shard }}
+          CASES: ${{ steps.native.outputs.cases }}
+        run: |
+          case "$SHARD:$CASES" in
+            challenge:challenge|all-cards:all-cards,first-failure) ;;
+            *) echo 'Missing, duplicated, or unexpected native quota case' >&2; exit 1 ;;
+          esac
+  split_b2:
+    name: B2 ${{ matrix.shard }}
+    needs: split_b1
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    strategy: *two
+    steps: *split
+  serial_a2:
+    name: A2 original serial
+    needs: split_b2
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps: *serial

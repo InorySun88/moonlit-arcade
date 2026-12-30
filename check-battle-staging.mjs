@@ -8,7 +8,7 @@ import {buildMap} from './dist/area.js'
 import {createYinling} from './dist/yinling.js'
 const read=name=>readFileSync(new URL('./dist/'+name,import.meta.url),'utf8')
 loadTestRules(read)
-const {G,createJourney}=await import('./dist/rpg.js'),{createDuel}=await import('./dist/duel.js')
+const {G,createJourney}=await import('./dist/rpg.js'),{createDuel,cues}=await import('./dist/duel.js')
 const noop=()=>{},report=process.argv.includes('--report')
 globalThis.document??={querySelector:()=>null}
 const world=JSON.parse(read('rules/world-map.json')),area=JSON.parse(read('area.json'))
@@ -250,6 +250,9 @@ for(const [monsters,evade,air] of [[null,[0,1],true],[null,0,true],[null,1,true]
   const broken=r.hit.filter(Boolean).length
   assert.equal(near.reduce((a,b)=>a+b),broken*Math.ceil(22*Math.min(1,1.3/broken)),'only the bells over the ones who were hit break')
 }
+
+const {checkBowSwap}=await import('./check-bow-swap-staging.mjs')
+checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,motion,noop})
 
 // 霜羽 opens with the bow itself. Its limb reaches the body at the first hit, whoever she picked.
 const corner=new T.Vector3()

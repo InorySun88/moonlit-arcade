@@ -605,8 +605,71 @@ console.log(won.length-5+' field encounters, lord victory, independent peony due
 
 
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
+{
+  const id='secret_8_3',mem={getItem:storage.getItem,setItem:storage.setItem},run=newRun(782347,mem)
+  enterCity(run)
+  const hall=run.area(8).zones.get(35),at=hall.bossTile
+  run.state.cleared['8:35']=true // The old patrol shouldn't hide the duel.
+  assert(run.travel(8,{x:at.x,y:at.h,z:at.z},0).ok)
+  assert.equal(run.current().name,'羽冠执剑堂')
+  assert(!run.clearedBoss(at)&&run.interact().ok)
+  const s=run.state,b=s.battle,e=b.enemies[0],half=Math.round(e.maxhp/2)
+  assert.equal(b.roomBossId,id)
+  assert.equal(G.answerSkill(s,e).id,'makoto_cut')
+  const hit=(s,fixed)=>G.damageEnemy(s,0,'physical',{source:'player',fixed})
+  hit(s,2*e.maxhp);hit(s,100)
+  assert.equal(e.hp,half)
+  assert(G.afterAction(s).ok)
+  const actor=createFoe(id,{})
+  actor.id=id
+  const cast=new Map([[e.instanceId,actor]])
+  const clips=cues(b.events,{type:'play'},true,cast)
+  assert.equal(clips.filter(c=>c.move==='Ascend').length,1)
+  assert.equal(G.answerSkill(s,e).id,'makoto_wing_cut')
+  run.save()
+  const loaded=newRun(7,mem),state=loaded.state,foe=state.battle.enemies[0]
+  loaded.begin()
+  assert.equal(foe.stage.id,'phase_2')
+  assert.equal(G.bossArtPhase(state,foe),'special')
+  hit(state,foe.violet)
+  assert(foe.shattered&&foe.hp===half)
+  assert(G.afterAction(state).ok&&loaded.dispatch({type:'endTurn'}).ok)
+  assert.equal(foe.stage.form,'fury')
+  assert(!state.battle.events.some(v=>v.type==='enemy-windup'&&v.skillId==='phase_2'))
+  for(let i=0;state.battle&&i<30;i++)assert(loaded.dispatch({type:'auto'}).ok)
+  assert.equal(loaded.receipt.outcome,'win')
+  assert.equal(state.bestiary[id].kills,1)
+  assert(!state.bosses['8:42']&&!state.trials.evolution_boss_lord_8)
+  const back=loaded.leave()
+  assert(loaded.enter(back,back.yaw).ok)
+  assert(loaded.bossReason().includes('重生'))
+  state.realWorld.bossCycles[id].readyAt=1
+  assert(loaded.interact().ok&&!state.battle.enemies[0].stage)
+  const spar=practice(newRun(73,null).state)
+  spar.match(id,'repeat',3)
+  const events=spar.dispatch({type:'endTurn'}).events
+  const windup=events.find(v=>v.skillId==='phase_3'&&v.type==='enemy-windup')
+  assert.equal(windup.hits,5)
+  const final=cues(events,{type:'endTurn'},true,new Map([[windup.actor,actor]])).find(c=>c.move==='Eclipse')
+  assert.deepEqual(final.hits.map(h=>Math.round(h.at*60)),[35,53,71,90,152])
+  for(const [stage,phase,move,hits] of [[0,'charge','Plunge',2],[4,'ultimate','Eclipse',5]]){
+    spar.match(id,'repeat',stage)
+    const b=spar.state.battle,unit=b.enemies[0]
+    b.heat=53
+    for(const u of [unit,b])Object.assign(u,{bossMode:'burst',burstCount:3,burstRemaining:1,atb:1000})
+    const action={type:'endTurn'},events=spar.dispatch(action).events
+    const attack=cues(events,action,true,new Map([[unit.instanceId,actor]])).find(c=>c.kind==='enemy')
+    assert.deepEqual([attack.move,attack.phase,attack.hits.length],[move,phase,hits])
+  }
+  for(const [key,p] of Object.entries(catalog.monsters[id].phases)){
+    assert.equal(illustration(id,key),'./'+p.art)
+    assert(fs.existsSync('dist/'+p.art))
+  }
+  actor.release()
+}
 const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
-assert.equal(playable.size,128)
+assert.equal(playable.size,129)
+assert.deepEqual(opponents[8].slice(0,2),['lord_8','secret_8_3'])
 assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
@@ -621,8 +684,12 @@ for(const image of [likeness,id=>'./designs/'+id+'.webp']){
 }
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
-assert.equal(regional.length,113)
-for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2","secret_0_3"]){
+assert.equal(regional.length,114)
+// Makoto uses authored break and recovery clips on a single skin.
+// The tier tests exercise his wing, facial expressions and weapon socket.
+const plated=new Set([...playable].filter(id=>id!=='secret_8_3'))
+assert.equal(plated.size,128)
+for(const id of [...regional.filter(id=>plated.has(id)),...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2","secret_0_3"]){
  const m=createFoe(id,mat)
  const look=designs[id]?.key||(id.startsWith('court_')?id.slice(6):'')
  if(look)assert(Number.isInteger(wardrobe(look).tile),id)
@@ -760,10 +827,10 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
  }
  m.release()
 }
-assert.equal(landings.size,playable.size)
-for(const [key,tracks] of performances)assert.equal(tracks.size,playable.size,'duplicate motion · '+key)
-console.log(performances.size*playable.size+' post-break trajectories, both recoveries, foot clearance and returns to guard passed.')
-console.log(playable.size+' distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
+assert.equal(landings.size,plated.size)
+for(const [key,tracks] of performances)assert.equal(tracks.size,plated.size,'duplicate motion · '+key)
+console.log(performances.size*plated.size+' post-break trajectories, both recoveries, foot clearance and returns to guard passed.')
+console.log(plated.size+' distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
 
 // Sample the two actual combat cameras, including skip, phase change and release.
 const vs=newRun(36,null)
@@ -1068,7 +1135,7 @@ for(const id of playable){
   assert.equal(e.name,catalog.monsters[id].name)
   assert.equal(drill.opening?.id,'phase_2')
   assert.equal(e.violet,G.court.shieldSize(e))
-  assert.equal(e.hp,Math.round(e.maxhp*.4))
+  assert.equal(e.hp,Math.round(e.maxhp*(id==='secret_8_3'?.5:.4)))
   assert.equal(drill.current().type==='主Boss',id.startsWith('lord_'))
   for(const stage of [4,5]){
     drill.match(id,'infinite',stage)

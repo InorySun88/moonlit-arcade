@@ -166,8 +166,14 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         '<img alt="" src="'+likeness(id)+'"><span>'+shortName(name)+'</span></label>'
     }).join('')
     match.elements.foe.value=ids.includes(current)?current:ids[0]
+    showBreakPoint()
     $('rivals').scrollTop=0
   }
+  function showBreakPoint(){
+    const boss=catalog.monsters[match.elements.foe.value]
+    $('breakPoint').textContent=Math.round(boss.thresholds[1].hp*100)+(boss.winged?'% 展翼':'% 战破')
+  }
+  $('rivals').onchange=showBreakPoint
   district.onchange=rivals
   $('rivalDesign').onclick=()=>showDesign(match.elements.foe.value)
   function opponentsMenu(){
@@ -522,7 +528,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         return button('target '+i,'<div><div class="row"><em>'+(d?.fieldBoss?'<b class="bossLabel">BOSS</b> ':'')+'Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
           hp(u.instanceId,u.hp,u.maxhp,marks)+(u.violet?violetBar(u.instanceId,u.violet,G.court.shieldSize(u)):'')+stage+
           '<div class="metas">'+(telegraph?'<span class="intent">◇ '+html(telegraph)+'</span>':'')+tags+'</div></div>'+
-          (d?.bossRules?facePic(likeness(u.monsterId)):facePic(illustration(u.monsterId,G.bossArtPhase(s,u)),!!d?.phases)),(selected?'marked ':'')+(u.violet?'charging ':u.shattered?'shattered ':'')+'enemy')
+          (d?.bossRules?facePic(d.winged&&G.court.exposed(u)?illustration(u.monsterId,'special'):likeness(u.monsterId)):facePic(illustration(u.monsterId,G.bossArtPhase(s,u)),!!d?.phases)),(selected?'marked ':'')+(u.violet?'charging ':u.shattered?'shattered ':'')+'enemy')
       }).join('')
       const gauges=G.actionGauges(s)
       $('order').innerHTML=gauges.map(u=>'<div><span>'+html(u.name)+'</span>'+bar(u.atb,1000,'atb')+'</div>').join('')
@@ -1025,6 +1031,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       skill.innerHTML+='<small>'+html(c.bonus)+'</small><small>'+(c.answer?'本回合不破盾，会以「'+html(c.answer)+'」抢攻 · 紫盾 '+c.shield:'蓄力中 · '+(s.battle&&chargeHeld(s.battle)?'下回合内':'本回合')+'击破 '+c.shield+' 点紫盾')+'</small>'
       const row=hud.querySelector('[data-hp="'+c.source+'"]')
       if(row&&!row.parentNode.querySelector('.violetGauge'))row.insertAdjacentHTML('afterend',violetBar(c.source,c.shield,c.shield))
+      if(c.move==='Ascend'&&row){
+        const enemy=row.closest('.enemy'),stance=enemy?.querySelector('.foeStance')
+        if(stance)stance.textContent='单翼降临'
+        const intent=enemy?.querySelector('.intent')
+        if(intent)intent.textContent='◇ 蓄力 · '+c.name
+      }
     }
     if(c.kind==='rise'&&c.name){
       skill.innerHTML+='<small>'+html(c.bonus)+'</small>'
@@ -1046,6 +1058,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(!motion||reduced.matches)return
     const cut=c.kind==='portrait'
     if(c.rupture)skill.classList.add('omenTitle','rupture')
+    if(c.move==='Ascend'){skill.classList.add('unfurl');return}
     const omen=monster?.phases&&(c.kind==='intro'||c.kind==='warning'||c.kind==='break'&&c.phase)
     const flight=c.kind==='strike'&&card&&(!c.special||c.id==='katana_isshin'&&c.self)
     if(!cut&&!omen&&!flight)return

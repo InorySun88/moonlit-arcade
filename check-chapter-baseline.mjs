@@ -11,7 +11,7 @@ const print=process.argv.includes('--print'),root=process.argv.slice(2).find(v=>
 const dir=resolve(root||'.','dist'),read=n=>fs.readFileSync(resolve(dir,n),'utf8')
 // Compare the original catalogue even when the complete monster dictionary
 // is embedded in a fight. The only other change to 01 saves is the 03 revision.
-const original=(key,v)=>key==='secret_9_0'?undefined:key==='cellarRevision'&&v===4?3:v
+const original=(key,v)=>key==='secret_9_0'||key==='secret_8_3'?undefined:key==='cellarRevision'&&v===4?3:v
 const hash=o=>createHash('sha256').update(JSON.stringify(o,original)).digest('hex')
 loadTestRules(read)
 const {buildMap}=await import(pathToFileURL(resolve(dir,'area.js')))

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAnswer){
   const bosses=Object.values(G.getContent().monsters).filter(d=>d.bossRules)
-  assert.equal(bosses.length,128)
+  assert.equal(bosses.length,129)
   assert.equal(new Set(bosses.map(d=>JSON.stringify(d.thresholds.map(t=>t.buff)))).size,bosses.length)
   const hit=(s,n,ctx={})=>G.damageEnemy(s,n,'neutral',{guaranteedHit:true,...ctx})
   const fight=(id='lord_0',key='oboro')=>battle(key,398,1,{type:'战斗',monsters:[{id}]})
@@ -12,7 +12,8 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
     b.hp=e.hp=at+1;b.enemyBlock=e.enemyBlock=0
     e.airborne=true
     G.effect(s,{op:'damage',mult:1,hits:3},{source:'player',card:cards.katana_basic,guaranteedHit:true})
-    assert(b.hp<at&&b.hp>0)
+    if(line===.5)assert.equal(b.hp,at)
+    else assert(b.hp<at&&b.hp>0)
     Object.assign(b,{heat:73,heatCap:400,heatUsed:19,scale:128,energy:2})
     const ongoing=()=>structuredClone([b.hand,b.draw,b.discard,b.heat,b.heatCap,b.heatUsed,b.scale,b.energy,b.comboHits,b.cardsPlayed,b.challengeStats.turns])
     const before=ongoing()
@@ -33,7 +34,8 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
     assert.equal(e.maxhp,d.hp*(d.fieldBoss?5:d.id.startsWith('secret_')?6:7))
     assert.equal(new Set(d.thresholds.map(t=>t.title)).size,3)
     s.maxhp=s.hp=10000
-    for(const line of [.9,.4,.1]){
+    const middle=d.winged?.5:.4
+    for(const line of [.9,middle,.1]){
       cross(s,line)
       const t=e.stage
       const rng=s.rng
@@ -52,7 +54,7 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
       assert.equal(G.enemyAttackStat(e),e.atk*(1+(t.buff.atk||0)/100))
       if(line<.9){
         const save=structuredClone(s),alt=save.battle,u=alt.enemies[0]
-        if(line===.4){
+        if(line===middle){
           assert(!u.stage.form&&u.stage.onRise)
           assert.equal(G.enemySpeed(save,u),u.speed)
           assert.equal(G.enemyAttackStat(u),u.atk)
@@ -75,9 +77,9 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
         assert(!moves.some(v=>v.charged||v.answer),'a shield broken in its opening turn cancels both blows')
         assert.equal(moves.filter(v=>v.type==='boss-rise').length,1)
         assert(!u.shattered&&!u.violet&&!alt.enemyBlock&&!u.enemyBlock)
-        assert.equal(u.stage.form,line===.4?'fury':'dying')
+        assert.equal(u.stage.form,line===middle?'fury':'dying')
         assert(G.bossDefense(save)<=Math.round(u.def*.55))
-        if(line===.4){
+        if(line===middle){
           assert(G.enemyAttackStat(u)>u.atk&&G.enemySpeed(save,u)>u.speed)
         }else{
           assert.equal(G.enemyAttackStat(u),u.atk)
@@ -101,7 +103,7 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
         assert(G.endTurn(s).ok)
         const blows=b.events.slice(carryStart)
         assert.equal(b.turn,continued+1);assert.equal(held-s.hp,forecast)
-        assert.equal(blows.filter(x=>x.answer).length,1);assert.equal(blows.find(x=>x.answer).skillId,d.randomSkills[0].id)
+        assert.equal(blows.filter(x=>x.answer).length,1);assert.equal(blows.find(x=>x.answer).skillId,(d.winged&&line<=middle?d.winged:d).randomSkills[0].id)
         assert(blows.findIndex(x=>x.answer)<blows.findIndex(x=>x.type==='cooling'))
         assert.equal(e.violet,Math.ceil(e.maxhp/2)-Math.floor(Math.ceil(e.maxhp/2)/4))
         assert(b.shieldTurn===b.turn&&!b.shieldCarry&&!pendingAnswer(b))
@@ -120,7 +122,7 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
       assert(events.findIndex(x=>x.charged)<events.findIndex(x=>x.type==='cooling'))
       assert.equal(start-s.hp,expected-4)
       if(line!==.9){
-        assert.equal(e.stage.form,line===.4?'fury':'last')
+        assert.equal(e.stage.form,line===middle?'fury':'last')
         assert(!b.enemyBlock&&!e.enemyBlock)
         assert(events.findIndex(x=>x.type==='boss-rise')>=0&&events.findIndex(x=>x.type==='boss-rise')<events.findIndex(x=>x.charged))
       }

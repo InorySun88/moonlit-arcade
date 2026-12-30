@@ -12,6 +12,7 @@ import {createYinling,portraitMaps} from './dist/yinling.js'
 import {standingGuests} from './dist/character-assets.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
 import {practiceRoster} from './dist/practice-roster.js'
+import {createFoe} from './dist/foes.js'
 import {juzo} from './dist/juzo.js'
 
 setFlagsFromString('--expose-gc')
@@ -102,6 +103,26 @@ for(const id of Object.keys(standingGuests)){
   const last=watch(hero,id,'lite')
   model.stop()
   await released(id+', exit',last)
+}
+// Changing detail or leaving during the reveal releases the rig, face, wing and sword.
+{
+  setModelQuality('1')
+  const actor=createFoe('secret_8_3',{}),id='makoto_duel'
+  scene.add(actor.root)
+  for(const tier of ['lite','full']){
+    await arrive(actor,id,tier)
+    for(const q of [.2,.6,.9]){
+      actor.pose(q,0,0,0,0,0,0,'Ascend',0,null,2,0,q,null,q)
+      const wing=q>=19/68
+      assert.equal(actor.root.getObjectByName('BlackWing').visible,wing)
+      const at=name=>actor.root.getObjectByName(name).getWorldPosition(new T.Vector3())
+      assert(at('Masamune').distanceTo(at('BladeTip'))>2)
+    }
+    const old=watch(actor,id,tier)
+    if(tier==='lite'){setModelQuality('2');await arrive(actor,id,'full')}
+    else actor.release()
+    await released(id+' '+tier,old)
+  }
 }
 // The resident is shared between the post and its temporary assist, outside the roster.
 {

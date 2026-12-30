@@ -1575,11 +1575,14 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       pos.copy(model.position)
       pos.x+=.026+pan*.3-.128*dodge
       pos.z-=.058+.071*wind
-      pos.y=1.477+.011*sin(clock*2.72)*drift+.042*hop-.083*wind-.096*dodge+.033*recoil+.046*intro
+      // The new backhop moves the fighter in both settings, but must not add eye-height bob
+      // when camera motion is off. Keep every pre-existing (non-transfer) hop term intact.
+      const cameraHop=drift?hop:(feet?.air||0)
+      pos.y=1.477+.011*sin(clock*2.72)*drift+.042*cameraHop-.083*wind-.096*dodge+.033*recoil+.046*intro
       target.set(home+shift,.781+.208*narrow+.108*intro+((actor?.height||1.76)*.655-.624)*punch,
         heading?.z??-1.35)
       if(bowHold&&!enemy&&heading){
-        pos.y+=.32*bowAir
+        pos.y+=.32*bowAir*drift
         target.x=heading.x
       }
       const close=mark?1-fade(anchor.distanceTo(mark),1.25,2.63):0

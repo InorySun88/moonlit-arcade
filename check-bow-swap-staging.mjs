@@ -1,7 +1,7 @@
 // Exercise the real transfer event and presentation clock; no new damage or aim events.
 import assert from 'node:assert/strict'
 export function checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,motion,noop}){
-  const {scene,hero,duel}=theatre
+  const {scene,hero,camera,duel}=theatre
   const families=['katana','daggers','greatsword','hammer','spear','whip','special']
   const cue=(from,to,id='link_weapon_bow',event=true)=>cues([{type:'card-start',id,name:id,source:'player',targetSide:'self',targets:[]},
     ...event?[{type:'weapon-swap',from,to,text:'换装'}]:[]],{type:'play'},false).find(c=>c.kind==='strike')
@@ -23,7 +23,14 @@ export function checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,m
   assert(!cue('bow','bow').switchTo)
   assert(!cue('daggers','bow','arts_falcon_2',false).switchTo,'borrowed bow attack is not a transfer')
   const view=duel.shoulder,priorMotion=motion.checked,runs=[]
-  for(const [mode,fps,shoulder,pick,skip] of [['all-cards',60,true,0,false],['challenge',30,false,1,false],['all-cards',120,true,1,true]]){
+  for(const [mode,fps,shoulder,pick,skip,preference,reduced=false] of [
+    ['all-cards',60,true,0,false,'on'],
+    ['challenge',30,false,1,false,'on'],
+    ['all-cards',60,false,0,false,'off'],
+    ['challenge',60,false,1,false,null,true],
+    ['all-cards',120,true,1,true,'on']]){
+    // game.js supplies this effective setting: explicit off/on overrides the system default.
+    motion.checked=preference==='on'||(preference==null&&!reduced)
     const trip=createJourney(world,buildMap(area),null,221,mode);trip.begin()
     const s=trip.state;G.awardXP(s,1e7)
     if(mode==='challenge'){s.bosses[G.arsenal.chapter.boss]=true;G.arsenal.chapter.win(s);s.zone=1}
@@ -56,15 +63,15 @@ export function checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,m
       assert(uid,'owned and in pile: '+id);b.hand.unshift(uid)
       const action={type:'play',index:0},r=trip.dispatch(action);assert(r.ok,r.reason)
       const state=JSON.stringify(s),at=clips.length
-      duel.run(r.events,action);let peak=0
+      duel.run(r.events,action);let peak=0,eyes=[]
       for(let i=0;duel.locked&&i<fps*12;i++){
         if(skipIt&&i===4)duel.skip()
         step();peak=Math.max(peak,hero.root.position.y)
+        if(duel.locked&&clips.at(-1)?.hopTo)eyes.push(camera.position.y)
       }
       assert(!duel.locked);assert.equal(JSON.stringify(s),state,'presentation may not mutate battle')
-      return {peak,r,clips:clips.slice(at)}
+      return {peak,r,eyes,clips:clips.slice(at)}
     }
-    motion.checked=true
     if(duel.shoulder!==shoulder)duel.switchView()
     duel.begin(new Proxy({beat:c=>clips.push(c),hit:h=>hits.push(h)},{get:(o,k)=>o[k]??noop}),trip);duel.skip()
     for(let i=0;i<fps;i++)step()
@@ -76,7 +83,16 @@ export function checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,m
     assert.equal(entry?.hopMark,key);assert.equal(b.arm,'bow');assert(flat(from,entry.hopFrom)<.04)
     assert(switched.r.events.some(e=>e.type==='weapon-swap'&&e.from==='katana'&&e.to==='bow'))
     assert(!switched.r.events.some(e=>e.type==='damage'));assert.equal(entry.hits.length,0)
-    if(!skip)assert(switched.peak>.3,'both locomotion and elevation are visible')
+    if(!skip){
+      assert(switched.peak>.3,'both locomotion and elevation are visible')
+      if(!shoulder){
+        assert(switched.eyes.length>7,'sample the real first-person camera through take-off and landing')
+        const lo=Math.min(...switched.eyes),hi=Math.max(...switched.eyes)
+        if(!motion.checked)assert(Math.abs(lo-1.477)<.001&&Math.abs(hi-1.477)<.001,
+          `${mode}/${preference||'reduced default'}: camera shake is off, actor still jumps but eye height must not bob (${lo}–${hi})`)
+        else assert(hi>1.75,'explicit motion on preserves the original camera hop')
+      }
+    }
     const mark=foe.position,fromGap=flat(entry.hopFrom,mark),toGap=flat(entry.hopTo,mark)
     assert(toGap>fromGap+.72&&toGap>=3.4,'open real range, away from the selected opponent')
     assert(flat(entry.hopTo,origin)>.35,'do not return to the original base');assert(flat(hero.root.position,entry.hopTo)<.04)
@@ -89,7 +105,7 @@ export function checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,m
     const steady=hero.root.position.clone()
     for(let i=0;i<fps;i++)step()
     assert(flat(hero.root.position,steady)<.04,'no second retreat after landing')
-    runs.push([mode,shoulder?'TP':'FP',fps,skip?'skip':'normal',fromGap,toGap,switched.peak,attack.hits[0].at])
+    runs.push([mode,shoulder?'TP':'FP',fps,skip?'skip':'normal',preference||(reduced?'reduced default':'default'),fromGap,toGap,switched.peak,attack.hits[0].at,...(switched.eyes.length?[Math.min(...switched.eyes),Math.max(...switched.eyes)]:[])])
     if(shoulder&&!skip){
       // The solved-event boundary can outlive its selected unit. Never focus a dead slot
       // or send an extra projectile; if the new wave has no viable stage target, simply equip.

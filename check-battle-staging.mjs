@@ -17,7 +17,8 @@ const world=JSON.parse(read('rules/world-map.json')),area=JSON.parse(read('area.
 const motion={checked:true},theatre=(()=>{
   const scene=new T.Scene(),tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),hero=createYinling(null)
   scene.add(hero.root)
-  return {scene,hero,duel:createDuel({scene,hero,tex,motion,camera:new T.PerspectiveCamera(46,1.62,.035,180),
+  const camera=new T.PerspectiveCamera(46,1.62,.035,180)
+  return {scene,hero,camera,duel:createDuel({scene,hero,tex,motion,camera,
     trip:createJourney(world,buildMap(area),null,221,'all-cards'),distance:{valueAsNumber:1.62},world:{stages:[172,268]},
     lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})}
 })()

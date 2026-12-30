@@ -66,8 +66,11 @@ for(const txt of [zh,en])assert.doesNotMatch(wallGuide(w,751,true,true,txt,true,
   'the forge sign must not direct the player along a removed floor marking')
 assert.match(wallGuide(w,791,true,true,zh,true,cart.watch),/左/)
 cart.seen=true;w.revision++
-follow(cart.watch,cart.trigger,true)
-assert.match(wallGuide(w,751,true,true,zh,true,cart.trigger),/推得动/)
+follow(cart.watch,w.royal.trigger,true)
+assert.match(wallGuide(w,773,true,true,zh,true,w.royal.trigger),/井栏旁有个机关/)
+w.royal.open=true;w.revision++
+follow(w.royal.trigger,cart.trigger,true)
+assert.match(wallGuide(w,751,true,true,zh,true,cart.trigger),/推开运料车/)
 cart.open=true;w.revision++
 follow(w.breach.trigger,w.jump.from,true)
 if(w.ruins){

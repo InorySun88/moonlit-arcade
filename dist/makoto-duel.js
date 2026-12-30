@@ -36,7 +36,7 @@ function silhouette(){
 
 export function makotoDuel(root,read,coat,pulse,ash,temper){
   const proxy=silhouette(),blade={start:V(),end:V(),light:0}
-  let hurt=-10,prior=0,wasLow=0,rising=false
+  let hurt=-10,prior=0,wasLow=0,rising=false,breakAt=null,recoverAt=null,fallFrom=null
   root.add(proxy)
   const skin=characterModel('makoto_duel',root,on=>{
     proxy.visible=!on
@@ -54,14 +54,31 @@ export function makotoDuel(root,read,coat,pulse,ash,temper){
     ash.value=Math.max(dissolve,fade(dead,.72,1))
     if(low!==wasLow)rising=low<wasLow
     wasLow=low
-    if(dead){move='Fall';q=Math.min(1,dead*1.2)}
+    // Break is a complete 64-frame take: knees down at 23; back on his feet
+    // at 64. The explicit rise cue owns its clock, not the already-cleared HP/shield state.
+    if(move==='Recover'){
+      recoverAt??=breakAt??-1
+      if(recoverAt>=0){move='Break';q=recoverAt+(1-recoverAt)*(q??0)}
+      else {move='Idle';q=null}
+    }else recoverAt=null
+    if(!dead)fallFrom=null
+    if(dead){
+      // Fall starts standing. Frame 32 of its 40 is the matching low posture.
+      // Blend even the wing, face and cloth out of the last *visible* Break
+      // sample. An ordinary standing kill still uses the entire Fall.
+      if(!fallFrom&&stun&&breakAt!=null)fallFrom={name:stage>=2?'WingBreak':'Break',at:breakAt,
+        start:32/40*Math.min(1,breakAt*64/23),weight:1}
+      move='Fall';q=Math.min(1,dead*1.2)
+      if(fallFrom){fallFrom.weight=1-fade(q,0,.24);q+=fallFrom.start*(1-q)}
+    }
     else if(!move&&low>0){move='Break';q=(rising?64-36*low:23*low)/64}
     else if(!move&&t-hurt<14/30){move='Hurt';q=(t-hurt)*30/14}
     else if(!move)move='Idle'
     if(stage>=2&&['Idle','Cut','Break','Hurt','Guard','Fall'].includes(move))move='Wing'+move
+    breakAt=move==='Break'||move==='WingBreak'?q:null
     temper.value=move==='Ascend'?-.8*Math.sin(Math.PI*q):stage>=2?-.27:0
     if(proxy.visible)proxy.rotation.x=.06*prep-.21*lunge+.84*dead
-    skin.sample(move,t,q==null?null:Math.min(.99999,q))
+    skin.sample(move,t,q==null?null:Math.min(.99999,q),fallFrom)
     const scene=skin.scene
     if(!scene)return
     const wing=scene.getObjectByName('LeftWing_00').scale.x>.0001

@@ -619,7 +619,7 @@ async function boot(){
   }
   function syncSprint(){ $('run').setAttribute('aria-pressed',String(view==='free'?touchSprint:sprint)) }
   function setView(mode,short){
-    if(mode!=='walk'){climbStairs.cancel();entrance=null;leaveLookout()}
+    if(mode!=='walk'){climbStairs.cancel();rubbleWalk.cancel();entrance=null;leaveLookout()}
     view=mode
     if(mode==='title')sprint=touchSprint
     syncSprint()
@@ -889,6 +889,12 @@ async function boot(){
   }
   const stairContext=()=>view==='walk'&&trip.active&&!tour&&!demo&&!ride&&!duel.active&&!standModel&&!atPost()&&!story.open&&!regionLoading.active
   const stairAllowed=()=>stairContext()&&!paused()&&!vista&&!portrait
+  // The rubble is a physical route for the existing unsaved map tour too.
+  // Only this local controller shares that context; automatic campaign stairs,
+  // character demos and all save / encounter / progression gates stay separate.
+  const rubbleTour=()=>view==='walk'&&!!tour&&!tour.actor&&!tour.standing&&!demo&&!ride&&!duel.active&&!standModel&&!atPost()&&!story.open&&!regionLoading.active
+  const rubbleContext=()=>stairContext()||rubbleTour()
+  const rubbleAllowed=()=>rubbleContext()&&!paused()&&!vista&&!portrait
   const stairLead=1.38,stairClearance=.30
   // Check the authored footprint at the player's level, not an entire stair tile.
   function flightAt(s,margin){
@@ -1147,7 +1153,7 @@ async function boot(){
     // Translation and facing belong to the current flight until its true upper
     // landing. The camera still consumes all of its normal independent input.
     if(rubbleWalk.active){
-      if(!stairContext()||!rubbleWalk.matches(map,player))rubbleWalk.cancel()
+      if(!rubbleContext()||!rubbleWalk.matches(map,player))rubbleWalk.cancel()
       else if(paused())return 0
       else {const step=rubbleWalk.advance(dt,map,player);heading=step.heading;turn=0;velocity.setScalar(0)
         if(step.landed)audio.step();return step.metres}
@@ -1186,7 +1192,7 @@ async function boot(){
       const angle=Math.abs(wrap(Math.atan2(travel.x,travel.z)-heading))
       travel.multiplyScalar(1-.81*fade(angle,.73,2.58))
     }
-    if(stairAllowed()&&rubbleWalk.begin(map,player,travel,blocksStep)){
+    if(rubbleAllowed()&&rubbleWalk.begin(map,player,travel,blocksStep)){
       heading=rubbleWalk.heading;velocity.setScalar(0);turn=0;return 0
     }
     climbStairs.observe(map,player,travel)
@@ -1259,7 +1265,7 @@ async function boot(){
   // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
-    if(rubbleWalk.active&&(!stairContext()||!rubbleWalk.matches(map,player)))rubbleWalk.cancel()
+    if(rubbleWalk.active&&(!rubbleContext()||!rubbleWalk.matches(map,player)))rubbleWalk.cancel()
     if(climbStairs.active&&(!stairContext()||!climbStairs.matches(map,player)))climbStairs.cancel()
     if(actorShot&&story.open){
       const shot=actorShot,finished=shot.clip.tick(elapsed,shot.progress)
@@ -1405,7 +1411,7 @@ async function boot(){
     // close-up camera can request Portrait without delaying input or battle.
     hero.detail?.(!!portrait&&onFoot&&hero.root.visible&&hero.rig.visible,false)
     if(!climbStairs.pose)lastStairHop=-1
-    if(rubbleWalk.pose&&stairContext()){
+    if(rubbleWalk.pose&&rubbleContext()){
       hero.pose(time,dt,0,0,look,0,null,0);hero.leap(rubbleWalk.pose)
     }else if(climbStairs.pose&&stairContext()){
       const hop=climbStairs.pose

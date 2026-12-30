@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
 import {rubbleTraversal,supportRubble} from './dist/rubble-hops.js'
 // Extend the existing workshop geometry gate; do not spin up another CI job.
 export function checkRubbleHops(map,scene,castle,T){
@@ -25,3 +27,31 @@ export function checkRubbleHops(map,scene,castle,T){
  }
  console.log('Rubble hops:',tested,'legal takeoffs;',rays,'raycast support samples;',landed,'actual landings, both directions at 30/60 Hz; stopped, reversed, blocked with no implicit move.')
 }
+
+// Gate the exact production predicates in both modes, including unsaved title
+// tours (trip.active is false), in-game tours, and forbidden previews.
+const source=readFileSync(new URL('./dist/game.js',import.meta.url),'utf8'),names=['stairContext','stairAllowed','rubbleTour','rubbleContext','rubbleAllowed']
+const declarations=names.map(n=>{const line=source.match(new RegExp('^  const '+n+'=.*$', 'm'));assert(line,n);return line[0]})
+function movementGates(changes={}){
+ const state={view:'walk',trip:{active:false},tour:{title:true},demo:null,ride:null,duel:{active:false},standModel:false,atPost:()=>false,story:{open:false},regionLoading:{active:false},paused:()=>false,vista:null,portrait:false,...changes}
+ return vm.runInNewContext(declarations.join(';\n')+';\n[stairAllowed(),rubbleAllowed(),rubbleContext()]',state)
+}
+for(const active of [false,true]){
+ const trip={active}
+ for(const title of [false,true]){
+   const visit={trip,tour:{title}}
+   assert.deepEqual([...movementGates(visit)],[false,true,true],'a true map tour may use rubble, not automatic stairs')
+   for(const forbidden of [{view:'free'},{view:'title'},{demo:'sakuya'},{ride:{}},{duel:{active:true}},{standModel:true},{atPost:()=>true},{story:{open:true}},{regionLoading:{active:true}},{tour:{title,actor:{}}},{tour:{title,standing:true}}]){
+      assert.deepEqual([...movementGates({...visit,...forbidden})],[false,false,false])
+   }
+   for(const suspended of [{paused:()=>true},{vista:{}},{portrait:true}])assert.deepEqual([...movementGates({...visit,...suspended})],[false,false,true])
+ }
+ assert.deepEqual([...movementGates({trip,tour:null})],[active,active,active])
+}
+assert(source.includes('if(rubbleAllowed()&&rubbleWalk.begin('),'map-tour predicate not connected to launch')
+assert(source.includes('if(rubbleWalk.active&&(!rubbleContext()||!rubbleWalk.matches('),'active hops discarded in tour')
+assert(source.includes('if(rubbleWalk.pose&&rubbleContext())'),'tour renders a grounded walk pose during the hop')
+assert(source.includes("if(mode!=='walk'){climbStairs.cancel();rubbleWalk.cancel();"),'leaving tour mid-hop must synchronously cancel')
+assert(source.includes("if(!tour&&trip.active&&view==='walk'"),'tour cannot persist a campaign checkpoint')
+assert(source.includes("if(view==='walk'&&!tour&&trip.active){"),'tour cannot enter campaign risk or scripted guards')
+console.log('Rubble tour gates: unsaved and active campaign maps, suspended/forbidden contexts, exit cancellation, campaign-write/encounter boundaries.')

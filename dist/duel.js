@@ -1177,7 +1177,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const thrust=clip.form===4,finish=clip.form===5,impactX=thrust?0:-.043
     const arc=strike&&!finish?arcAt(clip,age):null
     const motionPose=arc?gesture(clip,age):null
-    const feet=strike||staged?(clip.track?steps:footwork)(clip,age,motionPose):null
+    const feet=strike||staged?(clip.track?steps:footwork)(clip,age,motionPose,trip.actor?null:hero):null
     if(arc)arc.aim=clamp(((foe?.height||1.84)*(foe?.root.scale.x||1)*.609+(foe?.hoverY||0)-1.125-feet.lift)*.83,-.89,foe?.airborne ? .55 : .21)
     if(motionPose)Object.assign(motionPose,{aim:arc.aim,x:arc.x,y:arc.y,reach:arc.reach})
     const t0=age-firstAt,t1=age-lastAt
@@ -1618,7 +1618,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(ending==='win')death=1
       const fracture=a===source&&clip.rupture?q:1
       const brace=a.id==='lord_6'&&acting&&k==='warning'&&a.stage===2
-      const rise=rising===a&&a.chant
+      const rise=rising===a&&(a.chant||a.id==='secret_8_3')
       const move=acting&&a.id==='secret_8_3'?clip.move||'Guard':acting&&a.score?(k==='warning'?a.chant||a.windup||a.warning||'Roar':clip.move):brace||rise?'Recover':acting&&clip.id||''
       if(acting&&a.chant){
         point.copy(model.position);point.y+=pov?1.216:1.084;point.z-=pov?1.13:.11

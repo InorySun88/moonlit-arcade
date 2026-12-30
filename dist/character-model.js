@@ -264,8 +264,8 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   let rememberPracticePose=false
   const keepUntilReady=id==='makoto_duel'||id==='moonbreaker'||/^raid_/.test(id)||id==='akari'||id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
-  function sample(name,t,progress=null){
-    last[0]=name;last[1]=t;last[2]=progress
+  function sample(name,t,progress=null,from=null){
+    last[0]=name;last[1]=t;last[2]=progress;last[3]=from
     if(!view)return
     upright()
     if(gait||settle){lift();unsettle();mixer.stopAllAction();gait=settle=action=null}
@@ -274,7 +274,16 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(action?.getClip()!==clip){action?.stop();action=mixer.clipAction(clip);action.play();action.paused=true}
     const duration=clip.duration||1
     action.time=progress===null?(Math.max(0,t)%duration):Math.max(0,Math.min(1,progress))*duration
-    mixer.update(0)
+    // Optional overlap from the actual preceding sample. Keep the transfer local
+    // to this pose, so a tier change can replay it and other takes retain full weight.
+    const prior=from&&clips.get(from.name)
+    if(prior&&prior!==clip&&from.weight>0){
+      const layer=mixer.clipAction(prior)
+      layer.play();layer.paused=true;layer.time=from.at*prior.duration;layer.weight=from.weight
+      action.weight=1-from.weight
+      mixer.update(0)
+      layer.stop();action.weight=1
+    }else mixer.update(0)
   }
   // A blow travels up the body: hips and knees give, the back bends, the head comes last. Call it
   // after sample(), every frame it lasts. back, side and twist are radians for the whole trunk, in

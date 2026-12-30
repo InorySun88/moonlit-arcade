@@ -3,7 +3,7 @@
 // thresholds, victory and action dispatch; never patch enemy or player data.
 import assert from 'node:assert/strict'
 export function openLegacyWeaponFox(G,j){
- const {state:s}=j,t=j.map.zones.get(43).bossTile||j.map.zones.get(43).cells[0],r=j.room(43,0)
+ const {state:s}=j,t=j.map.zones.get(26).bossTile||j.map.zones.get(26).cells[0],r=j.room(26,0)
  assert.equal(s.lv,1);assert.equal(r.type,'主Boss')
  // Preserve the same initial move/RNG and weapon loadout as the historical deal.
  assert(j.enter({x:t.x,y:t.h,z:t.z},0).ok);assert(j.prompt().startsWith('挑战'))

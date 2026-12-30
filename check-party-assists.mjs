@@ -57,6 +57,15 @@ function cast(j,id){
   if(s.battle&&s.battle.wave===b.wave){assert.equal(owner(s),before);assert(foe.hp<hp||hits.some(h=>h.violet>0||h.shield>0))}
   return starts.length
 }
+function finishWithFujino(j){
+  const s=j.state
+  for(let n=0;s.battle&&s.battle.turn<=40&&n<600;n++){
+    const at=G.combos.hint(s,true),ready=A.value(s.battle)===100
+    const a=ready?{type:'partyAssist',id:'fujino'}:at>=0?{type:'play',index:at}:{type:'endTurn'}
+    const r=j.dispatch(a);assert(r.ok,r.reason)
+  }
+  assert(!s.battle);assert.equal(s.lastBattle?.outcome,'win')
+}
 // No special access to the charge meter: use the current legal hand. Copy
 // choices use the same resolver as Auto; end-turn does not empty the gauge.
 function fill(j){
@@ -123,9 +132,10 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
   assert.deepEqual(A.build(s,p),chosen);assert(A.valid(s,p,chosen))
   for(const ids of [[],chosen.slice(1),chosen.slice().reverse(),['weapon_greatsword','arts_zenith_1','tech_greatsword'],
     ['weapon_greatsword','arts_oath_8','tech_greatsword'],[...chosen,chosen[0]]])assert(!A.configure(s,p.id,ids).ok)
-  // Step onto the actual throne-room challenge. The route's map movement is
+  // Step onto the actual courtyard challenge. The route's map movement is
   // skipped here, not its fight/loot logic or ward/return rules.
-  const tile=j.map.zones.get(43).bossTile;j.enter(tile,0)
+  j.enter(j.map.zones.get(83).bossTile,0);assert.match(j.bossReason(),/月影钥匙/);assert(!j.interact().ok&&!s.battle)
+  const tile=j.map.zones.get(26).bossTile;j.enter(tile,0)
   assert.equal(j.bossReason(),'');assert(j.interact().ok,j.prompt());assert.equal(s.battle.roomBossId,'lord_0');checkNoAssist(j)
   assert(shouldWarmGuide(s,true),'ordinary earned assist still prewarms from cold')
   assert(!shouldWarmGuide(s,false))
@@ -146,16 +156,19 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
     // This is a real campaign story save, with its earned level and meter.
     // Count actual victory, not an arbitrary 150 individual button presses or
     // a stale lastBattle receipt while the live crown is still fighting.
-    for(let n=0;s.battle&&s.battle.turn<=40&&n<600;n++){
-      const at=G.combos.hint(s,true),ready=A.value(s.battle)===100
-      const a=ready?{type:'partyAssist',id:'fujino'}:at>=0?{type:'play',index:at}:{type:'endTurn'}
-      const r=j.dispatch(a);assert(r.ok,r.reason)
-    }
-    assert(!s.battle,'the crowned fight has not finished');assert.equal(s.lastBattle?.outcome,'win');assert(s.bosses['0:43'])
-    assert.equal(s.souls.red.soul_lord_0,1);assert(s.bossCopies.boss_lord_0)
+    finishWithFujino(j)
+    assert(s.bosses['0:26'])
+    assert(!s.souls.red.soul_lord_0&&!s.bossCopies.boss_lord_0)
+    assert.deepEqual(list(s),['fujino']);assert(!s.bestiary.secret_0_3?.kills)
+    j.leave();j=resume(mode,mem);s=j.state;assert.deepEqual(list(s),['fujino'])
+    const next=j.map.zones.get(83).bossTile;j.enter(next,0)
+    assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'secret_0_3')
+    assert(!A.configure(s,'lord_0').ok)
+    finishWithFujino(j)
+    assert.equal(s.souls.red.soul_lord_0,1);assert.equal(s.bossCopies.boss_lord_0,1)
     assert.deepEqual(list(s),['fujino','lord_0'])
     j.leave()
-    const next=j.map.zones.get(83).bossTile;j.enter(next,0)
+    const trialTile=j.map.zones.get(44).bossTile;j.enter(trialTile,0)
     assert.equal(j.bossReason(),'');assert(j.interact().ok)
     assert(j.dispatch({type:'assistConfig',id:'lord_0'}).ok);assert.equal(A.active(s).id,'lord_0')
     assert(!j.dispatch({type:'assistConfig',id:'lord_7'}).ok)
@@ -189,7 +202,7 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
     assert.deepEqual(Array.from(migrated.loadouts.katana).filter((_,i)=>i!==pos),original.filter((_,i)=>i!==pos))
     assert(!G.arsenal.legal(migrated,migrated.loadouts.katana,'katana'));assert(list(migrated).includes('lord_0'))
     const afterMigrate=owner(migrated);assert.equal(owner(G.migrate(migrated)),afterMigrate)
-    console.log('Actual Scarlet Moon victory, first-win soul + separate contract, then selected fox assist in optional Peony Court; old active form migrated idempotently.')
+    console.log('Moonbreaker gives no fox; actual Peony Court win unlocks soul and contract, then selected fox assist in a separate trial; old active form migrated idempotently.')
   }
   // Unit-only entitlement and loadout checks. These do not mint progress in
   // the playable scenario or give a first-run player any extra cards.

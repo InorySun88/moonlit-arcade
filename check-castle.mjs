@@ -301,7 +301,7 @@ function explore(map,kit){
     const w=map.curtain,gates=w?[w.royal,w.outer,w.tree]:map.avenuePlan.seals.slice(0,2)
     if(w)w.winch.open=w.breach.open=w.clock.open=true
     if(w?.ruins)w.ruins.forge.open=w.ruins.cart.open=true // both detours completed
-    const boss=map.curtain?map.zones.get(43).cells[0]:map.zones.get(44).center
+    const boss=map.curtain?map.zones.get(26).bossTile:map.zones.get(44).center
     for(let mask=0;mask<1<<gates.length;mask++){
       gates.forEach((gate,i)=>gate.open=!!(mask&(1<<i)))
       const tree=wallDirections(map,boss),p=point(map.zones.get(0).cells[0])
@@ -315,10 +315,10 @@ function explore(map,kit){
         if(mask<5){
           assert.equal(trail.indexOf(w.jump.to),w.ruins?82:162,'approach to the Observatory')
           assert.equal(trail.indexOf(w.clock.trigger)-trail.indexOf(w.jump.to),w.ruins?110:147,'first four-floor descent')
-          assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),7,'front gate to the lord')
+          assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),3,'front gate to the lord')
         }else{
           assert(!trail.includes(w.jump.to)&&!trail.includes(w.clock.trigger))
-          assert.equal(tree.get(t).steps,[54,40,40][mask-5],'fallen-tree shortcut')
+          assert.equal(tree.get(t).steps,[48,34,34][mask-5],'fallen-tree shortcut')
         }
       }
       const limit=Math.ceil((tree.get(t).steps+1)*span/.11)
@@ -806,6 +806,9 @@ function campaign(newRun,world,slot){
   const j=newRun(782347,store),s=j.state,seen=new Set()
   beginWalk(j)
   enterCity(j)
+  // This district-order sweep visits the Chapel before either tower. Use the
+  // pre-seal atlas here, as in checkDistrictFixtures. Fresh admission has its own route test.
+  s.roomExploration.chapterTwoSealRoute.legacyChapel=true
   function win(){
     const b=s.battle
     assert.equal(b.zone,s.zone,'Battle credited to the wrong district')
@@ -822,7 +825,7 @@ function campaign(newRun,world,slot){
     count++;j.leave()
   }
   function go(id,t){
-    const first=j.map.area.id===id&&(!s.visited[id+':'+t.id]||t.zone.champion&&!j.clearedBoss(t))
+    const first=j.map.area.id===id&&(!s.roomExploration.rooms[id+':'+t.id]?.visited[t.cell]||t.zone.champion&&!j.clearedBoss(t))
     const result=first?j.enter(point(t),0):j.travel(id,point(t),0)
     assert(result.ok,id+"/"+t.id+" "+result.reason)
     if(s.battle)win()
@@ -906,7 +909,8 @@ function campaign(newRun,world,slot){
     }
     if(id!==9)for(const t of map.tiles.values()){
       if(t.zone.type.includes('Boss')||t.zone.outpost)continue
-      if(t.mirror?.high||t.rear?.ladder&&t===t.rear.trigger||t.returnMirror||(map.curtain||map.avenuePlan||map.chapel)?.ladders.some(g=>g.trigger===t)){
+      if(j.depthReason(id,t)||t.mirror?.high||t.rear?.ladder&&t===t.rear.trigger||t.returnMirror||
+        (map.curtain||map.avenuePlan||map.chapel)?.ladders.some(g=>g.trigger===t&&!g.ruin)){
         assert(j.travelReason(id,point(t)))
         continue
       }
@@ -960,5 +964,6 @@ function campaign(newRun,world,slot){
     console.log(map.area.name,'level',s.lv,'battles',count,'save length',store[slot].length)
   }
   console.log('Largest save',largest,'bytes')
-  assert.deepEqual([seen.size,Object.keys(s.bosses).length,Object.keys(s.trials).length],[128,9,9])
+  assert(seen.has('secret_8_3')&&s.bestiary.secret_8_3.kills)
+  assert.deepEqual([seen.size,Object.keys(s.bosses).length,Object.keys(s.trials).length],[129,9,9])
 }

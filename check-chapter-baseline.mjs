@@ -11,7 +11,7 @@ const print=process.argv.includes('--print'),root=process.argv.slice(2).find(v=>
 const dir=resolve(root||'.','dist'),read=n=>fs.readFileSync(resolve(dir,n),'utf8')
 // Compare the original catalogue even when the complete monster dictionary
 // is embedded in a fight. The only other change to 01 saves is the 03 revision.
-const original=(key,v)=>key==='secret_9_0'?undefined:key==='cellarRevision'&&v===4?3:v
+const original=(key,v)=>key==='secret_9_0'||key==='secret_8_3'?undefined:key==='cellarRevision'&&v===4?3:v
 const hash=o=>createHash('sha256').update(JSON.stringify(o,original)).digest('hex')
 loadTestRules(read)
 const {buildMap}=await import(pathToFileURL(resolve(dir,'area.js')))
@@ -106,7 +106,8 @@ const s=j.state
 // mastery table, independent of an incidental first-room victory seed.
 snapshots.formations=hash(Array.from({length:13},(_,zone)=>['战斗','精英','主Boss','隐藏Boss'].map(type=>
   G.court.encounter(s,{zone,node:4,depth:2,fieldCell:1,type}))))
-j.enter(j.map.zones.get(43).cells[0],0);assert(j.interact().ok)
+const lord=[...j.map.zones.values()].find(r=>r.type==='主Boss')
+j.enter(lord.cells[0],0);assert(j.interact().ok)
 const boss=j.state.battle
 snapshots.boss=hash({id:boss.roomBossId,level:boss.level,enemies:boss.enemies,monsters:boss.monsterData,waves:boss.waves})
 if(print)console.log(JSON.stringify(snapshots))
@@ -166,6 +167,11 @@ else{
     assert.deepEqual(Object.keys(arts),['catalog','first'])
     Object.assign(expected,arts)
   }
+  // The previous goldens already predate e2b6a891. Pin that main build's start,
+  // inventory, loot, receipt and cache. Only the catalogue, frozen first fight
+  // and new lord differ from main. Keep the 52 formations on their original pin.
+  if(lord.id===26)Object.assign(expected,JSON.parse(fs.readFileSync(
+    new URL('./design/qa/chapter-one-moonbreaker.json',import.meta.url),'utf8')))
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

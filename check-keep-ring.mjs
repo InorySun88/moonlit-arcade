@@ -70,7 +70,7 @@ function check(mode){
   if(mode==='challenge')memory.set(slot,readFileSync(process.env.KEEP_RING_CHALLENGE_SAVE,'utf8'))
   const create=()=>createJourney(world,buildMap(entry),storage,16,mode)
   let j=create()
-  if(mode==='challenge')assert(j.saved&&j.state.bosses['0:43']&&j.state.chapterOneCleared,'supply a real post-fox save')
+  if(mode==='challenge')assert(j.saved&&j.state.bosses['0:26']&&j.state.chapterOneCleared,'supply a real post-fox save')
   enterCity(j)
   // This independent regression exercises the PRE-FEATURE upper-lift route.
   // Its setup is a legacy-authorized tower fixture, not the new chapter-two

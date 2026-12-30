@@ -217,6 +217,36 @@ for(const id of Object.keys(characterAssets)){
     else if(id==='makoto')checkMakoto(skin)
     else if(id==='v7')checkV7(skin)
     else if(id==='juzo')checkJuzo(skin)
+    else if(id==='makoto_duel'){
+      const node=name=>skin.scene.getObjectByName(name)
+      const sword=node('Masamune'),face=node('Part_00'),wing=node('BlackWing')
+      assert.equal(sword.parent.name,'LeftWeapon')
+      assert.equal(sword.parent.parent.parent,node('LeftHand'))
+      assert.equal(sword.children[0],node('BladeTip'))
+      assert.equal(sword.geometry.index.count/3,429)
+      assert.equal(wing.geometry.index.count/3,500)
+      assert.equal(wing.skeleton.bones[0],face.skeleton.bones[0])
+      assert.equal(face.morphTargetInfluences.length,8)
+      let facial=0
+      skin.scene.traverse(o=>{if(o.isSkinnedMesh&&/^Part_0[0-7]$/.test(o.name))facial+=o.geometry.index.count/3})
+      assert.equal(facial,51840)
+      assert(n/3-facial<=4968)
+      const rest=name=>new T.Vector3().setFromMatrixPosition(face.skeleton.boneInverses[face.skeleton.bones.indexOf(node(name))].clone().invert())
+      for(const side of ['Left','Right']){
+        const shoulder=rest(side+'Arm'),hand=rest(side+'Hand')
+        assert(Math.abs(shoulder.y-hand.y)<1e-5&&Math.abs(shoulder.z-hand.z)<1e-5)
+        assert(Math.abs(shoulder.x-hand.x)>.5)
+      }
+      assert(rest('Mantle').x<0&&rest('LeftWing_00').x>0)
+      for(const [clip,t,open] of [['Idle',.1,false],['Ascend',18/68,false],['Ascend',19.1/68,true],['Eclipse',76/98,true],['Cut',.27,false]]){
+        skin.sample(clip,0,t)
+        skin.scene.updateMatrixWorld(true)
+        assert.equal(node('LeftWing_00').scale.x>.0001,open,clip)
+        const at=o=>o.getWorldPosition(new T.Vector3())
+        assert(at(node('BladeTip')).distanceTo(at(sword))>1.9,clip)
+        assert(at(sword).distanceTo(at(node('LeftHand')))<.11,clip)
+      }
+    }
     else{
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))

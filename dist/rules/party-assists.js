@@ -46,7 +46,7 @@ for(const p of Object.values(profiles)){
 }
 const progress=(s,p)=>({rank:s.friendships?.[p.id]?.rank||0,
   // Read progress only: no new drop, recipe, price or consumption of boss rewards.
-  victories:s.bestiary?.[p.id]?.kills||0,copies:s.bossCopies?.['boss_'+p.id]||0,
+  victories:s.bestiary?.[G.forms.byBoss[p.id]?.encounter||p.id]?.kills||0,copies:s.bossCopies?.['boss_'+p.id]||0,
   learned:id=>(s.souls?.red?.[id]||0)>0})
 const roster=s=>Object.values(profiles).filter(p=>p.unlock(s))
 const active=s=>{if(trial(s))return juzo;const list=roster(s);return list.find(p=>p.id===s.assistChoice)||list[0]}

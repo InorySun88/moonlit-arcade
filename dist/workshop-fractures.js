@@ -191,8 +191,8 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
     }
   }
   // Stagger joints along the slab face. Keep only shallow flakes above the tread.
-  function lip(p,a,b,d,forge,guarded){
-    const n=Math.ceil((b-a)/.69),step=(b-a)/n
+  function lip(p,a,b,d,forge,guarded,n=Math.ceil((b-a)/.69)){
+    const step=(b-a)/n
     let start=a
     for(let i=0;i<n;i++){
       const end=i===n-1?b:a+(i+.76+.48*weather())*step,u=(start+end)/2,w=end-start

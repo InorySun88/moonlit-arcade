@@ -96,14 +96,18 @@ export function ruinsScenery(parts){
     const cornerRise=.99*(p.path[1][2]-p.path[0][2])/(p.path[1][0]-p.path[0][0])
     // Follow the two long sides and the crosswalk of the U in flight-local
     // coordinates. Leave the upper threshold clear for the sloping tread.
-    for(const [l,z,r,d] of [[-2.72,-2.82,3.32,-.99],[-2.34,.97,3.32,2.86]]){
+    const upper=p.upperBridge
+    for(const [l,z,r,d,bridge] of [[-2.72,-2.82,3.32,-.99],[-2.34,upper?.near??.97,3.32,upper?.far??2.86,upper]]){
+      const start=bridge?.start??-.65,end=bridge?.end??.65,inset=bridge?.lipInset??0
       for(const edge of [z,d]){
-        lip(deck,l,-.65,edge,forge,false)
-        lip(deck,.65,Math.abs(edge)>2?r:1.63,edge,forge,false)
+        const rim=edge+(edge===z?-inset:inset)
+        lip(deck,l,start,rim,forge,false)
+        lip(deck,end,Math.abs(edge)>2?r:1.63,rim,forge,false)
       }
-      // Keep the underside flush above the head of the descending flight.
-      if(z<0)lip(front(deck,-.65,0,0,-Math.PI/2),z,d,0,forge,false)
-      lip(front(deck,.65,0,0,-Math.PI/2),z,d,0,forge,false)
+      if(z<0)lip(front(deck,start,0,0,-Math.PI/2),z,d,0,forge,false)
+      // Re-space the original three edging stones; adding a stone here would
+      // reseed every later fracture, even in unrelated rooms.
+      lip(front(deck,end,0,0,-Math.PI/2),z,d,0,forge,false,bridge?3:undefined)
     }
     for(let i=1;i<p.path.length;i++){
       const a=p.path[i-1],b=p.path[i],n=Math.hypot(b[0]-a[0],b[1]-a[1]),ox=(a[1]-b[1])/n,oz=(b[0]-a[0])/n

@@ -136,7 +136,7 @@ export function checkShadowSwitch({G,fresh,slot,verifyPiles}){
     assert.equal(cards.length,20);assert.equal(G.arsenal.legal(j.state,cards,family),'')
     assert(j.dispatch({type:'weaponDeck',family,cards}).ok)
   }
-  const z=j.map.zones.get(43)
+  const z=j.map.zones.get(26)
   assert(j.enter(z.bossTile||z.cells[0],0).ok);assert(j.interact().ok)
   // 月牙 and 月门 build moon shadow natively; the unopened health/energy and the
   // dealt/refilled hand all come from the game, not a synthetic test state.

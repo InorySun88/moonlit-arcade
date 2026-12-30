@@ -73,11 +73,18 @@ function checkSettledCycle(mode){
     assert.equal(rewards(s),balance,'no second settlement or change to the win record')
   }
   let j=resume(),s=j.state
+  // Migration keeps the actual player's old Feiyue rewards. Do not infer any
+  // additional contract/assist from the new chapter marker or a saved bestiary.
+  const fox=a=>[a.bossCopies.boss_lord_0,a.souls.red.soul_lord_0,a.summonOwned.boss_lord_0,a.bossGrowth.boss_lord_0]
+  assert.deepEqual(clone(fox(s)),clone(fox(saved.state)))
+  assert(G.partyAssists.roster(s).some(p=>p.id==='lord_0'))
   const balance=rewards(s),setRemaining=ms=>{s.serverClockOffset=won.readyAt-Date.now()-ms}
   assert.deepEqual(clone(j.receipt),saved.receipt)
   setRemaining(120000)
   for(let i=0;i<2;i++){
-    assert.match(j.bossReason(),/重生还需 .* 秒/);frozen(s,balance)
+    assert.equal(s.node,43);assert.equal(j.bossReason(),'')
+    assert(s.bosses['0:26']&&!s.bosses['0:43']&&G.cycleFor(s,'lord_0').defeated)
+    frozen(s,balance)
     assert.deepEqual(clone(j.receipt),saved.receipt)
   }
   j.leave()
@@ -85,7 +92,7 @@ function checkSettledCycle(mode){
   assert.equal(stored.receipt,null)
   assert.deepEqual(cycle(stored.state),won);assert.equal(stored.state.rng,saved.state.rng)
   j=resume();s=j.state;assert.equal(j.receipt,null);frozen(s,balance)
-  const tile=j.map.zones.get(43).bossTile,pos={x:tile.x,y:tile.h,z:tile.z}
+  const tile=j.map.zones.get(26).bossTile,pos={x:tile.x,y:tile.h,z:tile.z}
   for(let i=0;i<2;i++){
     assert(j.enter(pos,0)?.ok)
     assert.match(j.bossReason(),/重生还需 .* 秒/)
@@ -105,10 +112,21 @@ function checkSettledCycle(mode){
   assert.equal(j.bossReason(),'');j.save();j=resume();s=j.state
   assert.deepEqual(clone(cycle(s)),fresh);assert.equal(s.rng,dice.rng);assert.equal(rewards(s),balance)
   assert(j.enter(pos,0)?.ok);assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0')
+  assert.equal(G.court.pursuit(s.battle.enemies[0],1).power,.72,'rematch keeps full pursuit damage')
   assert.deepEqual(clone(s.battle.challengeTargets).slice(1),next);assert.deepEqual(clone(cycle(s)),fresh)
   assert.deepEqual(clone(s.fragments),saved.state.fragments)
 }
 for(const mode of ['all-cards','challenge'])checkSettledCycle(mode)
+// Existing rewards remain intact above. A new payout must be the actual
+// hidden encounter: not the retired throne, a stale drop table, or practice.
+const source=(id,node,roomKind,snapshot,extra)=>G.forms.winSource({roomBossId:id,zone:0,node,roomKind,monsterData:{[id]:snapshot},...extra},id)?.id
+const oldFox={name:'九尾妖姬·绯月',bossCard:'boss_lord_0'},beast={name:'裂城兽',bossCard:'boss_lord_0'},hidden={name:'绯月·九尾花魁'}
+assert.equal(source('lord_0',43,'boss',oldFox),undefined)
+assert.equal(source('lord_0',43,'boss',beast),undefined);assert.equal(source('lord_0',26,'boss',beast),undefined)
+assert.equal(source('secret_0_3',83,'hidden',hidden),'soul_lord_0')
+for(const override of [{freePractice:true},{sparring:true},{zone:1},{roomBossId:'lord_0'}])
+  assert.equal(source('secret_0_3',83,'hidden',hidden,override),undefined)
+
 
 const board=(stat,more)=>goals({turn:3,challengeStats:{cards:0,damage:0,steals:0,breaks:0,...stat},challengeTargets:[{id:'n',name:'不依赖药剂',metric:'noPotion',fragments:1},...pool],...more}).split('</p>').map(l=>l.replace('<p>',''))
 assert.deepEqual(board({}).slice(0,6),['✓ 不依赖药剂　本场不用药剂　·　碎片 × 1','✓ 迅捷决斗　回合 ≤ 12，现在 3　·　碎片 × 2','✓ 精准防守　受伤 ≤ 80，现在 0　·　碎片 × 2',

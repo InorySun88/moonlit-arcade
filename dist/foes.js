@@ -11,6 +11,12 @@ import {castellans} from './rules/castellans.js'
 import {regalia} from './regalia.js'
 import {vestments} from './vestments.js'
 import {fanDance,foxFur,foldingFan} from './fox.js'
+import {vesperlich} from './vesperlich.js'
+import {moonbreaker} from './moonbreaker.js'
+import {rimepyre} from './rimepyre.js'
+import {tidemaw} from './tidemaw.js'
+import {bellwarden} from './bellwarden.js'
+import {makotoDuel} from './makoto-duel.js'
 import {foxMotion} from './fox-motion.js'
 import {textiles} from './atelier.js'
 import {wardrobe} from './wardrobe.js'
@@ -202,6 +208,14 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   const guest=usage==='guest'&&id==='lord_6'
   let fallback
   const scarlet=id==='lord_0'
+  const pulse={value:0},ash={value:0},temper={value:0}
+  if(id==='raid_vesperlich')return vesperlich(new T.Group(),readModel,battleMaterial,pulse,ash,temper,roomSource?.scene)
+  if(id==='raid_tidemaw')return tidemaw(new T.Group(),readModel,battleMaterial,pulse,ash,temper,roomSource)
+  if(id==='raid_bellwarden')return bellwarden(readModel,battleMaterial,pulse,ash,temper)
+  // Scarlet Moon still owns her summon, art tour and the side hall.
+  if(scarlet&&roomSource)return moonbreaker(new T.Group(),roomSource,readModel,battleMaterial,pulse,ash,temper)
+  if(id==='raid_rimepyre')return rimepyre(new T.Group(),readModel,battleMaterial,pulse,ash,temper)
+  if(id==='secret_8_3')return makotoDuel(new T.Group(),readModel,battleMaterial,pulse,ash,temper)
   for(const key of ['hide','wing','brocade','pearl']){
     // The lazy wing sheet is unused by Ember and Scarlet Moon.
     if(key==='wing'&&(id==='court_ember'||scarlet))continue
@@ -224,7 +238,6 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   const doll=id==='corridor_cc003',witch=id==='corridor_cc005',elf=id==='corridor_cc010',song=id==='corridor_ch3007'
   const crow=id==='mob_0_1',gargoyle=id==='mob_0_2',wolf=id==='corridor_cc009',moth=id==='corridor_cc007'
   const snake=id==='mob_0_0',spider=id==='corridor_cc004'
-  const pulse={value:0},ash={value:0},temper={value:0}
   const energy=design&&trial>=0?[0xff6982,0x36ebef,0xb486ff][trial]:look?look[0]:peony?0xff3989:fox?0xff3846:secret?[0xff1355,0x32e4ff,0xb079fe][+id.at(-1)]:snake?0xff870e:witch?0x2fe6bb:elf?0x8ee257:spider?0xff2931:0xb691ff
   const material=(color,map=null,metalness=.08,roughness=.58,emissive=0)=>new T.MeshStandardMaterial({
     color,map,metalness,roughness,emissive,side:T.DoubleSide

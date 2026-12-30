@@ -313,6 +313,17 @@ console.log('All authored single-direction ledges have a real collision-clear ru
     m.walk(q,-10,0)
     assert(q.x>-26.6,'walked through west parapet')
   }
+  // Sample the former gold coping and merlons in the actual draw list.
+  // The fallen courses still mark the collision edge, with clear gaps above.
+  let low=0,high=0
+  for(let i=0;i<76;i++){
+    const z=-436.75+i*.5,y=height(-26.71,z,drawn)
+    if(y<.69)low++
+    if(y>1)high++
+    assert(height(-27.1,z)>-.1,'missing visible rubble at '+z)
+    assert(!m.clear(-26.55,z,.29,0,0),'open plaza boundary at '+z)
+  }
+  assert(low>=24&&high>=6,'lost broken parapet silhouette')
   const middle=height(-13,-448.4)
   assert(middle<-8&&middle>-12)
   for(const x of [-22,-14,-8,0,6]){
@@ -379,7 +390,7 @@ console.log('All authored single-direction ledges have a real collision-clear ru
     if(y<=-.4)deep++
     assert(Math.abs(y-height(x,z,paving))<.001,'shoe height '+[x,z,y])
   }
-  assert(min<-.65&&max>.15)
+  assert(min<-3.3&&max>.15)
   assert(damaged>540&&deep>225,"court damage shrank to isolated pits")
   tree.open=true
   castle.update(new T.Vector3(0,2,-451),0)

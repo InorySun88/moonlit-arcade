@@ -415,6 +415,11 @@ export function testMode(mode,earned,onSave=()=>{}){
      ;({j,p,d}=load())
      m=j.map;w=m.curtain
      assert(Math.hypot(p.x-standing.x,p.y-standing.y,p.z-standing.z)<.001)
+     d.move(-11.4,-423.7)
+     assert(p.y<-3.5,'failed to descend into the plaza crater')
+     reload('deep-impact')
+     assert(Math.abs(p.y-m.floor(p.x,p.z,false,0))<.001&&p.y<-3.5)
+     d.move(-15.2,-428.7)
      d.move(-15.2,-433.2)
      cross(w.outer.back,'5:9')
      reach(get(33));assert.equal(d.at().id,33);reach(get(43));assert.equal(d.at().id,43)}

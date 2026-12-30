@@ -316,6 +316,8 @@ function stonework(parts){
       }
       continue
     }
+    // The shattered west parapet is in the court mesh. Keep its collision edges.
+    if(layout.curtain.ruins&&!other&&cell.id===85&&nx===-1&&cell.v===43&&cell.u>=54&&cell.u<=58)continue
     const wall=cell.id>=488,west=cell.x<0
     const p=front(put,x,h,z,r)
     p(cube,m.stone,0,.285,0,7.63,.57,.69,ash)

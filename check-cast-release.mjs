@@ -49,7 +49,10 @@ function watch(avatar,id,tier){
   return {meshes,buffers}
 }
 async function left({meshes,buffers}){
-  for(let i=0;i<12;i++){await turn();gc()}
+  for(let i=0;i<12;i++){
+    await turn();gc()
+    if(!meshes.some(m=>m.deref())&&!buffers.some(([b])=>b.deref()))break
+  }
   const held=buffers.filter(([b])=>b.deref())
   return {meshes:meshes.filter(m=>m.deref()).length,bytes:held.reduce((n,[,size])=>n+size,0)}
 }

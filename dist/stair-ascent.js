@@ -1,4 +1,4 @@
-import {clamp,min,max,lerp,sin,PI,fade} from './geometry.js'
+import {clamp,min,max,lerp,sin,cos,PI,fade} from './geometry.js'
 import {worldPoint} from './workshop-ruins-paths.js'
 
 // Uphill traversal is a sequence of bounded, multi-tread hops. The player's
@@ -9,6 +9,7 @@ const radius=.29, landing=.28
 const along=(s,p)=>(p.x-s.x)*s.dx+(p.z-s.z)*s.dz
 const across=(s,p)=>(p.x-s.x)*s.dz-(p.z-s.z)*s.dx
 const angle=s=>Math.atan2(s.dx,s.dz),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),exit=s=>s.next?0:landing
+const longFlight=s=>s.length>=80&&s.count>=300
 const eligible=s=>s&&s.count>=2&&!s.rubble&&!s.ruinRamp&&s.length>0&&s.h>s.base&&Math.abs(Math.hypot(s.dx,s.dz)-1)<.01
 // The ruined observatory has an explicitly authored two-flight metal stair.
 // Its sloped bearing surface and 20 visible copper nosings are defined by
@@ -66,7 +67,8 @@ function hop(s,from){
   const next=s.length+from,nominal=(Math.floor(next/tread+1e-5)+count)*tread-s.length
   const target=nominal>=-.07||-nominal<tread*.7?exit(s):min(0,nominal)
   const length=target-from,height=(min(0,target)-min(0,from))*riser/tread
-  const flightTime=clamp(max(length/4.45,height/2.65,.17),.17,.52),duration=flightTime+.055
+  const long=longFlight(s)
+  const flightTime=clamp(max(length/(long?4.8:4.45),height/(long?2.9:2.65),.17),.17,.52),duration=flightTime+(long?.046:.055)
   return {from,target,length,flightTime,duration,arc:clamp(length*.25,.065,.24),time:0}
 }
 
@@ -114,6 +116,10 @@ export function stairAscent(){
       if(Math.hypot(p.x-goalX,p.z-goalZ)>.003||Math.abs(p.y-expectedY)>.22||p.y<last.y-.035){end(true);done=true;break}
       state.last.copy(p);current.time=next;remaining-=part
       if(current.time>=current.duration-1e-7){
+        // A slow render can consume the complete 46ms support dwell within one
+        // call. Present an actual planted frame before allowing the next bound.
+        // Ordinary flights keep their previous timing, including low FPS.
+        if(longFlight(s)&&!current.presented){remaining=0;break}
         if(current.target>=exit(s)-.002){
           if(!s.next){end();done=true;break}
           // This is the same authored U-stair, with no navigable mid-level exit.
@@ -123,7 +129,10 @@ export function stairAscent(){
         }else{state.hop=hop(s,along(s,p));state.sequence++}
       }
     }
-    if(state&&!state.flight.flat&&!state.turning)pose=hopPose(state,map,p)
+    if(state&&!state.flight.flat&&!state.turning){
+      pose=hopPose(state,map,p)
+      if(pose.u>=1)state.hop.presented=true
+    }
     return {metres,heading,pose,done,speed:dt?metres/dt:0}
   }
   return {begin,advance,observe,cancel,get flight(){return state?.flight},get active(){return !!state},get pose(){return pose},matches}
@@ -137,21 +146,43 @@ function hopPose(state,map,p){
   const s=state.flight,step=state.hop,u=clamp(step.time/step.flightTime),air=sin(PI*u),peak=air*air
   const final=step.target>=landing-.002?1-fade(u,.79,1):1
   const weight=along(s,p)>.11&&step.target>=landing-.002?final:1,arc=step.arc*4*u*(1-u)*weight
-  const phase=state.sequence%2?1:-1,run=step.length>1.15?1:.7
+  const phase=state.sequence%2?1:-1,run=step.length>1.15?1:.7,long=longFlight(s)
   // At takeoff and landing use planted-looking, slightly staggered boots;
   // during flight both soles lift with the body, with a raised leading knee.
   const feet=[-1,1].map((side,i)=>{
-    const lead=side===phase,reach=(lead?.14:-.13)*peak+side*.035
+    const lead=side===phase,pitch=(lead?.20:.42)*peak,yaw=side*.075
+    // In the huge cellar flights a .31m sample steps onto a *second* nosing
+    // even though the 23.7cm rounded toe never does. Fit the contact stance
+    // within its authored tread; the original short-flight poses stay intact.
+    const tread=s.length/s.count,reserve=long?min(.038,max(.016,tread*.09))*(1-peak):0
+    const reach=(lead?.14:-.13)*peak+side*.035-reserve
     const x=side*10.4,z=reach*100
-    let floor=-Infinity
-    for(const offset of [-.08,0,.1,.2,.27,.31]){
-      const lateral=x*.01,forward=reach+offset,wx=p.x+s.dx*forward+s.dz*lateral,wz=p.z+s.dz*forward-s.dx*lateral
-      const h=map.floor(wx,wz,true,p.y)
-      if(Number.isFinite(h)&&Math.abs(h-p.y)<.45)floor=max(floor,h)
+    // Project the existing Yinling boot envelope (its measured heel, toe and
+    // supporting roll) into the flight axis. No invented extra toe length.
+    const roll=.2173*(1-cos(pitch))+.1061*sin(pitch)
+    const footAt=(z,h,w)=>((z*cos(pitch)-h*sin(pitch))*cos(yaw)-w*sin(yaw))+roll
+    const offsets=long?[
+      footAt(-.047,.110,-.032),footAt(-.047,.110,.032),footAt(.06,.110,0),
+      footAt(.165,.115,-.047),footAt(.165,.115,.047),footAt(.237,.108,-.006),footAt(.237,.108,.006)
+    ]:[-.08,0,.1,.2,.27,.31]
+    const sample=positions=>{
+      let floor=-Infinity
+      for(const offset of positions){
+        const lateral=x*.01,forward=reach+offset,wx=p.x+s.dx*forward+s.dz*lateral,wz=p.z+s.dz*forward-s.dx*lateral
+        const h=map.floor(wx,wz,true,p.y)
+        if(Number.isFinite(h)&&Math.abs(h-p.y)<.45)floor=max(floor,h)
+      }
+      return Number.isFinite(floor)?floor:map.floor(p.x,p.z,true,p.y)
     }
-    if(!Number.isFinite(floor))floor=map.floor(p.x,p.z,true,p.y)
+    let floor=sample(offsets)
+    if(long){
+      // The old broad toe guard is useful while airborne, not while bearing
+      // weight. Fade its extra clearance out before the true contact dwell.
+      const margin=fade(u,.015,.19)*(1-fade(u,.80,.985))
+      floor=lerp(floor,max(floor,sample([-.08,0,.1,.2,.27,.31])),margin)
+    }
     const y=100*(floor-p.y)+(s.ruinMetal?4:0)+(lead?12:3)*peak
-    return {x,y,z,pitch:(lead?.20:.42)*peak,yaw:side*.075,hold:weight}
+    return {x,y,z,pitch,yaw,hold:weight}
   })
   const gather=(1-air)*10,drop=-gather-arc*95-(s.ruinMetal?11:0),tilt=.11+.15*air
   return {lift:arc,weight,body:[drop,3*air,tilt,.05+.08*air,.02,phase*.48*run*air,.10+.12*peak,-.55-.35*air,-phase*.48*run*air,.10+.12*peak,-.55-.35*air],feet,flow:.3+.5*peak,u,sequence:state.sequence}

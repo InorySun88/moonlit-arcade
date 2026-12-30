@@ -462,7 +462,7 @@ export function magic(scene,blade){
         gl_FragColor=vec4(color*(glow+lines)*2.1+vec3(3.1*lines+.86*glow),power*(1.-smoothstep(.27,.49,d)));
       }`}))
   edgeLight.visible=false;edgeLight.renderOrder=8;effects.add(edgeLight)
-  function update(dt,camera,bladeOn,color,g,staged=0){
+  function update(dt,camera,bladeOn,color,g,staged=0,enemyBlade){
     flash+=dt;lifetime+=dt;fall+=dt;shockAge+=dt
     shockwave.visible=shockAge<.446
     if(shockwave.visible){
@@ -542,7 +542,8 @@ export function magic(scene,blade){
     const twin=g?.family==='daggers',paired=twin&&(bladeOn<1||g.single&&(g.move==='cross'||g.ultimate))
     const scale=(twin?1.84:blade.family==='hammer'?2.19:blade.family==='whip'?1.06:1.43)*(g?.eyeView?.795:g?.ultimate?1.17:1)*(staged?.72:1)
     if(g?.eyeView)bladeOn*=.72
-    trail(ribbon,path,blade,dt,(!twin||paired||Math.abs(g.beat)<.125)?bladeOn:0,color,scale)
+    if(enemyBlade)trail(ribbon,path,enemyBlade,dt,enemyBlade.power,0xff6419,1.1)
+    else trail(ribbon,path,blade,dt,(!twin||paired||Math.abs(g.beat)<.125)?bladeOn:0,color,scale)
     if(blade.second)trail(leftRibbon,leftPath,blade.second,dt,twin&&(paired||Math.abs(g.offBeat)<.124)?bladeOn:0,0xffcf8c,scale)
   }
   function trail(ribbon,path,blade,dt,bladeOn,color,scale){

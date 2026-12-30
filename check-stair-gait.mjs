@@ -173,6 +173,7 @@ const body=(start,end)=>{const a=game.indexOf(start),b=game.indexOf(end,a+1);ass
 const movement=body('  const stairContext=','  const stairLead=')+body('  function move(dt){', '  // Neither the boots nor the camera')
 const controls=new Function('G','map','hero','climbStairs','player','initialYaw','gate',`
  const {V,min,max,cos,sin,PI,clamp,lerp,fade}=G,wrap=a=>Math.atan2(sin(a),cos(a)),response=(dt,n)=>1-Math.exp(-dt*n)
+ const currentRoom=map.at(player.x,player.z,player.y)?.id,camera={fov:45}
  const view='walk',standModel=false,demo=null,tour=false,ride=null,duel={active:false},trip={active:true},sprint=false,
  story={open:false},regionLoading={active:false},atPost=()=>false,paused=()=>gate.paused,stopAtPrayerExit=()=>{}
  const velocity=V(),stick={x:0,z:0},blocksStep=gate.blocks,upperPitch=()=>1.51,leaveLookout=()=>{}
@@ -292,3 +293,43 @@ assert(!onStair(army,V().set(flight.x+.29*flight.dx,flight.h,flight.z+.29*flight
 
 const go=game.indexOf("    function go(area,pos,facing,name,method='atlas'){")
 assert(go>=0&&game.slice(go,go+170).includes('if(climbStairs.active)'),'atlas bypasses compulsory ascent')
+
+// Extremely long, continuous wine-cellar flights use a different tread depth.
+// A real boot was formerly held 16 cm above nearly every landing because the
+// broad airborne toe guard sampled one extra riser. Require real contact at
+// EVERY bound, including slow rendering that otherwise skips a 46ms dwell.
+const wine=cellarFloor(regions[9]),long=wine.steps.filter(s=>s.length>=80&&s.count>=300).sort((a,b)=>b.count-a.count)
+assert.deepEqual(long.map(s=>s.count),[336,308],'exceptional geometry fixtures')
+async function longFlight(s,hz,irregular=false,offset=0,f=.07){
+ const loaded=await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'')
+ const actor=playableYinling(loaded,()=>new Promise(()=>{})),model=actor.root.getObjectByName('Yinling playable model'),sk=readSkeleton(model)
+ const feet=['left foot','right foot'].map(n=>({bone:sk.bones[n],tread:measureBoot(model,sk.bones[n],sk.bind[n],0,true).tread.map(([z,h,x])=>V().set(x,-h,z).multiplyScalar(.01))}))
+ const p=V().set(s.x-(1-f)*s.length*s.dx+s.dz*offset,s.base+f*(s.h-s.base),s.z-(1-f)*s.length*s.dz-s.dx*offset),yaw=Math.atan2(s.dx,-s.dz)
+ const ascent=stairAscent(),gate={blocks:()=>false,paused:false},tick=controls(geo,wine,actor,ascent,p,yaw,gate),dt=1/hz,contact=new Set,air=new Set,hops=new Set
+ let t=0,elapsed=0,deep=0,cross=0,entered=false,done=false,previous=p.clone(),distance=0
+ actor.root.rotation.y=Math.PI-yaw
+ for(let i=0;i<Math.round(.8*hz);i++)tick(dt,t+=dt,new Set)
+ for(let i=0;i<Math.ceil((s.length+5)*hz/.8);i++){
+   const d=irregular?(i%2?.066:.018):dt,keys=new Set
+   if(!entered||elapsed<.22)keys.add('KeyW');else{keys.add('KeyS');keys.add(i%2?'KeyA':'KeyD')}
+   const was=ascent.active||onStair(wine,p),state=tick(d,t+=d,keys);elapsed+=d;distance+=state.travelled
+   assert(!was||p.y>=previous.y-.035,'long auto flight reversed after input changed');previous.copy(p)
+   entered||=ascent.active
+   if(state.hop){
+     const h=state.hop;hops.add(h.sequence);actor.root.updateMatrixWorld(true)
+     const xyz=feet.map(a=>a.bone.getWorldPosition(V())),sep=(xyz[0].x-xyz[1].x)*Math.cos(state.heading)-(xyz[0].z-xyz[1].z)*Math.sin(state.heading)
+     cross+=sep<0
+     const low=feet.map(a=>Math.min(...a.tread.map(v=>{const q=v.clone().applyMatrix4(a.bone.matrixWorld);return q.y-wine.floor(q.x,q.z,true,p.y)}))),gap=Math.min(...low)
+     deep=Math.max(deep,-gap)
+     if(h.u>=.9995&&gap<.005)contact.add(h.sequence)
+     if(h.u>.2&&h.u<.8&&h.lift>.055&&gap>.03)air.add(h.sequence)
+   }
+   if(entered&&!ascent.active){done=true;break}
+ }
+ assert(entered&&done&&Math.abs(p.y-s.h)<.02,'long flight failed its own upper platform')
+ assert(hops.size>20&&contact.size===hops.size,`long ${s.count} ${hz}Hz: ${contact.size}/${hops.size} truly planted hops (no floating above a nosing)`)
+ assert(air.size===hops.size&&deep<.005&&cross===0,'long stair airborne pose, crossing or sole penetration')
+ assert(distance>=(1-f)*s.length&&elapsed<((1-f)*s.length+.28)/4.15+1.2,'long flight failed retained movement/fast timing')
+}
+for(const s of long){await longFlight(s,30);await longFlight(s,60);await longFlight(s,30,true,s.count===336?2.6:-2.6,.37)}
+console.log('Wine-cellar extreme flights: real boot contact on every multi-tread bound, slow-frame support, unchanged ordinary stair behavior.')

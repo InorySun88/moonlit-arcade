@@ -12,6 +12,7 @@ import {awakening} from './awakening.js'
 import {ladderAxis,reachableLip,ruinLookout} from './workshop-ruins.js'
 import {worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
 import {leapRide} from './leap.js'
+import {ascentFacing} from './stair-gait.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {avenueGuide,avenueTreeRevision} from './chapter-two-route.js'
 import {createDuel} from './duel.js'
@@ -860,6 +861,8 @@ async function boot(){
     vista=null
     play.fieldUI()
   }
+  const faceAscent=ascentFacing()
+  let climbSide=null
   const stairLead=1.38,stairClearance=.30
   // Check the authored footprint at the player's level, not an entire stair tile.
   function flightAt(s,margin){
@@ -1159,6 +1162,11 @@ async function boot(){
       const delta=intent>.032&&walkSpeed>.021?wrap(target-heading):0
       const pivot=clamp(response(dt,16)*delta,-13.2*dt,13.2*dt)
       heading+=pivot
+      // Use the *walked* slope and authored footprint, not camera yaw, the
+      // requested velocity or delayed IK weight (which lingers onto landings).
+      if(!blocked&&v>.28&&moved>.025*dt&&player.y-a.y>.10*moved){
+        if(Math.abs(h)<=.28||atFlight(map.at(player.x,player.z,player.y),.02))climbSide=h
+      }
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
       if(prayerExit)stopAtPrayerExit()
@@ -1205,6 +1213,7 @@ async function boot(){
     }
     if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
+    if(dt)climbSide=null
     if(!duel.active){
       let footDistance=0
       if(ride){
@@ -1327,8 +1336,9 @@ async function boot(){
       return
     }
     nearby.color.setHex(0xffad63)
-    hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
+    const viewHeading=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
     const onFoot=view==='walk'&&(!ride||!!ride.turnback)&&!staged
+    hero.root.rotation.y=faceAscent(dt,viewHeading,PI-yaw,climbSide,trip.active&&onFoot&&!ride&&!standModel&&!demo&&!tour&&!vista&&!entrance&&!portrait)
     const tilt=onFoot?nod:view==='title'?.018:0
     const local=onFoot||view==='free'&&map===freeArea
     if(view==='free'&&!local)hero.root.visible=false
@@ -1350,7 +1360,7 @@ async function boot(){
     if(ride?.leap)hero.leap(ride.leap.pose)
     if((onFoot&&!vista||view==='free')&&currentRoom!==-1){
       radar(map,onFoot?player:camera.position,currentRoom,currentFloor,local?player:null,
-        hero.root.rotation.y,-camera.rotation.y,direction.hidden?null:trail.tree,gates())
+        viewHeading,-camera.rotation.y,direction.hidden?null:trail.tree,gates())
     }
     const pos=camera.position
     U.hero.value.copy(player)

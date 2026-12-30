@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises'
 import * as T from './dist/vendor/three.js'
 import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
 import {readSkeleton,measureBoot} from './dist/locomotion.js'
+import {ascentFacing} from './dist/stair-gait.js'
 import {playableYinling} from './dist/yinling-model.js'
 import {buildMap} from './dist/area.js'
 import {cellarFloor} from './dist/cellar-floor.js'
@@ -161,3 +162,91 @@ assert(past===0,'a boot '+(100*inside).toFixed(1)+' cm inside a wall'+buried+', 
 assert(over<.3,'a boot '+(100*over).toFixed(1)+' cm out over an edge')
 console.log(`Turns: boots at most ${(100*deepest).toFixed(1)} cm into a tread, over 3 cm in ${(100*sunken/frames).toFixed(1)}% of frames; ${(100*inside).toFixed(1)} cm into a wall, ${(100*over).toFixed(1)} cm out over an edge.`)
 console.log(`Stairs: ${flights} straight flights and ${frames} frames of stops, corners and reversals. Boots meet their treads, the body rides level, travel is untouched.`)
+
+// Army camp #12→#84. Exercise production move(), render facing and floor support,
+// not a hand-coded diagonal. No game test hooks or browser are needed in CI.
+const game=await readFile(new URL('./dist/game.js',import.meta.url),'utf8')
+const body=(start,end)=>{
+  const a=game.indexOf(start),b=game.indexOf(end,a+1)
+  assert(a>=0&&b>a,'campaign controller fixture: '+start)
+  return game.slice(a,b)
+}
+const movement=body('  function move(dt){','  // Neither the boots nor the camera')
+const footprint=body('  function flightAt(s,margin)','  // Ease in over the lip')
+const support=body('  function groundOffset(dx,dz','  let altarTurn=')
+const renderFacing=body('    const viewHeading=','    const tilt=onFoot?nod')
+const controls=new Function('G','map','hero','faceAscent','player','initialYaw',`
+  const {V,min,max,cos,sin,PI,clamp,lerp,fade}=G,wrap=a=>Math.atan2(sin(a),cos(a)),response=(dt,n)=>1-Math.exp(-dt*n)
+  const view='walk',standModel=false,demo=null,tour=false,ride=null,staged=false,vista=null,trip={active:true},sprint=false
+  const velocity=V(),stick={x:0,z:0},blocksStep=()=>false,upperPitch=()=>1.51,leaveLookout=()=>{}
+  let walkSpeed=0,intent=0,turn=0,climbSide=null,entrance=null,portrait=false,pitch=0,yaw=initialYaw,heading=PI-yaw,held=new Set
+  const active=key=>held.has(key)?1:0,forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
+  ${footprint}${movement}${support}
+  return (dt,time,inputs)=>{
+    held=inputs;climbSide=null;move(dt)
+    ${renderFacing}
+    hero.pose(time,dt,walkSpeed,turn,0,0,support,walkSpeed?intent:0)
+    return {heading,yaw,speed:walkSpeed}
+  }`)
+const geo=await import('./dist/geometry.js'),army=maps[0]
+const flight=army.steps.find(s=>s.count===28&&Math.abs(s.x+38.52)<.001&&Math.abs(s.z+364.8)<.001)
+assert(flight,'army-camp 28-tread flight')
+const fixed=1/30,forwardYaw=Math.atan2(flight.dx,-flight.dz)
+async function traversal(kind,interval=6,raw=false){
+  const gltf=await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'')
+  const actor=playableYinling(gltf,()=>new Promise(()=>{})),model=actor.root.getObjectByName('Yinling playable model')
+  const sk=readSkeleton(model),labels=['left foot','right foot'],feet=labels.map(n=>sk.bones[n])
+  const soles=feet.map((f,i)=>measureBoot(model,f,sk.bind[labels[i]],0,true).tread.map(([z,h,x])=>V().set(x,-h,z).multiplyScalar(.01)))
+  const f=kind==='down'?.83:kind==='exit'?.83:.08,pos=actor.root.position
+  pos.set(flight.x-(1-f)*flight.length*flight.dx,flight.base+f*(flight.h-flight.base),flight.z-(1-f)*flight.length*flight.dz)
+  const yaw=forwardYaw+(kind==='down'?Math.PI:0),tick=controls(geo,army,actor,raw?(_,h)=>h:ascentFacing(),pos,yaw)
+  actor.root.rotation.y=Math.PI-yaw
+  for(let i=0;i<24;i++)tick(fixed,i*fixed,new Set)
+  let cross=0,travel=0,advance=0,deep=0,grounded=0,last=[[],[]],maxSep=0
+  const slips=[],track=[],h=V(),l=V(),r=V()
+  for(let i=0;i<127;i++){
+    const keys=new Set,side=(Math.floor(i/interval)%2?'KeyD':'KeyA')
+    if(i<(kind==='exit'?110:78))keys.add('KeyW')
+    if(kind==='alternate'||kind==='down'){if(i<78)keys.add(side)}
+    if(kind==='exit'&&i>=7&&i<31)keys.add(side)
+    if(kind==='diagonal'&&i<53)keys.add('KeyD')
+    if(kind==='reverse'&&i>=27&&i<78){keys.delete('KeyW');keys.add('KeyS')}
+    if(kind==='camera'&&i<78)keys.add(Math.floor(i/interval)%2?'ArrowRight':'ArrowLeft')
+    const from=pos.clone(),state=tick(fixed,(i+24)*fixed,keys),angle=actor.root.rotation.y
+    actor.root.updateMatrixWorld(true);feet[0].getWorldPosition(l);feet[1].getWorldPosition(r)
+    track.push([pos.x,pos.y,pos.z,state.yaw,state.heading,angle,state.speed,l.y,r.y])
+    if(i<12||i>=78)continue
+    const sep=(l.x-r.x)*Math.cos(angle)-(l.z-r.z)*Math.sin(angle)
+    cross+=sep<0;maxSep=Math.max(maxSep,sep);advance+=Math.hypot(pos.x-from.x,pos.z-from.z);travel+=pos.y-from.y
+    let low=Infinity
+    for(const [j,foot] of feet.entries()){
+      const deltas=[],next=[]
+      for(const [k,point] of soles[j].entries()){
+        h.copy(point).applyMatrix4(foot.matrixWorld)
+        const d=h.y-army.floor(h.x,h.z,true,pos.y)
+        low=Math.min(low,d)
+        if(Math.abs(d)<.015){next[k]=[h.x,h.z];if(last[j][k])deltas.push(Math.hypot(h.x-last[j][k][0],h.z-last[j][k][1]))}
+      }
+      if(deltas.length){deltas.sort((a,b)=>a-b);slips.push(deltas[Math.floor(deltas.length/2)])}
+      last[j]=next
+    }
+    deep=Math.max(deep,-low);grounded+=low<.02
+  }
+  return {cross,maxSep,advance,travel,grounded,deep,slips,track}
+}
+for(const interval of [5,6,9]){
+  const v=await traversal('alternate',interval)
+  assert(v.advance>2&&v.travel>1.4&&v.maxSep>.08&&v.cross===0,`rapid ${interval}/30 s: ${v.cross}/66 frames with crossed ankles`)
+  assert(v.grounded>=62&&v.deep<.015&&v.slips.length>45,'tread contact/penetration')
+  const slip=v.slips.sort((a,b)=>a-b)[Math.floor(v.slips.length*.95)]
+  assert(slip<.035,'same sole contacts slid '+(100*slip).toFixed(1)+' cm/frame')
+}
+for(const kind of ['straight','diagonal','reverse','down','camera','exit']){
+  const v=await traversal(kind),unfiltered=await traversal(kind,6,true)
+  if(kind==='exit'){
+    for(const [i,row] of v.track.entries())assert.deepEqual(row.slice(0,5),unfiltered.track[i].slice(0,5),'exit movement or camera changed')
+    assert(v.track[100][1]>=flight.h-.01,'never reached the landing')
+    assert.equal(v.track[110][5],v.track[110][4],'stayed locked past the landing')
+  }else assert.deepEqual(v.track,unfiltered.track,`${kind}: non-target movement, yaw or pose changed`)
+}
+console.log('Army-camp climb: 3 rapid W+A/D cadences on the actual walk controller/GLB; contacts, natural turns, descent, exit and stops retained.')

@@ -1,7 +1,7 @@
 // Two enemies on the real stage. A staged card may only move the ones it hits, and only when it hits
 // them. A floating bystander keeps floating, and the rules alone decide who stays on the floor.
 import assert from 'node:assert/strict'
-import {checkThunderFooting} from './check-thunder-footing.mjs'
+import {checkThunderFooting,checkThunderBowContinuation} from './check-thunder-footing.mjs'
 import {readFileSync} from 'node:fs'
 import * as T from './dist/vendor/three.js'
 import {loadTestRules} from './load-test-rules.mjs'
@@ -9,7 +9,7 @@ import {buildMap} from './dist/area.js'
 import {createYinling} from './dist/yinling.js'
 const read=name=>readFileSync(new URL('./dist/'+name,import.meta.url),'utf8')
 loadTestRules(read)
-const {G,createJourney}=await import('./dist/rpg.js'),{createDuel}=await import('./dist/duel.js')
+const {G,createJourney}=await import('./dist/rpg.js'),{createDuel,cues}=await import('./dist/duel.js')
 const noop=()=>{},report=process.argv.includes('--report')
 globalThis.document??={querySelector:()=>null}
 const world=JSON.parse(read('rules/world-map.json')),area=JSON.parse(read('area.json'))
@@ -18,7 +18,8 @@ const world=JSON.parse(read('rules/world-map.json')),area=JSON.parse(read('area.
 const motion={checked:true},theatre=(()=>{
   const scene=new T.Scene(),tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),hero=createYinling(null)
   scene.add(hero.root)
-  return {scene,hero,duel:createDuel({scene,hero,tex,motion,camera:new T.PerspectiveCamera(46,1.62,.035,180),
+  const camera=new T.PerspectiveCamera(46,1.62,.035,180)
+  return {scene,hero,camera,duel:createDuel({scene,hero,tex,motion,camera,
     trip:createJourney(world,buildMap(area),null,221,'all-cards'),distance:{valueAsNumber:1.62},world:{stages:[172,268]},
     lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})}
 })()
@@ -252,6 +253,9 @@ for(const [monsters,evade,air] of [[null,[0,1],true],[null,0,true],[null,1,true]
   assert.equal(near.reduce((a,b)=>a+b),broken*Math.ceil(22*Math.min(1,1.3/broken)),'only the bells over the ones who were hit break')
 }
 
+const {checkBowSwap}=await import('./check-bow-swap-staging.mjs')
+checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,motion,noop})
+
 // 霜羽 opens with the bow itself. Its limb reaches the body at the first hit, whoever she picked.
 const corner=new T.Vector3()
 const solid=m=>m.isMesh&&![m.material].flat().some(x=>x.transparent||x.isShaderMaterial)
@@ -338,3 +342,5 @@ for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false
 
 // Reuse this stage rather than load a second copy of the cast in CI.
 checkThunderFooting({G,createJourney,world,map:buildMap(area),...theatre})
+
+checkThunderBowContinuation({G,createJourney,world,map:buildMap(area),...theatre,motion})

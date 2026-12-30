@@ -195,3 +195,98 @@ export function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
     console.log(mode,kind,'正常播放、跳过、敌回合下一刀一致')
   }
 }
+
+// A physical rear mark is not a second retreat destination. The approved real
+// bow swap can replace it with a further firing mark and another real weapon
+// swap can then begin its own attack there, including when the hop is skipped.
+export function checkThunderBowContinuation({G,createJourney,world,map,scene,hero,duel,camera,motion}){
+  const priorView=duel.shoulder,priorMotion=motion.checked,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+  for(const mode of ['all-cards','challenge'])for(const skip of [false,true]){
+    const j=createJourney(world,map,null,221,mode);j.begin();const s=j.state
+    G.awardXP(s,1e7)
+    if(mode==='challenge'){s.bosses[G.arsenal.chapter.boss]=true;G.arsenal.chapter.win(s);s.zone=1}
+    assert(G.dispatch(s,{type:'armWeapon',family:'katana'}).ok)
+    const decks={
+      katana:[...G.arsenal.presets.oboro.slice(0,-2),'link_weapon_bow','katana_basic'],
+      bow:[...G.arsenal.presets.falcon.slice(0,-1),'link_weapon_spear'],spear:[...G.arsenal.presets.gale]
+    }
+    if(mode==='challenge'){
+      decks.katana=[...Array(11).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_thunder'),...Array(3).fill('link_weapon_bow')]
+      decks.bow=['weapon_bow',...Array.from({length:5},(_,i)=>'arts_falcon_'+(i+1))].flatMap(id=>[id,id,id]).concat('link_weapon_spear','link_weapon_spear')
+      decks.spear=['weapon_spear','tech_spear',...Array.from({length:5},(_,i)=>'arts_gale_'+(i+3))].flatMap(id=>[id,id,id]).slice(0,20)
+    }
+    for(const [family,cards] of Object.entries(decks)){
+      if(mode==='challenge')for(const id of new Set(cards)){
+        for(let n=s.souls.red[id]||0;n<cards.filter(c=>c===id).length;n++)G.grantCard(s,id)
+      }
+      assert.equal(G.arsenal.legal(s,cards,family),'',mode+' legal '+family)
+      s.loadouts[family]=cards
+    }
+    assert(G.startBattle(s,{zone:0,node:4,type:'战斗',monsters:['court_thread','court_tide']}).ok)
+    const b=s.battle,key=b.enemies[0].instanceId,pre=new Set(scene.children),clips=[],seen=[]
+    for(const e of b.enemies)e.hp=e.maxhp=1e6
+    G.loadEnemy(s,0);G.selectEnemy(s,0);Object.assign(b,{heat:70,heatCap:300});s.crit=0
+    const shoulder=mode==='all-cards',enabled=shoulder
+    if(duel.shoulder!==shoulder)duel.switchView()
+    motion.checked=enabled
+    duel.begin(new Proxy({beat:c=>clips.push(c),hit:h=>seen.push(h)},{get:(o,k)=>o[k]??(()=>{})}),j);duel.skip()
+    let t=0;const step=()=>duel.update(t+=1/60,1/60)
+    const settle=()=>{for(let i=0;i<55;i++)step()}
+    settle()
+    const targets=scene.children.filter(o=>!pre.has(o)&&o.isGroup&&o.getObjectByProperty('isMesh',true)),foe=targets[0]
+    assert(targets.length===2)
+    const cast=(id,skipAt)=>{
+      let action={type:'endTurn'}
+      if(id){
+        let uid
+        for(const p of [b.hand,b.draw,b.discard]){const i=p.findIndex(k=>G.katana.origin(s,k)===id);if(i>=0){uid=p.splice(i,1)[0];break}}
+        assert(uid,'actual owned card '+id);b.hand.unshift(uid);action={type:'play',index:0}
+      }
+      const r=j.dispatch(action);assert(r.ok,r.reason)
+      const state=JSON.stringify(s),start=clips.length,from=hero.root.position.clone(),n=seen.length
+      duel.run(r.events,action)
+      assert(flat(from,hero.root.position)<.001,'actual next cue starts at held footing')
+      const eyes=[];let peak=0
+      for(let i=0;duel.locked&&i<1200;i++){
+        if(skipAt===i){duel.skip();break}
+        step();peak=Math.max(peak,hero.root.position.y)
+        if(clips.at(-1)?.hopTo)eyes.push(camera.position.y)
+      }
+      assert(!duel.locked);assert.equal(JSON.stringify(s),state)
+      if(skipAt!==undefined){
+        const sig=h=>[h.source,h.target,h.hp,h.hit]
+        assert.deepEqual(seen.slice(n).filter(h=>h.type==='damage').map(sig),r.events.filter(h=>h.type==='damage').slice(0,seen.slice(n).filter(h=>h.type==='damage').length).map(sig))
+      }
+      settle();return {real:r,clips:clips.slice(start),from,end:hero.root.position.clone(),eyes,peak}
+    }
+    const first=cast('katana_thunder')
+    assert(first.end.z<foe.position.z-.2,'retain actual rear before weapon switch')
+    const swap=cast('link_weapon_bow',skip?4:undefined),hop=swap.clips.find(c=>c.switchTo==='bow')
+    assert(hop&&hop.hopMark===key&&hop.hopTo&&hop.hopFrom)
+    assert(flat(first.end,hop.hopFrom)<.001)
+    assert(flat(hop.hopTo,foe.position)>flat(hop.hopFrom,foe.position)+.72)
+    assert(Math.abs(hop.hopTo.x-172)<=3.05+.001&&hop.hopTo.z>=-3.95-.001&&hop.hopTo.z<=5.85+.001)
+    assert(flat(swap.end,hop.hopTo)<.04&&b.arm==='bow')
+    assert(!swap.real.events.some(e=>e.type==='damage'))
+    if(!skip){
+      assert(swap.peak>.3)
+      if(!enabled){assert(swap.eyes.length>7);assert(swap.eyes.every(y=>Math.abs(y-1.477)<.001),'motion-off first person must not bob')}
+    }
+    const arrow=cast('arts_falcon_2')
+    assert(arrow.real.events.some(e=>e.type==='damage'&&e.target===key)&&flat(arrow.end,hop.hopTo)<.04)
+    const cool=cast()
+    assert(flat(cool.end,hop.hopTo)<.04)
+    const away=cast('link_weapon_spear',skip?4:undefined)
+    assert.equal(b.arm,'spear');assert(flat(away.from,hop.hopTo)<.04)
+    assert(flat(away.end,hop.hopTo)<.04,'leaving bow must not return to former Thunder mark')
+    const next=cast('weapon_spear')
+    assert(flat(next.from,away.end)<.04)
+    assert(next.real.events.some(e=>e.type==='damage'&&e.target===key))
+    const nextCool=cast()
+    assert(flat(nextCool.end,next.end)<.04,'new melee mark, not stale Thunder or bow anchor')
+    duel.close()
+    console.log(mode,skip?'skip':'normal','Thunder → bow backhop → arrow → spear → cooldown, actual mark held',flat(hop.hopFrom,hop.hopTo).toFixed(3)+' m')
+  }
+  if(duel.shoulder!==priorView)duel.switchView()
+  motion.checked=priorMotion
+}

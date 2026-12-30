@@ -69,11 +69,11 @@ function beatScarlet(j,restAt){
   for(const uid of Object.values(s.equipment))while(j.dispatch({type:'upgrade',uid}).ok){}
   assert(j.interact().rest)
   trainRankedCrown({j,home:restAt||fujinoPost(j.map,s),go:t=>visit(j,t)})
-  visit(j,j.map.zones.get(43).bossTile);assert(j.interact().ok);assert(s.battle)
-  // 托管打绯月有输有赢（高热量交回合会被连打）。这里查的是胜利之后的誓约流程，所以固定随机数。
+  visit(j,j.map.zones.get(26).bossTile);assert(j.interact().ok);assert(s.battle)
+  // 托管打裂城兽有输有赢（高热量交回合会被连打）。这里查的是胜利之后的誓约流程，所以固定随机数。
   s.rng=1
   for(let i=0;s.battle&&i<150;i++)assert(j.dispatch({type:'auto'}).ok)
-  assert.equal(j.receipt?.outcome,'win','Actual Scarlet Moon victory required');j.leave();assert(s.chapterOneCleared)
+  assert.equal(j.receipt?.outcome,'win','Actual Moonbreaker victory required');j.leave();assert(s.chapterOneCleared)
 }
 function collectLater(j,party){
   const s=j.state,through=(to,n)=>{
@@ -86,7 +86,7 @@ function collectLater(j,party){
   through(1,56)
   for(let i=5;i<12;i++){collect(j,i);party?.(i+1)}
   // The friendship-only late-area fixture originally had lawful Atlas/door
-  // access after opening the front gate (and a real Scarlet Moon win in
+  // access after opening the front gate (and a real Moonbreaker win in
   // Challenge). A fresh new route must NOW refuse this direct chapel entry.
   assert(j.area(0).curtain.gate.open)
   assert(s.campaignMode!=='challenge'||s.chapterOneCleared)
@@ -106,7 +106,7 @@ function collectLater(j,party){
 }
 // Exact, unedited native save-slot strings from the original three-rank game
 // (main 96aa831). Its actual first chest + hand-in generated both firstLesson
-// cases; the extra Challenge checkpoint followed its real Scarlet Moon victory.
+// cases; the extra Challenge checkpoint followed its real Moonbreaker victory.
 const legacy=gunzipSync(readFileSync(new URL('./design/qa/oath-rank-one-v1.ndjson.gz',import.meta.url))).toString()
   .trim().split('\n').map(line=>JSON.parse(line))
 const protectedProgress=s=>JSON.stringify([s.items,s.equipment,s.souls.red,s.deck,s.loadouts,s.weaponMastery,s.gold,s.materials,s.potions])

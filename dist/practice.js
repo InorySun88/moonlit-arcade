@@ -20,7 +20,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   function start(free,custom=false){
     const copy=structuredClone(player),k=disciplines[style].family
     customTrial=custom
-    if(G.chapterOne.active(copy))throw Error('闯关档的演武场在击败绯月后开放')
+    if(G.chapterOne.active(copy))throw Error('闯关档的演武场在击败裂城兽后开放')
     if(copy.campaignMode===G.arsenal.chapter.mode){
       // The unlocked training room is a disposable all-card demonstration.
       // It never changes campaign inventory or save data.

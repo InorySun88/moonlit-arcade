@@ -75,16 +75,16 @@ export function fujinoAdvice(t,trip){
       '从王家工坊上天台，沿东边的碎石坡登上城墙。一直往东走，到断口再跳，底下就是占星工坊的天台。')]
   if(target===w.clock.trigger)return [t('Unbar the workshop','打开占星工坊正门'),
     t('Go down through the astrologers’ workshop. Turn west on the ground floor, then north into the entry hall. Lift the bar off the front door.',
-      '从占星工坊的天台下到一楼，往西转，再向北进门厅。把正门的横闩卸下来，咱们就能去见绯月了。')]
+      '从占星工坊的天台下到一楼，往西转，再向北进门厅。把正门的横闩卸下来，就能见到广场上那头巨兽。')]
   if(target===w.gate.trigger)return [t('Enter the inner gate','穿过内城门'),
     t('Go north past the throne and through the inner gate. That’s the Avenue of Triumph on the other side.',
       '过了王座，往北穿过内城门。门后就是凯旋大道，咱们进城了。')]
-  if(state.campaignMode==='challenge')return [t('Defeat Scarlet Moon','击败绯月'),
-    t('Head northeast from the courtyard to the lord’s antechamber. Scarlet Moon guards the throne to the north. Defeat her to enter the city.',
-      '从中庭往东北走，穿过领主前厅，北边就是绯月王座。想过内城门，得先打赢绯月。')]
-  return [t('Scarlet Moon’s throne','前往绯月王座'),
-    t('Head northeast from the courtyard through the lord’s antechamber. At Scarlet Moon’s throne, you can walk north to the inner gate without a fight.',
-      '从中庭往东北走，穿过领主前厅，北边就是绯月王座。你可以绕过绯月，往北走到内城门。')]
+  if(state.campaignMode==='challenge')return [t('Defeat Moonbreaker','击败裂城兽'),
+    t('See those claw marks in the stone ring? Moonbreaker split the barbican in two. It’s still by the old tree in Crescent Court. We have to beat it to open the inner gate.',
+      '看见石环上的爪痕了吗？就是裂城兽那一爪，把瓮城撕成了两半。它还守在月弧中庭的老树旁。想开内城门，咱们得先打赢它。')]
+  return [t('Crescent Court','前往月弧中庭'),
+    t('Moonbreaker shattered the ring by the old tree. Challenge it there, or slip northeast past the antechamber and head north to the inner gate.',
+      '月弧中庭的老树旁，裂城兽踏碎了双月石环。可以在那儿挑战它，也可以绕到东北的领主前厅，再往北走到内城门。')]
 }
 
 const bladeReceipt=t=>t('(Flowing Spring obtained and equipped)','（获得并装备流泉）')
@@ -115,8 +115,8 @@ function lessons(t,touch,first,challenge,party){
           '找不到箭头了？打开地图，取消「点图传送」，再选「主线指路」。地点旁标着我名字的，就是我等你的地方。')],
     ['deck',t('Deck','牌组'),'cards','<div class="sampleCards">'+cards+'</div>',
       key('J','牌组','Deck')+'　›　'+t('Test draw　›　Save deck','试抽　›　保存牌组'),
-      t('Build a deck of 20–30 cards. Add cards from your library, try a draw, then save the deck. '+(challenge?'Stick to the katana until you defeat Scarlet Moon.':'Keep a few cooling moves handy.'),
-        '打开「牌组」，从卡库选牌，凑够 20 至 30 张。先「试抽」，顺手了再点「保存牌组」。'+(challenge?'击败绯月前，咱们只用太刀。':'记得给排热的招式留几个位置。'))],
+      t('Build a deck of 20–30 cards. Add cards from your library, try a draw, then save the deck. '+(challenge?'Stick to the katana until you defeat Moonbreaker.':'Keep a few cooling moves handy.'),
+        '打开「牌组」，从卡库选牌，凑够 20 至 30 张。先「试抽」，顺手了再点「保存牌组」。'+(challenge?'击败裂城兽前，咱们只用太刀。':'记得给排热的招式留几个位置。'))],
     ['fight',t('Battle','战斗'),'cards',
       '<div class="foe"><img alt="" src="./portraits/court_ember.webp"><strong>'+t('Ember Spirit','焰心火妖')+'</strong></div>',
       touch?t('Tap to inspect · Tap again or swipe up to play','轻点看牌　·　再点或上滑出牌'):key('1–9','出牌','Play')+'　'+key('Space','结束回合','End turn'),

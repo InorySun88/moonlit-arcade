@@ -220,7 +220,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   window.addEventListener('blur',()=>fieldPresses.clear())
   function fieldUI(fromWalk=false){
     if(!trip.active)return
-    const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
+    const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的裂城兽'?translate('Defeat Moonbreaker to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
       tip==='推开运料车'?translate('Push the ore cart',tip):
       tip==='移开星图车'?translate('Move the chart cart',tip):
       tip==='扳动机关'?translate('Operate the mechanism',tip):tip==='查看工坊正门'?translate('Inspect the workshop gate',tip):
@@ -233,7 +233,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       tip==='可沿原路返回大道南门。'?translate('Return along the south entrance to the Avenue',tip):
       tip==='调查听风楼铜纹'?translate('Inspect the Listening Tower mark',tip):
       tip==='与重藏交谈'?translate('Speak to Juzo',tip):tip==='与藤乃交谈'?translate('Speak to Fujino',tip):tip
-    const r=trip.current(),lord=isLord(r)
+    const r=trip.current(),lord=isLord(r)&&!trip.atTree()
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
     const first=s.zone===0&&!s.bestiary.mob_0_0&&!s.bestiary.court_ember&&s.node===0
@@ -336,7 +336,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
       (sight?button('pass',hintKey('G',sight.label),'prompt passage'+(prompt?' second':'')):'')+
       (gate?button('pass',hintKey(prompt?'G':'E','前往'+gate.name),'prompt passage'+(prompt?' second':'')):'')+
-      (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(s.zone===0&&r.type==='主Boss'&&r.id===43?outerLordLevel:G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
+      (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(s.zone===0&&r.type==='主Boss'?outerLordLevel:G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
     // Compare the live markup, not a cache: the boss ticker and other
     // scene/UI updates may have changed this subtree since the last walk.
     if(fromWalk!==true||lord||fieldPresses.size||field.matches(':focus-within, :active')||
@@ -452,8 +452,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const detail=b.summon?'':G.combos.count(b)
     const waiting=assistPanel(b)
     const fighter=trip.actor
-    const spirit=b.morph?.owner||b.summon?.id.slice(5),portrait=spirit?facePic(catalog.monsters[spirit]?.bossRules?likeness(spirit):illustration(spirit)):fighter?facePic(fighter.portrait):playerPic
-    const name='<strong>'+html(catalog.monsters[spirit]?.name||fighter?.name||'银绫')+'</strong>'
+    const spirit=b.morph?.owner||b.summon?.id.slice(5),portrait=spirit?facePic(catalog.monsters[spirit]?.bossRules?likeness(spirit,true):illustration(spirit)):fighter?facePic(fighter.portrait):playerPic
+    const name='<strong>'+html(G.forms.byBoss[spirit]?.lord||catalog.monsters[spirit]?.name||fighter?.name||'银绫')+'</strong>'
     const who=trip.style?'<button type="button" class="rosterName" data-act="roster" aria-haspopup="dialog" aria-controls="practiceCharacters" title="更换演武角色 (R)">'+name+' <small>换角色</small></button>':name
     const refocus=trip.style&&document.activeElement?.matches(rosterTrigger)
     $('duelist').innerHTML=portrait+'<div><div class="row">'+who+'<em>Lv. '+(b.summon?s.bossGrowth[b.summon.id]?.level||1:s.lv)+'</em>'+tag('护盾',b.block)+'</div>'+
@@ -1012,7 +1012,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const rivals=c.kind==='intro'&&monster?.fieldBoss?s.battle.enemies.filter(u=>u.hp>0):[]
     const duo=rivals.length===2
     const spirit=c.artId?.startsWith('monster_')&&c.name.split('·')
-    const name=contract?monster?.name||c.name:spirit?spirit[0]:c.name
+    const name=contract?G.forms.byBoss[boss]?.lord||monster?.name||c.name:spirit?spirit[0]:c.name
     const title=card?.school||monster?.name
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
     const tagline=(c.assistant&&(c.assistant==='juzo'?'重藏':G.partyAssists.profiles[c.assistant].name)+' · 助战')||c.bond||(c.awakening?'魂卡 · 化身':c.aspect?G.forms.byBoss[c.aspect].lord:'')||c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
@@ -1049,7 +1049,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const omen=monster?.phases&&(c.kind==='intro'||c.kind==='warning'||c.kind==='break'&&c.phase)
     const flight=c.kind==='strike'&&card&&(!c.special||c.id==='katana_isshin'&&c.self)
     if(!cut&&!omen&&!flight)return
-    const art=monster?.phases?illustration(boss,c.phase):card&&face(card,c.form)
+    const painting=phase=>illustration(boss,phase,contract||c.aspect)
+    const art=monster?.phases?painting(c.phase):card&&face(card,c.form)
     if(!art)return
     if(flight)launchRect=launchRects.get(c.instance)
     cast.removeAttribute('style')
@@ -1061,8 +1062,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       skill.innerHTML='<em>'+html(tagline)+'</em>'
       skill.classList.add('duo')
       cast.innerHTML=rivals.map(u=>'<i style="--art:url('+illustration(u.monsterId)+')"><b>'+html(u.name)+'</b></i>').join('')
-    }else if(c.fromPhase&&c.phase!==c.fromPhase&&illustration(boss,c.fromPhase)!==art){
-      cast.firstChild.style.backgroundImage='url("'+illustration(boss,c.fromPhase)+'")'
+    }else if(c.fromPhase&&c.phase!==c.fromPhase&&painting(c.fromPhase)!==art){
+      cast.firstChild.style.backgroundImage='url("'+painting(c.fromPhase)+'")'
       cast.insertAdjacentHTML('beforeend','<i></i>')
     }
     if(omen)skill.classList.add('omenTitle')

@@ -12,6 +12,7 @@ import {createYinling,portraitMaps} from './dist/yinling.js'
 import {standingGuests} from './dist/character-assets.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
 import {practiceRoster} from './dist/practice-roster.js'
+import {createFoe} from './dist/foes.js'
 import {juzo} from './dist/juzo.js'
 
 setFlagsFromString('--expose-gc')
@@ -102,6 +103,42 @@ for(const id of Object.keys(standingGuests)){
   const last=watch(hero,id,'lite')
   model.stop()
   await released(id+', exit',last)
+}
+// The field and duel both use the quadruped, including its own planted gait.
+{
+  setModelQuality('1')
+  const court={intact:true,strike(){this.intact=false}},sounds=[]
+  const beast=createFoe('lord_0',{},undefined,{role:'field',trip:{map:{curtain:{court}}}}),id='moonbreaker'
+  scene.add(beast.root)
+  const claw=(clip,t)=>{
+    beast.pose(t,0,0,0,0,0,0,clip.move,0,null,0,0,0,null,t/clip.span)
+    return beast.root.getObjectByName('Paw_R').getWorldPosition(new T.Vector3()).y
+  }
+  for(const tier of ['lite','full']){
+    await arrive(beast,id,tier)
+    const clip={id:'phase_3',impact:.3,hits:[{at:.3}]}
+    beast.score(clip)
+    assert.equal(clip.move,'Sunder')
+    assert.equal(clip.hits[0].at,clip.impact)
+    if(tier==='lite'){
+      const watch=(t,seen)=>beast.fieldPose(t,seen,s=>sounds.push(s))
+      watch(1,false);watch(5,true)
+      beast.root.rotation.y=1.2;watch(6.21,false)
+      assert(court.intact&&beast.root.rotation.y===0&&sounds.length===0)
+      watch(6.24,false);watch(6.3,true)
+      assert(!court.intact);assert.deepEqual(sounds,['collapse'])
+    }
+    const high=claw(clip,.9),ground=claw(clip,clip.impact)
+    assert(high>ground+2.9&&ground<.4,'paws land on the damage frame')
+    const combo={id:'minor_combo',impact:.3,hits:[{at:.3},{at:.506}]}
+    beast.score(combo)
+    assert.equal(combo.move,'DoubleRake')
+    assert.deepEqual(combo.hits.map(h=>Math.round(h.at*1000)),[367,794])
+    const old=watch(beast,id,tier)
+    if(tier==='lite'){setModelQuality('2');await arrive(beast,id,'full')}
+    else beast.release()
+    await released(id+' '+tier,old)
+  }
 }
 // The resident is shared between the post and its temporary assist, outside the roster.
 {

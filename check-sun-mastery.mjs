@@ -40,7 +40,7 @@ assert.equal(own(s),0);assert(!j.dispatch({type:'armWeapon',family:'daggers'}).o
 const home=fujinoPost(j.map,s)
 const chest=(r,c)=>{go(j,j.map.zones.get(r).cells.find(t=>t.cell===c));ok(j.interact())}
 prepareRankedCrown({G,j,home,go:t=>go(j,t),chest})
-go(j,j.map.zones.get(43).bossTile);ok(j.interact());finish(j)
+go(j,j.map.zones.get(26).bossTile);ok(j.interact());finish(j)
 assert(s.chapterOneCleared);assert.equal(own(s),0)
 const port=j.map.ports.find(p=>p.to===1&&p.room===56)
 go(j,port.cell);if(!j.passage())ok(j.interact())
@@ -159,7 +159,7 @@ for(const invalid of ['locked','unowned','old-track','partial']){
   const probe=clone(activeCopy)
   delete probe.souls.red[sunStrike]
   delete probe.checkpoint
-  if(invalid==='locked'){probe.chapterOneCleared=false;delete probe.bosses['0:43']}
+  if(invalid==='locked'){probe.chapterOneCleared=false;delete probe.bosses['0:26']}
   if(invalid==='unowned'){probe.weaponTypesOwned=['刀'];probe.loadouts.daggers=[]}
   if(invalid==='old-track')for(const id of ids)probe.equipmentMastery[id]={claimed:true,xp:0}
   if(invalid==='partial')for(const id of ids)probe.equipmentMastery[id]={version:2,stage:2,xp:44,claimed:false}

@@ -5,6 +5,7 @@ import {span,half} from './area.js'
 import {rise} from './tower.js'
 import {slabPanels} from './workshop-ruins-paths.js'
 import {ruinsScenery,ruinsFlight} from './workshop-ruins-view.js'
+import {buildCourtStage,courtX} from './moon-court.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers,wallSkyline} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
@@ -946,6 +947,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
     roses(x,.005,-1.23,3.46,110)
   }
+  if(layout.curtain){buildCourtStage(parts);stages.push(courtX)}
   arena=false
   recentBasis.length=0
   layout.index()

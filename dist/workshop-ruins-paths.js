@@ -70,14 +70,27 @@ export function installPassages(zones,w,arches,walls,block,old){
    p.path=[[.12,-1.55,high.h],[1.82,-1.1,low.h+p.delta*.5],[2.02,.02,low.h+p.delta*.5],[2.05,1.86,low.h]]
    high.ruinDrop=p;high.drop=low;drops.push(p)
   }else{
-   p.rect(-2.72,-2.82,3.32,-.99);p.rect(1.63,-1.02,3.32,2.86);p.rect(-2.34,.97,1.66,2.86)
+   // The Hall's last flight passes immediately under a surviving strip of the
+   // upper deck. Keep its full 1.30m walking width, but cross 26cm nearer
+   // the lower end of the run and use the shallow remaining stone course.
+   if(lo===899&&hi===922&&u===58&&v===57)
+     p.upperBridge={start:-.39,end:.91,near:.65,far:3.18,depth:.12,lipInset:.18}
+   p.rect(-2.72,-2.82,3.32,-.99);p.rect(1.63,-1.02,3.32,2.86)
+   p.rect(-2.34,p.upperBridge?.near??.97,1.66,p.upperBridge?.far??2.86)
    const mid=(low.h+high.h)*.5;p.path=[[-2.73,-1.90,low.h],[2.47,-1.90,mid],[2.47,1.90,mid],[-2.73,1.90,high.h]]
    ;(low.ruinFlights??=[]).push(p);(high.ruinFlights??=[]).push(p);flights.push(p)
   }
   // A visible 1.30 m stone/iron footbridge crosses the void at the original
   // central axes; the traversable elbow goes underneath it, with 2.35 m+
   // headroom. Normal legacy rooms and adjacent door approaches stay walkable.
-  p.holes=p.holes.flatMap(([a,b,c,d])=>[ [a,Math.min(c,-.65)], [Math.max(a,.65),c] ].flatMap(([x0,x1])=>[[b,Math.min(d,-.65)],[Math.max(b,.65),d]].filter(([z0,z1])=>z1>z0&&x1>x0).map(([z0,z1])=>[x0,z0,x1,z1])))
+  p.holes=p.holes.flatMap(([a,b,c,d],i)=>{
+   // Only the upper run (third opening) of this rotated flight is offset;
+   // its longitudinal coordinate is the tile's Z axis.
+   const bridge=i===2?p.upperBridge:null,z0=bridge?.start??-.65,z1=bridge?.end??.65
+   return [[a,Math.min(c,-.65)],[Math.max(a,.65),c]].flatMap(([left,right])=>
+     [[b,Math.min(d,z0)],[Math.max(b,z1),d]].filter(([near,far])=>far>near&&right>left)
+       .map(([near,far])=>[left,near,right,far]))
+  })
   ;(high.ruinCuts??=[]).push(...p.holes);low.ruinRoom=high.ruinRoom=true
  }
  const rebar=(e,closedGate=false)=>{
@@ -234,7 +247,18 @@ export function slabPanels(t){
  const rs=[...(t.ruinCuts||[])];if(t.ruinHole)rs.push([-3.48,.55,-.55,3.48],[.55,.55,3.48,3.48])
  if(!rs.length)return null
  const X=[...new Set([-3.8,3.8,...rs.flatMap(r=>[r[0],r[2]])])].sort((a,b)=>a-b),Z=[...new Set([-3.8,3.8,...rs.flatMap(r=>[r[1],r[3]])])].sort((a,b)=>a-b),out=[]
- for(let i=1;i<X.length;i++)for(let j=1;j<Z.length;j++){const x=(X[i]+X[i-1])/2,z=(Z[j]+Z[j-1])/2;if(!rs.some(([a,b,c,d])=>a<x&&x<c&&b<z&&z<d))out.push([x+t.x,z+t.z,X[i]-X[i-1],Z[j]-Z[j-1]])}return out
+ const flight=t.ruinFlights?.find(p=>p.high===t&&p.upperBridge)
+ for(let i=1;i<X.length;i++)for(let j=1;j<Z.length;j++){
+  const x=(X[i]+X[i-1])/2,z=(Z[j]+Z[j-1])/2
+  if(rs.some(([a,b,c,d])=>a<x&&x<c&&b<z&&z<d))continue
+  const panel=[x+t.x,z+t.z,X[i]-X[i-1],Z[j]-Z[j-1]]
+  if(flight){
+   const [along,across]=local(flight,panel[0],panel[1]),b=flight.upperBridge
+   if(along>b.start&&along<b.end&&across>b.near&&across<b.far)panel.push(b.depth)
+  }
+  out.push(panel)
+ }
+ return out
 }
 
 

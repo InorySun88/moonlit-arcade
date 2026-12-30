@@ -47,16 +47,31 @@ export function impactCourt({put,m}){
   }
   for(const [name,[points,indices]] of Object.entries(courses))
     surface(name,points.map(n=>n*.01),indices,...material[name])
-  const positions=[],paving=[],broken=[],plates=[]
+  // Raised flags share the height field. Close just the exposed part of
+  // each edge, avoiding a second copy of their coordinates in the asset.
+  const positions=[],paving=[],broken=[],plates=[],edges=[]
+  const corners=[[0,0],[0,1],[1,1],[1,0]]
+  const adjacent=[-1,40,1,-40]
   for(let j=0;j<56;j++)for(let i=0;i<40;i++){
-    const lift=lifted[j*40+i]??0
+    const tile=j*40+i,lift=lifted[tile]??0
     const a=positions.length/3
-    for(const [u,v] of [[i,j],[i,j+1],[i+1,j+1],[i+1,j]])
+    for(const [dx,dz] of corners){
+      const u=i+dx,v=j+dz
       positions.push(x0+u*pitch,(heights[v][u]+lift)*.01,z0+420+v*pitch)
+    }
     const depth=Math.min(heights[j][i],heights[j][i+1],heights[j+1][i],heights[j+1][i+1])
-    const target=lift?plates:depth<-56?broken:paving
+    const target=lift?plates:depth<-29?broken:paving
     target.push(a,a+1,a+2,a,a+2,a+3)
+    if(!lift)continue
+    for(let k=0;k<4;k++){
+      const drop=lift-(lifted[tile+adjacent[k]]??0)
+      if(drop<=0)continue
+      const b=a+k,c=a+(k+1)%4,d=positions.length/3
+      for(const n of [b,c])positions.push(positions[n*3],positions[n*3+1]-drop*.01,positions[n*3+2])
+      edges.push(b,d,c,c,d,d+1)
+    }
   }
+  surface('risers',positions,edges,m.stone,0xad9b89)
   surface('plates',positions,plates,m.floor,0xd4c8b8)
   surface('paving',positions,paving,m.floor,0xbecee1)
   surface('spall',positions,broken,m.stone,0x988885)

@@ -188,7 +188,7 @@ function stonework(parts){
   }
   // Only a neighbouring floor can cap a room. The observatory's indoor
   // stairs and sight wells end under a roof unless the shell is broken.
-  const tornBay=t=>royal(t)&&t.id===765&&t.u===56&&t.v===41
+  const tornBay=t=>royal(t)&&t.v===41&&(t.id===765&&t.u===56||t.id===773||t.id===776)
   const roof=t=>!tornBay(t)&&!t.ruinRoof&&!t.ruinBalcony&&
     (!t.above||(royal(t)||observatory(t))&&t.above.h-t.h>9)&&
     (observatory(t)||!t.ruinShaft&&!t.ruinRoom)
@@ -295,7 +295,10 @@ function stonework(parts){
       box(x,h-drop/2-.16,z,7.61,drop,.81,m.stone,slate,r,144)
       box(x,h-.28,z,7.64,.42,1.08,m.trim,ash,r,86)
     }
-    if(tornBay(cell)&&nx===1&&!other)continue
+    // The stepped eastern shell includes the exposed ends of the cross walls.
+    if(tornBay(cell)&&(nx===1&&!other||nz===-1))continue
+    // Ground-floor breach below 791. Its playable upper slab stays intact.
+    if(royal(cell)&&cell.id===765&&cell.v===41&&cell.u===55&&nx===1&&!other)continue
     if(cell.zone.inside||other?.zone.inside){
       // Where a flight crosses this line overhead, wall and window end under its treads.
       const over=other&&layout.arches.find(a=>a.stair&&a.base>base&&a.base-base<9&&Math.abs(a.x-x)+Math.abs(a.z-z)<.01)

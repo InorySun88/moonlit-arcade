@@ -298,6 +298,11 @@ console.log('All authored single-direction ledges have a real collision-clear ru
     ray.far=88
     return ray.intersectObjects(meshes,false)[0]?.point.y
   }
+  // Sweep the full strip, including both interfaces and the old slot ends.
+  for(let i=0;i<13;i++)for(let j=0;j<43;j++){
+    const x=-34.19+7.58*i/12,z=-436.99+37.98*j/42
+    assert(height(x,z)>-4.5&&!m.at(x,z,0),'foundation gap or shortcut '+[x,z])
+  }
   for(let u=54;u<=58;u++){
     const z=(1-u)*7.6
     for(const x of [-33.7,-32,-30.4,-28,-26.9]){
@@ -320,6 +325,11 @@ console.log('All authored single-direction ledges have a real collision-clear ru
       assert(dir===1?q.z<=-459.8:q.z>=-437,'walked onto closed crossing')
     }
   }
+  for(let x=-10;x<=10;x++)for(const sign of [-1,1]){
+    const z=sign===1?-463.6:-433.2,q={x,z,y:m.floor(x,z,false,0)}
+    m.walk(q,0,32*sign,.29,journey.guardBoundary)
+    assert(sign===1?q.z<=-459.8:q.z>=-437,'closed bank '+[x,z])
+  }
   const lips=[]
   for(const x of [-30,-22,-14,-8,0,5]){
     let z=-437.1
@@ -338,17 +348,39 @@ console.log('All authored single-direction ledges have a real collision-clear ru
   ray.set(new T.Vector3(-32,1,-418),new T.Vector3(-1,0,0))
   ray.far=2
   assert(ray.intersectObjects(terrain,false).length,'missing sill')
+  // Sight through the missing outer courses; preserve the lower wall
+  // collision, 791's load-bearing deck and the three original room floors.
+  for(const [id,z] of [[765,-410.4],[765,-418],[773,-425.6],[776,-433.2]]){
+    ray.set(new T.Vector3(-32,5,z),new T.Vector3(-1,0,0))
+    ray.far=3
+    assert(!ray.intersectObjects(drawn,false).length,'restored wall box '+z)
+    const q={x:-38,y:0,z}
+    assert.equal(m.at(q.x,z,0).id,id)
+    assert(m.clear(q.x,z,.29,0,0))
+    m.walk(q,7.6,0)
+    assert(q.x<-34.2,'breach became a doorway '+z)
+    if(z===-410.4){
+      assert.equal(m.at(-38,z,8.96).id,791)
+      assert.equal(m.floor(-38,z,false,8.96),8.96)
+    }else{
+      assert(height(-35,z,drawn)<5,'intact eave '+z)
+      assert(Math.abs(height(-38,z,drawn))<.01,'occupied floor lost or covered '+z)
+    }
+  }
   for(const t of m.zones.get(85).cells)
     assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001,'moved a room anchor')
   const paving=terrain.filter(o=>/paving|spall|plates/.test(o.geometry.name))
-  let min=0,max=0
+  let min=0,max=0,damaged=0,deep=0
   for(let j=0;j<56;j++)for(let i=0;i<40;i++){
     const x=-26.6+(i+.32)*.95,z=-437+(j+.73)*.95
     const y=m.floor(x,z,false,0)
     min=Math.min(min,y);max=Math.max(max,y)
+    if(Math.abs(y)>=.2)damaged++
+    if(y<=-.4)deep++
     assert(Math.abs(y-height(x,z,paving))<.001,'shoe height '+[x,z,y])
   }
   assert(min<-.65&&max>.15)
+  assert(damaged>540&&deep>225,"court damage shrank to isolated pits")
   tree.open=true
   castle.update(new T.Vector3(0,2,-451),0)
   for(const s of [-1,1])for(const z of [-456,-448.4,-440.8]){

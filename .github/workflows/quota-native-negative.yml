@@ -1,0 +1,88 @@
+name: Isolated quota browser sensitivity
+on:
+  push:
+    branches: [experiment/dot-quota-negative-e2b6a891]
+permissions:
+  contents: read
+concurrency:
+  group: dot-quota-case-sensitivity-e2b6a891
+  cancel-in-progress: false
+jobs:
+  negative_cases:
+    name: Three actual warning regressions must be rejected
+    runs-on: ubuntu-latest
+    timeout-minutes: 34
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*.mjs
+            /package.json
+            /.github/workflows/checks.yml
+            /dist/
+            !/dist/music/*
+            /dist/music/tracks.js
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Break only the production messages in this disposable checkout
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object dist/rpg.js)" = "2e5ca4acd4c676d122b2694eed6483bc28fdb874"
+          test -z "$(find dist -type f \( -iname '*.mp3' -o -iname '*.ogg' -o -iname '*.wav' -o -iname '*.m4a' -o -iname '*.flac' -o -iname '*.opus' -o -iname '*.mid' \) -print -quit)"
+          cp dist/rpg.js "$RUNNER_TEMP/rpg-unmodified.js"
+          trap 'cp "$RUNNER_TEMP/rpg-unmodified.js" dist/rpg.js' EXIT
+          for target in challenge-retained allcards-retained first-no-save; do
+            cp "$RUNNER_TEMP/rpg-unmodified.js" dist/rpg.js
+            TARGET="$target" python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p=Path('dist/rpg.js');s=p.read_text()
+          kept='Storage is full. Latest progress not saved; your previous save is unchanged.'
+          first='Storage is full. Latest progress not saved. Keep this page open.'
+          variants={'challenge-retained':('存储空间不足，无法保存最新进度。原档已保留。','存储空间不足，无法保存最新进度。请先不要关闭页面。'),
+                    'allcards-retained':(kept,first),'first-no-save':(first,kept)}
+          old,new=variants[os.environ['TARGET']]
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new))
+          PY
+            case "$target" in
+              challenge-retained) mode=challenge; wrong='存储空间不足，无法保存最新进度。请先不要关闭页面。' ;;
+              allcards-retained) mode=all-cards; wrong='Storage is full. Latest progress not saved. Keep this page open.' ;;
+              first-no-save) mode=all-cards; wrong='Storage is full. Latest progress not saved; your previous save is unchanged.' ;;
+            esac
+            f="$RUNNER_TEMP/$target.log"; receipt="$RUNNER_TEMP/$target-receipt"
+            : > "$receipt"
+            if GITHUB_OUTPUT="$receipt" node check-retired-save-webdriver.mjs "--quota=$mode" >"$f" 2>&1; then
+              cat "$f"; echo "::error::Native gate accepted $target"; exit 1
+            fi
+            tail -35 "$f"
+            grep -Fq 'ERR_ASSERTION' "$f"
+            grep -Fq 'check-save-warning-browser.mjs:' "$f"
+            grep -Fq "$wrong" "$f"
+            test ! -s "$receipt"
+            MODE="$mode" python3 - <<'PY_GATE'
+          from pathlib import Path
+          import os,subprocess,sys,textwrap
+          w=Path('.github/workflows/checks.yml').read_text().split('  required:\n',1)[1]
+          gate=textwrap.dedent(w.split('        run: |\n',1)[1].split('      - name: 拒绝已取消',1)[0])
+          env={**os.environ,**dict.fromkeys('ASSET_JOB NODE_JOB CHALLENGE_JOB ALL_CARDS_JOB POLICY SUITE RETIRED CHALLENGE ALL_CARDS'.split(),'success'),'CHALLENGE_CASES':'challenge','ALL_CARDS_CASES':'all-cards,first-failure'}
+          assert subprocess.run([sys.executable,'-c',gate],env=env).returncode==0
+          bad='CHALLENGE' if os.environ['MODE']=='challenge' else 'ALL_CARDS'
+          env[bad]=env[bad+'_JOB']='failure';env[bad+'_CASES']=''
+          assert subprocess.run([sys.executable,'-c',gate],env=env).returncode==1
+          # Even if a wrapper accidentally returns success, the missing native receipt blocks it.
+          env[bad]=env[bad+'_JOB']='success'
+          assert subprocess.run([sys.executable,'-c',gate],env=env).returncode==1
+          PY_GATE
+            if grep -Fq 'Native Chrome quota warning/recovery passed' "$f"; then echo 'Unexpected success'; exit 1; fi
+            if test "$target" = first-no-save; then
+              test "$(grep -Fxc 'all-cards: native quota warning visible in tutorial battle, last good Continue and successful retry verified.' "$f")" -eq 1
+            fi
+            echo "Native real regression rejected: $target, no success receipt"
+          done

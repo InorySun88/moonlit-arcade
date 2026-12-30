@@ -74,7 +74,7 @@ try{
       const guest=scene.getObjectByName('Fujino'),blade=guest?.getObjectByName('Lionheart')
       if(guest?.parent.visible&&blade){
         const tip=blade.localToWorld(V(0,-1.29,0)),grip=blade.getWorldPosition(V())
-        const palm=guest.getObjectByName('left hand').localToWorld(V(-.0167,-.0652,.0147))
+        const palm=guest.getObjectByName('left hand').localToWorld(V(.0652,-.0167,.0147))
         const rise=tip.y-grip.y
         tip.project(camera)
         const leg=guest.getObjectByName('right thigh')

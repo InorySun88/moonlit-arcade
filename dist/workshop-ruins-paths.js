@@ -160,7 +160,7 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
        face==='W'?[-3.8,a,d-3.8,b]:[3.8-d,a,3.8,b]
      const [x,z,X,Z]=rect
      t.starCuts.push(rect)
-     Object.assign(block(t.x+(x+X)/2,t.z+(z+Z)/2,(X-x)/2,(Z-z)/2,.8),{layer:t.h,late:true})
+     Object.assign(block(t.x+(x+X)/2,t.z+(z+Z)/2,(X-x)/2,(Z-z)/2,.8),{layer:t.h,late:true,sheared910:id===910&&n===1&&face==='S'})
    }
    ;(t.ruinCuts??=[]).push(...t.starCuts)
  }
@@ -238,7 +238,7 @@ export function unsupported(t,x,z,y){
    const u=range(0,8,(nx*dz-nz*dx+3.8)/.95),i=Math.min(7,Math.floor(u))
    return nx*dx+nz*dz>rim[i]+(u-i)*(rim[i+1]-rim[i])-.24
  }
- if(!t.ruinCuts)return false
+ if(!t.ruinCuts||t.clockFrame?.at(x,z,y))return false
  const lx=x-t.x,lz=z-t.z
  // The game and the visible cut share the same rectangles. The old surface can be
  // exited by legacy occupants but cannot be entered afresh through the side rails.

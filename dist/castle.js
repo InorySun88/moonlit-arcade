@@ -460,8 +460,9 @@ export function buildCastle(scene,layout,kit,lights){
   }
   // The upper walls and lower bridge foundations are separate so the arcades
   // can be seen from outside by the detached camera.
-  function slab(x,h,z,w,d){
-    box(x,h-.284,z,w,.55,d,m.stone,gray,0,region?67:246)
+  function slab(x,h,z,w,d,depth=.55){
+    // Keep the wearing face fixed; any thinner course loses depth on its underside.
+    box(x,h-.284+(.55-depth)/2,z,w,depth,d,m.stone,gray,0,region?67:246)
     put(plane,m.floor,x,h,z,w,d,1,region===1?0xf5e5c8:0xbecee1,0,-PI/2,0,avenue?130:44)
   }
   function rail(x,z,y,X,Z,Y=y){
@@ -601,7 +602,7 @@ export function buildCastle(scene,layout,kit,lights){
   if(!layout.survey)for(const tile of layout.tiles.values()){
     const {id,x,z,h,u,v,cut,log}=tile
     if(log||tile.fracture)continue
-    const rp=slabPanels(tile);if(rp){for(const [cx,cz,w,d] of rp)slab(cx,h,cz,w,d)}
+    const rp=slabPanels(tile);if(rp){for(const [cx,cz,w,d,depth] of rp)slab(cx,h,cz,w,d,depth)}
     else if(!cut)slab(x,h,z,span,span)
     else{
       // Three floor pieces leave the upper half of the stair uncovered.

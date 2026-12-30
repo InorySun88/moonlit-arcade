@@ -114,6 +114,72 @@ console.log('No alternate branch / released return ladder bypasses either origin
 const {flightGuide,fallPose,fallProx,worldPoint}=await import('./dist/workshop-ruins-paths.js')
 const T=await import('./dist/vendor/three.js'),{buildCastle}=await import('./dist/castle.js'),{solidKit}=await import('./dist/geometry.js'),{lighting}=await import('./dist/light.js')
 const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dist/sculta.json',import.meta.url),'utf8'))),lights=lighting(stage,{}),castle=buildCastle(stage,m,kit,lights)
+// The 899→922 return arm rises beneath the surviving Hall crossing. Probe
+// the actual near-LOD stone *and* its fractured trim; the 2F walkway also
+// has to remain traversable. Testing only the stair's centre misses the trim.
+{
+  const flight=m.curtain.ruins.flights.find(f=>f.low.id===899&&f.high.id===922)
+  const t=flight.high,ray=new T.Raycaster(),up=new T.Vector3(0,1,0),near=[]
+  const mat=new T.Matrix4(),bounds=new T.Box3(),sample=new T.Vector3()
+  const shaft=new T.Box3(new T.Vector3(t.x-3.48,t.h-1.5,t.z-2.39),new T.Vector3(t.x+1.10,t.h+.45,t.z+1.55))
+  castle.update(new T.Vector3(t.x-1.9,t.h-1.8,t.z-.6));stage.updateMatrixWorld(true)
+  for(const batch of stage.children.filter(o=>o.visible&&o.isInstancedMesh)){
+    const g=batch.geometry;g.computeBoundingBox()
+    for(let i=0;i<batch.count;i++){
+      batch.getMatrixAt(i,mat);mat.premultiply(batch.matrixWorld)
+      if(!bounds.copy(g.boundingBox).applyMatrix4(mat).intersectsBox(shaft))continue
+      const piece=new T.Mesh(g,batch.material);piece.matrixWorld.copy(mat);near.push(piece)
+    }
+  }
+  assert(near.length,'expected real stone, treads and masonry at the crossing')
+  for(const side of [-.875,-.55,0,.55,.875])for(const along of [-1.02,-.86,-.65,-.53,-.385,-.29,0,.29,.62]){
+    const z=t.z+along,x=t.x-1.90+side
+    const rise=flight.path[2],end=flight.path[3],hint=rise[2]+(along-rise[0])*(end[2]-rise[2])/(end[0]-rise[0])
+    const h=m.floor(x,z,false,hint);assert(Math.abs(h-hint)<.001,'probe left the real upper run')
+    ray.set(sample.set(x,h+.80,z),up);ray.far=2.1
+    const underside=ray.intersectObjects(near,false)[0]?.point.y??Infinity
+    assert(underside-h>1.85,'headroom below stone or broken trim: '+[side,along,underside-h])
+    if(along===0)assert(underside<t.h,'upper crossing missing over stairs')
+  }
+  // At the rightmost legal lane the outer sleeve of the shipped Field
+  // model sweeps another 24cm to the side, 1.22m above its bearing point.
+  // An unmoved decorative lip intersects it even after widening the hole.
+  const x=t.x-1.90+.875,z=t.z-1.586,h=m.floor(x,z,false,t.h-.99)
+  ray.set(sample.set(x+.24,h+.85,z+.008),up);ray.far=.46
+  assert(!ray.intersectObjects(near,false).length,'right sleeve brushes the chipped rim')
+  // Turning and strafe cases: the actual Field hair/outer hand can sweep
+  // past the bearing point and above the upper wearing surface. The old
+  // thick left and right shoulders still intersected it; simply thinning
+  // those pieces would leave a top-face crossing. Check the entire local
+  // vertical sweep at the two sides, not only a centreline head probe.
+  const deckStone=near.filter(o=>o.material===lights.surfaces.floor||o.material===lights.surfaces.stone||o.geometry.name.startsWith('Fracture · '))
+  for(const across of [-3.32,-3.25,-.60,-.51])for(const along of [-1.58,-1.34,-1.05,-.77]) {
+    const x=t.x+across,z=t.z+along
+    ray.set(sample.set(x,t.h-.57,z),up);ray.far=.86
+    assert(!ray.intersectObjects(deckStone,false).length,'turning hair or hand crosses upper shoulder '+[across,along])
+    assert(!m.clear(x,z,.05,0,t.h),'visible opening must not have invisible upper support')
+  }
+  // Both sides of the central north run still sit on sound stone. The
+  // opposite lower-run opening starts at +.99, so its walking spine has
+  // at least 1.30m continuous width; no implicit phantom floor.
+  for(const along of [-2.25,-1.68,-.86])for(const across of [-.39,-.19,.01,.21,.41,.61,.81,.94]){
+    const x=t.x+across,z=t.z+along
+    assert(m.clear(x,z,.02,0,t.h),'north spine unsupported at '+[across,along])
+    ray.set(sample.set(x,t.h-.7,z),up);ray.far=.72
+    assert(ray.intersectObjects(deckStone,false).length,'north spine has invisible support '+[across,along])
+  }
+  for(const across of [-.11,.65])for(const dir of [-1,1]){
+    const a={x:t.x+across,y:t.h,z:t.z+(dir===1?-2.15:.30)}
+    assert(move(a,a.x,t.z+(dir===1?.30:-2.15))&&Math.abs(a.y-t.h)<.001,'north spine passage failed '+[across,dir])
+  }
+  // Both axes of the old walking route, including near its upper edge. No
+  // lifted floor, deleted bridge, teleport or one-sided exit to buy clearance.
+  for(const axis of ['x','z'])for(const off of [-.29,0,.26])for(const dir of [-1,1]){
+    const a={x:t.x,y:t.h,z:t.z},b={...a},across=axis==='x'?'z':'x'
+    a[axis]-=dir*2.68;b[axis]+=dir*2.68;a[across]+=off;b[across]+=off
+    assert(move(a,b.x,b.z)&&Math.abs(a.y-t.h)<.001,'upper crosswalk lost '+[axis,off,dir])
+  }
+}
 // The ground-floor 899/895 shutter is directly beneath the west aisle of
 // Glassblower's Hall (922:4 -> 922:3). An open shortcut must never look like
 // a closed upstairs gate. Sample the actual moving iron and brass, not a stub.

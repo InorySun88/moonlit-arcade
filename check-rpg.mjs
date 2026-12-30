@@ -605,13 +605,17 @@ console.log(won.length-5+' field encounters, lord victory, independent peony due
 
 
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
-const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
+const roster=opponents.flat()
+// The 128 ground rigs share plates and foot contacts. Raid GLBs have their own rig checks.
+const playable=new Set(roster.filter(id=>!catalog.monsters[id].raid)),landings=new Set(),performances=new Map()
+assert.equal(new Set(roster).size,roster.length)
+assert(roster.includes('raid_vesperlich'))
 assert.equal(playable.size,128)
 assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
   const hashes=new Set()
-  for(const id of playable){
+  for(const id of roster){
     const bytes=fs.readFileSync('dist/'+image(id))
     assert.equal(bytes.toString('ascii',8,12),'WEBP',id)
     const hash=createHash('sha256').update(bytes).digest('hex')
@@ -1073,7 +1077,7 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
   assert(foe.position.y<.01,id+' still airborne')
   duel.close()
 }
-for(const id of playable){
+for(const id of roster){
   const drill=practice(field.state)
   drill.match(id,'repeat',2)
   const b=drill.state.battle,e=b.enemies[0]
@@ -1083,7 +1087,7 @@ for(const id of playable){
   assert.equal(drill.opening?.id,'phase_2')
   assert.equal(e.violet,G.court.shieldSize(e))
   assert.equal(e.hp,Math.round(e.maxhp*.4))
-  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_'))
+  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_')||!!catalog.monsters[id].raid)
   for(const stage of [4,5]){
     drill.match(id,'infinite',stage)
     const unit=drill.state.battle.enemies[0]

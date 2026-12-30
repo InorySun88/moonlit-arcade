@@ -5,7 +5,7 @@ const gold=0xe7aa5c,oak=0x65383a,walnut=0x39202b,violet=new T.Color(1.43,.39,3.7
 
 // The close-up volumes and the recessed panel behind them share one imprint.
 // At a distance only the mipmapped imprint remains, including the gaps.
-function bindings(surface){
+export function archiveBooks(){
   const rand=random(309),pages=[],width=480,height=640
   const data=new Uint8Array(width*height*4),spineLight=[]
   const hides=[0xa55a41,0x706795,0x436578,0x932e47,0x835243,0xbc7a49,0x625676,0xa0886d]
@@ -44,15 +44,15 @@ function bindings(surface){
   texture.magFilter=T.LinearFilter
   texture.minFilter=T.LinearMipmapLinearFilter
   texture.needsUpdate=true
-  const {vertexShader,fragmentShader,uniforms,side}=surface
-  const leather=new T.ShaderMaterial({vertexShader,fragmentShader,side,defines:{TEXTURED:1},
-    uniforms:{...uniforms,pattern:{value:texture}}})
-  leather.addEventListener('dispose',()=>texture.dispose())
-  return {leather,books:join(pages)}
+  return {texture,books:join(pages)}
 }
 
 export function bookPanels({kit,m,cube,plane,put}){
-  const {leather,books}=bindings(m.plain)
+  const {texture,books}=archiveBooks()
+  const {vertexShader,fragmentShader,uniforms,side}=m.plain
+  const leather=new T.ShaderMaterial({vertexShader,fragmentShader,side,defines:{TEXTURED:1},
+    uniforms:{...uniforms,pattern:{value:texture}}})
+  leather.addEventListener('dispose',()=>texture.dispose())
   const planks=[],gilding=[],rungs=[]
   const timber=(x,y,z,w,h,d)=>new T.BoxGeometry(w,h,d).translate(x,y,z)
   for(let j=1;j<10;j++)planks.push(timber(0,.46+j*.8,.815,6,.074,.38))

@@ -64,7 +64,7 @@ function definition(s,id){
  return d&&b?.kept?.[id]&&b.hand.includes(id)?{...d,name:'留影',heldName:d.name}:d;
 }
 function actorHP(s){return s.battle?.summon?s.battle.summon.hp:s.hp;}
-function setActorHP(s,hp){if(s.battle?.summon)s.battle.summon.hp=hp;else s.hp=s.battle?.sparring?Math.max(1,hp):hp;}
+function setActorHP(s,hp){if(s.battle?.summon)s.battle.summon.hp=hp;else s.hp=s.battle?.sparring&&s.battle.sparring!=='raid'?Math.max(1,hp):hp;}
 function actorMax(s){return s.battle?.summon?s.battle.summon.maxhp:s.maxhp;}
 // Only a manually played attack by Silverling gets the equipped card-damage stat.
 // Never install it on actorAtk/damageEnemy: guests, statuses and fixed echoes share those paths.

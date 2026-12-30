@@ -1061,12 +1061,18 @@
 #match fieldset+fieldset{flex:1.2}
 #match legend{font-size:.91rem;color:var(--gold);margin-bottom:.35rem}
 #match fieldset label{flex:1;padding:.69em .1em;white-space:nowrap;font-size:.97rem}
-#match fieldset label:nth-of-type(3){flex:1.68}
+#match fieldset:first-child label:nth-of-type(3){flex:1.68}
+#match #raidMatch[hidden]{display:none}
+#match #raidMatch{flex:.72}
+#rivals .raid::after{content:'讨伐';position:absolute;left:0;top:0;background:#402453;color:#f7dfb2;letter-spacing:.1em;padding:.3em .56em;font-size:.78em}
+#resolution .raidActions{display:flex;flex-wrap:wrap;gap:.7em;margin-top:1em;justify-content:center}
+#resolution .raidActions button{position:static;margin:0;min-width:7em;box-shadow:none}
 @media(max-width:365px){
   .matchTitle h2{position:absolute;clip-path:inset(50%);width:1px}
 }
 @media(max-width:425px){
   #match .matchOptions fieldset:first-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .matchOptions:has(#raidMatch:not([hidden])){grid-template-columns:1fr}
 }
 #match .primary{height:2.8rem}
 @media(max-width:900px){

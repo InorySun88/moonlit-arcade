@@ -1249,7 +1249,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const tower=between(10,8)?8:between(11,7)?7:0
     if(tower&&!(s.roomExploration.towerLifts&1<<tower))return tower
   }
-  const lockedExit=()=>map.ports.some(p=>p.cell===location&&portLocked(p))
+  // At the water gate, E operates the internal 2–95 lever and G takes the
+  // district passage. Do not apply the external lock to the local lever
+  // when this journey actually entered the lower tower through its south door.
+  const lockedExitAction=g=>map.ports.some(p=>p.cell===location&&portLocked(p)&&
+    !(map.foundry&&p.to===5&&g&&chapterTwo.localBattleAllowed(s,{zone:s.zone,node:s.node})))
   const atVotive=()=>s.safe&&!!location&&(map.avenuePlan||map.chapel||map.vintage?location===location.zone.shrine:map.curtain&&location===(location.zone.shrine||location.zone.cells[0]))
   // Only the real statue interaction calls this. The first recorded site is
   // the crystal receipt; both it and the old three-site counter survive NG+.
@@ -1439,11 +1443,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(location?.rear&&!location.rear.open&&location===location.rear.trigger)return '抽开'+location.rear.bolt+'门闩'
     const route=chapterDoor()
     if(route?.decision==='south')return ''
-    if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep))return route.decision==='deny-seals'?chapterTwo.sealText(s):'请先沿大道调查礼拜堂北扉。'
+    if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep))return route.decision==='deny-seals'?chapterTwo.sealText(s):chapterTwo.discoveryHint[1]
     if(route?.decision==='chapel'&&passage())return ''
     if(chapterOne(s)&&[10,11].includes(s.zone)&&location?.mirror?.to===1)return '可沿原路返回大道南门。'
-    if(lockedExit())return '先击败外墙的绯月'
     const g=mechanism()
+    if(lockedExitAction(g))return '先击败外墙的绯月'
     if(map.foundry&&atNeedleSeal(location))return '调查金针封纹'
     if(map.foundry&&atNeedleWinch(location)&&!g&&s.roomExploration.clockNeedleStep===4)return '查看西侧配重'
     if(g&&map.survey&&!g.foot)return g.name
@@ -1499,9 +1503,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(isLord(r)||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight()
     if(dropAction())return {ok:true,drop:dropAction()}
     const route=chapterDoor()
-    if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep))return route.decision==='deny-seals'?{ok:true,event:{text:chapterTwo.sealText(s)+' · 请分别前往主塔与时计塔下层。',en:'Two seals guard the chapel. Visit the lower Keep and Clock Tower separately.'}}:{ok:false,reason:'请先沿大道调查礼拜堂北扉。'}
+    if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep)){
+      if(route.decision!=='deny-seals')return {ok:false,reason:chapterTwo.discoveryHint[1]}
+      const one=chapterTwo.discovered(s)&&chapterTwo.oneSeal(s)
+      return {ok:true,event:{text:chapterTwo.sealText(s)+(one?'':' · 请分别前往主塔与时计塔下层。'),
+        en:one?chapterTwo.sealTextEn(s):'Two seals guard the chapel. Visit the lower Keep and Clock Tower separately.'}}
+    }
     if(chapterOne(s)&&[10,11].includes(s.zone)&&location?.mirror?.to===1)return {ok:false,reason:'可沿原路返回大道南门。'}
-    if(lockedExit())return {ok:false,reason:chapterLocked}
+    const g=mechanism()
+    if(lockedExitAction(g))return {ok:false,reason:chapterLocked}
     const post=location?.bolt
     if(post&&!post.open){
       const home=post.base!=null?'礼拜堂':'大道'
@@ -1524,7 +1534,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       save()
       return {ok:true,cut:true,event:{text:lift===8?'梯笼已降到主塔下层，可以双向往返。':'升降梯已落到时计塔下层，现在可以双向往返。'}}
     }
-    const g=mechanism()
     const ladder=atLadder()
     if(ladder?.ruin&&!ladder.open&&location!==ladder.trigger)return {ok:false,reason:'检修梯在另一端锁住了。'}
     if(ladder&&!ladder.open&&location===ladder.foot&&record().rewardClaimed)return {ok:false,reason:'悬梯收在上站，须从后区高处放下。'}

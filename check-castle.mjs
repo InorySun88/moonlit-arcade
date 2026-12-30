@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto'
 import * as T from './dist/vendor/three.js'
 import {buildCastle} from './dist/castle.js'
 import {span} from './dist/area.js'
-import {avenueSurvey} from './dist/avenue-map.js'
+import {avenueSurvey,cellarDiagram,roomPath} from './dist/avenue-map.js'
 import {birth,wallOffset,wallDirections,wallAim} from './dist/outer-wall-plan.js'
 import {flightGuide,dropGuide,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
 import {procession,towerSite} from './dist/avenue-plan.js'
@@ -283,6 +283,14 @@ function explore(map,kit){
       }
     }
     for(const g of locks)g.open=true
+    // The full-room sweep is a settled late-game route. Let the visible
+    // drawbridge finish its 0.51 s lowering with the actual world update
+    // before attempting to cross it; the dedicated bridge check covers the
+    // blocked motion and the immediate static gate state separately.
+    if(map.vintage){
+      const cell=map.vintage.bridge.cell,bank=new T.Vector3(cell.x,cell.h+1.68,cell.z)
+      for(let frame=0;frame<26;frame++)castle.update(bank,.02,undefined,cell.h)
+    }
   }
   // Steer as the HUD does. It turns on entering a tile, before its centre.
   if(map.curtain||map.avenuePlan){
@@ -663,6 +671,22 @@ function checkDistrictFixtures(newRun,world,slot,G){
     const posts=[...map.zones.values()].map(room=>trip.patrol(z.id,room)).filter(Boolean)
     assert(posts.length>0,'each district still has a fixed encounter')
     if(map.vintage){
+      // The fast cold survey outline must preserve the exact SVG command order,
+      // including stairs, disconnected footprints and touching corners.
+      const outlines=area=>new Map([...cellarDiagram(area,0).matchAll(/<path data-focus="(\d+)" fill="[^"]+" d="([^"]+)"/g)].map(([,id,path])=>[Number(id),path]))
+      const shapes=outlines(map)
+      assert.equal(shapes.size,map.zones.size,'cellar SVG contains every room')
+      for(const z of map.zones.values())assert.equal(shapes.get(z.id),roomPath(z),'cellar outline '+z.id)
+      const first=map.zones.values().next().value
+      const synthetic=points=>{
+        const z={...first,cells:points.map(([u,v])=>({u,v}))}
+        const zones=new Map([[z.id,z]])
+        assert.equal(outlines({...map,zones}).get(z.id),roomPath(z),'cellar outline fallback/hole')
+      }
+      synthetic([[0,0],[1,1],[2,1],[1,2],[2,3],[3,2],[3,3]])
+      synthetic([[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2]])
+      synthetic([[0,0],[0,0],[1,0]])
+      synthetic([[0,0],[7000,0]])
       const run=newRun(16,null)
       enterCity(run)
       const water=run.area(5).ports.find(p=>p.to===9)

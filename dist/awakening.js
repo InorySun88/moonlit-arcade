@@ -1,4 +1,5 @@
 import {storyActions} from './story-actions.js'
+import {partyRouteGuide} from './chapter-two-route.js'
 import {catalog,flowBlade} from './rpg.js'
 import {relicArt} from './relic-art.js'
 import {crossed,fujinoPost,wallTarget,knowsJuzo} from './outer-wall-plan.js'
@@ -43,7 +44,9 @@ export function fujinoAdvice(t,trip){
     const [zh,en]=altarPages.find(p=>p.step===prayerPage).line
     return [t('Pray at the statue','向圣像祈祷'),t(en,zh)]
   }
-  const {state}=trip,atWall=!!trip.map.curtain,map=atWall?trip.map:trip.area(0)
+  const {state}=trip,route=partyRouteGuide(state)
+  if(route)return [t(trip.map.area.en,trip.map.area.name),t(...(trip.windGuide||trip.needleGuide||route))]
+  const atWall=!!trip.map.curtain,map=atWall?trip.map:trip.area(0)
   const w=map.curtain,target=wallTarget(map,state)
   if(state.roomExploration.outerWall&crossed){
     if(state.bosses['1:44'])return [t('Chapel Doors','前往礼拜堂'),

@@ -100,6 +100,43 @@ const untracked=layout(2)
 checkRows(untracked,set,[3]);checkRows(untracked,set,[3])
 console.log('Revisited castle sectors: exact-size reuse, stale capacity fallback and generation isolation.')
 
+// Watch the real page holders, not GC timing. Page 0 has one consumer,
+// page 1 is shared by two sectors and the partial last page has five rows.
+function checkTowerCompaction(id){
+  const store=castlePlacementRows(layout(id),{}),cells=Array.from({length:4},(_,i)=>{const c={};store.begin(c,i);return c})
+  const push=Array.prototype.push
+  let measures,links
+  // Observe only the first physical page allocation in this synchronous fixture.
+  try{
+    Array.prototype.push=function(v){
+      if(v instanceof Float64Array&&v.length===2048*6)measures=this
+      if(v instanceof Uint32Array&&v.length===2048*4)links=this
+      return Reflect.apply(push,this,arguments)
+    }
+    store.record(cells[0],0,.5,0,0,1,2,0,3,4,5)
+  }finally{Array.prototype.push=push}
+  for(let n=1;n<4101;n++){
+    const i=n<2048?0:n<4096?n%2:2
+    store.record(cells[i],n,n+.5,-n,n/7,n+1,n+2,n,n+3,n+4,n+5)
+  }
+  const sectors=cells.slice()
+  function expectPages(expected){
+    for(const list of [measures,links])assert.deepEqual(list.map(Boolean),expected,'tower '+id+' live scratch pages')
+  }
+  expectPages([true,true,true])
+  for(const [i,alive] of [[1,[false,true,true]],[2,[false,false,true]],[3,[false,false,false]]]){
+    Object.defineProperty(sectors,i,{get(){expectPages(alive);return cells[i]}})
+  }
+  store.finish(sectors)
+  expectPages([])
+  assert.deepEqual(cells.map(c=>c.count),[3072,1024,5,0])
+  for(const [i,c] of cells.entries())for(let j=0;j<c.count;j++){
+    const n=i===0?(j<2048?j:2048+(j-2048)*2):i===1?2049+j*2:4096+j
+    assert.equal(c.data[j*6+1],n+.5);assert.equal(c.refs[j*4+3],n+5)
+  }
+}
+checkTowerCompaction(10);checkTowerCompaction(11)
+
 // The surface whitelist must fail closed for painter-owned shaders. These
 // real Avenue batches use custom vertex motion with *no* DRAPE/FLAME/etc.
 // Before checking general visibility, exercise the exact old false-eligible

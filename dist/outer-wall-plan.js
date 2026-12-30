@@ -72,6 +72,11 @@ export function observatoryTarget(w,seen){
   const c=w.ruins?.cart
   return c&&!c.open?(seen?c.trigger:c.watch):w.clock.trigger
 }
+// Seeing the exit is an optional clue. Only the actual downstairs release
+// frees the cart, whether found using that clue or by exploring first.
+export function forgeTarget(c){
+  return c.release.open?c.trigger:c.seen?c.release.trigger:c.watch
+}
 export function wallTarget(map,state,tile){
   const w=map.curtain,throne=map.zones.get(43),seen=state.visited
   if(state.roomExploration.outerWall&crossed){
@@ -87,7 +92,7 @@ export function wallTarget(map,state,tile){
   if(!w.breach.open)return state.roomExploration.gateTalk?w.breach.trigger:w.outer.back
   if(w.clock.open)return map.zones.get(26).center
   const cart=w.ruins?.forge
-  if(cart&&!cart.open&&!seen['0:495'])return cart.seen?cart.trigger:cart.watch
+  if(cart&&!cart.open&&!seen['0:495'])return forgeTarget(cart)
   return seen['0:495']?observatoryTarget(w,state.roomExploration.starBridgeSeen):w.jump.to
 }
 
@@ -319,7 +324,7 @@ function royalTurn(w,id,number,txt){
   if(!t)return
   if(!c.path||w.revision!==c.rev){
     const cart=w.ruins?.forge
-    c.path=wallDirections(map,cart&&!cart.open?(cart.seen?cart.trigger:cart.watch):map.zones.get(22).cells[1])
+    c.path=wallDirections(map,cart&&!cart.open?forgeTarget(cart):map.zones.get(22).cells[1])
     c.rev=w.revision
   }
   let a=t,b=c.path.get(t)?.to
@@ -411,15 +416,18 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
     txt('Unbar the front door from inside. North to the coopers’ postern.','在门内卸下横闩　·　北侧通运桶暗门')
   const cart=w.ruins?.forge
   if(cart&&!cart.open&&!w.tree.open){
-    if(id===791)return cart.seen?txt('A stair under the sun wheel! Go south to the ladder.','金轮旗下有座石阶！往南回检修梯。'):
-      txt('The way is buried. Look left across the break.','前面塌了。往左看看断口对面。')
-    if(id===799)return cart.seen?txt('Climb down to the forge.','从检修梯下去，回大锻厅。'):
-      txt('Take the gallery north.','沿回廊往北走。')
-    if(id===751)return cart.seen?txt('The cart bears the same wheel. It might move.','车上也有金轮纹。这辆车好像推得动。'):
-      txt('The maintenance ladder is east of the forge hammer.','锻锤东侧有一座检修梯。')
-    if(id===750)return cart.seen?txt('Go west to the forge. Look for rails.','向西回大锻厅，找地上的车轨。'):
-      txt('Take the north arch to the brass ladder.','穿过北拱门，找灯下的铜梯。')
-    if(id===763&&!cart.seen)return txt('Climb up the brass ladder.','沿铜梯上二楼。')
+    if(!cart.release.open&&!cart.seen){
+      if(id===791)return txt('The way is buried. Look left across the break.','前面塌了。往左看看断口对面。')
+      if(id===799)return txt('Take the gallery north.','沿回廊往北走。')
+      if(id===751)return txt('The maintenance ladder is east of the forge hammer.','锻锤东侧有一座检修梯。')
+      if(id===750)return txt('Take the north arch to the brass ladder.','穿过北拱门，找灯下的铜梯。')
+      if(id===763)return txt('Climb up the brass ladder.','沿铜梯上二楼。')
+    }else{
+      if(id===791)return txt('Go south to the ladder.','往南回检修梯。')
+      if(id===799)return txt('Climb down to the forge.','从检修梯下去，回大锻厅。')
+      if(cart.release.open&&id===751)return txt('Push the ore cart','推开运料车')
+      if(cart.release.open&&id===750)return txt('Go west to the forge. Look for rails.','向西回大锻厅，找地上的车轨。')
+    }
   }
   if(id===773&&!w.royal.open&&(cell==null||cell===w.royal.trigger||cell===w.royal.trigger.cell))return txt('There’s a mechanism by the well. What happens if you pull it?','井栏旁有个机关。扳一下，会发生什么？')
   if(!w.tree.open&&(id>=750&&id<870||id>=86&&id<=88)){

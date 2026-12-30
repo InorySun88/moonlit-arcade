@@ -1004,7 +1004,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   }
   function observeForge(pos,yaw,camera,dt){
     const c=wall.ruins?.forge
-    if(!c||c.seen||c.open)return
+    if(!c||c.seen||c.open||c.release.open)return
     if(location!==c.watch||!ready||s.battle||receipt||!camera||Math.abs(pos.y-c.watch.h)>.08||
        Math.abs(pos.z-c.watch.z)>2.65||Math.abs(pos.x-c.watch.x)>2.55||!seesStair(c,camera)){
       c.hold=0

@@ -4,6 +4,7 @@ import {boundSkin,joinSkins} from './skin-bounds.js'
 import {plainCopy,shippedFiles,tierFor,loadFieldModel,standingGuests} from './character-assets.js'
 
 let selected=null
+const displayQuality=()=>selected
 const listeners=new Set()
 // While the opening is being read, its pictures come before the models behind it.
 export const behind={}
@@ -26,7 +27,7 @@ export function bindModelQuality(select,renderer){
 // extension), not the large BIN. A re-export with a different layout keeps the stock parser.
 const roseFull={jsonBytes:1093804,binBytes:20353184,metadataHash:'288681e822e4e17674e8f666ed1d22efaeddab19bcdd1daea9ef77ea829519d8'}
 const yaeFull={jsonBytes:344412,binBytes:22069420,metadataHash:'78bcc3a00e56537cab1173c59c00bfc53e898f9076a2117b82978a1ea681794c'}
-const fujinoFull={jsonBytes:287896,binBytes:10026360,metadataHash:'c616b23896b85b2cc1efdf5bd6757558a2678f2946a2ad6a30f65e094f14d8f6'}
+const fujinoFull={jsonBytes:327804,binBytes:4365564,metadataHash:'6269d51ad55163beb465174bebf9227d84917c381435bd97fcf8e8233a7f34a8'}
 // The resident's reviewed Full metadata includes KHR_materials_specular. Three still parses materials.
 const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30d3367f51eac053bd734cb64fd3f1f783eb8dc151be017b098'}
 // The packed Tsubaki export has reviewed quantized and sparse accessors, still parsed by Three.
@@ -46,8 +47,9 @@ export async function readCharacterModel(id,tier,signal){
     id==='raid_rimepyre'?['Idle','Walk','Run','Snap','TwinBite','TailSweep','Guard','Charge','Plunge','Crossfire','Hurt','Recover','Fall']:
     id==='lord_6'?['Idle','Invitation','Recover','Expressions','Kata_aspect_6_18']:
     Object.hasOwn(standingGuests,id)?standingGuests[id].clips:
-    plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
+    plain?['Idle','Walk']:null
   const bones=id==='akari'?['Pelvis','Neck','Head','RightHand','LeftHand','Asanagi','Yunagi','RightHanger','LeftHanger']:
+    id==='fujino'?['pelvis','head','right hand','left hand','Lionheart']:
     id==='sakuya'?['Hips','Head','LeftHand','RightHand','RightFoot','LeftFoot']:
     id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
     id==='makoto_duel'?['Hips','Head','LeftHand','RightHand','Mantle','LeftWing_00','LeftWing_05']:
@@ -256,14 +258,15 @@ function practicePose(scene,clips){
 }
 // The caller owns the gameplay skeleton, hit tests, camera, weapon contacts and the old visual.
 // Only the active actor subscribes, and only one visual is mounted. Failed loads keep the fallback.
-export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel,quality=()=>selected){
+export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel,quality=displayQuality){
   let request,attempt,tier,view,mixer,clips,action,shown=true,last=['Idle',0,null]
   let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
   let settle=null // between two clips of a card battle
   let joints=null,reeled=[] // the bones that give way when she is struck
   const turned=new T.Quaternion(),boots=new WeakMap()
   let rememberPracticePose=false
-  const keepUntilReady=id==='makoto_duel'||id==='moonbreaker'||/^raid_/.test(id)||id==='akari'||id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
+  const keepUntilReady=id==='makoto_duel'||id==='moonbreaker'||/^raid_/.test(id)||id==='akari'||id==='lord_6'||id==='juzo'
+    ||quality===displayQuality&&Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null,from=null){
     last[0]=name;last[1]=t;last[2]=progress;last[3]=from

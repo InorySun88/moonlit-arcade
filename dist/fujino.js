@@ -259,15 +259,17 @@ function lionheart(stand,hero){
   const arms=['right','left'].map((side,i)=>({s:i?1:-1,arm:find(side+' arm'),elbow:find(side+' elbow'),hand:find(side+' hand')}))
   const {weaponHands,reachHand,wristAt,wrist:gripRotation}=weaponArms(stand,hips,arms,1,1.235)
   const rest=hips.position.clone(),grip=sword.position.clone(),down=sword.quaternion.clone()
-  // The field sword points down its local -Y, the combat grip points along +Z.
-  const raised=new T.Quaternion().setFromAxisAngle(V(1,0,0),-PI/2)
+  // Map the two shared grip frames into the horizontal wrist bind.
+  const palm=arms.map(a=>new T.Quaternion().fromArray(a.hand.userData.assistAxis))
+  const raised=palm[0].clone().multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),-PI/2))
   const planted=sword.getWorldQuaternion(new T.Quaternion()).premultiply(stand.quaternion.clone().invert())
   const wrist=new T.Quaternion(),aim=new T.Quaternion()
   const toWrist=()=>arms[0].hand.getWorldQuaternion(wrist).invert().multiply(stand.quaternion)
   // Both game exports use the field rig, but GLTFLoader sanitises spaces in
   // node names. Keep translations/bind lengths on each body; only the pelvis
   // and the sword travel. Restore the mixer's values before sampling again.
-  const fitted=new WeakMap(),swordAxis=V(1,0,0),offset=V(),basis=new T.Quaternion()
+  const fitted=new WeakMap(),swordAxis=V(1,0,0).applyQuaternion(palm[0]),offset=V(),basis=new T.Quaternion()
+  for(const q of palm)q.invert()
   let covered
   function releasePose(){
     if(!covered)return
@@ -326,6 +328,7 @@ function lionheart(stand,hero){
         gripRotation.copy(basis).multiply(hand.getWorldQuaternion(aim));reachHand(arms[i],1)
       }
     }else weaponHands('greatsword',g,cast+.5*sin(PI*ready),0,0,0,false)
+    for(let i=0;i<2;i++)arms[i].hand.quaternion.multiply(palm[i])
     sword.quaternion.copy(raised)
     if(ready<1){
       // Lift the point in character space while the hands change grip.

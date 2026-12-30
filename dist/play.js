@@ -12,6 +12,7 @@ import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
 import {feats} from './satchel.js'
 import {practiceRound,opponents} from './practice.js'
+import {isPracticeRaid} from './rules/practice-raids.js'
 import {trainees,latestChoice} from './practice-roster.js'
 import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,chargeHeld,pendingCharge,pendingAnswer,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions,styleOptionsFor} from './satchel.js'
@@ -159,7 +160,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   district.innerHTML=regions.filter(r=>opponents[r.id]?.length).map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')
   function raidChoice(select){
     const {foe,health}=match.elements
-    const available=catalog.monsters[foe.value]?.raid&&!trip.actor?.freeOnly
+    const available=isPracticeRaid(foe.value)&&!trip.actor?.freeOnly
     $('raidMatch').hidden=!available
     if(available&&select)health.value='raid'
     else if(!available&&health.value==='raid')health.value='repeat'
@@ -171,7 +172,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const ids=opponents[district.value]
     $('rivals').innerHTML=ids.map(id=>{
       const name=catalog.monsters[id].name
-      return '<label class="'+(catalog.monsters[id].raid?'raid':'')+'" title="'+html(name)+'"><input type="radio" name="foe" value="'+id+'" aria-label="'+html(name)+'">'+
+      return '<label class="'+(isPracticeRaid(id)?'raid':'')+'" title="'+html(name)+'"><input type="radio" name="foe" value="'+id+'" aria-label="'+html(name)+'">'+
         '<img alt="" src="'+likeness(id)+'"><span>'+shortName(name)+'</span></label>'
     }).join('')
     match.elements.foe.value=ids.includes(current)?current:ids[0]
@@ -1030,7 +1031,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
     const tagline=(c.assistant&&(c.assistant==='juzo'?'重藏':G.partyAssists.profiles[c.assistant].name)+' · 助战')||c.bond||(c.awakening?'魂卡 · 化身':c.aspect?G.forms.byBoss[c.aspect].lord:'')||c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
       warning:'转 阶 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
-      intro:monster?.raid?'RAID · 讨伐':isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':trip.actor?.name||'银 绫'
+      intro:isPracticeRaid(boss)?'RAID · 讨伐':isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':trip.actor?.name||'银 绫'
     }[c.kind])
     skill.innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
     if(c.assistant==='juzo')skill.insertAdjacentHTML('afterbegin','<img class="postAssistPortrait" src="./art/awakening/juzo-standing.webp" alt="重藏">')
@@ -1215,7 +1216,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const won=r.outcome==='win',loot=r.raid?[]:gains(r),jump=r.levelAfter>r.levelBefore
     const chips=(list,label)=>'<div class="prizes" tabindex="0" aria-label="'+label+'">'+list.map(v=>'<span>'+v+'</span>').join('')+'</div>'
     $('resolution').innerHTML=r.raid?
-      '<small>藏书库　·　'+html(r.monster)+'　·　第 '+r.turns+' 回合</small><h2>'+(won?'讨伐成功':'败退')+
+      '<small>'+html(regions[r.zone].name)+'　·　'+html(r.monster)+'　·　第 '+r.turns+' 回合</small><h2>'+(won?'讨伐成功':'败退')+
       '</h2><div class="line"></div><p>造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken+'</p>'+
       '<p>打断蓄力 '+r.breaks+' 次　·　不计入主线</p><div class="raidActions">'+
       button('retryRaid','再次挑战','primary')+button('exitPractice','退出演武')+'</div>':
@@ -1568,7 +1569,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(e.target===hand||drag)return
     const button=e.target.closest('[data-act]')
     if(button)return command(button.dataset.act)
-    if(!canLink()||duel.waveHandoff)return
+    if(trip.receipt?.raid||!s.battle||!canLink()||duel.waveHandoff)return
     if(selection>=0)command('cancel')
     const target=duel.pick(e.clientX/hud.clientWidth,e.clientY/hud.clientHeight)
     if(target>=0&&(!trip.style||s.battle.enemies.length>1))command('target '+target)
@@ -1586,9 +1587,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       return !!name
     }
     if(teaching())return true
-    if(trip.receipt?.raid&&!duel.locked){
+    if(trip.receipt?.raid){
+      if(!duel.locked&&['Tab','Enter','Space'].includes(k))return false
       if(k==='Escape')command('exitPractice')
-      return !['Enter','Space','Tab'].includes(k)
+      else if(!e.repeat&&['Enter','Space'].includes(k))duel.skip()
+      return true
     }
     if(!explanation.hidden&&(hand.contains(e.target)||explanation.contains(e.target)||k==='Escape'&&explanation.classList.contains('touchRead'))){
       if(k==='Escape'){dismissExplanation();return true}

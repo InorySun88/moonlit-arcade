@@ -1,5 +1,7 @@
 import {phaseSkills,charge,rise,exposed,shieldSize,shieldFactor,vulnerability,answerPower,answerCost,shieldRule} from './boss-phases.js'
 import {castellans} from './castellans.js'
+import {rimepyreId,registerRimepyre} from './rimepyre.js'
+import {isPracticeRaid} from './practice-raids.js'
 // Corridor bosses use the same combat phases as the lord. The original room
 // and reward tier stay separate so clearing a patrol never unlocks a trial.
 const G=globalThis.SoulGame,book=G.getContent(),monsters=book.monsters
@@ -88,6 +90,8 @@ function encounter(s,c){
 // Scale the *encounter snapshot*, never the shared catalogue. All later summons,
 // waves and parts in this fight read the same saved definitions after a reload.
 function prepareChapterFoes(s,b,ctx){
+  const foe=G.MONSTERS[b.monsterId]
+  if(ctx.practiceFamily&&isPracticeRaid(b.monsterId))b.monsterData[b.monsterId]=structuredClone(foe)
   if(b.zone!==0||ctx.practiceFamily)return
   const firstExpedition=G.chapterOne?.active(s),isLord=b.roomBossId==='lord_0',hidden=b.roomKind==='hidden'
   const fieldLord=isLord&&ctx.fieldLevel!==undefined
@@ -297,6 +301,8 @@ Object.assign(base,{
 for(const [key,p] of Object.entries(base.phases))
   p.art=key==='normal'?base.art:'art/moonbreaker_'+key+'.webp'
 Object.assign(G.MONSTERS.lord_0,base)
+registerRimepyre(G,technique)
+pursuits[rimepyreId]=['霜牙追击',13,.73]
 for(const [id,d] of Object.entries(monsters)){
   if(!d.bossRules)continue
   if(/^secret_0_[012]$/.test(id))

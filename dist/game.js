@@ -1230,7 +1230,7 @@ async function boot(){
     const a=hero.root.rotation.y
     return 100*groundOffset((x*cos(a)+z*sin(a))*.01,(z*cos(a)-x*sin(a))*.01,tread)
   }
-  let forgeShot=null
+  let forgeShot=null,forgeRedraw=false
   function beginForge(){
     if(forgeShot||!trip.canObserveForge(player))return false
     const c=map.curtain.ruins.forge,saved={eye:camera.position.clone(),rotation:camera.quaternion.clone(),fov:camera.fov,visible:hero.root.visible}
@@ -1255,6 +1255,8 @@ async function boot(){
   }
   function showForge(snap=false){
     const shot=forgeShot;if(!shot)return
+    if(phoneRotation.open||document.hidden){forgeRedraw=true;return}
+    forgeRedraw=false
     if(shot.at!==null){
       const t=snap||shot.shown?1:fade(performance.now()-shot.at,0,830)
       frameForge(shot.c,camera,shot.from,t)
@@ -1267,9 +1269,16 @@ async function boot(){
       pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
     }
   }
+  // A resize while the phone is turned or the tab hidden can clear the
+  // canvas while the dialogue is parked. Restore a still page once when
+  // permitted; a live pan will draw naturally through its existing RAF.
+  function repaintForge(){
+    if(forgeRedraw&&forgeShot&&story.open&&!phoneRotation.open&&!document.hidden&&
+        (forgeShot.at===null||forgeShot.shown))showForge()
+  }
   function exitForge(){
     if(!forgeShot)return
-    const s=forgeShot.saved;forgeShot=null;delete story.dataset.forgePan
+    const s=forgeShot.saved;forgeShot=null;forgeRedraw=false;delete story.dataset.forgePan
     camera.position.copy(s.eye);camera.quaternion.copy(s.rotation);camera.fov=s.fov
     camera.updateProjectionMatrix();camera.updateMatrixWorld();hero.root.visible=s.visible
   }
@@ -1556,6 +1565,7 @@ async function boot(){
     phoneRotation.addEventListener('rotationchange',()=>{
       if(!parked)last=performance.now()
       if(phoneRotation.open){regionLoading.close();release()}
+      else repaintForge()
     })
     function open(d,initialRegion){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
@@ -2113,7 +2123,7 @@ async function boot(){
       if(held.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e)){sprint=!sprint;syncSprint()}
     })
     window.addEventListener('blur',release)
-    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!parked)last=performance.now()})
+    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!parked)last=performance.now();if(!document.hidden)repaintForge()})
     const arena=$('battle')
     graphics.onwheel=arena.onwheel=e=>{
       if(ride||paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return

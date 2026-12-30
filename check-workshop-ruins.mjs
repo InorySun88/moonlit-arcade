@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import {buildMap} from './dist/area.js'
 import {sightForge} from './test-royal-forge.mjs'
 import {wallDirections,wallTarget} from './dist/outer-wall-plan.js'
+import {mainRoad} from './dist/avenue-map.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {fallProx,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
 import * as T from './dist/vendor/three.js'
@@ -308,10 +309,16 @@ export function testMode(mode,earned,onSave=()=>{}){
      const cart=()=>w.ruins.forge,approach=()=>{reach(cart().trigger);d.move(cart().x+2,cart().z)}
      const expectTarget=t=>assert.equal(wallTarget(m,j.state,d.at()),t)
      const flags=()=>[!!j.state.roomExploration.wallDoors?.[w.royal.key],!!j.state.roomExploration.wallDoors?.[cart().key]]
+     const atlasTo=id=>{
+       const road=mainRoad(m)
+       assert.equal([...road].at(-1),id)
+       assert(road.has(id)&&!road.has(755),'closed atlas cannot route through the cart')
+     }
      const afterOpen=()=>{
        assert(cart().open&&m.clear(cart().x,cart().z,.29,0,0),'the 751 portal must be free')
        assert.notEqual(wallTarget(m,j.state,d.at()),cart().trigger,'no second cart objective')
        assert(wallDirections(m,m.zones.get(22).cells[0]).has(cart().trigger))
+       assert(mainRoad(m).has(755),'opened atlas must include the hall behind the actual cart')
      }
      const crossCart=()=>{approach();assert.notEqual(j.prompt(),'推开运料车');afterOpen();reach(cart().back)}
      function pull(){
@@ -328,7 +335,7 @@ export function testMode(mode,earned,onSave=()=>{}){
      }
      // Directly find the actual downstairs release. One E moves the cart;
      // no prior gallery visit or second interaction is required.
-     expectTarget(cart().watch);approach();assert.notEqual(j.prompt(),'推开运料车');assert(!j.interact().ok)
+     expectTarget(cart().watch);atlasTo(791);approach();assert.notEqual(j.prompt(),'推开运料车');assert(!j.interact().ok)
      d.move(cart().trigger.x,cart().trigger.z);pull()
      assert(!cart().seen);reload('early-switch');assert(!cart().seen&&w.royal.open&&cart().open&&!cart().rolling)
      const switched=memory.get(key);crossCart();reload('early-cart');assert(!cart().seen&&cart().open)
@@ -357,7 +364,7 @@ export function testMode(mode,earned,onSave=()=>{}){
      // Normal branch: optional truthful gallery view, real switch, automatic
      // cart roll, then walk through the freed hall.
      memory.set(key,entry);({j,p,d}=load());m=j.map;w=m.curtain
-     reach(cart().watch);sightForge(j);reload('clue');assert(cart().seen&&!w.royal.open&&!cart().open)
+     reach(cart().watch);sightForge(j);atlasTo(773);reload('clue');assert(cart().seen&&!w.royal.open&&!cart().open);atlasTo(773)
      expectTarget(w.royal.trigger);approach();assert.notEqual(j.prompt(),'推开运料车');assert(!j.interact().ok)
      d.move(cart().trigger.x,cart().trigger.z);pull()
      reload('switch');afterOpen()

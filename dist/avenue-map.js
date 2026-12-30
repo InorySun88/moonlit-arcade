@@ -147,7 +147,7 @@ export function mainRoad(area){
 function traceRoad(area){
   const cart=area.curtain?.ruins?.forge
   if(cart&&!cart.open&&!area.curtain.clock.open&&area.curtain.breach.open){
-    const goal=cart.seen?cart.trigger:cart.watch,way=wallDirections(area,goal)
+    const goal=cart.seen?cart.release.trigger:cart.watch,way=wallDirections(area,goal)
     const road=new Set()
     for(let t=cart.seen?cart.watch:area.curtain.breach.trigger;t;t=way.get(t)?.to)road.add(t.id)
     return road

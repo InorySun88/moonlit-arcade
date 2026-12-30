@@ -22,8 +22,8 @@ export function installForge(w,arches,walls,block,locate){
   // The working handwheel is bolted to the room-facing bevel of the Rain
   // Curb's existing right jamb: no duplicate switch, new floor obstruction,
   // or newly invalidated old save beside the mechanism.
-  cart.releaseMount=V(curb.x+2.38,curb.h,curb.z+3.40)
-  cart.releaseAngle=-.85
+  cart.releaseMount=V(curb.x+2.14,curb.h,curb.z+3.30)
+  cart.releaseAngle=-1.10
   const mount=cart.releaseMount,a=cart.releaseAngle
   cart.releaseFocus=V(mount.x+.32*Math.sin(a),mount.y+1.49,mount.z+.32*Math.cos(a))
   w.devices.push(cart)

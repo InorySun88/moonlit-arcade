@@ -143,16 +143,25 @@ export function royalCollapse(parts,rocks){
   const fit=(g,material,u,y,d,w,h,l,color,roll=0)=>put(g,material,
     mount.x+u*cs+d*sn,mount.y+y,mount.z-u*sn+d*cs,w,h,l,color,angle,0,roll,75)
   const plate=cube.clone();plate.name='Rain Curb · release body'
+  const socket=cube.clone();socket.name='Rain Curb · release socket'
+  const shoe=cube.clone();shoe.name='Rain Curb · jamb shoe'
+  const hardware=kit.garnet.clone();hardware.name='Rain Curb · release hardware'
+  // Seat the diagonal casting on a square iron shoe rooted in the actual jamb.
+  // Only this backing may enter masonry; all rotating parts sit clear of it.
+  put(shoe,m.edge,mount.x+.24,mount.y+1.40,mount.z+.26,.40,.82,.49,iron,0,0,0,75)
+  fit(socket,m.edge,0,1.40,-.06,.53,.82,.29,iron)
   fit(plate,m.edge,0,1.40,.03,.82,.97,.24,iron)
   for(const u of [-.31,.31])for(const h of [1.04,1.76])
-    fit(kit.garnet,m.bronze,u,h,.176,.06,.065,.045,gold)
+    fit(hardware,m.bronze,u,h,.176,.06,.065,.045,gold)
   const crank=new T.TorusGeometry(.31,.055,8,24);crank.name='Rain Curb · release crank'
   const pin=new T.CylinderGeometry(.078,.078,.22,10).rotateX(PI/2);pin.name='Rain Curb · release axle'
-  fit(kit.ratchet,m.bronze,0,1.49,.20,.56,.56,.12,0x8e7756)
+  const ratchet=kit.ratchet.clone();ratchet.name='Rain Curb · release ratchet'
+  const spoke=cube.clone();spoke.name='Rain Curb · release spoke'
+  fit(ratchet,m.bronze,0,1.49,.20,.56,.56,.12,0x8e7756)
   fit(crank,m.bronze,0,1.49,.32,1,1,1,gold)
-  for(const a of [0,PI/3,PI*2/3])fit(cube,m.bronze,0,1.49,.32,.58,.045,.048,gold,a)
+  for(const a of [0,PI/3,PI*2/3])fit(spoke,m.bronze,0,1.49,.32,.58,.045,.048,gold,a)
   fit(pin,m.bronze,0,1.49,.34,1,1,1,iron)
-  fit(kit.garnet,m.glow,0,1.49,.46,.071,.096,.06,amber)
+  fit(hardware,m.glow,0,1.49,.46,.071,.096,.06,amber)
   fit(pin,m.bronze,.228,1.68,.434,.87,.87,1.58,gold)
 
   // The banner and the stair belong to the walkable west landing.

@@ -83,6 +83,22 @@ try{
       }
     }`)})
   })
+  await context.route('**/fujino/film.js',async route=>{
+    const res=await route.fetch(),js=await res.text(),line='target(frame);sparks(frame)'
+    assert(js.includes(line))
+    await route.fulfill({response:res,body:js.replace(line,line+`
+      if(opponent){
+        const body=opponent.scene,point=body.getObjectByName('Spine').getWorldPosition(V()).project(camera)
+        ;(window.rescueFrames??=[]).push({time,held:clock===data.final,wall:clock>=data.touch,
+          body:body.name,visible:body.parent.visible&&Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1})
+      }`)})
+  })
+  if(secondWard)await context.route('**/play.js',async route=>{
+    const res=await route.fetch(),js=await res.text(),line='const move=trip.assistBeat(s.openingLesson.step)'
+    assert(js.includes(line))
+    await route.fulfill({response:res,body:js.replace(line,line+`
+      if(move?.events.some(e=>e.type==='boss-phase'&&e.id==='phase_2'))window.sawWard=true`)})
+  })
   // Observe the camera sent to the renderer and the physical statue's position
   // in the image. The probe never changes the camera, scene or save.
   await context.route('**/game.js',async route=>{
@@ -228,30 +244,52 @@ try{
   if(!chapterOnly&&!solo){
   await at('#awakening[open]');assert.equal((await raw()).state.openingLesson.phase,'assist')
   await checkFujino()
-  await click('#awakening .advance');await at('#allyTurn')
-  assert.equal(await p.locator('#allyTurn small').innerText(),fujinoName)
-  assert.equal(await p.locator('#turn b').textContent(),'02')
-  await p.waitForFunction(()=>window.fujinoFrames?.some(f=>f.id==='arts_oath_3'&&f.hit),null,{timeout:120000})
-  assert(Number((await p.locator('#allyTurn b').textContent()).slice(0,2))>=2)
-  const frames=await p.evaluate(()=>window.fujinoFrames)
-  const draw=frames.filter(f=>f.id==='link_style_oath'),cut=frames.filter(f=>f.id==='arts_oath_3')
-  const entrance=draw.filter(f=>f.arriving),drawn=draw.filter(f=>!f.arriving)
-  assert(entrance.length>=2&&Math.max(...entrance.map(f=>f.x))-Math.min(...entrance.map(f=>f.x))>1.1,'she crosses the floor before drawing')
-  assert(entrance.some(f=>f.leg.some((q,i)=>Math.abs(q-entrance[0].leg[i])>.07)),'the existing rig actually runs')
-  assert(draw.some(f=>f.rise< -1.2)&&drawn[0]?.rise< -1.05&&drawn.some(f=>Math.abs(f.rise)<.5)&&draw.at(-1).rise>.65,'point down → level → raised guard')
-  assert(cut.every(f=>f.gap<.013),'off hand stays on Lionheart')
-  assert(Math.max(...cut.map(f=>f.height))-Math.min(...cut.map(f=>f.height))>.15,'step into the rising cut')
-  await p.locator('#allyTurn .allyCard').evaluate(el=>el.decode());await capture('combo')
-  if(resume){await reopen();await at('#allyTurn')}
+  await click('#awakening .advance')
+  let sawWard=false
+  if(!touch){
+    await p.waitForFunction(()=>window.rescueFrames?.at(-1)?.time>2.4)
+    assert(!await p.locator('#allyTurn').isVisible()&&!await p.locator('#battle').isVisible())
+    assert.equal(await p.evaluate(()=>window.rescueFrames[0].time),0)
+    await capture('combo')
+    if(resume&&(await raw()).state.openingLesson.phase==='assist'){
+      sawWard=await p.evaluate(()=>window.sawWard)
+      await reopen()
+      await p.waitForFunction(()=>window.rescueFrames?.length)
+      assert(await p.evaluate(()=>window.rescueFrames[0].time>2))
+    }
+  }else{
+    await at('#allyTurn')
+    assert.equal(await p.locator('#allyTurn small').innerText(),fujinoName)
+    assert.equal(await p.locator('#turn b').textContent(),'02')
+    await p.waitForFunction(()=>window.fujinoFrames?.some(f=>f.id==='arts_oath_3'&&f.hit),null,{timeout:120000})
+    assert(Number((await p.locator('#allyTurn b').textContent()).slice(0,2))>=2)
+    const frames=await p.evaluate(()=>window.fujinoFrames)
+    const draw=frames.filter(f=>f.id==='link_style_oath'),cut=frames.filter(f=>f.id==='arts_oath_3')
+    const entrance=draw.filter(f=>f.arriving),drawn=draw.filter(f=>!f.arriving)
+    assert(entrance.length>=2&&Math.max(...entrance.map(f=>f.x))-Math.min(...entrance.map(f=>f.x))>1.1,'she crosses the floor before drawing')
+    assert(entrance.some(f=>f.leg.some((q,i)=>Math.abs(q-entrance[0].leg[i])>.07)),'the existing rig actually runs')
+    assert(draw.some(f=>f.rise< -1.2)&&drawn[0]?.rise< -1.05&&drawn.some(f=>Math.abs(f.rise)<.5)&&draw.at(-1).rise>.65,'point down → level → raised guard')
+    assert(cut.every(f=>f.gap<.013),'off hand stays on Lionheart')
+    assert(Math.max(...cut.map(f=>f.height))-Math.min(...cut.map(f=>f.height))>.15,'step into the rising cut')
+    await p.locator('#allyTurn .allyCard').evaluate(el=>el.decode());await capture('combo')
+    if(resume){await reopen();await at('#allyTurn')}
+  }
   await at('#awakening[open]');assert.match(await p.locator('#awakening .storyText p').innerText(),/covers the basics|基本操作就到这里/)
-  const followThrough=await p.evaluate(()=>window.fujinoFrames)
-  assert(followThrough.filter(f=>!f.arriving).every(f=>f.edge<1),'blade stays in frame through phase changes and recovery')
-  if(secondWard)assert(followThrough.some(f=>f.id==='phase_2'))
+  if(touch){
+    const followThrough=await p.evaluate(()=>window.fujinoFrames)
+    assert(followThrough.filter(f=>!f.arriving).every(f=>f.edge<1),'blade stays in frame through phase changes and recovery')
+  }else{
+    const frames=await p.evaluate(()=>window.rescueFrames)
+    assert(frames.every(f=>f.body.startsWith('Cast court_ember ')))
+    assert(frames.filter(f=>f.held&&f.visible).length>=2)
+    assert(frames.some(f=>f.wall&&f.visible))
+    if(secondWard)assert(sawWard||await p.evaluate(()=>window.sawWard))
+  }
   const victory=await raw();assert.equal(victory.state.openingLesson.phase,'farewell');assert.equal(victory.state.metrics.kills,1)
   assert(!await p.locator('#resolution').isVisible());await capture('farewell')
   await click('#awakening .advance');await at('#resolution');assert(!(await raw()).state.openingLesson)
   if(resume){await reopen();await at('#resolution');assert(!await p.locator('#awakening').isVisible())}
-  console.log(mode,'observed Fujino’s rig, real card art, hits, portrait, then one normal victory')
+  console.log(mode,'observed Fujino’s reinforcement, farewell and one normal victory')
   }
   await at('#resolution')
   const prize=await raw(),balance=x=>JSON.stringify([x.state.metrics.kills,x.state.gold,x.state.xp,x.state.items,x.state.loadouts,x.state.souls])

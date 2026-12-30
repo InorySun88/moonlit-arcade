@@ -470,7 +470,7 @@ async function boot(){
   let lastStairHop=-1
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner,takeCourtBoss:events.takeCourtBoss})
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,renderer,audible:()=>sound,guide:guideNPC,postGunner:gunner,takeCourtBoss:events.takeCourtBoss})
   let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave'),retiredDialog=$('retiredSaveGate')
   const retiredGate=bindRetiredSaveGate(retiredDialog,txt,()=>window.localStorage,()=>$('play').focus({preventScroll:true}))
@@ -1260,7 +1260,7 @@ async function boot(){
   // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
-    if(bladeTour?.film(dt))return
+    if(bladeTour?.film(dt)||duel.drawRescue(dt))return
     if(climbStairs.active&&(!stairContext()||!climbStairs.matches(map,player)))climbStairs.cancel()
     if(actorShot&&story.open){
       const shot=actorShot,finished=shot.clip.tick(elapsed,shot.progress)

@@ -1281,9 +1281,20 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     $('resolution').hidden=false
     $('resolution').querySelector('button').focus({preventScroll:true})
   }
+  // The opener is already pending. Spend normal cards on the sword contacts. The
+  // last thrust resolves any remaining wards, but the farewell waits for the wall.
+  function rescueHit(last){
+    while(s.openingLesson?.phase==='assist'){
+      trip.finishBeat(playingBeat)
+      const move=trip.assistBeat(s.openingLesson.step)
+      playingBeat=move?.step??null
+      if(!last||!move)return
+    }
+  }
   function runAssist(){
     const l=s.openingLesson
     toggleAuto(false);queued=null;demo=false;cancelDrag()
+    if(l.phase==='assist'&&(!l.step||l.pending)&&!reduced.matches)duel.prepareRescue()
     if(!l.introduced&&l.phase==='assist'){
       status()
       coach.portrait({title:translate('The greatsword','大剑出鞘'),pose:'guide',
@@ -1400,7 +1411,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     opening=true
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
-    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,insert:on=>hud.classList.toggle('insert',on)},trip,prepared)
+    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,rescueHit,rescueView:on=>{hud.hidden=on;$('allyTurn').hidden=true},
+      insert:on=>hud.classList.toggle('insert',on)},trip,prepared)
   }
   function end(switching=false,retryActor=null){
     let kept=false

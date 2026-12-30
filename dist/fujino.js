@@ -243,7 +243,7 @@ export function fujino(layer,button){
   }
   // Her final model, or the first one if that is all there is.
   const arrive=async()=>{await prepare();await dressing}
-  return {stand,prepare,arrive,parkForPractice,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene}}
+  return {stand,prepare,arrive,parkForPractice,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene},get skin(){return skin}}
 }
 
 // Sample Yinling's pose before the duel poses her own body, just like a mirror

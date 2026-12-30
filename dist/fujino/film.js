@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.js'
-import {V} from '../geometry.js'
+import {V,fade} from '../geometry.js'
 import {readOath,particles} from './particles.js'
 import {oath} from './oath.js'
 import {barrier} from './barrier.js'
@@ -74,11 +74,64 @@ function stone(scene,{shapes,rock,maps}){
   }
 }
 
-export async function lionOath(renderer,signal){
+// Borrow the opponent already standing in the court. Only the camera rig travels.
+function ember(scene,{impacts,blasts,final,wall:[,,plane]},skin){
+  const carrier=new T.Group(),wall=blasts.at(-1)
+  scene.add(carrier)
+  let actor,parent
+  const suits=[]
+  function clear(){
+    for(const {m} of suits)m.dispose()
+    suits.length=0
+  }
+  function pose(frame){
+    const f=frame[3],hit=impacts.findLast(t=>t<=f),dt=f-(hit??-100)
+    const launch=fade(f,final,final+7)*fade(f,wall,wall-5)
+    const kick=fade(dt,0,2)*(hit===final?1:fade(dt,10,3))
+    const crash=fade(f,wall-1,wall+1)
+    if(actor!==skin.scene){
+      clear()
+      actor=skin.scene
+      actor.traverse(o=>{
+        if(!o.isMesh)return
+        const original=o.material,m=original.clone()
+        display(m)
+        m.emissive.setHex(0xff8036)
+        suits.push({o,original,m})
+      })
+    }
+    parent=actor.parent
+    carrier.add(actor);carrier.visible=!!frame[7]
+    carrier.position.fromArray(frame[8])
+    // Her waist is narrower than the training target. Ease into the blade on each pass.
+    const high=fade(Math.abs(f-impacts[1]),13,0),turn=fade(Math.abs(f-impacts[4]),13,0)
+    const thrust=fade(f,impacts[6],final)*(1-fade(f,final,final+6))
+    carrier.position.x-=.15*high+.055*turn+.32*thrust
+    carrier.position.z-=.31*(1-fade(f,final,final+5))+.05*high+.08*thrust
+    carrier.position.z+=(plane-.43-carrier.position.z)*fade(f,wall-3,wall)
+    carrier.rotation.set(0,Math.PI+.08,0)
+    carrier.rotateX(-.12*kick-.55*launch+.14*crash)
+    carrier.rotateZ(.07*kick+.28*launch)
+    carrier.rotateY(-.43*launch)
+    carrier.scale.setScalar(1.1)
+    skin.sample('Idle',Math.min(f,wall)/30)
+    if(kick)skin.reel(.41*kick-.55*crash,.13*kick,(hit===165?.36:-.16)*kick)
+    for(const {o,m} of suits){m.emissiveIntensity=frame[9];o.material=m}
+  }
+  pose.restore=()=>{
+    if(!parent)return
+    for(const {o,original} of suits)o.material=original
+    parent.add(actor);parent=null
+  }
+  pose.dispose=clear
+  return pose
+}
+
+export async function lionOath(renderer,signal,opponent){
   const data=await readOath(signal)
   signal.throwIfAborted()
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,16/9,.028,450)
-  const stage=arena(scene),sparks=particles(scene,data),target=stone(scene,data)
+  const stage=arena(scene),sparks=particles(scene,data),target=opponent?ember(scene,data,opponent):stone(scene,data)
   for(const [g,t,color] of data.walls){
     scene.add(new T.Mesh(data.shapes[g],new T.MeshBasicMaterial({map:data.maps[t],color,side:T.DoubleSide})))
   }
@@ -140,6 +193,7 @@ export async function lionOath(renderer,signal){
       view.expose(f,f>=data.blasts.at(-1)+6?4.5:head.distanceTo(camera.position),skin.tier==='full')
     }finally{
       renderer.localClippingEnabled=clip;renderer.shadowMap.needsUpdate=refresh
+      target.restore?.()
       costume.dress(false);parent.add(actor)
       // Don't keep a previous quality tier in the renderer's transparent draw list.
       const list=renderer.renderLists.get(scene,0)
@@ -147,10 +201,12 @@ export async function lionOath(renderer,signal){
     }
     return true
   }
-  return {draw,dispose(){
+  const impacts=data.impacts.map(hit=>data.frames.findIndex(row=>row[3]>=hit)/60)
+  return {draw,impacts,dispose(){
     quiet()
     if(sound){document.removeEventListener('visibilitychange',quiet);sound.removeAttribute('src');sound.load()}
     costume?.dispose();costume=null
+    target.dispose?.()
     view.dispose();disposeTree(scene)
     for(const map of data.maps)map.dispose()
   }}

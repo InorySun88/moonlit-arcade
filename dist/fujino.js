@@ -3,9 +3,10 @@ import {V,PI,clamp,fade,sin} from './geometry.js'
 import {characterModel,assistClip,behind,modelTier} from './character-model.js'
 import {contact} from './magic.js'
 import {arcAt,footwork,gesture} from './strikes.js'
-import {steps} from './kata.js'
+import {steps,pose,feet,slopes,stances} from './kata.js'
 import {weaponArms} from './yinling.js'
 import {gaits,wear,strideLength} from './locomotion.js'
+import {joints as gaitJoints} from './locomotion-data.js'
 
 // Mesh resources belong to the district. Each rig owns its skeleton and textures.
 export function resident(layer,id,ready,remove,releaseView=()=>{}){
@@ -133,7 +134,7 @@ export function fujino(layer,button){
       o.frustumCulled=on
     }
   }
-  let mixer,head,turn=0,site,fighter,skin,dressing
+  let mixer,head,turn=0,site,fighter,skin,dressing,refitRun
   // Across rooms keep the current body. Lower presets still release Full immediately; a
   // higher preset waits until her next post, scene or support call. Never refetch per step.
   let offPost=false,retainedTier=null
@@ -154,13 +155,18 @@ export function fujino(layer,button){
     if(!model.animations.length||!['head','pelvis','Lionheart','right arm','left arm','right elbow','left elbow','right hand','left hand'].every(k=>model.getObjectByName(k)))throw Error('藤乃助战骨架不完整')
     head=model.getObjectByName('head')
     mixer=rig
-    skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})},undefined,undefined,quality)
+    skin=characterModel('fujino',stand,on=>{
+      model.visible=!on;body=[]
+      if(refitRun&&skin.scene)refitRun(skin.scene)
+      else fighter?.refit(skin.scene)
+      skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})
+    },undefined,undefined,quality)
     globalThis.addEventListener?.('online',reconnect)
     dressing=skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
-    mixer=head=site=fighter=dressing=retainedTier=null;turn=0;offPost=false
+    mixer=head=site=fighter=dressing=retainedTier=refitRun=null;turn=0;offPost=false
   },()=>{
     globalThis.removeEventListener?.('online',reconnect)
     skin?.stop();skin=null
@@ -174,6 +180,7 @@ export function fujino(layer,button){
       if(!button.hidden)button.hidden=true
       return
     }
+    refitRun=null
     fighter?.releasePose()
     if(post!==site){
       fighter?.restore();fighter=null
@@ -226,8 +233,19 @@ export function fujino(layer,button){
         body.at(1,phase)
       }
       sample(stand.children[0],false);sample(skin?.scene,true)
+      // A tier can arrive between ticks, after the duel has posed the player.
+      // The shared gait writes to her skeleton, so return it exactly as found.
+      refitRun=view=>{
+        const saved=gaitJoints.map(name=>{
+          const b=hero.rig.getObjectByName(name)
+          return [b,b.position.clone(),b.quaternion.clone()]
+        })
+        try{sample(view,true)}
+        finally{for(const [b,p,q] of saved){b.position.copy(p);b.quaternion.copy(q)}}
+      }
       return
     }
+    refitRun=null
     // A Continue at the draw restarts presentation, not the committed card.
     const at=t-arrival
     // The release and the field fallback use the same authored body and
@@ -246,11 +264,41 @@ export function fujino(layer,button){
   return {stand,prepare,arrive,parkForPractice,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene}}
 }
 
+// Continue Draw with the right boot forward. Lower the hilt beside her waist,
+// then push off the rear foot and bring the point through the mark.
+function lowThrust(clip,field){
+  const {impact,track}=clip,guard=stances.guard.greatsword
+  const drawn=pose(guard,feet('r',21,15.5,16.5,0),{
+    x:-1,y:1.2,z:1.7,turn:-.17,coil:-.16,lean:.02,bow:.035,lx:16.1,lw:.31,
+    ax:-12,ay:30,az:35,ap:.91,aw:.45,ar:.09,slide:-.13})
+  const load=pose(guard,feet('r',17,35,14,.12),{
+    x:-3,y:26,z:-12,turn:-.67,coil:-.41,lean:.2,bow:.11,
+    ax:-35,ay:16,az:20,ap:.14,aw:.12,ar:1.2})
+  const strike=pose(guard,feet('r',50,43,12,.55),{
+    y:28,z:10,turn:.24,coil:.14,lean:.43,bow:.10,
+    ax:-5,ay:38,az:68,ap:.01,aw:.016,ar:1.3})
+  // Without a GLB the draw ends in the field rig's higher, wider guard.
+  const start=field?pose(drawn,{x:-.5,y:3,z:2.7,turn:-.19,lean:.04,tilt:-.02,bow:.06,
+    rx:-17.5,rz:24,lx:16.5,lz:-23,lp:.09,lw:.26,ax:-8.3,ay:43.9,az:30,ap:.722,aw:.405,ar:.316,slide:-.139}):drawn
+  const keys=[{t:0,v:start},
+    {t:impact*.27,v:pose(drawn,{y:13,z:-3,turn:-.48,coil:-.27,ax:-30,ay:26,az:32,ap:.48,aw:.2,ar:.63,slide:-.15,lz:-27})},
+    {t:impact-.3,v:load},
+    {t:impact-.18,v:pose(load,{y:31,z:-16,turn:-.76,coil:-.42,ay:14,az:17,ap:.18})},
+    {t:impact-.086,v:pose(load,{y:29,z:-5,turn:-.21,coil:-.44,ax:-31,ay:20,az:35,rz:32,ap:.12})},
+    {t:impact,v:strike},
+    {t:impact+.074,v:pose(strike,{y:29,z:16,lean:.50,az:71})},
+    {t:impact+.235,v:pose(strike,{y:17,z:3,bow:.06,turn:-.16,coil:-.15,ax:-17,ay:31,az:44,ap:.3,lean:.16,rz:27,lz:-29})},
+    {t:clip.span,v:pose(guard,{ax:-17,az:24,ap:2.32,aw:-.12})}]
+  return {...clip,field,ready:keys[0],track:{...track,keys,slopes:slopes(keys)}}
+}
+
 // Sample Yinling's pose before the duel poses her own body, just like a mirror
 // attacker. Keep Fujino's bone lengths, her armour and her real wrist attachment.
 function lionheart(stand,hero){
   const [model,shadow]=stand.children,find=name=>model.getObjectByName(name)
   const hips=find('pelvis'),sourceHips=hero.root.getObjectByName('pelvis'),sword=find('Lionheart'),joints=[]
+  let played,thrust,drape=0
+  const sleeveAxis=V(.8,.2,.54).normalize()
   model.traverse(b=>{
     if(!b.isBone)return
     const source=hero.root.getObjectByName(b.name)
@@ -262,12 +310,12 @@ function lionheart(stand,hero){
   // The field sword points down its local -Y, the combat grip points along +Z.
   const raised=new T.Quaternion().setFromAxisAngle(V(1,0,0),-PI/2)
   const planted=sword.getWorldQuaternion(new T.Quaternion()).premultiply(stand.quaternion.clone().invert())
-  const wrist=new T.Quaternion(),aim=new T.Quaternion()
+  const wrist=new T.Quaternion(),aim=new T.Quaternion(),shaft=V(0,0,1)
   const toWrist=()=>arms[0].hand.getWorldQuaternion(wrist).invert().multiply(stand.quaternion)
   // Both game exports use the field rig, but GLTFLoader sanitises spaces in
   // node names. Keep translations/bind lengths on each body; only the pelvis
   // and the sword travel. Restore the mixer's values before sampling again.
-  const fitted=new WeakMap(),swordAxis=V(1,0,0),offset=V(),basis=new T.Quaternion()
+  const fitted=new WeakMap(),swordAxis=V(1,0,0),offset=V(),carry=V(),basis=new T.Quaternion()
   let covered
   function releasePose(){
     if(!covered)return
@@ -281,11 +329,27 @@ function lionheart(stand,hero){
     if(!links){
       links=[{from:model,to:view},...[...joints.map(j=>j.b),sword].map(from=>({from,to:view.getObjectByName(from.name.replaceAll(' ','_'))}))]
         .filter(l=>l.to).map(l=>({...l,q:new T.Quaternion(),p:[model,hips,sword].includes(l.from)?V():null}))
+      // Only the releases have these skinning helpers. Their clips bisect the
+      // bend, but Guard no longer matches the limbs solved for a tutorial card.
+      for(const side of ['right','left'])for(const [joint,arc] of [['shin','knee'],['elbow','elbow']]){
+        const from=find(side+' '+joint),to=view.getObjectByName(side+'_'+arc+'_arc')
+        if(from&&to)links.push({from,to,q:new T.Quaternion(),bend:true})
+      }
+      const sleeve=view.getObjectByName('Hanging_sleeve')
+      if(sleeve)links.push({to:sleeve,q:new T.Quaternion(),cloth:true})
       fitted.set(view,links)
     }
-    for(const {from,to,q,p} of links){q.copy(to.quaternion);to.quaternion.copy(from.quaternion);if(p){p.copy(to.position);to.position.copy(from.position)}}
+    for(const {from,to,q,p,bend,cloth} of links){
+      q.copy(to.quaternion)
+      if(cloth){if(drape)to.rotateOnAxis(sleeveAxis,drape)}
+      else if(bend)to.quaternion.identity().slerp(from.quaternion,.5)
+      else to.quaternion.copy(from.quaternion)
+      if(p){p.copy(to.position);to.position.copy(from.position)}
+    }
     covered=links
   }
+  // A tier can finish loading between two calls to assist, even while paused.
+  function refit(view){if(covered&&covered[0]?.to!==view)showPose(view)}
   function restore(){
     releasePose()
     for(const {b,idle} of joints)b.quaternion.copy(idle)
@@ -313,20 +377,54 @@ function lionheart(stand,hero){
     shadow.position.y=.016-lift
     const swing={family:'greatsword',motionPose:g,arc,feet,wind,follow,cast,
       swing:arc?.reach||0,hop:feet?.air||0,charge:.26+.74*drive}
-    if(c.track){if(arc)arc.aim=g.aim;swing.kata={clip:c,age:t,ghost:true}}
+    const driving=c.track&&c.id==='arts_oath_3'
+    if(c.track){
+      if(driving){
+        if(played!==c){played=c;thrust=lowThrust(c,!view)}
+        swing.ready=thrust.ready;swing.hold=1
+      }
+      if(arc)arc.aim=g.aim
+      swing.kata={clip:driving?thrust:c,age:t,ghost:true}
+    }
     hero.combat(clock,swing)
     for(const {b,source,idle,arm} of joints)if(!arm)b.quaternion.slerpQuaternions(idle,source.quaternion,stance)
     hips.position.copy(sourceHips.position).multiplyScalar(.01).lerp(rest,1-stance)
+    let front=0
     if(c.track){
+      const join=1-fade(t,0,.29)
+      const hold=driving?fade(t,c.span,c.impact+.26):0
+      const push=fade(t,c.impact-.12,c.impact)
+      const recoil=fade(t,c.impact+.08,c.impact+.25)
+      const field=driving&&thrust.field
+      const brace=field?hold*fade(t,0,.22):hold
+      // Carry the low draw in front of the hip, instead of turning the rear wrist back.
+      // Blend out before contact. Both palms move together with the actual sword.
+      const gather=driving?fade(t,.12,.32)*(1-fade(t,.44,.59)):0
+      if(gather)carry.set(0,-.028,.105).applyQuaternion(aim.copy(hero.rig.quaternion).invert()).multiplyScalar(gather)
+      const rear=-.12*gather+hold*(-2.5-.65*push+(field?-1.11:.85)*join)
+      front=hold*(-1.32+(field?1.32:1.45)*join+1.39*push-.52*recoil)
       // Use the actual authored hand targets, not the old attack category.
       // Solve them with her arm lengths before applying the routine's root flip.
       basis.copy(hero.rig.getWorldQuaternion(aim)).invert()
       for(const [i,hand] of [hero.grip,hero.offhand].entries()){
         hero.rig.worldToLocal(hand.getWorldPosition(wristAt)).multiplyScalar(.01)
-        gripRotation.copy(basis).multiply(hand.getWorldQuaternion(aim));reachHand(arms[i],1)
+        gripRotation.copy(basis).multiply(hand.getWorldQuaternion(aim))
+        // Roll each fist around its own grip on Lionheart, keeping the blade on course.
+        let pole
+        if(driving){
+          if(gather)wristAt.add(carry)
+          const roll=i?rear:front,x=i?-grip.x:grip.x
+          wristAt.add(offset.set(x,grip.y,0).applyQuaternion(gripRotation))
+          gripRotation.multiply(aim.setFromAxisAngle(shaft,roll))
+          wristAt.sub(offset.set(x,grip.y,0).applyQuaternion(gripRotation))
+          pole=i?offset.set(.77+brace*(.6-.15*join),-.91+.47*brace*join,-.746+brace*(2.35-1.8*push-.85*join)-1.1*gather)
+                :offset.set(-.77-1.1*brace,-.91+brace*(.66-.41*join),-.746+.42*brace)
+        }
+        reachHand(arms[i],1,pole)
       }
     }else weaponHands('greatsword',g,cast+.5*sin(PI*ready),0,0,0,false)
     sword.quaternion.copy(raised)
+    if(front)sword.quaternion.premultiply(aim.setFromAxisAngle(shaft,-front))
     if(ready<1){
       // Lift the point in character space while the hands change grip.
       aim.copy(toWrist()).invert().multiply(raised)
@@ -347,8 +445,10 @@ function lionheart(stand,hero){
         offset.set(x,y,z).applyQuaternion(stand.getWorldQuaternion(aim)).add(sword.getWorldPosition(wristAt))
         sword.position.copy(sword.parent.worldToLocal(offset))
       }
+      // The release sleeve trails the elbow through the lunge.
+      drape=driving?fade(t,c.impact-.1,c.impact)*fade(t,c.impact+.36,c.impact+.08):0
       showPose(view)
     }
   }
-  return {pose,restore,releasePose}
+  return {pose,restore,releasePose,refit}
 }

@@ -34,7 +34,7 @@ function bladeFX(parent,track,hits,contact){
   float a=1.-v.y, r=v.x;
   float fine=pow(max(0.,sin(r*82.+sin(r*117.)*1.5-a*4.+age*.23)),6.);
   float w=mix(.16,.73,pow(a,.69));
-  float m=smoothstep(w-.15,w+.23,r)*smoothstep(.96,.80,r);
+  float m=smoothstep(w-.15,w+.23,r)*(1.-smoothstep(.80,.96,r));
   float outer=.92-.08*pow(a,1.32)+.004*sin(a*17.+age*.5);
   float line=exp(-abs(r-outer)*117.)+.55*exp(-abs(r-outer+.044)*310.);
   float shine=exp(-abs(r-outer+.023)*22.);
@@ -51,7 +51,7 @@ function bladeFX(parent,track,hits,contact){
   float x=abs(v.x-.5)*2.,y=v.y;
   float glow=exp(-x*5.)+.2*exp(-x*2.);
   float fil=exp(-abs(x-.19*(1.-y*y*y))*64.);
-  float trim=smoothstep(.03,.13,y)*smoothstep(1.,.9,y);
+  float trim=smoothstep(.03,.13,y)*(1.-smoothstep(.9,1.,y));
   gl_FragColor=vec4((vec3(.93,.35,.068)*glow+vec3(1.,.89,.55)*fil)*trim,power);
  }`,{power:0}))
  const sweep=[[46,52,59,65],[88,91,97,102],[104,111,119,125],[121,125,132,135],[134,139,146,151],[151,160,171,178],[177,184,192,198],[194,198,206,213],[221,226,235,244],[246,251,259,264],[308,317,346,354],[351,355,361,369]]

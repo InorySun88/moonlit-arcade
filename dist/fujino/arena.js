@@ -77,7 +77,7 @@ export function arena(scene){
    float crest=rad-4.8+1.77*abs(sin(angle*4.));
    float lotus=rad-2.35+1.955*abs(cos(angle*4.));
    ring+=line(crest,.013)+line(crest-.14,.008)+line(lotus,.018)+line(lotus-.16,.006);
-   ring+=line(sin(angle*112.),.064)*smoothstep(.48,.43,abs(rad-6.71));
+   ring+=line(sin(angle*112.),.064)*(1.-smoothstep(.43,.48,abs(rad-6.71)));
    ring+=line(abs(sin(angle*12.))*.31+abs(rad-6.70)-.265,.023);
    col+=vec3(.62,.44,.22)*ring*.57*(.82+.26*f);
    for(int i=0;i<2;i++){

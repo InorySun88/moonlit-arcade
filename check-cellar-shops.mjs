@@ -200,6 +200,8 @@ for(const g of devices){
   if(g.edge)assert(!layout.clear(g.edge.x,g.edge.z,.29,0,g.edge.h),g.name)
   g.open=true
 }
+// This fixture tests settled passages, including the lowered oak bridge.
+world.update(new T.Vector3(layout.vintage.bridge.x,layout.vintage.bridge.h+1.68,layout.vintage.bridge.z),0)
 for(const a of layout.tiles.values())for(const {to:b} of a.links){
   const pos={x:a.x,y:a.h,z:a.z}
   layout.walk(pos,b.x-a.x,b.z-a.z)

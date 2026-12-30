@@ -213,7 +213,7 @@ export function createSatchel(trip,refresh,train){
     const sheet=document.getElementById('foeSheet'),pic=sheet.querySelector('img')
     const unit=s.battle?.enemies.find(e=>e.monsterId===id),stats=unit||d
     const role=d.fieldBoss?'巡逻首领':bossRole(id)
-    const soul=G.forms.byBoss[id],record=s.bestiary[id],follow=G.court.pursuit({monsterId:id,pursuitPower:unit?.pursuitPower},1)
+    const soul=G.forms.byEncounter[id],record=s.bestiary[id],follow=G.court.pursuit({monsterId:id,pursuitPower:unit?.pursuitPower},1)
     const move=(type,m)=>m?'<div><small>'+html(type)+'</small><strong>'+html(m.name)+'</strong><p>'+html(m.description)+'</p></div>':''
     pic.src=illustration(id,phase)
     pic.alt=d.name
@@ -223,7 +223,7 @@ export function createSatchel(trip,refresh,train){
       (id==='lord_0'?'<p>'+html(d.notes)+'</p>':'')+
       (d.bossRules?'<button class="designLink" aria-haspopup="dialog">角色设定图</button>':'')+
       '<p>'+(unit?'本场 Lv. '+unit.level:'基础数值')+'　生命 '+(unit?.maxhp||d.hp*(d.hpFactor||1))+'　基础攻击 '+stats.atk+'　基础防御 '+stats.def+'　基础速度 '+stats.speed+'</p>'+
-      (soul?'<p>领主首胜 · '+html(catalog.cards[soul.id].name+'（解锁固定连段助战）')+'</p>':'')+
+      (soul?'<p>'+html((soul.n===0?'隐藏绯月首胜 · ':'领主首胜 · ')+catalog.cards[soul.id].name+'（解锁固定连段助战）')+'</p>':'')+
       '<article>'+(d.randomSkills||[]).map(m=>move('常规',m)).join('')+
       (d.bossRules?move('追击',{name:follow.name,description:'每回合首次追击加热 '+follow.heat+'%，造成 '+Math.round(follow.power*100)+'% 攻击力的伤害。'}):'')+
       (d.thresholds||[]).map(m=>move(Math.round(m.hp*100)+'% 转阶',{name:m.title+'　·　'+m.name,description:m.bonus+'。'+m.description})).join('')+
@@ -308,7 +308,7 @@ export function createSatchel(trip,refresh,train){
   }
   function journal(){
     const history=s.logs.slice(0,32).map(v=>'<li>'+html(v.text||v)+'</li>').join('')
-    const all=Object.values(catalog.monsters).filter(d=>d.bossRules&&!d.raid)
+    const all=Object.values(catalog.monsters).filter(d=>d.bossRules)
     const entries=regions.filter(z=>all.some(d=>d.zone===z.id)).map(zone=>{
       const group=all.filter(d=>d.zone===zone.id),seen=group.filter(d=>s.bestiary[d.id]?.seen||s.bestiary[d.id]?.kills)
       const list=seen.map(d=>{

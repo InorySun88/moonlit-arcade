@@ -554,14 +554,15 @@ assert(!s.demoComplete&&!s.relics.includes('月影钥匙'))
 assert(s.lv>1)
 go(18);assert(j.interact().rest)
 for(const uid of Object.values(s.equipment))if(uid)while(j.dispatch({type:'upgrade',uid}).ok){}
-for(const id of [26,44,45,46]){
+go(83);assert.match(j.bossReason(),/月影钥匙/);assert(!j.interact().ok&&!s.battle)
+for(const id of [26,83,44,45,46]){
   go(18);assert(j.interact().rest)
   go(id);assert(j.interact().ok)
-  const expected=id===26?'lord_0':'secret_0_'+(id-44)
+  const expected=id===26?'lord_0':id===83?'secret_0_3':'secret_0_'+(id-44)
   assert.equal(s.battle.monsterId,expected)
   resolve()
   if(id===26){
-    assert(s.relics.includes('月影钥匙')&&s.bossCopies.boss_lord_0>0&&s.fragments.lord_0>0)
+    assert(s.relics.includes('月影钥匙')&&!s.bossCopies.boss_lord_0&&!s.souls.red.soul_lord_0&&s.fragments.lord_0>0)
     assert(!s.permanent.charmUnlocked)
     const replay=newRun(782347,{...storage}),site=map.zones.get(26).bossTile
     replay.begin()
@@ -573,6 +574,8 @@ for(const id of [26,44,45,46]){
     assert.match(replay.prompt(),/^再次挑战/)
     assert(!replay.state.battle&&replay.interact().ok)
     assert.equal(replay.state.battle.roomBossId,'lord_0')
+  }else if(id===83){
+    assert.equal(s.bossCopies.boss_lord_0,1);assert.equal(s.souls.red.soul_lord_0,1)
     const contract=newRun(782347,{...storage}),body=contract.state
     contract.begin()
     assert(contract.dispatch({type:'extraDeck',id:'boss_lord_0',delta:1}).ok)
@@ -593,11 +596,8 @@ for(const id of [26,44,45,46]){
 }
 const contracts=s.bossCopies.boss_lord_0
 go(83)
-assert(j.interact().ok)
-assert.equal(s.battle.monsterId,'secret_0_3')
-assert.equal(newRun(782347,{...storage}).state.battle.monsterId,'secret_0_3')
-resolve()
-assert.equal(s.bossCopies.boss_lord_0,contracts)
+assert.match(j.bossReason(),/重生/);assert(!j.interact().ok)
+assert.equal(contracts,1);assert.equal(s.souls.red.soul_lord_0,1)
 assert(s.bestiary.secret_0_3.kills&&s.bestiary.lord_0.kills)
 assert.equal(s.trials.evolution_boss_lord_0.stage,3)
 for(const kind of ['strike','enemy','portrait','vanish','warning','break'])assert(played.has(kind),kind)
@@ -605,15 +605,22 @@ console.log(won.length-5+' field encounters, lord victory, independent peony due
 
 
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
-const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
-const raids=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].raid)
-assert(raids.includes('raid_bellwarden')&&raids.every(id=>playable.has(id)))
-assert.equal(playable.size,128+raids.length)
+await import('./check-rimepyre.mjs')
+await import('./check-tidemaw.mjs')
+await import('./check-bellwarden.mjs')
+const {isPracticeRaid}=await import('./dist/rules/practice-raids.js')
+const roster=opponents.flat()
+// The 128 ground rigs share plates and foot contacts. Raid GLBs have their own rig checks.
+const playable=new Set(roster.filter(id=>!isPracticeRaid(id))),landings=new Set(),performances=new Map()
+assert.equal(new Set(roster).size,roster.length)
+assert(roster.includes('raid_vesperlich')&&roster.includes('raid_rimepyre')&&roster.includes('raid_tidemaw')&&roster.includes('raid_bellwarden'))
+assert.equal(playable.size,128)
+assert.equal(roster.length,132)
 assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
   const hashes=new Set()
-  for(const id of playable){
+  for(const id of roster){
     const bytes=fs.readFileSync('dist/'+image(id))
     assert.equal(bytes.toString('ascii',8,12),'WEBP',id)
     const hash=createHash('sha256').update(bytes).digest('hex')
@@ -622,8 +629,7 @@ for(const image of [likeness,id=>'./designs/'+id+'.webp']){
   }
 }
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
-// Standalone GLB raids exercise their own rigs in check-cast-release.
-const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0&&!catalog.monsters[id].raid)
+const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
 assert.equal(regional.length,113)
 for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2","secret_0_3"]){
  const m=createFoe(id,mat)
@@ -763,10 +769,10 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
  }
  m.release()
 }
-assert.equal(landings.size,playable.size-raids.length)
-for(const [key,tracks] of performances)assert.equal(tracks.size,landings.size,'duplicate motion · '+key)
-console.log(performances.size*landings.size+' post-break trajectories, both recoveries, foot clearance and returns to guard passed.')
-console.log(landings.size+' distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
+assert.equal(landings.size,playable.size)
+for(const [key,tracks] of performances)assert.equal(tracks.size,playable.size,'duplicate motion · '+key)
+console.log(performances.size*playable.size+' post-break trajectories, both recoveries, foot clearance and returns to guard passed.')
+console.log(playable.size+' distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
 
 // Sample the two actual combat cameras, including skip, phase change and release.
 const vs=newRun(36,null)
@@ -1076,7 +1082,7 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
   assert(foe.position.y<.01,id+' still airborne')
   duel.close()
 }
-for(const id of playable){
+for(const id of roster){
   const drill=practice(field.state)
   drill.match(id,'repeat',2)
   const b=drill.state.battle,e=b.enemies[0]
@@ -1086,7 +1092,7 @@ for(const id of playable){
   assert.equal(drill.opening?.id,'phase_2')
   assert.equal(e.violet,G.court.shieldSize(e))
   assert.equal(e.hp,Math.round(e.maxhp*.4))
-  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_')||raids.includes(id))
+  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_')||id==='raid_vesperlich'||id==='raid_bellwarden')
   for(const stage of [4,5]){
     drill.match(id,'infinite',stage)
     const unit=drill.state.battle.enemies[0]
@@ -1103,34 +1109,6 @@ for(const id of playable){
     assert(!unit.enemyBlock&&!unit.violet)
   }
 }
-// Let real cards interrupt the three bells, then let an unanswered last bell through.
-for(const [seed,phase,expected] of [[3,0,'win'],[1,3,'lose']]){
-  const hero=G.newGame(seed,'all-cards'),saved=JSON.stringify(hero),raid=practice(hero)
-  raid.choose('oboro')
-  raid.match('raid_bellwarden','raid',phase)
-  const s=raid.state,b=s.battle,end={type:'endTurn'}
-  assert(opponents[1].includes(b.monsterId)&&raid.trial&&!b.freePractice)
-  let breaks=0
-  for(let n=0;n<110&&!raid.receipt;n++){
-    const hint=phase?-1:G.combos.hint(s)
-    const index=hint>=0?hint:b.hand.findIndex((_,i)=>!G.cardReason(s,i))
-    const result=raid.dispatch(index<0||phase&&(!n||b.cardsPlayed)?end:{type:'play',index})
-    assert(result.ok)
-    breaks+=result.events.filter(e=>e.type==='shield-break').length
-    if(!n&&phase){
-      const hits=result.events.filter(e=>e.type==='damage'&&e.skillId==='phase_3')
-      assert.equal(hits.length,2)
-      assert.equal(s.hp,s.maxhp-hits[0].hp-hits[1].hp)
-    }
-  }
-  assert.equal(raid.receipt?.outcome,expected)
-  if(!phase)assert.equal(breaks,3)
-  assert(!raid.dispatch(end).ok)
-  raid.match()
-  assert(!raid.receipt&&raid.state.hp===hero.maxhp&&raid.startPhase===phase)
-  assert.equal(JSON.stringify(hero),saved)
-}
-console.log('Bellwarden: paid deck, interruptions, double impact, win, defeat, retry and campaign isolation passed.')
 // Keep the counter exercise independent of the number and order of rivals.
 const drill=practice(field.state)
 for(const mode of ['repeat','infinite']){

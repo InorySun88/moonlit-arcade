@@ -73,6 +73,11 @@ function checkSettledCycle(mode){
     assert.equal(rewards(s),balance,'no second settlement or change to the win record')
   }
   let j=resume(),s=j.state
+  // Migration keeps the actual player's old Feiyue rewards. Do not infer any
+  // additional contract/assist from the new chapter marker or a saved bestiary.
+  const fox=a=>[a.bossCopies.boss_lord_0,a.souls.red.soul_lord_0,a.summonOwned.boss_lord_0,a.bossGrowth.boss_lord_0]
+  assert.deepEqual(clone(fox(s)),clone(fox(saved.state)))
+  assert(G.partyAssists.roster(s).some(p=>p.id==='lord_0'))
   const balance=rewards(s),setRemaining=ms=>{s.serverClockOffset=won.readyAt-Date.now()-ms}
   assert.deepEqual(clone(j.receipt),saved.receipt)
   setRemaining(120000)
@@ -112,6 +117,16 @@ function checkSettledCycle(mode){
   assert.deepEqual(clone(s.fragments),saved.state.fragments)
 }
 for(const mode of ['all-cards','challenge'])checkSettledCycle(mode)
+// Existing rewards remain intact above. A new payout must be the actual
+// hidden encounter: not the retired throne, a stale drop table, or practice.
+const source=(id,node,roomKind,snapshot,extra)=>G.forms.winSource({roomBossId:id,zone:0,node,roomKind,monsterData:{[id]:snapshot},...extra},id)?.id
+const oldFox={name:'九尾妖姬·绯月',bossCard:'boss_lord_0'},beast={name:'裂城兽',bossCard:'boss_lord_0'},hidden={name:'绯月·九尾花魁'}
+assert.equal(source('lord_0',43,'boss',oldFox),undefined)
+assert.equal(source('lord_0',43,'boss',beast),undefined);assert.equal(source('lord_0',26,'boss',beast),undefined)
+assert.equal(source('secret_0_3',83,'hidden',hidden),'soul_lord_0')
+for(const override of [{freePractice:true},{sparring:true},{zone:1},{roomBossId:'lord_0'}])
+  assert.equal(source('secret_0_3',83,'hidden',hidden,override),undefined)
+
 
 const board=(stat,more)=>goals({turn:3,challengeStats:{cards:0,damage:0,steals:0,breaks:0,...stat},challengeTargets:[{id:'n',name:'不依赖药剂',metric:'noPotion',fragments:1},...pool],...more}).split('</p>').map(l=>l.replace('<p>',''))
 assert.deepEqual(board({}).slice(0,6),['✓ 不依赖药剂　本场不用药剂　·　碎片 × 1','✓ 迅捷决斗　回合 ≤ 12，现在 3　·　碎片 × 2','✓ 精准防守　受伤 ≤ 80，现在 0　·　碎片 × 2',

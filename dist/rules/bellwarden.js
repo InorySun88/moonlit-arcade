@@ -7,7 +7,7 @@ export function bellwarden(base,technique){
     [key,{...p,art:art+(key==='normal'?'':'_'+key)+'.webp'}]))
   const {kind,weakness,resist,pattern,bossRules,levelScaling,imbalance}=base
   return {id,name:'熔钟铁巨人',zone:1,classification:'boss',raid:true,kind,weakness,resist,pattern,
-    hp:680,atk:14,def:6,speed:91,levelScaling,imbalance,
+    hp:680,hpFactor:7,atk:14,def:6,speed:91,levelScaling,imbalance,
     bossRules:{...bossRules,ragePerTurn:52,rageFromDamage:95,burstSpeed:1.22},art:phases.normal.art,phases,
     notes:'凯旋大道上，守军曾熔掉最后一口城钟，铸了一把断桥剑。那夜之后，每逢钟响，石路便往下沉一寸。',
     randomSkills:[technique('bell_slash',['拖刃横斩',1.1]),technique('bell_ram',['盾肩冲撞',1.24]),

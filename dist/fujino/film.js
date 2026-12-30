@@ -50,7 +50,16 @@ function wardrobe(scene,actor,data){
   layer.traverse(o=>display(o.material))
   scene.add(layer)
   return {actor,nodes,trace,wall,
-    dress(on){for(const {o,original,m} of outfits)o.material=on?m:original},
+    dress(on){
+      for(const suit of outfits){
+        const {o,original,m}=suit
+        // The explorer caches idle bounds at Fujino's post; the moving Oath
+        // bones leave those spheres during camera cuts. Borrow without culling.
+        if(on){suit.culled=o.frustumCulled;o.frustumCulled=false}
+        else o.frustumCulled=suit.culled
+        o.material=on?m:original
+      }
+    },
     dispose(){
       for(const {m} of outfits)m.dispose()
       disposeTree(layer)
@@ -201,8 +210,12 @@ export async function lionOath(renderer,signal,opponent){
     }
     return true
   }
-  const impacts=data.impacts.map(hit=>data.frames.findIndex(row=>row[3]>=hit)/60)
-  return {draw,impacts,dispose(){
+  const at=clock=>data.frames.findIndex(row=>row[3]>=clock)/60
+  const impacts=data.impacts.map(at)
+  // The mandatory closing poses are sampled even after a long frame.
+  const closing=[data.frames.findLastIndex(row=>row[4]===data.final)/60,
+    at(data.blasts.at(-1)),at(data.touch),(data.frames.length-1)/60]
+  return {draw,impacts,closing,dispose(){
     quiet()
     if(sound){document.removeEventListener('visibilitychange',quiet);sound.removeAttribute('src');sound.load()}
     costume?.dispose();costume=null

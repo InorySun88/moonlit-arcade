@@ -807,6 +807,59 @@ let played=0,lent=0
     }
     assert(room>.1,'idle leaves its sphere: '+room)
     assert(meshes.every((o,i)=>o.frustumCulled&&o.boundingSphere.center.equals(centres[i])))
+    // Reuse the real field body, including its measured idle spheres, as the
+    // opening film does. The film must render her, not just the enemy, and
+    // return every mesh's original render state to the field.
+    const {lionOath}=await import('./dist/fujino/film.js')
+    const host=new T.Group(),opponent=characterModel('court_ember',host)
+    await opponent.start();assert(opponent.scene)
+    const actor=guide.skin.scene,options=meshes.map(o=>[o.material,o.frustumCulled])
+    const owner=actor.parent,serve=globalThis.fetch,load=T.TextureLoader.prototype.loadAsync
+    let target=null,viewport=new T.Vector4(0,0,960,540),seen=0,fail=false
+    const renderer={
+      localClippingEnabled:false,shadowMap:{needsUpdate:false},
+      getSize:v=>v.set(960,540),getPixelRatio:()=>1,
+      getRenderTarget:()=>target,setRenderTarget:v=>{target=v},
+      getViewport:v=>v.copy(viewport),setViewport:(...v)=>{if(v.length===1)viewport.copy(v[0]);else viewport.set(...v)},
+      render(scene,camera){
+        if(!scene.isScene)return
+        if(fail)throw Error('test film draw interruption')
+        scene.updateMatrixWorld(true);camera.updateMatrixWorld(true)
+        const point=actor.getObjectByName('head').getWorldPosition(new T.Vector3()).project(camera)
+        const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+        if(Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1){
+          seen++
+          assert(actor.visible&&meshes.some(o=>o.visible&&(!o.frustumCulled||frustum.intersectsObject(o))),'film culled the entire character in frame')
+        }
+        assert(meshes.every(o=>!o.frustumCulled),'film reuses the field idle bounds during an attack')
+      },
+      renderLists:{get:()=>({init(){},finish(){}})}
+    }
+    globalThis.fetch=(u,o)=>String(u).endsWith('/fujino-oath.bin')?
+      Promise.resolve(new Response(readFileSync(new URL('./dist/art/fujino-oath.bin',import.meta.url)))):serve(u,o)
+    T.TextureLoader.prototype.loadAsync=async()=>new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
+    let shot
+    function restored(){
+      assert.equal(actor.parent,owner);assert.equal(opponent.scene.parent,host)
+      assert(meshes.every((o,i)=>o.material===options[i][0]&&o.frustumCulled===options[i][1]))
+      assert.equal(renderer.localClippingEnabled,false);assert.equal(renderer.shadowMap.needsUpdate,false)
+      assert.equal(target,null)
+    }
+    try{
+      shot=await lionOath(renderer,new AbortController().signal,opponent)
+      for(const frame of [0,60,90,150,300,450,570,750,845]){
+        assert(shot.draw(guide.skin,frame/60,false));restored()
+      }
+      assert(seen>0)
+      fail=true
+      assert.throws(()=>shot.draw(guide.skin,1,false),/test film draw interruption/)
+      restored()
+    }finally{
+      shot?.dispose();globalThis.fetch=serve;T.TextureLoader.prototype.loadAsync=load
+      opponent.stop()
+    }
+    // Restore the field sample before the pre-existing ordinary assist test.
+    step(0)
     guide.assist(hero,new T.Vector3(2,0,0),1.5,{entry:1,kind:'assist',hits:[]},0,0)
     assert(meshes.every(o=>!o.frustumCulled))
     layer.children[0].removeFromParent()
@@ -899,3 +952,4 @@ let played=0,lent=0
   globalThis.fetch=models
 }
 console.log('PASS: '+Object.keys(sizes).length+' real lightweight/full pairs, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')
+

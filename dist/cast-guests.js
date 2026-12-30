@@ -11,16 +11,32 @@ export const newGuests={
 }
 export function castGuest(hero,id){
   const meta=newGuests[id],holder=new T.Group()
-  let live=false,unclaimed=true,stride,newStride
-  const skin=characterModel(id,holder,on=>{if(live)hero.rig.visible=!on})
+  let live=false,unclaimed=true,stride,newStride,cloth,fitSosuke
+  function fit(){
+    if(fitSosuke&&cloth?.scene!==skin.scene)
+      cloth=skin.scene?.getObjectByName('LeftMantle')&&fitSosuke(skin.scene)
+  }
+  const skin=characterModel(id,holder,on=>{
+    if(live)hero.rig.visible=!on
+    fit()
+  })
   const actor={...meta,freeOnly:true,portrait:'./art/card_weapon_'+meta.family+'.webp',
     show(){unclaimed=false;live=true;hero.root.add(holder);skin.visible(true);hero.rig.visible=!skin.scene;skin.start()},
     hide(){live=false;skin.stop();stride.stop();holder.removeFromParent();hero.rig.visible=true},
-    walk(t,dt,speed){skin.visible(true);stride.walk(t,dt,speed)},
+    walk(t,dt,speed){
+      skin.visible(true)
+      const body=cloth&&stride.body
+      cloth?.track(body)
+      stride.walk(t,dt,speed)
+      cloth?.fit(!!body)
+    },
     drawCast(t,p){
       skin.visible(!p.eyeView)
-      const c=p.castAction
-      skin.play(t,c?cardMotion(id,c,skin.has):null,motions[id].grip)
+      cloth?.stance.restore()
+      const c=p.castAction,take=c?cardMotion(id,c,skin.has):null
+      skin.play(t,take,motions[id].grip)
+      if(take&&!p.eyeView&&!c.magic)cloth?.stance.apply(c)
+      cloth?.fit(false)
     }}
   if(id==='yayoi'){
     const rewind=skin.enablePracticeRetry()
@@ -33,10 +49,15 @@ export function castGuest(hero,id){
   }
   // Before show(), the picker alone owns this off-scene preview. On cancel,
   // unsubscribe immediately; characterModel also disposes a late GLTF parse.
-  const ready=Promise.all([skin.start(),import('./locomotion.js')]).then(([ok,{dress,gaits}])=>{
+  const ready=Promise.all([skin.start(),import('./locomotion.js'),
+    id==='sosuke'?import('./sosuke-stance.js'):null]).then(([ok,{dress,gaits},kit])=>{
     newStride=()=>dress(skin,hero,gaits[id]);stride=newStride()
-    if(!ok){if(unclaimed)skin.stop();throw Error('Guest model unavailable: '+id)}
+    if(!ok)throw Error('Guest model unavailable: '+id)
+    if(kit){fitSosuke=kit.sosukeCloth;fit()}
     return {id,avatar:hero,actor}
+  }).catch(error=>{
+    if(unclaimed)skin.stop()
+    throw error
   })
   return {ready,discard(){
     if(!unclaimed)return false

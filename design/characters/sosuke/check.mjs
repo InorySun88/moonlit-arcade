@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs'
 import {loadTestRules} from '../../../load-test-rules.mjs'
 import {modelFile} from '../../../dist/character-assets.js'
 import {cardMotion} from '../../../dist/card-motions.js'
+import {checkSosukeRig} from '../../../check-sosuke-rig.mjs'
+import {setModelQuality} from '../../../dist/character-model.js'
 
 const read=path=>readFileSync(new URL('../../../dist/'+path,import.meta.url))
 loadTestRules(path=>read(path).toString())
@@ -12,14 +14,19 @@ const {G}=await import('../../../dist/rpg.js')
 const {disciplines,practice}=await import('../../../dist/practice.js')
 const {cues}=await import('../../../dist/duel.js')
 
+// Exercise the live guest, including the transition from a fitted step to a card.
+const nativeFetch=globalThis.fetch
+globalThis.self??=globalThis
+globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
+globalThis.fetch=async(url,opts)=>String(url.url??url).startsWith('blob:')?nativeFetch(url,opts):new Response(readFileSync(url))
 let reference
 for(const tier of ['lite','full']){
   const file=modelFile('sosuke',tier),bytes=read('art/cast/'+file)
   const g=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
   assert.equal(g.skins.length,1)
   const joints=g.skins[0].joints.map(i=>g.nodes[i].name)
-  assert.equal(joints.length,43)
-  assert.equal(new Set(joints).size,43)
+  assert.deepEqual(joints.slice(43),['LeftMantle','RightMantle','LeftCuff','RightCuff'])
+  assert.equal(new Set(joints).size,47)
   assert.equal(g.animations.length,24)
   // Both tiers drive the same rig and face on the same clock, even during a strike.
   const bin=28+bytes.readUInt32LE(12)
@@ -47,7 +54,7 @@ for(const tier of ['lite','full']){
   const clips=new Map(g.animations.map(a=>[a.name,a]))
   assert(clips.get('Idle').channels.some(c=>c.target.node===node&&c.target.path==='weights'))
   const moves=new Set()
-  let casts=0,contacts=0,follows=0
+  let casts=0,contacts=0,follows=0,thrust,sweep,crane,banner
   for(const [school,d] of Object.entries(disciplines)){
     if(d.family!=='spear')continue
     for(const id of d.cards){
@@ -58,6 +65,10 @@ for(const tier of ['lite','full']){
       const strikes=cues(res.events,action,false,undefined,{family:'spear'}).filter(c=>c.kind==='strike')
       assert.equal(strikes.length,1,id)
       const [c]=strikes
+      if(id==='tech_spear')thrust=c
+      if(id==='arts_relay_7')sweep=c
+      if(id==='arts_gale_3')crane=c
+      if(id==='arts_banner_2')banner=c
       const sample=age=>cardMotion('sosuke',{...c,id:c.artId||c.id,age},name=>clips.has(name))
       if(c.magic){
         assert.equal(sample(c.span*.486)?.[0],'Tassels',id)
@@ -79,5 +90,7 @@ for(const tier of ['lite','full']){
     }
   }
   assert.deepEqual([moves.size,contacts,casts,follows],[20,28,7,3])
-  console.log(file,'expressions, 20 attacks, 28 contacts, 7 casts and 3 follow-ups passed')
+  setModelQuality(tier==='lite'?'1':'2')
+  await checkSosukeRig(tier,thrust,sweep,crane,banner)
+  console.log(file,'cloth, expressions, 20 attacks, 28 contacts, 7 casts and 3 follow-ups passed')
 }

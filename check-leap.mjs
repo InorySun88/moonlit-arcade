@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from './dist/vendor/three.js'
 import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
+import {readSkeleton} from './dist/locomotion.js'
 import {playableYinling} from './dist/yinling-model.js'
 import {buildMap} from './dist/area.js'
 import {buildCastle} from './dist/castle.js'
@@ -17,13 +18,13 @@ globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
 const at=f=>new URL('./dist/'+f,import.meta.url),V=()=>new T.Vector3(),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const glb=readFileSync(at('art/yinling/Yinling-Field.glb'))
 const hero=playableYinling(await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),''))
-const bones={},joints=['pelvis','head','right hand','left hand','right foot','left foot']
-hero.root.getObjectByName('Yinling playable model').children[0].traverse(o=>{if(o.isBone)bones[o.userData.name||o.name]=o})
+const joints=['pelvis','head','right hand','left hand','right foot','left foot']
+const {bones}=readSkeleton(hero.root.getObjectByName('Yinling playable model'))
 const map=buildMap(JSON.parse(readFileSync(at('area.json')))),scene=new T.Scene()
 const world=buildCastle(scene,map,solidKit(JSON.parse(readFileSync(at('sculta.json')))),lighting(scene,{}))
 const {jump,ruins}=map.curtain,camera=new T.PerspectiveCamera(48,16/9,.035,180),player=V()
 // Heel and ball of the approved boot in the ankle's frame.
-const point=V(),sole=[V().set(0,-.11,-.017),V().set(0,-.106,.218)]
+const point=V(),sole=[V().set(0,-.1212,-.0197),V().set(0,-.117,.218),V().set(0,-.1129,.2358)]
 
 // What is drawn around a place, as a tree of triangles. Asks whether any stands between two points.
 function masonry(centre,far){

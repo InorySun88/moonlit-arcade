@@ -237,6 +237,19 @@ export function testMode(mode,earned,onSave=()=>{}){
    assert(j.interact().ok);assert.equal(j.state.materials,received);assert.deepEqual(j.state.permanent.prayerShrines,sites)
    reload(n?'clock-prayer':'forge-prayer')
    assert(j.state.permanent.prayerShrines.includes('0:'+shrine.id))
+   // Both optional treasure loops return to a lower hall visited on the way up.
+   // Take the reward at the centre, not the drop; only the visible rim offers it.
+   const cacheHall=n?927:865,oldHall=n?898:830,top=m.zones.get(cacheHall),box=top.caches[0];
+   const lip=top.cells.find(t=>t.ruinDrop?.cacheReturn),landing=lip.ruinDrop.to;
+   assert.equal(landing.id,oldHall);reach(box);assert(j.unopened(box));
+   assert(j.interact().ok&&!j.unopened(box));assert(j.state.visited['0:'+oldHall]);
+   reach(lip);assert(!j.prompt().includes('单向'),'centre must not steal normal interaction');
+   assert.equal(dirs(m,lip,landing),1);assert(dirs(m,landing,lip)>1,'no reverse climb');
+   const gatesBefore={...j.state.roomExploration.wallDoors},distance=d.walked;
+   reach(landing);assert(d.walked-distance<17,'actual return should use the middle shelf, not the old circuit');
+   assert.deepEqual({...j.state.roomExploration.wallDoors},gatesBefore,'return opened an unrelated gate');
+   reload(n?'float-chest-return':'prayer-gallery-return');
+   assert.equal(d.at().id,oldHall);assert(!j.unopened(m.zones.get(cacheHall).caches[0]));
    reach(n?w.ruins.shafts[1].cells[0]:w.ruins.shafts[0].cells.at(-1));reload(n?'armillary':'hoist');
    if(n===1){
      const rest=m.zones.get(924)

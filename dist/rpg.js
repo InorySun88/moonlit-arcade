@@ -1343,7 +1343,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function dropAction(){
     if(!location?.drop)return
     const d=location.ruinDrop
-    if(!d||!mechanism())return location.drop
+    // A cache return is deliberately offered at its rim only. The room centre
+    // keeps its chest/ordinary interaction, even after reloading.
+    if(!d||!d.cacheReturn&&!mechanism())return location.drop
     const p=lastFeet||place||location,q=fallPose(d,0)
     if(Math.hypot(p.x-q.x,p.z-q.z)<.82)return location.drop
   }

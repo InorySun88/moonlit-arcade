@@ -17,14 +17,14 @@ function verify(rows){
       assert.equal(r.seed,1400009+104729*i+(kind==='completion'?700001:0))
       assert.equal(r.route,i%3)
       assert.equal(r.walkSpeed,1.69)
-      if(r.forgeReturn)assert.equal(r.solidColliders,4666)
+      if(r.forgeReturn)assert.equal(r.solidColliders,4662) // four fallen shrine posts in the court
       else assert(r.solidColliders>5000&&r.solidColliders<7000)
       assert(Math.abs(r.walkSeconds-r.metres/r.walkSpeed)<2,'walking clock does not match the distance')
       assert.deepEqual(r.starter.deck,{katana_basic:14,katana_combo:3,katana_retreat:3})
       assert.deepEqual(r.starter.gear.weapon,['solo_katana_01','common',0])
       assert(!r.gearSeen.includes('corridor_weapon'))
       assert.equal(r.starter.level,1);assert(!r.final.stalled)
-      assert(r.fixed>0&&r.final.room===43&&r.final.kind==='lord')
+      assert(r.fixed>0&&r.final.room===26&&r.final.kind==='lord')
       assert.equal(r.win,r.final.win)
       if(!r.win)assert.equal(r.final.endHP,0)
       assert(!Object.keys(r.used).some(k=>!Object.hasOwn(r.acquired,k)))
@@ -56,7 +56,8 @@ function verify(rows){
           // The broken skywalk adds an eight-bay round trip before the descent.
           assert.equal(r.eastDescentSteps,r.ruinsLayout?r.chartCart?118:80:147)
           if(r.ruinsLayout){assert.equal(r.retiredRuinsGates,r.forgeReturn?3:10);assert.equal(r.ruinReturnLadders,0)}
-          assert.equal(r.steps-r.westApproachSteps-r.eastDescentSteps,[65,67,71][r.route])
+          // Return from the shrine at 33 to the tree instead of advancing to 43.
+          assert.equal(r.steps-r.westApproachSteps-r.eastDescentSteps,[67,69,73][r.route])
           if(r.route===2)assert.deepEqual(r.royalWell,{room:773,extra:8})
           else assert(!Object.hasOwn(r,'royalWell'),'only the well route spends those eight steps')
         }else assert.equal(r.steps,[144,146,168][r.route])

@@ -256,8 +256,8 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
       return {tick:clip.tick,stop(){clip.stop();current.first(first);detail(prior,false)}}
     },
     firstPerson(on){if(first!==!!on){first=!!on;current.first(first)}},
-    pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed){
-      const step=driver.pose(t,dt,speed,turn,look,tilt,ground,wish)
+    pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed,runReach=1){
+      const step=driver.pose(t,dt,speed,turn,look,tilt,ground,wish,runReach)
       restNear(dt)
       if(!driver.rig.visible)return step // e.g. Akari is borrowing the motion driver
       const glimpse=wantNear&&!wish?smooth(t%14,8,8.4)*(1-smooth(t%14,11.6,12)):0

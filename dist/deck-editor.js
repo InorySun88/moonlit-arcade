@@ -340,7 +340,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       available('clear',!n?'牌组已空':'')
       available('undo',draft.canUndo?'':'暂无操作')
       available('redo',draft.canRedo?'':'暂无操作')
-      const training=G.chapterOne.active(s)?'闯关档的演武场在击败绯月后开放':error
+      const training=G.chapterOne.active(s)?'闯关档的演武场在击败裂城兽后开放':error
       available('practice',training)
       available('drawTest',training)
       q('#deckCount').innerHTML=n+'<small> / 30</small>'

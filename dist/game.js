@@ -22,7 +22,7 @@ import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,loadEnemyWing,solidKit,fade} from './geometry.js'
-import {createYinling,portraitMaps,reflectionBounds} from './yinling.js'
+import {createYinling,portraitMaps,reflectionBounds,explorationRunSpeed,explorationRunReach} from './yinling.js'
 import {playableYinling,readYinling} from './yinling-model.js'
 import {votiveAt,framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
@@ -457,7 +457,7 @@ async function boot(){
   let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner})
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner,takeCourtBoss:events.takeCourtBoss})
   let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave'),retiredDialog=$('retiredSaveGate')
   const retiredGate=bindRetiredSaveGate(retiredDialog,txt,()=>window.localStorage,()=>$('play').focus({preventScroll:true}))
@@ -1125,6 +1125,7 @@ async function boot(){
   }
   const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
   const blocksStep=(x,z,from,onPrayer)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||gunner.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from,onPrayer)
+  const campaignFoot=()=>view==='walk'&&trip.active&&!tour&&!demo&&!ride&&!duel.active&&hero===yinling
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -1146,7 +1147,9 @@ async function boot(){
     }
     const travel=forward().multiplyScalar(v*(view==='free'?cos(pitch):1)).addScaledVector(right(),h)
     if(view==='free')travel.y=v*sin(pitch)+active('KeyE')-active('KeyQ')+active('Space')-active('KeyC')
-    travel.clampLength(0,1).multiplyScalar(view==='free'?(run?14:4.5):(run?4.15:1.69))
+    // Only the campaign player runs faster. Keep the authored pace on stair treads.
+    const runSpeed=run&&campaignFoot()?lerp(explorationRunSpeed,4.15,hero.stride.stairs):4.15
+    travel.clampLength(0,1).multiplyScalar(view==='free'?(run?14:4.5):(run?runSpeed:1.69))
     // Brake into a sharp pivot, then drive out along the new heading.
     if(view==='walk'&&(v||h)){
       const angle=Math.abs(wrap(Math.atan2(travel.x,travel.z)-heading))
@@ -1300,7 +1303,7 @@ async function boot(){
     }
     guide()
     if(view!=='walk'||ride||staged||vista||duel.active)U.cutaway.value.y=0
-    const firstFoe=events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw)
+    const firstFoe=events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw,audio.effect)
     if(firstFoe){
       foePoint.copy(firstFoe.root.position);foePoint.y+=firstFoe.height+.18;foePoint.project(camera)
       foeLabel.hidden=Math.abs(foePoint.z)>1||Math.abs(foePoint.x)>.92||Math.abs(foePoint.y)>.82
@@ -1364,7 +1367,7 @@ async function boot(){
       }
       else if(demo==='sakuya')poseFace()
     }
-    else if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
+    else if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0,campaignFoot()?explorationRunReach(walkSpeed):1))audio.step()
     tour?.actor?.walk(time,dt,walkSpeed)
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)

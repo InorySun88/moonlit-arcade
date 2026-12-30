@@ -216,25 +216,16 @@ function decorate(parts,lower){
     return
   }
 
-  // Moon basins frame the open court. The paired horns turn inward,
-  // clear of the east and west crossing at the far end.
+  // The two moon shrines were flung against the walls. Keep the approach
+  // from the observatory clear all the way to the tree.
   for(const s of sides){
-    const x=4.64*s,z=Z(45.52)
-    put(k.plinth,m.edge,x,0,z,2.53,.27,2.53,stone)
-    put(k.basin,m.edge,x,.23,z,2,.93,2,pearl)
-    put(disc,m.tide,x,1.032,z,2.061,2.061,1,0x67ced9,0,-quarter)
-    put(ring,m.bronze,x,1.088,z,2.354,2.354,1.963,gold,0,quarter)
-    block(x,z,2.53,2.53,6.67)
-    put(k.moon,m.bronze,x,3.97,z,2.77,2.77,4.54,gold,0,0,.87+s*.46)
-    put(k.star,m.glow,x-s*.71,4.11,z,.64,1.43,.972,ice)
-    for(const r of [2.64,2.81])put(ring,m.bronze,x,3.97,z,r,r,1.19,brass,s*.49,.74)
-    for(const j of sides){
-      const a=x+j*1.94
-      candles(a,.27,z+2.14,5,.254,true)
-      pier(a,Z(45.15),4.12,.44)
-      put(k.pinnacle,m.bronze,a,4.12,Z(45.15),.489,2.45,.489,brass)
-    }
-    rib(x,Z(45.15),4.12,1.94,3.72)
+    const x=9.61*s,z=Z(45.52)
+    put(k.plinth,m.edge,x,0,z,1.4,.19,1.38,stone)
+    put(k.basin,m.edge,x,.1,z,1.15,.62,1.08,pearl,.12,.18*s)
+    put(k.moon,m.bronze,x,.76,z,1.42,1.42,1.44,gold,.46*s,1.14,.87+s*.46)
+    put(ring,m.bronze,x,.67,z,1.46,1.42,1.14,brass,.16,1.26)
+    block(x,z,1.53,1.53,1.82)
+    for(let i=0;i<8;i++)put(parts.rock,m.stone,x+.93*sin(i),.18,z+.83*cos(i),.41,.42,.51,stone,i,i*.25,.16)
   }
 
   // The rose marks the turn towards the red arch on the east.

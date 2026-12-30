@@ -16,6 +16,7 @@ import {solidKit,V} from './dist/geometry.js'
 import {stairAscent,onStair} from './dist/stair-ascent.js'
 import {lighting} from './dist/light.js'
 import {votiveAt} from './dist/votive.js'
+import {leapRide} from './dist/leap.js'
 // The risk suite imports drive; only the direct route suite owns the geometry regression.
 const direct=process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href
 if(direct)await import('./check-workshop-ruins-geometry.mjs')
@@ -246,6 +247,40 @@ function checkCacheDeletion(mode,raw,lip){
  assert(valid.saved&&!valid.cacheSaveDeletion&&valid.checkArrival(mount))
  console.log(mode,lip.id,'incompatible active save: confirmed deletion, cancel, stale bytes, failure and unrelated save isolation passed')
 }
+// The one-way gate splits the tour; exercise the optional 930 branch from
+// *before* the upper passage, using exactly the save earned at the star cart.
+function checkClockFrame(mode,earned){
+ const key=saveSlot(mode),db=new Map([[key,earned]]),store={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v)}
+ const load=()=>{const m=buildMap(data),j=createJourney(world,m,store,221,mode);mount(m)
+   assert(j.saved&&j.checkArrival(mount));const p=j.begin();return {m,j,p,d:drive(j,p)}}
+ const {m,j,p,d}=load(),f=m.curtain.ruins.clockFrame,hi=f.high,lo=f.low
+ assert(wallDirections(m,hi).get(lo).steps>1,'not a reverse climb')
+ const shelf=fallPose(f.drop,.48)
+ assert.equal(m.floor(shelf.x,shelf.z,false,shelf.y),f.shelf.h,'real supported mid-flight contact')
+ assert(!m.at(shelf.x,shelf.z,shelf.y)&&!restoreCell(m,shelf),'automatic transit is not a roof checkpoint')
+ assert.equal(m.at(shelf.x,shelf.z,lo.h*3).id,968,'actual stacked rooftop unaltered')
+ assert(!m.clear(lo.x-2.7,lo.z+2.95,.29,0,lo.h),'the rest of the sheared south slab still blocks entry')
+ d.reach(hi);d.move(hi.x+.55,hi.z-6.1);assert(!j.prompt()&&!j.interact().ok&&j.unopened(hi),'no remote chest or early drop')
+ d.move(hi.x,hi.z);assert.equal(j.prompt(),'开启宝箱')
+ assert(j.unopened(hi)&&j.interact().ok&&!j.unopened(hi))
+ const gates={...j.state.roomExploration.wallDoors},mark=d.walked,q=fallPose(f.drop,0)
+ assert.equal(wallDirections(m,lo).get(hi).steps,1)
+ d.move(q.x,q.z);assert(j.prompt().includes('残钟架'));assert.equal(j.interact().drop,lo)
+ const camera=new T.PerspectiveCamera(48,16/9,.035,180),player=V().set(p.x,p.y,p.z)
+ camera.position.copy(player).add(V().set(0,1.6,3.4));camera.lookAt(player);camera.updateMatrixWorld()
+ const leap=leapRide({player,heading:Math.PI,camera,to:lo,ruin:f.drop,edge:m.curtain.jump.edge.x,map:m})
+ let total=d.walked-mark,prev=player.clone(),done=false
+ while(!done){done=leap(1/60);total+=player.distanceTo(prev);prev.copy(player)}
+ Object.assign(p,{x:player.x,y:player.y,z:player.z});j.enter(p,0);assert.equal(d.at(),lo)
+ // Continue at the foot of the frame, not just after walking back to a room centre.
+ assert(j.save(p,0));const ret=load()
+ assert.equal(ret.d.at().id,910);assert(Math.hypot(ret.p.x-p.x,ret.p.y-p.y,ret.p.z-p.z)<.01)
+ assert(!ret.j.unopened(ret.m.zones.get(930).cells[0]))
+ ret.d.move(lo.x,lo.z);total+=ret.d.walked
+ assert(total>=25&&total<=32,'930:1 to 910:1 actual distance '+total)
+ assert.deepEqual({...ret.j.state.roomExploration.wallDoors},gates)
+ console.log(mode,'930 chest return, two physical contacts, '+total.toFixed(2)+' m, saved/restored on the old clockframe')
+}
 export function testMode(mode,earned,onSave=()=>{}){
  const key=saveSlot(mode),memory=new Map([[key,earned]]),store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
  let sampled=false;
@@ -271,34 +306,64 @@ export function testMode(mode,earned,onSave=()=>{}){
    assert(!j.clearedBoss(m.zones.get(n===0?840:37).bossTile),'first visit guard must be unearned');
    if(n===0){reach(get(38));reload('breach');const entry=memory.get(key);previousRoom(mode,entry)
      const cart=()=>w.ruins.forge,approach=()=>{reach(cart().trigger);d.move(cart().x+2,cart().z)}
-     const atCart=()=>{approach();assert.equal(j.prompt(),'推开运料车');assert(j.interact().ok&&cart().open)}
      const expectTarget=t=>assert.equal(wallTarget(m,j.state,d.at()),t)
-     // Discover the release downstairs first. Never visit the gallery, never
-     // fabricate a sighting, and keep the cart a separate physical interaction.
+     const flags=()=>[!!j.state.roomExploration.wallDoors?.[w.royal.key],!!j.state.roomExploration.wallDoors?.[cart().key]]
+     const afterOpen=()=>{
+       assert(cart().open&&m.clear(cart().x,cart().z,.29,0,0),'the 751 portal must be free')
+       assert.notEqual(wallTarget(m,j.state,d.at()),cart().trigger,'no second cart objective')
+       assert(wallDirections(m,m.zones.get(22).cells[0]).has(cart().trigger))
+     }
+     const crossCart=()=>{approach();assert.notEqual(j.prompt(),'推开运料车');afterOpen();reach(cart().back)}
+     function pull(){
+       reach(w.royal.trigger);assert.equal(j.prompt(),'扳动机关')
+       assert(!cart().open&&!m.clear(cart().x,cart().z,.29,0,0))
+       const result=j.interact()
+       assert(result.ok&&result.cut&&result.event.text.includes('运料车')&&w.royal.open&&cart().open&&cart().rolling)
+       assert.deepEqual(flags(),[true,true])
+       const persisted=JSON.parse(memory.get(key)).state.roomExploration.wallDoors
+       assert.equal(persisted[w.royal.key],true);assert.equal(persisted[cart().key],true)
+       assert.notEqual(j.prompt(),'扳动机关')
+       assert(!j.interact().event?.text?.includes('运料车沿旧轨滑开'),'repeat E must not retrigger')
+       assert.deepEqual(flags(),[true,true]);afterOpen()
+     }
+     // Directly find the actual downstairs release. One E moves the cart;
+     // no prior gallery visit or second interaction is required.
      expectTarget(cart().watch);approach();assert.notEqual(j.prompt(),'推开运料车');assert(!j.interact().ok)
-     d.move(cart().trigger.x,cart().trigger.z);reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
-     assert(!cart().seen&&!cart().open);expectTarget(cart().trigger);reload('early-switch')
-     assert(!cart().seen&&w.royal.open)
-     const switched=memory.get(key);atCart();reload('early-cart');assert(!cart().seen&&cart().open)
-     // Also handle the player who obeys the old hint and returns upstairs before pushing.
+     d.move(cart().trigger.x,cart().trigger.z);pull()
+     assert(!cart().seen);reload('early-switch');assert(!cart().seen&&w.royal.open&&cart().open&&!cart().rolling)
+     const switched=memory.get(key);crossCart();reload('early-cart');assert(!cart().seen&&cart().open)
+     // Restore both historically valid mismatched receipts from a real save
+     // at the switch. No silent clue, relocking, reward, or second car movement.
+     for(const releaseOnly of [true,false]){
+       const old=JSON.parse(switched);const doors=old.state.roomExploration.wallDoors
+       delete doors[releaseOnly?cart().key:w.royal.key]
+       memory.set(key,JSON.stringify(old));({j,p,d}=load());m=j.map;w=m.curtain
+       assert(!cart().seen&&cart().open&&!cart().rolling);afterOpen()
+       assert.deepEqual(flags(),[releaseOnly,true])
+       if(!releaseOnly){
+         assert.equal(j.prompt(),'扳动机关')
+         const r=j.interact();assert(r.ok&&w.royal.open&&cart().open&&!cart().rolling)
+         assert(!r.event?.text?.includes('运料车'),'a parked old cart must not move again')
+       }
+       reload(releaseOnly?'legacy-release-only':'legacy-cart-only')
+       assert(cart().open&&!cart().rolling&&!cart().seen)
+     }
      memory.set(key,switched);({j,p,d}=load());m=j.map;w=m.curtain
      reach(cart().watch)
-     // A real view from the gallery is optional. Even completing the same
-     // camera move after operating the switch may not repopulate the clue.
      const q=new T.PerspectiveCamera(48,16/9,.035,180),v=cart().watch
      frameForge(cart(),q,{eye:new T.Vector3(v.x,v.h+1.63,v.z),rotation:q.quaternion.clone(),fov:q.fov},1)
-     assert(!j.canObserveForge(p)&&!j.observeForge(p,0,q))
-     assert(!cart().seen);expectTarget(cart().trigger);atCart();reload('early-cart-return')
-     assert(!cart().seen&&cart().open)
-     // Normal fresh branch: gallery clue → actual switch → cart. Reloading the
-     // clue can't unlock the cart, and old saves that already opened the cart stay open.
+     assert(!j.canObserveForge(p)&&!j.observeForge(p,0,q)&&!cart().seen)
+     crossCart();reload('early-cart-return');assert(!cart().seen&&cart().open)
+     // Normal branch: optional truthful gallery view, real switch, automatic
+     // cart roll, then walk through the freed hall.
      memory.set(key,entry);({j,p,d}=load());m=j.map;w=m.curtain
      reach(cart().watch);sightForge(j);reload('clue');assert(cart().seen&&!w.royal.open&&!cart().open)
      expectTarget(w.royal.trigger);approach();assert.notEqual(j.prompt(),'推开运料车');assert(!j.interact().ok)
-     d.move(cart().trigger.x,cart().trigger.z);reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
-     reload('switch');expectTarget(cart().trigger)
+     d.move(cart().trigger.x,cart().trigger.z);pull()
+     reload('switch');afterOpen()
      assert(!w.outer.open&&!w.tree.open&&!w.clock.open);reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open)
-     atCart();reload('cart');assert(cart().open)
+     crossCart();reload('cart');assert(cart().open&&cart().seen)
+     console.log(mode,'real 773 switch atomically moved 751 cart; normal, early, legacy release/cart receipts, repeated E, Continue and route verified')
      reach(w.ruins.lookout);reload('vista')
    }else{assert(j.clearedBoss(m.zones.get(840).bossTile));reach(w.jump.from);assert.equal(j.interact().drop,w.jump.to);Object.assign(p,pos(w.jump.to));j.enter(p,0);reload('roof')}
    if(n===1){
@@ -315,7 +380,7 @@ export function testMode(mode,earned,onSave=()=>{}){
        }
        reach(t)
      })
-     reload('chart-cart')
+     reload('chart-cart');checkClockFrame(mode,memory.get(key))
      assert(w.ruins.cart.open&&j.state.roomExploration.starBridgeSeen&&w.ruins.forge.open&&w.ruins.forge.seen)
      assert(m.clear(w.ruins.cart.x,w.ruins.cart.z,.29,0,w.ruins.cart.trigger.h))
      reach(w.ruins.starView);reload('star-exterior');reach(w.ruins.shafts[1].cells.at(-1));reload('star');

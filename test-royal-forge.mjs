@@ -27,8 +27,9 @@ export function passForge(j,reach,stopped=()=>false){
   const m=j.map,c=m.curtain.ruins?.forge
   if(!c||stopped())return
   const out=m.zones.get(22).cells[0]
-  assert(!wallDirections(m,out).has(c.trigger),'no shortcut past the cart')
-  if(!c.release.open){
+  if(!c.open)assert(!wallDirections(m,out).has(c.trigger),'no shortcut past the cart')
+  // Known old cart-only progress may already pass the hall without the door.
+  if(!c.open){
     if(!c.seen){
       reach(c.watch)
       if(stopped())return
@@ -37,11 +38,10 @@ export function passForge(j,reach,stopped=()=>false){
     reach(c.release.trigger)
     if(stopped())return
     assert.equal(j.prompt(),'扳动机关')
-    assert(j.interact().ok&&c.release.open)
+    assert(j.interact().ok&&c.release.open&&c.open,'the real release opens the cart in the same interaction')
+    assert(!j.prompt()?.includes('扳动机关'),'the release cannot be fired again')
   }
-  reach(c.trigger,{x:c.x+2,y:0,z:c.z})
-  if(stopped())return
-  assert.equal(j.prompt(),'推开运料车')
-  assert(j.interact().ok&&c.open)
-  assert(wallDirections(m,out).has(c.trigger))
+  assert(c.open)
+  assert(wallDirections(m,out).has(c.trigger),'the unlocked route needs no second interaction')
+  assert(m.clear(c.x,c.z,.29,0,0),'the ore-cart portal opens automatically')
 }

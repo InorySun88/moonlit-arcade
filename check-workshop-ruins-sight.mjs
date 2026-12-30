@@ -1,6 +1,7 @@
 import fs from 'node:fs';import assert from'node:assert/strict';import * as T from './dist/vendor/three.js';import{buildMap}from'./dist/area.js';import{buildCastle}from'./dist/castle.js';import{solidKit}from'./dist/geometry.js';import{lighting}from'./dist/light.js';import{ruinLookout}from'./dist/workshop-ruins.js';import{loadTestRules}from'./load-test-rules.mjs';
 import {seesStair,frameForge,forgeEye,seesRelease} from './dist/royal-breach.js'
 import {worldPoint} from './dist/workshop-ruins-paths.js'
+import {operateWall} from './dist/outer-wall-plan.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8');loadTestRules(read)
 const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:true}),scene=new T.Scene(),lights=lighting(scene,{}),model=buildCastle(scene,map,solidKit(JSON.parse(read('sculta.json'))),lights)
 function walkTo(t,eye){
@@ -316,6 +317,43 @@ for(const [id,x,z,u,y,d] of [
  }
  const eye=new T.Vector3(c.trigger.x+2,1.42,c.z),{objs}=viewFrom(c.trigger,eye,cart)
  assert.equal(first(eye,cart,objs)?.object.name,'Outer Wall · Royal cart wheel')
+}
+
+// An actual switch invocation must move both real cart meshes along the
+// existing rails, even if a zero-delta UI refresh falls between the E and
+// the first live world step. This is not a simulated second cart interaction.
+{
+ const w=map.curtain,c=w.ruins.forge,s=c.release.trigger
+ const eye=new T.Vector3(s.x,s.h+1.63,s.z),target=c.releaseFocus
+ const coords=name=>{
+   const o=scene.getObjectByName('Outer Wall · Royal '+name),mat=new T.Matrix4()
+   assert(o?.isInstancedMesh&&o.visible);o.getMatrixAt(0,mat)
+   return mat.elements[14]
+ }
+ const step=dt=>{viewFrom(s,eye,target,dt);return ['ore cart','cart wheel'].map(coords)}
+ const start=step(0);assert(start.every(z=>Math.abs(z-c.z)<1e-4))
+ assert(!operateWall(w,c).ok&&!c.open&&!map.clear(c.x,c.z,.29,0,0))
+ assert(operateWall(w,w.royal).ok&&c.open&&c.rolling)
+ // Even the closest corner of the real switch tile is over 30 metres
+ // away. The 0.75s motion finishes well before the player reaches the hall.
+ const minimum=Math.hypot(Math.abs(s.x-c.x)-3.8,Math.abs(s.z-c.z)-3.8)
+ assert(minimum>30&&map.clear(c.x,c.z,.29,0,0))
+ assert.deepEqual(step(0),start)
+ let prior=start
+ for(let i=0;i<8;i++){
+   const moved=step(.1);assert(moved.every((z,j)=>z<prior[j]&&Math.abs(z-moved[0])<1e-4))
+   if(i===2)assert(!operateWall(w,w.royal).ok&&c.rolling,'repeat E restarted automatic slide')
+   prior=moved
+ }
+ assert(!c.rolling&&prior.every(z=>Math.abs(z-(c.z-2.58))<1e-4))
+ assert.deepEqual(step(.1),prior)
+ // A restored (already moved) cart instantly starts in its parked pose,
+ // whereas rollback before unlocking restores the shut collision & mesh.
+ c.open=c.release.open=false;w.revision++
+ assert.deepEqual(step(0),start);assert(!map.clear(c.x,c.z,.29,0,0))
+ c.open=true;assert.deepEqual(step(0),prior);assert(map.clear(c.x,c.z,.29,0,0))
+ c.open=false;w.revision++;step(0)
+ console.log('real 773 operated once: actual ore cart and wheel slid 2.58m over 0.75s, zero-delta refresh did not snap; parked remains after Continue')
 }
 
 // The actual pull in 773 is visible from above through a real broken slab.

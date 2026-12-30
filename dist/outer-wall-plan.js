@@ -76,7 +76,7 @@ export function observatoryTarget(w,seen){
 // Seeing the exit is an optional clue. Only the actual downstairs release
 // frees the cart, whether found using that clue or by exploring first.
 export function forgeTarget(c){
-  return c.release.open?c.trigger:c.seen?c.release.trigger:c.watch
+  return c.seen||c.release.open?c.release.trigger:c.watch
 }
 export function wallTarget(map,state,tile){
   const w=map.curtain,throne=map.zones.get(43),seen=state.visited
@@ -260,11 +260,18 @@ export function postGuards(map,nodes,court){
 }
 
 export function operateWall(wall,g,inside=false){
+  // The old ore-cart hand interaction is no longer a legal unlocking action.
+  const forge=wall.ruins?.forge
+  if(forge&&g===forge)return {ok:false,reason:'井栏旁的机关控制运料车。'}
+  if(forge&&g===wall.royal&&g.open)return {ok:false,reason:'机关已经打开了。'}
   g.open=true
   wall.revision++
   if(g===wall.ruins?.cart)return {ok:true,cut:true}
   if(g===wall.mailReturn)return {ok:true,cut:true,event:{text:'邮袋侧闸已开，可以直接走回旧军邮站。',en:'The dispatch shutter is open. You can walk straight back to the old field post.'}}
-  if(g===wall.ruins?.forge)return {ok:true,event:{text:'运料车沿旧轨滑开，露出一道矮门。',en:'The cart rolls aside, revealing a low doorway.'}}
+  if(forge&&g===wall.royal&&!forge.open){
+    forge.open=forge.rolling=true
+    return {ok:true,cut:true,event:{text:'某处的门开了。运料车沿旧轨滑开，露出一道矮门。',en:'Somewhere, a gate opened. The ore cart rolls aside, revealing a low doorway.'}}
+  }
   if(g===wall.winch||g===wall.royal)return {ok:true,cut:true,event:{text:'某处的门开了。',en:'Somewhere, a gate opened.'}}
   const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
     g===wall.postern?'运酒暗门已开，穿过鹰门桥下即可抵达大道。':
@@ -444,8 +451,6 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
     }else{
       if(id===791)return txt('Go south to the ladder.','往南回检修梯。')
       if(id===799)return txt('Climb down to the forge.','从检修梯下去，回大锻厅。')
-      if(cart.release.open&&id===751)return txt('Push the ore cart','推开运料车')
-      if(cart.release.open&&id===750)return txt('Go west to the forge. Look for rails.','向西回大锻厅，找地上的车轨。')
     }
   }
   if(id===773&&!w.royal.open&&(cell==null||cell===w.royal.trigger||cell===w.royal.trigger.cell))return txt(...forgeClueLines[1])

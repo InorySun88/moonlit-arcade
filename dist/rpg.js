@@ -18,7 +18,7 @@ import {areaMap} from './area.js'
 import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
 import {fallPose,unsupported} from './workshop-ruins-paths.js'
-import {besideCart,seesRelease} from './royal-breach.js'
+import {seesRelease} from './royal-breach.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
 import {birth,postGuards,operateWall,wallDirections,observatoryTarget,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
@@ -395,6 +395,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const cart=w.ruins?.forge
     if(cart){
       cart.seen=!!state.roomExploration?.forgeStairSeen
+      cart.rolling=false
+      // A previous release-only save has already earned access. Complete its
+      // coupled cart receipt without an extra E or a new clue. An older
+      // cart-only receipt remains open, even if the separate door was never opened.
+      if(cart.release.open){
+        cart.open=true
+        ;(state.roomExploration.wallDoors??={})[cart.key]=true
+      }
     }
     syncObservatory(w,state)
   }
@@ -1026,16 +1034,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const tile=map.at(pos.x,pos.z,pos.y??pos.h)
     if(!ready||!tile||s.battle||receipt||s.gameOver)return
     if(location===tile){
-      const cart=wall.ruins?.forge
       if(tile===wall.mailReturn.trigger){
         const near=nearMailReturn(lastFeet)
         lastFeet.x=pos.x;lastFeet.z=pos.z
         if(near!==nearMailReturn(lastFeet)){save(pos,yaw,true);return {ok:true}}
-      }
-      if(tile===cart?.trigger){
-        const near=besideCart(cart,lastFeet)
-        lastFeet.x=pos.x;lastFeet.z=pos.z
-        if(near!==besideCart(cart,lastFeet)){save(pos,yaw,true);return {ok:true}}
       }
       if(tile.ruinDrop||tile===wall.ruins?.cart.trigger){
         const before=!!dropAction()
@@ -1063,7 +1065,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const needleStep=map.foundry&&!transferred&&walkNeedleMark(s.roomExploration,location,tile)
     const sameRoom=location?.zone===tile.zone
     const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
-    location=tile;lastFeet=tile.ruinDrop||tile===wall.mailReturn.trigger||tile===wall.ruins?.forge.trigger||tile===wall.ruins?.cart.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
+    location=tile;lastFeet=tile.ruinDrop||tile===wall.mailReturn.trigger||tile===wall.ruins?.cart.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id),key=s.zone+':'+tile.id
     const freshWorkshop=tile.zone.workshopPace&&!s.visited[key]
@@ -1403,8 +1405,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(map.survey)return map.survey.devices.find(g=>!g.open&&g.trigger===location)
     if(map.curtain)return wall.devices.find(g=>!g.open&&!g.ruinBlocked&&g!==wall.breach&&!g.outward&&g.trigger===location&&
       (g!==wall.mailReturn||earnedMailReturn(s)&&nearMailReturn(lastFeet))&&
-      (g!==wall.ruins?.cart||nearCart(lastFeet))&&
-      (g!==wall.ruins?.forge||besideCart(g,lastFeet)))
+      (g!==wall.ruins?.cart||nearCart(lastFeet))&&g!==wall.ruins?.forge)
     if(map.outerGate&&!wall.gate.open&&location===map.ports[0].cell)return wall.gate
     if(map.avenuePlan)return avenue.devices.find(g=>!g.open&&g.trigger===location)
   }
@@ -1511,7 +1512,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
     }
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
-    if(location?.ruinDrop&&dropAction())return '沿斜面抵达断口 · '+location.ruinDrop.name+'（单向）'
+    if(location?.ruinDrop&&dropAction())return (location.ruinDrop.clockFrame?'':'沿斜面抵达断口 · ')+location.ruinDrop.name+'（单向）'
+    // The clockframe belongs to its host room for discovery and saving, not
+    // for remote interaction with the chest behind it.
+    if(location?.ruinDrop?.clockFrame&&lastFeet?.z<location.z-3.8)return ''
     if(location?.drop&&dropAction())return '跳下城墙 · 占星工坊天台（单向）'
     if(location?.rear&&!location.rear.open&&location===location.rear.trigger)return '抽开'+location.rear.bolt+'门闩'
     const route=chapterDoor()
@@ -1539,7 +1543,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       if(g===wall.mailReturn)return '抽开邮袋侧闸的内闩'
       if(g===wall.winch||g===wall.royal)return '扳动机关'
       if(g&&g===wall.ruins?.cart)return '移开星图车'
-      if(g&&g===wall.ruins?.forge)return '推开运料车'
       if(location===wall.royal.doorway&&!wall.royal.open)return '查看工坊正门'
       if(g===wall.sluice)return '提起水脉沉闸'
       if(g===wall.gate)return '推开内城大门'
@@ -1673,6 +1676,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       if(result.ok){
         if(g.bit)s.roomExploration.outerWall|=g.bit
         else (s.roomExploration.wallDoors??={})[g.key]=true
+        // The one real 773 interaction commits both door receipts atomically.
+        if(g===wall.royal&&wall.ruins?.forge?.open)
+          (s.roomExploration.wallDoors??={})[wall.ruins.forge.key]=true
         save()
       }
       return result

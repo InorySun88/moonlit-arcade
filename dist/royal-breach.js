@@ -66,7 +66,7 @@ export function seesStair(cart,camera){
 export const forgeEye=c=>V(c.watch.x-1.85,c.watch.h+1.63,c.watch.z-.10)
 export const forgeClueLines=[
   ['The way is buried. Look left across the break.','前面塌了。往左看看断口对面。'],
-  ['There’s a mechanism by the well. What happens if you pull it?','井栏旁有个机关。扳一下，会发生什么？']
+  ['There’s a mechanism by the well. Perhaps pulling it will move the ore cart.','井栏旁有个机关。扳动它，也许能把运料车移开。']
 ]
 export function frameForge(c,camera,from,t){
   camera.position.lerpVectors(from.eye,forgeEye(c),t)
@@ -83,8 +83,14 @@ export function seesRelease(c,camera){
   return Math.abs(q.x)<.70&&Math.abs(q.y)<.64&&Math.abs(q.z)<1
 }
 
-export function besideCart(c,p){
-  return !!(p&&c.release.open&&!c.open&&Math.abs(p.z-c.z)<1.57&&p.x>c.x&&p.x<c.x+2.85)
+// Only live switch activation rolls the cart. A Continue/checkpoint already
+// owns the parked cart, and a zero-delta scene refresh must not snap a live roll.
+export function forgeCartSlide(c,slide,dt){
+  if(!c.open)return 0
+  if(!c.rolling)return 1
+  slide=Math.min(1,(slide??0)+Math.max(0,dt)*1.34)
+  if(slide===1)c.rolling=false
+  return slide
 }
 
 function fracture(walls,r){

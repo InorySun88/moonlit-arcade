@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {V,PI,join,random} from './geometry.js'
-import {stairEdge} from './royal-breach.js'
+import {stairEdge,forgeCartSlide} from './royal-breach.js'
 import {moving,place} from './outer-east.js'
 
 const iron=0x383544,ash=0xa3a5af,gold=0xe9b864,oak=0x895035,wine=0xac2430
@@ -42,9 +42,7 @@ function oreCart({scene,stage,m,cube,box},cart,wheel){
   const seal=moving(scene,wheel,m.glow,0xe5aa53,'Royal cart wheel')
   let slide,placed
   return (dt,p)=>{
-    const target=cart.open?1:0
-    if(slide===undefined||!target||!dt)slide=target
-    else slide=Math.min(1,slide+dt*1.34)
+    slide=forgeCartSlide(cart,slide,dt)
     body.visible=seal.visible=!stage.value&&Math.hypot(x-p.x,z-p.z)<39
     if(!body.visible||placed===slide)return
     placed=slide

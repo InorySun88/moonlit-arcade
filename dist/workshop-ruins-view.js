@@ -4,6 +4,7 @@ import {opening,openings,ladderAxis} from './workshop-ruins.js'
 import {workshopFractures} from './workshop-fractures.js'
 import {observatoryCollapse} from './observatory-collapse.js'
 import {front} from './outer-gate.js'
+import {drawStarFrame} from './star-frame.js'
 import {royalCollapse} from './royal-collapse.js'
 // Opaque slabs use the same height sampler and footprint as movement. No textures, art
 // downloads, physics actor, transparent sorting, or geometry allocated inside the frame loop.
@@ -35,6 +36,7 @@ export function ruinsScenery(parts){
   const {scene,layout,put,box,cube,m,stage}=parts
   const rocks=workshopFractures(parts),cart=royalCollapse(parts,rocks)
   const crossing=observatoryCollapse(parts,rocks)
+  drawStarFrame(parts,rocks)
   const {sleeve,stud,scantling,course,bond,spall,timber,lip,chips}=rocks
   const {shafts,lifts}=layout.curtain.ruins,items=[]
   for(const shaft of shafts){

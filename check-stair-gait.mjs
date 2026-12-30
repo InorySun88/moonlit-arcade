@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import * as T from './dist/vendor/three.js'
 import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
+import {readSkeleton,measureBoot} from './dist/locomotion.js'
 import {playableYinling} from './dist/yinling-model.js'
 import {buildMap} from './dist/area.js'
 import {cellarFloor} from './dist/cellar-floor.js'
@@ -15,19 +16,24 @@ globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
 const glb=await readFile(new URL('./dist/art/yinling/Yinling-Field.glb',import.meta.url))
 const asset=await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'')
 const hero=playableYinling(asset,()=>new Promise(()=>{})),p=hero.root.position,V=()=>new T.Vector3()
-const bones={},names=['pelvis','right foot','left foot'],dt=1/60
-hero.root.getObjectByName('Yinling playable model').children[0].traverse(o=>{if(o.isBone)bones[o.userData.name||o.name]=o})
+const names=['pelvis','right foot','left foot'],dt=1/60
+const model=hero.root.getObjectByName('Yinling playable model'),{bones,bind}=readSkeleton(model)
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const reach=(h,x,z,tread)=>tread==='raw'||Math.abs(h)<Math.max(.8,1.25*Math.hypot(x,z))?h*100:0
-// Contact points of the approved boot in the ankle's frame.
-const sole=[[-.017,.11],[.06,.108],[.11,.107],[.165,.1065],[.218,.106]].map(([z,y])=>V().set(0,-y,z))
+// Include both outside edges. A pointed boot can bear on a corner while the
+// centre of its sole is still clear of the next step.
+const sole={}
+for(const name of names.slice(1)){
+  const {tread}=measureBoot(model,bones[name],bind[name],0,true)
+  sole[name]=tread.map(([z,h,x])=>V().set(x,-h,z).multiplyScalar(.01))
+}
 let time=0
 function sample(floor){
   hero.root.updateMatrixWorld(true)
   const r={};for(const n of names)r[n]=bones[n].getWorldPosition(V())
   // Judge the place, never the depth. However deep a sole sinks into a tread, it counts.
   r.wall=r.over=0
-  r.low=['right foot','left foot'].map(n=>Math.min(...sole.map(s=>{
+  r.low=['right foot','left foot'].map(n=>Math.min(...sole[n].map(s=>{
     const q=s.clone().applyMatrix4(bones[n].matrixWorld),{far,top}=beyond(floor,q)
     if(!far)return q.y-floor(q.x,q.z)
     // Clear of all the stone out there, the boot only hangs over an edge. Below its top
@@ -150,7 +156,7 @@ assert(rests>=10,rests+' stops tested')
 // Never a whole riser. Before stairs had a gait of their own it was usually 17 cm or more.
 assert(deepest<.16,'boot '+(100*deepest).toFixed(1)+' cm into a tread'+worst)
 assert(sunken<frames*.02,'boots inside the treads in '+(100*sunken/frames).toFixed(1)+'% of frames')
-assert(inside<.1&&past<frames*.002,'a boot '+(100*inside).toFixed(1)+' cm inside a wall'+buried+', '+past+' frames in all')
+assert(past===0,'a boot '+(100*inside).toFixed(1)+' cm inside a wall'+buried+', '+past+' frames in all')
 // Harmless in the air, but a boot that far out would no longer look like a step.
 assert(over<.3,'a boot '+(100*over).toFixed(1)+' cm out over an edge')
 console.log(`Turns: boots at most ${(100*deepest).toFixed(1)} cm into a tread, over 3 cm in ${(100*sunken/frames).toFixed(1)}% of frames; ${(100*inside).toFixed(1)} cm into a wall, ${(100*over).toFixed(1)} cm out over an edge.`)

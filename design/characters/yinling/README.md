@@ -1,5 +1,13 @@
 # 银绫 · Blender 角色与动作
 
+## 当前游戏模型
+
+[战斗版](../../../dist/art/yinling/Yinling-Field.glb)和[近景版](../../../dist/art/yinling/Yinling.glb)共用平伸手臂的 T 姿绑定。两个模型只包含静立、行走、奔跑和近景拂发。游戏继续用原有的战斗动作驱动身体和双手，武器随手腕挂点移动。
+
+行走每轮 56 帧，奔跑每轮 40 帧，均按每秒 60 帧采样。模型的 `scene.extras.strides` 给共用步态模块提供躯干和落脚轨迹，双臂和服饰跟随同一节拍。银绫两侧的裙摆各分六段，19 根衣料骨骼带动前褶和侧摆。12 根辅助骨骼让银发从发根到发梢依次起伏，另有 3 根带动蝴蝶结和两条缎带。其他角色沿用原版共用数据。重新导出后用 `node check-yinling-runtime.mjs` 和 `node check-locomotion.mjs` 验证。仅在更新全员的共用步态时才用 `node extract-gait.mjs --from=<原控制骨架模型>` 并核对新指纹。
+
+## 原版制作记录
+
 > 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
 [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/viewer.html) · [战斗版走跑测试](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/field.html) · [全身母版](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling.blend) · [无发头颈与肩部](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Head.blend)

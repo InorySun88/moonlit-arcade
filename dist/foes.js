@@ -11,6 +11,7 @@ import {castellans} from './rules/castellans.js'
 import {regalia} from './regalia.js'
 import {vestments} from './vestments.js'
 import {fanDance,foxFur,foldingFan} from './fox.js'
+import {vesperlich} from './vesperlich.js'
 import {moonbreaker} from './moonbreaker.js'
 import {foxMotion} from './fox-motion.js'
 import {textiles} from './atelier.js'
@@ -204,6 +205,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   let fallback
   const scarlet=id==='lord_0'
   const pulse={value:0},ash={value:0},temper={value:0}
+  if(id==='raid_vesperlich')return vesperlich(new T.Group(),readModel,battleMaterial,pulse,ash,temper,roomSource?.scene)
   // Scarlet Moon still owns her summon, art tour and the side hall.
   if(scarlet&&roomSource)return moonbreaker(new T.Group(),roomSource,readModel,battleMaterial,pulse,ash,temper)
   for(const key of ['hide','wing','brocade','pearl']){

@@ -188,6 +188,7 @@ function limit(b,e){
 }
 // Connected attacks share one action on the timeline. Only the first chain can reheat per enemy and turn.
 const pursuits={
+  raid_vesperlich:['追星',10,.72],
   court_ember:['回燃',16,.66],court_thread:['牵丝',8,.76],court_tide:['回潮',10,.78],
   court_frost:['冰裂',8,.74],court_raven:['追雷',10,.68],court_moth:['磷光',12,.66],
   court_bull:['踏碎',8,.84],court_gear:['连齿',10,.74],court_grove:['缠枝',8,.76],

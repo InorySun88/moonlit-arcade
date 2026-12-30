@@ -222,6 +222,7 @@ export function cues(events,action,lord,actors,guest,staged=true){
     }else if(e.type==='shield-break'){
       // Keep subsequent hits on the same strike. The barrier shatters on contact.
       const x=add('break','破盾 · 虚弱',e.actor,e.skill,e.actor)
+      if(actors?.get(e.actor)?.illustrate)x.phase='broken'
       x.broken=true;x.label='蓄力打断 · 本回合易伤 +'+e.bonus+'%'
     }else if(e.type==='down'||e.type==='cast-interrupted'){
       const interrupted=e.type!=='down'
@@ -276,6 +277,7 @@ export function cues(events,action,lord,actors,guest,staged=true){
     const strike=kind==='strike',enemy=kind==='enemy'
     clip.magic=strike&&(!!contractId(id)||!!summonedBy(id)||!hits.some(h=>h.type==='damage'&&h.target!=='player'||['miss','evade','dodge'].includes(h.type)))
     clip.special=strike&&!clip.pursuit&&(clip.awakening||clip.ultimate||special.test(id))||enemy&&!clip.thermal?.added&&!(clip.thermal?.combo>1)&&(/burst|phase_|_limit|ulti/.test(id)||/burst|ultimate/.test(clip.phase)||lord&&clip.turn===1)
+    if(enemy)actors?.get(source)?.illustrate?.(clip)
     if(clip.special&&!(id==='katana_isshin'&&clip.magic)){
       out.push({kind:'portrait',name,id,source,aspect:clip.aspect,awakening:clip.awakening,artId:clip.artId,phase:clip.phase,tint:clip.tint,technique:clip.technique,span:clip.technique?.82:.64})
     }
@@ -1172,7 +1174,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       a.root.position.y+=a.hoverY
       highestLift=max(highestLift,a.hoverY)
       const angle=ally&&a===foe?-.94:Math.atan2(dx,dz)
-      a.root.rotation.y=beast?angle:a.lordScale?lerp(.374*angle+.23,angle,rush):angle-.132*intro+(lord?-.087:0)
+      a.root.rotation.y=beast?angle:a.lordScale?lerp(.374*angle+.23,angle,moving&&a.chant?flourish(q,0,.16,.73,1):rush):angle-.132*intro+(lord?-.087:0)
       if(m)a.root.rotation.y+=m.turn
       // She turns after a target that has gone past her, and not before the blow is over.
       if(!strike&&!m){
@@ -1230,7 +1232,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       for(const {key,id,n} of clip.gains)boost(key,id,n)
     }
     if(clip.hits){
-      if(clip.release&&source?.sealed&&age>=firstAt-.22){
+      if(clip.release&&source?.sealed&&age>=(source.chant?.12:firstAt-.22)){
         source.sealed=false;source.releaseAt=clock
         if(source.kneel)source.riseAt=clock
       }
@@ -1315,6 +1317,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         pending??=[]
         if(clip.channel&&h.hit&&!h.shadow&&!h.refund&&!h.follow)ui.channel?.(clip.channel,h.hit)
         pending.push([h,point.clone()])
+      }
+      if(enemy&&clip.move==='Inversion'&&!clip.cracked&&age>=firstAt){
+        clip.cracked=true
+        point.copy(model.position);point.y=.068;point.z-=pov?1.13:.11
+        fx.shock(point,source.energy,true);fx.bang(point,gold,true,'floor')
+        audio.effect('rift');shake=.064;freeze=.132
       }
       if(enemy&&clip.move==='Sunder'&&!clip.cracked&&age>=firstAt){
         clip.cracked=true
@@ -1409,9 +1417,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(ending==='win')death=1
       const fracture=a===source&&clip.rupture?q:1
       const brace=a.id==='lord_6'&&acting&&k==='warning'&&a.stage===2
-      const move=acting&&a.id==='lord_0'?(k==='warning'?'Roar':clip.move):brace?'Recover':acting&&clip.id||''
+      const rise=rising===a&&a.chant
+      const move=acting&&a.score?(k==='warning'?a.chant||'Roar':clip.move):brace||rise?'Recover':acting&&clip.id||''
+      if(acting&&a.chant){
+        point.copy(model.position);point.y+=pov?1.216:1.084;point.z-=pov?1.13:.11
+      }
       a.pose(clock+(a.key.endsWith('1')?2.62:0),acting?prep:0,acting?lunge:0,struck,death,a.down&&a.kneel,a.entryQ==null?0:1-fade(a.entryQ,0,.24),move,acting?beat:0,
-        acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,brace?.128/2.35:acting?q:null,a.entryQ)
+        acting&&a.chant?point:acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,brace?.128/2.35:acting||rise?q:null,a.entryQ)
       if(death>.84)a.shadow.visible=false
       if(death>=1)a.root.visible=false
       else if(dying&&q>.524&&!clip.spent){
@@ -1471,6 +1483,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(giant){
         target.y=pos.y+.32*pos.distanceTo(heading)
         camera.fov=99+13*close+9*narrow
+        if(clip.move==='Inversion'&&drift){
+          const lift=flourish(age,.14,.88,1.16,1.46),slam=flourish(age,1.1,firstAt,1.68,2.29)
+          pos.z+=.54*slam
+          target.y+=1.09*lift-.94*slam
+          target.x=lerp(target.x,pos.x,.44*slam)
+          camera.fov+=8*lift+13*slam
+        }
       }
     }else if(giant){
       // Low horizon. Keep the crown above the HUD and the player clear of the cards.
@@ -1478,7 +1497,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       pos.set(home+3.18-1.76*narrow-.39*entry,.971-.31*entry,6.96+1.26*narrow-.71*entry)
       target.set(home-.84+.13*narrow,1.79+.48*narrow+.38*entry,0)
       if(foe.eyes){
-        const rear=clip.move==='Sunder'?flourish(age,0,.66,1.02,1.61):0
+        const rear=clip.move==='Sunder'?flourish(age,0,.66,1.02,1.61):clip.move==='Inversion'?flourish(age,.14,.87,1.28,1.82):0
         pos.y+=.87;pos.z+=1.08+1.21*rear
         target.y+=.31+1.34*rear
       }
@@ -1693,7 +1712,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       else echo.hand.getWorldPosition(from)
       to.copy(contactPoint)
       fx.cast(camera,from,to,(age-.23)/(firstAt-.23),echo.energy,echo.style?.orbit??1,echo.style?.arc)
-    }else if(enemy&&source&&clip.hits.some(h=>h.type!=='heal')&&((source.style?.ranged??spell.test(source.id))||source.lordScale&&source.style?.key==='dancer')){
+    }else if(enemy&&source&&!source.chant&&clip.hits.some(h=>h.type!=='heal')&&((source.style?.ranged??spell.test(source.id))||source.lordScale&&source.style?.key==='dancer')){
       const hand=source.motion?.state.weight?source.motion.state.hand:source.hand
       if(hand)hand.getWorldPosition(from)
       else{from.copy(source.root.position);from.y+=1.289}

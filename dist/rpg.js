@@ -17,6 +17,7 @@ import {atWindSeal,walkWindMark,windGuide,inspectWindSeal} from './keep-plan.js'
 import {areaMap} from './area.js'
 import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
+import {priorRubblePose} from './rubble-hops.js'
 import {fallPose,unsupported} from './workshop-ruins-paths.js'
 import {besideCart,seesStair} from './royal-breach.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
@@ -459,6 +460,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function lostCacheFloor(p,at){
     if(at.zone!==0||!checkPriorCachePose||![p?.x,p?.y,p?.z,p?.yaw].every(Number.isFinite))return false
     const t=entry.at(p.x,p.z,p.y),drop=t?.ruinDrop
+    if(t?.id===at.node&&priorRubblePose(t,p)&&wall.ruins.beforeRubble){
+      // Confirm it was really a valid, furnished pose on the old slope. Do not
+      // migrate it to a higher stone, erase a backup, or touch a different mode.
+      try{const prior=areaMap(zones,0,wall.ruins.beforeRubble(),cellarMap,chapel)
+        restoreWallGates(prior.curtain,at)
+        return restoreCell(prior,p)?.id===at.node&&checkPriorCachePose(prior,p,at.node)===true
+      }catch{return false}
+    }
     if(t?.id!==at.node||!drop?.cacheReturn||Math.abs(t.h-p.y)>.001||
       !drop.holes.some(([a,b,c,d])=>p.x-t.x>a+.01&&p.x-t.x<c-.01&&p.z-t.z>b+.01&&p.z-t.z<d-.01)||
       !unsupported(t,p.x,p.z,p.y))return false

@@ -12,6 +12,7 @@ import {awakening} from './awakening.js'
 import {ladderAxis,reachableLip,ruinLookout} from './workshop-ruins.js'
 import {worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
 import {leapRide} from './leap.js'
+import {rubbleTraversal} from './rubble-hops.js'
 import {stairAscent,onStair} from './stair-ascent.js'
 import {createJourney,saveSlot,restoreCell} from './rpg.js'
 import {avenueGuide,avenueTreeRevision} from './chapter-two-route.js'
@@ -148,7 +149,7 @@ async function boot(){
     for(const resource of garbage)if(!shared.has(resource))resource.dispose()
     return garbage
   }
-  // Used only for a rejected save inside one of the two new cache openings.
+  // Used only for a rejected save in a changed cache opening or lower rubble arm.
   // Rebuild the previous furnished collision offscreen; never mount it as play.
   function checkPriorCachePose(prior,p,id){
     const group=new T.Group()
@@ -456,7 +457,7 @@ async function boot(){
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
   let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false
   let boom=1,stairBoom=1,stairLift=0
-  const climbStairs=stairAscent()
+  const climbStairs=stairAscent(),rubbleWalk=rubbleTraversal()
   let lastStairHop=-1
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
@@ -468,10 +469,10 @@ async function boot(){
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
-  const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
+  const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(rubbleWalk.contact||player,yaw)}
   addEventListener('pagehide',persist)
   const reset=(saved,area=trip.map)=>{
-    climbStairs.cancel()
+    climbStairs.cancel();rubbleWalk.cancel()
     mount(area)
     vista=null
     yaw=saved.yaw
@@ -809,7 +810,7 @@ async function boot(){
     const segment=flightGuide(t,to,player)
     if(segment){const {flight:crossing,point:goal}=segment
       aimGuide(Math.atan2(goal.x-player.x,player.z-goal.z)-yaw)
-      const tag=txt('Follow the gallery',crossing.kind==='stair'?'贴墙行走 · 双折便道':'沿断梁或斜坡行走')
+      const tag=crossing.rubble&&player.y<crossing.path[1][2]+.05?txt('Hop across the broken stones','逐块跳过坍塌的石堆'):txt('Follow the gallery',crossing.kind==='stair'?'贴墙行走 · 双折便道':'沿断梁或斜坡行走')
       if(tag!==targetName.textContent)targetName.textContent=tag;return
     }
     if(t.drop===to||t.transfer?.to===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
@@ -1145,6 +1146,12 @@ async function boot(){
     const v=active('KeyW')-active('KeyS')-stick.z, h=active('KeyD')-active('KeyA')+stick.x
     // Translation and facing belong to the current flight until its true upper
     // landing. The camera still consumes all of its normal independent input.
+    if(rubbleWalk.active){
+      if(!stairContext()||!rubbleWalk.matches(map,player))rubbleWalk.cancel()
+      else if(paused())return 0
+      else {const step=rubbleWalk.advance(dt,map,player);heading=step.heading;turn=0;velocity.setScalar(0)
+        if(step.landed)audio.step();return step.metres}
+    }
     if(climbStairs.active){
       if(!stairContext()||!climbStairs.matches(map,player))climbStairs.cancel()
       else if(paused())return 0
@@ -1178,6 +1185,9 @@ async function boot(){
     if(view==='walk'&&(v||h)){
       const angle=Math.abs(wrap(Math.atan2(travel.x,travel.z)-heading))
       travel.multiplyScalar(1-.81*fade(angle,.73,2.58))
+    }
+    if(stairAllowed()&&rubbleWalk.begin(map,player,travel,blocksStep)){
+      heading=rubbleWalk.heading;velocity.setScalar(0);turn=0;return 0
     }
     climbStairs.observe(map,player,travel)
     velocity.lerp(travel,response(dt,view==='free'?10:13))
@@ -1249,6 +1259,7 @@ async function boot(){
   // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
+    if(rubbleWalk.active&&(!stairContext()||!rubbleWalk.matches(map,player)))rubbleWalk.cancel()
     if(climbStairs.active&&(!stairContext()||!climbStairs.matches(map,player)))climbStairs.cancel()
     if(actorShot&&story.open){
       const shot=actorShot,finished=shot.clip.tick(elapsed,shot.progress)
@@ -1296,9 +1307,9 @@ async function boot(){
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
         }
       }else if(!atPost()){
-        stairFrame=view==='walk'&&(climbStairs.active||onStair(map,player))
+        stairFrame=view==='walk'&&(rubbleWalk.active||climbStairs.active||onStair(map,player))
         footDistance=move(dt)||0
-        stairFrame||=view==='walk'&&(climbStairs.active||onStair(map,player))
+        stairFrame||=view==='walk'&&(rubbleWalk.active||climbStairs.active||onStair(map,player))
         frameCamera(dt)
       }
       if(!ride&&!atPost()){
@@ -1306,12 +1317,12 @@ async function boot(){
         if(view==='walk'&&!tour&&trip.active){
           // Random risk only: entering a room, quest gates and visible scripted
           // enemies keep the normal route. Do not clear stored/accumulated risk.
-          play.walk(player,yaw,!stairFrame&&!vista&&!paused()?footDistance:0)
+          play.walk(rubbleWalk.contact||player,yaw,!stairFrame&&!vista&&!paused()?footDistance:0)
           if(map.curtain?.ruins&&trip.state.node===791&&
              trip.observeForge(player,yaw,!ride&&!vista&&!portrait&&!paused()&&!duel.active?camera:null,dt))play.fieldUI(true)
           if(trip.state.node===493&&map.curtain?.ruins&&!vista&&!paused()&&!duel.active&&
             trip.observeStarBridge(player,yaw,camera))play.fieldUI(true)
-          if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
+          if(!rubbleWalk.active&&!ride&&!vista&&!paused()&&dt>0&&!duel.active){
             const opened=trip.fieldContact(player,yaw,fieldTime+=dt)
             if(opened?.alert){
               warmWing()
@@ -1394,7 +1405,9 @@ async function boot(){
     // close-up camera can request Portrait without delaying input or battle.
     hero.detail?.(!!portrait&&onFoot&&hero.root.visible&&hero.rig.visible,false)
     if(!climbStairs.pose)lastStairHop=-1
-    if(climbStairs.pose&&stairContext()){
+    if(rubbleWalk.pose&&stairContext()){
+      hero.pose(time,dt,0,0,look,0,null,0);hero.leap(rubbleWalk.pose)
+    }else if(climbStairs.pose&&stairContext()){
       const hop=climbStairs.pose
       hero.root.position.y+=hop.lift
       hero.pose(time,dt,0,0,look,0,null,0)
@@ -1584,7 +1597,7 @@ async function boot(){
     }
     story.onclose=()=>{wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
     play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,
-      fieldLocked:()=>climbStairs.active,partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+      fieldLocked:()=>climbStairs.active||rubbleWalk.active,partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.
@@ -1679,6 +1692,7 @@ async function boot(){
       return true
     }
     function go(area,pos,facing,name,method='atlas'){
+      if(rubbleWalk.active){hint(txt('Land on the next stone first.','请先落稳。'));return}
       if(climbStairs.active){hint(txt('Finish this stair first.','先上完这段楼梯。'));return}
       const visit=chart.open&&preview()
       const walking=chart.open&&(map.chapel||area.chapel?'礼拜堂':map.vintage||area.vintage?'北窖':'')

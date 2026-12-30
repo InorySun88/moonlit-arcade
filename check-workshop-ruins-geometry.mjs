@@ -214,17 +214,22 @@ const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dis
   gate.open=original;extrema(0)
 }
 const {checkFloorWayfinding}=await import('./check-floor-wayfinding.mjs');checkFloorWayfinding(m,stage,castle,lights,kit)
+const {checkRubbleHops}=await import('./check-rubble-hops.mjs');checkRubbleHops(m,stage,castle,T)
 const tf=m.curtain.ruins.flights.find(f=>f.low.id===786&&f.high.id===815)
-const sample=worldPoint(tf,-1.43,-1.90,tf.low.h+1.12)
+const sample={...tf.rubble.pads[2],y:tf.rubble.pads[2].h}
+const {rubbleTraversal}=await import('./dist/rubble-hops.js')
 assert(flightGuide(tf.low,tf.high,sample).point.z<sample.z-.5,'HUD pointed back towards the first elbow')
 for(const f of m.curtain.ruins.flights)for(const [from,to]of [[f.low,f.high],[f.high,f.low]]){
-  let q={x:from.x,y:from.h,z:from.z},n=0
+  let q={x:from.x,y:from.h,z:from.z},n=0,hops=rubbleTraversal(),landed=0
   while(Math.hypot(q.x-to.x,q.z-to.z,q.y-to.h)>.05&&n++<650){
     const floor=m.at(q.x,q.z,q.y),next=floor===from?to:{x:to.x+7.6,z:to.z,id:-1,h:to.h}
     const target=flightGuide(floor,next,q)?.point||{x:to.x,z:to.z}
     const dx=target.x-q.x,dz=target.z-q.z,L=Math.hypot(dx,dz),scale=Math.min(1,.10/(L||1))
-    m.walk(q,dx*scale,dz*scale)
+    if(hops.begin(m,q,{x:dx/(L||1),z:dz/(L||1)})){
+      while(hops.active)if(hops.advance(1/60,m,q).landed)landed++
+    }else m.walk(q,dx*scale,dz*scale)
   }
+  assert.equal(landed,f.rubble?7:0,'actual rubble contacts '+from.id+'→'+to.id+' '+JSON.stringify(q))
   assert(Math.hypot(q.x-to.x,q.z-to.z,q.y-to.h)<.05,'Compass stuck on flight '+from.id+'→'+to.id+' at '+JSON.stringify(q))
 }
 console.log('All real switchbacks steer both directions from each foot, through the mid-deck and along the elbows.')

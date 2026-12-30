@@ -1,4 +1,5 @@
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
+import {rubbleCourse,rubbleSolid} from './rubble-hops.js'
 import {surfaceY,unsupported} from './workshop-ruins-paths.js'
 import {region as ruinSector,ledges} from './workshop-ruins-plan.js'
 import {districts,thresholds} from './districts.js'
@@ -236,6 +237,10 @@ export function buildMap(spec,previousForge=false){
   const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts),arches,west.reserveDoors):null
   if(curtain&&ruinedWorkshops){
     installRuins(zones,arches,curtain,block,walls,previousForge,cacheReturns)
+    if(collapsed&&spec.rubbleHops!==false){
+      for(const f of curtain.ruins.flights)if(f.kind==='beam'&&((f.low.id===786&&f.high.id===815)||(f.low.id===906&&f.high.id===936)))f.rubble=rubbleCourse(f)
+      curtain.ruins.beforeRubble=()=>buildMap({...spec,rubbleHops:false})
+    }
     clockFrame=curtain.ruins.clockFrame
     // Only a pre-collapse save inside this wing needs a second collision map.
     if(collapsed)curtain.ruins.previousForge=()=>buildMap(spec,true)
@@ -267,6 +272,7 @@ export function buildMap(spec,previousForge=false){
   const overhead=region?rise+.01:rise*.75
   function clear(x,z,r,eye=0,y,from){
     const deck=clockFrame?.at(x,z,y)
+    if(y!=null)for(const f of baseAt(x,z,y)?.ruinFlights||[])if(f.rubble&&rubbleSolid(f.rubble,x,z,y+eye,r))return false
     if(deck&&!eye&&!clockFrame.at(x,z,y,r)&&(!deck.cell||Math.abs(z-deck.cell.z)>half))return false
     if(!deck&&curtain?.ruins&&eye<.001&&unsupported(baseAt(x,z,y),x,z,y)&&!(from&&unsupported(baseAt(from.x,from.z,from.y),from.x,from.z,from.y)))return false
     if(curtain&&baseAt(x,z,y)?.log&&(!curtain.tree.open||abs(x)+r>1.36))return false

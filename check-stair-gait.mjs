@@ -171,9 +171,10 @@ const geo=await import('./dist/geometry.js'),{explorationRunSpeed}=await import(
 const game=await readFile(new URL('./dist/game.js',import.meta.url),'utf8')
 const body=(start,end)=>{const a=game.indexOf(start),b=game.indexOf(end,a+1);assert(a>=0&&b>a,start);return game.slice(a,b)}
 const movement=body('  const stairContext=','  const stairLead=')+body('  const campaignFoot=', '  // Neither the boots nor the camera')
-const compileControls=new Function('explorationRunSpeed','G','map','hero','climbStairs','player','initialYaw','gate',`
+const {rubbleTraversal}=await import('./dist/rubble-hops.js')
+const compileControls=new Function('explorationRunSpeed','rubbleTraversal','G','map','hero','climbStairs','player','initialYaw','gate',`
  const {V,min,max,cos,sin,PI,clamp,lerp,fade}=G,wrap=a=>Math.atan2(sin(a),cos(a)),response=(dt,n)=>1-Math.exp(-dt*n)
- const currentRoom=map.at(player.x,player.z,player.y)?.id,camera={fov:45}
+ const rubbleWalk=rubbleTraversal(),currentRoom=map.at(player.x,player.z,player.y)?.id,camera={fov:45}
  const view='walk',standModel=false,demo=null,tour=false,ride=null,duel={active:false},trip={active:true},sprint=!!gate.run,yinling=gate.guest?null:hero,
  story={open:false},regionLoading={active:false},atPost=()=>false,paused=()=>gate.paused,stopAtPrayerExit=()=>{}
  const velocity=V(),stick={x:0,z:0},blocksStep=gate.blocks,upperPitch=()=>1.51,leaveLookout=()=>{}
@@ -189,7 +190,7 @@ const compileControls=new Function('explorationRunSpeed','G','map','hero','climb
    else hero.pose(time,dt,walkSpeed,turn,0,0,support,walkSpeed?intent:0)
    return {travelled,yaw,heading,hop,portrait}
  }`)
-const controls=compileControls.bind(null,explorationRunSpeed)
+const controls=compileControls.bind(null,explorationRunSpeed,rubbleTraversal)
 // Same real move() and collision map as the stair cases below: a tap selecting
 // the faster field pace must not speed up walking, a guest or a fully blended stair.
 for(const hz of [30,60])for(const [run,guest,stairs,wanted] of [
@@ -298,13 +299,15 @@ console.log(`Automatic stairs: ${autoFlights} real stair runs; mirrored 30/60Hz 
 
 const riskStart=game.indexOf("      let footDistance=0,stairFrame=false"),riskEnd=game.indexOf('      hero.root.position.copy(player)',riskStart)
 const riskCode=game.slice(riskStart,riskEnd)
-assert(riskStart>=0&&riskCode.includes('stairFrame||=')&&riskCode.includes('play.walk(player,yaw,!stairFrame&&!vista&&!paused()?footDistance:0)'),'stairborne distance risk gate')
+assert(riskStart>=0&&riskCode.includes('stairFrame||=')&&riskCode.includes('play.walk(rubbleWalk.contact||player,yaw,!stairFrame&&!vista&&!paused()?footDistance:0)'),'stairborne distance risk gate')
 assert(riskCode.includes('trip.fieldContact(player,yaw,fieldTime+=dt)'),'visible scripted guard must remain evaluated')
 // Roof/ordinary flat and ramps do not count as a stair, even when sharing a tile.
 assert(!onStair(army,V().set(flight.x+.29*flight.dx,flight.h,flight.z+.29*flight.dz)))
 
 const go=game.indexOf("    function go(area,pos,facing,name,method='atlas'){")
-assert(go>=0&&game.slice(go,go+170).includes('if(climbStairs.active)'),'atlas bypasses compulsory ascent')
+const beforeAtlas=game.slice(go,game.indexOf('      const visit=chart.open',go))
+assert(go>=0&&/if\(climbStairs\.active\)\{[^{}]*;return\}/.test(beforeAtlas),'atlas bypasses compulsory ascent')
+assert(/if\(rubbleWalk\.active\)\{[^{}]*;return\}/.test(beforeAtlas),'atlas bypasses a rubble jump')
 
 // Extremely long, continuous wine-cellar flights use a different tread depth.
 // A real boot was formerly held 16 cm above nearly every landing because the

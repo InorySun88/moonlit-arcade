@@ -4,6 +4,7 @@ import {opening,openings,ladderAxis} from './workshop-ruins.js'
 import {workshopFractures} from './workshop-fractures.js'
 import {observatoryCollapse} from './observatory-collapse.js'
 import {front} from './outer-gate.js'
+import {drawRubbleCourse} from './rubble-hops-view.js'
 import {drawStarFrame} from './star-frame.js'
 import {royalCollapse} from './royal-collapse.js'
 // Opaque slabs use the same height sampler and footprint as movement. No textures, art
@@ -111,7 +112,8 @@ export function ruinsScenery(parts){
       // reseed every later fracture, even in unrelated rooms.
       lip(front(deck,end,0,0,-Math.PI/2),z,d,0,forge,false,bridge?3:undefined)
     }
-    for(let i=1;i<p.path.length;i++){
+    if(p.rubble)drawRubbleCourse(parts,rocks,p.rubble)
+    for(let i=p.rubble?2:1;i<p.path.length;i++){
       const a=p.path[i-1],b=p.path[i],n=Math.hypot(b[0]-a[0],b[1]-a[1]),ox=(a[1]-b[1])/n,oz=(b[0]-a[0])/n
       const on=(t,across,q=0)=>[a[0]+(b[0]-a[0])*t+ox*across,a[1]+(b[1]-a[1])*t+oz*across,a[2]+(b[2]-a[2])*t+q]
       // The inside half of the flat landing fits between the slopes. The

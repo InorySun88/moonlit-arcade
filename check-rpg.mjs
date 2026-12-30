@@ -606,13 +606,15 @@ console.log(won.length-5+' field encounters, lord victory, independent peony due
 
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
 await import('./check-rimepyre.mjs')
+await import('./check-tidemaw.mjs')
 const {isPracticeRaid}=await import('./dist/rules/practice-raids.js')
 const roster=opponents.flat()
 // The 128 ground rigs share plates and foot contacts. Raid GLBs have their own rig checks.
 const playable=new Set(roster.filter(id=>!isPracticeRaid(id))),landings=new Set(),performances=new Map()
 assert.equal(new Set(roster).size,roster.length)
-assert(roster.includes('raid_vesperlich')&&roster.includes('raid_rimepyre'))
+assert(roster.includes('raid_vesperlich')&&roster.includes('raid_rimepyre')&&roster.includes('raid_tidemaw'))
 assert.equal(playable.size,128)
+assert.equal(roster.length,131)
 assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){

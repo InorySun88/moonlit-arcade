@@ -2,6 +2,7 @@ import {phaseSkills,charge,rise,exposed,shieldSize,shieldFactor,vulnerability,an
 import {castellans} from './castellans.js'
 import {rimepyreId,registerRimepyre} from './rimepyre.js'
 import {isPracticeRaid} from './practice-raids.js'
+import {tidemaw} from './tidemaw.js'
 // Corridor bosses use the same combat phases as the lord. The original room
 // and reward tier stay separate so clearing a patrol never unlocks a trial.
 const G=globalThis.SoulGame,book=G.getContent(),monsters=book.monsters
@@ -301,6 +302,10 @@ Object.assign(base,{
 for(const [key,p] of Object.entries(base.phases))
   p.art=key==='normal'?base.art:'art/moonbreaker_'+key+'.webp'
 Object.assign(G.MONSTERS.lord_0,base)
+const tide=tidemaw(base,technique)
+Object.defineProperty(monsters,tide.id,{value:tide})
+Object.defineProperty(G.MONSTERS,tide.id,{value:{...tide,family:G.MONSTERS['lord_'+tide.zone].family,demoStats:tide}})
+pursuits[tide.id]=tide.pursuit
 registerRimepyre(G,technique)
 pursuits[rimepyreId]=['霜牙追击',13,.73]
 for(const [id,d] of Object.entries(monsters)){

@@ -204,6 +204,45 @@ for(const id of Object.keys(standingGuests)){
     await released(id+' '+tier,old)
   }
 }
+// The raid owns its splash geometry and a replaceable eight-arm rig.
+{
+  const id='raid_tidemaw'
+  setModelQuality('1')
+  const actor=createFoe(id,{},undefined,{role:'battle'})
+  scene.add(actor.root)
+  function checkHit(skill,move,frames){
+    const clip={id:skill,impact:.3,hits:frames.map((_,i)=>({at:.3+.206*i}))}
+    actor.score(clip)
+    assert.equal(clip.move,move)
+    assert.deepEqual(clip.hits.map(h=>Math.round(30*h.at)),frames)
+    const aim=new T.Vector3(0,0,4.25)
+    for(const [index,{at}] of clip.hits.entries()){
+      actor.pose(at,0,0,0,0,0,0,move,0,aim,0,0,0,null,at/clip.span)
+      if(move==='Maelstrom'){
+        const {radius,force}=actor.root.getObjectByName('Tide pool').material.uniforms
+        assert(Math.abs(radius.value*actor.lordScale-aim.z)<.001&&force.value>1)
+      }else{
+        const side=index||move==='Keelhaul'||move==='LashL'?'L':'R'
+        const tip=actor.root.getObjectByName('Lash_'+side+'_15').getWorldPosition(new T.Vector3())
+        assert(Math.abs(tip.x)<.22&&Math.abs(tip.z*actor.lordScale-clip.reach)<.12)
+        assert(move==='Keelhaul'?tip.y<.12:tip.y>.55&&tip.y<.75)
+      }
+    }
+  }
+  for(const [tier,quality,next] of [['lite','2','full'],['full','1','lite'],['lite']]){
+    await arrive(actor,id,tier)
+    checkHit('tidemaw_lash','LashR',[13])
+    checkHit('raid_tidemaw_pursuit','LashL',[13])
+    checkHit('phase_1','Keelhaul',[25])
+    checkHit('phase_2','Undertow',[13,27])
+    checkHit('phase_3','Maelstrom',[50])
+    const old=watch(actor,id,tier)
+    if(next){setModelQuality(quality);await arrive(actor,id,next)}
+    else actor.release()
+    await released(id+' '+tier,old)
+  }
+  assert(!actor.root.parent&&!actor.root.getObjectByName('Tide pool'))
+}
 // The resident is shared between the post and its temporary assist, outside the roster.
 {
   const layer=new T.Group(),avatar={root:layer},at=new T.Vector3(),wall={trigger:at,edge:{x:1,z:-3}}

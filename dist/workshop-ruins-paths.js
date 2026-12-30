@@ -63,8 +63,8 @@ export function ruinLinks(set,key,old){
 export function axis(p,x,z){switch(p.rot){case 0:return [x,z];case 1:return [-z,x];case 2:return [-x,-z];default:return [z,-x]}}
 export function worldPoint(p,x,z,y){const [a,b]=axis(p,x,z);return {x:p.low.x+a,z:p.low.z+b,y}}
 function local(p,x,z){const a=x-p.low.x,b=z-p.low.z;switch(p.rot){case 0:return [a,b];case 1:return [b,-a];case 2:return [-a,-b];default:return [-b,a]}}
-export function installPassages(zones,w,arches,walls,block,old){
- const survey=(old?previous:[[53,34,786,815,3,'beam']]).concat(east,old?[]:cacheReturns)
+export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=true){
+ const survey=(old?previous:[[53,34,786,815,3,'beam']]).concat(east,old||!withCacheReturns?[]:cacheReturns)
  const locate=(id,u,v)=>zones.get(id)?.cells.find(t=>t.u===u&&t.v===v),flights=[],drops=[],broken=[]
  for(const [u,v,lo,hi,rot,kind,cacheReturn]of survey){
   const low=locate(lo,u,v),high=locate(hi,u,v);if(!low||!high||high.h-low.h<8)throw Error('Unaligned historic floors '+lo+':'+hi)

@@ -19,7 +19,7 @@ const direct=process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).h
 if(direct)await import('./check-workshop-ruins-geometry.mjs')
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
 loadTestRules(read)
-const{createJourney,saveSlot}=await import('./dist/rpg.js')
+const{createJourney,saveSlot,restoreCell}=await import('./dist/rpg.js')
 const data=JSON.parse(read('area.json')),world=JSON.parse(read('rules/world-map.json'))
 const pos=t=>({x:t.x,y:t.h,z:t.z}),code=t=>t.id+':'+t.cell
 const kit=solidKit(JSON.parse(read('sculta.json')))
@@ -142,8 +142,17 @@ function previousRoom(mode,bytes){
 // Test its old pose in the cut independently of the current run/slot.
 function checkCacheDeletion(mode,raw,lip){
  const key=saveSlot(mode),other=saveSlot(mode==='challenge'?'all-cards':'challenge')
- const [x0,z0,x1,z1]=lip.ruinDrop.holes[0],old=JSON.parse(raw)
- old.place={...old.place,x:lip.x+(x0+x1)/2,z:lip.z+(z0+z1)/2,y:lip.h}
+ const old=JSON.parse(raw)
+ const [x,z]=lip.id===865?[-108.16,-431.275]:[89.275,-442.56]
+ old.place={...old.place,x,z,y:lip.h}
+ // All samples have the same earned gate state. Reuse only the furnished
+ // prior collision map within this fixture, not in the game's title flow.
+ let before,priorChecks=0
+ const checkPrior=(prior,p,id)=>{
+   priorChecks++
+   if(!before){mount(prior);before=prior}
+   return restoreCell(before,p)?.id===id
+ }
  assert(old.state.node===lip.id)
  const bytes=JSON.stringify(old),kept={[key+'.backup']:raw,[other]:'other mode',[other+'.backup']:'other backup','eclipse.moonlit.camera.sway':'off','eclipse.moonlit.rpg.v7':'retired elsewhere'}
  function sample(kind){
@@ -154,7 +163,7 @@ function checkCacheDeletion(mode,raw,lip){
      removed.push(k);mem.delete(k)
      if(kind==='uncertain')throw Error('verification failed')
    }}
-   const j=createJourney(world,buildMap(data),store,221,mode)
+   const j=createJourney(world,buildMap(data),store,221,mode,undefined,checkPrior)
    assert(j.cacheSaveDeletion&&j.incompatible&&!j.saved&&!j.blocked,'incompatible cut pose must require deletion')
    j.begin({newGame:true});j.save();assert(!j.active&&mem.get(key)===bytes&&!removed.length)
    if(kind==='changed')mem.set(key,raw)
@@ -171,6 +180,23 @@ function checkCacheDeletion(mode,raw,lip){
    assert.deepEqual(Object.fromEntries(mem),kept)
  }
  for(const kind of ['cancel','denied','silent','uncertain','changed','success'])sample(kind)
+ assert.equal(restoreCell(before,old.place)?.id,lip.id,'old affected pose must have been genuinely playable')
+ // Both outside-gap red points from R2 plus a second, deeper negative
+ // inside each gap: an old post (865) or furnishing (927) already occupied it.
+ const bad=lip.id===865?[[-110.09,-436.89],[-109.25,-430.18]]:[[87.51,-444.49],[88.5,-442]]
+ for(const [i,[x,z]] of bad.entries()){
+   const invalid=JSON.parse(raw);invalid.place={...invalid.place,x,z,y:lip.h}
+   assert(!restoreCell(before,invalid.place),'pose was already blocked before the return')
+   const p=invalid.place,inside=lip.ruinDrop.holes.some(([a,b,c,d])=>p.x-lip.x>a+.01&&p.x-lip.x<c-.01&&p.z-lip.z>b+.01&&p.z-lip.z<d-.01)
+   assert.equal(inside,!!i)
+   const original=JSON.stringify(invalid),mem=new Map([[key,original]]),oldCount=priorChecks
+   const j=createJourney(world,buildMap(data),{getItem:k=>mem.get(k)??null,setItem:()=>assert.fail('invalid save changed'),removeItem:()=>assert.fail('old invalid save erased')},221,mode,undefined,checkPrior)
+   if(j.saved)assert(!j.checkArrival(mount),'current pose must also be blocked')
+   assert(!j.saved&&j.incompatible&&j.replacing&&!j.cacheSaveDeletion&&!j.deleteCacheSave())
+   assert.equal(mem.get(key),original)
+   if(!i)assert.equal(priorChecks,oldCount,'outside-gap save needs no previous geometry')
+   else if(lip.id===927)assert(priorChecks>oldCount,'old furnishing must be checked, not just the new cut rectangle')
+ }
  const valid=createJourney(world,buildMap(data),{getItem:k=>k===key?raw:null},221,mode)
  assert(valid.saved&&!valid.cacheSaveDeletion&&valid.checkArrival(mount))
  console.log(mode,lip.id,'incompatible active save: confirmed deletion, cancel, stale bytes, failure and unrelated save isolation passed')

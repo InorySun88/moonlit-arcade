@@ -17,7 +17,7 @@ import {atWindSeal,walkWindMark,windGuide,inspectWindSeal} from './keep-plan.js'
 import {areaMap} from './area.js'
 import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
-import {fallPose} from './workshop-ruins-paths.js'
+import {fallPose,unsupported} from './workshop-ruins-paths.js'
 import {besideCart,seesStair} from './royal-breach.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
@@ -205,7 +205,7 @@ const saveProblems={
   changed:['The save changed. Reload before continuing.','存档已变更，请刷新后继续'],
   deleted:['The save was deleted. Reload before continuing.','存档已删除，请刷新后继续']
 }
-export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNotice){
+export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNotice,checkPriorCachePose){
   const key=saveSlot(mode),backup=key+'.backup'
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
   // Outdoor maps 0/1 index their cells directly. Survey map setup only needs counts.
@@ -379,19 +379,22 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   // The Drowned Bell Lake lord awards this permanent mark on a real victory.
   // The room receipt also recognizes older saves; the mark survives New Game+.
   const depthUnlocked=state=>!!(state.regionMarks?.key_wing||state.bosses?.['5:52'])
-  function restoreGates(state){
-    wall.revision++
+  function restoreWallGates(w,state){
+    w.revision++
     const curtain=state.roomExploration?.outerWall||0
-    for(const g of [...wall.devices,...wall.mirrors])
+    for(const g of [...w.devices,...w.mirrors])
       g.open=g.ruinBlocked?false:g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
     // Existing journeys that already crossed the threshold keep their route.
-    if(wall.ruins&&state.visited?.['0:967'])wall.ruins.cart.open=true
-    const cart=wall.ruins?.forge
+    if(w.ruins&&state.visited?.['0:967'])w.ruins.cart.open=true
+    const cart=w.ruins?.forge
     if(cart){
       cart.seen=!!state.roomExploration?.forgeStairSeen
       cart.hold=0
     }
-    syncObservatory(wall,state)
+    syncObservatory(w,state)
+  }
+  function restoreGates(state){
+    restoreWallGates(wall,state)
     for(const a of maps)if(a?.survey)restoreSurvey(a,state)
     const mask=state.roomExploration?.avenueGates||0
     for(const g of avenue.devices)g.open=!!(mask&g.bit)
@@ -444,13 +447,22 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const tile=restoreCell(target,p)
     return tile?.id===at.node&&(!rollback||at.safe&&safeSpot(target,tile,room(at.node,at.zone)))
   }
-  // These two returns cut a new opening into the previously playable upper
-  // floor. A rejected pose on either altered tile cannot Continue; require
-  // deletion of its active slot instead of silently moving/overwriting it.
+  // Only require deletion if these new openings actually invalidated a
+  // previously playable pose. A corrupt pose on an old wall or furnishing
+  // (even inside the excavation rectangle) keeps the ordinary save warning.
   function lostCacheFloor(p,at){
-    if(at.zone!==0||![p?.x,p?.y,p?.z,p?.yaw].every(Number.isFinite))return false
-    const t=entry.at(p.x,p.z,p.y)
-    return t?.id===at.node&&!!t.ruinDrop?.cacheReturn&&Math.abs(t.h-p.y)<.001&&!restoreCell(entry,p)
+    if(at.zone!==0||!checkPriorCachePose||![p?.x,p?.y,p?.z,p?.yaw].every(Number.isFinite))return false
+    const t=entry.at(p.x,p.z,p.y),drop=t?.ruinDrop
+    if(t?.id!==at.node||!drop?.cacheReturn||Math.abs(t.h-p.y)>.001||
+      !drop.holes.some(([a,b,c,d])=>p.x-t.x>a+.01&&p.x-t.x<c-.01&&p.z-t.z>b+.01&&p.z-t.z<d-.01)||
+      !unsupported(t,p.x,p.z,p.y))return false
+    // Build the exact prior route map only for a candidate inside a new gap.
+    // The old wall/gate checks are cheap; require real furnished collision too.
+    try{
+      const prior=areaMap(zones,0,wall.ruins.beforeCacheReturns(),cellarMap,chapel)
+      restoreWallGates(prior.curtain,at)
+      return restoreCell(prior,p)?.id===at.node&&checkPriorCachePose(prior,p,at.node)===true
+    }catch{return false}
   }
   // Only a verified old footprint may move. Reuse the former collision map
   // for the two saved poses, including bend heights, broken slabs and shafts.

@@ -12,7 +12,7 @@ import {awakening} from './awakening.js'
 import {ladderAxis,reachableLip,ruinLookout} from './workshop-ruins.js'
 import {worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
 import {leapRide} from './leap.js'
-import {createJourney,saveSlot} from './rpg.js'
+import {createJourney,saveSlot,restoreCell} from './rpg.js'
 import {avenueGuide,avenueTreeRevision} from './chapter-two-route.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
@@ -135,17 +135,30 @@ async function boot(){
       list.finish()
     }
   }
-  function mount(area){
-    if(map===area)return
-    // Discard only area-owned GPU resources. Character, atlas textures and lighting stay resident.
+  // Discard only area-owned GPU resources. Character, atlas textures and lighting stay resident.
+  function disposeArea(group){
     const garbage=new Set()
-    layer.traverse(o=>{
+    group.traverse(o=>{
       if(o.isInstancedMesh)garbage.add(o)
       if(o.geometry)garbage.add(o.geometry)
       if(o.material)garbage.add(o.material)
     })
-    layer.clear()
+    group.clear()
     for(const resource of garbage)if(!shared.has(resource))resource.dispose()
+    return garbage
+  }
+  // Used only for a rejected save inside one of the two new cache openings.
+  // Rebuild the previous furnished collision offscreen; never mount it as play.
+  function checkPriorCachePose(prior,p,id){
+    const group=new T.Group()
+    try{
+      buildCastle(group,prior,kit,lights)
+      return restoreCell(prior,p)?.id===id
+    }finally{disposeArea(group)}
+  }
+  function mount(area){
+    if(map===area)return
+    const garbage=disposeArea(layer)
     if(map){
       // The scene has finished its frame. Drop the departing district before
       // building its replacement, without flushing the post-process scene.
@@ -198,7 +211,7 @@ async function boot(){
     }
   }
   const saveKey=saveSlot(mode)
-  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice)
+  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice,checkPriorCachePose)
   addEventListener('storage',e=>{
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
   })

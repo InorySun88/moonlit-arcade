@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {loadTestRules} from '../../../load-test-rules.mjs'
 import {modelFile} from '../../../dist/character-assets.js'
+import {characterModel} from '../../../dist/character-model.js'
+import {Group,AnimationClip} from '../../../dist/vendor/three.js'
 import {cardMotion} from '../../../dist/card-motions.js'
 
 const read=path=>readFileSync(new URL('../../../dist/'+path,import.meta.url))
@@ -115,4 +117,23 @@ for(const tier of ['lite','full']){
   }
   assert.deepEqual([moves.size,contacts,casts,follows],[20,28,7,3])
   console.log(tier,'宗介通过绑定、表情、奥义四击、44 个特效事件、20 段攻击、28 次命中、7 次施术和 3 次追击检查')
+}
+
+// The camera belongs to the playing insert. Ordinary downgrades still release immediately.
+for(const clip of ['Idle','GaleBurst']){
+  let tier='full'
+  const host=new Group()
+  const load=async()=>({scene:new Group(),animations:['Idle','GaleBurst'].map(n=>new AnimationClip(n,11,[]))})
+  const skin=characterModel('sosuke',host,undefined,undefined,load,()=>tier)
+  assert(await skin.start())
+  skin.sample(clip,1)
+  const previous=skin.scene
+  tier='lite'
+  const swap=skin.refresh()
+  assert.equal(host.children.includes(previous),clip==='GaleBurst',clip)
+  assert(await swap)
+  assert.equal(skin.tier,'lite')
+  assert(!host.children.includes(previous))
+  skin.stop()
+  assert.equal(host.children.length,0)
 }

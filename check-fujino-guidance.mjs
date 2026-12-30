@@ -3,3 +3,5 @@
 import './check-story-actions.mjs'
 import {runFujinoGuidance} from './test-fujino-guidance.mjs'
 export const storyCases=await runFujinoGuidance()
+const {checkDeadLetterReturn}=await import('./test-dead-letter-return.mjs')
+for(const story of storyCases)checkDeadLetterReturn(story)

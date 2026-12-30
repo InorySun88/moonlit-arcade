@@ -1,3 +1,4 @@
+import {impactCourt} from './court-impact.js'
 import * as T from './vendor/three.js'
 import {PI,sin,cos,random,grid,tube,join,clamp,fade} from './geometry.js'
 import {moving,place} from './outer-east.js'
@@ -86,14 +87,15 @@ export function buildApproach(parts){
     put(k.pennon,m.cloth,6.82*s,1.57,z+.34,.8,3.54,.37,red)
     put(k.pinnacle,m.edge,6.82*s,5.11,z,.58,1.56,.58,limestone)
   }
-  // Fractured scarps span the courtyard. The log has its own walk surface.
+  // Only the original, pre-collapse plan still has the parallel scarps.
   const north=tree.edge.z,south=north+3*7.6
   // The fractured surface stones are separate dodecahedra: their gaps must
   // show the body of this bank, not the distant landscape. Set the masonry
   // back from their irregular faces and below the paving. Never add a walk
   // surface to the gulf; the fallen tree remains the only crossing.
   const rockBase=-32,lipTop=-.14,west=-20*2.42-3.62,east=6*2.42+3.62
-  for(const sign of sides){
+  if(layout.curtain.ruins)impactCourt(parts)
+  else for(const sign of sides){
     const bank=sign===1?north:south
     const bays=Math.ceil((east-west)/7.6),width=(east-west)/bays
     for(let i=0;i<bays;i++)
@@ -105,7 +107,7 @@ export function buildApproach(parts){
   // the eastern cellar remain open. No cap spans the gap between the banks.
   box(west,(rockBase+lipTop)/2,(north+south)/2,3.8,lipTop-rockBase,
     south-north+9.8,m.stone,slate,0,178)
-  const terraceStart=north-2.72-4.8/2
+  const terraceStart=layout.curtain.ruins?north:north-2.72-4.8/2
   const terraceEnd=Math.min(...layout.zones.get(26).cells.map(t=>t.z))-7.6/2
   box((west+east)/2,(rockBase+lipTop)/2,(terraceStart+terraceEnd)/2,
     east-west,lipTop-rockBase,terraceStart-terraceEnd,m.stone,slate,0,178)
@@ -128,7 +130,10 @@ export function buildApproach(parts){
   }
   for(const sign of sides){
     const bank=sign===1?north:south
-    for(let i=-20;i<=6;i++){
+    // Preserve the seeded stones at the unrelated one-way jump below.
+    if(layout.curtain.ruins){
+      for(let i=0;i<27*(5+4*9);i++)rand()
+    }else for(let i=-20;i<=6;i++){
       const x=i*2.42,z=bank-sign*(.5+rand())
       put(rock,m.stone,x,-15,z,3.62,15.63,3.26,slate,rand(),sign*.11,rand()*.13,147)
       put(rock,m.edge,x,-.84,z,2.01,1.15,1.67,i%3?0x817978:limestone,rand(),.27*sign,rand()*.41,102)

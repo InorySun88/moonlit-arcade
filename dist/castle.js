@@ -602,6 +602,7 @@ export function buildCastle(scene,layout,kit,lights){
   if(!layout.survey)for(const tile of layout.tiles.values()){
     const {id,x,z,h,u,v,cut,log}=tile
     if(log||tile.fracture)continue
+    if(layout.curtain?.ruins&&id===85&&u>=52&&u<=58&&v>=43&&v<=47)continue
     const rp=slabPanels(tile);if(rp){for(const [cx,cz,w,d,depth] of rp)slab(cx,h,cz,w,d,depth)}
     else if(!cut)slab(x,h,z,span,span)
     else{

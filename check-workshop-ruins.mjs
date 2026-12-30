@@ -369,7 +369,55 @@ export function testMode(mode,earned,onSave=()=>{}){
      for(const id of [439,440,441,442,441,440,439,37]){reach(get(id));assert.equal(d.at().id,id)}
      assert(!w.clock.open&&!w.tree.open)
      reach(w.clock.trigger);assert(j.interact().ok&&w.clock.open);assert(!w.tree.open)
-     reach(w.tree.trigger);assert(j.interact().ok&&w.tree.open);reach(w.tree.back);reach(w.outer.back);reload('camp');assert(w.tree.open&&w.royal.open&&w.clock.open&&w.outer.open);reach(get(33));assert.equal(d.at().id,33);reach(get(43));assert.equal(d.at().id,43)}
+     const cross=(t,expected)=>{
+       reach(t)
+       assert.equal(code(d.at()),expected)
+     }
+     assert.equal(code(d.at()),'92:3')
+     cross(w.clock.back,'26:7')
+     cross(w.tree.trigger,'26:4')
+     for(const [z,sign] of [[-463.6,1],[-433.2,-1]]){
+       const feet={x:0,y:0,z}
+       m.walk(feet,0,32*sign,.29,j.guardBoundary)
+       assert(sign>0?feet.z<-459.8:feet.z>-437)
+     }
+     assert(j.interact().ok&&w.tree.open)
+     cross(w.tree.back,'85:53')
+     const start=d.walked
+     cross(w.royal.back,'85:14')
+     cross(w.royal.doorway,'750:2')
+     const workshop=d.walked
+     cross(w.royal.back,'85:14')
+     cross(w.outer.trigger,'85:1')
+     cross(w.outer.back,'5:9')
+     console.log(mode,'oak → royal → outer gate (m)',(workshop-start).toFixed(2),(d.walked-workshop).toFixed(2))
+     reload('camp')
+     assert(w.tree.open&&w.royal.open&&w.clock.open&&w.outer.open)
+     cross(w.outer.trigger,'85:1')
+     cross(w.tree.back,'85:53')
+     cross(w.tree.trigger,'26:4')
+     cross(w.clock.back,'26:7')
+     cross(w.clock.trigger,'92:3')
+     cross(w.clock.back,'26:7')
+     cross(w.tree.trigger,'26:4')
+     cross(w.tree.back,'85:53')
+     reload('fallen-oak')
+     // A former flat-floor save and a new one in the same depression
+     // must restore the identical cell, including its actual foot height.
+     reach(m.at(-15.2,-433.2,0))
+     d.move(-15.2,-428.7)
+     assert(p.y<-.8)
+     const standing={...p}
+     reload('impact')
+     const old=JSON.parse(memory.get(key))
+     old.place.y=0
+     memory.set(key,JSON.stringify(old))
+     ;({j,p,d}=load())
+     m=j.map;w=m.curtain
+     assert(Math.hypot(p.x-standing.x,p.y-standing.y,p.z-standing.z)<.001)
+     d.move(-15.2,-433.2)
+     cross(w.outer.back,'5:9')
+     reach(get(33));assert.equal(d.at().id,33);reach(get(43));assert.equal(d.at().id,43)}
    assert(sampled,'actual mid-flight save must be exercised');console.log(mode,'loop',n+1,before,'→1; true guard receipt, reverse-side unlock and reload',r.material, 'walked over ground before shortcut',via.toFixed(1),'m including fall arc; ladder rise',Math.abs(l.high.h-l.low.h).toFixed(2),'m')
  }
 }

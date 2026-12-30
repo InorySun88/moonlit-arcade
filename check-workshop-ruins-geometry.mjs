@@ -229,6 +229,7 @@ for(const f of m.curtain.ruins.flights)for(const [from,to]of [[f.low,f.high],[f.
 }
 console.log('All real switchbacks steer both directions from each foot, through the mid-deck and along the elbows.')
 
+assert.equal(m.curtain.ruins.drops.length,7)
 for(const d of m.curtain.ruins.drops){
   const lip=fallPose(d,0),land=fallPose(d,1),q=p(d.high);
   assert(move(q,lip.x,lip.z,150),'blocked approach to drop '+d.high.id+'→'+d.low.id)
@@ -266,4 +267,81 @@ console.log('All authored single-direction ledges have a real collision-clear ru
   walk(tree.back.z-foot.z);assert.equal(m.at(foot.x,foot.z,foot.y),tree.back)
   walk(tree.trigger.z-foot.z);assert.equal(m.at(foot.x,foot.z,foot.y),tree.trigger)
   tree.open=false;tick(0)
+}
+
+// The old empty-rift fixture in check-outer-details exercises the intact plan.
+// Probe the culled batches and real walker of the current campaign here.
+{
+  const tree=W.tree
+  tree.open=false
+  castle.update(new T.Vector3(-12,12,-429),0)
+  stage.updateMatrixWorld(true)
+  const drawn=stage.children.filter(o=>o.visible&&o.isInstancedMesh&&(o.layers.mask&1))
+  for(const obj of drawn)obj.computeBoundingSphere()
+  const terrain=drawn.filter(o=>o.geometry.name.startsWith('Court · '))
+  const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0)
+  function height(x,z,meshes=terrain){
+    ray.set(new T.Vector3(x,48,z),down)
+    ray.far=88
+    return ray.intersectObjects(meshes,false)[0]?.point.y
+  }
+  for(let u=54;u<=58;u++){
+    const z=(1-u)*7.6
+    for(const x of [-33.7,-32,-30.4,-28,-26.9]){
+      assert(height(x,z)>-4.5,'open foundation at '+[x,z])
+      assert(!m.at(x,z,0),'foundation became a shortcut')
+    }
+    const q={x:-22.8,z,y:m.floor(-22.8,z,false,0)}
+    m.walk(q,-10,0)
+    assert(q.x>-26.6,'walked through west parapet')
+  }
+  const middle=height(-13,-448.4)
+  assert(middle<-8&&middle>-12)
+  for(const x of [-22,-14,-8,0,6]){
+    assert(height(x,-448.4)<-2)
+    for(const z of [-459.7,-437.1])assert(height(x,z)>-1)
+    for(const [z,dir] of [[-433.2,-1],[-463.6,1]]){
+      if(!m.at(x,z,0))continue
+      const q={x,z,y:m.floor(x,z,false,0)}
+      m.walk(q,0,dir*31,.29,journey.guardBoundary)
+      assert(dir===1?q.z<=-459.8:q.z>=-437,'walked onto closed crossing')
+    }
+  }
+  const lips=[]
+  for(const x of [-30,-22,-14,-8,0,5]){
+    let z=-437.1
+    while(z>-451&&height(x,z)>-1.5)z-=.25
+    assert(z>-451)
+    lips.push(z)
+  }
+  assert(Math.max(...lips)-Math.min(...lips)>1.5,'parallel scarp')
+  // The shot must now pass through the former wall, with masonry still at
+  // the sill. A broken facade in front of an intact box fails both cuts.
+  const eye=new T.Vector3(30.4,15.1,-402.8),aim=new T.Vector3(-33.81,6.05,-416.93)
+  ray.set(eye,aim.clone().sub(eye).normalize())
+  ray.far=eye.distanceTo(aim)+.7
+  assert(!ray.intersectObjects(drawn,false).some(h=>h.point.x<-33),'765/4 still intact')
+  assert(height(-35,-418,drawn)<5&&height(-40,-418,drawn)>8,'roof profile')
+  ray.set(new T.Vector3(-32,1,-418),new T.Vector3(-1,0,0))
+  ray.far=2
+  assert(ray.intersectObjects(terrain,false).length,'missing sill')
+  for(const t of m.zones.get(85).cells)
+    assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001,'moved a room anchor')
+  const paving=terrain.filter(o=>/paving|spall|plates/.test(o.geometry.name))
+  let min=0,max=0
+  for(let j=0;j<56;j++)for(let i=0;i<40;i++){
+    const x=-26.6+(i+.32)*.95,z=-437+(j+.73)*.95
+    const y=m.floor(x,z,false,0)
+    min=Math.min(min,y);max=Math.max(max,y)
+    assert(Math.abs(y-height(x,z,paving))<.001,'shoe height '+[x,z,y])
+  }
+  assert(min<-.65&&max>.15)
+  tree.open=true
+  castle.update(new T.Vector3(0,2,-451),0)
+  for(const s of [-1,1])for(const z of [-456,-448.4,-440.8]){
+    assert(m.clear(s*1.069,z,.29,0,0))
+    assert(!m.clear(s*1.071,z,.29,0,0))
+  }
+  tree.open=false
+  console.log('Court floor range',min,max,'bowl',middle,'south lip',lips)
 }

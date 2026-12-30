@@ -5,7 +5,6 @@ import {readFile} from 'node:fs/promises'
 import * as T from './dist/vendor/three.js'
 import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
 import {readSkeleton,measureBoot} from './dist/locomotion.js'
-import {ascentFacing} from './dist/stair-gait.js'
 import {playableYinling} from './dist/yinling-model.js'
 import {buildMap} from './dist/area.js'
 import {cellarFloor} from './dist/cellar-floor.js'
@@ -163,90 +162,129 @@ assert(over<.3,'a boot '+(100*over).toFixed(1)+' cm out over an edge')
 console.log(`Turns: boots at most ${(100*deepest).toFixed(1)} cm into a tread, over 3 cm in ${(100*sunken/frames).toFixed(1)}% of frames; ${(100*inside).toFixed(1)} cm into a wall, ${(100*over).toFixed(1)} cm out over an edge.`)
 console.log(`Stairs: ${flights} straight flights and ${frames} frames of stops, corners and reversals. Boots meet their treads, the body rides level, travel is untouched.`)
 
-// Army camp #12→#84. Exercise production move(), render facing and floor support,
-// not a hand-coded diagonal. No game test hooks or browser are needed in CI.
-const game=await readFile(new URL('./dist/game.js',import.meta.url),'utf8')
-const body=(start,end)=>{
-  const a=game.indexOf(start),b=game.indexOf(end,a+1)
-  assert(a>=0&&b>a,'campaign controller fixture: '+start)
-  return game.slice(a,b)
-}
-const movement=body('  function move(dt){','  // Neither the boots nor the camera')
-const footprint=body('  function flightAt(s,margin)','  // Ease in over the lip')
-const support=body('  function groundOffset(dx,dz','  let altarTurn=')
-const renderFacing=body('    const viewHeading=','    const tilt=onFoot?nod')
-const controls=new Function('G','map','hero','faceAscent','player','initialYaw',`
-  const {V,min,max,cos,sin,PI,clamp,lerp,fade}=G,wrap=a=>Math.atan2(sin(a),cos(a)),response=(dt,n)=>1-Math.exp(-dt*n)
-  const view='walk',standModel=false,demo=null,tour=false,ride=null,staged=false,vista=null,trip={active:true},sprint=false
-  const velocity=V(),stick={x:0,z:0},blocksStep=()=>false,upperPitch=()=>1.51,leaveLookout=()=>{}
-  let walkSpeed=0,intent=0,turn=0,climbSide=null,entrance=null,portrait=false,pitch=0,yaw=initialYaw,heading=PI-yaw,held=new Set
-  const active=key=>held.has(key)?1:0,forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  ${footprint}${movement}${support}
-  return (dt,time,inputs)=>{
-    held=inputs;climbSide=null;move(dt)
-    ${renderFacing}
-    hero.pose(time,dt,walkSpeed,turn,0,0,support,walkSpeed?intent:0)
-    return {heading,yaw,speed:walkSpeed}
-  }`)
+// The underlying conventional walking/downhill solver above is unchanged.
+// Campaign movement now owns rapid ascent, with real multi-tread hops. Drive
+// the actual move() block and render it with the shipped GLB, not a scripted
+// teleport or a pose manufactured independently of the movement controller.
+const {stairAscent,climbableFlights,onStair}=await import('./dist/stair-ascent.js')
 const geo=await import('./dist/geometry.js'),army=maps[0]
+const game=await readFile(new URL('./dist/game.js',import.meta.url),'utf8')
+const body=(start,end)=>{const a=game.indexOf(start),b=game.indexOf(end,a+1);assert(a>=0&&b>a,start);return game.slice(a,b)}
+const movement=body('  const stairContext=','  const stairLead=')+body('  function move(dt){', '  // Neither the boots nor the camera')
+const controls=new Function('G','map','hero','climbStairs','player','initialYaw','gate',`
+ const {V,min,max,cos,sin,PI,clamp,lerp,fade}=G,wrap=a=>Math.atan2(sin(a),cos(a)),response=(dt,n)=>1-Math.exp(-dt*n)
+ const view='walk',standModel=false,demo=null,tour=false,ride=null,duel={active:false},trip={active:true},sprint=false,
+ story={open:false},regionLoading={active:false},atPost=()=>false,paused=()=>gate.paused,stopAtPrayerExit=()=>{}
+ const velocity=V(),stick={x:0,z:0},blocksStep=gate.blocks,upperPitch=()=>1.51,leaveLookout=()=>{}
+ let walkSpeed=0,intent=0,turn=0,vista=null,entrance=null,portrait=false,pitch=0,yaw=initialYaw,heading=PI-yaw,held=new Set
+ const active=key=>held.has(key)?1:0,forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
+ ${body('  function flightAt(s,margin)','  // Ease in over the lip')}${movement}${body('  function groundOffset(dx,dz','  let altarTurn=')}
+ return (dt,time,inputs)=>{
+   held=inputs;const travelled=move(dt)||0
+   hero.root.position.copy(player);hero.root.rotation.y=heading
+   const hop=climbStairs.pose
+   if(hop){hero.root.position.y+=hop.lift;hero.pose(time,dt,0,0,0,0,null,0);hero.leap(hop)}
+   else hero.pose(time,dt,walkSpeed,turn,0,0,support,walkSpeed?intent:0)
+   return {travelled,yaw,heading,hop}
+ }`)
 const flight=army.steps.find(s=>s.count===28&&Math.abs(s.x+38.52)<.001&&Math.abs(s.z+364.8)<.001)
 assert(flight,'army-camp 28-tread flight')
-const fixed=1/30,forwardYaw=Math.atan2(flight.dx,-flight.dz)
-async function traversal(kind,interval=6,raw=false){
-  const gltf=await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'')
-  const actor=playableYinling(gltf,()=>new Promise(()=>{})),model=actor.root.getObjectByName('Yinling playable model')
-  const sk=readSkeleton(model),labels=['left foot','right foot'],feet=labels.map(n=>sk.bones[n])
-  const soles=feet.map((f,i)=>measureBoot(model,f,sk.bind[labels[i]],0,true).tread.map(([z,h,x])=>V().set(x,-h,z).multiplyScalar(.01)))
-  const f=kind==='down'?.83:kind==='exit'?.83:.08,pos=actor.root.position
-  pos.set(flight.x-(1-f)*flight.length*flight.dx,flight.base+f*(flight.h-flight.base),flight.z-(1-f)*flight.length*flight.dz)
-  const yaw=forwardYaw+(kind==='down'?Math.PI:0),tick=controls(geo,army,actor,raw?(_,h)=>h:ascentFacing(),pos,yaw)
-  actor.root.rotation.y=Math.PI-yaw
-  for(let i=0;i<24;i++)tick(fixed,i*fixed,new Set)
-  let cross=0,travel=0,advance=0,deep=0,grounded=0,last=[[],[]],maxSep=0
-  const slips=[],track=[],h=V(),l=V(),r=V()
-  for(let i=0;i<127;i++){
-    const keys=new Set,side=(Math.floor(i/interval)%2?'KeyD':'KeyA')
-    if(i<(kind==='exit'?110:78))keys.add('KeyW')
-    if(kind==='alternate'||kind==='down'){if(i<78)keys.add(side)}
-    if(kind==='exit'&&i>=7&&i<31)keys.add(side)
-    if(kind==='diagonal'&&i<53)keys.add('KeyD')
-    if(kind==='reverse'&&i>=27&&i<78){keys.delete('KeyW');keys.add('KeyS')}
-    if(kind==='camera'&&i<78)keys.add(Math.floor(i/interval)%2?'ArrowRight':'ArrowLeft')
-    const from=pos.clone(),state=tick(fixed,(i+24)*fixed,keys),angle=actor.root.rotation.y
-    actor.root.updateMatrixWorld(true);feet[0].getWorldPosition(l);feet[1].getWorldPosition(r)
-    track.push([pos.x,pos.y,pos.z,state.yaw,state.heading,angle,state.speed,l.y,r.y])
-    if(i<12||i>=78)continue
-    const sep=(l.x-r.x)*Math.cos(angle)-(l.z-r.z)*Math.sin(angle)
-    cross+=sep<0;maxSep=Math.max(maxSep,sep);advance+=Math.hypot(pos.x-from.x,pos.z-from.z);travel+=pos.y-from.y
-    let low=Infinity
-    for(const [j,foot] of feet.entries()){
-      const deltas=[],next=[]
-      for(const [k,point] of soles[j].entries()){
-        h.copy(point).applyMatrix4(foot.matrixWorld)
-        const d=h.y-army.floor(h.x,h.z,true,pos.y)
-        low=Math.min(low,d)
-        if(Math.abs(d)<.015){next[k]=[h.x,h.z];if(last[j][k])deltas.push(Math.hypot(h.x-last[j][k][0],h.z-last[j][k][1]))}
-      }
-      if(deltas.length){deltas.sort((a,b)=>a-b);slips.push(deltas[Math.floor(deltas.length/2)])}
-      last[j]=next
-    }
-    deep=Math.max(deep,-low);grounded+=low<.02
-  }
-  return {cross,maxSep,advance,travel,grounded,deep,slips,track}
+const upper=flight.h,forwardYaw=Math.atan2(flight.dx,-flight.dz),start=()=>V().set(flight.x-.92*flight.length*flight.dx,flight.base+.08*(flight.h-flight.base),flight.z-.92*flight.length*flight.dz)
+async function ascentRun(hz,period,flip,pattern='alternating'){
+ const a=await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'')
+ const actor=playableYinling(a,()=>new Promise(()=>{})),model=actor.root.getObjectByName('Yinling playable model'),sk=readSkeleton(model)
+ const boots=['left foot','right foot'].map(n=>({bone:sk.bones[n],tread:measureBoot(model,sk.bones[n],sk.bind[n],0,true).tread.map(([z,h,x])=>V().set(x,-h,z).multiplyScalar(.01))}))
+ const pos=start(),controller=stairAscent(),gate={blocks:()=>false,paused:false},tick=controls(geo,army,actor,controller,pos,forwardYaw,gate),step=1/hz,ids=new Set(),contacts=new Set(),air=new Set()
+ let time=0,depth=0,cross=0,locked=false,landed=false,progress=0,distance=0,frames=0,last=pos.clone(),cameraTurn=0,priorYaw=forwardYaw
+ actor.root.rotation.y=Math.PI-forwardYaw
+ for(let i=0;i<Math.round(.8*hz);i++)tick(step,time+=step,new Set())
+ for(let i=0;i<Math.round(3.4*hz);i++){
+   const elapsed=i/hz,keys=new Set
+   if(pattern==='alternating'||elapsed<.22){keys.add('KeyW');keys.add((Math.floor(elapsed/period+1e-7)%2?1:0)^Number(flip)?'KeyD':'KeyA')}
+   if(pattern==='interruption'&&elapsed>=.22&&elapsed<.42)keys.clear()
+   if(pattern==='interruption'&&elapsed>=.42){keys.add('KeyS');keys.add('KeyA');keys.add('ArrowRight')}
+   if(pattern==='interruption'&&i===Math.round(.27*hz)){
+      assert(controller.active,'interruption fixture starts on flight')
+      const same=pos.clone();gate.paused=true;tick(step,time,new Set);tick(0,time,new Set);gate.paused=false
+      assert(controller.active&&pos.equals(same),'input release/pause must preserve active flight')
+   }
+   const dt=pattern==='jitter'?(i%2?.65:1.35)*step:step
+   const active=controller.active,state=tick(dt,time+=dt,keys);distance+=state.travelled
+   if(active){assert(pos.y>=last.y-1e-6,'locked flight moved downhill');assert(Math.abs((pos.x-last.x)*flight.dz-(pos.z-last.z)*flight.dx)<.035,'lateral input breaks flight')}
+   cameraTurn+=Math.abs(wrap(state.yaw-priorYaw));priorYaw=state.yaw;last.copy(pos)
+   if(controller.active)locked=true
+   if(state.hop){
+     const h=state.hop;ids.add(h.sequence);frames++;progress=Math.max(progress,pos.y);actor.root.updateMatrixWorld(true)
+     const positions=boots.map(b=>b.bone.getWorldPosition(V())),sep=(positions[0].x-positions[1].x)*Math.cos(state.heading)-(positions[0].z-positions[1].z)*Math.sin(state.heading)
+     cross+=sep<0
+     const feet=boots.map(b=>Math.min(...b.tread.map(v=>{const w=v.clone().applyMatrix4(b.bone.matrixWorld);return w.y-army.floor(w.x,w.z,true,pos.y)})))
+     depth=Math.max(depth,-Math.min(...feet))
+     if(h.u>.9995&&Math.min(...feet)<.023)contacts.add(h.sequence)
+     if(h.u>.2&&h.u<.8&&h.lift>.055&&Math.min(...feet)>.03)air.add(h.sequence)
+   }
+   if(locked&&!controller.active){landed=true;assert(Math.abs(pos.y-upper)<.012,'flight released before real upper platform');assert(distance>=flight.length*.9,'traversal skipped distance');assert(!state.hop,'air pose left on landing');break}
+ }
+ assert(locked&&landed&&frames>30&&ids.size>=6&&time-.8<2.8,'did not complete fast authored multi-step climb')
+ assert(cross===0&&depth<.015,`GLB ankle crossing ${cross}, sole penetration ${depth}`)
+ assert(contacts.size===ids.size&&air.size===ids.size,`hop contact/true flight ${contacts.size}/${air.size}/${ids.size}`)
+ if(pattern==='interruption')assert(cameraTurn>1.6,'camera was locked with movement')
+ // After the landing, a deliberate descent immediately uses conventional input.
+ // Align the camera in the interruption case only through actual Arrow input;
+ // the remaining normal ascents already face uphill.
+ if(pattern!=='interruption'){
+   const x=pos.clone(),keys=new Set(['KeyS'])
+   for(let i=0;i<hz*.65;i++)tick(step,time+=step,keys)
+   assert(!controller.active&&pos.y<x.y-.20,'controls failed to return on upper landing')
+ }
 }
-for(const interval of [5,6,9]){
-  const v=await traversal('alternate',interval)
-  assert(v.advance>2&&v.travel>1.4&&v.maxSep>.08&&v.cross===0,`rapid ${interval}/30 s: ${v.cross}/66 frames with crossed ankles`)
-  assert(v.grounded>=62&&v.deep<.015&&v.slips.length>45,'tread contact/penetration')
-  const slip=v.slips.sort((a,b)=>a-b)[Math.floor(v.slips.length*.95)]
-  assert(slip<.035,'same sole contacts slid '+(100*slip).toFixed(1)+' cm/frame')
+for(const hz of [30,60])for(const period of [1/6,.2,.3])for(const flip of [false,true])await ascentRun(hz,period,flip)
+await ascentRun(60,.2,false,'interruption')
+
+// Every ordinary stone flight in the actual first two maps and three cellar
+// surveys, including different directions, steepnesses, and long multi-cell
+// flights, has to reach its OWN landing by legal `map.walk()` substeps.
+let autoFlights=0
+for(const map of maps){
+ const routes=[...new Set([...map.tiles.values()].flatMap(t=>climbableFlights(t)))].filter(s=>s.ruinMetal||map.steps.includes(s))
+ for(const s of routes){
+   const p=V().set(s.x-.93*s.length*s.dx,s.base+.07*(s.h-s.base),s.z-.93*s.length*s.dz),before=p.clone(),request=V().set(s.dx,0,s.dz)
+   map.walk(p,.035*s.dx,.035*s.dz);const c=stairAscent()
+   assert(onStair(map,p)&&c.begin(map,p,before,request),'actual flight did not start')
+   let n=0,metres=0
+   while(c.active&&n++<Math.ceil(s.length*100+300)){
+     const previous=p.clone(),v=c.advance(1/60,map,p,()=>false)
+     assert(v&&p.y>=previous.y-.04,'unexpected reversal/flight');metres+=v.metres
+   }
+   let top=s;while(top.next)top=top.next
+   assert(!c.active&&Math.abs(p.y-top.h)<.03&&(p.x-top.x)*top.dx+(p.z-top.z)*top.dz>=-.01,'flight ended away from own platform')
+   assert(metres>=s.length*.9,'skipped authored stair movement');assert(!onStair(map,p)||map.at(p.x,p.z,p.y)?.step,'ordinary stair footprint leaked onto an upper landing');autoFlights++
+ }
 }
-for(const kind of ['straight','diagonal','reverse','down','camera','exit']){
-  const v=await traversal(kind),unfiltered=await traversal(kind,6,true)
-  if(kind==='exit'){
-    for(const [i,row] of v.track.entries())assert.deepEqual(row.slice(0,5),unfiltered.track[i].slice(0,5),'exit movement or camera changed')
-    assert(v.track[100][1]>=flight.h-.01,'never reached the landing')
-    assert.equal(v.track[110][5],v.track[110][4],'stayed locked past the landing')
-  }else assert.deepEqual(v.track,unfiltered.track,`${kind}: non-target movement, yaw or pose changed`)
-}
-console.log('Army-camp climb: 3 rapid W+A/D cadences on the actual walk controller/GLB; contacts, natural turns, descent, exit and stops retained.')
+assert(autoFlights>=170,'not enough actual flights')
+// Uphill blocked by the real move resolver: no bypass and no stale compulsory
+// state. Downhill, sideways, flat ground and non-stair ramps may not acquire it.
+const c=stairAscent(),p0=start(),p1=p0.clone(),up=V().set(flight.dx,0,flight.dz)
+army.walk(p1,.035*flight.dx,.035*flight.dz)
+assert(c.begin(army,p1,p0,up));const wall=p1.x+.12*flight.dx
+for(let i=0;i<90&&c.active;i++)c.advance(1/60,army,p1,(x,z)=>flight.dx*(x-wall)>.000001)
+assert(!c.active&&flight.dx*(p1.x-wall)<=.003,'crossed closed traversal guard or stayed locked')
+const atStop=p1.clone();assert(!c.begin(army,p1,p0,up),'immediately retried rejected flight');c.observe(army,p1,V());c.cancel();assert(!c.matches(army,atStop))
+const down=start(),old=down.clone();army.walk(down,-.035*flight.dx,-.035*flight.dz);assert(!c.begin(army,down,old,V().set(-flight.dx,0,-flight.dz)),'downhill acquired uphill lock')
+const lateral=start(),ls=lateral.clone();army.walk(lateral,.035*flight.dz,-.035*flight.dx);assert(!c.begin(army,lateral,ls,V().set(flight.dz,0,-flight.dx)),'sideways acquired uphill lock')
+// User input has two front doors (keyboard and touch); both share this guard.
+const play=await readFile(new URL('./dist/play.js',import.meta.url),'utf8'),a=play.indexOf('  function fieldAction(name){'),b=play.indexOf('  field.onclick=',a)
+assert(a>=0&&b>a)
+const calls=[],guard=new Function('calls',`const duel={active:false},fieldLocked=()=>true,release=()=>calls.push('release'),trip={},campaign=trip,partyTalk=()=>calls.push('party'),open=n=>calls.push(n),pickFloor=()=>calls.push('lift'),crossBridge=()=>calls.push('bridge'),pass=()=>calls.push('pass'),interact=()=>calls.push('interact');${play.slice(a,b)};return fieldAction`)(calls)
+for(const k of ['party','lift','bridge','pass','interact'])guard(k)
+assert.deepEqual(calls,[],'interaction side effects during compulsory ascent');guard('gear');guard('deck');assert.deepEqual(calls,['release','gear','release','deck'])
+console.log(`Automatic stairs: ${autoFlights} real stair runs; mirrored 30/60Hz rapid input, air/contacts, camera, interruption, guard, downhill, and two-way interaction controls.`)
+
+const riskStart=game.indexOf("      let footDistance=0,stairFrame=false"),riskEnd=game.indexOf('      hero.root.position.copy(player)',riskStart)
+const riskCode=game.slice(riskStart,riskEnd)
+assert(riskStart>=0&&riskCode.includes('stairFrame||=')&&riskCode.includes('play.walk(player,yaw,!stairFrame&&!vista&&!paused()?footDistance:0)'),'stairborne distance risk gate')
+assert(riskCode.includes('trip.fieldContact(player,yaw,fieldTime+=dt)'),'visible scripted guard must remain evaluated')
+// Roof/ordinary flat and ramps do not count as a stair, even when sharing a tile.
+assert(!onStair(army,V().set(flight.x+.29*flight.dx,flight.h,flight.z+.29*flight.dz)))
+
+const go=game.indexOf("    function go(area,pos,facing,name,method='atlas'){"),visit=game.indexOf('const visit',go)
+assert(go>=0&&game.slice(go,go+170).includes('if(climbStairs.active)'),'atlas bypasses compulsory ascent')

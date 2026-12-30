@@ -12,7 +12,7 @@ import {awakening} from './awakening.js'
 import {ladderAxis,reachableLip,ruinLookout} from './workshop-ruins.js'
 import {worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
 import {leapRide} from './leap.js'
-import {ascentFacing} from './stair-gait.js'
+import {stairAscent,onStair} from './stair-ascent.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {avenueGuide,avenueTreeRevision} from './chapter-two-route.js'
 import {createDuel} from './duel.js'
@@ -443,6 +443,8 @@ async function boot(){
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
   let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false
   let boom=1,stairBoom=1,stairLift=0
+  const climbStairs=stairAscent()
+  let lastStairHop=-1
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner,takeCourtBoss:events.takeCourtBoss})
@@ -456,6 +458,7 @@ async function boot(){
   const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=(saved,area=trip.map)=>{
+    climbStairs.cancel()
     mount(area)
     vista=null
     yaw=saved.yaw
@@ -602,7 +605,7 @@ async function boot(){
   }
   function syncSprint(){ $('run').setAttribute('aria-pressed',String(view==='free'?touchSprint:sprint)) }
   function setView(mode,short){
-    if(mode!=='walk'){entrance=null;leaveLookout()}
+    if(mode!=='walk'){climbStairs.cancel();entrance=null;leaveLookout()}
     view=mode
     if(mode==='title')sprint=touchSprint
     syncSprint()
@@ -685,6 +688,7 @@ async function boot(){
     if(!paused())graphics.focus({preventScroll:true})
   }
   function free(){
+    if(climbStairs.active)return
     if(view==='free')return title()
     if(waitForArt(free))return
     trip.suspend()
@@ -697,6 +701,7 @@ async function boot(){
     graphics.focus({preventScroll:true})
   }
   function closeup(figure=false){
+    if(climbStairs.active)return
     if(view==='free')return title()
     leaveLookout()
     entrance=null
@@ -861,8 +866,8 @@ async function boot(){
     vista=null
     play.fieldUI()
   }
-  const faceAscent=ascentFacing()
-  let climbSide=null
+  const stairContext=()=>view==='walk'&&trip.active&&!tour&&!demo&&!ride&&!duel.active&&!standModel&&!atPost()&&!story.open&&!regionLoading.active
+  const stairAllowed=()=>stairContext()&&!paused()&&!vista&&!portrait
   const stairLead=1.38,stairClearance=.30
   // Check the authored footprint at the player's level, not an entire stair tile.
   function flightAt(s,margin){
@@ -1126,6 +1131,23 @@ async function boot(){
       // Leave a skyward arrival shot on the first step, keeping manually adjusted views.
       else if(map.survey&&pitch===map.survey.views[currentRoom]?.[1]&&pitch>=camera.fov*PI/360)pitch=.025
     }
+    // Translation and facing belong to the current flight until its true upper
+    // landing. The camera still consumes all of its normal independent input.
+    if(climbStairs.active){
+      if(!stairContext()||!climbStairs.matches(map,player))climbStairs.cancel()
+      else if(paused())return 0
+      else{
+        let prayerExit=false
+        const mark=()=>{prayerExit=true}
+        const jumped=climbStairs.advance(dt,map,player,(x,z,p)=>blocksStep(x,z,p,trip.waitingPrayer?mark:undefined))
+        if(jumped){
+          heading=jumped.heading;turn=0;velocity.setScalar(0)
+          walkSpeed=intent=jumped.speed
+          if(prayerExit)stopAtPrayerExit()
+          return jumped.metres
+        }
+      }
+    }
     const travel=forward().multiplyScalar(v*(view==='free'?cos(pitch):1)).addScaledVector(right(),h)
     if(view==='free')travel.y=v*sin(pitch)+active('KeyE')-active('KeyQ')+active('Space')-active('KeyC')
     travel.clampLength(0,1).multiplyScalar(view==='free'?(run?14:4.5):(run?4.15:1.69))
@@ -1134,6 +1156,7 @@ async function boot(){
       const angle=Math.abs(wrap(Math.atan2(travel.x,travel.z)-heading))
       travel.multiplyScalar(1-.81*fade(angle,.73,2.58))
     }
+    climbStairs.observe(map,player,travel)
     velocity.lerp(travel,response(dt,view==='free'?10:13))
     if(velocity.lengthSq()<.0001)velocity.set(0,0,0)
     if(view==='free'){
@@ -1162,12 +1185,11 @@ async function boot(){
       const delta=intent>.032&&walkSpeed>.021?wrap(target-heading):0
       const pivot=clamp(response(dt,16)*delta,-13.2*dt,13.2*dt)
       heading+=pivot
-      // Use the *walked* slope and authored footprint, not camera yaw, the
-      // requested velocity or delayed IK weight (which lingers onto landings).
-      if(!blocked&&v>.28&&moved>.025*dt&&player.y-a.y>.10*moved){
-        if(Math.abs(h)<=.28||atFlight(map.at(player.x,player.z,player.y),.02))climbSide=h
-      }
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
+      if(!blocked&&stairAllowed()&&climbStairs.begin(map,player,a,travel)){
+        heading=Math.atan2(climbStairs.flight.dx,climbStairs.flight.dz)
+        velocity.setScalar(0);turn=0
+      }
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
       if(prayerExit)stopAtPrayerExit()
       return moved // includes braking after key/stick release; excludes blocked motion, rides and camera drift
@@ -1204,6 +1226,7 @@ async function boot(){
   // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
+    if(climbStairs.active&&(!stairContext()||!climbStairs.matches(map,player)))climbStairs.cancel()
     if(actorShot&&story.open){
       const shot=actorShot,finished=shot.clip.tick(elapsed,shot.progress)
       world.update(camera.position,0,camera,player.y)
@@ -1213,9 +1236,8 @@ async function boot(){
     }
     if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
-    if(dt)climbSide=null
     if(!duel.active){
-      let footDistance=0
+      let footDistance=0,stairFrame=false
       if(ride){
         const done=ride(elapsed,player,camera)
         if(!ride.turnback)walkSpeed=intent=ride.leap?.speed||0
@@ -1251,13 +1273,17 @@ async function boot(){
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
         }
       }else if(!atPost()){
+        stairFrame=view==='walk'&&(climbStairs.active||onStair(map,player))
         footDistance=move(dt)||0
+        stairFrame||=view==='walk'&&(climbStairs.active||onStair(map,player))
         frameCamera(dt)
       }
       if(!ride&&!atPost()){
         stamp()
         if(view==='walk'&&!tour&&trip.active){
-          play.walk(player,yaw,!vista&&!paused()?footDistance:0)
+          // Random risk only: entering a room, quest gates and visible scripted
+          // enemies keep the normal route. Do not clear stored/accumulated risk.
+          play.walk(player,yaw,!stairFrame&&!vista&&!paused()?footDistance:0)
           if(map.curtain?.ruins&&trip.state.node===791&&
              trip.observeForge(player,yaw,!ride&&!vista&&!portrait&&!paused()&&!duel.active?camera:null,dt))play.fieldUI(true)
           if(trip.state.node===493&&map.curtain?.ruins&&!vista&&!paused()&&!duel.active&&
@@ -1336,16 +1362,22 @@ async function boot(){
       return
     }
     nearby.color.setHex(0xffad63)
-    const viewHeading=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
+    hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
     const onFoot=view==='walk'&&(!ride||!!ride.turnback)&&!staged
-    hero.root.rotation.y=faceAscent(dt,viewHeading,PI-yaw,climbSide,trip.active&&onFoot&&!ride&&!standModel&&!demo&&!tour&&!vista&&!entrance&&!portrait)
     const tilt=onFoot?nod:view==='title'?.018:0
     const local=onFoot||view==='free'&&map===freeArea
     if(view==='free'&&!local)hero.root.visible=false
     // The title and normal play use Field, including every combat view. The
     // close-up camera can request Portrait without delaying input or battle.
     hero.detail?.(!!portrait&&onFoot&&hero.root.visible&&hero.rig.visible,false)
-    if(standModel){
+    if(!climbStairs.pose)lastStairHop=-1
+    if(climbStairs.pose&&stairContext()){
+      const hop=climbStairs.pose
+      hero.root.position.y+=hop.lift
+      hero.pose(time,dt,0,0,look,0,null,0)
+      hero.leap(hop)
+      if(hop.sequence!==lastStairHop){audio.step();lastStairHop=hop.sequence}
+    }else if(standModel){
       if(combatPreview&&tour?.standing){
         poseFace();combatPreview.draw(time,motion.checked)
         const label=combatPreview.label(txt)
@@ -1360,7 +1392,7 @@ async function boot(){
     if(ride?.leap)hero.leap(ride.leap.pose)
     if((onFoot&&!vista||view==='free')&&currentRoom!==-1){
       radar(map,onFoot?player:camera.position,currentRoom,currentFloor,local?player:null,
-        viewHeading,-camera.rotation.y,direction.hidden?null:trail.tree,gates())
+        hero.root.rotation.y,-camera.rotation.y,direction.hidden?null:trail.tree,gates())
     }
     const pos=camera.position
     U.hero.value.copy(player)
@@ -1529,7 +1561,7 @@ async function boot(){
     }
     story.onclose=()=>{wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
     play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,
-      partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+      fieldLocked:()=>climbStairs.active,partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.
@@ -1624,6 +1656,7 @@ async function boot(){
       return true
     }
     function go(area,pos,facing,name,method='atlas'){
+      if(climbStairs.active){hint(txt('Finish this stair first.','先上完这段楼梯。'));return}
       const visit=chart.open&&preview()
       const walking=chart.open&&(map.chapel||area.chapel?'礼拜堂':map.vintage||area.vintage?'北窖':'')
       // A tour launched from a campaign may not jump behind its tide seal. The

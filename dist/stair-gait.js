@@ -30,40 +30,6 @@ export function treadDepth(pitch,yaw,x,y,z,at,points=outlineUnder){
   return deep
 }
 
-// The movement heading still drives collision, pivots and the minimap. Only the
-// posed body follows this facing: two quick opposing side inputs on an uphill
-// forward step are lane corrections, not alternating 45 degree turns.
-export function ascentFacing(){
-  let side=0,age=0,neutral=0,hold=0,bias=0,last=0
-  return (dt,heading,forward,lateral,walking=true)=>{
-    if(!walking||dt>.25){side=age=neutral=hold=bias=0;last=heading;return heading}
-    if(!dt)return heading+bias
-    age+=dt;hold=max(0,hold-dt)
-    const sign=lateral!==null&&abs(lateral)>.28?Math.sign(lateral):0
-    if(lateral===null||abs(wrap(heading-forward))>1.18){
-      // Lost the tread, reversed or stopped: release, never impose uphill yaw.
-      side=0;hold=0
-    }else if(sign){
-      if(sign!==side){
-        if(sign===-side&&age<=.34)hold=.34
-        side=sign;age=0
-      }
-      neutral=0
-    }else if((neutral+=dt)>.08)side=hold=0
-    if(hold>0){
-      // Give the planted foot about one support interval to finish its step.
-      const aim=forward+.06*wrap(heading-forward),prev=last+bias
-      bias=wrap(prev+(1-Math.exp(-3*dt))*wrap(aim-prev)-heading)
-    }else if(bias){
-      // Release only the visual offset; a genuine turn retains its own speed.
-      bias*=Math.exp(-6*dt)
-      if(abs(bias)<.001)bias=0
-    }
-    last=heading
-    return heading+bias
-  }
-}
-
 export function stairGait(){
   const feet=[-1,1].map(s=>({s,swinging:false,x:0,y:0,z:0,yaw:0,edge:21.73,land:0,touch:0,late:0,
     from:{x:0,y:0,z:0,pitch:0,yaw:0},to:null,goal:null,arc:0,p:0,p0:0,p1:1,clock:-1,time:0,up:0,rise:0,

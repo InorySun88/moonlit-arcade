@@ -11,7 +11,8 @@ import {loadTestRules} from './load-test-rules.mjs'
 import {fallProx,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
 import * as T from './dist/vendor/three.js'
 import {buildCastle} from './dist/castle.js'
-import {solidKit} from './dist/geometry.js'
+import {solidKit,V} from './dist/geometry.js'
+import {stairAscent,onStair} from './dist/stair-ascent.js'
 import {lighting} from './dist/light.js'
 import {votiveAt} from './dist/votive.js'
 // The risk suite imports drive; only the direct route suite owns the geometry regression.
@@ -138,6 +139,46 @@ function previousRoom(mode,bytes){
  raw.place.y+=8.96
  assert(!resume(raw).saved)
 }
+// A legitimately earned gallery save reaches a real non-safe stair (not
+// the army-camp flight whose rooms already disable roaming). Put only the
+// existing RNG-distance target a millimetre away; test both modes/directions.
+function verifyStairRisk(mode,bytes){
+ const key=saveSlot(mode)
+ for(const kind of ['up','down','flat']){
+   const db=new Map([[key,bytes]]),store={getItem:n=>db.get(n)??null,setItem:(n,v)=>db.set(n,v)}
+   const load=()=>createJourney(world,buildMap(data),store,221,mode),j=load();mount(j.map);assert(j.saved&&j.checkArrival(mount))
+   const m=j.map,p=j.begin(),d=drive(j,p),s=m.steps.find(s=>Math.abs(s.x+98.8)<1e-6&&Math.abs(s.z+426.12)<1e-6)
+   assert(s,'wing stair 805:3 to 87:1')
+   const f=kind==='up'?.12:kind==='down'?.84:1.12,q=V(s.x-(1-f)*s.length*s.dx,s.base+Math.min(1,f)*(s.h-s.base),s.z-(1-f)*s.length*s.dz)
+   d.reach(m.at(q.x,q.z,q.y));d.move(q.x,q.z)
+   const point=V(p.x,p.y,p.z),yaw=Math.atan2(s.dx,-s.dz)+(kind==='down'?Math.PI:0),log=j.state.roomExploration
+   assert(j.risk!=='safe'&&log.fieldRisk,'test requires a random-encounter-eligible location')
+   const saved=log.fieldRisk; saved.distance=saved.target-.001; const risk=JSON.stringify(saved),rng=j.state.rng,c=stairAscent()
+   let protectedFrames=0,protectedMetres=0,roaming=false
+   for(let i=0;i<900&&!roaming;i++){
+     const before=point.clone(),was=onStair(m,point)||c.active,up=kind!=='down'
+     let travelled
+     if(c.active){const v=c.advance(1/60,m,point,j.guardBoundary);travelled=v.metres}
+     else{
+       const dir=up?1:-1;m.walk(point,dir*s.dx*1.69/60,dir*s.dz*1.69/60,.29,j.guardBoundary)
+       travelled=Math.hypot(point.x-before.x,point.z-before.z)
+       if(up)c.begin(m,point,before,V(s.dx,0,s.dz))
+     }
+     const protectedStep=was||onStair(m,point)||c.active
+     j.enter(point,yaw);if(!j.state.battle)j.walkRisk(point,yaw,protectedStep?0:travelled)
+     j.fieldContact(point,yaw,(i+1)/60)
+     if(protectedStep){
+       assert(!j.state.battle&&JSON.stringify(log.fieldRisk)===risk&&j.state.rng===rng,'stair rolled, charged or reset roaming risk')
+       protectedFrames++;protectedMetres+=travelled
+       if(i===25){assert(j.save(point,yaw));const resumed=load();assert(resumed.saved&&resumed.checkArrival(mount));const at=resumed.begin();assert(Math.hypot(at.x-point.x,at.y-point.y,at.z-point.z)<.002);assert.equal(JSON.stringify(resumed.state.roomExploration.fieldRisk),risk)}
+     }else if(j.state.battle){roaming=!!j.state.battle.encounterContext?.roaming;assert(roaming,'flat continuation must open ordinary roaming')}
+   }
+   assert(roaming,'normal ground stopped accruing its retained near-threshold risk')
+   if(kind==='flat')assert.equal(protectedFrames,0,'ordinary same-room floor misclassified')
+   else assert(protectedFrames>90&&protectedMetres>4.5,'did not traverse a real risky staircase')
+ }
+ console.log(mode,'real risky staircase up/down: original risk and RNG retained; ordinary floor resumes roaming')
+}
 export function testMode(mode,earned,onSave=()=>{}){
  const key=saveSlot(mode),memory=new Map([[key,earned]]),store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
  let sampled=false;
@@ -154,7 +195,7 @@ export function testMode(mode,earned,onSave=()=>{}){
  let {j,p,d}=load(),m=j.map,w=m.curtain
  const get=(id)=>plain(m)(id),reach=t=>d.reach(t)
  function reload(note){const tile=code(d.at()),doors={...j.state.roomExploration.wallDoors},receipts=JSON.stringify(j.state.worldState?.receipts)
-   assert(j.save(p,0));onSave(note,memory.get(key));({j,p,d}=load());m=j.map;w=m.curtain
+   assert(j.save(p,0));onSave(note,memory.get(key));if(direct&&note==='gallery')verifyStairRisk(mode,memory.get(key));({j,p,d}=load());m=j.map;w=m.curtain
    assert.equal(code(d.at()),tile);assert.deepEqual({...j.state.roomExploration.wallDoors},doors)
    assert.equal(JSON.stringify(j.state.worldState?.receipts),receipts);assert.equal(j.state.campaignMode??'all-cards',mode)}
  for(const [n,b] of [22,92].entries()){

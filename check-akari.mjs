@@ -6,6 +6,7 @@ import * as T from './dist/vendor/three.js'
 import {V,solidKit} from './dist/geometry.js'
 import {createYinling,portraitMaps} from './dist/yinling.js'
 import {akari} from './dist/akari.js'
+import {setModelQuality} from './dist/character-model.js'
 import {arcAt,footwork,gesture} from './dist/strikes.js'
 import {loadTestRules} from './load-test-rules.mjs'
 
@@ -106,4 +107,83 @@ assert(strikes.length>1&&strikes.every(c=>c.family==='daggers'&&!c.ranged))
 assert.equal(JSON.stringify(player),before)
 actor.hide()
 assert(hero.rig.visible&&!model.parent)
-console.log('Akari walk, run, butterfly, reverse draw, three schools and borrowed strikes passed.')
+
+// Both views use the same steel. The two trails must follow the visible guard and point.
+const stage=JSON.parse(gunzipSync(readFileSync('dist/art/akari-tempest.bin')))
+assert.equal(stage.view.length,14*60+1)
+assert.equal(stage.echo.length,5)
+
+// The six-body take uses a 60 Hz lens and 120 Hz steel. Test the shot packet actually shipped.
+const {eyes,hits,flight,figures}=stage.six
+const unpack=s=>new Int16Array(Uint8Array.from(Buffer.from(s,'base64')).buffer)
+const tracks=figures.map(unpack),sample=f=>(f-80)*4*25
+assert.equal(eyes.length,(21*30-80)*2+1)
+assert.equal(tracks.length,6)
+assert.equal(hits.length,99)
+assert.equal(new Set(hits.map(h=>h[1])).size,6)
+assert.deepEqual(hits.filter(h=>h[0]<130).map(h=>h.slice(0,3)),[[116,0,1]])
+assert(eyes.every((a,i)=>!i||a[8]>=eyes[i-1][8]))
+assert.equal(eyes[(116-80)*2][8],0)
+assert.equal(eyes[(334-80)*2][8],47.6)
+for(const [i,track] of tracks.entries()){
+  assert.equal(track.length,sample(630)+25)
+  assert.equal(track[sample(538)+4],1000)
+  assert.equal(track[sample(572)+4],i?0:1000)
+  assert.deepEqual(track.slice(sample(572),sample(572)+3),tracks[0].slice(sample(572),sample(572)+3))
+}
+assert.equal(flight.length,2)
+for(const [k,blade] of flight.map(unpack).entries()){
+  const hilt=f=>V().fromArray(blade,(f-387)*4*7).multiplyScalar(.002)
+  assert(hilt(443).distanceTo(V(0,48.61,5))<.005)
+  for(const f of [387,490]){
+    const q=new T.Quaternion().fromArray(blade,(f-387)*4*7+3).normalize()
+    const tip=V().fromArray(tracks[0],sample(f+2.5*k)+13+6*k).multiplyScalar(.002)
+    const held=V(0,k?.3392:.3374,0).applyQuaternion(q).add(hilt(f))
+    assert(tip.distanceTo(held)<.003,'steel discontinuity at release or catch')
+  }
+}
+globalThis.self??=globalThis
+globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
+const native=fetch
+globalThis.fetch=async(url,opt)=>url.protocol==='file:'?new Response(readFileSync(url)):native(url,opt)
+for(const [quality,tier] of [['1','lite'],['2','full']]){
+  setModelQuality(quality)
+  assert(await actor.prepare())
+  actor.show()
+  const cast=hero.root.getObjectByName('Cast akari '+tier)
+  demo.choose('twilight')
+  const play={type:'play',index:0}
+  const cut=cues(demo.dispatch(play).events,play,false,null,actor).find(c=>c.kind==='strike')
+  assert.equal(cut.id,'weapon_daggers')
+  for(const eyeView of [false,true]){
+    for(const {at,step} of cut.hits){
+      const motionPose=Object.freeze(gesture(cut,at)),feet=footwork(cut,at,motionPose)
+      target.set(feet.side*actor.sideStep,1.18,actor.reach-.043*feet.brace)
+      combat({eyeView,motionPose,feet,castAction:{...cut,age:at}})
+      const lead=step?0:1
+      if(eyeView)assert(edges[lead].end.distanceTo(target)<.07)
+      assert(edges[lead].end.z>edges[1-lead].end.z,'双曙 leads with the left hand, then the right')
+    }
+    assert.equal(cast.visible,!eyeView)
+    assert.equal(model.visible,eyeView)
+    for(const [i,knife] of knives.entries()){
+      const socket=cast.getObjectByName(knife.name),steel=knife.name+'Steel'
+      const mesh=socket.getObjectByName(steel)
+      assert.equal(knife.getObjectByName(steel).geometry,mesh.geometry)
+      mesh.geometry.computeBoundingBox()
+      const at=y=>V(0,y,0).applyMatrix4((eyeView?knife:socket).matrixWorld)
+      assert(edges[i].start.distanceTo(at(socket.userData.guardCm*.01))<1e-6)
+      assert(edges[i].end.distanceTo(at(mesh.geometry.boundingBox.max.y))<1e-6)
+    }
+  }
+  // After the enhanced double, the ordinary card uses both wrists on one beat.
+  const single=cues(demo.dispatch(play).events,play,false,null,actor).find(c=>c.kind==='strike')
+  const pose=gesture(single,single.impact)
+  assert(pose.single)
+  target.set(0,1.18,actor.reach-.043)
+  combat({eyeView:true,motionPose:pose,castAction:{...single,age:single.impact}})
+  assert(edges.every(e=>e.end.distanceTo(target)<.07))
+  actor.hide()
+  assert(knives.every(o=>!o.getObjectByName(o.name+'Steel')))
+}
+console.log('Akari gait, reverse draw, schools, borrowed strikes, both dagger views and both Stormcross takes passed.')

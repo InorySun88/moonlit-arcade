@@ -127,8 +127,20 @@ vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vesperlich vestments v
   <button id="demoRetry" aria-live="polite" hidden></button>
   <button id="demoFight" hidden>双刀演武</button>
   <button id="demoFlourish" hidden>刀镡合蝶</button>
+  <button id="demoTempest" hidden>岚影十字</button>
+  <button id="demoTrueTempest" hidden>真·岚影十字</button>
   <button id="guestPractice" hidden>返棘 · 试招</button>
 </div>
+<dialog id="tempest" aria-labelledby="tempestTitle">
+  <section></section>
+  <form method="dialog">
+    <strong id="tempestTitle"></strong>
+    <span role="status"></span>
+    <button type="button" disabled></button>
+    <input type="range" min="0" max="14" step="0.01" value="0" disabled>
+    <button type="submit"></button>
+  </form>
+</dialog>
 <div id="toast" role="status"></div>
 <div id="ballistaCue" role="status"></div>
 <div id="screenNotice" role="status" hidden><span></span> <a href="./" target="_blank" rel="noopener" hidden></a></div>

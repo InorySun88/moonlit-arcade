@@ -1,3 +1,4 @@
+import {forgeClueLines} from './royal-breach.js'
 import {makeObservatoryShutters} from './observatory-walk.js'
 import {cellarDirections} from './cellar-floor.js'
 import {towers,wallBays} from './outer-belfries.js'
@@ -435,7 +436,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
   const cart=w.ruins?.forge
   if(cart&&!cart.open&&!w.tree.open){
     if(!cart.release.open&&!cart.seen){
-      if(id===791)return txt('The way is buried. Look left across the break.','前面塌了。往左看看断口对面。')
+      if(id===791)return txt(...forgeClueLines[0])
       if(id===799)return txt('Take the gallery north.','沿回廊往北走。')
       if(id===751)return txt('The maintenance ladder is east of the forge hammer.','锻锤东侧有一座检修梯。')
       if(id===750)return txt('Take the north arch to the brass ladder.','穿过北拱门，找灯下的铜梯。')
@@ -447,7 +448,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
       if(cart.release.open&&id===750)return txt('Go west to the forge. Look for rails.','向西回大锻厅，找地上的车轨。')
     }
   }
-  if(id===773&&!w.royal.open&&(cell==null||cell===w.royal.trigger||cell===w.royal.trigger.cell))return txt('There’s a mechanism by the well. What happens if you pull it?','井栏旁有个机关。扳一下，会发生什么？')
+  if(id===773&&!w.royal.open&&(cell==null||cell===w.royal.trigger||cell===w.royal.trigger.cell))return txt(...forgeClueLines[1])
   if(!w.tree.open&&(id>=750&&id<870||id>=86&&id<=88)){
     const route=royalTurn(w,id,cell,txt)
     if(id===750&&!w.royal.open)return txt('The east door is barred. Search the workshops, or return west to the forge.','东侧正门锁着。可在工坊里寻找机关，也可向西回大锻厅。')

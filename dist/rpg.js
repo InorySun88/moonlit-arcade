@@ -18,7 +18,7 @@ import {areaMap} from './area.js'
 import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
 import {fallPose,unsupported} from './workshop-ruins-paths.js'
-import {besideCart,seesStair} from './royal-breach.js'
+import {besideCart,seesRelease} from './royal-breach.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
 import {birth,postGuards,operateWall,wallDirections,observatoryTarget,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
@@ -395,7 +395,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const cart=w.ruins?.forge
     if(cart){
       cart.seen=!!state.roomExploration?.forgeStairSeen
-      cart.hold=0
     }
     syncObservatory(w,state)
   }
@@ -1008,16 +1007,16 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const c=wall.ruins?.cart
     return c&&!c.open&&s.roomExploration.starBridgeSeen&&p&&Math.abs(p.x-c.x)<1.18&&Math.abs(p.z-c.z)<1.85
   }
-  function observeForge(pos,yaw,camera,dt){
+  function canObserveForge(pos){
     const c=wall.ruins?.forge
-    if(!c||c.seen||c.open||c.release.open)return
-    if(location!==c.watch||!ready||s.battle||receipt||!camera||Math.abs(pos.y-c.watch.h)>.08||
-       Math.abs(pos.z-c.watch.z)>2.65||Math.abs(pos.x-c.watch.x)>2.55||!seesStair(c,camera)){
-      c.hold=0
-      return
-    }
-    c.hold+=Math.min(.1,dt)
-    if(c.hold<.36)return
+    return !!(c&&!c.seen&&!c.open&&!c.release.open&&map===entry&&location===c.watch&&ready&&!s.battle&&
+      !receipt&&!s.gameOver&&!X.pending(s,current())&&!W.presentation(s)&&!W.tutorial(s)&&
+      pos&&Math.abs(pos.y-c.watch.h)<.08&&Math.abs(pos.x-c.watch.x)<2.65&&
+      pos.z>=c.watch.z-.37&&pos.z<=c.watch.z+2.08)
+  }
+  function observeForge(pos,yaw,camera){
+    const c=wall.ruins?.forge
+    if(!canObserveForge(pos)||!seesRelease(c,camera))return false
     c.seen=s.roomExploration.forgeStairSeen=true
     wall.revision++
     save(pos,yaw)
@@ -1064,7 +1063,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const needleStep=map.foundry&&!transferred&&walkNeedleMark(s.roomExploration,location,tile)
     const sameRoom=location?.zone===tile.zone
     const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
-    if(wall.ruins&&location===wall.ruins.forge.watch)wall.ruins.forge.hold=0
     location=tile;lastFeet=tile.ruinDrop||tile===wall.mailReturn.trigger||tile===wall.ruins?.forge.trigger||tile===wall.ruins?.cart.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id),key=s.zone+':'+tile.id
@@ -1877,7 +1875,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},
     get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node)},
-    get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,observeStarBridge,observeForge,
+    get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,observeStarBridge,canObserveForge,observeForge,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},

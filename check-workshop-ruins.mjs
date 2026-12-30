@@ -1,3 +1,4 @@
+import {frameForge} from './dist/royal-breach.js'
 import {pathToFileURL} from 'node:url'
 import {clearChartCart} from './check-wall.mjs'
 // Real game traversal, both modes. Can be run standalone. The old fixture is earned by
@@ -282,10 +283,11 @@ export function testMode(mode,earned,onSave=()=>{}){
      // Also handle the player who obeys the old hint and returns upstairs before pushing.
      memory.set(key,switched);({j,p,d}=load());m=j.map;w=m.curtain
      reach(cart().watch)
-     // Same actual panorama as the old prerequisite: arriving after the switch must not repopulate the optional clue.
+     // A real view from the gallery is optional. Even completing the same
+     // camera move after operating the switch may not repopulate the clue.
      const q=new T.PerspectiveCamera(48,16/9,.035,180),v=cart().watch
-     q.position.set(v.x+1.59,v.h+1.22,v.z-.25);q.rotation.set(.095,1.49,0,'YXZ');q.updateMatrixWorld()
-     for(let i=0;i<8;i++)j.observeForge(p,-1.49,q,.05)
+     frameForge(cart(),q,{eye:new T.Vector3(v.x,v.h+1.63,v.z),rotation:q.quaternion.clone(),fov:q.fov},1)
+     assert(!j.canObserveForge(p)&&!j.observeForge(p,0,q))
      assert(!cart().seen);expectTarget(cart().trigger);atCart();reload('early-cart-return')
      assert(!cart().seen&&cart().open)
      // Normal fresh branch: gallery clue → actual switch → cart. Reloading the

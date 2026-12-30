@@ -1,5 +1,5 @@
 import fs from 'node:fs';import assert from'node:assert/strict';import * as T from './dist/vendor/three.js';import{buildMap}from'./dist/area.js';import{buildCastle}from'./dist/castle.js';import{solidKit}from'./dist/geometry.js';import{lighting}from'./dist/light.js';import{ruinLookout}from'./dist/workshop-ruins.js';import{loadTestRules}from'./load-test-rules.mjs';
-import {seesStair} from './dist/royal-breach.js'
+import {seesStair,frameForge,forgeEye,seesRelease} from './dist/royal-breach.js'
 import {worldPoint} from './dist/workshop-ruins-paths.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8');loadTestRules(read)
 const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:true}),scene=new T.Scene(),lights=lighting(scene,{}),model=buildCastle(scene,map,solidKit(JSON.parse(read('sculta.json'))),lights)
@@ -318,6 +318,39 @@ for(const [id,x,z,u,y,d] of [
  assert.equal(first(eye,cart,objs)?.object.name,'Outer Wall · Royal cart wheel')
 }
 
+// The actual pull in 773 is visible from above through a real broken slab.
+{
+ const c=map.curtain.ruins.forge,t=c.watch,s=c.release.trigger,focus=c.releaseFocus
+ assert.equal(s.id,773);assert.equal(map.at(c.releaseMount.x,c.releaseMount.z,c.releaseMount.y),s)
+ const eye=forgeEye(c),far=focus.clone()
+ walkTo(t,eye)
+ for(const aspect of [21/9,16/9,1.42,.6]){
+   const cam=new T.PerspectiveCamera(61,aspect,.035,180),from={eye:eye.clone(),rotation:cam.quaternion.clone(),fov:cam.fov}
+   frameForge(c,cam,from,1);assert(seesRelease(c,cam))
+   const screen=focus.clone().project(cam)
+   assert(Math.abs(screen.x)<.05&&screen.y>.05&&screen.y<.60,'switch obscured by dialogue or heading')
+ }
+ for(const [x,z] of [[0,0],[-.23,.15],[.26,-.035]]){
+   const a=eye.clone().add(new T.Vector3(x,0,z));walkTo(t,a)
+   const {objs}=viewFrom(t,a,far,.42),opaque=objs.filter(o=>!o.material.transparent&&o.material.depthWrite)
+   const first=(p)=>new T.Raycaster(a,p.clone().sub(a).normalize(),.035,a.distanceTo(p)+.38).intersectObjects(opaque,false)[0]
+   const h=first(far);assert(h?.object.geometry.name?.includes('Rain Curb · release'),'not the actual handwheel at '+[x,z,h?.object.geometry.name,h?.distance])
+ }
+ // Every point of the possible eye glide stays on 791's walkable apron.
+ for(const x of [-2.64,0,2.64])for(const z of [-.30,1.1,2.08]){
+   for(let i=0;i<=18;i++){
+     const a=new T.Vector3(t.x+x,t.h+1.63,t.z+z).lerp(eye,i/18)
+     assert(map.clear(a.x,a.z,.10,0,t.h)&&map.at(a.x,a.z,t.h)===t,'camera crossed a wall or void')
+   }
+ }
+ const approach={x:eye.x,y:t.h,z:t.z+.23}
+ for(let i=0;i<130;i++)map.walk(approach,0,-.09,.29)
+ assert(approach.z>t.z-.73&&Math.abs(approach.y-t.h)<.01)
+ const {objs}=viewFrom(t,eye,far)
+ const stop=new T.Raycaster(new T.Vector3(eye.x,t.h+.70,t.z+.70),new T.Vector3(0,0,-1),0,1.90).intersectObjects(objs,false)
+ assert(stop.length,'the near rail must visibly mark the impassable edge')
+ console.log('791 real release in 773: legal fixed upper camera, crank first hit, guarded one-way boundary')
+}
 // A full-width landing or a handrail continued past its return can visibly
 // cross the player even when the map accepts the entire switchback.
 for(const p of map.curtain.ruins.flights){

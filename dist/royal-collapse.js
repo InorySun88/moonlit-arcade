@@ -100,17 +100,60 @@ export function royalCollapse(parts,rocks){
 
   // Top flight crushed against its end wall. The lower ladder is sheltered.
   const t=c.watch
-  for(let i=0;i<10;i++)box(t.x,H+.09+.06*i,t.z-.79-i*.32,6.2,.18+i*.12,.36,m.stone,ash)
+  // The stair survives on the east side. Its torn western cheek gives a
+  // downward sightline through the *slab*, not just an eye-level wall hole.
+  const lipZ=t.z-.74
+  for(let i=0;i<10;i++){
+    const b=.07*Math.sin(i*2.82)
+    box(t.x+1.56+b,H+.09+.06*i,t.z-.79-i*.32,3.01-2*b,.18+i*.12,.36,m.stone,ash)
+  }
   for(let i=0;i<23;i++){
-    const u=(rand()-.5)*5.62,h=i<12?.6+rand():1.74+rand()*2.2
-    put(spall,m.fracture,t.x+u,H+h,t.z-3.31,1.22+rand()*1.96,1+rand()*1.94,1.51,ash,rand(),rand()*.81,rand()-.5,86)
+    const u=.77+rand()*1.91,h=i<12?.6+rand():1.74+rand()*2.2
+    put(spall,m.fracture,t.x+u,H+h,t.z-3.31,.69+rand()*.65,1+rand()*1.94,1.51,ash,rand(),rand()*.81,rand()-.5,86)
   }
   for(const [y,a,d] of [[1.18,.24,3.59],[3.1,-.53,2.92],[4.77,.94,3.08]]){
-    put(cube,m.stone,t.x,H+y,t.z-d,6.45,1.03,1.57,0x72788b,0,.16,a,108)
-    put(timber,m.fracture,t.x,H+y-.44,t.z-d+.69,6.52,.42,.51,oak,0,0,a,92)
+    put(cube,m.stone,t.x+1.74,H+y,t.z-d,3.62,1.03,1.57,0x72788b,0,.16,a,108)
+    put(timber,m.fracture,t.x+1.74,H+y-.44,t.z-d+.69,3.69,.42,.51,oak,0,0,a,92)
   }
-  for(const a of sides)put(scantling,m.fracture,t.x+a*.48,H+4.4,t.z-1.89,2.76,.14,.14,oak,.16,0,1.09,68)
-  for(let i=0;i<4;i++)put(scantling,m.fracture,t.x+i*.22-.47,H+4.34+i*.39,t.z-1.77,.98,.11,.11,oak,0,0,-.33,68)
+  // Structural shoulder and the remains of the upper lintel. Do not draw a
+  // wall or skirt across the aperture. A low bent loading rail, not an
+  // invisible full-height wall, tells the player where the safe walk stops.
+  const wallZ=t.z-3.8
+  for(const [cx,width,top] of [[1.82,3.96,7.92],[-3.60,.48,4.63]]){
+    box(t.x+cx,H+(top-.65)/2,wallZ,width,top+.65,.81,m.stone,ash,0,110)
+    box(t.x+cx,H-.73,wallZ,width,.29,.93,m.edge,iron,0,84)
+  }
+  for(let i=0;i<7;i++){
+    const k=(i+.5)/7,u=-3.34+3.22*k,h=.55+1.30*k
+    put(bond,m.fracture,t.x+u,H+5.88+h/2,wallZ,.58,h,.87,ash,0,0,.12*Math.sin(i*4),104)
+  }
+  put(timber,m.fracture,t.x-1.77,H+5.94,wallZ-.11,3.22,.35,.53,oak,0,0,.13,105)
+  for(const [u,h] of [[-3.21,.72],[-.28,.88]]){
+    box(t.x+u,H+h*.48,lipZ+.04,.17,h,.21,m.bronze,iron,0,72)
+    box(t.x+u,H+.065,lipZ+.04,.31,.13,.33,m.edge,ash,0,72)
+  }
+  put(scantling,m.fracture,t.x-1.76,H+.72,lipZ+.04,3.11,.13,.16,oak,0,0,.052,78)
+  for(let i=0;i<8;i++){
+    const u=-3.19+i*.407
+    put(spall,m.fracture,t.x+u,H-.29,lipZ+.06,.48,.38+.04*Math.sin(i),.33,ash,.08*i,0,.12*Math.sin(i*3),85)
+  }
+  // Replace the hidden back-of-jamb plate, don't add a dummy switch for
+  // the camera. One press in 773 operates the same saved gate as before.
+  const mount=c.releaseMount,angle=c.releaseAngle,cs=Math.cos(angle),sn=Math.sin(angle)
+  const fit=(g,material,u,y,d,w,h,l,color,roll=0)=>put(g,material,
+    mount.x+u*cs+d*sn,mount.y+y,mount.z-u*sn+d*cs,w,h,l,color,angle,0,roll,75)
+  const plate=cube.clone();plate.name='Rain Curb · release body'
+  fit(plate,m.edge,0,1.40,.03,.82,.97,.24,iron)
+  for(const u of [-.31,.31])for(const h of [1.04,1.76])
+    fit(kit.garnet,m.bronze,u,h,.176,.06,.065,.045,gold)
+  const crank=new T.TorusGeometry(.31,.055,8,24);crank.name='Rain Curb · release crank'
+  const pin=new T.CylinderGeometry(.078,.078,.22,10).rotateX(PI/2);pin.name='Rain Curb · release axle'
+  fit(kit.ratchet,m.bronze,0,1.49,.20,.56,.56,.12,0x8e7756)
+  fit(crank,m.bronze,0,1.49,.32,1,1,1,gold)
+  for(const a of [0,PI/3,PI*2/3])fit(cube,m.bronze,0,1.49,.32,.58,.045,.048,gold,a)
+  fit(pin,m.bronze,0,1.49,.34,1,1,1,iron)
+  fit(kit.garnet,m.glow,0,1.49,.46,.071,.096,.06,amber)
+  fit(pin,m.bronze,.228,1.68,.434,.87,.87,1.58,gold)
 
   // The banner and the stair belong to the walkable west landing.
   const p=c.wheel

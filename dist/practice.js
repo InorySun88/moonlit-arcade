@@ -9,15 +9,24 @@ export const opponents=regions.filter(r=>catalog.monsters['lord_'+r.id]).map(({i
   'lord_'+id,...(id?Array.from({length:10},(_,i)=>'mob_'+id+'_'+i):['secret_0_3',...G.court.roster]),
   ...[0,1,2].map(i=>'secret_'+id+'_'+i)
 ])
+opponents[8].splice(1,0,'secret_8_3')
 // The cellar has a single optional opponent and no lord or trials.
 opponents[9]=['secret_9_0']
 for(const [id,zone] of Object.entries(practiceRaidZones))opponents[zone].splice(1,0,id)
+
+// Keep the optional duelist out of player-facing previews until the campaign has met them.
+function revealed(player,id){
+  if(id!=='secret_8_3')return true
+  const entry=player?.bestiary?.[id]
+  return !!(entry?.seen||entry?.kills)
+}
+export const availableOpponents=(player,zone)=>(opponents[zone]||[]).filter(id=>revealed(player,id))
 
 // The curated butterfly demonstration sets up its two prerequisites each round.
 const seedButterfly=b=>Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
 
 // Run a single real opponent on a disposable copy. Never enter a campaign room.
-export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family],actor=null){
+export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family],actor=null,campaign=player){
   let state,style,opening,reserve,customTrial=false,target='court_frost',mode='infinite',stage=0
   let bookHand,receipt
   function start(free,custom=false){
@@ -123,7 +132,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     start(true)
   }
   function match(id=target,health=mode,phase=stage){
-    if(!opponents.some(group=>group.includes(id))||![0,1,2,3,4,5].includes(phase))return
+    if(!revealed(campaign,id)||!opponents.some(group=>group.includes(id))||![0,1,2,3,4,5].includes(phase))return
     if(!['infinite','repeat','raid'].includes(health))return
     if(health==='raid'&&(!isPracticeRaid(id)||actor?.freeOnly))health='repeat'
     target=id;mode=health;stage=phase
@@ -166,7 +175,7 @@ export function practiceRound(player,session,fighter,previous=null,seed){
   const source=actor?G.newGame(seed??(crypto.getRandomValues(new Uint32Array(1))[0]||178),'all-cards'):player
   const family=actor?.family||session.family
   const draft=actor?(actor.style?G.arsenal.presets[actor.style]:undefined):session.draft
-  const round=practice(source,family,draft,actor)
+  const round=practice(source,family,draft,actor,player)
   if(actor?.style&&round.style!==actor.style)round.choose(actor.style)
   if(previous){
     const b=previous.state.battle

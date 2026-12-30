@@ -354,7 +354,11 @@ function deniedEffect(b,e,skill,effect){
  return effect.op==='shield'&&G.court.exposed(shieldTarget(b,e,skill))||
   effect.op==='attack_up'&&e.stage?.form==='dying';
 }
-H.intent=s=>{const b=s.battle;if(!b)return null;const e=enemy(s),d=monster(s,e),cfg=d.demoStats||d;let value;
+function moveset(d,e){
+ const cfg=d.demoStats||d;
+ return cfg.winged&&G.court.exposed(e)?cfg.winged:cfg;
+}
+H.intent=s=>{const b=s.battle;if(!b)return null;const e=enemy(s),d=monster(s,e),cfg=moveset(d,e);let value;
  if(e.reflectionOf)return null;
  if(e.violet)value={type:'charged',name:e.stage.name,description:e.stage.description,mult:e.stage.power,phase:'charge',phaseAttack:1,customSkill:e.stage};
  else if(b.bossMode==='burst'&&cfg.burstSkill?.enabled!==false&&cfg.burstSkill&&e.burstUltimateCycle!==(b.burstCount||1)){
@@ -395,6 +399,8 @@ function crossings(e,cfg,oldHp,hp){
   const line=Math.round(e.maxhp*t.hp);
   if(t.enabled===false||oldHp<=line||hp>line||e.thresholdDone.includes(t.id))continue;
   e.thresholdDone.push(t.id);
+  // A single combo that reaches the wing must not wait behind an unplayed opener.
+  if(cfg.winged&&t.id==='phase_2')e.thresholdQueue.length=0;
   e.thresholdQueue.push(t);
  }
 }
@@ -437,7 +443,11 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  b.enemyBlock-=shield;
  // An endless target stays in the selected phase. Count the full hit, including overkill.
  damage-=shield;
- if(e.reflectionOf||b.sparring!=='infinite'){damage=Math.min(oldHp,damage);b.hp-=damage;}
+ if(e.reflectionOf||b.sparring!=='infinite'){
+  // Finish the current combo on the half-health line, even on a lethal finisher.
+  const floor=cfg.winged&&!e.reflectionOf&&!G.court.exposed(e)?Math.round(e.maxhp*cfg.thresholds[1].hp):0;
+  damage=Math.min(Math.max(0,oldHp-floor),damage);b.hp-=damage;
+ }
  if(e.reflectionOf)e.loss+=damage;
  if(ctx.oath&&!fixed)ctx.oath.hp+=damage;
  b.damageDealt+=damage;b.turnDamage=(b.turnDamage||0)+damage;
@@ -526,7 +536,7 @@ function beginPhases(s,continueTurn=false){
   e.answer=continueTurn&&e.answered!==e.stage.id;
   e.atb=0;e.imbalance=0;e.bossMode='normal';e.rage=e.burstRemaining=e.downRemaining=0;
   e.actionCount=(e.actionCount||0)+1;delete e.plannedIntent;
-  const artPhase=G.bossArtPhase(s,e);rememberArt(s,e,'special');rememberArt(s,e,artPhase);
+  const artPhase=G.bossArtPhase(s,e);if(!t.artPhase)rememberArt(s,e,'special');rememberArt(s,e,artPhase);
   record(s,'boss-phase',{actor:e.instanceId,artPhase,id:t.id,hp:t.hp,name:t.name,title:t.title,bonus:t.bonus,violet:e.violet,continuesTurn:continueTurn,...(e.answer?{answer:answerSkill(s,e).name}:{})});
   record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:'phase',target:e.instanceId});
   G.log(s,e.name+' · '+Math.round(100*t.hp)+'% '+t.title+' · '+t.bonus+'。紫盾 '+e.violet+'，蓄力「'+t.name+'」。'+(e.answer?'本回合不破盾，会先以「'+answerSkill(s,e).name+'」抢攻；':'')+'下回合结束前不破盾，会放出蓄力连段。');
@@ -775,7 +785,7 @@ function monsterSkill(s,e,skill,phaseAttack=1,chain=0,set=null){
 // 抢攻：首领每被打过一条转阶线，就在那个回合结束时还手一次，用自己的常规起手式接追击。
 // 当回合打破刚开的紫盾可以取消。破盾之后又跨过下一线的，同样会还手，然后才开下一面盾。
 // 紫盾到期未破时只放蓄力，不另外抢攻。
-function answerSkill(s,e){const d=monster(s,e);return (d.demoStats||d).randomSkills[0];}
+function answerSkill(s,e){return moveset(monster(s,e),e).randomSkills[0];}
 function willAnswer(b,e){
  if(e.hp<=0||b.shieldTurn!==b.turn)return false;
  return e.violet?!!e.answer&&G.chargeHeld(b):!!e.thresholdQueue?.length&&e.answered!==e.thresholdQueue[0].id;
@@ -785,7 +795,7 @@ function nextBlow(s,e){
  const b=s.battle,follow=b.arm&&!b.summon&&b.heat>0?'未被打断时可追加追击':'本次不附带追击';
  if(willAnswer(s.battle,e))return {name:'抢攻 · '+answerSkill(s,e).name,description:'本回合结束时出手，'+follow+'，整套威力共 '+Math.round(G.court.answerPower*100)+'%攻击力。'};
  if(e.violet)return {name:'蓄力 · '+e.stage.name,description:'蓄力 '+Math.round(e.stage.power*100)+'%攻击力，招式 '+(e.stage.hits||1)+' 击，'+follow+'；各段平分，受余热易伤影响。'};
- // 40%/10%下破盾起身会重新选招，不能预告旧意图；不改变选招或消耗随机数。
+ // 转阶后破盾起身会重新选招，不能预告旧意图；不改变选招或消耗随机数。
  return e.shattered&&G.court.exposed(e)?{name:'起身后重新选招',description:'紫盾已破，具体招式要等首领起身后才确定。'}:null;
 }
 function answerShields(s,actors){
@@ -827,12 +837,13 @@ function performEnemyAction(s,index,stunned){
  const e=enemy(s),intent=G.intent(s),skill=intent.customSkill;
  delete e.castHits;
  if(!stunned&&b.bossMode!=='down'){
-  const artPhase=e.armorBroken?'broken':intent.burstUltimate?'burst_ultimate':G.bossArtPhase(s,e,intent);
+  const artPhase=skill?.releaseArt||(e.armorBroken?'broken':intent.burstUltimate?'burst_ultimate':G.bossArtPhase(s,e,intent));
+  if(intent.burstUltimate)rememberArt(s,e,artPhase);
   record(s,intent.mult?'enemy-windup':'enemy-support',{actor:e.instanceId,target:intent.targetId,artPhase,
    name:intent.name,skillId:skill?.id||intent.type,hits:skill?.hits||1,effect:skill?.effects?.[0]?.op,
    heat:b.summon?0:Math.ceil(b.heat||0),cap:b.heatCap,combo:intent.mult?1:0});
  }
- if(stunned)G.log(s,e.name+'眩晕，消耗本次行动。');else if(b.bossMode==='down'){G.log(s,e.name+'倒地，跳过一次行动。');if(monster(s,e).bossRules)I.finishBossAction(s);else{b.downRemaining--;if(b.downRemaining<=0){b.bossMode='normal';delete b.plannedIntent;}}}else if(intent.burstUltimate){e.burstUltimateCycle=b.burstCount||1;rememberArt(s,e,e.armorBroken?'broken':'burst_ultimate');monsterSkill(s,e,intent.customSkill,intent.phaseAttack||1);record(s,'burst-ultimate-used',{actor:e.instanceId,id:intent.customSkill.id,cycle:e.burstUltimateCycle});}else if(intent.customSkill)monsterSkill(s,e,intent.customSkill,intent.phaseAttack||1);else if(intent.type==='guard'&&!G.court.exposed(e))b.enemyBlock=Math.round(b.maxhp*.06);else if(intent.type==='charge')G.log(s,e.name+'正在蓄力。');else{
+ if(stunned)G.log(s,e.name+'眩晕，消耗本次行动。');else if(b.bossMode==='down'){G.log(s,e.name+'倒地，跳过一次行动。');if(monster(s,e).bossRules)I.finishBossAction(s);else{b.downRemaining--;if(b.downRemaining<=0){b.bossMode='normal';delete b.plannedIntent;}}}else if(intent.burstUltimate){e.burstUltimateCycle=b.burstCount||1;monsterSkill(s,e,intent.customSkill,intent.phaseAttack||1);record(s,'burst-ultimate-used',{actor:e.instanceId,id:intent.customSkill.id,cycle:e.burstUltimateCycle});}else if(intent.customSkill)monsterSkill(s,e,intent.customSkill,intent.phaseAttack||1);else if(intent.type==='guard'&&!G.court.exposed(e))b.enemyBlock=Math.round(b.maxhp*.06);else if(intent.type==='charge')G.log(s,e.name+'正在蓄力。');else{
   const hit=()=>{if(!G.book?.guard(s,e.instanceId))receiveDamage(s,ordinaryEnemyDamage(s,b.atk*intent.mult*(intent.phaseAttack||1)-s.def*.75),e.instanceId,{skillId:intent.type,attack:true,combo:1});};
   if(G.katana){if(!stopWholeAttack(s,e,intent.element,hit))pursue(s,e,1,intent.phaseAttack||1);}else if(G.rng(s)>=s.dodge)hit();
  }
@@ -857,8 +868,9 @@ function settleShields(s){
   const t=e.stage;
   const expected=setThreat(s,e);
   e.violet=0;e.atb=0;
-  rememberArt(s,e,'ultimate');
-  record(s,'enemy-windup',{actor:e.instanceId,target:b.summon?.id||'player',artPhase:'ultimate',charged:true,
+  const artPhase=t.releaseArt||'ultimate';
+  rememberArt(s,e,artPhase);
+  record(s,'enemy-windup',{actor:e.instanceId,target:b.summon?.id||'player',artPhase,charged:true,
    name:t.name,skillId:t.id,hits:t.hits,heat:b.summon?0:Math.ceil(b.heat||0),cap:b.heatCap,combo:1,expected});
   G.log(s,e.name+' · 紫盾未破，发动「'+t.name+'」。');
   G.katana.enemyAction(s,()=>monsterSkill(s,e,t,1,0,setPlan(s,e)));

@@ -799,6 +799,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(!z?.bossTile)return false
     // Former ordinary encounters in Crescent Court must not hide its new lord.
     if(z.type==='主Boss')return !!s.bosses[id+':'+z.id]
+    // Clearing the old patrol in the hall did not defeat its new challenger.
+    if(id===8&&z.id===35)return !!s.bestiary.secret_8_3?.kills
     return z.champion?s.worldState?.receipts?.['wall_guard_'+z.id]?.status==='done':
       !!s.cleared[id+':'+z.id]
   }

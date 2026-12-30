@@ -82,6 +82,9 @@ export function drive(j,p,sample){
        const l=m.curtain.ruins.lifts.find(l=>l.open&&[l.high,l.low].includes(t)&&[l.high,l.low].includes(next));assert(l)
        const res=j.interact();assert.equal(res.ladder,next,'only the earned ladder links these stacked cells')
        Object.assign(p,pos(next));j.enter(p,0);settle()
+     }else if(t.mailReturn?.open&&(t.mailReturn.trigger===t?t.mailReturn.back:t.mailReturn.trigger)===next){
+       const x=t.mailReturn.edge.x
+       move(x,t.z);move(x,next.z);move(next.x,next.z)
      }else move(next.x,next.z)
      assert.equal(at(),next,'unexpected physical endpoint')
    }

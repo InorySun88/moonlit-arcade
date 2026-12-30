@@ -485,6 +485,8 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #qualityRetry{width:100%;color:var(--gold)}
 :is(#demoRetry,#qualityRetry):disabled{opacity:1}
 #tourTools :is(#demoFight,#guestPractice){background:linear-gradient(115deg,#75182d,#421621);border-color:#d8a772;color:#fff2d5}
+body.sakuya-film :is(header,footer,#touch,#quick,#minimap,#wallGuide,#tourTools button:not(#demoFlourish)){display:none}
+body.sakuya-film #tourTools{top:auto;left:auto;bottom:var(--edge);right:var(--edge)}
 body:is(.quiet,.fighting,:not([data-view=tour])) #tourTools,body[data-view=tour] :is(#up,#down){display:none}
 @media (max-height:540px),(max-width:580px){
   #tourTools{top:calc(3rem + max(4dvh,env(safe-area-inset-top)));gap:.25rem}

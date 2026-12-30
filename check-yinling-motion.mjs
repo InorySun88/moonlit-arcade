@@ -39,9 +39,11 @@ hero.root.traverse(o=>{
   for(let i=0;i<p.count;i++)if(p.getY(i)<(runtime?.012:1.2))soles[p.getX(i)<0?0:1].push([o,i])
 })
 for(const [i,list] of soles.entries())soles[i]=list.filter((_,k)=>k%Math.ceil(list.length/90)===0)
+// Both callers have updated the full pose already. Reuse that frame's mesh matrix
+// rather than asking localToWorld to update the same parents for every sole vertex.
 const ground=()=>soles.map(list=>{
   let low=Infinity
-  for(const [mesh,i] of list)low=Math.min(low,mesh.localToWorld(mesh.getVertexPosition(i,v)).y)
+  for(const [mesh,i] of list)low=Math.min(low,mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld).y)
   return low
 })
 const blade={katana:.92,daggers:.54,greatsword:1.43,hammer:.99,spear:1.61}

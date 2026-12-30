@@ -222,10 +222,11 @@ function navigation(stack,bridge,blocks,east,north){
         }
     }
   }
-  function clear(x,z,r,eye=0,y){
+  function clear(x,z,r,eye=0,y,walking=false){
     const t=at(x,z,y)
     if(!t)return false
-    if(bridge&&!bridge.gate.open&&abs(t.h-bridge.h)<.01&&abs(x-bridge.x)<half+r&&
+    // Only a walking body waits for the mesh. The HUD still sees the unlocked shortcut immediately.
+    if(bridge&&(!bridge.gate.open||walking&&bridge.raisedLeaves)&&abs(t.h-bridge.h)<.01&&abs(x-bridge.x)<half+r&&
       z<bridge.z+r&&z>bridge.z-bridge.length-r)return false
     for(const b of obstacles.get(Math.floor(x/24)*2048+Math.floor(z/24))||[]){
       if(eye>b.top||abs((y??t.h)-b.layer)>3)continue
@@ -247,7 +248,7 @@ function navigation(stack,bridge,blocks,east,north){
   function walk(pos,dx,dz,r=.29,blocked){
     const n=max(1,Math.ceil(hypot(dx,dz)/.11))
     function move(x,z){
-      if(!clear(x,z,r,0,pos.y)||blocked?.(x,z,pos))return false
+      if(!clear(x,z,r,0,pos.y,true)||blocked?.(x,z,pos))return false
       const h=floor(x,z,false,pos.y)
       if(abs(pos.y-h)>.165)return false
       pos.x=x;pos.z=z;pos.y=h;return true

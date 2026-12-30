@@ -308,7 +308,7 @@ export function createSatchel(trip,refresh,train){
   }
   function journal(){
     const history=s.logs.slice(0,32).map(v=>'<li>'+html(v.text||v)+'</li>').join('')
-    const all=Object.values(catalog.monsters).filter(d=>d.bossRules)
+    const all=Object.values(catalog.monsters).filter(d=>d.bossRules&&!d.raid)
     const entries=regions.filter(z=>all.some(d=>d.zone===z.id)).map(zone=>{
       const group=all.filter(d=>d.zone===zone.id),seen=group.filter(d=>s.bestiary[d.id]?.seen||s.bestiary[d.id]?.kills)
       const list=seen.map(d=>{

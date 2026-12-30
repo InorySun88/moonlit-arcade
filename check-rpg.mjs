@@ -606,7 +606,9 @@ console.log(won.length-5+' field encounters, lord victory, independent peony due
 
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
 const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
-assert.equal(playable.size,128)
+const raids=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].raid)
+assert(raids.includes('raid_bellwarden')&&raids.every(id=>playable.has(id)))
+assert.equal(playable.size,128+raids.length)
 assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
@@ -620,7 +622,8 @@ for(const image of [likeness,id=>'./designs/'+id+'.webp']){
   }
 }
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
-const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
+// Standalone GLB raids exercise their own rigs in check-cast-release.
+const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0&&!catalog.monsters[id].raid)
 assert.equal(regional.length,113)
 for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2","secret_0_3"]){
  const m=createFoe(id,mat)
@@ -760,10 +763,10 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
  }
  m.release()
 }
-assert.equal(landings.size,playable.size)
-for(const [key,tracks] of performances)assert.equal(tracks.size,playable.size,'duplicate motion · '+key)
-console.log(performances.size*playable.size+' post-break trajectories, both recoveries, foot clearance and returns to guard passed.')
-console.log(playable.size+' distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
+assert.equal(landings.size,playable.size-raids.length)
+for(const [key,tracks] of performances)assert.equal(tracks.size,landings.size,'duplicate motion · '+key)
+console.log(performances.size*landings.size+' post-break trajectories, both recoveries, foot clearance and returns to guard passed.')
+console.log(landings.size+' distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
 
 // Sample the two actual combat cameras, including skip, phase change and release.
 const vs=newRun(36,null)
@@ -1083,7 +1086,7 @@ for(const id of playable){
   assert.equal(drill.opening?.id,'phase_2')
   assert.equal(e.violet,G.court.shieldSize(e))
   assert.equal(e.hp,Math.round(e.maxhp*.4))
-  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_'))
+  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_')||raids.includes(id))
   for(const stage of [4,5]){
     drill.match(id,'infinite',stage)
     const unit=drill.state.battle.enemies[0]
@@ -1100,6 +1103,34 @@ for(const id of playable){
     assert(!unit.enemyBlock&&!unit.violet)
   }
 }
+// Let real cards interrupt the three bells, then let an unanswered last bell through.
+for(const [seed,phase,expected] of [[3,0,'win'],[1,3,'lose']]){
+  const hero=G.newGame(seed,'all-cards'),saved=JSON.stringify(hero),raid=practice(hero)
+  raid.choose('oboro')
+  raid.match('raid_bellwarden','raid',phase)
+  const s=raid.state,b=s.battle,end={type:'endTurn'}
+  assert(opponents[1].includes(b.monsterId)&&raid.trial&&!b.freePractice)
+  let breaks=0
+  for(let n=0;n<110&&!raid.receipt;n++){
+    const hint=phase?-1:G.combos.hint(s)
+    const index=hint>=0?hint:b.hand.findIndex((_,i)=>!G.cardReason(s,i))
+    const result=raid.dispatch(index<0||phase&&(!n||b.cardsPlayed)?end:{type:'play',index})
+    assert(result.ok)
+    breaks+=result.events.filter(e=>e.type==='shield-break').length
+    if(!n&&phase){
+      const hits=result.events.filter(e=>e.type==='damage'&&e.skillId==='phase_3')
+      assert.equal(hits.length,2)
+      assert.equal(s.hp,s.maxhp-hits[0].hp-hits[1].hp)
+    }
+  }
+  assert.equal(raid.receipt?.outcome,expected)
+  if(!phase)assert.equal(breaks,3)
+  assert(!raid.dispatch(end).ok)
+  raid.match()
+  assert(!raid.receipt&&raid.state.hp===hero.maxhp&&raid.startPhase===phase)
+  assert.equal(JSON.stringify(hero),saved)
+}
+console.log('Bellwarden: paid deck, interruptions, double impact, win, defeat, retry and campaign isolation passed.')
 // Keep the counter exercise independent of the number and order of rivals.
 const drill=practice(field.state)
 for(const mode of ['repeat','infinite']){

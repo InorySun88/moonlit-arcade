@@ -140,6 +140,33 @@ for(const id of Object.keys(standingGuests)){
     await released(id+' '+tier,old)
   }
 }
+{
+  const id='raid_bellwarden'
+  setModelQuality('1')
+  const giant=createFoe(id,{},undefined,{role:'battle'})
+  scene.add(giant.root)
+  for(const tier of ['lite','full']){
+    await arrive(giant,id,tier)
+    const clip={id:'phase_3',impact:.522,hits:[{at:.522},{at:.728}]}
+    giant.score(clip)
+    assert.deepEqual(clip.hits.map(h=>Math.round(h.at*30)),[26,40])
+    const bone=(name,f,move=clip.move,frames=72)=>{
+      giant.pose(f/30,0,0,0,0,0,0,move,0,null,3,0,0,null,f/frames)
+      return giant.root.getObjectByName(name).getWorldPosition(new T.Vector3())
+    }
+    assert(bone('Toll',26).y>bone('Bell',26).y,'ring before the blade falls')
+    const tip=bone('SwordTip',40)
+    assert(bone('SwordTip',36).y>2.7&&Math.abs(tip.y)<.01&&tip.z>1.65,'ground contact on the second hit')
+    for(const [move,frames,f] of [['Ram',34,16],['Echo',49,15]]){
+      const hand=bone('Knuckle_L',f,move,frames).multiplyScalar(giant.lordScale)
+      assert(hand.y>1&&hand.y<1.6&&Math.hypot(hand.x,hand.z-giant.reach)<.15,'brace at player height')
+    }
+    const old=watch(giant,id,tier)
+    if(tier==='lite'){setModelQuality('2');await arrive(giant,id,'full')}
+    else giant.release()
+    await released(id+' '+tier,old)
+  }
+}
 // The resident is shared between the post and its temporary assist, outside the roster.
 {
   const layer=new T.Group(),avatar={root:layer},at=new T.Vector3(),wall={trigger:at,edge:{x:1,z:-3}}

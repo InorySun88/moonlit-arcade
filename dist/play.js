@@ -157,6 +157,14 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   const picker=$('sparring'),match=$('match'),district=$('district')
   district.innerHTML=regions.filter(r=>opponents[r.id]?.length).map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')
+  function raidOption(selected){
+    const option=match.querySelector('[value="raid"]')
+    const available=catalog.monsters[match.elements.foe.value]?.raid&&!trip.actor?.freeOnly
+    option.parentElement.hidden=option.disabled=!available
+    if(selected&&available)option.checked=true
+    if(option.checked&&!available)match.elements.health.value='repeat'
+  }
+  $('rivals').onchange=()=>raidOption(true)
   function rivals(){
     const current=s.battle.enemies[0].monsterId
     const ids=opponents[district.value]
@@ -166,6 +174,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         '<img alt="" src="'+likeness(id)+'"><span>'+shortName(name)+'</span></label>'
     }).join('')
     match.elements.foe.value=ids.includes(current)?current:ids[0]
+    raidOption(false)
     $('rivals').scrollTop=0
   }
   district.onchange=rivals
@@ -499,8 +508,9 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const previousTop=last?.classList.contains('imageList')?last.scrollTop:0
     partyStatus(b)
     if(trip.style){
-      $('turn').innerHTML='<span>演武场</span><em>不计入进度</em>'
-      const u=b.enemies[0],endless=b.sparring==='infinite',mode=endless?'∞ 无限血量':'击败重生'
+      const u=b.enemies[0],endless=b.sparring==='infinite',raid=b.sparring==='raid'
+      $('turn').innerHTML=(raid?'<span>讨伐</span><b>'+b.turn+'</b>':'<span>演武场</span>')+'<em>不计入进度</em>'
+      const mode=raid?html(G.nextBlow(s,u)?.name||intent?.name||'讨伐'):endless?'∞ 无限血量':'击败重生'
       $('adversaries').innerHTML=button('opponents','<span class="rivalName">'+shortName(u.name)+'</span><strong>换敌</strong>'+
         (endless?'<span class="hp"><span>伤害 <b data-tally>'+b.damageDealt+'</b></span>'+bar(1,1)+'</span>':
           hp(u.instanceId,u.hp,u.maxhp,catalog.monsters[u.monsterId].thresholds))+
@@ -601,7 +611,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     end.innerHTML='<span>结束回合</span><small>'+speedText+'</small>'
     end.classList.toggle('needed',!b.hand.some((_,i)=>!G.cardReason(s,i))&&!end.disabled)
     if(trip.trial){
-      $('remedies').innerHTML=button('free','自由试招')+button('watch','连招演示')+button('deal','重新发牌')
+      $('remedies').innerHTML=b.sparring==='raid'?button('opponents','更换对手')+button('rematch','重试'):
+        button('free','自由试招')+button('watch','连招演示')+button('deal','重新发牌')
       return
     }
     const potionWhy=overheated(b)?heatLock:b.potionUsed?'本回合已用药':s.potions<=0?'没有回复药':s.hp>=s.maxhp?'生命已满':''
@@ -1017,7 +1028,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
     const tagline=(c.assistant&&(c.assistant==='juzo'?'重藏':G.partyAssists.profiles[c.assistant].name)+' · 助战')||c.bond||(c.awakening?'魂卡 · 化身':c.aspect?G.forms.byBoss[c.aspect].lord:'')||c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
       warning:'转 阶 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
-      intro:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':trip.actor?.name||'银 绫'
+      intro:monster?.raid?'RAID · 讨伐':isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':trip.actor?.name||'银 绫'
     }[c.kind])
     skill.innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
     if(c.assistant==='juzo')skill.insertAdjacentHTML('afterbegin','<img class="postAssistPortrait" src="./art/awakening/juzo-standing.webp" alt="重藏">')
@@ -1202,16 +1213,16 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const won=r.outcome==='win',loot=gains(r),jump=r.levelAfter>r.levelBefore
     const chips=(list,label)=>'<div class="prizes" tabindex="0" aria-label="'+label+'">'+list.map(v=>'<span>'+v+'</span>').join('')+'</div>'
     $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):translate('Defeat','战败'))+
-      '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:fatal(r.blow))+'</p>'+
-      (won?chips(loot,'战利品')+
+      '</h2><div class="line"></div><p>'+(won||trip.style?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:fatal(r.blow))+'</p>'+
+      (trip.style?'<p>演武讨伐 · 不计入进度</p>'+button('exitPractice','退出演武'):won?chips(loot,'战利品')+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
         feats(r,translate)+ // 下一行只给停在旧版胜利画面的存档用
         (r.masteryReward?'<p>武器熟练度　'+html(r.masteryReward.xp||r.masteryReward.amount||r.masteryReward.gained||'已提升')+'</p>':''):
         setbackLines(chips))+
-      button('continue',won?'继续探索':translate('Return to checkpoint','归返'),'primary')
+      button('continue',trip.style?'再战':won?'继续探索':translate('Return to checkpoint','归返'),'primary')
     hud.classList.add('resolved')
     $('resolution').hidden=false
-    $('resolution').querySelector('button').focus({preventScroll:true})
+    $('resolution').querySelector('.primary').focus({preventScroll:true})
   }
   function runAssist(){
     const l=s.openingLesson
@@ -1357,13 +1368,22 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     $('numbers').replaceChildren()
     return kept
   }
+  function rematch(){
+    duel.close(s.battle.monsterId)
+    trip.match()
+    s=trip.state
+    $('numbers').replaceChildren()
+    begin()
+  }
   function depart(){
     if(!trip.receipt||duel.locked||teaching())return
+    if(trip.style)return rematch()
     const saved=trip.leave()
     end();reset(saved);fieldUI();coach.altar()
   }
   function practiceTip(){
     if(trip.actor?.freeOnly)return touch?'左下切换流派 · 轻触看牌 · 再点或上滑出招':'1–'+s.battle.hand.length+' 试招 · 左下切换流派 · Esc 返回场地'
+    if(s.battle.sparring==='raid')return '讨伐 · 生命不自动回复 · 破盾打断蓄力 · 终结技三倍削盾'
     if(trip.trial)return '热量试战　·　空格结束回合'
     if(trip.actor&&trip.style==='twilight')return '双曙升温 · 点月门获得护盾 · 金篱将护盾转为日影'
     if(['oboro','lotus'].includes(trip.style))return '每回合固定起手。送墓和追击会移动实际卡牌；选「流派试战」按普通规则抽牌。'
@@ -1400,6 +1420,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       }
       if(['auto','potion','endTurn','target'].includes(type))return lessonNotice()
     }
+    if(type==='continue')return depart()
     if(type==='roster'&&trip.style)return characters()
     if(type==='exitPractice'&&trip.style){
       const touring=!!training?.origin
@@ -1444,13 +1465,13 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(type==='target')return act({type:'selectEnemy',index:+value})
     if(trip.style){
       if(duel.locked)return
+      if(type==='rematch')return rematch()
       if(type==='free')return rehearsal(true,false)
       if(type==='deal'||type==='watch'||type==='custom')return rehearsal(false,type==='watch',trip.trial?undefined:type==='custom')
       if(type==='endTurn')return act({type:'endTurn'})
       return
     }
     if(duel.locked)return
-    if(type==='continue')return depart()
     if(!s.battle)return
     if(type==='draw'||type==='details'){toggleAuto(false);return open(type)}
     if(type==='potion'&&s.hp>=s.maxhp)return notice('生命已满')
@@ -1561,6 +1582,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       return !!name
     }
     if(teaching())return true
+    if(trip.style&&trip.receipt&&!duel.locked&&k!=='Escape')return false
     if(!explanation.hidden&&(hand.contains(e.target)||explanation.contains(e.target)||k==='Escape'&&explanation.classList.contains('touchRead'))){
       if(k==='Escape'){dismissExplanation();return true}
       if(explanation.classList.contains('scrollable')){

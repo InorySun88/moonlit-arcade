@@ -1,4 +1,5 @@
 import {phaseSkills,charge,rise,exposed,shieldSize,shieldFactor,vulnerability,answerPower,answerCost,shieldRule} from './boss-phases.js'
+import {bellwarden} from './bellwarden.js'
 import {castellans} from './castellans.js'
 // Corridor bosses use the same combat phases as the lord. The original room
 // and reward tier stay separate so clearing a patrol never unlocks a trial.
@@ -275,6 +276,10 @@ monsters[keeper]={
 }
 G.MONSTERS[keeper]={...monsters[keeper],family:G.MONSTERS.lord_0.family}
 pursuits[keeper]=['劝酒',14,.71]
+const raid=bellwarden(base,technique)
+monsters[raid.id]=raid
+G.MONSTERS[raid.id]={...raid,family:G.MONSTERS.lord_0.family}
+pursuits[raid.id]=['震肩',13,.78]
 // The court keeps its encounter ID, loot, Scarlet Moon contract and cooldown.
 Object.assign(base,{
   name:'裂城兽',art:'art/moonbreaker.webp',

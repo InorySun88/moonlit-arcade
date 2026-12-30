@@ -96,7 +96,7 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   assert.equal(profiles.length,9)
   assert.equal(Object.keys(G.forms.skills).length,180)
   for(const f of profiles){
-    const region=Object.values(monsters).filter(m=>m.zone===f.n&&m.bossRules)
+    const region=Object.values(monsters).filter(m=>m.zone===f.n&&m.bossRules&&!m.raid)
     assert.equal(region.length,f.n?14:15)
     assert.equal(region.filter(m=>m.fieldBoss).length,10)
     assert.equal(new Set(region.map(m=>illustration(m.id))).size,f.n?12:13)

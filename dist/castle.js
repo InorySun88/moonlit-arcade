@@ -986,9 +986,19 @@ export function buildCastle(scene,layout,kit,lights){
   // Turning never changes a distance. Until the eye is `reach` metres from
   // the anchor, only these sectors and placements can come within range.
   const reach=8,anchor=V(Infinity),near=[]
+  // These four Chapter II districts finish placing their fixed lamps at build time.
+  // Keep their painter order (stable distance ties), not the previous frame's top ten.
+  const lampRange=31,lampSurveyRadius2=(lampRange+reach+.000001)**2
+  const nearLamps=region===1||region===2||region===10||region===11?[]:null
   let survey=0
   function gather(pos){
     anchor.copy(pos);survey++;near.length=0
+    if(nearLamps){
+      nearLamps.length=0
+      // A lamp closer than 31 m before the next 8 m anchor move was within 39 m
+      // here. Use full XYZ: vertically stacked floors have independent lights.
+      for(const p of lanterns)if(p.distanceToSquared(pos)<=lampSurveyRadius2)nearLamps.push(p)
+    }
     for(const cell of sectors)
       if((cell.x-pos.x)**2+(cell.z-pos.z)**2<=(sqrt(cell.r2)+reach+.1)**2)near.push(cell)
   }
@@ -1231,7 +1241,7 @@ export function buildCastle(scene,layout,kit,lights){
         a.needsUpdate=true
       }
     }
-    const nearest=lanterns.filter(p=>p.distanceToSquared(pos)<31**2).sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos))
+    const nearest=(nearLamps??lanterns).filter(p=>p.distanceToSquared(pos)<lampRange**2).sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos))
     U.lamps.value.forEach((v,i)=>{
       if(nearest[i])v.copy(nearest[i]);else v.set(0,-80,0)
       if(layout.keep)U.tapers.value[i]=nearest[i]?.taper?1:0

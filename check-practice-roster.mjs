@@ -37,7 +37,7 @@ const storage=new Map(),normal=newGame('all-cards',storage),challenge=newGame('c
 const snapshots=JSON.stringify([...storage]),original=JSON.stringify(normal.state),locked=JSON.stringify(challenge.state)
 assert(storage.has(saveSlot('all-cards'))&&storage.has(saveSlot('challenge')))
 const family='katana',draft=normal.state.loadouts[family].slice(),session={family,draft,fighter:silver}
-assert.throws(()=>practiceRound(challenge.state,session,silver),/击败绯月/)
+assert.throws(()=>practiceRound(challenge.state,session,silver),/击败裂城兽/)
 let round=practiceRound(normal.state,session,silver)
 assert.equal(round.avatar,hero);assert.equal(round.actor,null)
 round.choose('lotus');round.match('lord_0','repeat',1)

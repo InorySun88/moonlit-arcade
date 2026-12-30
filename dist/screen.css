@@ -382,6 +382,10 @@ body[data-view=walk]:has(#journey .lookout) :is(header,footer,#quick,#touch){vis
 @media(orientation:portrait){
   #journey:not(:has(.second)) .prompt:not(.lookout){--dock-height:max(15dvh,var(--base,0px) + 7.5rem);left:80%;max-width:32vw;min-height:44px;padding-inline:.48em;white-space:normal;text-wrap:balance}
 }
+@media(orientation:portrait) and (max-width:560px){
+  #journey .prompt.boss:has(em){flex-wrap:wrap;row-gap:.28em;letter-spacing:.03em}
+  #journey .prompt.boss em{flex-basis:100%}
+}
 #journey .passage{border-color:#89e4ea;background:linear-gradient(90deg,#081325ef,#183752f7,#081325ef)}
 #journey .passage.second{bottom:calc(var(--dock-height) + 4em)}
 /* The moon can pass directly behind the name and currency on a turn. */

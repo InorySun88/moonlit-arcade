@@ -6,7 +6,8 @@ import {disciplines} from './combos.js'
 import {sunStrike,shadowDouble} from './rules/katana-schools.js'
 
 export const html=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-export function illustration(id,phase='normal'){
+export function illustration(id,phase='normal',contract=false){
+  if(id==='lord_0'&&!contract)return './'+(catalog.monsters[id].phases[phase]?.art||catalog.monsters[id].art)
   const base=id.replace(/^(secret_\d+_)[12]$/,(_,zone)=>zone+'0')
   const suffix=phase!=='normal'&&catalog.monsters[base]?.phases?.[phase]?.art?'_'+phase:''
   return './art/'+encodeURIComponent(base+suffix)+'.webp'
@@ -19,8 +20,9 @@ export function clauses(c){
   const text=description(c),at=text.indexOf('\n③ ')
   return at<0?[text,'']:[text.slice(at+3),text.slice(0,at)]
 }
+const contract=id=>illustration(id,'normal',true)
 export function face(c,form=1){
-  if(c.mantle)return illustration(c.mantle)
+  if(c.mantle)return contract(c.mantle)
   if(c.aspect)return face(catalog.cards[c.image])
   const id=actual(c)
   if(c.move?.sunStrike||c.move?.school==='mirror'||c.move?.school==='sleight'||c.move?.school==='swarm')return './'+c.art
@@ -29,8 +31,8 @@ export function face(c,form=1){
   if(id.startsWith('link_'))return './'+catalog.cards[id].art
   if(id.startsWith('monster_'))return illustration(id.slice(8,-2))
   const actor=id.match(/^(?:boss|summon|green)_((?:mob|secret)_\d+_\d+|lord_\d+)/)
-  if(actor)return illustration(actor[1])
-  return illustration(/^(katana_|arts_|tech_|weapon_)/.test(id)?'card_'+id:
+  if(actor)return contract(actor[1])
+  return contract(/^(katana_|arts_|tech_|weapon_)/.test(id)?'card_'+id:
     /lord|nine_tail|fox/.test(id)?'lord_0':/secret|rose/.test(id)?'secret_0_0':/guard|ward/.test(id)?'gear_offhand':'gear_weapon')
 }
 // These four card faces are byte-identical to paintings already loaded on entry.

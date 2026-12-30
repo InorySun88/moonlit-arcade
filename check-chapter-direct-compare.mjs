@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 const [baseline,candidate]=process.argv.slice(2)
 if(!baseline||!candidate)throw Error('Usage: node check-chapter-direct-compare.mjs BASE.ndjson[.gz] CANDIDATE.ndjson[.gz]')
-function samples(path){
+function samples(path,archive=false){
   const buf=readFileSync(path)
   const rows=(buf[0]===0x1f&&buf[1]===0x8b?gunzipSync(buf):buf).toString().trim().split('\n').map(l=>JSON.parse(l))
   assert.equal(rows.length,120)
@@ -16,7 +16,7 @@ function samples(path){
       assert.equal(r.seed,1400009+104729*i+(kind==='completion'?700001:0))
       assert.equal(r.route,i%3)
       const last=r.battles.at(-1)
-      assert.equal(last.kind,'lord');assert.equal(last.room,43)
+      assert.equal(last.kind,'lord');assert(last.room===26||archive&&last.room===43,'unexpected lord room')
       assert.equal(last.win,r.win)
       assert.equal(r.roaming,r.battles.filter(b=>b.kind==='roaming').length)
       if(kind==='completion')assert(last.win,'completion must remain 24/24')
@@ -32,7 +32,7 @@ function summary(a){
   for(const r of a)levelCounts[r.bossKit.level]=(levelCounts[r.bossKit.level]||0)+1
   return {n:a.length,wins:a.filter(r=>r.win).length,roaming:[fights[0],(fights[15]+fights[16])/2,fights.at(-1)],bossLevels:levelCounts}
 }
-const a=samples(baseline),b=samples(candidate)
+const a=samples(baseline,true),b=samples(candidate)
 const changes={outcome:[],roaming:[],level:[]}
 for(const [i,r] of a.entries()){
   const s=b[i];assert.equal(r.seed,s.seed)

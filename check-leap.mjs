@@ -220,8 +220,9 @@ for(const ruin of [...ruins.drops,null]){
   const starts=[[lip.x,lip.z],[(lip.x+tile.x)/2,(lip.z+tile.z)/2],[tile.x,tile.z]].filter(p=>legal(...p))
   for(let a=0;a<8;a++)for(let d=ruin?1.8:4.6;d>.4;d-=.1){const p=[lip.x+Math.sin(a*Math.PI/4)*d,lip.z+Math.cos(a*Math.PI/4)*d];if(legal(...p)){starts.push(p);break}}
   assert(starts.length>5)
-  for(let x=-3.7;x<3.75;x+=.1)for(let z=-3.7;z<3.75;z+=.1)if(legal(tile.x+x,tile.z+z)){
-    const at=V().set(tile.x+x,tile.h,tile.z+z),{lost,end}=lostFooting(ruin,at)
+  const centre=ruin?.clockFrame?lip:tile
+  for(let x=-3.7;x<3.75;x+=.1)for(let z=-3.7;z<3.75;z+=.1)if(legal(centre.x+x,centre.z+z)){
+    const at=V().set(centre.x+x,tile.h,centre.z+z),{lost,end}=lostFooting(ruin,at)
     places++;if(ruin)slowest=Math.max(slowest,end)
     assert(!lost,`${ruin?tile.id:'roof'}: she walks on air for ${lost} frames from (${at.x.toFixed(2)}, ${at.z.toFixed(2)})`)
   }

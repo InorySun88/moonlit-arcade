@@ -202,7 +202,7 @@ assert.equal(flights,6)
 // previous route must not be hidden by adding another treasure return.
 assert.deepEqual(walkedDrops.sort(),[
   '910:3>881:3','924:1>892:2','940:4>910:6','944:2>915:3','987:1>956:1',
-  '865:1>830:3','927:1>898:2'
+  '865:1>830:3','927:1>898:2','930:1>910:1'
 ].sort(),'traversed one-way ruin drops (room:cell > room:cell)')
 assert.equal(closedPartitions,0,'the water aisle now uses whole walls')
 assert.equal(area.walls.filter(w=>w.exit).length,0)

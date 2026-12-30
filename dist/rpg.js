@@ -1499,7 +1499,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
     }
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
-    if(location?.ruinDrop&&dropAction())return '沿斜面抵达断口 · '+location.ruinDrop.name+'（单向）'
+    if(location?.ruinDrop&&dropAction())return (location.ruinDrop.clockFrame?'':'沿斜面抵达断口 · ')+location.ruinDrop.name+'（单向）'
+    // The clockframe belongs to its host room for discovery and saving, not
+    // for remote interaction with the chest behind it.
+    if(location?.ruinDrop?.clockFrame&&lastFeet?.z<location.z-3.8)return ''
     if(location?.drop&&dropAction())return '跳下城墙 · 占星工坊天台（单向）'
     if(location?.rear&&!location.rear.open&&location===location.rear.trigger)return '抽开'+location.rear.bolt+'门闩'
     const route=chapterDoor()

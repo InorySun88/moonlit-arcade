@@ -179,7 +179,8 @@ export function leapRide({player,heading,camera,to,ruin,edge,map}){
     return settle(t-down)*(1-fade(t,end-.15,end))
   }
   const place=(x,y,z)=>{const p=worldPoint(ruin,x,z,y);return V(p.x,p.y,p.z)}
-  const above=ruin&&place(-2.35,lip.y+2.35,-2.5),below=ruin&&[place(-2.3,first.y+1.5,.35),place(-2.0,last.y+1.55,.25)]
+  const above=ruin&&(ruin.clockFrame?place(-2.8,lip.y+2.15,11.0):place(-2.35,lip.y+2.35,-2.5))
+  const below=ruin&&(ruin.clockFrame?[place(2.8,first.y+2.3,9.92),place(5.14,last.y+2.3,7.72)]:[place(-2.3,first.y+1.5,.35),place(-2.0,last.y+1.55,.25)])
   const cut=ruin?off+.57:0,aim=V(),look=new Matrix4()
   // Swing over from the walking shot around her, at a steady distance, with her in frame.
   const near=camera.position.clone().sub(start),ahead=camera.getWorldDirection(V())
@@ -214,7 +215,9 @@ export function leapRide({player,heading,camera,to,ruin,edge,map}){
   }
   // Masonry does not fade during a ride. Where any of it would come between her and the turning
   // camera, cut to the shot at once.
-  const direct=blocked()
+  // The old gallery pier is part of the rendered carcass, not a navigation
+  // wall. Do not rotate the incoming camera through it at this exposed rim.
+  const direct=!!ruin?.clockFrame||blocked()
   function blocked(){
     // The gate towers and the roof arch are not all in the collision map. Only a view from
     // behind her run can turn clear of them.

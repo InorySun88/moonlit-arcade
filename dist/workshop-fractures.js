@@ -330,6 +330,7 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
   // The canopy still meets both authored fall poses. Sling its outside edge
   // from the unbroken strip and keep the two openings and the middle aisle clear.
   for(const drop of drops){
+    if(drop.clockFrame)continue // its separated bearings use the old escapement
     const {high,low,rot,delta,w}=drop
     const forge=w==='w',metal=forge?brass:verdigris
     const deck=front(put,high.x,high.h,high.z,-rot*PI/2)

@@ -1463,8 +1463,10 @@ export function createYinling(tex,kit){
 }
 
 // Manual campaign movement only. The exported source walk/run clips stay untouched.
-export const explorationRunSpeed=4.8
-export const explorationRunReach=speed=>1+.08*fade(speed,1.69,explorationRunSpeed)
+export const explorationRunSpeed=5.4
+// Keep the established walk-to-run transition; distribute the extra speed
+// above the former 4.8 m/s sprint between a longer step and a faster beat.
+export const explorationRunReach=speed=>1+.08*fade(speed,1.69,4.8)+.06*fade(speed,4.8,explorationRunSpeed)
 
 // Speed to cadence, shared with dist/locomotion.js so that everyone's boots strike on the same beat.
 export function strideClock(stride=1,blendRate=13){

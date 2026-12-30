@@ -84,8 +84,12 @@ function campaignRun(actor,model){
     return {extent:long-short,step:(last.z-first.z)/(beats-1),cadence:(beats-1)/((last.i-first.i)*dt)}
   }
   assert.equal(explorationRunReach(1.69),1,'ordinary walk stays unchanged')
-  const old=trial(4.15,1),fresh=trial(explorationRunSpeed,explorationRunReach(explorationRunSpeed))
-  assert(fresh.step>old.step*1.05&&fresh.extent>old.extent*1.05&&fresh.cadence>old.cadence*1.04,
+  assert.equal(explorationRunSpeed,5.4,'campaign sprint is 30% above the original 4.15 m/s')
+  assert.equal(explorationRunReach(4.8),1.08,'keep the previous run at its original reach')
+  const original=trial(4.15,1),old=trial(4.8,1.08),fresh=trial(explorationRunSpeed,explorationRunReach(explorationRunSpeed))
+  assert(fresh.step>original.step*1.05&&fresh.extent>original.extent*1.05&&fresh.cadence>original.cadence*1.04,
+    'keep the original campaign stride/cadence gains: '+JSON.stringify({original,fresh}))
+  assert(fresh.step>old.step*1.03&&fresh.extent>old.extent*1.03&&fresh.cadence>old.cadence*1.04,
     'manual run should cover more ground per step *and* turn over faster: '+JSON.stringify({old,fresh}))
 }
 

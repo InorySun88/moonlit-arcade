@@ -17,7 +17,7 @@ import {atWindSeal,walkWindMark,windGuide,inspectWindSeal} from './keep-plan.js'
 import {areaMap} from './area.js'
 import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
-import {fallPose} from './workshop-ruins-paths.js'
+import {fallPose,unsupported} from './workshop-ruins-paths.js'
 import {besideCart,seesStair} from './royal-breach.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
@@ -205,7 +205,7 @@ const saveProblems={
   changed:['The save changed. Reload before continuing.','存档已变更，请刷新后继续'],
   deleted:['The save was deleted. Reload before continuing.','存档已删除，请刷新后继续']
 }
-export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNotice){
+export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNotice,checkPriorCachePose){
   const key=saveSlot(mode),backup=key+'.backup'
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
   // Outdoor maps 0/1 index their cells directly. Survey map setup only needs counts.
@@ -226,7 +226,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
   }
   let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError=null,already=false,location=null,foreignSave=false,lastFeet=null
-  let blocked=false,storageReadFailed=false,runGeneration=0
+  let blocked=false,storageReadFailed=false,runGeneration=0,cacheSaveDeletion=false
   function area(id){
     if(!maps[id]){
       const a=maps[id]=areaMap(zones,id,entry,cellarMap,chapel)
@@ -379,19 +379,22 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   // The Drowned Bell Lake lord awards this permanent mark on a real victory.
   // The room receipt also recognizes older saves; the mark survives New Game+.
   const depthUnlocked=state=>!!(state.regionMarks?.key_wing||state.bosses?.['5:52'])
-  function restoreGates(state){
-    wall.revision++
+  function restoreWallGates(w,state){
+    w.revision++
     const curtain=state.roomExploration?.outerWall||0
-    for(const g of [...wall.devices,...wall.mirrors])
+    for(const g of [...w.devices,...w.mirrors])
       g.open=g.ruinBlocked?false:g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
     // Existing journeys that already crossed the threshold keep their route.
-    if(wall.ruins&&state.visited?.['0:967'])wall.ruins.cart.open=true
-    const cart=wall.ruins?.forge
+    if(w.ruins&&state.visited?.['0:967'])w.ruins.cart.open=true
+    const cart=w.ruins?.forge
     if(cart){
       cart.seen=!!state.roomExploration?.forgeStairSeen
       cart.hold=0
     }
-    syncObservatory(wall,state)
+    syncObservatory(w,state)
+  }
+  function restoreGates(state){
+    restoreWallGates(wall,state)
     for(const a of maps)if(a?.survey)restoreSurvey(a,state)
     const mask=state.roomExploration?.avenueGates||0
     for(const g of avenue.devices)g.open=!!(mask&g.bit)
@@ -443,6 +446,23 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     restoreGates(at)
     const tile=restoreCell(target,p)
     return tile?.id===at.node&&(!rollback||at.safe&&safeSpot(target,tile,room(at.node,at.zone)))
+  }
+  // Only require deletion if these new openings actually invalidated a
+  // previously playable pose. A corrupt pose on an old wall or furnishing
+  // (even inside the excavation rectangle) keeps the ordinary save warning.
+  function lostCacheFloor(p,at){
+    if(at.zone!==0||!checkPriorCachePose||![p?.x,p?.y,p?.z,p?.yaw].every(Number.isFinite))return false
+    const t=entry.at(p.x,p.z,p.y),drop=t?.ruinDrop
+    if(t?.id!==at.node||!drop?.cacheReturn||Math.abs(t.h-p.y)>.001||
+      !drop.holes.some(([a,b,c,d])=>p.x-t.x>a+.01&&p.x-t.x<c-.01&&p.z-t.z>b+.01&&p.z-t.z<d-.01)||
+      !unsupported(t,p.x,p.z,p.y))return false
+    // Build the exact prior route map only for a candidate inside a new gap.
+    // The old wall/gate checks are cheap; require real furnished collision too.
+    try{
+      const prior=areaMap(zones,0,wall.ruins.beforeCacheReturns(),cellarMap,chapel)
+      restoreWallGates(prior.curtain,at)
+      return restoreCell(prior,p)?.id===at.node&&checkPriorCachePose(prior,p,at.node)===true
+    }catch{return false}
   }
   // Only a verified old footprint may move. Reuse the former collision map
   // for the two saved poses, including bend heights, broken slabs and shafts.
@@ -504,6 +524,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         Object.assign(p,{x:t.x,y:t.h,z:t.z})
         if(valid(p,at,at===s.checkpoint))continue
       }
+      cacheSaveDeletion=lostCacheFloor(p,at)
       already=false
       incompatible=awakening=true
       map=area(0)
@@ -553,7 +574,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         }
       }
       if(wall.ruins&&data.forgeRevision===undefined)retainForge(data)
-      if(!valid(data.checkpoint,state.checkpoint,true)||!valid(data.place,state))throw Error('存档地点无效')
+      for(const [at,p] of [[state.checkpoint,data.checkpoint],[state,data.place]]){
+        if(valid(p,at,at===state.checkpoint))continue
+        cacheSaveDeletion=lostCacheFloor(p,at)
+        throw Error('存档地点无效')
+      }
       // A saved roll may refer to a non-contiguous editor cell ID. Limit the
       // decoded count to both copies of the castle, independent of those IDs.
       let remaining=2*zones.reduce((n,z)=>n+z.nodes.reduce((k,r)=>k+(r?.cells?.length||0),0),0)
@@ -631,8 +656,30 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     map=area(0);location=armed=null;alertAt=null;closing=false
     original=null
     if(storageError){storageError=null;onSaveNotice?.(null)}
-    already=blocked=foreignSave=storageReadFailed=false;incompatible=legacy;awakening=true
+    already=blocked=foreignSave=storageReadFailed=cacheSaveDeletion=false;incompatible=legacy;awakening=true
     fresh();minimapRevision=++revision
+  }
+  // Called only after the player's explicit title confirmation. Do not touch
+  // backups, another mode or the retired-key allowlist. Fail closed on stale
+  // consent, denied removal, a silent failure, or inability to verify removal.
+  function deleteCacheSave(){
+    if(!cacheSaveDeletion||blocked||original==null)return false
+    try{
+      if(storage.getItem(key)!==original){
+        storageError=saveProblems.changed
+      }else{
+        const legacy=hasLegacySave(storage,mode)||storage.getItem(backup)!=null
+        storage.removeItem(key)
+        if(storage.getItem(key)!=null)throw Error('存档仍在')
+        afterErase(legacy)
+        return true
+      }
+    }catch{
+      storageError=['Could not verify save deletion. Reload to check before starting a new game.','未能确认删除存档，请刷新检查后再开始新游戏。']
+    }
+    blocked=true
+    suspend()
+    return false
   }
   function save(pos,yaw,walking=false){
     if(!ready)return
@@ -690,7 +737,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function begin({newGame=false,teach=false}={}){
     // An accidental Continue/flush cannot start over a rejected save. Only an
     // explicit start that has reached the prologue handover may do that.
-    if(blocked||incompatible&&!newGame)return place
+    if(blocked||cacheSaveDeletion||incompatible&&!newGame)return place
     // Both story endings enter play here. Save the equipped blade in the first
     // rollback point too, before any movement or encounter can occur.
     if(awakening){
@@ -819,6 +866,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function guardBoundary(x,z,from,onPrayerExit){
     // Only the player's walking resolver calls this. Stop at the last legal
     // point IN this post for one frame, never launch in the next room/deck.
+    // The North Court unlock is saved immediately. Keep feet clear of this
+    // one stump until its rendered trunk is flat; maps and camera rays still
+    // see the ordinary unlocked route, not a different permanent gate.
+    const stump=map===entry&&wall.tree.open&&wall.tree.unsettledStump
+    if(stump&&from.y===stump.layer){
+      const dx=Math.max(0,Math.abs(x-stump.x)-stump.rx),dz=Math.max(0,Math.abs(z-stump.z)-stump.rz)
+      if(dx*dx+dz*dz<.29*.29)return true
+    }
     const next=map.at(x,z,from.y),prior=map.at(from.x,from.z,from.y)
     if(prior&&next&&prior!==next&&chapterTwo.walkReason(s,cellKey(s.zone,prior),cellKey(s.zone,next)))return true
     if(waitingPrayer()&&map===entry&&next){
@@ -1346,7 +1401,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function dropAction(){
     if(!location?.drop)return
     const d=location.ruinDrop
-    if(!d||!mechanism())return location.drop
+    // A cache return is deliberately offered at its rim only. The room centre
+    // keeps its chest/ordinary interaction, even after reloading.
+    if(!d||!d.cacheReturn&&!mechanism())return location.drop
     const p=lastFeet||place||location,q=fallPose(d,0)
     if(Math.hypot(p.x-q.x,p.z-q.z)<.82)return location.drop
   }
@@ -1801,7 +1858,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return place
   }
   return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
-    get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get readFailed(){return storageReadFailed},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
+    get cacheSaveDeletion(){return cacheSaveDeletion},deleteCacheSave,get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get readFailed(){return storageReadFailed},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},
     get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node)},

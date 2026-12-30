@@ -306,6 +306,7 @@ function oldTree({scene,layout,stage,rock,m},tree){
   stop.gate=tree;stop.layer=0
   const matrix=new T.Matrix4(),scale=new T.Vector3(.55,.42,.55)
   let t,staged=false
+  tree.unsettledStump=null // a newly mounted, already felled oak starts flat
   return (dt,pos)=>{
     const arena=!!stage.value&&Math.abs(pos.x-courtX)<30
     const visible=arena||!stage.value&&Math.hypot(pos.x-x,pos.y,pos.z-z)<161
@@ -313,6 +314,7 @@ function oldTree({scene,layout,stage,rock,m},tree){
     const next=arena||staged||t==null||!dt||!visible?+tree.open:clamp(t+(tree.open?1:-1)*dt/.94)
     if(t===next&&staged===arena)return
     t=next;staged=arena
+    tree.unsettledStump=t<1?stop:null
     if(arena)matrix.makeRotationZ(tree.open?PI*.5:.09).scale(scale).setPosition(courtX-10.6,-.51,-8.1)
     else matrix.makeRotationX(PI*.5*t*t).setPosition(x,-1.09,z-.61)
     for(const obj of layers)place(obj,matrix)

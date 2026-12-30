@@ -57,7 +57,7 @@ for(const s of m.curtain.ruins.shafts){const {x,z,cells}=s;for(const t of cells.
 const rd=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
 const {loadTestRules}=await import('./load-test-rules.mjs');loadTestRules(rd)
 const {createJourney}=await import('./dist/rpg.js')
-createJourney(JSON.parse(rd('rules/world-map.json')),m,null,221,'challenge')
+const journey=createJourney(JSON.parse(rd('rules/world-map.json')),m,null,221,'challenge')
 const W=m.curtain;
 assert(!cart.open);cart.open=true
 // No fresh approach through the destroyed side gate. An older pose at
@@ -172,3 +172,32 @@ for(const d of m.curtain.ruins.drops){
   assert(move(l,d.low.x,d.low.z,150),'blocked departure from drop '+d.high.id+'→'+d.low.id)
 }
 console.log('All authored single-direction ledges have a real collision-clear run-up, landing and departure.')
+
+// At the north-bank interaction, a held sprint used to enter the moving
+// trunk. Use the real player resolver and the actual instanced trunk pose;
+// ordinary routing and camera rays must not inherit this transient hold.
+{
+  const tree=W.tree,foot=p(tree.trigger),eye=new T.Vector3(),matrix=new T.Matrix4()
+  const trunk=stage.getObjectByName('Outer Wall · '+tree.name),dt=1/30
+  assert(trunk?.isInstancedMesh)
+  const tick=dt=>{castle.update(eye.set(foot.x,1.68,foot.z),dt);trunk.getMatrixAt(0,matrix)}
+  const walk=dz=>m.walk(foot,0,dz,.29,journey.guardBoundary)
+  tree.open=false;tick(0)
+  walk(tree.back.z-foot.z)
+  const shore=foot.z
+  assert(shore>tree.trigger.z&&shore<tree.edge.z)
+  tree.open=true // ordinary interaction and save/reload are covered in the two-mode route
+  assert(m.clear(tree.edge.x,tree.edge.z,.29,0,foot.y)&&m.clear(tree.edge.x,tree.edge.z,.24,1.3,foot.y))
+  assert(wallDirections(m,tree.back).get(tree.trigger)?.to===tree.back)
+  let sampled=0
+  for(let i=0;i<32;i++){
+    const raised=matrix.elements[5]>.001
+    walk(4.15*dt)
+    if(raised){sampled++;assert(Math.abs(foot.z-shore)<.12,'entered the falling oak before its trunk was level')}
+    tick(dt)
+  }
+  assert(sampled>20&&Math.abs(matrix.elements[5])<.001,'oak did not finish its existing fall')
+  walk(tree.back.z-foot.z);assert.equal(m.at(foot.x,foot.z,foot.y),tree.back)
+  walk(tree.trigger.z-foot.z);assert.equal(m.at(foot.x,foot.z,foot.y),tree.trigger)
+  tree.open=false;tick(0)
+}

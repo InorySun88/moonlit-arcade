@@ -270,9 +270,40 @@ function streetCompass(j){
  assert.equal(guide.trail().target,entrance)
  j.suspend()
 }
+// The cellar bypass has access to local lower-tower devices, not the
+// Waterways beyond them. Use the real paired doors; only upstream Avenue
+// discovery is staged in this focused test.
+function foundryShortcut(j,mode){
+ j.afterErase(false);j.begin({newGame:true})
+ const post=j.map.curtain.postern
+ assert(j.enter(point(post.trigger),0).ok);assert(j.interact().cut)
+ const from=j.passage(),street=j.area(1),underBridge=street.ports.find(p=>p.to===0&&p.room===from.dest&&p.dest===from.room)
+ assert(j.travel(1,point(underBridge.cell),0,'paired').ok)
+ const log=j.state.roomExploration,r=log.chapterTwoSealRoute
+ r.step=7
+ const south=street.ports.find(p=>p.to===11)
+ assert(j.enter(point(south.cell),0).ok)
+ assert(j.travel(11,point(j.passage().end),0,'paired').ok)
+ const water=j.map.ports.find(p=>p.to===5),lever=j.map.survey.devices.find(g=>g.trigger===water.cell)
+ assert.deepEqual([water.cell.id,water.cell.cell],[2,24])
+ assert.deepEqual([lever.edge.cell.id,lever.edge.other.id].sort((a,b)=>a-b),[2,95])
+ assert(j.enter(point(water.cell),0).ok)
+ assert.equal(lever.open,false);assert.equal(j.prompt(),lever.name)
+ const bits=log.foundry||0,stage=JSON.stringify(r)
+ assert(j.interact().cut);assert(lever.open);assert.equal(log.foundry,bits|lever.bit)
+ assert.equal(JSON.stringify(r),stage)
+ assert(!log.keepWindSeal&&!log.clockNeedleSeal&&!j.state.bosses['0:43']&&!j.state.chapterOneCleared)
+ if(mode==='challenge'){
+   assert.match(j.prompt(),/绯月/);assert(!j.interact().ok);assert(!j.passage())
+   const far=j.area(5).ports.find(p=>p.to===11&&p.room===water.dest&&p.dest===water.room)
+   for(const method of ['paired','atlas'])assert(!j.travel(5,point(far.cell),0,method).ok)
+   assert.equal(j.state.zone,11)
+ }else assert.equal(j.passage()?.to,5)
+ j.suspend()
+}
 for(const mode of ['challenge','all-cards']){
  const comp=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,311,mode)
  comp.begin({newGame:true})
  if(mode==='challenge')comp.state.bosses['0:43']=true // only seed the prerequisite to reach this district
- enterCity(comp);streetCompass(comp)
+ enterCity(comp);streetCompass(comp);foundryShortcut(comp,mode)
 }

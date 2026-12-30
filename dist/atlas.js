@@ -126,7 +126,7 @@ export function minimap(trip){
     aheadBudget=nearby.length?Math.max(2,Math.min(4,Math.ceil(ahead.length/48))):2
     ahead.reverse()
   }
-  // In the lower towers and wine cellar each cell spans eight samples; a one-cell step
+  // In the lower towers, cellar and chapel each cell spans eight samples; one step
   // leaves fifteen sixteenths of the collision footprint unchanged. Keep only the
   // previous viewport's room IDs; discovery, tint and markers are still drawn live.
   let towerWindow
@@ -215,7 +215,7 @@ export function minimap(trip){
         keepPatches(map)
         for(let k=0;k<64;k++)near.push(patch(map,level,col+k%8,row+(k>>3)))
       }
-      const tower=(map.keep||map.foundry||map.vintage)&&towerSamples(map,level,cx,cz,gates,density)
+      const tower=(map.keep||map.foundry||map.vintage||map.chapel)&&towerSamples(map,level,cx,cz,gates,density)
       for(let j=0;j<128;j++){
         const v=cz+(j-63.5)/density
         let start=0,colour=null

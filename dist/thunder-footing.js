@@ -5,8 +5,8 @@ const angle=(a,b)=>Math.atan2(a.x-b.x,a.z-b.z)
 const arc=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 const radius=a=>a.surface??(a.id==='lord_0'?2.45:Math.max(.38,(a.shade||.6)*(a.root.scale.x||1)))
 const tilts=[0,.25,-.25,.5,-.5,.76,-.76,1,-1,1.22,-1.22,1.48,-1.48,1.66,-1.66]
-export function thunderFooting(victim,actors,home,start,reach,first){
-  const mark=victim.home,body=radius(victim),enter=angle(start,mark),face=victim.root.rotation.y
+export function thunderFooting(victim,actors,home,start,reach,first,facing){
+  const mark=victim.home,body=radius(victim),enter=angle(start,mark),face=facing??victim.root.rotation.y
   // The shared stage's column ring is narrower than the visible floor. The two
   // special encounter stages have open ground extending past the normal back wall.
   const nearWall=home===460?-10:-4.38,halfWidth=home===460?4.38:3.43

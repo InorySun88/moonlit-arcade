@@ -99,4 +99,99 @@ export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel})
   }
   const rows=[run('all-cards',{air:true,crowd:true}),run('challenge',{compact:true}),run('all-cards',{wave:true}),run('challenge',{skip:true})]
   console.log('迅雷: live rear & turn, follow-up, airborne pursuits, wave/skip, both rules modes:',rows.map(x=>x.toFixed(3)).join(', '),'m')
+  checkThunderSkip({G,createJourney,world,map,scene,hero,duel})
+}
+
+// Commit actual rules once, then compare normal playback against skipping at
+// the start, in the outgoing hit, and after the next party has started entering.
+export function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
+  function exercise(mode,kind,at){
+    const wave=kind==='wave',retarget=kind==='retarget'
+    const j=createJourney(world,map,null,221,mode);j.begin();const s=j.state
+    G.awardXP(s,1e7);s.souls.red.katana_thunder=3
+    s.loadouts.katana=(mode==='challenge'?s.loadouts.katana:G.arsenal.presets.oboro).slice()
+    while(s.loadouts.katana.filter(id=>id==='katana_thunder').length<3){
+      const i=s.loadouts.katana.indexOf('katana_basic');assert(i>=0);s.loadouts.katana[i]='katana_thunder'
+    }
+    G.arsenal.refresh(s)
+    const encounter=G.startBattle(s,{zone:0,node:4,type:'战斗',
+      monsters:wave?['court_thread']:['court_thread','court_tide'],...(wave?{waves:[['court_thread','court_tide']]}:{})})
+    assert(encounter.ok,encounter.reason)
+    const b=s.battle;for(const e of b.enemies){e.hp=e.maxhp=wave?1:20000;e.airborne=kind==='air-chain'}
+    G.loadEnemy(s,0);Object.assign(b,{heat:70,heatCap:300});s.crit=0
+    const hand=(...ids)=>{
+      b.draw.push(...b.hand.splice(0))
+      for(const id of ids){const k=b.draw.findIndex(v=>G.katana.origin(s,v)===id);assert(k>=0);b.hand.push(b.draw.splice(k,1)[0])}
+    }
+    const pre=new Set(scene.children),roots=()=>scene.children.filter(o=>!pre.has(o)&&o.isGroup&&o.getObjectByProperty('isMesh',true))
+    const hits=[],waves=[],completed=[]
+    const hud=new Proxy({beat:c=>{if(c.kind==='strike'&&c.id==='katana_thunder'&&c.stage){assert.equal(c.impact,.53);assert.equal(c.span,.95)}},hit:h=>{if(h.type==='damage')hits.push([h.source,h.target,h.hp,h.hit])},wave:n=>waves.push(n),complete:()=>completed.push(1)},{get:(o,k)=>o[k]??(()=>{})})
+    duel.begin(hud,j);duel.skip()
+    let t=0;const step=()=>duel.update(t+=1/90,1/90),settle=()=>{for(let k=0;k<80;k++)step()}
+    settle()
+    const old=roots(),origin=hero.root.position.clone()
+    const take=()=>({position:hero.root.position.clone(),yaw:hero.root.rotation.y})
+    const act=(a,skipAt)=>{
+      const r=j.dispatch(a);assert(r.ok,r.reason)
+      hits.length=0
+      const state=JSON.stringify(s),receipt=JSON.stringify(j.receipt),count=completed.length
+      const expected=r.events.filter(h=>h.type==='damage').map(h=>[h.source,h.target,h.hp,h.hit])
+      duel.run(r.events,a)
+      for(let k=0;duel.locked&&k<12000;k++){
+        if(k===skipAt){duel.skip();break}
+        step()
+      }
+      assert(!duel.locked);assert(!duel.waveHandoff)
+      assert.equal(completed.length-count,1)
+      if(skipAt===undefined)assert.deepEqual(hits,expected)
+      else assert.deepEqual(hits,expected.slice(0,hits.length),'skip cannot deliver the same hit twice')
+      assert.equal(JSON.stringify(s),state);assert.equal(JSON.stringify(j.receipt),receipt)
+      settle()
+      return r
+    }
+    const play={type:'play',index:0},turn={type:'endTurn'}
+    let target
+    if(wave){
+      hand('katana_basic','katana_thunder')
+      const r=act(play,at),arrivals=r.events.filter(e=>e.type==='breach-wave')
+      assert.equal(arrivals.length,1)
+      target=arrivals[0].units[0].instanceId
+      assert(r.events.some(e=>e.type==='card-start'&&e.id==='katana_thunder'&&e.bookTrigger==='迅雷追击'&&e.targets.includes(target)),'real follow-up must hit newly arrived target')
+      assert.equal(b.wave,2);assert(old.every(o=>!o.parent),'released outgoing roster')
+      assert(roots().length===2,'one installed copy per incoming unit')
+      assert.equal(new Set(waves.filter(n=>n>0)).size,waves.filter(n=>n>0).length,'no duplicate wave banner')
+      // Newly installed enemy had yaw zero when approach chose its path.
+      assert(hero.root.position.z<roots()[0].position.z-.2,'skip must preserve rear, not front')
+    }else if(retarget){
+      hand('katana_thunder');act(play)
+      G.selectEnemy(s,1);target=b.enemies[1].instanceId
+      hand('katana_basic');const r=act(play,at)
+      assert(r.events.some(e=>e.type==='damage'&&e.target===target),'new target is a live hit')
+    }else{
+      target=b.enemies[0].instanceId
+      hand('katana_basic','katana_thunder');const r=act(play,at)
+      assert(r.events.filter(e=>e.type==='card-start'&&e.id==='katana_thunder'&&e.bookTrigger==='迅雷追击'&&e.targets.includes(target)).length>=(kind==='air-chain'?2:1))
+    }
+    const end=take(),afterAction=JSON.stringify(s)
+    act(turn)
+    const afterTurn=take()
+    assert(end.position.distanceTo(afterTurn.position)<.04,'retarget handoff cannot backslide: '+end.position.distanceTo(afterTurn.position))
+    hand('katana_basic')
+    const nextOrigin=take(),next=j.dispatch(play);assert(next.ok)
+    duel.run(next.events,play)
+    assert(hero.root.position.distanceTo(nextOrigin.position)<1e-6,'next real strike begins from held mark')
+    duel.skip();duel.close()
+    return {end,afterTurn,afterAction,target,initial:origin}
+  }
+  for(const mode of ['all-cards','challenge'])for(const kind of ['wave','retarget','chained','air-chain']){
+    const normal=exercise(mode,kind,undefined)
+    for(const at of kind==='retarget'?[0,25]:[0,25,120]){
+      const skipped=exercise(mode,kind,at),d=normal.end.position.distanceTo(skipped.end.position)
+      assert.equal(skipped.target,normal.target);assert.equal(skipped.afterAction,normal.afterAction)
+      assert(d<.04,'normal/skip anchor differs ('+mode+'/'+kind+'/'+at+'): '+d)
+      assert(Math.cos(normal.end.yaw-skipped.end.yaw)>.998,'normal/skip facing differs')
+      assert(normal.afterTurn.position.distanceTo(skipped.afterTurn.position)<.04)
+    }
+    console.log(mode,kind,'正常播放、跳过、敌回合下一刀一致')
+  }
 }

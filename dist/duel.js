@@ -586,7 +586,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     landing.set(mark.x+side*radius,0,mark.z+Math.sqrt(1-side*side)*radius)
     if(c.id==='katana_thunder'&&c.source==='player'&&c.family==='katana'&&!aspect()){
       const first=c.stage?.marks[0].at??c.impact
-      c.through=thunderFooting(victim,actors,home,start,radius,first)
+      c.through=thunderFooting(victim,actors,home,start,radius,first,victim.thunderFacing)
       landing.copy(c.through.end)
     }else if(thunderRest){
       // Carry the planted side into the next real melee action, including a
@@ -729,6 +729,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   function run(events,action){
     if(locked)return
     forgetEntries()
+    // A new input takes the target's actual settled facing, not a previous queue.
+    for(const a of actors.values())delete a.thunderFacing
     for(const e of events)if(e.type==='breach-wave')for(const u of e.units)arrivals.set(u.instanceId,e)
     waveHandoff=arrivals.size>0
     if(waveHandoff)ui.wave?.(0)
@@ -873,22 +875,68 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     fighter(resident)
     fx.effects.visible=shadow.visible=selector.visible=false
   }
+  function finishMark(c){
+    if(c.through){anchor.copy(c.through.end);(thunderRest??=V()).copy(anchor)}
+    else if(thunderRest&&c.kind==='strike'&&!c.magic)thunderRest.copy(anchor)
+    if(c.kind==='strike'&&!c.magic&&queue.some(next=>next.id==='katana_thunder'&&next.family==='katana')){
+      // A following through-cut uses the physical mark of the finished strike.
+      // Recoil, pose lag and a skipped frame cannot rotate its chosen destination.
+      // New wave actors have no prior mark and retain their authored arrival facing.
+      for(const a of actors.values()){
+        const angle=Math.atan2(anchor.x-a.home.x,anchor.z-a.home.z)
+        a.thunderFacing=a.id==='lord_0'||a.id==='raid_tidemaw'||a.id==='secret_8_3'||a.approach||a.windup?angle:
+          a.lordScale ? .374*angle+.23:angle+(lord?-.087:0)
+      }
+    }
+  }
+  function skipArrival(target){
+    const wave=arrivals.get(target)
+    if(!wave)return
+    // Install the same roster and homes first() would use, but skip its
+    // arrival animation and HUD banner. Rules already resolved all contacts.
+    if(entry)for(const a of entry.members)a.entryQ=null
+    entry=null
+    for(const u of wave.units)arrivals.delete(u.instanceId)
+    placeEnemies(wave.units)
+  }
+  function skipThunderMarks(){
+    if(!(thunderRest||clip.through||queue.some(c=>c.id==='katana_thunder'&&c.family==='katana')))return false
+    function settle(c,started){
+      if(!started){
+        skipArrival(c.hits?.[0]?.target||c.target)
+        if(c.kind==='enemy')skipArrival(c.source)
+        if(c.kind==='strike'&&c.family){
+          poise=c.ready;blade.equip(c.family,c.tint)
+        }
+        if(c.kind==='strike'&&!c.magic)approach(c)
+      }
+      if(c.kind==='strike'&&!c.magic){
+        if(!c.through){
+          const arc=c.form===5?null:arcAt(c,c.span)
+          const feet=(c.track?steps:footwork)(c,c.span,arc?gesture(c,c.span):null)
+          anchor.lerpVectors(start,landing,feet.forward)
+        }
+      }
+      // A single cue can finish the old roster and hit the next one too.
+      // Advance the presentation roster in contact order before recording the
+      // final facing, just as normal playback does before it finishes the cue.
+      for(const h of (c.impacts||c.hits||[]).slice(started?c.cursor||0:0))
+        skipArrival(h.target)
+      if(c.kind==='strike'&&!c.magic){
+        finishMark(c)
+        stance=.32*min(1,anchor.distanceTo(basePoint)*1.5)
+      }
+    }
+    settle(clip,true)
+    while(queue.length)settle(queue.shift(),false)
+    return true
+  }
   function skip(){
     if(!locked)return
+    const resolved=skipThunderMarks()
     forgetEntries()
     for(const a of actors.values())if(trip.receipt?.outcome==='win')a.shadow.visible=a.root.visible=false
-    if(clip.through){anchor.copy(clip.through.end);thunderRest=anchor.clone()}
-    if(queue.some(c=>c.id==='katana_thunder'&&c.family==='katana')){
-      // Skip still resolves the real movement in cue order: a drawn pursuit
-      // can precede the last strike, or a second pursuit can follow it.
-      if(clip.kind==='strike'&&!clip.magic)anchor.copy(landing)
-      for(const c of queue)if(c.kind==='strike'&&!c.magic){
-        approach(c);anchor.copy(landing)
-        if(c.through)thunderRest=anchor.clone()
-      }
-      const last=queue.findLast(c=>c.kind==='strike'&&!c.magic)
-      if(last){poise=last.ready;blade.equip(last.family,last.tint);stance=.32}
-    }else if(inCombo(s().battle)){
+    if(!resolved&&inCombo(s().battle)){
       const finalStrike=queue.findLast(c=>c.kind==='strike'&&!c.magic)
       if(finalStrike){approach(finalStrike);poise=finalStrike.ready;blade.equip(finalStrike.family,finalStrike.tint)}
       if(finalStrike||clip.kind==='strike'&&!clip.magic){anchor.copy(landing);stance=.32}
@@ -913,6 +961,37 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
   }
   const lensAt={live:false,clip:null,since:-9,pos:V(),target:V(),from:V(),to:V(),fov:42,wide:42}
+  const rearWidePos=V(),rearWideTarget=V(),rearHead=V(),rearScreen=V(),rearLocal=V()
+  function rearFrame(wideFov){
+    // A through-cut's new mark can put an authored close camera on the wrong
+    // side of the heroine. Keep its original position/roll if a wider lens
+    // fits; only fall toward the existing wide shot if that lens is too tight.
+    hero.head.getWorldPosition(rearHead)
+    const measure=()=>{
+      rearLocal.copy(rearHead).applyMatrix4(camera.matrixWorldInverse)
+      if(rearLocal.z>=-camera.near)return 180
+      rearScreen.copy(rearHead).project(camera)
+      return Math.atan(Math.tan(camera.fov*PI/360)*max(1,abs(rearScreen.x)/.82,abs(rearScreen.y)/.82))*360/PI
+    }
+    let need=measure()
+    if(need<=camera.fov+1e-6)return false
+    if(need>80){
+      const blend=fade(need,80,103)
+      pos.lerp(rearWidePos,blend);target.lerp(rearWideTarget,blend)
+      camera.position.copy(pos);camera.lookAt(target)
+      camera.fov=lerp(camera.fov,wideFov,blend)
+      camera.updateProjectionMatrix();camera.updateMatrixWorld()
+      need=measure()
+      if(need>89){
+        pos.copy(rearWidePos);target.copy(rearWideTarget)
+        camera.position.copy(pos);camera.lookAt(target);camera.fov=wideFov
+        camera.updateProjectionMatrix();camera.updateMatrixWorld()
+        need=measure()
+      }
+    }
+    if(need>camera.fov){camera.fov=min(100,need);camera.updateProjectionMatrix()}
+    return true
+  }
   // The mark gives way along the blow, by the weight of the weapon.
   function strikeMark(a,beat,where,facing,staged){
     const {knock,dir:[dx,dy],b}=beat,mass=a.style?.heavy?.55:1
@@ -1631,6 +1710,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
     }
     if(!ally)target.y+=pov?(actor?.hoverY||0)*.87:highestLift*.52
+    const realRearShot=!!thunderRest&&strike&&!pov&&!detail&&!cutIn&&!landingCut&&!riseCut&&!ending
+    const rearWideFov=camera.fov
+    if(realRearShot){rearWidePos.copy(pos);rearWideTarget.copy(target)}
     if(detail){
       const macro=age>=closing.detail
       focus.lerpVectors(blade.start,blade.joint,.5)
@@ -1784,6 +1866,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       camera.rotateZ(bank)
     }
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
+    if(realRearShot&&rearFrame(rearWideFov)){
+      lensAt.pos.copy(camera.position);lensAt.target.copy(target);lensAt.fov=camera.fov
+    }
     // Sample the same clock as the pose, including hit stop, pause and battle speed.
     if(locked&&ui.artFrame){
       if(attack&&age<=firstAt+delta){
@@ -1840,8 +1925,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     fx.update(delta,camera,lit*(staged?.86:1),clip.tint||weapon,motionPose,staged?1-.6*fade(age,span-.3,span):0,edge)
     stagefx.update(delta,camera)
     if(locked&&!entry&&age>=span&&!arrivals.has(impacts?.[clip.cursor]?.target)){
-      if(clip.through){anchor.copy(clip.through.end);(thunderRest??=V()).copy(anchor)}
-      else if(thunderRest&&clip.kind==='strike'&&!clip.magic)thunderRest.copy(anchor)
+      finishMark(clip)
       first()
     }
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0

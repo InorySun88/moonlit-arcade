@@ -1,3 +1,4 @@
+import {supportRubble} from './rubble-hops.js'
 import {region,reopen,sealedBays} from './workshop-ruins-plan.js'
 const split=(a,b)=>region.has(a)&&region.has(b)&&region.get(a)!==region.get(b)
 const pair=(a,b)=>Math.min(a,b)+'/'+Math.max(a,b)
@@ -219,7 +220,8 @@ export function surfaceY(t,x,z,y){
  const c=t?.ruinCrest
  if(c&&snap(x-c.x)<=c.half&&snap(z-c.z)<=c.run)return c.h+c.rise*(1-snap(z-c.z)/c.run)
  for(const p of t?.ruinFlights||[]){const [lx,lz]=local(p,x,z),paths=p.path,vals=[]
-  for(let i=1;i<paths.length;i++){
+  if(p.rubble){const h=supportRubble(p.rubble,x,z,y);if(h!==undefined)return h}
+  for(let i=p.rubble?2:1;i<paths.length;i++){
    const [a,b,h]=paths[i-1],[c,d,j]=paths[i],dx=c-a,dz=d-b,n=dx*dx+dz*dz,t0=((lx-a)*dx+(lz-b)*dz)/n,f=range(0,1,t0)
    const lateral=Math.hypot(lx-a-f*dx,lz-b-f*dz);if(lateral<=.88&&t0>=-.075&&t0<=1.075)vals.push([lateral,h+f*(j-h)])
   }

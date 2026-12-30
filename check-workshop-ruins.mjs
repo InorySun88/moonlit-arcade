@@ -12,6 +12,7 @@ import {fallProx,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
 import * as T from './dist/vendor/three.js'
 import {buildCastle} from './dist/castle.js'
 import {solidKit,V} from './dist/geometry.js'
+import {rubbleTraversal} from './dist/rubble-hops.js'
 import {stairAscent,onStair} from './dist/stair-ascent.js'
 import {lighting} from './dist/light.js'
 import {votiveAt} from './dist/votive.js'
@@ -36,7 +37,7 @@ function mount(m){
 const plain=m=>id=>m.zones.get(id).cells[0]
 const dirs=(m,a,b)=>wallDirections(m,b).get(a)?.steps
 export function drive(j,p,sample){
- const m=j.map;let time=0,walked=0,exposure=0,roaming=0;const encounters=[]
+ const m=j.map,hops=rubbleTraversal();let time=0,walked=0,exposure=0,roaming=0;const encounters=[]
  const at=()=>m.at(p.x,p.z,p.y)
  function settle(){
    if(!j.state.battle)j.fieldContact(p,0,time)
@@ -49,7 +50,13 @@ export function drive(j,p,sample){
  function move(x,z){
    for(let k=0;k<260;k++){
      const dx=x-p.x,dz=z-p.z,len=Math.hypot(dx,dz);if(len<.012)return
-     const old={...p},f=Math.min(1,.115/len);m.walk(p,dx*f,dz*f,.29,j.guardBoundary);j.enter(p,0)
+     const old={...p},f=Math.min(1,.115/len)
+     if(hops.begin(m,p,{x:dx/len,z:dz/len},j.guardBoundary)){
+       while(hops.active){const prev={...p},q=hops.advance(1/60,m,p);j.enter(q.contact,0);j.walkRisk(q.contact,0,0)
+         walked+=Math.hypot(p.x-prev.x,p.y-prev.y,p.z-prev.z);time+=1/60;if(q.landed)sample?.(j,p)}
+       settle();continue
+     }
+     m.walk(p,dx*f,dz*f,.29,j.guardBoundary);j.enter(p,0)
      if(!j.state.battle){
        const log=j.state.roomExploration,dist=log.fieldRisk?.distance||0,target=log.fieldRisk?.target||0
        j.walkRisk(p,0,Math.hypot(p.x-old.x,p.z-old.z))

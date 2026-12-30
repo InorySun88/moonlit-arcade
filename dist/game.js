@@ -621,12 +621,13 @@ async function boot(){
   function cover(){
     $('play').disabled=trip.blocked&&!trip.readFailed
     const needRetired=!demo&&retiredGate.needed
-    $('play').lastElementChild.textContent=trip.readFailed?txt('Check saves','检查存档'):trip.blocked?txt('Save protected','已保护存档'):trip.incompatible?txt('New game','开始新游戏'):
+    $('play').lastElementChild.textContent=trip.readFailed?txt('Check saves','检查存档'):trip.blocked?txt('Save protected','已保护存档'):trip.cacheSaveDeletion?txt('Delete incompatible save','删除不兼容旧档'):trip.incompatible?txt('New game','开始新游戏'):
       trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
     $('campaignModeDetail').classList.toggle('incompatible',trip.incompatible||trip.blocked||needRetired)
     caption('campaignModeDetail',trip.blocked&&!trip.readFailed?txt(...trip.saveNotice):
       needRetired?txt('Check and remove incompatible old saves before entering.','进入前须检查并删除不兼容旧档。'):
       trip.readFailed?txt('Local save could not be read. Check storage access and retry.','无法读取本机存档，请检查存储权限后重试。'):
+      trip.cacheSaveDeletion?txt('Workshop floor changed. You must delete this mode’s incompatible save before starting a new game. Other saves and backups are kept.','工坊地形已更新。须删除本模式不兼容的旧主档才能开始新游戏；其他存档及备份会保留。'):
       trip.replacing?txt('Incompatible save. In a new game, taking the blade or skipping replaces it.','存档不兼容。开始新游戏后，接刀或跳过开场将覆盖此档。'):
       trip.incompatible?
       txt('Old save kept. Cannot continue. Choose New game.','旧档不兼容，已保留。请选择「开始新游戏」。'):
@@ -673,6 +674,13 @@ async function boot(){
     }
     if(trip.blocked||(!trip.awakening||art?.failed)&&waitForArt(enter))return
     if(!trip.checkArrival(mount))return title()
+    if(trip.cacheSaveDeletion){
+      if(!window.confirm(txt(
+        'Permanently delete this mode’s incompatible save and start a new game? Its backup, the other mode and settings are kept. Cancel stays at the title.',
+        '永久删除本模式不兼容的旧主档，并开始新游戏？此档备份、另一模式及设置会保留；取消则留在标题页。')))return
+      if(!trip.deleteCacheSave())return cover()
+      cover()
+    }
     if(trip.replacing&&!window.confirm(txt(
       'Replace this mode’s unreadable save when you take the blade or skip the opening? Backups and older saves are kept.',
       '接刀或跳过开场时将覆盖本模式无法继续的存档。旧版存档和备份会保留。确认开始新游戏？')))return

@@ -138,6 +138,43 @@ function previousRoom(mode,bytes){
  raw.place.y+=8.96
  assert(!resume(raw).saved)
 }
+// A real earned save at a supported centre can predate the new excavation.
+// Test its old pose in the cut independently of the current run/slot.
+function checkCacheDeletion(mode,raw,lip){
+ const key=saveSlot(mode),other=saveSlot(mode==='challenge'?'all-cards':'challenge')
+ const [x0,z0,x1,z1]=lip.ruinDrop.holes[0],old=JSON.parse(raw)
+ old.place={...old.place,x:lip.x+(x0+x1)/2,z:lip.z+(z0+z1)/2,y:lip.h}
+ assert(old.state.node===lip.id)
+ const bytes=JSON.stringify(old),kept={[key+'.backup']:raw,[other]:'other mode',[other+'.backup']:'other backup','eclipse.moonlit.camera.sway':'off','eclipse.moonlit.rpg.v7':'retired elsewhere'}
+ function sample(kind){
+   const mem=new Map(Object.entries({...kept,[key]:bytes})),removed=[]
+   const store={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>{
+     if(kind==='denied')throw Error('blocked')
+     if(kind==='silent')return
+     removed.push(k);mem.delete(k)
+     if(kind==='uncertain')throw Error('verification failed')
+   }}
+   const j=createJourney(world,buildMap(data),store,221,mode)
+   assert(j.cacheSaveDeletion&&j.incompatible&&!j.saved&&!j.blocked,'incompatible cut pose must require deletion')
+   j.begin({newGame:true});j.save();assert(!j.active&&mem.get(key)===bytes&&!removed.length)
+   if(kind==='changed')mem.set(key,raw)
+   if(kind==='cancel')return assert.deepEqual(Object.fromEntries(mem),{...kept,[key]:bytes})
+   const ok=j.deleteCacheSave()
+   if(kind==='success'){
+     assert(ok&&!j.cacheSaveDeletion&&!j.replacing&&j.awakening);assert.deepEqual(removed,[key]);assert.deepEqual(Object.fromEntries(mem),kept)
+     j.begin({newGame:true});assert(j.active&&j.saved&&JSON.parse(mem.get(key)).state.node===0);mem.delete(key)
+   }else{
+     assert(!ok&&j.blocked&&j.error);j.begin({newGame:true});assert(!j.active)
+     assert.equal(mem.get(key),kind==='changed'?raw:kind==='uncertain'?undefined:bytes)
+     mem.delete(key)
+   }
+   assert.deepEqual(Object.fromEntries(mem),kept)
+ }
+ for(const kind of ['cancel','denied','silent','uncertain','changed','success'])sample(kind)
+ const valid=createJourney(world,buildMap(data),{getItem:k=>k===key?raw:null},221,mode)
+ assert(valid.saved&&!valid.cacheSaveDeletion&&valid.checkArrival(mount))
+ console.log(mode,lip.id,'incompatible active save: confirmed deletion, cancel, stale bytes, failure and unrelated save isolation passed')
+}
 export function testMode(mode,earned,onSave=()=>{}){
  const key=saveSlot(mode),memory=new Map([[key,earned]]),store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
  let sampled=false;
@@ -244,6 +281,7 @@ export function testMode(mode,earned,onSave=()=>{}){
    assert.equal(landing.id,oldHall);reach(box);assert(j.unopened(box));
    assert(j.interact().ok&&!j.unopened(box));assert(j.state.visited['0:'+oldHall]);
    reach(lip);assert(!j.prompt().includes('单向'),'centre must not steal normal interaction');
+   assert(j.save(p,0));checkCacheDeletion(mode,memory.get(key),lip)
    assert.equal(dirs(m,lip,landing),1);assert(dirs(m,landing,lip)>1,'no reverse climb');
    const gatesBefore={...j.state.roomExploration.wallDoors},distance=d.walked;
    reach(landing);assert(d.walked-distance<17,'actual return should use the middle shelf, not the old circuit');

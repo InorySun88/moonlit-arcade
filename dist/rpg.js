@@ -226,7 +226,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
   }
   let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError=null,already=false,location=null,foreignSave=false,lastFeet=null
-  let blocked=false,storageReadFailed=false,runGeneration=0
+  let blocked=false,storageReadFailed=false,runGeneration=0,cacheSaveDeletion=false
   function area(id){
     if(!maps[id]){
       const a=maps[id]=areaMap(zones,id,entry,cellarMap,chapel)
@@ -444,6 +444,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const tile=restoreCell(target,p)
     return tile?.id===at.node&&(!rollback||at.safe&&safeSpot(target,tile,room(at.node,at.zone)))
   }
+  // These two returns cut a new opening into the previously playable upper
+  // floor. A rejected pose on either altered tile cannot Continue; require
+  // deletion of its active slot instead of silently moving/overwriting it.
+  function lostCacheFloor(p,at){
+    if(at.zone!==0||![p?.x,p?.y,p?.z,p?.yaw].every(Number.isFinite))return false
+    const t=entry.at(p.x,p.z,p.y)
+    return t?.id===at.node&&!!t.ruinDrop?.cacheReturn&&Math.abs(t.h-p.y)<.001&&!restoreCell(entry,p)
+  }
   // Only a verified old footprint may move. Reuse the former collision map
   // for the two saved poses, including bend heights, broken slabs and shafts.
   const movedForge=new WeakMap()
@@ -504,6 +512,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         Object.assign(p,{x:t.x,y:t.h,z:t.z})
         if(valid(p,at,at===s.checkpoint))continue
       }
+      cacheSaveDeletion=lostCacheFloor(p,at)
       already=false
       incompatible=awakening=true
       map=area(0)
@@ -553,7 +562,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         }
       }
       if(wall.ruins&&data.forgeRevision===undefined)retainForge(data)
-      if(!valid(data.checkpoint,state.checkpoint,true)||!valid(data.place,state))throw Error('存档地点无效')
+      for(const [at,p] of [[state.checkpoint,data.checkpoint],[state,data.place]]){
+        if(valid(p,at,at===state.checkpoint))continue
+        cacheSaveDeletion=lostCacheFloor(p,at)
+        throw Error('存档地点无效')
+      }
       // A saved roll may refer to a non-contiguous editor cell ID. Limit the
       // decoded count to both copies of the castle, independent of those IDs.
       let remaining=2*zones.reduce((n,z)=>n+z.nodes.reduce((k,r)=>k+(r?.cells?.length||0),0),0)
@@ -631,8 +644,30 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     map=area(0);location=armed=null;alertAt=null;closing=false
     original=null
     if(storageError){storageError=null;onSaveNotice?.(null)}
-    already=blocked=foreignSave=storageReadFailed=false;incompatible=legacy;awakening=true
+    already=blocked=foreignSave=storageReadFailed=cacheSaveDeletion=false;incompatible=legacy;awakening=true
     fresh();minimapRevision=++revision
+  }
+  // Called only after the player's explicit title confirmation. Do not touch
+  // backups, another mode or the retired-key allowlist. Fail closed on stale
+  // consent, denied removal, a silent failure, or inability to verify removal.
+  function deleteCacheSave(){
+    if(!cacheSaveDeletion||blocked||original==null)return false
+    try{
+      if(storage.getItem(key)!==original){
+        storageError=saveProblems.changed
+      }else{
+        const legacy=hasLegacySave(storage,mode)||storage.getItem(backup)!=null
+        storage.removeItem(key)
+        if(storage.getItem(key)!=null)throw Error('存档仍在')
+        afterErase(legacy)
+        return true
+      }
+    }catch{
+      storageError=['Could not verify save deletion. Reload to check before starting a new game.','未能确认删除存档，请刷新检查后再开始新游戏。']
+    }
+    blocked=true
+    suspend()
+    return false
   }
   function save(pos,yaw,walking=false){
     if(!ready)return
@@ -690,7 +725,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function begin({newGame=false,teach=false}={}){
     // An accidental Continue/flush cannot start over a rejected save. Only an
     // explicit start that has reached the prologue handover may do that.
-    if(blocked||incompatible&&!newGame)return place
+    if(blocked||cacheSaveDeletion||incompatible&&!newGame)return place
     // Both story endings enter play here. Save the equipped blade in the first
     // rollback point too, before any movement or encounter can occur.
     if(awakening){
@@ -1800,7 +1835,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return place
   }
   return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
-    get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get readFailed(){return storageReadFailed},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
+    get cacheSaveDeletion(){return cacheSaveDeletion},deleteCacheSave,get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get readFailed(){return storageReadFailed},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},
     get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node)},

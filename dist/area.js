@@ -19,7 +19,7 @@ import {installCurtain,registerRoyalGuide} from './outer-wall-plan.js'
 export const span=7.6, half=span/2
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
 export function buildMap(spec,previousForge=false){
-  const {region=0,ruinedWorkshops=true}=spec
+  const {region=0,ruinedWorkshops=true,cacheReturns=true}=spec
   let {rooms,doors,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[]}=spec
   const collapsed=!region&&ruinedWorkshops&&!previousForge
   const additions=[belfries,west,collapsed?ruinedCrown:crown,clock]
@@ -229,9 +229,10 @@ export function buildMap(spec,previousForge=false){
   }
   const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts),arches,west.reserveDoors):null
   if(curtain&&ruinedWorkshops){
-    installRuins(zones,arches,curtain,block,walls,previousForge)
+    installRuins(zones,arches,curtain,block,walls,previousForge,cacheReturns)
     // Only a pre-collapse save inside this wing needs a second collision map.
     if(collapsed)curtain.ruins.previousForge=()=>buildMap(spec,true)
+    if(collapsed&&cacheReturns)curtain.ruins.beforeCacheReturns=()=>buildMap({...spec,cacheReturns:false})
     curtain.intactPlan=()=>buildMap({...spec,ruinedWorkshops:false})
   }
   // Keep the two warded pockets separate in walk and campaign-map checks.

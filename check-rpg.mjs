@@ -636,8 +636,11 @@ const {opponents,availableOpponents,practice,disciplines}=await import('./dist/p
   assert(G.afterAction(state).ok&&loaded.dispatch({type:'endTurn'}).ok)
   assert.equal(foe.stage.form,'fury')
   assert(!state.battle.events.some(v=>v.type==='enemy-windup'&&v.skillId==='phase_2'))
+  const contractInventory=()=>JSON.stringify([state.bossCopies,state.bossGrowth,state.summonOwned,state.summonDecks])
+  const priorContracts=contractInventory()
   for(let i=0;state.battle&&i<30;i++)assert(loaded.dispatch({type:'auto'}).ok)
   assert.equal(loaded.receipt.outcome,'win')
+  assert.equal(contractInventory(),priorContracts,'Makoto must not award or modify any summon contract')
   assert.equal(state.bestiary[id].kills,1)
   assert(!state.bosses['8:42']&&!state.trials.evolution_boss_lord_8)
   const encountered=structuredClone(state) // Published by the real victory; before the optional rematch.

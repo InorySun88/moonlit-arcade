@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 
 export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAnswer){
-  const bosses=Object.values(G.getContent().monsters).filter(d=>d.bossRules)
+  const {monsters}=G.getContent()
+  for(const defs of [monsters,G.MONSTERS]){
+    assert.equal(defs.secret_0_3.bossCard,'boss_lord_0')
+    assert.equal(defs.secret_0_3.growthCap,3)
+    assert.deepEqual(Object.getOwnPropertyNames(defs).filter(id=>defs[id].bossCard==='boss_lord_0'),['secret_0_3'])
+    for(const field of ['bossCard','growthCap'])
+      assert(!Object.hasOwn(defs.secret_8_3,field),"Makoto must not inherit Feiyue's "+field)
+  }
+  for(const field of ['bossCard','growthCap'])
+    assert(!Object.hasOwn(G.MONSTERS.secret_8_3.demoStats,field),'Makoto demo stats must not own '+field)
+  const bosses=Object.values(monsters).filter(d=>d.bossRules)
   assert.equal(bosses.length,129)
   assert.equal(new Set(bosses.map(d=>JSON.stringify(d.thresholds.map(t=>t.buff)))).size,bosses.length)
   const hit=(s,n,ctx={})=>G.damageEnemy(s,n,'neutral',{guaranteedHit:true,...ctx})

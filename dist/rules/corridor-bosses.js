@@ -329,6 +329,9 @@ monsters[makotoDuel]={
   },
   thresholds:phaseSkills('makotoDuel',[{name:'落星',hits:2},{name:'断空',threshold:.5},{name:'黑日五连斩',hits:5}])
 }
+// Feiyue's inherited combat defaults must not transfer her summon contract.
+delete monsters[makotoDuel].bossCard
+delete monsters[makotoDuel].growthCap
 for(const [i,t] of monsters[makotoDuel].thresholds.entries()){
   t.artPhase=i?'special':'normal'
   t.releaseArt=['charge','special','ultimate'][i]

@@ -647,6 +647,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       for(const id of clip.lost)clones.delete(id)
       party.set([...clones])
     }
+    clip.preview?.dispose()
     if(clip.detail)ui.insert?.(false)
     if(clip.kind==='strike'){
       poise=clip.ready
@@ -766,6 +767,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     glow[key]={color,start:clock}
     ui.boost(key,id,n,used,color)
     if(!used&&!sameBeat)audio.effect('boon')
+  }
+  function previewBurst(preview){
+    if(!active||locked||!trip.style||outcome)return false
+    scene.add(preview.layer)
+    clip={kind:'preview',detail:true,span:preview.span,preview}
+    locked=true;age=0;ui.insert?.(true)
+    return true
   }
   function run(events,action){
     if(locked)return
@@ -901,6 +909,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(nextOpponent){
+    clip.preview?.dispose()
     const again=trip.style&&nextOpponent
     bridge?.release();bridge=null
     rewardFrames=0
@@ -1242,7 +1251,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(hide&&a.root.visible){a.hiddenForCut=true;a.root.visible=a.shadow.visible=false}
       if(!hide&&a.hiddenForCut){a.hiddenForCut=false;a.root.visible=a.shadow.visible=!a.gone}
     }
-    const wide=shoulder||staged||ally||cover||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
+    const wide=clip.preview||shoulder||staged||ally||cover||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
     const pov=!ending&&!cutIn&&!wide&&!landingCut&&!riseCut
     hero.firstPerson(pov)
     if(motionPose)motionPose.eyeView=pov
@@ -1580,7 +1589,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(locked||!trip.actor.previewGesture?.(clock,dt))trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
     }else blade.pose(clock,drive,fall,sheath,pivot,vine||motionPose,contactPoint,pose.trick,pose.offTrick,staged&&lashing(clip,age))
     if(staged)playStage(staged,facing)
-    trip.actor?.drawCast?.(clock,pose)
+    if(clip.preview){
+      model.rotation.y=PI+facing
+      model.position.copy(foe?.home||contactPoint).setY(0)
+      model.translateZ(-clip.preview.mark)
+    }else trip.actor?.drawCast?.(clock,pose)
     if(clones.size&&clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose,staged&&contactPoint)
     // Follow the head of a descending blow to the floor, after the body hit.
     if(clip.slam&&(blade.end.y<.41||age>clip.slam.at+.117)){
@@ -1932,6 +1945,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const bank=pov?-.034*arc.x*arc.weight:(.026*wind-.018*reach)*(clip.heavy||clip.dive?1:spin?-.81:0)
       camera.rotateZ(bank)
     }
+    if(clip.preview?.draw(age,camera,shadow,contactPoint,motion.checked)&&foe)foe.recoil=clock+.311
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     if(realRearShot&&rearFrame(rearWideFov)){
       lensAt.pos.copy(camera.position);lensAt.target.copy(target);lensAt.fov=camera.fov
@@ -1998,5 +2012,5 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }
-  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,prepareGarden,rehearseGarden,equip,begin,update,run,skip,close,pick}
+  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,prepareGarden,rehearseGarden,equip,begin,update,run,previewBurst,skip,close,pick}
 }

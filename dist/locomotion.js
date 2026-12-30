@@ -336,7 +336,11 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
     if(!swing.test(name)){if(!clips||torso.test(name))links.push({bone,from});continue}
     if(clips&&gait.hold.includes(name.split(' ')[0]))continue
     const target=next&&from.children.find(c=>c.name===name.split(' ')[0]+' '+next)
-    limbs.push({bone,from,basis:target?quat().setFromUnitVectors(span(name,target.name).normalize(),target.position.clone().normalize()):quat()})
+    // A free hand has no child segment to infer the wrist axis from in a T bind.
+    const basis=quat()
+    if(target)basis.setFromUnitVectors(span(name,target.name).normalize(),target.position.clone().normalize())
+    else if(bone.userData.swingBasis)basis.fromArray(bone.userData.swingBasis)
+    limbs.push({bone,from,basis})
   }
   limbs.sort((a,b)=>'arm elbow hand'.indexOf(a.from.name.split(' ')[1])-'arm elbow hand'.indexOf(b.from.name.split(' ')[1]))
   const height=gait.height??bind.pelvis.y,flat=[0,0]

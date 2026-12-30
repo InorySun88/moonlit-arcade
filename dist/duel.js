@@ -1618,7 +1618,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(ending==='win')death=1
       const fracture=a===source&&clip.rupture?q:1
       const brace=a.id==='lord_6'&&acting&&k==='warning'&&a.stage===2
-      const rise=rising===a&&a.chant
+      const rise=rising===a&&(a.chant||a.id==='secret_8_3')
       const move=acting&&a.id==='secret_8_3'?clip.move||'Guard':acting&&a.score?(k==='warning'?a.chant||a.windup||a.warning||'Roar':clip.move):brace||rise?'Recover':acting&&clip.id||''
       if(acting&&a.chant){
         point.copy(model.position);point.y+=pov?1.216:1.084;point.z-=pov?1.13:.11

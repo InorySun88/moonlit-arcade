@@ -13,6 +13,8 @@ import {lens,tempo,tracing,lashing} from './staging.js'
 import {stagecraft} from './stagecraft.js'
 import {motifs} from './motifs.js'
 import {foxPace,foxFlight} from './fox-motion.js'
+import {rimepyreId} from './rules/rimepyre.js'
+import {rimepyreBridge} from './rimepyre-bridge.js'
 
 const rest={kind:'idle',span:Infinity}
 const contractId=id=>id?.startsWith('boss_')?id.slice(5):''
@@ -194,8 +196,9 @@ export function cues(events,action,lord,actors,guest,staged=true){
       if(e.charged){
         c.release=true;c.label='紫盾未破 · 蓄力释放'
         // The rules tag all three releases as ultimates. Match each cut to its own attack.
-        if(actors?.get(e.actor)?.id==='lord_0')
-          c.phase=({phase_1:'charge',phase_2:'special',phase_3:'ultimate'})[c.id]||c.phase
+        const actor=actors?.get(e.actor)
+        if(actor?.id==='lord_0'||actor?.windup)
+          c.phase=({phase_1:'charge',phase_2:'special',phase_3:actor.windup?'burst_ultimate':'ultimate'})[c.id]||c.phase
       }
       if(e.answer)c.label='抢攻 · 紫盾减四分之一'
       if(e.heat>0)c.thermal=e
@@ -217,11 +220,16 @@ export function cues(events,action,lord,actors,guest,staged=true){
     }else if(e.type==='boss-phase'){
       c=add('warning',e.name,e.actor,e.id,e.actor)
       c.phase=e.artPhase||'charge';c.rupture=e.id==='phase_2';c.fromPhase=c.rupture?null:'special';c.shield=e.violet
+      if(actors?.get(e.actor)?.id===rimepyreId){
+        c.fromPhase=e.id==='phase_3'?'burst':null
+        if(e.id==='phase_3')c.phase='ultimate'
+      }
       c.label=Math.round(100*e.hp)+'% 转阶 · '+e.title
       c.bonus=e.bonus;c.answer=e.answer;c.continuesTurn=e.continuesTurn
     }else if(e.type==='shield-break'){
       // Keep subsequent hits on the same strike. The barrier shatters on contact.
       const x=add('break','破盾 · 虚弱',e.actor,e.skill,e.actor)
+      if(actors?.get(e.actor)?.id===rimepyreId)x.phase='broken'
       x.broken=true;x.label='蓄力打断 · 本回合易伤 +'+e.bonus+'%'
     }else if(e.type==='down'||e.type==='cast-interrupted'){
       const interrupted=e.type!=='down'
@@ -317,7 +325,7 @@ function readyToDefer(node,solo){
   return true
 }
 export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide,postGunner,takeCourtBoss}){
-  let trip=campaign
+  let trip=campaign,bridge
   const resident=hero,weapons=new WeakMap(),clones=new Set()
   function weaponFor(fighter){
     if(fighter.weapon)return fighter.weapon
@@ -521,7 +529,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         scene.add(a.root,a.shadow);actors.set(e.instanceId,a)
         a.home=V(...(line[i]||[1+i*.41,0,-1.96]))
         a.home.x+=home
-        if(lord)a.home.z-=a.id==='lord_0'?1.92:.295
+        if(lord)a.home.z-=a.setback??(a.id==='lord_0'?1.92:.295)
         a.root.position.copy(a.home)
       }
       a.down=e.bossMode==='down'||e.shattered?1:0
@@ -567,7 +575,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(!c.stage?.routine.close){landing.copy(start);return}
     }
     const reach=c.ranged?c.stage.routine.close:hero.weapon?.reach||trip.actor?.reach||({daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398})[c.family]
-    const radius=(victim.id==='lord_0'?2.45:victim.lordScale?(victim.sealed?1.81:.94):lord?.154:0)+(reach||(c.form===4||c.form===5?1.29:c.form===2?1.54:c.form===3?1.748:1.607))
+    const radius=(victim.surface??(victim.id==='lord_0'?2.45:victim.lordScale?(victim.sealed?1.81:.94):lord?.154:0))+(reach||(c.form===4||c.form===5?1.29:c.form===2?1.54:c.form===3?1.748:1.607))
     landing.set(mark.x+side*radius,0,mark.z+Math.sqrt(1-side*side)*radius)
     if(c.form===5&&c.near)landing.copy(start)
   }
@@ -794,6 +802,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     lord=isLord(trip.current())
     stage.value=lord?2:1
     home=world.stages[2]&&s().battle?.roomBossId==='lord_0'?world.stages[2]:world.stages[+lord]
+    if(s().battle?.monsterId===rimepyreId&&lights.surfaces){
+      bridge=rimepyreBridge(scene,lights.surfaces)
+      home=bridge.x
+      stage.value=1
+    }
     clock=age=shake=freeze=rangeShot=0
     glow={}
     readyAt=0
@@ -825,6 +838,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function close(nextOpponent){
     const again=trip.style&&nextOpponent
+    bridge?.release();bridge=null
     rewardFrames=0
     lights.waveLanterns=false
     forgetEntries()
@@ -1123,16 +1137,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         a.post?.sample(clock,a.stage,source===a?clip:null,age,a.condition==='dying'):null
       if(m)m.sealed=a.sealed
       const strike=a.motion?.sample(moving?clip:null,age,a.stage,model.position)
-      const charging=a.stage===2&&a.sealed
+      const charging=a.stage===2&&a.sealed&&!a.windup
       const brace=charging?(a===source&&k==='warning'?fade(q,.06,.417):1):0
       const stagger=a.down?fade(clock-a.fallAt,0,.41):dropping?fade(q,.02,.57):0
       a.kneel=max(brace,stagger,m?.low||0,1-fade(clock-a.riseAt,0,.344),falling?fade(q,.015,.389):0)
       if(falling)a.airborne=false
       if(a.airborne)a.kneel=0
-      const beast=a.id==='lord_0'
-      const rush=beast&&moving?clip.move==='Guard'||clip.move==='Sunder'?0:flourish(age,firstAt*.48,firstAt,lastAt+.064,span):
+      const beast=a.id==='lord_0'||!!a.windup
+      const rush=beast&&moving?clip.reach===0||clip.move==='Guard'||clip.move==='Sunder'?0:flourish(age,firstAt*.48,firstAt,lastAt+.064,span):
         moving&&!(a.style?.ranged??spell.test(a.id))?(m?.rush??lunge):0
-      const reach=beast?4.23:a.lordScale?3.09:(pov?1.256:1.028)+(a.style?.heavy ? .206:0)
+      const reach=a.windup?(clip.reach||0)*a.lordScale:beast?4.23:a.lordScale?3.09:(pov?1.256:1.028)+(a.style?.heavy ? .206:0)
       const advance=rush*max(0,1-reach/max(.001,Math.hypot(dx,dz)))
       a.root.position.copy(a.home)
       a.root.position.x+=dx*advance
@@ -1218,7 +1232,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const giant=foe?.lordScale
     if(giant){
       const close=strike&&!clip.ranged,angle=facing
-      const surface=foe.id==='lord_0'?2.48:foe.sealed?(close?1.83:2.49):close?.84:.56
+      const surface=foe.surface??(foe.id==='lord_0'?2.48:foe.sealed?(close?1.83:2.49):close?.84:.56)
       contactPoint.x+=sin(angle)*surface;contactPoint.z+=cos(angle)*surface
       contactPoint.y+=close?1.32+model.position.y:foe.height*giant*(staged?.44:.618)
     }else contactPoint.y+=(foe?.height||1.84)*(foe?.root.scale.x||1)*.618
@@ -1230,7 +1244,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       for(const {key,id,n} of clip.gains)boost(key,id,n)
     }
     if(clip.hits){
-      if(clip.release&&source?.sealed&&age>=firstAt-.22){
+      if(clip.release&&source?.sealed&&age>=firstAt-(source.windup?.48:.22)){
         source.sealed=false;source.releaseAt=clock
         if(source.kneel)source.riseAt=clock
       }
@@ -1311,7 +1325,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           shake=beat?.b.shake??(heavy?.034:.014)
           freeze=beat?.b.stop??(clip.heavy?.104:heavy?.078:finish?.027:clip.family==='daggers'?.024:.041)
         }
-        if(!h.shadow&&!h.refund&&clip.move!=='Sunder')audio.effect(parry?'guard':miss?'swish':heal?'heal':blocked?h.violetLeft?'deflect':'rift':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
+        if(!h.shadow&&!h.refund&&clip.move!=='Sunder'){
+          const blast=clip.move==='Crossfire'&&h.at>firstAt
+          audio.effect(parry?'guard':miss?'swish':heal?'heal':blast?'collapse':blocked?h.violetLeft?'deflect':'rift':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
+        }
         pending??=[]
         if(clip.channel&&h.hit&&!h.shadow&&!h.refund&&!h.follow)ui.channel?.(clip.channel,h.hit)
         pending.push([h,point.clone()])
@@ -1409,9 +1426,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(ending==='win')death=1
       const fracture=a===source&&clip.rupture?q:1
       const brace=a.id==='lord_6'&&acting&&k==='warning'&&a.stage===2
-      const move=acting&&a.id==='lord_0'?(k==='warning'?'Roar':clip.move):brace?'Recover':acting&&clip.id||''
+      const move=acting&&(a.id==='lord_0'||a.windup)?(k==='warning'?a.windup||'Roar':clip.move):brace?'Recover':acting&&clip.id||''
       a.pose(clock+(a.key.endsWith('1')?2.62:0),acting?prep:0,acting?lunge:0,struck,death,a.down&&a.kneel,a.entryQ==null?0:1-fade(a.entryQ,0,.24),move,acting?beat:0,
-        acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,brace?.128/2.35:acting?q:null,a.entryQ)
+        (acting||a.windup)&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,brace?.128/2.35:acting?q:null,a.entryQ)
       if(death>.84)a.shadow.visible=false
       if(death>=1)a.root.visible=false
       else if(dying&&q>.524&&!clip.spent){
@@ -1472,6 +1489,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         target.y=pos.y+.32*pos.distanceTo(heading)
         camera.fov=99+13*close+9*narrow
       }
+    }else if(bridge){
+      camera.fov=bridge.frame(pos,target,r,drift*intro,clip,drift*age,distance?.valueAsNumber)
     }else if(giant){
       // Low horizon. Keep the crown above the HUD and the player clear of the cards.
       const entry=drift*intro

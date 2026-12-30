@@ -140,6 +140,51 @@ for(const id of Object.keys(standingGuests)){
     await released(id+' '+tier,old)
   }
 }
+// The two animated sockets must follow a quality swap even during a cast.
+{
+  const id='raid_rimepyre',aim=new T.Vector3(0,0,6.4),point=new T.Vector3()
+  setModelQuality('1')
+  const dragon=createFoe(id,{},undefined,{role:'battle'})
+  scene.add(dragon.root)
+  for(const tier of ['lite','full']){
+    await arrive(dragon,id,tier)
+    // Both heads follow a moving target. Holding a frame must not accumulate yaw.
+    const look=x=>{
+      dragon.pose(.5,0,0,0,0,0,0,'',0,new T.Vector3(x,0,6.4))
+      return ['FrostHead','AshHead'].map(name=>dragon.root.getObjectByName(name).quaternion.clone())
+    }
+    const left=look(-2),right=look(2)
+    assert.deepEqual(look(-2),left)
+    assert(left.every((q,i)=>q.angleTo(right[i])>.05))
+    for(const [skill,frames,bones] of [
+      ['rimepyre_fang',[13],['FrostBreath']],['rimepyre_bite',[13,27],['FrostBreath','AshBreath']],
+      ['rimepyre_sweep',[21],['Tail13']],['phase_2',[25,29],['FrostBreath','AshBreath']],
+      ['phase_3',[25,29],['FrostBreath','AshBreath']]
+    ]){
+      const clip={id:skill,impact:.52,hits:frames.map((_,i)=>({at:.52+i*.206}))}
+      dragon.score(clip)
+      for(const [i,hit] of clip.hits.entries()){
+        assert.equal(Math.round(hit.at*30),frames[i])
+        dragon.pose(hit.at,0,0,0,0,0,0,clip.move,0,aim,0,0,0,null,hit.at/clip.span)
+        dragon.root.getObjectByName(bones[i]).getWorldPosition(point)
+        if(clip.reach){
+          assert(Math.abs(point.z-clip.reach)<.08&&Math.abs(point.x)<.42&&point.y>.52&&point.y<1,skill)
+          assert(!dragon.root.getObjectByName('Crossfire').visible)
+        }else{
+          const beam=dragon.root.getObjectByName(bones[i]+'Core')
+          assert(beam.visible&&point.distanceTo(beam.position)<1e-4)
+          const mark=dragon.root.getObjectByName('Eclipse')
+          assert(mark.visible&&mark.position.distanceTo(point.copy(aim).setY(1.08))<1e-4)
+          assert(beam.localToWorld(point.set(0,1/beam.scale.y*beam.position.distanceTo(mark.position),0)).distanceTo(mark.position)<1e-4)
+        }
+      }
+    }
+    const old=watch(dragon,id,tier)
+    if(tier==='lite'){setModelQuality('2');await arrive(dragon,id,'full')}
+    else dragon.release()
+    await released(id+' '+tier,old)
+  }
+}
 // The resident is shared between the post and its temporary assist, outside the roster.
 {
   const layer=new T.Group(),avatar={root:layer},at=new T.Vector3(),wall={trigger:at,edge:{x:1,z:-3}}

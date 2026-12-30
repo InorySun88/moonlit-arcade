@@ -605,13 +605,15 @@ console.log(won.length-5+' field encounters, lord victory, independent peony due
 
 
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
-const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
+await import('./check-rimepyre.mjs')
+const rivals=new Set(opponents.flat()),playable=new Set([...rivals].filter(id=>!catalog.monsters[id].practiceOnly))
+const landings=new Set(),performances=new Map()
 assert.equal(playable.size,128)
 assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
   const hashes=new Set()
-  for(const id of playable){
+  for(const id of rivals){
     const bytes=fs.readFileSync('dist/'+image(id))
     assert.equal(bytes.toString('ascii',8,12),'WEBP',id)
     const hash=createHash('sha256').update(bytes).digest('hex')
@@ -1073,7 +1075,7 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
   assert(foe.position.y<.01,id+' still airborne')
   duel.close()
 }
-for(const id of playable){
+for(const id of rivals){
   const drill=practice(field.state)
   drill.match(id,'repeat',2)
   const b=drill.state.battle,e=b.enemies[0]

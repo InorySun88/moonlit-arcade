@@ -27,7 +27,7 @@ const select=new EventTarget();select.value='1';bindModelQuality(select)
 const set=v=>{select.value=v;select.dispatchEvent(new Event('input'))}
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const until=async f=>{const end=Date.now()+30000;while(!f()){if(Date.now()>end)throw Error('timed out');await wait(20)}}
-// The standing tour drives facial expressions only. No steps or card motions.
+// The portrait, equipped hand and blade must survive each tier swap together.
 function checkSakuya(skin){
   const faces=[],head=skin.scene.getObjectByName('Head')
   skin.scene.traverse(o=>{if(o.morphTargetInfluences)faces.push(o)})
@@ -41,6 +41,28 @@ function checkSakuya(skin){
   }
   skin.sample('Idle',2.26)
   for(const face of faces)assert.equal(face.morphTargetInfluences[6],1,'Idle blink')
+  const node=name=>skin.scene.getObjectByName(name),blade=node('SakuyaKatana'),hand=node('RightHand')
+  assert.equal(blade.parent.parent.parent,hand)
+  assert.equal(node('BladeTip').parent,blade)
+  const {bones,boneInverses}=faces[0].skeleton
+  const rest=name=>new T.Vector3().setFromMatrixPosition(boneInverses[bones.indexOf(node(name))].clone().invert())
+  for(const side of ['Right','Left']){
+    const arm=rest(side+'Arm')
+    for(const joint of ['ForeArm','Hand']){
+      const p=rest(side+joint)
+      assert(Math.abs(arm.y-p.y)<1e-5&&Math.abs(arm.z-p.z)<1e-5&&Math.abs(arm.x-p.x)>.2)
+    }
+  }
+  const at=o=>o.getWorldPosition(new T.Vector3())
+  const cuts=skin.scene.userData.attacks
+  assert.equal(Object.keys(cuts).length,5)
+  for(const [name,{beats}] of Object.entries({...cuts,ThousandLeaves:{beats:[0,218/30,400/30]}})){
+    assert(skin.has(name))
+    for(const t of beats){
+      skin.sample(name,t)
+      assert(at(blade).distanceTo(at(hand))<.07&&at(node('BladeTip')).distanceTo(at(blade))>1.1,name)
+    }
+  }
 }
 // The standing tour drives facial expressions only. No steps or card motions.
 function checkMakoto(skin){

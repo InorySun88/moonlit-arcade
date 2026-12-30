@@ -48,6 +48,7 @@ export async function readCharacterModel(id,tier,signal){
     Object.hasOwn(standingGuests,id)?standingGuests[id].clips:
     plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
   const bones=id==='akari'?['Pelvis','Neck','Head','RightHand','LeftHand','Asanagi','Yunagi','RightHanger','LeftHanger']:
+    id==='sakuya'?['Hips','Head','LeftHand','RightHand','RightFoot','LeftFoot']:
     id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
     id==='makoto_duel'?['Hips','Head','LeftHand','RightHand','Mantle','LeftWing_00','LeftWing_05']:
     id==='raid_vesperlich'?['Waist','Head','Palm_L','Index2_L','Palm_R','Long2_R','Train_3','Meridian','Nova','Ray','Trace3']:

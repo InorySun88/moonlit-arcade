@@ -15,6 +15,7 @@ import {solidKit,V} from './dist/geometry.js'
 import {stairAscent,onStair} from './dist/stair-ascent.js'
 import {lighting} from './dist/light.js'
 import {votiveAt} from './dist/votive.js'
+import {leapRide} from './dist/leap.js'
 // The risk suite imports drive; only the direct route suite owns the geometry regression.
 const direct=process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href
 if(direct)await import('./check-workshop-ruins-geometry.mjs')
@@ -245,6 +246,40 @@ function checkCacheDeletion(mode,raw,lip){
  assert(valid.saved&&!valid.cacheSaveDeletion&&valid.checkArrival(mount))
  console.log(mode,lip.id,'incompatible active save: confirmed deletion, cancel, stale bytes, failure and unrelated save isolation passed')
 }
+// The one-way gate splits the tour; exercise the optional 930 branch from
+// *before* the upper passage, using exactly the save earned at the star cart.
+function checkClockFrame(mode,earned){
+ const key=saveSlot(mode),db=new Map([[key,earned]]),store={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v)}
+ const load=()=>{const m=buildMap(data),j=createJourney(world,m,store,221,mode);mount(m)
+   assert(j.saved&&j.checkArrival(mount));const p=j.begin();return {m,j,p,d:drive(j,p)}}
+ const {m,j,p,d}=load(),f=m.curtain.ruins.clockFrame,hi=f.high,lo=f.low
+ assert(wallDirections(m,hi).get(lo).steps>1,'not a reverse climb')
+ const shelf=fallPose(f.drop,.48)
+ assert.equal(m.floor(shelf.x,shelf.z,false,shelf.y),f.shelf.h,'real supported mid-flight contact')
+ assert(!m.at(shelf.x,shelf.z,shelf.y)&&!restoreCell(m,shelf),'automatic transit is not a roof checkpoint')
+ assert.equal(m.at(shelf.x,shelf.z,lo.h*3).id,968,'actual stacked rooftop unaltered')
+ assert(!m.clear(lo.x-2.7,lo.z+2.95,.29,0,lo.h),'the rest of the sheared south slab still blocks entry')
+ d.reach(hi);d.move(hi.x+.55,hi.z-6.1);assert(!j.prompt()&&!j.interact().ok&&j.unopened(hi),'no remote chest or early drop')
+ d.move(hi.x,hi.z);assert.equal(j.prompt(),'开启宝箱')
+ assert(j.unopened(hi)&&j.interact().ok&&!j.unopened(hi))
+ const gates={...j.state.roomExploration.wallDoors},mark=d.walked,q=fallPose(f.drop,0)
+ assert.equal(wallDirections(m,lo).get(hi).steps,1)
+ d.move(q.x,q.z);assert(j.prompt().includes('残钟架'));assert.equal(j.interact().drop,lo)
+ const camera=new T.PerspectiveCamera(48,16/9,.035,180),player=V().set(p.x,p.y,p.z)
+ camera.position.copy(player).add(V().set(0,1.6,3.4));camera.lookAt(player);camera.updateMatrixWorld()
+ const leap=leapRide({player,heading:Math.PI,camera,to:lo,ruin:f.drop,edge:m.curtain.jump.edge.x,map:m})
+ let total=d.walked-mark,prev=player.clone(),done=false
+ while(!done){done=leap(1/60);total+=player.distanceTo(prev);prev.copy(player)}
+ Object.assign(p,{x:player.x,y:player.y,z:player.z});j.enter(p,0);assert.equal(d.at(),lo)
+ // Continue at the foot of the frame, not just after walking back to a room centre.
+ assert(j.save(p,0));const ret=load()
+ assert.equal(ret.d.at().id,910);assert(Math.hypot(ret.p.x-p.x,ret.p.y-p.y,ret.p.z-p.z)<.01)
+ assert(!ret.j.unopened(ret.m.zones.get(930).cells[0]))
+ ret.d.move(lo.x,lo.z);total+=ret.d.walked
+ assert(total>=25&&total<=32,'930:1 to 910:1 actual distance '+total)
+ assert.deepEqual({...ret.j.state.roomExploration.wallDoors},gates)
+ console.log(mode,'930 chest return, two physical contacts, '+total.toFixed(2)+' m, saved/restored on the old clockframe')
+}
 export function testMode(mode,earned,onSave=()=>{}){
  const key=saveSlot(mode),memory=new Map([[key,earned]]),store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
  let sampled=false;
@@ -313,7 +348,7 @@ export function testMode(mode,earned,onSave=()=>{}){
        }
        reach(t)
      })
-     reload('chart-cart')
+     reload('chart-cart');checkClockFrame(mode,memory.get(key))
      assert(w.ruins.cart.open&&j.state.roomExploration.starBridgeSeen&&w.ruins.forge.open&&w.ruins.forge.seen)
      assert(m.clear(w.ruins.cart.x,w.ruins.cart.z,.29,0,w.ruins.cart.trigger.h))
      reach(w.ruins.starView);reload('star-exterior');reach(w.ruins.shafts[1].cells.at(-1));reload('star');

@@ -155,8 +155,8 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   choose(disciplines[preset]?preset:Object.keys(disciplines).find(k=>disciplines[k].family===family))
   return {actor,get state(){return state},dispatch,choose,match,deal(custom=customTrial){start(false,custom)},get style(){return style},
     get mode(){return mode},get receipt(){return receipt},get trial(){return !state.battle?.freePractice},get custom(){return customTrial},get opening(){return opening},get startPhase(){return stage},
-    // The library duel uses the offset throne framing; the dragon uses its own bridge.
-    current:()=>({type:target.startsWith('lord_')||target===vesperlich.id?'主Boss':isPracticeRaid(target)?'讨伐Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'})}
+    // The library duel and bell warden use the offset lord stage; the dragon has its own bridge.
+    current:()=>({type:target.startsWith('lord_')||target===vesperlich.id||target==='raid_bellwarden'?'主Boss':isPracticeRaid(target)?'讨伐Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'})}
 }
 
 // Rebuild a clean round from the hero's deck draft or a guest's real school.

@@ -14,6 +14,7 @@ const winter={atk:38,pierce:70,heat:8}, thorn={atk:40,drain:50,pierce:55}
 const clock={speed:50,heat:16,chase:50}
 const styles={
   vesperlich:['启卷 星轨逆流 星墓',{speed:14,ward:24},{...fury,chase:20},eclipse],
+  bellwarden:['铜壁 炉怒 终钟',coil,crush,blaze],
   moonbreaker:['断枷 狂角 碎月',swift,fury,eclipse],
   rimepyre:['凝霜 熔角 交蚀',{def:25,ward:20},dance,winter],
   tidemaw:['挂锚 回汐 沉渊',watch,crush,{atk:42,speed:27,heat:8}],

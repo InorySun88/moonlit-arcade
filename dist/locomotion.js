@@ -53,6 +53,7 @@ export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=
 // hold: arms that carry a weapon and so stay on the model's own clip, on the same beat.
 export const gaits={
   yinling:defineGait('yinling',{cadence:'hero',blendRate:8,stairDrop:.058,fight:{body:.86},hold:['right','left'],groundBoots:true,treadBoots:true,bellSkirt:true,stairOffset:.022}),
+  raid_bellwarden:defineGait('raid_bellwarden',{splay:[-.262,.262],stride:.82,width:2.19,bounce:.83,sway:1.32,twist:.78,arms:.46,hold:['right','left'],groundBoots:true,treadBoots:true,turnout:.145}),
   fujino:defineGait('fujino',{cadence:'hero',hold:['right','left']}),
   // Both Juzo exports use the same held arms and boot clearance.
   juzo:defineGait('juzo',{hold:['right','left'],groundBoots:true,stride:.96}),

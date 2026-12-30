@@ -15,6 +15,7 @@ import {vesperlich} from './vesperlich.js'
 import {moonbreaker} from './moonbreaker.js'
 import {rimepyre} from './rimepyre.js'
 import {tidemaw} from './tidemaw.js'
+import {bellwarden} from './bellwarden.js'
 import {foxMotion} from './fox-motion.js'
 import {textiles} from './atelier.js'
 import {wardrobe} from './wardrobe.js'
@@ -209,6 +210,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   const pulse={value:0},ash={value:0},temper={value:0}
   if(id==='raid_vesperlich')return vesperlich(new T.Group(),readModel,battleMaterial,pulse,ash,temper,roomSource?.scene)
   if(id==='raid_tidemaw')return tidemaw(new T.Group(),readModel,battleMaterial,pulse,ash,temper,roomSource)
+  if(id==='raid_bellwarden')return bellwarden(readModel,battleMaterial,pulse,ash,temper)
   // Scarlet Moon still owns her summon, art tour and the side hall.
   if(scarlet&&roomSource)return moonbreaker(new T.Group(),roomSource,readModel,battleMaterial,pulse,ash,temper)
   if(id==='raid_rimepyre')return rimepyre(new T.Group(),readModel,battleMaterial,pulse,ash,temper)

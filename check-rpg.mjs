@@ -607,14 +607,15 @@ console.log(won.length-5+' field encounters, lord victory, independent peony due
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
 await import('./check-rimepyre.mjs')
 await import('./check-tidemaw.mjs')
+await import('./check-bellwarden.mjs')
 const {isPracticeRaid}=await import('./dist/rules/practice-raids.js')
 const roster=opponents.flat()
 // The 128 ground rigs share plates and foot contacts. Raid GLBs have their own rig checks.
 const playable=new Set(roster.filter(id=>!isPracticeRaid(id))),landings=new Set(),performances=new Map()
 assert.equal(new Set(roster).size,roster.length)
-assert(roster.includes('raid_vesperlich')&&roster.includes('raid_rimepyre')&&roster.includes('raid_tidemaw'))
+assert(roster.includes('raid_vesperlich')&&roster.includes('raid_rimepyre')&&roster.includes('raid_tidemaw')&&roster.includes('raid_bellwarden'))
 assert.equal(playable.size,128)
-assert.equal(roster.length,131)
+assert.equal(roster.length,132)
 assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
@@ -1091,7 +1092,7 @@ for(const id of roster){
   assert.equal(drill.opening?.id,'phase_2')
   assert.equal(e.violet,G.court.shieldSize(e))
   assert.equal(e.hp,Math.round(e.maxhp*.4))
-  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_')||id==='raid_vesperlich')
+  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_')||id==='raid_vesperlich'||id==='raid_bellwarden')
   for(const stage of [4,5]){
     drill.match(id,'infinite',stage)
     const unit=drill.state.battle.enemies[0]

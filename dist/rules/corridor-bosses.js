@@ -1,4 +1,5 @@
 import {phaseSkills,charge,rise,exposed,shieldSize,shieldFactor,vulnerability,answerPower,answerCost,shieldRule} from './boss-phases.js'
+import {bellwarden} from './bellwarden.js'
 import {castellans} from './castellans.js'
 import {rimepyreId,registerRimepyre} from './rimepyre.js'
 import {isPracticeRaid} from './practice-raids.js'
@@ -281,6 +282,11 @@ monsters[keeper]={
 }
 G.MONSTERS[keeper]={...monsters[keeper],family:G.MONSTERS.lord_0.family}
 pursuits[keeper]=['劝酒',14,.71]
+// Direct lookup only: keep this exhibition out of the campaign's save/loot catalogues.
+const bell=bellwarden(base,technique)
+Object.defineProperty(monsters,bell.id,{value:bell})
+Object.defineProperty(G.MONSTERS,bell.id,{value:{...bell,family:G.MONSTERS.lord_0.family,demoStats:bell}})
+pursuits[bell.id]=['震肩',13,.78]
 // Keep the character's contract id/upgrade inventory intact. It belongs to
 // the hidden Feiyue, not the chapter objective or the keeper derived above.
 monsters[peony].bossCard=base.bossCard

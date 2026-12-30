@@ -197,7 +197,7 @@ export function cues(events,action,lord,actors,guest,staged=true){
         c.release=true;c.label='紫盾未破 · 蓄力释放'
         // The rules tag all three releases as ultimates. Match each cut to its own attack.
         const actor=actors?.get(e.actor)
-        if(actor?.id==='lord_0'||actor?.windup||actor?.id==='raid_tidemaw')
+        if(actor?.id==='lord_0'||actor?.windup||actor?.id==='raid_tidemaw'||actor?.id==='raid_bellwarden')
           c.phase=({phase_1:'charge',phase_2:'special',phase_3:actor.windup?'burst_ultimate':'ultimate'})[c.id]||c.phase
       }
       if(e.answer)c.label='抢攻 · 紫盾减四分之一'
@@ -538,7 +538,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       a.stage=Number(e.stage?.id?.at(-1))||0
       a.condition=e.stage?.form
       a.sealed=!!e.violet
-      const kneel=a.down||+(a.id!=='raid_tidemaw'&&a.sealed&&a.stage===2)
+      const kneel=a.down||+(!a.warning&&a.id!=='raid_tidemaw'&&a.sealed&&a.stage===2)
       if(kneel||a.gone||!a.kneel||a.condition)a.riseAt=-10
       else if(a.kneel===1)a.riseAt=clock
       a.kneel=kneel
@@ -998,6 +998,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(overrun)delta-=overrun
     advanceEntry(delta)
     clock+=delta;age=overrun?contactAt:age+step
+    // Repeated 1/30 s updates can land a fraction of a nanosecond short of the hit.
+    if(contactAt>age&&contactAt-age<1e-9)age=contactAt
     const k=clip.kind,span=clip.span,q=clamp(age/span)
     if(k==='cooling')ui.cooling?.(lerp(clip.thermal.from,clip.thermal.to,q))
     const portrait=k==='portrait',isMe=clip.source==='player'||!!clip.assistant,attack=k==='strike',enemy=k==='enemy'
@@ -1141,16 +1143,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         a.post?.sample(clock,a.stage,source===a?clip:null,age,a.condition==='dying'):null
       if(m)m.sealed=a.sealed
       const strike=a.motion?.sample(moving?clip:null,age,a.stage,model.position)
-      const charging=a.stage===2&&a.sealed&&!a.windup&&a.id!=='raid_tidemaw'
+      const charging=a.stage===2&&a.sealed&&!a.warning&&!a.windup&&a.id!=='raid_tidemaw'
       const brace=charging?(a===source&&k==='warning'?fade(q,.06,.417):1):0
       const stagger=a.down?fade(clock-a.fallAt,0,.41):dropping?fade(q,.02,.57):0
       a.kneel=max(brace,stagger,m?.low||0,1-fade(clock-a.riseAt,0,.344),falling?fade(q,.015,.389):0)
       if(falling)a.airborne=false
       if(a.airborne)a.kneel=0
-      const beast=a.id==='lord_0'||!!a.windup||a.id==='raid_tidemaw'
-      const rush=beast&&moving?clip.stationary||clip.reach===0||clip.move==='Guard'||clip.move==='Sunder'?0:flourish(age,firstAt*.48,firstAt,lastAt+.064,span):
+      const beast=a.id==='lord_0'||!!a.approach||!!a.windup||a.id==='raid_tidemaw'
+      const rush=moving&&a.approach?a.approach(clip,age):beast&&moving?clip.stationary||clip.reach===0||clip.move==='Guard'||clip.move==='Sunder'?0:flourish(age,firstAt*.48,firstAt,lastAt+.064,span):
         moving&&!(a.style?.ranged??spell.test(a.id))?(m?.rush??lunge):0
-      const reach=a.id==='raid_tidemaw'?clip.reach||4.23:a.windup?(clip.reach||0)*a.lordScale:beast?4.23:a.lordScale?3.09:(pov?1.256:1.028)+(a.style?.heavy ? .206:0)
+      const reach=a.approach?a.reach:a.id==='raid_tidemaw'?clip.reach||4.23:a.windup?(clip.reach||0)*a.lordScale:beast?4.23:a.lordScale?3.09:(pov?1.256:1.028)+(a.style?.heavy ? .206:0)
       const advance=rush*max(0,1-reach/max(.001,Math.hypot(dx,dz)))
       a.root.position.copy(a.home)
       a.root.position.x+=dx*advance
@@ -1451,6 +1453,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(k==='intro'&&a.id==='raid_tidemaw')a.root.position.y-=4.23*(1-fade(q,.018,.76))
       a.pose(clock+(a.key.endsWith('1')?2.62:0),acting?prep:0,acting?lunge:0,struck,death,a.down&&a.kneel,a.entryQ==null?0:1-fade(a.entryQ,0,.24),move,acting?beat:0,
         acting&&a.chant?point:(acting||a.windup)&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,brace?.128/2.35:acting||rise?q:null,a.entryQ)
+      if(acting&&enemy&&a.perform?.(clip,age,fx,audio)){shake=.073;freeze=.121}
       if(death>.84)a.shadow.visible=false
       if(death>=1)a.root.visible=false
       else if(dying&&q>.524&&!clip.spent){
@@ -1508,7 +1511,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const close=mark?1-fade(anchor.distanceTo(mark),1.25,2.63):0
       camera.fov=max(lerp(fov,86,close),fov+(15.7*charge+12.4*lunge-2.42*intro)*drift)
       if(giant){
-        target.y=pos.y+.32*pos.distanceTo(heading)
+        target.y=pos.y+(foe.eyeLevel??.32)*pos.distanceTo(heading)
         camera.fov=99+13*close+9*narrow
         if(clip.move==='Inversion'&&drift){
           const lift=flourish(age,.14,.88,1.16,1.46),slam=flourish(age,1.1,firstAt,1.68,2.29)
@@ -1531,6 +1534,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         target.y+=.31+1.34*rear
         foe.frameArena?.(pos,target,rear,locked,drift?dt:0)
       }
+      foe.frameGiant?.(pos,target,clip,age,narrow,entry)
       camera.fov=61+max(0,1/r-1)*8+3*entry
       if(hero.guest){
         // Frame the returning whip independently of the field zoom.
@@ -1760,7 +1764,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     // The lash draws its own light.
     if(staged)lit=blade.family==='whip'?0:tracing(clip,age)
-    fx.update(delta,camera,lit*(staged?.86:1),clip.tint||weapon,motionPose,staged?1-.6*fade(age,span-.3,span):0)
+    fx.update(delta,camera,lit*(staged?.86:1),clip.tint||weapon,motionPose,staged?1-.6*fade(age,span-.3,span):0,enemy&&source?.blade)
     stagefx.update(delta,camera)
     if(locked&&!entry&&age>=span&&!arrivals.has(impacts?.[clip.cursor]?.target))first()
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0

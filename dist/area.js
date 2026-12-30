@@ -235,6 +235,8 @@ export function buildMap(spec,previousForge=false){
     if(collapsed)curtain.ruins.previousForge=()=>buildMap(spec,true)
     if(collapsed&&cacheReturns)curtain.ruins.beforeCacheReturns=()=>buildMap({...spec,cacheReturns:false})
     curtain.intactPlan=()=>buildMap({...spec,ruinedWorkshops:false})
+    for(const id of [765,773,776])for(const t of zones.get(id).cells)
+      if((t.v===40||t.v===41)&&!t.fracture&&t.u>=56&&t.u<=58)t.courtDeck=true
     // Five severed centre-to-centre links. Route the field guide around
     // their shear faces; the actual footing still comes from impactHeight.
     const court=zones.get(85).cells
@@ -317,7 +319,7 @@ export function buildMap(spec,previousForge=false){
         return lerp(step.h,base,tread&&!step.rubble&&!step.ruinRamp?Math.floor(t*step.count)/step.count:t)
       }
     }
-    if(curtain?.ruins&&tile?.id===85)return impactHeight(x,z)
+    if(curtain?.ruins&&(tile?.id===85||tile?.courtDeck))return impactHeight(x,z)
     return tile?.h??0
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])

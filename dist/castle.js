@@ -1,3 +1,4 @@
+import {arcadeLip} from './court-impact.js'
 import {registerGroundBatch} from './ground-reflection.js'
 import {districtPainter} from './district-painters.js'
 import * as T from './vendor/three.js'
@@ -602,7 +603,15 @@ export function buildCastle(scene,layout,kit,lights){
   if(!layout.survey)for(const tile of layout.tiles.values()){
     const {id,x,z,h,u,v,cut,log}=tile
     if(log||tile.fracture)continue
-    if(layout.curtain?.ruins&&id===85&&u>=52&&u<=58&&v>=43&&v<=47)continue
+    if(tile.courtDeck)continue
+    if(layout.curtain?.ruins&&id===85&&u>=52&&u<=58&&v>=43&&v<=48){
+      // The bell-side cutouts stay on their original narrow ledge.
+      if(v===48)for(const [cx,cz,w,d] of slabPanels(tile)||[[x,z,span,span]]){
+        const left=Math.max(arcadeLip(u),cx-w/2),right=cx+w/2
+        if(right>left)slab((left+right)/2,h,cz,right-left,d)
+      }
+      continue
+    }
     const rp=slabPanels(tile);if(rp){for(const [cx,cz,w,d,depth] of rp)slab(cx,h,cz,w,d,depth)}
     else if(!cut)slab(x,h,z,span,span)
     else{

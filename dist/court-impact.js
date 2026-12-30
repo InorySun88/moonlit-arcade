@@ -1,15 +1,22 @@
 import * as T from './vendor/three.js'
-import {courses,heights,lifted} from './court-mesh.js'
+import {courses,heights,lifted,west} from './court-mesh.js'
 
-// Five by seven bays. The cut east arcade, both thresholds and the oak
+// The cut arcade beyond the split paving, both thresholds and the oak
 // keep their own surfaces. Use the same NW–SE diagonal for feet and faces.
 const x0=-26.6,z0=-437,pitch=.95
+const grids=[[heights,x0,lifted],[west,-49.4,{}]]
+// Leave the original observatory cutouts on their existing stone lip.
+const limit=[47,46,45,44,45,46,47]
+export const arcadeLip=u=>x0+pitch*limit[58-u]
 export function impactHeight(x,z){
-  const u=(x-x0)/pitch,v=(z-z0)/pitch
-  if(u<0||v<0||u>=40||v>=56)return 0
+  return x<x0?sample(grids[1],x,z):sample(grids[0],x,z)
+}
+function sample([heights,start,lifted],x,z){
+  const u=(x-start)/pitch,v=(z-z0)/pitch,width=heights[0].length-1
+  if(u<0||v<0||u>=width||v>=heights.length-1)return 0
   const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
   const nw=heights[j][i],se=heights[j+1][i+1]
-  return ((lifted[j*40+i]??0)+(a>b?nw*(1-a)+heights[j][i+1]*(a-b)+se*b:
+  return ((lifted[j*width+i]??0)+(a>b?nw*(1-a)+heights[j][i+1]*(a-b)+se*b:
     nw*(1-b)+heights[j+1][i]*(b-a)+se*a))*.01
 }
 
@@ -51,24 +58,28 @@ export function impactCourt({put,m}){
   // each edge, avoiding a second copy of their coordinates in the asset.
   const positions=[],paving=[],broken=[],plates=[],edges=[],core=[]
   const corners=[[0,0],[0,1],[1,1],[1,0]]
-  const adjacent=[-1,40,1,-40]
-  for(let j=0;j<56;j++)for(let i=0;i<40;i++){
-    const tile=j*40+i,lift=lifted[tile]??0
-    const a=positions.length/3
-    for(const [dx,dz] of corners){
-      const u=i+dx,v=j+dz
-      positions.push(x0+u*pitch,(heights[v][u]+lift)*.01,z0+420+v*pitch)
-    }
-    const depth=Math.min(heights[j][i],heights[j][i+1],heights[j+1][i],heights[j+1][i+1])
-    const target=depth<-410?core:lift?plates:depth<-29?broken:paving
-    target.push(a,a+1,a+2,a,a+2,a+3)
-    if(!lift)continue
-    for(let k=0;k<4;k++){
-      const drop=lift-(lifted[tile+adjacent[k]]??0)
-      if(drop<=0)continue
-      const b=a+k,c=a+(k+1)%4,d=positions.length/3
-      for(const n of [b,c])positions.push(positions[n*3],positions[n*3+1]-drop*.01,positions[n*3+2])
-      edges.push(b,d,c,c,d,d+1)
+  for(const [heights,start,lifted] of grids){
+    const width=heights[0].length-1
+    const adjacent=[-1,width,1,-width]
+    for(let j=0;j<heights.length-1;j++)for(let i=0;i<width;i++){
+      if(heights===west ? i<8&&j>=8&&j<16 : i>=limit[j>>3])continue
+      const tile=j*width+i,lift=lifted[tile]??0
+      const a=positions.length/3
+      for(const [dx,dz] of corners){
+        const u=i+dx,v=j+dz
+        positions.push(start+u*pitch,(heights[v][u]+lift)*.01,z0+420+v*pitch)
+      }
+      const depth=Math.min(heights[j][i],heights[j][i+1],heights[j+1][i],heights[j+1][i+1])
+      const target=depth<-410?core:lift?plates:depth<-29?broken:paving
+      target.push(a,a+1,a+2,a,a+2,a+3)
+      if(!lift)continue
+      for(let k=0;k<4;k++){
+        const drop=lift-(lifted[tile+adjacent[k]]??0)
+        if(drop<=0)continue
+        const b=a+k,c=a+(k+1)%4,d=positions.length/3
+        for(const n of [b,c])positions.push(positions[n*3],positions[n*3+1]-drop*.01,positions[n*3+2])
+        edges.push(b,d,c,c,d,d+1)
+      }
     }
   }
   surface('risers',positions,edges,m.stone,0xad9b89)

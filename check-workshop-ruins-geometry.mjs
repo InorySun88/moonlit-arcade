@@ -1,3 +1,4 @@
+import {arcadeLip} from './dist/court-impact.js'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import{buildMap}from'./dist/area.js'
@@ -359,7 +360,8 @@ console.log('All authored single-direction ledges have a real collision-clear ru
   ray.set(eye,aim.clone().sub(eye).normalize())
   ray.far=eye.distanceTo(aim)+.7
   assert(!ray.intersectObjects(drawn,false).some(h=>h.point.x<-33),'765/4 still intact')
-  assert(height(-35,-418,drawn)<5&&height(-40,-418,drawn)>8,'roof profile')
+  assert(height(-35,-418,drawn)<5&&height(-40,-418,drawn)<5&&
+    height(-40.5,-418,drawn)>8,'cut back roof and surviving support')
   ray.set(new T.Vector3(-32,1,-418),new T.Vector3(-1,0,0))
   ray.far=2
   assert(ray.intersectObjects(terrain,false).length,'missing sill')
@@ -392,6 +394,20 @@ console.log('All authored single-direction ledges have a real collision-clear ru
     assert(q.z<-418,'straight through central fracture at '+x)
   }
   const paving=terrain.filter(o=>/paving|spall|plates|scour/.test(o.geometry.name))
+  // Follow both collapsed strips through every bay, excluding the existing
+  // fracture and observatory notch panels, which keep their own geometry.
+  for(const west of [true,false]){
+    let low=0,high=0,count=0
+    for(let j=0;j<(west?24:56);j++)for(let i=0;i<(west?16:7);i++){
+      const x=(west?-49.4:11.4)+.95*(i+.37),z=-437+.95*(j+.62)
+      if(west ? !m.at(x,z,0)?.courtDeck : x>=arcadeLip(58-(j>>3)))continue
+      const y=m.floor(x,z,false,0)
+      assert(Math.abs(y-height(x,z,paving))<.001,'split slab contact '+[x,z])
+      low=Math.min(low,y);high=Math.max(high,y)
+      if(Math.abs(y)>.25)count++
+    }
+    assert(count>70&&low<(west?-.95:-2.5)&&high>.45)
+  }
   let min=0,max=0,damaged=0,deep=0
   for(let j=0;j<56;j++)for(let i=0;i<40;i++){
     const x=-26.6+(i+.32)*.95,z=-437+(j+.73)*.95

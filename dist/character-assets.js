@@ -3,6 +3,7 @@ export const characterAssets={
   fujino:'Fujino', yae:'Yae', sosuke:'Sosuke', yayoi:'Yayoi', akari:'Akari', tsubaki:'Tsubaki',
   sakuya:'Sakuya', v7:'V7',
   makoto:'Makoto', juzo:'Juzo',
+  makoto_duel:'MakotoDuel',
   raid_vesperlich:'Vesperlich', raid_rimepyre:'Rimepyre',
   raid_tidemaw:'Tidemaw',
   raid_bellwarden:'Bellwarden',

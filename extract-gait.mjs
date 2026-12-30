@@ -1,7 +1,7 @@
-// The approved Yinling export is the only authored walk and run in the game.
-// Extract its body tracks and boot contacts for every other character:
-//   node extract-gait.mjs           rewrite dist/locomotion-data.js
-//   node extract-gait.mjs --check   fail if it is out of date
+// The cast keeps the original shared performance across changes of the player's rig.
+// node extract-gait.mjs --check                 verify the pinned shared take
+// node extract-gait.mjs --from=Yinling-Field.glb [--check]   original solver-space export
+import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
@@ -17,11 +17,16 @@ const takes={Walk:1.69,Run:4.15}
 export const outsole=[[-.0197,.10989],[.1375,.11012],[.1509,.11002],[.1855,.10962],[.1954,.10936],[.2047,.10896],
   [.2132,.10835],[.2211,.10753],[.2278,.1066],[.2313,.10584],[.2334,.10507],[.2358,.10259]]
 
-export async function extract(){
+export function checkGait(){
+  const sha=createHash('sha256').update(readFileSync(output)).digest('hex')
+  assert.equal(sha,'0c295ef139dda2af04ca1716c847df42d16c62af8aa1825d87eb32259bb1d540','Review the shared gait before updating its pin')
+}
+
+export async function extract(path){
   globalThis.self??=globalThis
   const images=globalThis.createImageBitmap
   globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
-  const file=readFileSync(new URL('dist/art/yinling/Yinling-Field.glb',root))
+  const file=readFileSync(path)
   const {scene,animations}=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),'')
   globalThis.createImageBitmap=images
   const bones={},mixer=new T.AnimationMixer(scene)
@@ -65,7 +70,9 @@ export function source({joints,clips}){
   return out+'}\n'
 }
 if(import.meta.url===pathToFileURL(process.argv[1]||'').href){
-  const text=source(await extract())
+  const file=process.argv.find(a=>a.startsWith('--from='))?.slice(7)
+  if(!file){checkGait();console.log('Shared gait unchanged. Regeneration requires --from=<solver-space GLB>.');process.exit(0)}
+  const text=source(await extract(file))
   if(process.argv.includes('--check'))assert.equal(readFileSync(output,'utf8'),text,'Yinling walks differently now. Run extract-gait.mjs')
   else{writeFileSync(output,text);console.log('dist/locomotion-data.js',(text.length/1024).toFixed(1)+' KB')}
 }

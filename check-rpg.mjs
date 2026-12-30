@@ -861,7 +861,8 @@ const hero=createYinling(mat,solidKit(JSON.parse(input('sculta.json'))))
 scene.add(hero.root)
 const sounds=[],hits=[],beats=[]
 const distance={valueAsNumber:1.62}
-const createCombat=trip=>createDuel({scene,camera,hero,tex:mat,trip,distance,world:{stages:[172,268]},motion:{checked:true},
+const motion={checked:true}
+const createCombat=trip=>createDuel({scene,camera,hero,tex:mat,trip,distance,world:{stages:[172,268]},motion,
   lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:s=>sounds.push(s)}})
 let duel=createCombat(vs)
 let tick=0
@@ -1383,6 +1384,50 @@ for(const id of skills)if(catalog.cards[id].move.finish)assert(portraits.has(id)
 assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,218)
 assert.equal(JSON.stringify(field.state),savedBefore)
 console.log('All 218 skills and 24 finisher portraits rendered without changing the campaign.')
+
+// A disabled battle camera must not follow a stationary giant's wind-up.
+// Use the real phase-three tell, its hit(s), and the same stage as the card checks.
+{
+  const defaults={aspect:camera.aspect,motion:motion.checked,shoulder:duel.shoulder}
+  for(const [id,move,hitCount] of [['raid_tidemaw','Maelstrom',1],['raid_bellwarden','LastBell',2]])
+    for(const [aspect,enabled,rage] of [[1.6,false],[1.6,true],[393/851,false],[393/851,true],[393/851,false,true]]){
+      const raid=practice(rage?G.newGame(27,'all-cards'):field.state),end={type:'endTurn'}
+      raid.match(id,'raid',rage?0:3)
+      if(rage){
+        // Reach an early enrage by playing real cards; do not set the boss flags.
+        const limit=id==='raid_tidemaw'?92:68
+        for(let n=0;n<limit;n++){
+          const ix=G.combos.hint(raid.state)
+          assert(raid.dispatch(ix>=0&&n%3!==2?{type:'play',index:ix}:end).ok)
+        }
+        assert.equal(raid.state.battle.bossMode,'burst')
+        assert.notEqual(raid.state.battle.enemies[0].stage?.id,'phase_3')
+      }else assert.equal(raid.opening.id,'phase_3')
+      camera.aspect=aspect;motion.checked=enabled
+      if(!duel.shoulder)duel.switchView()
+      let clip,samples=0,first,facing,travel=0,angle=0,crop=0,hits=0,clock=0
+      const advance=()=>duel.update(clock+=1/60,1/60)
+      duel.begin({beat:c=>{clip=c},hit:h=>{if(clip?.move===move&&h.type==='damage')hits++},complete(){}},raid)
+      duel.skip();for(let i=0;i<60;i++)advance()
+      const idleFov=camera.fov,reply=raid.dispatch(end);assert(reply.ok)
+      duel.run(reply.events,end)
+      for(let i=0;i<1000&&duel.locked;i++){
+        const before=clip;advance()
+        if(before!==clip||clip?.kind!=='enemy'||clip.move!==move||!duel.locked)continue
+        first??=camera.position.clone();facing??=camera.quaternion.clone()
+        travel=Math.max(travel,first.distanceTo(camera.position))
+        angle=Math.max(angle,facing.angleTo(camera.quaternion))
+        crop=Math.max(crop,Math.abs(idleFov-camera.fov));samples++
+      }
+      assert(!duel.locked&&samples>100&&hits===hitCount,move+' played through both wind-up and recovery')
+      if(enabled)assert(travel>.8,move+' still has the authored moving shot')
+      else assert(travel<1e-6&&angle<1e-6&&crop<1e-6,move+' moved the reduced-motion camera')
+      duel.close()
+    }
+  camera.aspect=defaults.aspect;motion.checked=defaults.motion
+  if(duel.shoulder!==defaults.shoulder)duel.switchView()
+}
+
 
 }
 await checkRpgScenarios()

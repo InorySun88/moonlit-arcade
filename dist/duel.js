@@ -1715,13 +1715,20 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       pos.set(home+3.18-1.76*narrow-.39*entry,.971-.31*entry,6.96+1.26*narrow-.71*entry)
       target.set(home-.84+.13*narrow,1.79+.48*narrow+.38*entry,0)
       if(foe.eyes){
-        const rear=clip.surge?flourish(age,.09,.96,1.58,2.34):clip.move==='Sunder'?flourish(age,0,.66,1.02,1.61):clip.move==='Inversion'?flourish(age,.14,.87,1.28,1.82):0
+        const rear=clip.surge?drift*flourish(age,.09,.96,1.58,2.34):clip.move==='Sunder'?flourish(age,0,.66,1.02,1.61):clip.move==='Inversion'?flourish(age,.14,.87,1.28,1.82):0
         pos.y+=.87;pos.z+=1.08+1.21*rear
         target.y+=.31+1.34*rear
         foe.frameArena?.(pos,target,rear,locked,drift?dt:0)
       }
-      foe.frameGiant?.(pos,target,clip,age,narrow,entry)
+      foe.frameGiant?.(pos,target,clip,age*drift,narrow,entry)
       camera.fov=61+max(0,1/r-1)*8+3*entry
+      // The same move may come from the third seal or the rage cycle. Keep its
+      // whole silhouette in one static shot instead of zooming on every hit.
+      if(!drift&&(foe.stage===3||s().battle?.bossMode==='burst'||clip.surge||clip.move==='LastBell')){
+        // Vertical blade reach and horizontal tentacle span are different limits.
+        const halfTan=foe.id==='raid_bellwarden'?max(.98,.44/r):foe.id==='raid_tidemaw'?.65/r:0
+        camera.fov=max(camera.fov,Math.atan(halfTan)*360/PI)
+      }
       if(hero.guest){
         // Frame the returning whip independently of the field zoom.
         pos.sub(target).multiplyScalar(1.11).add(target)

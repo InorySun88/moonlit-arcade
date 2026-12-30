@@ -39,9 +39,11 @@ hero.root.traverse(o=>{
   for(let i=0;i<p.count;i++)if(p.getY(i)<(runtime?.012:1.2))soles[p.getX(i)<0?0:1].push([o,i])
 })
 for(const [i,list] of soles.entries())soles[i]=list.filter((_,k)=>k%Math.ceil(list.length/90)===0)
+// Both callers have updated the full pose already. Reuse that frame's mesh matrix
+// rather than asking localToWorld to update the same parents for every sole vertex.
 const ground=()=>soles.map(list=>{
   let low=Infinity
-  for(const [mesh,i] of list)low=Math.min(low,mesh.localToWorld(mesh.getVertexPosition(i,v)).y)
+  for(const [mesh,i] of list)low=Math.min(low,mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld).y)
   return low
 })
 const blade={katana:.92,daggers:.54,greatsword:1.43,hammer:.99,spear:1.61}
@@ -181,13 +183,12 @@ assert.deepEqual(Object.keys(worst).sort(),[...families].sort(),'every weapon wa
 console.log(`Yinling's ${runtime?'Blender body':'procedural body'} motion: ${clips.length} clips, ${frames} frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.`)
 
 // ------------------------------------------------ hair
-// Her hair keeps its standing shape on the move: every joint matches a second Yinling who stands
-// still at the same moment. Running may only tip the whole of it by one constant angle.
+// The procedural driver keeps its standing hair, even when the model moves.
 async function fixedHair(label,make,joint){
   const still=await make(),moving=await make(),floor=()=>0,flight=(x,z)=>Math.max(0,moving.root.position.z*100+z)*.6-moving.root.position.y*100
   const locks=h=>{const found=[];h.rig.traverse(o=>{if(o.isBone&&joint(o))found.push(o)});return found}
   const a=locks(still),b=locks(moving)
-  assert(a.length>=9,label+' has her hair joints');assert.equal(a.length,b.length)
+  assert(a.length>0,label+' has her hair joints');assert.equal(a.length,b.length)
   const name=o=>o.userData.name||o.name
   let t=0,v=0,tipped=0
   for(const [take,wish,seconds,turn,ground] of [['stand',0,.6,0],['walk',1.69,1.5,0],['run',4.15,1.8,0],['turn',4.15,.8,.8],
@@ -207,12 +208,35 @@ async function fixedHair(label,make,joint){
   return {joints:a.length,tipped}
 }
 const {hairName}=await import('./dist/yinling-model.js')
-const model=o=>hairName.test(o.userData.name||'') // the export's own bones, not the solver's
 for(const file of ['Yinling-Field','Yinling']){
-  const {joints,tipped}=await fixedHair(file,()=>runtimeHero(file),model)
-  assert(joints===19&&tipped<.01,file+' hair sways in a steady run '+tipped)
+  const actor=await runtimeHero(file),at=name=>actor.rig.getObjectByName(name),point=new T.Vector3()
+  const joints=['Root_Hair','WaveMid','WaveLock2','WaveR2','WaveL2','BowKnot','HemR1','HemL1','HemR6','HemL6']
+  const y=name=>at(name).getWorldPosition(point).y
+  function pose(t,speed){
+    actor.pose(t,1/60,speed)
+    return Object.fromEntries(joints.map(n=>[n,at(n).quaternion.clone()]))
+  }
+  const idle=pose(0,0)
+  for(const [speed,frames] of [[1.69,56],[4.15,40]]){
+    for(let i=0;i<120;i++)actor.pose(i/60,1/60,speed)
+    const cycle=Array.from({length:frames},(_,i)=>{
+      const row=pose(2+i/60,speed)
+      // The rear camera should see the bow above all three sets of locks.
+      if(speed===4.15)assert(y('BowKnot')-Math.max(y('WaveLock2'),y('WaveR2'),y('WaveL2'))>.09,file+' hair hides bow')
+      return row
+    })
+    for(const n of joints)
+      assert(cycle.some(row=>row[n].angleTo(cycle[0][n])>.025),file+' frozen '+n+' at '+speed)
+    if(speed===4.15){
+      assert(cycle.some(row=>row.WaveR2.angleTo(row.WaveL2)>.2),file+' side locks move in unison')
+      assert(cycle.some(row=>row.HemR6.angleTo(row.HemL6)>.2),file+' panels move in unison')
+    }
+  }
+  for(let i=1;i<180;i++)actor.pose(i/60,1/60,0)
+  const rest=pose(3,0)
+  for(const n of joints)assert(rest[n].angleTo(idle[n])<.001,file+' did not settle '+n)
 }
-await fixedHair('procedural',async()=>createYinling(null),o=>hairName.test(o.name))
-console.log('Hair keeps its standing shape through walk, run, turns, stops and stairs.')
+assert((await fixedHair('procedural',async()=>createYinling(null),o=>hairName.test(o.name))).joints>=9)
+console.log('Yinling’s locks and skirt follow her stride and settle at rest. Shared hair stays independent.')
 // The rest of the cast borrows this walk.
 if(!runtime)await import('./check-locomotion.mjs')

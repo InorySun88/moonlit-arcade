@@ -51,9 +51,27 @@ for(const leaf of leaves){
   }
 }
 const pose=()=>leaves.map(o=>[...o.instanceMatrix.array])
-const raised=pose();bridge.gate.open=true;tick(.16,null);const midway=pose();tick(.6,null);const lowered=pose()
+// Use the same swept walk as the player. The winch unlocks immediately,
+// but neither bank has a supporting deck until the rendered leaves settle.
+function checkBanks(down){
+  for(const [from,to] of [[bridge.cell,bridge.other],[bridge.other,bridge.cell]]){
+    const p={x:from.x,y:from.h,z:from.z},dir=Math.sign(to.z-from.z)
+    layout.walk(p,0,to.z-from.z)
+    const hinge=dir>0?bridge.z-bridge.length:bridge.z
+    if(down)assert(Math.abs(p.z-to.z)<1e-5,'lowered deck must allow the return journey')
+    else assert((p.z-hinge)*dir<=-.29+1e-7,'feet must stay on shore until both leaves are down')
+  }
+}
+checkBanks(false)
+const raised=pose()
+bridge.gate.open=true
+checkBanks(false) // the first input frame precedes the next mesh update
+tick(.16,null);const midway=pose();checkBanks(false)
+tick(.34,null);checkBanks(false) // 0.50 s into the original 0.51 s movement
+tick(.02,null);const lowered=pose();checkBanks(true)
 for(let i=0;i<2;i++){
   assert.notDeepEqual(raised[i],midway[i]);assert.notDeepEqual(midway[i],lowered[i])
 }
 bridge.gate.open=false;tick(.16,null);assert.deepEqual(pose(),raised,'closing restores both original hinges')
+bridge.gate.open=true;tick(0,null);checkBanks(true) // already-unlocked Continue / remount
 console.log('Scarlet Cellar: both drawbridge leaves retain their exact grain, topology and independent transforms.')

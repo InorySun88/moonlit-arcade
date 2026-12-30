@@ -53,6 +53,7 @@ export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=
 // hold: arms that carry a weapon and so stay on the model's own clip, on the same beat.
 export const gaits={
   yinling:defineGait('yinling',{cadence:'hero',blendRate:8,stairDrop:.058,fight:{body:.86},hold:['right','left'],groundBoots:true,treadBoots:true,bellSkirt:true,stairOffset:.022}),
+  raid_bellwarden:defineGait('raid_bellwarden',{splay:[-.262,.262],stride:.82,width:2.19,bounce:.83,sway:1.32,twist:.78,arms:.46,hold:['right','left'],groundBoots:true,treadBoots:true,turnout:.145}),
   fujino:defineGait('fujino',{cadence:'hero',hold:['right','left']}),
   // Both Juzo exports use the same held arms and boot clearance.
   juzo:defineGait('juzo',{hold:['right','left'],groundBoots:true,stride:.96}),
@@ -163,7 +164,7 @@ function reference(driver,gait,stride,sourceClips){
     }
     return out
   }
-  function sample(phase,run,legScale){
+  function sample(phase,run,legScale,runReach=1){
     for(const [w,take] of [[1-run,takes.Walk],[run,takes.Run]]){
       const {frames,pelvis,centre,tracks}=take,u=((phase%1)+1)%1*frames,i=Math.floor(u)%frames,k=(i+1)%frames,f=u-Math.floor(u)
       const first=take===takes.Walk
@@ -180,7 +181,7 @@ function reference(driver,gait,stride,sourceClips){
         // The footprint jumps back one stride between the last frame and the first
         // only in time, not in space, so neighbouring rows always interpolate.
         const side=n?1:-1
-        const mark={x:lerp(p.x,q.x,f)*legScale*gait.width,z:lerp(p.z,q.z,f)*stride,lift:lerp(p.lift,q.lift,f)*legScale,
+        const mark={x:lerp(p.x,q.x,f)*legScale*gait.width,z:lerp(p.z,q.z,f)*stride*runReach,lift:lerp(p.lift,q.lift,f)*legScale,
           pitch:lerp(p.pitch,q.pitch,f),yaw:lerp(p.yaw,q.yaw,f)+side*gait.turnout}
         for(const key in mark)out[key]=first?mark[key]*w:out[key]+mark[key]*w
       }
@@ -201,13 +202,13 @@ function reference(driver,gait,stride,sourceClips){
   }
   const spine=joints.indexOf('spine'),head=joints.indexOf('head')
   function step(legScale,input,personal){
-    const {phase,stairs,climb,dt,speed,wish,turn:bend,look,tilt}={...driver.stride,...input}
-    clock.advance(dt,speed,wish,{phase,stairs})
+    const {phase,stairs,climb,dt,speed,wish,turn:bend,look,tilt,runReach=1}={...driver.stride,...input}
+    clock.advance(dt,speed,wish,{phase,stairs},runReach)
     solved()
     const {move}=clock
     if(!move)return marks
     // A short quick step on a flight needs a smaller arm swing than a level sprint.
-    sample(clock.phase,clock.run*(1-.4*stairs),legScale)
+    sample(clock.phase,clock.run*(1-.4*stairs),legScale,runReach)
     const rise=climb*stairs
     now[spine].multiply(turn.setFromAxisAngle(X,(rise>0?.12:.03)*rise+gait.lean*(.35+.65*clock.run)))
     now[head].multiply(turn.setFromAxisAngle(Y,clamp(look*.3+bend*.14,-.48,.48)))

@@ -475,8 +475,8 @@ function checkRavenWarlord(mode,key,raw){
   walk.reach(target)
   const fox=s=>[!!s.bosses['0:26'],!!s.chapterOneCleared,!!s.demoComplete,
     !!s.regionMarks.key_moon,s.relics.includes('月影钥匙'),s.bossCopies.boss_lord_0||0,
-    s.bestiary.lord_0?.kills||0,s.fragments.lord_0||0]
-  const untouched=[false,false,false,false,false,0,0,0]
+    s.bestiary.lord_0?.kills||0,s.fragments.lord_0||0,s.souls.red.soul_lord_0||0,s.bestiary.secret_0_3?.kills||0]
+  const untouched=[false,false,false,false,false,0,0,0,0,0]
   assert.deepEqual(fox(j.state),untouched)
   assert(!j.state.cleared['1:45']);assert(!j.state.relics.includes('深渊刻印'))
   assert.equal(j.bossReason(),'')
@@ -582,7 +582,7 @@ function checkRoute(mode,stopAtAssist=false){
   cross(front,outside);cross(outside,front)
   if(mode==='all-cards')checkRavenWarlord(mode,key,saved.get(key))
   cross(front,outside)
-  assert(!s.bosses['0:26']&&!s.chapterOneCleared&&!s.bossCopies.boss_lord_0&&!s.bestiary.lord_0?.kills&&
+  assert(!s.bosses['0:26']&&!s.chapterOneCleared&&!s.bossCopies.boss_lord_0&&!s.souls.red.soul_lord_0&&!s.bestiary.secret_0_3?.kills&&!s.bestiary.lord_0?.kills&&
     !s.regionMarks.key_moon&&!s.relics.includes('月影钥匙'),'no fox victory, key, card or chapter clear')
   if(mode==='challenge')assert(!G.arsenal.arm(s,'daggers').ok,'bypass is not a weapon unlock')
   assert(wallTarget(map,s,w.gate.trigger)===w.gate.trigger,'front entrance is usable from its landing');back();secret(j)

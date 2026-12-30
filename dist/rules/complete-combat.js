@@ -64,7 +64,7 @@ function definition(s,id){
  return d&&b?.kept?.[id]&&b.hand.includes(id)?{...d,name:'留影',heldName:d.name}:d;
 }
 function actorHP(s){return s.battle?.summon?s.battle.summon.hp:s.hp;}
-function setActorHP(s,hp){if(s.battle?.summon)s.battle.summon.hp=hp;else s.hp=s.battle?.sparring?Math.max(1,hp):hp;}
+function setActorHP(s,hp){if(s.battle?.summon)s.battle.summon.hp=hp;else s.hp=s.battle?.sparring&&s.battle.sparring!=='raid'?Math.max(1,hp):hp;}
 function actorMax(s){return s.battle?.summon?s.battle.summon.maxhp:s.maxhp;}
 // Only a manually played attack by Silverling gets the equipped card-damage stat.
 // Never install it on actorAtk/damageEnemy: guests, statuses and fixed echoes share those paths.
@@ -150,7 +150,7 @@ H.gearAcquired=(s,g,receipt)=>{
  G.chapterOne?.awardFamily(s,g);
 };
 function grantCard(s,id,n=1,source=null){const d=definition(s,id);if(!d)return no('未定义卡牌：'+id);if(d.generatedOnly)return no('仅由战斗效果生成');// A genuine first-clear lord soul remains an owned collectible even before its weapon is licensed.
- const lordSoul=source?.type==='lord_soul'&&s.battle?.roomKind==='boss'&&d.mantle===s.battle.roomBossId&&G.forms.byBoss[d.mantle]?.id===id;
+ const lordSoul=source?.type==='lord_soul'&&G.forms.winSource(s.battle,s.battle?.roomBossId)?.id===id;
  if(!lordSoul&&G.chapterOne?.cardAllowed(s,d)===false)return no('对应武器或誓约招式尚未解锁');if(!Number.isInteger(n)||n<1)return no('无效卡牌数量');if(d.kind==='gray')return grantGray(s,id);
  let book;if(d.kind==='boss')book=s.bossCopies;else if(d.summonOwner)book=s.summonOwned[d.summonOwner]??={};else book=s.souls[d.kind==='material'?'green':d.kind==='gold'?'gold':'red'];
  const old=book[id]||0;book[id]=old+n;const receipt=cardAcquired(s,d,n,old);if(source){if(receipt)receipt.source=copy(source);if(s.battle)(s.battle.rewardSources??=[]).push({id,amount:n,...copy(source)});}G.log(s,'获得卡牌「'+d.name+'」×'+n+(source?'（'+source.label+'）':''));return yes();}
@@ -986,7 +986,11 @@ function fillSummon(s,bossId){
 }
 function buildSummon(s,bossId,id,delta){if(s.battle)return no('战斗中不能构筑');const d=content().cards[id];if(d?.summonOwner!==bossId)return no('不是该Boss的专属卡');if((d.unlockLevel||1)>(s.bossGrowth[bossId]?.level||1))return no('Boss等级未解锁此候选卡');const list=s.summonDecks[bossId]??=[],owned=s.summonOwned[bossId]||{},count=list.filter(k=>k===id).length;if(delta>0){if(list.length>=15||count>=3||count>=(owned[id]||0))return no('专属牌组容量或持有副本不足');list.push(id);}else{const at=list.indexOf(id);if(at<0)return no('未编入');list.splice(at,1);}return yes();}
 function targetMet(target,b){const v=b.challengeStats;switch(target.metric){case'turns':return b.turn<=(target.max??Infinity);case'damageTaken':return v.damage<=(target.max??0);case'cards':return v.cards>=(target.min||0);case'moves':return v.moves>=(target.min||0);case'steals':return v.steals>=(target.min||1);case'breaks':return (b.breakCount||v.breaks)>=(target.min||1);case'noPotion':return !b.potionsUsed;default:return false;}}
-function settleBoss(s,b,e){const snapshot=b.monsterData[e.monsterId],cfg=snapshot?.demoStats||snapshot||{},id=cfg.bossCard;if(id){grantCard(s,id);s.bossGrowth[id]??={level:1,cap:cfg.growthCap||3,evolution:0};const owned=s.summonOwned[id]??={};for(const [cardId,n]of Object.entries(bossDefinition(id,s)?.startingOwned||{})){const old=owned[cardId]||0;if(n>old){owned[cardId]=n;const d=definition(s,cardId);if(d)cardAcquired(s,d,n-old,old);}}}
+function settleBoss(s,b,e,form){const snapshot=b.monsterData[e.monsterId],cfg=snapshot?.demoStats||snapshot||{};
+ // A resumed battle can carry the old drop table. The real victory source,
+ // never a stale snapshot or discovery, owns this one farmable contract.
+ const id=form?.owner==='lord_0'?'boss_lord_0':cfg.bossCard==='boss_lord_0'?null:cfg.bossCard;
+ if(id){grantCard(s,id);s.bossGrowth[id]??={level:1,cap:cfg.growthCap||3,evolution:0};const owned=s.summonOwned[id]??={};for(const [cardId,n]of Object.entries(bossDefinition(id,s)?.startingOwned||{})){const old=owned[cardId]||0;if(n>old){owned[cardId]=n;const d=definition(s,cardId);if(d)cardAcquired(s,d,n-old,old);}}}
  const cycle=cycleFor(s,e.monsterId),goals=b.challengeTargets||[];let fragments=cfg.baseFragments||0;const completed=[];for(const target of goals)if(targetMet(target,b)){fragments+=target.fragments||0;completed.push(target.id);}s.fragments[e.monsterId]=(s.fragments[e.monsterId]||0)+fragments;b.completedTargets=completed;if(cycle){cycle.defeated=true;cycle.readyAt=now(s)+(cfg.respawnSeconds||0)*1000;cycle.lastCompleted=completed;G.onRealWorldChange?.(s);}
  G.log(s,'Boss专属碎片 +'+fragments+'；完成目标 '+completed.length+'项。');if(!s.permanent['first_'+e.monsterId]){s.permanent['first_'+e.monsterId]=true;for(const reward of cfg.firstRewards||[])victoryCardReward(s,reward);}
  if(cfg.trial){const trial=s.trials[cfg.trial.id]??={stage:0};if(trial.stage===cfg.trial.stage-1){trial.stage=cfg.trial.stage;const grow=s.bossGrowth[cfg.trial.bossCard]??={level:1,cap:3,evolution:0};grow.cap=Math.max(grow.cap,cfg.trial.unlockCap);grow.evolution=Math.max(grow.evolution||0,cfg.trial.stage);}}
@@ -1020,9 +1024,9 @@ H.victory=s=>{const b=s.battle;if(!b)return no('没有进行中的战斗');resol
  // Generated escorts count for the journal, with partial XP and no second loot roll.
  if(e.escort)continue;
  const rank=e.rewardKind||e.kind;
- gold+=Math.round((9+e.level*3)*(rank==='boss'?5:rank==='hidden'?6:1));if(rank==='boss'||rank==='hidden')settleBoss(s,b,e);
- const form=G.forms.byBoss[e.monsterId];
- if(b.roomKind==='boss'&&e.monsterId===b.roomBossId&&form&&!s.souls.red[form.id])
+ const form=G.forms.winSource(b,e.monsterId);
+ gold+=Math.round((9+e.level*3)*(rank==='boss'?5:rank==='hidden'?6:1));if(rank==='boss'||rank==='hidden')settleBoss(s,b,e,form);
+ if(form&&!s.souls.red[form.id])
   grantCard(s,form.id,1,{type:'lord_soul',label:form.lord});
  for(const drop of cfg.drops||[])if((drop.kind!=='card'||canAcquireCardDrop(s,drop.id))&&(drop.kind!=='equipment'||E.canDrop(drop.id))&&rewardRoll(s,drop.kind==='card'?resourceDropChance(s,drop.id,drop.chance):drop.chance))G.world.grant(s,drop);
  for(const reward of cfg.victoryRewards||[])victoryCardReward(s,reward);
@@ -1038,7 +1042,10 @@ H.victory=s=>{const b=s.battle;if(!b)return no('没有进行中的战斗');resol
  s.lastBattle={outcome:'win',mastery:masteryReward,monster:names,kind:b.roomKind,turns:b.turn,xp,gold,damageDealt:b.damageDealt,damageTaken:b.damageTaken,potions:b.potionsUsed,bursts:b.burstCount||0,armorBreaks:b.breakCount||0,downActions:b.downActions||0,targets:b.challengeTargets,completedTargets:b.completedTargets};s.battle=null;s.safe=false;G.awardXP(s,xp);Object.assign(s.lastBattle,rewardReceipt(s,b,rewardBefore),{pendingConfirmation:true,aftermath:{units:b.enemies.map(e=>({id:e.instanceId,name:e.name,maxhp:e.maxhp,hp:e.hp,art:b.monsterData[e.monsterId]?.phases?.[e.armorBroken?'broken':'normal']?.art||b.monsterData[e.monsterId]?.art})),events:copy((b.events||[]).slice(-64))}});G.log(s,'胜利！+'+xp+' XP，+'+gold+' G。');return yes({victory:true,result:s.lastBattle});
 };
 function makeEnemy(s,input){const b=s.battle,id=typeof input==='string'?input:input.id,d=b.monsterData[id]||G.MONSTERS[id];if(!d)throw Error('未定义波次魔物：'+id);const cfg=d.demoStats||d,level=input.level||b.level,kind=input.kind||(cfg.bossRules?'boss':'normal');const e={monsterId:id,name:d.name,kind,level,rewardKind:input.rewardKind,escort:!!input.escort,burstCount:0,breakCount:0,downActions:0,...I.monsterStats(cfg,level,kind),speed:cfg.speed??85,atb:input.atb??b.enemyInitialATB??0,enemyBlock:0,bleed:0,slow:0,actionCount:0,bossMode:'normal',rage:0,burstRemaining:0,downRemaining:0,bossMechanicVersion:2,armorBroken:false,states:[],thresholdDone:[],thresholdQueue:[],imbalance:0,imbalanceResistance:1,stolen:false,part:!!input.part,parentId:input.parentId,parentDamage:input.parentDamage||0,deathEffects:input.deathEffects||[]};initEnemy(s,e);return e;}
-H.defeat=s=>{const b=s.battle;if(b?.summon){leaveSummon(s,'death');return {...afterAction(s),summonDefeated:true};}return base.defeat(s);};
+H.defeat=s=>{const b=s.battle;if(b?.summon){leaveSummon(s,'death');return {...afterAction(s),summonDefeated:true};}
+ // Practice owns its terminal receipt and final frame, not a campaign death.
+ if(b?.sparring==='raid')return yes();
+ return base.defeat(s);};
 H.saveCheckpoint=s=>{const real=s.realWorld;delete s.realWorld;try{return base.saveCheckpoint(s);}finally{s.realWorld=real;}};
 H.loadCheckpoint=s=>{const real={bossCycles:copy(s.realWorld?.bossCycles||{})};const result=base.loadCheckpoint(s);if(result.ok){retireLegacy(s);profile(s);s.realWorld=real;}return result;};
 function shop(s,bossId,itemId){if(s.battle||!s.safe)return no('需在安全状态兑换');const item=content().monsters[bossId]?.shop?.find(v=>v.id===itemId);if(!item)return no('未定义兑换商品');if((s.fragments[bossId]||0)<item.cost)return no('对应Boss专属碎片不足');const card=content().cards[item.card];if(G.chapterOne?.cardAllowed(s,card)===false)return no('外墙尚未解锁换武');if(card?.kind==='gray'&&(s.souls.gray[item.card]||0)>=card.maxLevel)return no('该灰卡已满级，不再发放重复奖励');s.fragments[bossId]-=item.cost;grantCard(s,item.card,item.amount||1);return yes();}

@@ -1,17 +1,15 @@
 import * as T from './vendor/three.js'
-import {createYinling,strideClock} from './yinling.js'
+import {wear,gaits} from './locomotion.js'
+import {createYinling,weaponArms} from './yinling.js'
 import {loadFieldModel} from './character-assets.js'
 
-// The two immutable exports are also stored under design/characters/yinling/model.
 // The playable build serves only dist/. Load field once, and near only on explicit close-ups.
 const urls={field:new URL('./art/yinling/Yinling-Field.glb',import.meta.url),
   near:new URL('./art/yinling/Yinling.glb',import.meta.url)}
-// The title waits for the field export and the host sends .glb uncompressed. This lossless gzip of it,
-// written by prepare-character-assets.mjs, is a megabyte smaller. If it is lost, damaged or not a model,
-// the .glb gets one try.
-const fieldClips=['Idle','Walk','Run','Katana','Glimpse']
-const fieldBones=['head','pelvis','spine','nape',...['right','left'].flatMap(side=>['thigh','shin','foot','knee arc','elbow arc','elbow'].map(name=>side+' '+name))]
+const fieldClips=['Idle','Walk','Run','Glimpse']
+const fieldBones=['Head','Hips','Spine','Chest','Neck','Root_Hair','WaveLock2','BowKnot','HemR6','HemL6',...['Right','Left'].flatMap(side=>['UpLeg','Leg','Foot','Shoulder','Arm','ForeArm','Hand'].map(name=>side+name))]
 const fieldModel=(GLTFLoader,load)=>loadFieldModel(GLTFLoader,load,fieldClips,fieldBones)
+// Try the smaller lossless gzip before falling back to the field GLB.
 async function readPacked(GLTFLoader){
   if(typeof DecompressionStream==='undefined')return
   try{
@@ -31,10 +29,8 @@ export async function readYinling(detail='field'){
 }
 const nameOf=o=>o.userData.name||o.name
 const {clamp,lerp}=T.MathUtils, smooth=T.MathUtils.smoothstep
-const yAxis=new T.Vector3(0,1,0)
-const armName=/^(left|right) (arm|elbow|elbow arc|hand)$/
-// Hair, its ribbons and the locks over her shoulders. They keep the standing shape
-// while she moves, so walk and run do not animate them.
+const armName=/^(Left|Right)(Arm|ForeArm|Hand)$/
+// Original shared gait export, still used by the rest of the cast.
 export const hairName=/^(nape|hair|ends|lock\.\d|(left|right) (curls|lock\.\d|wisp|ribbon|fringe|sidelock))$/
 
 // The export batches skin and clothing by material, not by arm. An index-only
@@ -69,17 +65,11 @@ function armSection(mesh){
 }
 
 function modelView(asset,driver){
-  const obj=asset.scene, mixer=new T.AnimationMixer(obj),bones=new Map(),body=[],eyes=[],arms=[],links=[]
-  const control=new Map()
-  driver.rig.traverse(o=>{if(o.isBone&&!control.has(o.name))control.set(o.name,o)})
+  const obj=asset.scene,body=[],eyes=[],arms=[]
+  const suit=wear(driver,obj,gaits.yinling,{clips:true}),{head}=suit.bones
+  const find=name=>obj.getObjectByName(name),right=find('Skin'),left=find('Grip_L')
   obj.traverse(o=>{
-    if(o.isBone){
-      const name=nameOf(o);bones.set(name,o)
-      if(control.has(name))links.push([o,control.get(name)])
-    }
     if(!o.isMesh)return
-    // Its baked preview sword is not the equipped game weapon.
-    if(nameOf(o)==='Steel'||nameOf(o)==='Hilt'){o.visible=false;return}
     o.frustumCulled=false;o.castShadow=!o.material.transparent;o.receiveShadow=true;o.layers.enable(2)
     body.push(o)
     if(o.morphTargetInfluences)eyes.push(o)
@@ -88,123 +78,109 @@ function modelView(asset,driver){
     const hand=armSection(mesh)
     if(hand){mesh.parent.add(hand);arms.push(hand)}
   }
-  const hair=new Set([...bones].filter(([name])=>hairName.test(name)).map(([,bone])=>bone.name))
-  const part=(clip,name,wanted)=>new T.AnimationClip(name,clip.duration,
-    clip.tracks.filter(k=>hair.has(T.PropertyBinding.parseTrackName(k.name).nodeName)===wanted))
-  const clips=new Map()
+  // Local tracks keep the original T bind pose. Start each sample from that pose:
+  // card IK and shared locomotion also write these same joints between samples.
+  const rest=new Map(),takes=new Map(),q=new T.Quaternion(),v=new T.Vector3()
   for(const clip of asset.animations){
-    const moving=/^(Idle|Walk|Run)$/.test(clip.name)
-    clips.set(clip.name,mixer.clipAction(moving?part(clip,clip.name,false):clip))
-    if(clip.name==='Idle')clips.set('Hair',mixer.clipAction(part(clip,'Hair',true)))
+    const tracks=clip.tracks.map(track=>{
+      const {nodeName,propertyName}=T.PropertyBinding.parseTrackName(track.name)
+      const to=find(nodeName)[propertyName]
+      if(!Array.isArray(to)&&!rest.has(to))rest.set(to,to.clone())
+      return {to,sampler:track.createInterpolant(),
+        shared:/^(Hips|Spine|Chest|Neck|Head|(Left|Right)(UpLeg|Leg|Foot))$/.test(nodeName)}
+    })
+    takes.set(clip.name,{tracks,duration:clip.duration})
   }
-  for(const required of ['Idle','Walk','Run','Katana','Glimpse'])if(!clips.has(required))throw Error('Missing Yinling clip '+required)
-  for(const c of clips.values()){c.play();c.paused=true;c.weight=0}
-  const head=bones.get('head'),hips=bones.get('pelvis'),ctrlHips=control.get('pelvis')
-  const feet=['right','left'].map(side=>bones.get(side+' foot'))
-  const dq=new T.Quaternion(),lean=new T.Quaternion(),p=new T.Vector3(),up=new T.Vector3(),inverse=new T.Matrix4()
-  const thighs=['right','left'].map(side=>{const bone=bones.get(side+' thigh');return [bone,bone.position.clone()]})
-  const solePad=new T.Vector3(),inverseHip=new T.Quaternion()
-  let bootsRaised=false
-  // The Blender boot's visible outsole is 3 mm deeper than the solver shoe.
-  // Adjust only the visible leg chains; pelvis, camera and the two grips stay exact.
-  function registerBoots(enabled){
-    if(!enabled&&!bootsRaised)return
-    solePad.set(0,enabled?.003:0,0).applyQuaternion(inverseHip.copy(hips.quaternion).invert())
-    for(const [thigh,rest] of thighs)thigh.position.copy(rest).add(solePad)
-    bootsRaised=!!enabled
+  for(const name of fieldClips)if(!takes.has(name))throw Error('Missing Yinling clip '+name)
+  function reset(){
+    for(const [to,value] of rest)to.copy(value)
+    for(const mesh of eyes)mesh.morphTargetInfluences.fill(0)
+    for(const {arm,start} of sockets)arm.position.copy(start)
   }
-  const legs=links.filter(([to])=>/ (thigh|shin|foot)$/.test(nameOf(to))),spine=bones.get('spine')
-  const arcs=[]
-  for(const side of ['right','left']){
-    arcs.push([bones.get(side+' knee arc'),bones.get(side+' shin')],[bones.get(side+' elbow arc'),bones.get(side+' elbow')])
-  }
-  // Running tips her back forward under a level head. Tip the fixed hair with it, by one
-  // constant angle, so that its ends clear her back.
-  const nape=bones.get('nape'),tuck=new T.Quaternion()
-  function sample(weights,run=0){
-    nape.quaternion.premultiply(tuck.invert())
-    for(const [name,a] of clips){
-      const pair=weights[name]
-      a.weight=pair?pair[0]:0
-      if(pair)a.time=((pair[1]%1+1)%1)*a.getClip().duration
+  function sample(name,time,weight=1,walking=false){
+    if(!weight)return
+    for(const {to,sampler,shared} of takes.get(name).tracks){
+      if(walking&&shared)continue
+      const value=sampler.evaluate(time)
+      if(Array.isArray(to)){
+        for(let i=0;i<to.length;i++)to[i]=lerp(to[i],value[i],weight)
+      }else if(weight===1)to.fromArray(value)
+      else if(to.isQuaternion)to.slerp(q.fromArray(value),weight)
+      else to.lerp(v.fromArray(value),weight)
     }
-    mixer.update(0)
-    nape.quaternion.premultiply(tuck.setFromAxisAngle(up.set(1,0,0),.2*run))
   }
-  // Apply offsets to the export's authored rest translations, not the old head
-  // and hair pivots. Both rigs use the same axes; only the game solver uses cm.
-  function fromSolver(kata=false){
-    hips.position.copy(ctrlHips.position).multiplyScalar(.01)
-    for(const [to,from] of links)to.quaternion.copy(from.quaternion)
-    registerBoots(kata)
-    for(const [arc,joint] of arcs)arc.quaternion.identity().slerp(joint.quaternion,.5)
-  }
-  // Ease between the clip she stands in and a solved pose.
-  function mix(weight){
-    const hip=hips.position.clone(),held=links.map(([to])=>to.quaternion.clone())
-    fromSolver()
-    hips.position.lerp(hip,1-weight)
-    for(const [i,[to]] of links.entries())to.quaternion.slerp(held[i],1-weight)
-    for(const [arc,joint] of arcs)arc.quaternion.identity().slerp(joint.quaternion,.5)
+  // The equipment API works in centimetres. Align each item's hilt to the
+  // native WeaponPos socket, including the half turn on the left glove.
+  const sockets=suit.legs.map((limb,i)=>{
+    const {arm,s}=limb,weapon=find(i?'LeftWeapon':'RightWeapon'),grip=new T.Group()
+    grip.rotation.z=-Math.PI/2
+    grip.scale.setScalar(.01)
+    grip.position.set(s*.0167,.0652,-.0147).applyQuaternion(grip.quaternion)
+    weapon.add(grip)
+    const rotation=weapon.parent.quaternion.clone().multiply(grip.quaternion).invert()
+    const shift=grip.position.clone().applyQuaternion(weapon.parent.quaternion).add(weapon.parent.position)
+    return {limb,arm,start:arm.position.clone(),grip,rotation,shift,from:i?driver.offhand:driver.grip}
+  })
+  const {wrist,wristAt,reachHand}=weaponArms(obj,suit.pelvis,suit.legs,1)
+  const inverse=new T.Quaternion(),wristWorld=new T.Quaternion(),shoulder=new T.Vector3()
+  function fromSolver(weight=1){
+    suit.fight(weight)
+    obj.getWorldQuaternion(wristWorld)
+    inverse.copy(wristWorld).invert()
+    for(const {limb,arm,from,rotation,shift} of sockets){
+      from.getWorldQuaternion(wrist).premultiply(inverse).multiply(rotation)
+      obj.worldToLocal(from.getWorldPosition(wristAt)).sub(v.copy(shift).applyQuaternion(wrist))
+      // Let the shoulder follow the far hand when a two-handed card extends
+      // past this model's shorter arm. Both grips stay on the same shaft.
+      obj.worldToLocal(arm.getWorldPosition(shoulder))
+      v.subVectors(wristAt,shoulder)
+      const reach=limb.elbow.position.length()+limb.hand.position.length()-.002
+      if(v.length()>reach){
+        v.setLength(Math.min(.117,v.length()-reach)*weight)
+        arm.position.add(v.applyQuaternion(arm.parent.getWorldQuaternion(q).invert().multiply(wristWorld))).clampLength(.086,.166)
+      }
+      reachHand(limb,weight)
+    }
   }
   function morph(mesh,key,value){
     const i=mesh.morphTargetDictionary?.[key]
     if(i!==undefined)mesh.morphTargetInfluences[i]=value
   }
-  function feetOffset(){
-    // Calibrated contact points of the approved boot in the ankle's frame (m).
-    // Evaluate after mixing: a single correction serves walk/run and transitions.
-    obj.updateWorldMatrix(true,true)
-    inverse.copy(obj.matrixWorld).invert()
-    let low=Infinity
-    for(const foot of feet){
-      for(const f of [[0,-.11,-.017],[0,-.106,.218]]){
-        p.fromArray(f).applyMatrix4(foot.matrixWorld).applyMatrix4(inverse)
-        low=Math.min(low,p.y)
-      }
-    }
-    hips.position.y-=clamp(low,-.075,.075)
-  }
-  function gait(t,phase,move,run,tilt,look,turn,stairs,glimpse){
-    registerBoots(false)
-    // A short quick step needs a smaller arm swing than a level sprint.
-    run*=1-.4*stairs
-    const glance=(1-move)*glimpse
-    sample({Idle:[(1-move)*(1-glimpse),t/3],Walk:[move*(1-run),phase],
-      Run:[move*run,phase],Glimpse:[glance,t/4],Hair:[1-glance,t/3]},move*run)
-    if(stairs<1)feetOffset()
-    if(stairs){
-      // The clip and the stair solver share one stride clock, so the pelvis and
-      // both legs can cross over gradually. The arms and cloth stay on the clip.
-      hips.position.lerp(p.copy(ctrlHips.position).multiplyScalar(.01),stairs)
-      hips.quaternion.slerp(ctrlHips.quaternion,stairs)
-      for(const [to,from] of legs)to.quaternion.slerp(from.quaternion,stairs)
-      for(const [arc,joint] of arcs)arc.quaternion.identity().slerp(joint.quaternion,.5)
-      const climb=driver.stride.climb*stairs
-      spine.quaternion.multiply(dq.setFromAxisAngle(up.set(1,0,0),climb>0?.12*climb:.03*climb))
-    }
-    dq.setFromAxisAngle(yAxis,clamp(look*.3+turn*.14,-.48,.48))
-    lean.setFromAxisAngle(up.set(1,0,0),clamp(tilt*.52,-.45,.45));head.quaternion.multiply(dq).multiply(lean)
-  }
-  function combat(t,pose){
-    const attack=pose.family==='katana'&&pose.arc?.weight>0
-    sample(attack?{Katana:[1,((pose.motionPose?.step||0)+clamp((pose.arc?.reach||0)*.65+(pose.follow||0)*.3,.02,.97))/3]}:{Idle:[1,t/3],Hair:[1,t/3]})
-    // Imported secondary joints and facial animation stay live; run the actual
-    // card choreography/IK on the matching primary bones (including both wrists).
-    fromSolver(!!pose.kata)
+  function expression(){
     const {gaze,expression}=driver.faceState
     for(const mesh of eyes){
-      morph(mesh,'Blink',driver.blink)
+      morph(mesh,'Blink',clamp(driver.blink,0,1))
       morph(mesh,'Smile',clamp(expression.x,0,1));morph(mesh,'Resolve',clamp(expression.z,0,1))
       morph(mesh,'Breath',clamp(expression.y,0,1))
       morph(mesh,'Look.L',clamp(-gaze.x/12,0,1));morph(mesh,'Look.R',clamp(gaze.x/12,0,1))
       morph(mesh,'Up',clamp(-gaze.y/10,0,1));morph(mesh,'Down',clamp(gaze.y/10,0,1))
-      if(nameOf(mesh)==='Skin')morph(mesh,'Grip',1)
-      if(nameOf(mesh)==='Grip_L'){
-        morph(mesh,'Grip',!['katana','whip','special'].includes(pose.family??'katana')?1:0)
-        morph(mesh,'Sheath',pose.feet?.pivot||0)
-      }
     }
+  }
+  function gait(t,glimpse){
+    reset()
+    const at=t%takes.get('Idle').duration
+    sample('Idle',at)
+    const {look,turn,tilt,stairs}=driver.stride
+    head.rotateY(clamp(look*.3+turn*.14,-.48,.48)).rotateX(clamp(tilt*.52,-.45,.45))
+    suit.walk(null)
+    const {phase,move,run}=suit.clock
+    // Keep arms, silver locks and skirt panels in step with the footprints.
+    // The shared gait owns the torso and boots, including turns and stair contacts.
+    sample('Idle',at,1,true)
+    sample('Glimpse',t%14-2,glimpse*(1-move),true)
+    sample('Walk',phase*takes.get('Walk').duration,move,true)
+    sample('Run',phase*takes.get('Run').duration,move*run*(1-.4*stairs),true)
+    if(glimpse)expression()
+  }
+  function combat(pose){
+    // Card timing, guard, throws and both wrist targets come from the game driver.
+    reset()
+    fromSolver()
+    const {family='katana',feet}=pose
+    morph(right,'Grip',1)
+    morph(left,'Grip',['katana','whip','special'].includes(family)?0:1)
+    morph(left,'Sheath',feet?.pivot||0)
+    expression()
   }
   function first(on){
     for(const mesh of body){on?mesh.layers.disable(0):mesh.layers.enable(0);mesh.layers.enable(2)}
@@ -221,13 +197,13 @@ function modelView(asset,driver){
     once.setLoop(T.LoopOnce,1);once.clampWhenFinished=true;once.play()
     return {tick(dt,progress){player.update(dt);if(!finished)progress?.(once.time);return finished},stop(){player.stopAllAction();player.uncacheRoot(obj)}}
   }
-  return {obj,head,gait,combat,first,fromSolver,mix,bones,storyClip}
+  return {obj,head,gait,combat,first,fromSolver,storyClip,grip:sockets[0].grip,offhand:sockets[1].grip}
 }
 
 export function playableYinling(field,loadNear=()=>readYinling('near')){
   const driver=createYinling(null),slot=new T.Group()
   slot.name='Yinling playable model';slot.scale.setScalar(100)
-  const fieldView=modelView(field,driver),clock=strideClock()
+  const fieldView=modelView(field,driver)
   driver.rig.add(slot)
   let visit=0,tried=-1
   let current=fieldView,near,request,wantNear=false,first=false,revision=0,idle=0
@@ -237,7 +213,7 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
     slot.remove(current.obj);current=v;slot.add(v.obj);current.first(first);revision++
     idle=0
   }
-  // The close-up sheets take 33 MB on the GPU. Free them once she has been out of close-up for
+  // Free the close-up sheets once she has been out of close-up for
   // three seconds. Their decoded images stay, so the next portrait only uploads them again.
   function restNear(dt){
     if(!near||current===near||idle>=3)return
@@ -268,7 +244,7 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
     fetchNear() // one in flight and at most one attempt per visit, never one per frame
   }
   return {
-    ...driver,get head(){return current.head},get bob(){return driver.bob},get blink(){return driver.blink},get stride(){return driver.stride},
+    ...driver,grip:fieldView.grip,offhand:fieldView.offhand,get head(){return current.head},get bob(){return driver.bob},get blink(){return driver.blink},get stride(){return driver.stride},
     get modelRevision(){return revision},get modelLOD(){return current===fieldView?'field':'near'},detail,
     storyClip(name){
       if(!driver.rig.visible)return null
@@ -284,14 +260,13 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
       const step=driver.pose(t,dt,speed,turn,look,tilt,ground,wish)
       restNear(dt)
       if(!driver.rig.visible)return step // e.g. Akari is borrowing the motion driver
-      const {stairs}=driver.stride,{phase,move,run}=clock.advance(dt,speed,wish,driver.stride)
       const glimpse=wantNear&&!wish?smooth(t%14,8,8.4)*(1-smooth(t%14,11.6,12)):0
-      current.gait(t,phase,move,run,tilt,look,turn,stairs,glimpse)
+      current.gait(t,glimpse)
       return step
     },
-    combat(t,pose){detail(false);restNear(3);driver.combat(t,pose);if(driver.rig.visible)current.combat(t,pose)},
+    combat(t,pose){detail(false);restNear(3);driver.combat(t,pose);if(driver.rig.visible)current.combat(pose)},
     pray(t){driver.pray(t);current.fromSolver()},
     climb(t,g){driver.climb(t,g);current.fromSolver()},
-    leap(pose){driver.leap(pose);current.mix(pose.weight)}
+    leap(pose){driver.leap(pose);current.fromSolver(pose.weight)}
   }
 }

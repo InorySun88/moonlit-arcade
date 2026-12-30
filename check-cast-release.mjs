@@ -140,6 +140,25 @@ for(const id of Object.keys(standingGuests)){
     await released(id+' '+tier,old)
   }
 }
+// A targeted spell is live when quality switches. No cached bone may retain the old rig.
+{
+  setModelQuality('1')
+  const id='raid_vesperlich',raid=createFoe(id,{},undefined,{role:'battle',scene})
+  scene.add(raid.root)
+  for(const [from,quality,to] of [['lite','2','full'],['full','0','lite']]){
+    await arrive(raid,id,from)
+    raid.pose(2,0,0,0,0,0,0,'Inversion',0,new T.Vector3(-1,1,4),3,0,0,null,44/81)
+    const old=watch(raid,id,from)
+    setModelQuality(quality)
+    assert(mounted(raid,id,from),'do not switch to the proxy while loading')
+    await arrive(raid,id,to)
+    assert(!mounted(raid,id,from))
+    await released(id+' '+from+', swapped',old)
+  }
+  const old=watch(raid,id,'lite')
+  raid.release()
+  await released(id+', exit',old)
+}
 // The two animated sockets must follow a quality swap even during a cast.
 {
   const id='raid_rimepyre',aim=new T.Vector3(0,0,6.4),point=new T.Vector3()

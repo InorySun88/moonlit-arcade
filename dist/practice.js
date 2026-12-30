@@ -1,16 +1,17 @@
 import {G,catalog} from './rpg.js'
 import {regions} from './regions.js'
+import {vesperlich} from './rules/vesperlich.js'
+import {practiceRaidZones,isPracticeRaid} from './rules/practice-raids.js'
 import {disciplines} from './combos.js'
-import {rimepyreId} from './rules/rimepyre.js'
 export {disciplines}
 
 export const opponents=regions.filter(r=>catalog.monsters['lord_'+r.id]).map(({id})=>[
   'lord_'+id,...(id?Array.from({length:10},(_,i)=>'mob_'+id+'_'+i):['secret_0_3',...G.court.roster]),
   ...[0,1,2].map(i=>'secret_'+id+'_'+i)
 ])
-opponents[6].splice(1,0,rimepyreId)
 // The cellar has a single optional opponent and no lord or trials.
 opponents[9]=['secret_9_0']
+for(const [id,zone] of Object.entries(practiceRaidZones))opponents[zone].splice(1,0,id)
 
 // The curated butterfly demonstration sets up its two prerequisites each round.
 const seedButterfly=b=>Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
@@ -21,8 +22,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   let bookHand,receipt
   function start(free,custom=false){
     const copy=structuredClone(player),k=disciplines[style].family
-    const raid=mode==='raid'
-    if(raid)free=false
+    receipt=null
     customTrial=custom
     if(G.chapterOne.active(copy))throw Error('闯关档的演武场在击败裂城兽后开放')
     if(copy.campaignMode===G.arsenal.chapter.mode){
@@ -39,14 +39,11 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     if(actor&&!free)copy.loadouts[k]=copy.loadouts[k].filter(id=>!catalog.cards[id].link)
     copy.rng=state?.rng??player.rng
     const res=G.startBattle(copy,{practiceFamily:custom?family:k,zone:catalog.monsters[target].zone,
-      type:'战斗',node:1,encounterIndex:0,waves:[],roaming:raid,
-      monsters:[{id:target,kind:'boss',rewardKind:raid?'normal':undefined}]})
+      type:'战斗',node:1,encounterIndex:0,waves:[],monsters:[{id:target,kind:'boss'}]})
     if(!res.ok)throw Error(res.reason)
     state=copy
-    receipt=null
     const b=copy.battle,foe=b.enemies[0]
-    // A raid has real victories and defeats, with no lord cooldown or room claim.
-    if(!raid)b.sparring=mode
+    b.sparring=mode
     opening=null
     if(stage){
       // Starting at a threshold uses the same shield, buff and telegraph as a normal crossing.
@@ -126,25 +123,25 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     start(true)
   }
   function match(id=target,health=mode,phase=stage){
-    if(!opponents.some(group=>group.includes(id))||!['infinite','repeat','raid'].includes(health)||![0,1,2,3,4,5].includes(phase))return
-    if(health==='raid'&&(!catalog.monsters[id].practiceOnly||actor?.freeOnly))health='repeat'
+    if(!opponents.some(group=>group.includes(id))||![0,1,2,3,4,5].includes(phase))return
+    if(!['infinite','repeat','raid'].includes(health))return
+    if(health==='raid'&&(!isPracticeRaid(id)||actor?.freeOnly))health='repeat'
     target=id;mode=health;stage=phase
-    start(state.battle?.freePractice,customTrial)
+    start(mode!=='raid'&&state.battle?.freePractice,customTrial)
   }
   function dispatch(action){
-    if(!state.battle||!['play','endTurn','selectEnemy'].includes(action.type))return {ok:false}
+    if(receipt||!state.battle||!['play','endTurn','selectEnemy'].includes(action.type))return {ok:false}
     const b=state.battle,from=b.events.length,turn=b.turn,played=b.hand[action.index]
     const res=G.dispatch(state,action)
     if(!res.ok)return res
     const events=b.events.slice(from)
-    if(!state.battle&&mode==='raid'){
-      const {outcome,monster,turns,damageDealt,damageTaken}=state.lastBattle
-      receipt={outcome:outcome==='win'?'win':'lose',monster,turns,damageDealt,damageTaken}
-    }
     // The animation owns the full action batch. In disposable trials retain a
     // recent diagnostic tail; free practice already clears its buffer in restore().
     if(!b.freePractice&&b.events.length>128)b.events=b.events.slice(-64)
-    if(b.turn!==turn&&mode!=='raid'){
+    if(mode==='raid'){
+      if(!state.hp||!b.hp)receipt={raid:true,outcome:state.hp?'win':'lose',monster:b.name,zone:b.zone,turns:b.turn,
+        damageDealt:b.damageDealt,damageTaken:b.damageTaken,breaks:b.challengeStats.breaks}
+    }else if(b.turn!==turn){
       state.hp=state.maxhp
       if(b.freePractice&&style==='swarm')seedButterfly(b)
       if(b.freePractice&&style==='sleight')b.heat=75
@@ -157,9 +154,9 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   const preset=G.arsenal.preset(player,family,draft)
   choose(disciplines[preset]?preset:Object.keys(disciplines).find(k=>disciplines[k].family===family))
   return {actor,get state(){return state},dispatch,choose,match,deal(custom=customTrial){start(false,custom)},get style(){return style},
-    get trial(){return !state.battle?.freePractice},get custom(){return customTrial},get opening(){return opening},get startPhase(){return stage},
-    get mode(){return mode},get receipt(){return receipt},
-    current:()=>({type:catalog.monsters[target].practiceOnly?'讨伐Boss':target.startsWith('lord_')?'主Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'})}
+    get mode(){return mode},get receipt(){return receipt},get trial(){return !state.battle?.freePractice},get custom(){return customTrial},get opening(){return opening},get startPhase(){return stage},
+    // The library duel uses the offset throne framing; the dragon uses its own bridge.
+    current:()=>({type:target.startsWith('lord_')||target===vesperlich.id?'主Boss':isPracticeRaid(target)?'讨伐Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'})}
 }
 
 // Rebuild a clean round from the hero's deck draft or a guest's real school.
@@ -178,8 +175,8 @@ export function practiceRound(player,session,fighter,previous=null,seed){
       if(previous.trial)round.deal(previous.custom)
     }
     const target=b.enemies[0].monsterId
-    if(target!=='court_frost'||previous.mode!=='infinite'||previous.startPhase)
-      round.match(target,previous.mode,previous.startPhase)
+    if(target!=='court_frost'||b.sparring!=='infinite'||previous.startPhase)
+      round.match(target,b.sparring,previous.startPhase)
   }
   round.avatar=avatar
   return round

@@ -8,6 +8,7 @@ const read=file=>readFileSync(new URL('dist/'+file,import.meta.url))
 if(!globalThis.SoulGame)loadTestRules(file=>read(file).toString())
 const {G,catalog}=await import('./dist/rpg.js')
 const {opponents,practice}=await import('./dist/practice.js')
+const {practiceRaidZones,isPracticeRaid}=await import('./dist/rules/practice-raids.js')
 const {illustration}=await import('./dist/card-view.js')
 const dragon=catalog.monsters[id]
 assert.equal(dragon.zone,6)
@@ -27,6 +28,41 @@ const regular=structuredClone(player)
 assert(G.startBattle(regular,{zone:6,type:'战斗',node:1,monsters:[{id:'lord_6',kind:'boss'}]}).ok)
 assert(!(id in regular.battle.monsterData))
 assert.throws(()=>practice(G.newGame(198,'challenge')),/裂城兽/)
+
+// The shared picker must not enumerate the hidden catalogue. Opening a match
+// snapshots exactly the selected raid, even when the player uses a custom deck.
+assert(!isPracticeRaid('lord_0')&&!isPracticeRaid('secret_0_3')&&!isPracticeRaid('constructor'))
+const family=G.arsenal.equipped(player),draft=player.loadouts[family].slice().reverse()
+for(const [raidId,zone] of Object.entries(practiceRaidZones)){
+  assert.equal(catalog.monsters[raidId].zone,zone)
+  assert.equal(opponents[zone].filter(id=>id===raidId).length,1)
+  assert.equal(opponents.flat().filter(id=>id===raidId).length,1)
+  assert(!Object.keys(catalog.monsters).includes(raidId)&&!Object.keys(G.MONSTERS).includes(raidId))
+  const trial=practice(player,family,draft)
+  trial.match(raidId,'raid')
+  trial.deal(true)
+  for(let attempt=0;attempt<2;attempt++){
+    const b=trial.state.battle
+    assert.equal(b.enemies[0].monsterId,raidId)
+    assert.equal(b.enemies[0].maxhp,catalog.monsters[raidId].hp*catalog.monsters[raidId].hpFactor)
+    assert.deepEqual(Object.keys(b.monsterData).filter(isPracticeRaid),[raidId])
+    assert.equal(b.sparring,'raid')
+    assert(!b.freePractice&&trial.custom&&!trial.receipt)
+    assert.deepEqual(trial.state.loadouts[family],draft)
+    trial.match()
+  }
+  for(const health of ['repeat','infinite']){
+    trial.match(raidId,health)
+    assert.equal(trial.state.battle.sparring,health)
+    assert.equal(trial.state.battle.enemies[0].monsterId,raidId)
+  }
+  const guest=practice(player,family,draft,{freeOnly:true})
+  guest.match(raidId,'raid')
+  assert.equal(guest.mode,'repeat')
+  assert(guest.state.battle.freePractice&&!guest.trial)
+  assert.equal(guest.state.battle.enemies[0].monsterId,raidId)
+}
+assert.equal(JSON.stringify(player),saved)
 
 const act=(round,index=-1)=>{
   const result=round.dispatch(index<0?{type:'endTurn'}:{type:'play',index})
@@ -79,8 +115,23 @@ for(const goal of ['win','lose']){
     turns=b.turn
   }
   assert.equal(round.receipt?.outcome,goal)
-  assert(!round.state.battle)
-  assert(!round.dispatch({type:'endTurn'}).ok)
+  // Match the shared raid contract: the final battle frame remains for the
+  // result screen. The receipt seals it; no controls can replay its last turn.
+  assert.equal(round.receipt.raid,true)
+  assert.equal(round.receipt.zone,6)
+  assert.equal(round.state.battle.sparring,'raid')
+  assert.equal(round.receipt.breaks,round.state.battle.challengeStats.breaks)
+  assert.equal(round.receipt.turns,turns)
+  assert.equal(round.state.battle.hp===0,goal==='win')
+  const settled=JSON.stringify([round.state,round.receipt])
+  for(const action of [{type:'endTurn'},{type:'play',index:0},{type:'selectEnemy',index:0}]){
+    assert(!round.dispatch(action).ok)
+    assert.equal(JSON.stringify([round.state,round.receipt]),settled)
+  }
+  assert.deepEqual(round.state.lastBattle,player.lastBattle)
+  assert.equal(round.state.gameOver,player.gameOver)
+  for(const key of ['deaths','kills'])assert.equal(round.state.metrics[key],player.metrics[key])
+  for(const key of ['roomWins','cleared','realWorld','fragments'])assert.equal(JSON.stringify(round.state[key]),JSON.stringify(player[key]))
   if(goal==='win'){
     assert(breaks>0)
     assert.equal(round.receipt.damageDealt,dragon.hp*dragon.hpFactor)

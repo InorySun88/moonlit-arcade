@@ -94,14 +94,17 @@ const tones=[0xff5a97,0x82e7ff,0xd6acff,0xae96ff,0xff9bcc,0x59f0ff,0xff667c,0xff
 for(const [n,[family,name,resource,rule,deck]] of forms.entries()){
   const owner='lord_'+n,id='soul_'+owner
   const lord=castellans[owner]?.name||'九尾妖姬·绯月'
-  const form={n,owner,id,name,lord,rule,resource,family,tone:tones[n],deck:[]}
+  const encounter=n===0?'secret_0_3':owner
+  // The existing card, build and combat-effect ids belong to the character,
+  // not to the room which currently hosts the main chapter objective.
+  const form={n,owner,encounter,id,name,lord,rule,resource,family,tone:tones[n],deck:[]}
   souls.push(id);byBoss[owner]=form
   const art=Object.values(disciplines).filter(x=>x.family===family).flatMap(x=>x.cards)
   if(n===8)art.reverse()
   const core={kind:'combat',cost:0,rarity:'UR',school:'魂卡',family,copyLimit:1,weaponTypes:[],tags:['soul']}
   const d={...core,id,name:name+'降临',mantle:owner,gate:70,heat:0,mult:0,excludeAfterUse:true,
     move:{school:'soul',heat:0,use:1},targetSide:'self',targetMode:'single',
-    desc:'击败领主后解锁专属助战。不编入武器牌组；助战槽满时主动召来打一套固定连段。'}
+    desc:(n===0?'击败绯月别殿的隐藏绯月':'击败领主')+'后解锁专属助战。不编入武器牌组；助战槽满时主动召来打一套固定连段。'}
   cards[id]=G.SOULS[id]=G.RED[id]=d
   for(const [i,{name:title,...raw}] of deck.entries()){
     const key='aspect_'+n+'_'+i,m={school:'soul',open:0,loss:raw.gate?8:4,...raw}
@@ -190,9 +193,15 @@ function readout(b){
   const dir=b.morph.step
   return resource+' '+b.morph.charges+(n===2?'/3':dir?' · '+(n===4?dir>0?'接月步':'接日步':dir>0?'接折返':'接突进'):'')
 }
+const byEncounter=Object.fromEntries(Object.values(byBoss).map(f=>[f.encounter,f]))
+function winSource(b,id){
+  if(!b||b.roomBossId!==id||b.freePractice||b.sparring||b.encounterContext?.practiceFamily)return
+  const f=byEncounter[id]
+  if(f&&(f.n===0?b.zone===0&&b.node===83&&b.roomKind==='hidden':b.roomKind==='boss'))return f
+}
 function restore(s){
   for(const [owner,f] of Object.entries(byBoss)){
-    if(!s.souls.red[f.id]&&s.bestiary?.[owner]?.kills&&Object.keys(s.bosses||{}).some(k=>k.startsWith(f.n+':')&&s.bosses[k]))s.souls.red[f.id]=1
+    if(f.n!==0&&!s.souls.red[f.id]&&s.bestiary?.[owner]?.kills&&Object.keys(s.bosses||{}).some(k=>k.startsWith(f.n+':')&&s.bosses[k]))s.souls.red[f.id]=1
   }
 }
-G.forms={souls,skills,byBoss,leave,follows,preview,apply,readout,restore}
+G.forms={souls,skills,byBoss,byEncounter,winSource,leave,follows,preview,apply,readout,restore}

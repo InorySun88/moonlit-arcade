@@ -12,6 +12,7 @@ import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
 import {feats} from './satchel.js'
 import {practiceRound,opponents} from './practice.js'
+import {isPracticeRaid} from './rules/practice-raids.js'
 import {trainees,latestChoice} from './practice-roster.js'
 import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,chargeHeld,pendingCharge,pendingAnswer,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions,styleOptionsFor} from './satchel.js'
@@ -157,24 +158,25 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   const picker=$('sparring'),match=$('match'),district=$('district')
   district.innerHTML=regions.filter(r=>opponents[r.id]?.length).map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')
-  function matchMode(){
+  function raidChoice(select){
     const {foe,health}=match.elements
-    const raid=catalog.monsters[foe.value]?.practiceOnly&&!trip.actor?.freeOnly
-    $('raidMode').hidden=!raid
-    if(raid)health.value=foe.value===s.battle.monsterId?trip.mode:'raid'
-    else if(health.value==='raid')health.value='repeat'
+    const available=isPracticeRaid(foe.value)&&!trip.actor?.freeOnly
+    $('raidMatch').hidden=!available
+    if(available&&select)health.value='raid'
+    else if(!available&&health.value==='raid')health.value='repeat'
+    match.querySelector('[type=submit]').textContent=health.value==='raid'?'开始讨伐':'开始演武'
   }
-  $('rivals').onchange=matchMode
+  match.onchange=e=>raidChoice(e.target.name==='foe')
   function rivals(){
     const current=s.battle.enemies[0].monsterId
     const ids=opponents[district.value]
     $('rivals').innerHTML=ids.map(id=>{
       const name=catalog.monsters[id].name
-      return '<label title="'+html(name)+'"><input type="radio" name="foe" value="'+id+'" aria-label="'+html(name)+'">'+
+      return '<label class="'+(isPracticeRaid(id)?'raid':'')+'" title="'+html(name)+'"><input type="radio" name="foe" value="'+id+'" aria-label="'+html(name)+'">'+
         '<img alt="" src="'+likeness(id)+'"><span>'+shortName(name)+'</span></label>'
     }).join('')
     match.elements.foe.value=ids.includes(current)?current:ids[0]
-    matchMode()
+    raidChoice(false)
     $('rivals').scrollTop=0
   }
   district.onchange=rivals
@@ -184,7 +186,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const b=s.battle
     district.value=catalog.monsters[b.enemies[0].monsterId].zone
     match.elements.phase.value=trip.startPhase
-    match.elements.health.value=trip.mode
+    match.elements.health.value=b.sparring
     rivals()
     picker.showModal()
     $('rivals').querySelector(':checked').parentNode.scrollIntoView({block:'nearest'})
@@ -508,9 +510,9 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const previousTop=last?.classList.contains('imageList')?last.scrollTop:0
     partyStatus(b)
     if(trip.style){
-      const raid=trip.mode==='raid'
-      $('turn').innerHTML='<span>'+(raid?'讨伐 · 第 '+b.turn+' 回合':'演武场')+'</span><em>不计入进度</em>'
-      const u=b.enemies[0],endless=b.sparring==='infinite',mode=endless?'∞ 无限血量':raid?html(G.nextBlow(s,u)?.name||intent?.name||'讨伐'):'击败重生'
+      const raid=b.sparring==='raid',u=b.enemies[0],endless=b.sparring==='infinite'
+      $('turn').innerHTML=raid?'<span>讨伐</span><b>'+b.turn+'</b><em>不计入进度</em>':'<span>演武场</span><em>不计入进度</em>'
+      const mode=raid?html(u.shattered?'打断成功':G.nextBlow(s,u)?.name||intent?.name||'行动'):endless?'∞ 无限血量':'击败重生'
       $('adversaries').innerHTML=button('opponents','<span class="rivalName">'+shortName(u.name)+'</span><strong>换敌</strong>'+
         (endless?'<span class="hp"><span>伤害 <b data-tally>'+b.damageDealt+'</b></span>'+bar(1,1)+'</span>':
           hp(u.instanceId,u.hp,u.maxhp,catalog.monsters[u.monsterId].thresholds))+
@@ -611,8 +613,9 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     end.innerHTML='<span>结束回合</span><small>'+speedText+'</small>'
     end.classList.toggle('needed',!b.hand.some((_,i)=>!G.cardReason(s,i))&&!end.disabled)
     if(trip.trial){
-      $('remedies').innerHTML=button('free','自由试招')+(trip.mode==='raid'?
-        button('retryRaid','重新挑战'):button('watch','连招演示')+button('deal','重新发牌'))
+      $('remedies').innerHTML=button('free','自由试招')+(b.sparring==='raid'?
+        (trip.actor?'':button(trip.custom?'deal':'custom',trip.custom?'流派牌组':'我的牌组'))+button('retryRaid','重新挑战'):
+        button('watch','连招演示')+button('deal','重新发牌'))
       return
     }
     const potionWhy=overheated(b)?heatLock:b.potionUsed?'本回合已用药':s.potions<=0?'没有回复药':s.hp>=s.maxhp?'生命已满':''
@@ -860,7 +863,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     notice(card?translate('Play the highlighted card, or skip guidance.','请打出高亮的牌，或跳过教学。'):translate('Finish this step, or skip guidance.','请先完成当前步骤，或跳过教学。'))
   }
   function act(action,releaseRect){
-    if(!s.battle||teaching()||action.type==='selectEnemy'&&duel.waveHandoff)return
+    if(trip.receipt?.raid||!s.battle||teaching()||action.type==='selectEnemy'&&duel.waveHandoff)return
     if(duel.locked){
       if(!canLink())return
       if(action.type==='play'){
@@ -1028,7 +1031,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
     const tagline=(c.assistant&&(c.assistant==='juzo'?'重藏':G.partyAssists.profiles[c.assistant].name)+' · 助战')||c.bond||(c.awakening?'魂卡 · 化身':c.aspect?G.forms.byBoss[c.aspect].lord:'')||c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
       warning:'转 阶 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
-      intro:monster?.practiceOnly?'RAID · 讨伐':isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':trip.actor?.name||'银 绫'
+      intro:isPracticeRaid(boss)?'RAID · 讨伐':isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':trip.actor?.name||'银 绫'
     }[c.kind])
     skill.innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
     if(c.assistant==='juzo')skill.insertAdjacentHTML('afterbegin','<img class="postAssistPortrait" src="./art/awakening/juzo-standing.webp" alt="重藏">')
@@ -1210,17 +1213,21 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function result(){
     const r=trip.receipt
     if(!r)return
-    const won=r.outcome==='win',loot=gains(r),jump=r.levelAfter>r.levelBefore
+    const won=r.outcome==='win',loot=r.raid?[]:gains(r),jump=r.levelAfter>r.levelBefore
     const chips=(list,label)=>'<div class="prizes" tabindex="0" aria-label="'+label+'">'+list.map(v=>'<span>'+v+'</span>').join('')+'</div>'
-    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):translate('Defeat','战败'))+
-      '</h2><div class="line"></div><p>'+(won||trip.style?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:fatal(r.blow))+'</p>'+
-      (trip.style?'<p>演武讨伐 · 不消耗道具，不计入进度</p>'+button('retryRaid','重新挑战','primary')+button('exitPractice','退出演武'):
+    $('resolution').innerHTML=r.raid?
+      '<small>'+html(regions[r.zone].name)+'　·　'+html(r.monster)+'　·　第 '+r.turns+' 回合</small><h2>'+(won?'讨伐成功':'败退')+
+      '</h2><div class="line"></div><p>造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken+'</p>'+
+      '<p>打断蓄力 '+r.breaks+' 次　·　不计入主线</p><div class="raidActions">'+
+      button('retryRaid','再次挑战','primary')+button('exitPractice','退出演武')+'</div>':
+      '<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):translate('Defeat','战败'))+
+      '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:fatal(r.blow))+'</p>'+
       (won?chips(loot,'战利品')+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
         feats(r,translate)+ // 下一行只给停在旧版胜利画面的存档用
         (r.masteryReward?'<p>武器熟练度　'+html(r.masteryReward.xp||r.masteryReward.amount||r.masteryReward.gained||'已提升')+'</p>':''):
         setbackLines(chips))+
-      button('continue',won?'继续探索':translate('Return to checkpoint','归返'),'primary'))
+      button('continue',won?'继续探索':translate('Return to checkpoint','归返'),'primary')
     hud.classList.add('resolved')
     $('resolution').hidden=false
     $('resolution').querySelector('button').focus({preventScroll:true})
@@ -1375,8 +1382,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     end();reset(saved);fieldUI();coach.altar()
   }
   function practiceTip(){
-    if(trip.mode==='raid')return '讨伐有胜负 · 破紫盾可打断蓄力 · 破茧和终结技对盾造成三倍伤害'
     if(trip.actor?.freeOnly)return touch?'左下切换流派 · 轻触看牌 · 再点或上滑出招':'1–'+s.battle.hand.length+' 试招 · 左下切换流派 · Esc 返回场地'
+    if(s.battle.sparring==='raid')return '讨伐中不自动回血　·　终结技削紫盾 ×3　·　破盾打断蓄力'
     if(trip.trial)return '热量试战　·　空格结束回合'
     if(trip.actor&&trip.style==='twilight')return '双曙升温 · 点月门获得护盾 · 金篱将护盾转为日影'
     if(['oboro','lotus'].includes(trip.style))return '每回合固定起手。送墓和追击会移动实际卡牌；选「流派试战」按普通规则抽牌。'
@@ -1413,14 +1420,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       }
       if(['auto','potion','endTurn','target'].includes(type))return lessonNotice()
     }
-    if(type==='retryRaid'&&trip.mode==='raid'&&!duel.locked){
-      duel.close()
-      trip.match();s=trip.state
+    if(type==='retryRaid'&&!duel.locked&&(trip.receipt?.raid||s.battle?.sparring==='raid')){
+      demo=false;duel.close();trip.match();s=trip.state
       $('numbers').replaceChildren()
-      begin()
-      return
+      return begin()
     }
-    if(trip.style&&trip.receipt&&!['exitPractice','skip'].includes(type))return
+    if(trip.receipt?.raid&&type!=='exitPractice'&&type!=='skip')return
     if(type==='roster'&&trip.style)return characters()
     if(type==='exitPractice'&&trip.style){
       const touring=!!training?.origin
@@ -1466,7 +1471,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(trip.style){
       if(duel.locked)return
       if(type==='free')return rehearsal(true,false)
-      if(type==='deal'||type==='watch'||type==='custom')return rehearsal(false,type==='watch',trip.trial?undefined:type==='custom')
+      if(type==='deal'||type==='watch'||type==='custom')return rehearsal(false,type==='watch',trip.trial&&s.battle.sparring!=='raid'?undefined:type==='custom')
       if(type==='endTurn')return act({type:'endTurn'})
       return
     }
@@ -1564,7 +1569,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(e.target===hand||drag)return
     const button=e.target.closest('[data-act]')
     if(button)return command(button.dataset.act)
-    if(!s.battle||!canLink()||duel.waveHandoff)return
+    if(trip.receipt?.raid||!s.battle||!canLink()||duel.waveHandoff)return
     if(selection>=0)command('cancel')
     const target=duel.pick(e.clientX/hud.clientWidth,e.clientY/hud.clientHeight)
     if(target>=0&&(!trip.style||s.battle.enemies.length>1))command('target '+target)
@@ -1582,7 +1587,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       return !!name
     }
     if(teaching())return true
-    if(trip.style&&trip.receipt){
+    if(trip.receipt?.raid){
       if(!duel.locked&&['Tab','Enter','Space'].includes(k))return false
       if(k==='Escape')command('exitPractice')
       else if(!e.repeat&&['Enter','Space'].includes(k))duel.skip()

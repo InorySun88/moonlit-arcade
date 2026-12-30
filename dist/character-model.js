@@ -37,6 +37,7 @@ export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
   const required=id==='akari'?['Idle','Walk','Run','Draw','Sheathe','Butterfly','Expressions','Blink','Portrait','E01','E02','E03','E04','E05','E06','E07','E08']:
     id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
+    id==='raid_vesperlich'?['Idle','Walk','Run','Rake','StarLance','Syzygy','Guard','Chant','Eclipse','Inversion','Hurt','Recover','Fall']:
     id==='moonbreaker'?['Idle','Walk','Run','Swipe','DoubleRake','Gore','Guard','Roar','Sunder','Hurt','Recover','Fall']:
     id==='raid_rimepyre'?['Idle','Walk','Run','Snap','TwinBite','TailSweep','Guard','Charge','Plunge','Crossfire','Hurt','Recover','Fall']:
     id==='lord_6'?['Idle','Invitation','Recover','Expressions','Kata_aspect_6_18']:
@@ -44,6 +45,7 @@ export async function readCharacterModel(id,tier,signal){
     plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
   const bones=id==='akari'?['Pelvis','Neck','Head','RightHand','LeftHand','Asanagi','Yunagi','RightHanger','LeftHanger']:
     id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
+    id==='raid_vesperlich'?['Waist','Head','Palm_L','Index2_L','Palm_R','Long2_R','Train_3','Meridian','Nova','Ray','Trace3']:
     id==='moonbreaker'?['Pelvis','Head','Jaw','Paw_R','Paw_L','HindPaw_R','HindPaw_L','Tail6']:
     id==='raid_rimepyre'?['Chest','FrostHead','AshHead','FrostJaw','AshJaw','FrostBreath','AshBreath','Wing_L','Wing_R','Paw_L','Paw_R','Tail13']:
     id==='lord_6'?['Origin','Stem','LeftHand','RightHand','Vine0','Vine40']:undefined
@@ -253,7 +255,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   let joints=null,reeled=[] // the bones that give way when she is struck
   const turned=new T.Quaternion(),boots=new WeakMap()
   let rememberPracticePose=false
-  const keepUntilReady=id==='moonbreaker'||id==='raid_rimepyre'||id==='akari'||id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
+  const keepUntilReady=id==='moonbreaker'||/^raid_/.test(id)||id==='akari'||id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
@@ -317,6 +319,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   }
   // The lower of the two feet: its ankle, or with `soles` the lowest point of the boot itself.
   function low(){
+    if(!settle.feet.length)return 0 // floating rig
     let y=Infinity
     for(const {bone,points} of settle.feet){
       bone.updateWorldMatrix(true,false)

@@ -292,6 +292,10 @@ function campaign(seed,kind,route){
     shortcuts:j.map.curtain.seals.filter(g=>g.open).length,starter,chests,shrines:s.permanent.prayerShrines||[],acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,
     roaming:battles.filter(b=>b.kind==='roaming').length,fixed:battles.filter(b=>b.kind==='fixed').length,
     final:battles.at(-1),fail:done?null:battles.at(-1),battles:[...battles]}
+  // A fresh run of the actual main route never includes a stop in Peony Court.
+  assert(!s.souls.red.soul_lord_0&&!s.bossCopies.boss_lord_0&&!s.permanent.first_secret_0_3)
+  assert(!G.partyAssists.roster(s).some(p=>p.id==='lord_0'))
+  if(done)assert(s.bosses['0:26']&&s.relics.includes('月影钥匙')&&s.regionMarks.key_moon)
   if(done&&process.argv.includes('--witness')){
     assert.equal(kind,'completion')
     j.leave()

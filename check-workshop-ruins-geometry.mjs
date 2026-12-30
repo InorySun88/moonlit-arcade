@@ -230,7 +230,11 @@ for(const f of m.curtain.ruins.flights)for(const [from,to]of [[f.low,f.high],[f.
 }
 console.log('All real switchbacks steer both directions from each foot, through the mid-deck and along the elbows.')
 
-assert.equal(m.curtain.ruins.drops.length,7)
+const endpoint=t=>t.id+':'+(t.zone.cells.indexOf(t)+1)
+const expectedDrops=['987:1→956:1','944:2→915:3','940:4→910:6','910:3→881:3',
+  '924:1→892:2','865:1→830:3','927:1→898:2']
+if(m.curtain.ruins.clockFrame)expectedDrops.push('930:1→910:1')
+assert.deepEqual(m.curtain.ruins.drops.map(d=>endpoint(d.high)+'→'+endpoint(d.low)).sort(),expectedDrops.sort())
 for(const d of m.curtain.ruins.drops){
   const lip=fallPose(d,0),land=fallPose(d,1),q=p(d.high);
   assert(move(q,lip.x,lip.z,150),'blocked approach to drop '+d.high.id+'→'+d.low.id)

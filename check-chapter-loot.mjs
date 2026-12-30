@@ -121,6 +121,9 @@ for(const seed of [14,221,4027]){
   for(const g of wall.seals){
     if(g.ruinBlocked){
       assert(g.edge.ruinBarrier&&!g.open)
+    }else if(g===wall.mailReturn){
+      assert(run.enter(g.trigger,0)?.ok);assert.notEqual(run.prompt(),'抽开邮袋侧闸的内闩')
+      assert(!g.open) // room-centre inspection is not an operation from the bolt
     }else if(g.trigger.id===604){
       assert.equal(g.back.id,600)
       assert(!run.enter(g.trigger,0).ok&&!g.open) // Name Register lies wholly behind the tide ward.

@@ -466,6 +466,29 @@ const gatePlinths=[]
   assert.deepEqual([...rooms].sort(),[],'outdoor scenery inside rooms')
   assert(planted.filter(o=>o.x>0).length>=62*6)
 }
+// Test the actual assembled door from both sides. Collision alone would miss
+// the old lancet overlay projecting into the player's head and shoulders.
+{
+  const g=w.mailReturn,{x,z}=g.edge,p=new T.Vector3(x,0,z+.98),ray=new T.Raycaster()
+  const bars=scene.getObjectByName('Outer Wall · '+g.name)
+  const drawn=()=>scene.children.filter(o=>o.visible&&(o.name==='Castle masonry'||o===bars))
+  const hit=(meshes,u,y,sign)=>{
+    ray.set(new T.Vector3(x+u,y,z+.72*sign),new T.Vector3(0,0,-sign))
+    ray.near=0;ray.far=1.44;return ray.intersectObjects(meshes,false).length>0
+  }
+  for(const open of [false,true]){
+    g.open=open;castle.update(p);scene.updateMatrixWorld(true)
+    assert.equal(bars.visible,!open)
+    const meshes=drawn()
+    for(const sign of [-1,1]){
+      assert.equal(hit(meshes,.03,1.18,sign),!open,'live bolt at chest height')
+      if(open)for(const [u,h] of [[-.30,.45],[.28,1.65],[-.24,2.12]])
+        assert(!hit(meshes,u,h,sign),'opaque overlay left in the open mail passage')
+      assert(hit(meshes,1.08,1.35,sign)&&hit(meshes,0,2.65,sign),'missing jamb or lintel')
+    }
+  }
+  g.open=false;castle.update(p)
+}
 // The other two guards remain compulsory even with every side door open.
 for(const g of w.seals)g.open=g!==w.tree
 for(const id of [840,37]){

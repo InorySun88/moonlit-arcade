@@ -122,6 +122,9 @@ export function wallFloor(z){
 
 // Finish the turn before pointing across a narrow stair rail or a door jamb.
 export function wallAim(p,t,to){
+  const slot=t.mailReturn
+  if(slot?.open&&(t===slot.trigger?slot.back:slot.trigger)===to)
+    return {x:slot.edge.x,z:Math.abs(p.x-slot.edge.x)>.28?t.z:to.z}
   return Math.abs(t.x===to.x?p.x-t.x:p.z-t.z)>.65?t:to
 }
 
@@ -150,6 +153,20 @@ export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
     }
     return seal
   })
+  // The dispatch shutter cuts only the western side of ONE bay. Both rooms
+  // also meet at a second, uninterrupted wall; their central fittings stay put.
+  const from=zones.get(641).cells.at(-1),to=zones.get(637).cells.at(-1)
+  const face=walls.find(e=>e.cell===from&&e.other===to)
+  const slab=face.block,half=.75,x=face.x-2.5,clearance=2.4
+  const edge={...face,x}
+  const mailReturn={key:'deadLetterReturn',name:'邮袋侧闸',trigger:from,back:to,edge,clearance,
+    piers:[[face.x-slab.rx,x-half],[x+half,face.x+slab.rx]]}
+  face.seal=edge.seal=from.mailReturn=to.mailReturn=mailReturn
+  // No solid footprint outside the old wall. Keep the grate, each pier and
+  // the minimap aperture tied to the same interval, including on Continue.
+  for(const [l,r] of mailReturn.piers)block((l+r)/2,face.z,(r-l)/2,slab.rz,slab.top).layer=face.base
+  Object.assign(slab,{x,rx:half,top:clearance,gate:mailReturn})
+  seals.push(mailReturn)
   const [outer,royal,clock,tree,cooper]=seals
   // The grate and its saved 750-85 seal never move. Its existing brass
   // pull now mounts just inside the Rain Curb, off the lamp-room loop.
@@ -216,7 +233,7 @@ export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
   const observatory=makeObservatoryShutters(barricade,zones)
   const devices=[gate,postern,sluice,...seals,...ladders,winch,breach,...tideSeals]
   for(const g of devices)g.open=false
-  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,depthSeal,tideSeals,jump,seals,observatory,ladders,mirrors,devices,revision:0}
+  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,mailReturn,depthSeal,tideSeals,jump,seals,observatory,ladders,mirrors,devices,revision:0}
 }
 
 export function postGuards(map,nodes,court){
@@ -247,6 +264,7 @@ export function operateWall(wall,g,inside=false){
     g===wall.clock?'占星工坊正门已开。西侧的老树向裂谷倾斜。':
     g===wall.tree?'老树横倒在地裂上，可以沿树干往返外城门和内城门了。':
     g===wall.breach?'重藏轰开了北墙。穿过缺口就是王家工坊。':
+    g===wall.mailReturn?'邮袋侧闸已开，可以直接走回旧军邮站。':
     g.ruin?g.name+'已解锁，可以往返。':
     g.foot?g.name+'已放下，可沿梯往返。':
     g.name+'已开。穿门可回到'+g.back.zone.name+'。'

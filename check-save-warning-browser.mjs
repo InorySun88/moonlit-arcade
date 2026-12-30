@@ -53,8 +53,9 @@ async function fillStorage(page,{retained,key,approach,pad,spare}){
 }
 
 export const quotaFixturePath='/quota-fixture'
-export async function checkBattleSaveNotice(browser,url,run,saveSlot,{serverRoutes=false}={}){
-  const fixtures={}
+export async function checkBattleSaveNotice(browser,url,run,saveSlot,{serverRoutes=false,quotaShard='both'}={}){
+  assert(['both','challenge','all-cards'].includes(quotaShard),'Unknown quota shard')
+  const fixtures={},completed=[]
   // Walk two real new games up to the tutorial encounter; no hand, HP, battle or save injected into game code.
   for(const mode of ['challenge','all-cards']){
     const key=saveSlot(mode),store=new Map()
@@ -79,7 +80,15 @@ export async function checkBattleSaveNotice(browser,url,run,saveSlot,{serverRout
     const old=saveSlot(mode).replace('.v8','.v6')
     retained[old]=battle;retained[old+'.backup']=approach
   }
+  // Cross-mode v6 originals/backups and both preferences must be present even in a single-mode run.
+  const archives=['challenge','all-cards'].flatMap(m=>{
+    const k=saveSlot(m).replace('.v8','.v6');return [k,k+'.backup']
+  })
+  for(const k of [...archives,'eclipse.moonlit.camera.distance','eclipse.moonlit.wet-reflections']){
+    assert(typeof retained[k]==='string'&&retained[k].length>0,'Missing protected quota fixture: '+k)
+  }
   for(const [mode,{approach}] of Object.entries(fixtures)){
+    if(quotaShard!=='both'&&quotaShard!==mode)continue // both v6 archives above remain part of every scenario
     const ctx=await browser.newContext({viewport:{width:864,height:414},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
     try{
       const page=await ctx.newPage(),key=saveSlot(mode),pad='qa.save-notice.temporary-space'
@@ -139,7 +148,9 @@ export async function checkBattleSaveNotice(browser,url,run,saveSlot,{serverRout
       assert.deepEqual(errors,[])
       console.log(mode+': native quota warning visible in tutorial battle, last good Continue and successful retry verified.')
     }finally{await ctx.close()}
+    completed.push(mode) // the browser assertions and cleanup both succeeded
   }
+  if(quotaShard==='challenge')return completed
   // A newly started campaign can also fail its very first exploration save.
   // Use a separate disposable origin context; no deletion or fake exception.
   const mode='all-cards',ctx=await browser.newContext({viewport:originalSize,isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:'reduce'})
@@ -161,5 +172,6 @@ export async function checkBattleSaveNotice(browser,url,run,saveSlot,{serverRout
     assert(await page.evaluate(archive=>Object.entries(archive).every(([k,v])=>localStorage.getItem(k)===v),retained))
     console.log('New campaign: real quota failure retains all archive keys and keeps the exploration warning clear of controls.')
   }finally{await ctx.close()}
-
+  completed.push('first-failure')
+  return completed
 }

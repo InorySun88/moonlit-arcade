@@ -12,7 +12,8 @@ import {awakening} from './awakening.js'
 import {ladderAxis,reachableLip,ruinLookout} from './workshop-ruins.js'
 import {worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
 import {leapRide} from './leap.js'
-import {createJourney,saveSlot} from './rpg.js'
+import {stairAscent,onStair} from './stair-ascent.js'
+import {createJourney,saveSlot,restoreCell} from './rpg.js'
 import {avenueGuide,avenueTreeRevision} from './chapter-two-route.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
@@ -22,7 +23,7 @@ import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,loadEnemyWing,solidKit,fade} from './geometry.js'
-import {createYinling,portraitMaps,reflectionBounds} from './yinling.js'
+import {createYinling,portraitMaps,reflectionBounds,explorationRunSpeed,explorationRunReach} from './yinling.js'
 import {playableYinling,readYinling} from './yinling-model.js'
 import {votiveAt,framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
@@ -135,17 +136,30 @@ async function boot(){
       list.finish()
     }
   }
-  function mount(area){
-    if(map===area)return
-    // Discard only area-owned GPU resources. Character, atlas textures and lighting stay resident.
+  // Discard only area-owned GPU resources. Character, atlas textures and lighting stay resident.
+  function disposeArea(group){
     const garbage=new Set()
-    layer.traverse(o=>{
+    group.traverse(o=>{
       if(o.isInstancedMesh)garbage.add(o)
       if(o.geometry)garbage.add(o.geometry)
       if(o.material)garbage.add(o.material)
     })
-    layer.clear()
+    group.clear()
     for(const resource of garbage)if(!shared.has(resource))resource.dispose()
+    return garbage
+  }
+  // Used only for a rejected save inside one of the two new cache openings.
+  // Rebuild the previous furnished collision offscreen; never mount it as play.
+  function checkPriorCachePose(prior,p,id){
+    const group=new T.Group()
+    try{
+      buildCastle(group,prior,kit,lights)
+      return restoreCell(prior,p)?.id===id
+    }finally{disposeArea(group)}
+  }
+  function mount(area){
+    if(map===area)return
+    const garbage=disposeArea(layer)
     if(map){
       // The scene has finished its frame. Drop the departing district before
       // building its replacement, without flushing the post-process scene.
@@ -198,7 +212,7 @@ async function boot(){
     }
   }
   const saveKey=saveSlot(mode)
-  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice)
+  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice,checkPriorCachePose)
   addEventListener('storage',e=>{
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
   })
@@ -442,6 +456,8 @@ async function boot(){
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
   let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false
   let boom=1,stairBoom=1,stairLift=0
+  const climbStairs=stairAscent()
+  let lastStairHop=-1
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner,takeCourtBoss:events.takeCourtBoss})
@@ -455,6 +471,7 @@ async function boot(){
   const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=(saved,area=trip.map)=>{
+    climbStairs.cancel()
     mount(area)
     vista=null
     yaw=saved.yaw
@@ -601,7 +618,7 @@ async function boot(){
   }
   function syncSprint(){ $('run').setAttribute('aria-pressed',String(view==='free'?touchSprint:sprint)) }
   function setView(mode,short){
-    if(mode!=='walk'){entrance=null;leaveLookout()}
+    if(mode!=='walk'){climbStairs.cancel();entrance=null;leaveLookout()}
     view=mode
     if(mode==='title')sprint=touchSprint
     syncSprint()
@@ -621,12 +638,13 @@ async function boot(){
   function cover(){
     $('play').disabled=trip.blocked&&!trip.readFailed
     const needRetired=!demo&&retiredGate.needed
-    $('play').lastElementChild.textContent=trip.readFailed?txt('Check saves','检查存档'):trip.blocked?txt('Save protected','已保护存档'):trip.incompatible?txt('New game','开始新游戏'):
+    $('play').lastElementChild.textContent=trip.readFailed?txt('Check saves','检查存档'):trip.blocked?txt('Save protected','已保护存档'):trip.cacheSaveDeletion?txt('Delete incompatible save','删除不兼容旧档'):trip.incompatible?txt('New game','开始新游戏'):
       trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
     $('campaignModeDetail').classList.toggle('incompatible',trip.incompatible||trip.blocked||needRetired)
     caption('campaignModeDetail',trip.blocked&&!trip.readFailed?txt(...trip.saveNotice):
       needRetired?txt('Check and remove incompatible old saves before entering.','进入前须检查并删除不兼容旧档。'):
       trip.readFailed?txt('Local save could not be read. Check storage access and retry.','无法读取本机存档，请检查存储权限后重试。'):
+      trip.cacheSaveDeletion?txt('Workshop floor changed. You must delete this mode’s incompatible save before starting a new game. Other saves and backups are kept.','工坊地形已更新。须删除本模式不兼容的旧主档才能开始新游戏；其他存档及备份会保留。'):
       trip.replacing?txt('Incompatible save. In a new game, taking the blade or skipping replaces it.','存档不兼容。开始新游戏后，接刀或跳过开场将覆盖此档。'):
       trip.incompatible?
       txt('Old save kept. Cannot continue. Choose New game.','旧档不兼容，已保留。请选择「开始新游戏」。'):
@@ -673,6 +691,13 @@ async function boot(){
     }
     if(trip.blocked||(!trip.awakening||art?.failed)&&waitForArt(enter))return
     if(!trip.checkArrival(mount))return title()
+    if(trip.cacheSaveDeletion){
+      if(!window.confirm(txt(
+        'Permanently delete this mode’s incompatible save and start a new game? Its backup, the other mode and settings are kept. Cancel stays at the title.',
+        '永久删除本模式不兼容的旧主档，并开始新游戏？此档备份、另一模式及设置会保留；取消则留在标题页。')))return
+      if(!trip.deleteCacheSave())return cover()
+      cover()
+    }
     if(trip.replacing&&!window.confirm(txt(
       'Replace this mode’s unreadable save when you take the blade or skip the opening? Backups and older saves are kept.',
       '接刀或跳过开场时将覆盖本模式无法继续的存档。旧版存档和备份会保留。确认开始新游戏？')))return
@@ -684,6 +709,7 @@ async function boot(){
     if(!paused())graphics.focus({preventScroll:true})
   }
   function free(){
+    if(climbStairs.active)return
     if(view==='free')return title()
     if(waitForArt(free))return
     trip.suspend()
@@ -860,6 +886,8 @@ async function boot(){
     vista=null
     play.fieldUI()
   }
+  const stairContext=()=>view==='walk'&&trip.active&&!tour&&!demo&&!ride&&!duel.active&&!standModel&&!atPost()&&!story.open&&!regionLoading.active
+  const stairAllowed=()=>stairContext()&&!paused()&&!vista&&!portrait
   const stairLead=1.38,stairClearance=.30
   // Check the authored footprint at the player's level, not an entire stair tile.
   function flightAt(s,margin){
@@ -1104,6 +1132,7 @@ async function boot(){
   }
   const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
   const blocksStep=(x,z,from,onPrayer)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||gunner.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from,onPrayer)
+  const campaignFoot=()=>view==='walk'&&trip.active&&!tour&&!demo&&!ride&&!duel.active&&hero===yinling
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -1114,6 +1143,23 @@ async function boot(){
     if(standModel&&view==='walk')return
     const run=view==='walk'?sprint:touchSprint||held.has('ShiftLeft')||held.has('ShiftRight')
     const v=active('KeyW')-active('KeyS')-stick.z, h=active('KeyD')-active('KeyA')+stick.x
+    // Translation and facing belong to the current flight until its true upper
+    // landing. The camera still consumes all of its normal independent input.
+    if(climbStairs.active){
+      if(!stairContext()||!climbStairs.matches(map,player))climbStairs.cancel()
+      else if(paused())return 0
+      else{
+        let prayerExit=false
+        const mark=()=>{prayerExit=true}
+        const jumped=climbStairs.advance(dt,map,player,(x,z,p)=>blocksStep(x,z,p,trip.waitingPrayer?mark:undefined))
+        if(jumped){
+          heading=jumped.heading;turn=0;velocity.setScalar(0)
+          walkSpeed=intent=jumped.speed
+          if(prayerExit)stopAtPrayerExit()
+          return jumped.metres
+        }
+      }
+    }
     if(v||h||turnKey||active('ArrowUp')||active('ArrowDown')){
       entrance=null
       leaveLookout()
@@ -1125,12 +1171,15 @@ async function boot(){
     }
     const travel=forward().multiplyScalar(v*(view==='free'?cos(pitch):1)).addScaledVector(right(),h)
     if(view==='free')travel.y=v*sin(pitch)+active('KeyE')-active('KeyQ')+active('Space')-active('KeyC')
-    travel.clampLength(0,1).multiplyScalar(view==='free'?(run?14:4.5):(run?4.15:1.69))
+    // Only the campaign player runs faster. Keep the authored pace on stair treads.
+    const runSpeed=run&&campaignFoot()?lerp(explorationRunSpeed,4.15,hero.stride.stairs):4.15
+    travel.clampLength(0,1).multiplyScalar(view==='free'?(run?14:4.5):(run?runSpeed:1.69))
     // Brake into a sharp pivot, then drive out along the new heading.
     if(view==='walk'&&(v||h)){
       const angle=Math.abs(wrap(Math.atan2(travel.x,travel.z)-heading))
       travel.multiplyScalar(1-.81*fade(angle,.73,2.58))
     }
+    climbStairs.observe(map,player,travel)
     velocity.lerp(travel,response(dt,view==='free'?10:13))
     if(velocity.lengthSq()<.0001)velocity.set(0,0,0)
     if(view==='free'){
@@ -1160,6 +1209,10 @@ async function boot(){
       const pivot=clamp(response(dt,16)*delta,-13.2*dt,13.2*dt)
       heading+=pivot
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
+      if(!blocked&&stairAllowed()&&climbStairs.begin(map,player,a,travel)){
+        heading=Math.atan2(climbStairs.flight.dx,climbStairs.flight.dz)
+        velocity.setScalar(0);turn=0
+      }
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
       if(prayerExit)stopAtPrayerExit()
       return moved // includes braking after key/stick release; excludes blocked motion, rides and camera drift
@@ -1196,6 +1249,7 @@ async function boot(){
   // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
+    if(climbStairs.active&&(!stairContext()||!climbStairs.matches(map,player)))climbStairs.cancel()
     if(actorShot&&story.open){
       const shot=actorShot,finished=shot.clip.tick(elapsed,shot.progress)
       world.update(camera.position,0,camera,player.y)
@@ -1206,7 +1260,7 @@ async function boot(){
     if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
     if(!duel.active){
-      let footDistance=0
+      let footDistance=0,stairFrame=false
       if(ride){
         const done=ride(elapsed,player,camera)
         if(!ride.turnback)walkSpeed=intent=ride.leap?.speed||0
@@ -1242,13 +1296,17 @@ async function boot(){
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
         }
       }else if(!atPost()){
+        stairFrame=view==='walk'&&(climbStairs.active||onStair(map,player))
         footDistance=move(dt)||0
+        stairFrame||=view==='walk'&&(climbStairs.active||onStair(map,player))
         frameCamera(dt)
       }
       if(!ride&&!atPost()){
         stamp()
         if(view==='walk'&&!tour&&trip.active){
-          play.walk(player,yaw,!vista&&!paused()?footDistance:0)
+          // Random risk only: entering a room, quest gates and visible scripted
+          // enemies keep the normal route. Do not clear stored/accumulated risk.
+          play.walk(player,yaw,!stairFrame&&!vista&&!paused()?footDistance:0)
           if(map.curtain?.ruins&&trip.state.node===791&&
              trip.observeForge(player,yaw,!ride&&!vista&&!portrait&&!paused()&&!duel.active?camera:null,dt))play.fieldUI(true)
           if(trip.state.node===493&&map.curtain?.ruins&&!vista&&!paused()&&!duel.active&&
@@ -1335,7 +1393,14 @@ async function boot(){
     // The title and normal play use Field, including every combat view. The
     // close-up camera can request Portrait without delaying input or battle.
     hero.detail?.(!!portrait&&onFoot&&hero.root.visible&&hero.rig.visible,false)
-    if(standModel){
+    if(!climbStairs.pose)lastStairHop=-1
+    if(climbStairs.pose&&stairContext()){
+      const hop=climbStairs.pose
+      hero.root.position.y+=hop.lift
+      hero.pose(time,dt,0,0,look,0,null,0)
+      hero.leap(hop)
+      if(hop.sequence!==lastStairHop){audio.step();lastStairHop=hop.sequence}
+    }else if(standModel){
       if(combatPreview&&tour?.standing){
         poseFace();combatPreview.draw(time,motion.checked)
         const label=combatPreview.label(txt)
@@ -1343,7 +1408,7 @@ async function boot(){
       }
       else if(demo==='sakuya')poseFace()
     }
-    else if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
+    else if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0,campaignFoot()?explorationRunReach(walkSpeed):1))audio.step()
     tour?.actor?.walk(time,dt,walkSpeed)
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
@@ -1519,7 +1584,7 @@ async function boot(){
     }
     story.onclose=()=>{wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
     play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,
-      partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+      fieldLocked:()=>climbStairs.active,partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.
@@ -1614,6 +1679,7 @@ async function boot(){
       return true
     }
     function go(area,pos,facing,name,method='atlas'){
+      if(climbStairs.active){hint(txt('Finish this stair first.','先上完这段楼梯。'));return}
       const visit=chart.open&&preview()
       const walking=chart.open&&(map.chapel||area.chapel?'礼拜堂':map.vintage||area.vintage?'北窖':'')
       // A tour launched from a campaign may not jump behind its tide seal. The

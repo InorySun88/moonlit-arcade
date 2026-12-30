@@ -17,6 +17,11 @@ const east=[
  [58,57,956,987,1,'drop'],[56,53,915,944,0,'drop'],[53,59,906,936,3,'beam'],
  [54,55,910,940,2,'drop'],[54,54,881,910,0,'drop'],[58,57,899,922,1,'stair'],
  [59,53,892,924,3,'drop']]
+// Optional branches drop back to floors already reached on the way in. The original
+// lower routes and chambers stay intact. There is no reverse climb or new lock.
+const cacheReturns=[
+ [58,32,830,865,1,'drop','沿残花架落回夜祷回廊'],
+ [59,58,898,927,2,'drop','沿断秤架落回浮箭阶']]
 export const noReveal=new Set([758,779,784,794,835,836,838,839,864,865,868,869,
  873,896,897,903,904,958,959,988])
 // The impact entered above the west gate. Its cone widens towards the roof.
@@ -58,14 +63,14 @@ export function ruinLinks(set,key,old){
 export function axis(p,x,z){switch(p.rot){case 0:return [x,z];case 1:return [-z,x];case 2:return [-x,-z];default:return [z,-x]}}
 export function worldPoint(p,x,z,y){const [a,b]=axis(p,x,z);return {x:p.low.x+a,z:p.low.z+b,y}}
 function local(p,x,z){const a=x-p.low.x,b=z-p.low.z;switch(p.rot){case 0:return [a,b];case 1:return [b,-a];case 2:return [-a,-b];default:return [-b,a]}}
-export function installPassages(zones,w,arches,walls,block,old){
- const survey=(old?previous:[[53,34,786,815,3,'beam']]).concat(east)
+export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=true){
+ const survey=(old?previous:[[53,34,786,815,3,'beam']]).concat(east,old||!withCacheReturns?[]:cacheReturns)
  const locate=(id,u,v)=>zones.get(id)?.cells.find(t=>t.u===u&&t.v===v),flights=[],drops=[],broken=[]
- for(const [u,v,lo,hi,rot,kind]of survey){
+ for(const [u,v,lo,hi,rot,kind,cacheReturn]of survey){
   const low=locate(lo,u,v),high=locate(hi,u,v);if(!low||!high||high.h-low.h<8)throw Error('Unaligned historic floors '+lo+':'+hi)
   const p={low,high,rot,kind,w:lo<870?'w':'e'};p.path=[];p.holes=[];p.rect=(x1,z1,x2,z2)=>{const[a,b]=axis(p,x1,z1),[c,d]=axis(p,x2,z2);p.holes.push([Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)])}
   if(kind==='drop'){
-   p.from=high;p.to=low;p.name=lo<870?'沿破棚落至下层':'沿折板落至下层';p.delta=high.h-low.h
+   p.from=high;p.to=low;p.name=cacheReturn||(lo<870?'沿破棚落至下层':'沿折板落至下层');p.cacheReturn=!!cacheReturn;p.delta=high.h-low.h
    p.rect(.63,-2.55,3.2,2.87)
    p.path=[[.12,-1.55,high.h],[1.82,-1.1,low.h+p.delta*.5],[2.02,.02,low.h+p.delta*.5],[2.05,1.86,low.h]]
    high.ruinDrop=p;high.drop=low;drops.push(p)

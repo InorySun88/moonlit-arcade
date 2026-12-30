@@ -30,7 +30,7 @@ const fujinoFull={jsonBytes:287896,binBytes:10026360,metadataHash:'c616b23896b85
 // The resident's reviewed Full metadata includes KHR_materials_specular. Three still parses materials.
 const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30d3367f51eac053bd734cb64fd3f1f783eb8dc151be017b098'}
 // The packed Tsubaki export has reviewed quantized and sparse accessors, still parsed by Three.
-const tsubakiFull={jsonBytes:1783296,binBytes:19828448,metadataHash:'83f5348f85f8deb7105097f3ff8219bf0455b192623e92689834d2a785c90a1d'}
+const tsubakiFull={jsonBytes:1802588,binBytes:15129268,metadataHash:'d6800160cb62c767af4b94be4ee36090c8c52b9be440ada3845807d73daf8e6d'}
 const bishopFull={jsonBytes:775284,binBytes:15709168,metadataHash:'c140c992d9db4a8c1fe72a7c286d1ef19ff732d08b88f610ac1c9f477bc5d885'}
 const ziweiFull={jsonBytes:856304,binBytes:15702576,metadataHash:'092c0a6a59c9e867762963a943d0abcafb0050617caedfbb98eeb40542666309'}
 export async function readCharacterModel(id,tier,signal){
@@ -195,7 +195,7 @@ async function parseOwnedViews(loader,json,text,base,source,start){
   try{return await loader.parseAsync(json,base)}finally{loader.unregister(plugin)}
 }
 // Each actor has its own mutable mixer, meshes and skeleton. The HTTP cache can share immutable bytes.
-function discard(asset,district=false){
+export function discard(asset,district=false){
   const owned=new Set(),images=new Set()
   asset.scene.traverse(o=>{
     if(!district&&o.geometry)owned.add(o.geometry)
@@ -535,6 +535,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         }})
         for(const m of materials)material(m)
         host.add(asset.scene);asset.scene.visible=shown
+        if(id==='tsubaki')asset.scene.animations=asset.animations
         // The post owns the weapon mixer and its absolute shot clock.
         if(id==='juzo')asset.scene.animations=asset.animations
         else sample(...last)

@@ -124,6 +124,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const selected=training.fighter.id
     $('trainees').innerHTML=Object.entries(trainees).map(([id,v])=>'<button type="button" data-fighter="'+id+'" aria-pressed="'+(id===selected)+'"><strong>'+v.name+'</strong><small>'+v.weapon+(id===selected?' · 重试':'')+'</small></button>').join('')
     $('practiceGesture').hidden=!training.fighter.actor?.flourish
+    $('practiceGesture').textContent=training.fighter.actor?.gesture||'刀镡合蝶'
     $('rosterStatus').textContent=''
     chooserSession=training
     chooser.showModal();$('trainees').querySelector('[aria-pressed=true]').focus()

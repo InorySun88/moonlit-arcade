@@ -13,8 +13,8 @@ globalThis.self??=globalThis
 const dir=new URL('./dist/art/cast/',import.meta.url),file=n=>readFileSync(new URL(n,dir))
 const names=['Tsubaki.glb.gz.1','Tsubaki.glb.gz.2'],original=names.map(file)
 const raw=gunzipSync(Buffer.concat(original)),size=raw.readUInt32LE(12),start=28+size,bin=raw.subarray(start)
-const reviewed=size===1783296&&bin.length===19828448&&
-  createHash('sha256').update(raw.subarray(20,20+size)).digest('hex')==='83f5348f85f8deb7105097f3ff8219bf0455b192623e92689834d2a785c90a1d'
+const reviewed=size===1802588&&bin.length===15129268&&
+  createHash('sha256').update(raw.subarray(20,20+size)).digest('hex')==='d6800160cb62c767af4b94be4ee36090c8c52b9be440ada3845807d73daf8e6d'
 const native=fetch,parse=GLTFLoader.prototype.parseAsync,slice=ArrayBuffer.prototype.slice,bitmap=globalThis.createImageBitmap
 const signal=new AbortController().signal,load=(tier='full',s=signal,id='tsubaki')=>readCharacterModel(id,tier,s)
 const stop=Error('stop at parser boundary'),requests=[]
@@ -50,7 +50,7 @@ try{
     await load();assert.equal(input,'stock','a different export must not use this reviewed layout')
   }else{
     const json=JSON.parse(raw.subarray(20,20+size))
-    assert.deepEqual(json.buffers,[{byteLength:bin.length}]);assert.equal(json.bufferViews.length,251)
+    assert.deepEqual(json.buffers,[{byteLength:bin.length}]);assert.equal(json.bufferViews.length,278)
     assert.deepEqual(json.extensionsRequired,['KHR_mesh_quantization'])
     assert(json.accessors.some(a=>a.sparse),'reviewed sparse accessors')
     async function verify(parser,expected){
@@ -60,7 +60,16 @@ try{
         assert(out instanceof ArrayBuffer && Buffer.from(out).equals(expected.subarray(off,off+v.byteLength)),'view '+i)
       }
     }
-    const {parser}=await load()
+    const {parser,scene,animations}=await load()
+    const hand=side=>scene.getObjectByName(side+'Hand').getWorldPosition(new T.Vector3())
+    const span=hand('Left').sub(hand('Right'))
+    assert(span.x>1.38&&Math.hypot(span.y,span.z)<.001,'horizontal arm bind')
+    const shot=animations.find(clip=>clip.name==='ThornFlurry')
+    const sword=scene.getObjectByName('RightWeapon')
+    const mixer=new T.AnimationMixer(scene),action=mixer.clipAction(shot)
+    assert.equal(sword.scale.x,0)
+    action.play();mixer.setTime(shot.duration/2);assert.equal(sword.scale.x,1)
+    action.stop();assert.equal(sword.scale.x,0)
     assert.deepEqual(requests,names);assert.equal(copies,0,'Tsubaki Full eagerly copied the BIN');assert.equal(input,'owned')
     await verify(parser,bin);assert.equal(copies,0)
     const whole=await parser.getDependency('buffer',0)
@@ -97,7 +106,7 @@ try{
       failIndex=-1
     }
     try{characterAssets.tsubaki='Alternate';await stock()}finally{characterAssets.tsubaki='Tsubaki'}
-    const changed=Buffer.from(raw),at=changed.indexOf('Blender',20);assert(at>=20&&at<20+size)
+    const changed=Buffer.from(raw),at=changed.indexOf('Moonlit Arcade',20);assert(at>=20&&at<20+size)
     changed[at]^=1;repack(changed);await stock()
     const wrongHeader=Buffer.from(raw);wrongHeader.writeUInt32LE(0,start-4);repack(wrongHeader);await stock();parts=original
     // A cancelled request must not reach either parser, even mid-stream or while
@@ -135,5 +144,5 @@ try{
   globalThis.fetch=native;GLTFLoader.prototype.parseAsync=parse;ArrayBuffer.prototype.slice=slice
   if(bitmap===undefined)delete globalThis.createImageBitmap;else globalThis.createImageBitmap=bitmap
 }
-console.log(reviewed?'PASS: packed Tsubaki Full zero eager BIN copy; all 251 views, private actors, changed BIN, redirect/layout/error/cancel/actor-retry fallbacks.':
+console.log(reviewed?'PASS: packed Tsubaki Full zero eager BIN copy; all reviewed views, private actors, changed BIN, redirect/layout/error/cancel/actor-retry fallbacks.':
   'PASS: new Tsubaki Full layout stayed on the stock parser.')

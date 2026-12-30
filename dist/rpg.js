@@ -280,7 +280,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   // The compass reverse tree uses the same directed gates as collision.
   map.avenue.routeBlocked=(from,to)=>!!chapterTwo.walkReason(s,cellKey(1,from),cellKey(1,to))
   map.avenue.routeRevision=()=>chapterTwo.revision(s)
-  map.avenue.routeTarget=at=>chapterTwo.avenueTarget(s,area(1),at)
+  // The atlas has no avatar argument; use the occupied Avenue tile, never a tile from another district.
+  map.avenue.routeTarget=(at=map.area.id===1?location:null)=>chapterTwo.avenueTarget(s,area(1),at)
   // Six visual bays: the whole broad 56→48 threshold and the three new
   // shared-wall apertures. Route policy remains the collision authority, so
   // the rear of the first ward permits a legitimate retreat.

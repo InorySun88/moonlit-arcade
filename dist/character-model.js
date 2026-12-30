@@ -566,6 +566,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     },
     stop(district=false){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear(district===true)},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
+    get pending(){return request?.done},
     enablePracticeRetry,refresh,sample,reel,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }

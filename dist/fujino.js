@@ -133,7 +133,7 @@ export function fujino(layer,button){
       o.frustumCulled=on
     }
   }
-  let mixer,head,turn=0,site,fighter,skin,dressing
+  let mixer,head,turn=0,site,fighter,skin
   // Across rooms keep the current body. Lower presets still release Full immediately; a
   // higher preset waits until her next post, scene or support call. Never refetch per step.
   let offPost=false,retainedTier=null
@@ -144,11 +144,11 @@ export function fujino(layer,button){
   // The saved tier is the field's last request, not just its mounted body: a
   // legitimate Full already decoding may finish; an arena-only upgrade may not start.
   function parkForPractice(){offPost=true}
-  function reconnect(){if(!offPost&&skin)dressing=skin.refresh()}
+  function reconnect(){if(!offPost&&skin)skin.refresh()}
   function wake(){
     if(!offPost)return
     offPost=false
-    if(skin)dressing=skin.refresh()
+    if(skin)skin.refresh()
   }
   const loader=resident(layer,'fujino',(model,rig)=>{
     if(!model.animations.length||!['head','pelvis','Lionheart','right arm','left arm','right elbow','left elbow','right hand','left hand'].every(k=>model.getObjectByName(k)))throw Error('藤乃助战骨架不完整')
@@ -156,11 +156,11 @@ export function fujino(layer,button){
     mixer=rig
     skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})},undefined,undefined,quality)
     globalThis.addEventListener?.('online',reconnect)
-    dressing=skin.start()
+    skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
-    mixer=head=site=fighter=dressing=retainedTier=null;turn=0;offPost=false
+    mixer=head=site=fighter=retainedTier=null;turn=0;offPost=false
   },()=>{
     globalThis.removeEventListener?.('online',reconnect)
     skin?.stop();skin=null
@@ -241,8 +241,11 @@ export function fujino(layer,button){
     const take=clip.drawSword?'Draw':clip.kind==='vanish'?'Recover':clip.hits?.length?assistClip(clip.move):'Guard'
     skin?.sample(take,clock,Math.min(1,at/(clip.span-arrival)))
   }
-  // Her final model, or the first one if that is all there is.
-  const arrive=async()=>{await prepare();await dressing}
+  // A quality change can replace the initial request while the warning is open.
+  const arrive=async()=>{
+    await prepare()
+    while(skin?.pending)await skin.pending
+  }
   return {stand,prepare,arrive,parkForPractice,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene},get skin(){return skin}}
 }
 

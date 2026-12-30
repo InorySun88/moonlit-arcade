@@ -826,6 +826,8 @@ let played=0,lent=0
   step(post);step(post);assert.equal(requested(),prior+1,'one visible return request')
   assert.equal(cast('lite'),lite,'keep the old body until the replacement arrives')
   await guide.arrive();assert(cast('full'));assert(!lite.parent)
+  set('1');await guide.arrive();assert(cast('lite'),'the opening cut waits for the new field body')
+  set('2');await guide.arrive();assert(cast('full'),'the opening cut joins the current upgrade')
   step(null);set('1');assert(!cast('full'),'release Full immediately even off-room')
   await until(()=>cast('lite'))
   // A queued support can be prepared outside her room; temporary null posts during

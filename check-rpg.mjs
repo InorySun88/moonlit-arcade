@@ -554,14 +554,15 @@ assert(!s.demoComplete&&!s.relics.includes('月影钥匙'))
 assert(s.lv>1)
 go(18);assert(j.interact().rest)
 for(const uid of Object.values(s.equipment))if(uid)while(j.dispatch({type:'upgrade',uid}).ok){}
-for(const id of [26,44,45,46]){
+go(83);assert.match(j.bossReason(),/月影钥匙/);assert(!j.interact().ok&&!s.battle)
+for(const id of [26,83,44,45,46]){
   go(18);assert(j.interact().rest)
   go(id);assert(j.interact().ok)
-  const expected=id===26?'lord_0':'secret_0_'+(id-44)
+  const expected=id===26?'lord_0':id===83?'secret_0_3':'secret_0_'+(id-44)
   assert.equal(s.battle.monsterId,expected)
   resolve()
   if(id===26){
-    assert(s.relics.includes('月影钥匙')&&s.bossCopies.boss_lord_0>0&&s.fragments.lord_0>0)
+    assert(s.relics.includes('月影钥匙')&&!s.bossCopies.boss_lord_0&&!s.souls.red.soul_lord_0&&s.fragments.lord_0>0)
     assert(!s.permanent.charmUnlocked)
     const replay=newRun(782347,{...storage}),site=map.zones.get(26).bossTile
     replay.begin()
@@ -573,6 +574,8 @@ for(const id of [26,44,45,46]){
     assert.match(replay.prompt(),/^再次挑战/)
     assert(!replay.state.battle&&replay.interact().ok)
     assert.equal(replay.state.battle.roomBossId,'lord_0')
+  }else if(id===83){
+    assert.equal(s.bossCopies.boss_lord_0,1);assert.equal(s.souls.red.soul_lord_0,1)
     const contract=newRun(782347,{...storage}),body=contract.state
     contract.begin()
     assert(contract.dispatch({type:'extraDeck',id:'boss_lord_0',delta:1}).ok)
@@ -593,11 +596,8 @@ for(const id of [26,44,45,46]){
 }
 const contracts=s.bossCopies.boss_lord_0
 go(83)
-assert(j.interact().ok)
-assert.equal(s.battle.monsterId,'secret_0_3')
-assert.equal(newRun(782347,{...storage}).state.battle.monsterId,'secret_0_3')
-resolve()
-assert.equal(s.bossCopies.boss_lord_0,contracts)
+assert.match(j.bossReason(),/重生/);assert(!j.interact().ok)
+assert.equal(contracts,1);assert.equal(s.souls.red.soul_lord_0,1)
 assert(s.bestiary.secret_0_3.kills&&s.bestiary.lord_0.kills)
 assert.equal(s.trials.evolution_boss_lord_0.stage,3)
 for(const kind of ['strike','enemy','portrait','vanish','warning','break'])assert(played.has(kind),kind)
@@ -605,11 +605,16 @@ console.log(won.length-5+' field encounters, lord victory, independent peony due
 
 
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
-const roster=new Set(opponents.flat()),landings=new Set(),performances=new Map()
-const playable=new Set([...roster].filter(id=>!catalog.monsters[id].raid))
-assert.equal(playable.size,128)
-assert.equal(roster.size,playable.size+G.court.raids.length)
+await import('./check-rimepyre.mjs')
 await import('./check-tidemaw.mjs')
+const {isPracticeRaid}=await import('./dist/rules/practice-raids.js')
+const roster=opponents.flat()
+// The 128 ground rigs share plates and foot contacts. Raid GLBs have their own rig checks.
+const playable=new Set(roster.filter(id=>!isPracticeRaid(id))),landings=new Set(),performances=new Map()
+assert.equal(new Set(roster).size,roster.length)
+assert(roster.includes('raid_vesperlich')&&roster.includes('raid_rimepyre')&&roster.includes('raid_tidemaw'))
+assert.equal(playable.size,128)
+assert.equal(roster.length,131)
 assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
@@ -1086,7 +1091,7 @@ for(const id of roster){
   assert.equal(drill.opening?.id,'phase_2')
   assert.equal(e.violet,G.court.shieldSize(e))
   assert.equal(e.hp,Math.round(e.maxhp*.4))
-  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_'))
+  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_')||id==='raid_vesperlich')
   for(const stage of [4,5]){
     drill.match(id,'infinite',stage)
     const unit=drill.state.battle.enemies[0]

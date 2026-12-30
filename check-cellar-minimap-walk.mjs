@@ -35,13 +35,13 @@ function canvasHUD(source){
 }
 function mount(map){
   const scene=new T.Scene()
-  buildCastle(scene,map,kit,lighting(scene,{}))
+  return buildCastle(scene,map,kit,lighting(scene,{}))
 }
 for(const mode of ['challenge','all-cards']){
   const journey=createJourney(world,buildMap(JSON.parse(read('area.json'))),null,221,mode)
   journey.begin({newGame:true})
   const outer=journey.area(0),map=journey.area(9),chapel=journey.area(2),archive=journey.area(3)
-  for(const m of [outer,map,chapel,archive])mount(m)
+  mount(outer);const cellarWorld=mount(map);mount(chapel);mount(archive)
   // Stage discovery and gate receipts at the HUD consumer. The campaign
   // travel/reward producers have their own journey checks; walking here uses
   // the actual painted collision, stairs and doors, never teleporting across
@@ -109,7 +109,9 @@ for(const mode of ['challenge','all-cards']){
     assert(g&&!g.open);reach(g.trigger)
     assert(!map.clear(e.x,e.z,.29,0,e.h),'closed gate passed collision')
     g.open=true;check(map,pos,{force:true,full:true})
-    assert(map.clear(e.x,e.z,.29,0,e.h),'open gate failed')
+    assert(map.clear(e.x,e.z,.29,0,e.h),'open gate failed') // HUD sees the unlock immediately
+    // This HUD walk stages a settled shortcut instead of running a render loop.
+    if(e.bridge)cellarWorld.update(new T.Vector3(pos.x,pos.y+1.68,pos.z),0)
     for(const t of [e.cell,e.other,e.cell,e.other])reach(t)
     // Toggle under the same viewport again (not a gameplay shortcut) to
     // verify that the cached static footprint cannot survive a gate revision.

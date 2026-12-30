@@ -85,7 +85,7 @@ export function weaponArms(root,hips,limbs,unit,swordLength=1.445){
     pole.addScaledVector(axis,-pole.dot(axis)).normalize()
     const bend=(d*d+a*a-b*b)/(2*d)
     elbowAt.copy(axis).multiplyScalar(bend).addScaledVector(pole,sqrt(max(0,a*a-bend*bend)))
-    arm.parent.getWorldQuaternion(aligned).invert().multiply(root.quaternion)
+    arm.parent.getWorldQuaternion(aligned).invert().multiply(root.getWorldQuaternion(before))
     before.setFromUnitVectors(offset.copy(elbow.position).normalize(),hip.copy(elbowAt).normalize().applyQuaternion(aligned))
     arm.quaternion.slerp(before,weight)
     aligned.premultiply(before.invert())
@@ -1460,15 +1460,15 @@ export function createYinling(tex,kit){
 }
 
 // Speed to cadence, shared with dist/locomotion.js so that everyone's boots strike on the same beat.
-export function strideClock(stride=1){
+export function strideClock(stride=1,blendRate=13){
   const {damp,smoothstep:smooth}=T.MathUtils
   let phase=0,move=0,run=0
   const clock={
     get phase(){return phase},get move(){return move},get run(){return run},
     advance(dt,speed,wish,solver){
       const d=clamp(dt,0,.12)
-      move=damp(move,wish>.03?smooth(speed,0,.55):0,13,d)
-      run=damp(run,smooth(speed,1.69,4.15),12,d)
+      move=damp(move,wish>.03?smooth(speed,0,.55):0,blendRate,d)
+      run=damp(run,smooth(speed,1.69,4.15),min(12,blendRate),d)
       const rate=(1-run)*clamp(speed/(1.69*stride),0,1.3)/(56/60)+run*clamp(speed/(4.15*stride),0,1.3)/(40/60)
       // Stay in step with the solver, whose boots strike at the start of its clock.
       // Its flights have their own cadence, and a stop or turn can restart it.

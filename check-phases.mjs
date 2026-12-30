@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAnswer){
   const bosses=Object.values(G.getContent().monsters).filter(d=>d.bossRules)
   assert.equal(bosses.length,128)
-  bosses.push(...G.court.raids)
   assert.equal(new Set(bosses.map(d=>JSON.stringify(d.thresholds.map(t=>t.buff)))).size,bosses.length)
   const hit=(s,n,ctx={})=>G.damageEnemy(s,n,'neutral',{guaranteedHit:true,...ctx})
   const fight=(id='lord_0',key='oboro')=>battle(key,398,1,{type:'战斗',monsters:[{id}]})

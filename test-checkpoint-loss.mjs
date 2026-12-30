@@ -78,6 +78,11 @@ export function checkCheckpointLoss({G,make,newMemory}){
       go(j.map.zones.get(26).bossTile);assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0')
       for(let i=0;s.battle&&i<150;i++)assert(j.dispatch({type:'auto'}).ok)
       win=j.receipt;assert.equal(win.outcome,'win');j.leave()
+      assert(!s.summonOwned.boss_lord_0&&!s.souls.red.soul_lord_0)
+      // Only the optional fight owns these five card stacks, not the chapter crown.
+      go(j.map.zones.get(83).bossTile);assert(j.interact().ok);assert.equal(s.battle.roomBossId,'secret_0_3')
+      for(let i=0;s.battle&&i<150;i++)assert(j.dispatch({type:'auto'}).ok)
+      assert.equal(j.receipt.outcome,'win');j.leave()
       summons=Object.entries(s.summonOwned.boss_lord_0)
       assert.equal(summons.length,5);assert(summons.every(([,n])=>n===3))
       assert(win.unlocks.includes('区域印记 · 月影通行')&&win.unlocks.includes('灰卡槽位 0 → 1'))
@@ -108,7 +113,7 @@ export function checkCheckpointLoss({G,make,newMemory}){
     if(limited){
       for(const [id,n] of summons)assert(b.loot.cards.some(card=>card.id===id&&card.owner==='boss_lord_0'&&card.amount===n))
       const mark='区域印记 · 月影通行'
-      assert(labels.includes(mark)&&labels.includes('灰卡槽位 1 → 0'))
+      assert(labels.includes(mark)&&labels.includes('灰卡槽位 2 → 0'))
       assert(!labels.some(s=>s.includes('狮纹徽片'))&&labels.includes('藤乃好感 1 → 0'))
       for(const d of win.drops.filter(d=>d.kind==='gold'||d.kind==='material'))assert(b.loot.cards.some(card=>card.id===d.id&&card.amount===d.amount))
       assert.equal(b.loot.cards.length,new Set(b.loot.cards.map(c=>(c.owner||'')+':'+c.id)).size)

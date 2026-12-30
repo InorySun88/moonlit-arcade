@@ -338,7 +338,7 @@ if(process.argv.includes('--browser')){
         await page.evaluate(()=>document.getElementById('sparring').showModal())
         await page.locator('#district').selectOption('5')
         await page.locator('#rivals label:has([value=raid_tidemaw])').tap()
-        assert(await page.locator('#raidMode').isChecked())
+        assert(await page.locator('#raidMatch input').isChecked())
         assert(await page.locator('.matchOptions').evaluate(el=>el.scrollWidth<=el.clientWidth+1),size+' clipped phase or HP options')
         for(const n of [3,5]){
           const input=page.locator('#match input[name=phase][value="'+n+'"]')

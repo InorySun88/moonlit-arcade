@@ -14,6 +14,7 @@ assert.equal(opponents[5][0],'lord_5')
 assert.equal(opponents[0][0],'lord_0')
 assert.equal(opponents.flat().filter(v=>v===id).length,1)
 assert(!G.CORRIDOR_ENCOUNTERS.some(([key])=>key===id))
+assert(!Object.keys(catalog.monsters).includes(id)&&!Object.keys(G.MONSTERS).includes(id))
 const images=Object.values(foe.phases).map(p=>p.art)
 assert.equal(new Set(images).size,7)
 for(const file of images)assert.equal(readFileSync(new URL('dist/'+file,import.meta.url)).toString('ascii',8,12),'WEBP')
@@ -25,8 +26,11 @@ for(const [seed,outcome] of [[127,'win'],[150,'lose']]){
   journey.begin({newGame:true})
   const prior=JSON.stringify(journey.state),slots=structuredClone(memory)
   const run=practice(journey.state,'katana')
-  run.match('lord_5','raid',0)
-  assert.equal(run.state.battle.sparring,'infinite')
+  // Illegal raid selection downgrades via the shared picker. Probe it in a
+  // separate fixture, so that the original deterministic raid seed is unchanged.
+  const ordinary=practice(journey.state,'katana')
+  ordinary.match('lord_5','raid',0)
+  assert.equal(ordinary.state.battle.sparring,'repeat')
   run.match(id,'raid',0)
   const {state:s}=run,b=s.battle,e=b.enemies[0]
   assert.equal(e.maxhp,8190);assert(!b.freePractice)
@@ -38,6 +42,7 @@ for(const [seed,outcome] of [[127,'win'],[150,'lose']]){
     assert(batch.ok,batch.reason);events.push(...batch.events)
   }
   assert.equal(run.receipt?.outcome,outcome)
+  assert.equal(run.receipt.raid,true);assert.equal(run.receipt.zone,5)
   assert.equal(outcome==='win'?e.hp:s.hp,0)
   assert(!run.dispatch(end).ok)
   assert(events.some(v=>v.type==='shield-break'))

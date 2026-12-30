@@ -74,7 +74,7 @@ export function installPassages(zones,w,arches,walls,block,old){
    // upper deck. Keep its full 1.30m walking width, but cross 26cm nearer
    // the lower end of the run and use the shallow remaining stone course.
    if(lo===899&&hi===922&&u===58&&v===57)
-     p.upperBridge={start:-.39,end:.91,near:.65,far:3.18,depth:.12,lipInset:.18}
+     p.upperBridge={start:-.39,end:.91,near:.45,far:3.38,depth:.12,lipInset:.18}
    p.rect(-2.72,-2.82,3.32,-.99);p.rect(1.63,-1.02,3.32,2.86)
    p.rect(-2.34,p.upperBridge?.near??.97,1.66,p.upperBridge?.far??2.86)
    const mid=(low.h+high.h)*.5;p.path=[[-2.73,-1.90,low.h],[2.47,-1.90,mid],[2.47,1.90,mid],[-2.73,1.90,high.h]]
@@ -87,7 +87,10 @@ export function installPassages(zones,w,arches,walls,block,old){
    // Only the upper run (third opening) of this rotated flight is offset;
    // its longitudinal coordinate is the tile's Z axis.
    const bridge=i===2?p.upperBridge:null,z0=bridge?.start??-.65,z1=bridge?.end??.65
-   return [[a,Math.min(c,-.65)],[Math.max(a,.65),c]].flatMap(([left,right])=>
+   // Preserve the 1.30m transverse strip in Z. Only the old west
+   // aperture expands to the inner edge actually swept on a turn. Its
+   // neighbouring central spine still ends at +.99, so >=1.44m remains.
+   return [[a,Math.min(c,bridge?-bridge.near:-.65)],[Math.max(a,.65),c]].flatMap(([left,right])=>
      [[b,Math.min(d,z0)],[Math.max(b,z1),d]].filter(([near,far])=>far>near&&right>left)
        .map(([near,far])=>[left,near,right,far]))
   })

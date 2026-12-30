@@ -477,8 +477,9 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(tier===next&&view){request?.abort();request=null;attempt=next;return true}
     attempt=next
     request?.abort();const controller=request=new AbortController()
-    // Keep the visible actor on screen while its replacement decodes.
-    if(!keepUntilReady&&tier==='full'&&next==='lite')clear()
+    // The playing insert needs its model's camera until the new tier takes over.
+    const hold=keepUntilReady||id==='sosuke'&&action?.getClip().name==='GaleBurst'
+    if(!hold&&tier==='full'&&next==='lite')clear()
     controller.done=(async()=>{
       try{
         let loaded=next,asset
@@ -546,7 +547,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
       finally{
         if(request===controller){
           request=null
-          if(keepUntilReady||id==='fujino')attempt=tier // The field can retry a failed selection without toggling quality.
+          if(hold||id==='fujino')attempt=tier // The field can retry a failed selection without toggling quality.
         }
       }
     })()

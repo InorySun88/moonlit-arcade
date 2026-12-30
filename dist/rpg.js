@@ -866,6 +866,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function guardBoundary(x,z,from,onPrayerExit){
     // Only the player's walking resolver calls this. Stop at the last legal
     // point IN this post for one frame, never launch in the next room/deck.
+    // The North Court unlock is saved immediately. Keep feet clear of this
+    // one stump until its rendered trunk is flat; maps and camera rays still
+    // see the ordinary unlocked route, not a different permanent gate.
+    const stump=map===entry&&wall.tree.open&&wall.tree.unsettledStump
+    if(stump&&from.y===stump.layer){
+      const dx=Math.max(0,Math.abs(x-stump.x)-stump.rx),dz=Math.max(0,Math.abs(z-stump.z)-stump.rz)
+      if(dx*dx+dz*dz<.29*.29)return true
+    }
     const next=map.at(x,z,from.y),prior=map.at(from.x,from.z,from.y)
     if(prior&&next&&prior!==next&&chapterTwo.walkReason(s,cellKey(s.zone,prior),cellKey(s.zone,next)))return true
     if(waitingPrayer()&&map===entry&&next){

@@ -554,7 +554,8 @@ export function atmosphere(scene,map,world,U,fieldAirMaterials={}){
     `)
     if(embers)shader.defines.EMBER=1
     const points=new T.Points(g,shader)
-    if(!embers)depthLimitDust(points)
+    // Chapel wick glows share the dust depth cutoff and move less than .008 vertically.
+    if(!embers||map.chapel)depthLimitDust(points)
     install(points)
   }
   // Fill the final GPU attributes in seed order. The chapel rain and beams use the same RNG afterwards.

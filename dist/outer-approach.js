@@ -290,11 +290,13 @@ function oldTree({scene,layout,stage,rock,m},tree){
   stop.gate=tree;stop.layer=0
   const matrix=new T.Matrix4()
   let t
+  tree.unsettledStump=null // a newly mounted, already felled oak starts flat
   return (dt,pos)=>{
     wood.visible=crown.visible=rings.visible=!stage.value&&Math.hypot(pos.x-x,pos.y,pos.z-z)<161
     const next=t==null||!dt||!wood.visible?+tree.open:clamp(t+(tree.open?1:-1)*dt/.94)
     if(t===next)return
     t=next
+    tree.unsettledStump=t<1?stop:null
     matrix.makeRotationX(PI*.5*t*t).setPosition(x,-1.09,z-.61)
     place(wood,matrix);place(crown,matrix);place(rings,matrix)
   }

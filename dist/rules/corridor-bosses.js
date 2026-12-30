@@ -251,7 +251,7 @@ function appoint(id,design,cards,trial=-1){
     else for(let i=0;i<3;i++)appoint('secret_'+d.zone+'_'+i,d,cards,i)
   }
 }
-// An independent side fight. Keep the lord's contract and the rose trials exclusive.
+// The optional Peony Court has its own win, challenge targets and respawn. The rose trials stay independent.
 const peony='secret_0_3',portrait='art/'+peony+'.webp'
 const {kind,weakness,resist,pattern,bossRules,levelScaling,imbalance,stealRewards,victoryRewards,
   shop,baseFragments,respawnSeconds,challengePool,coreTargets}=base
@@ -276,7 +276,17 @@ monsters[keeper]={
 }
 G.MONSTERS[keeper]={...monsters[keeper],family:G.MONSTERS.lord_0.family}
 pursuits[keeper]=['劝酒',14,.71]
-// The court keeps its encounter ID, loot, Scarlet Moon contract and cooldown.
+// Keep the character's contract id/upgrade inventory intact. It belongs to
+// the hidden Feiyue, not the chapter objective or the keeper derived above.
+monsters[peony].bossCard=base.bossCard
+monsters[peony].growthCap=base.growthCap
+Object.assign(G.MONSTERS[peony],{bossCard:base.bossCard,growthCap:base.growthCap})
+const contract=book.cards[base.bossCard]
+contract.desc='击败绯月别殿的隐藏绯月获得。'+contract.desc
+Object.assign(G.BLUE[base.bossCard],{desc:contract.desc})
+delete base.bossCard
+delete G.MONSTERS.lord_0.bossCard
+// The courtyard keeps its own chapter rewards, room id and cooldown.
 Object.assign(base,{
   name:'裂城兽',art:'art/moonbreaker.webp',
   notes:'它挣断了锁在双角上的铁链，一爪踏碎瓮城的双月石环。如今两座工坊之间只剩地裂，爪印一直延伸到中庭的老树下。',

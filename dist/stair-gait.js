@@ -14,7 +14,8 @@ const crest=up=>.5+(up>0?-.08:-.05)*up
 const soleAt=[[-4.6,3.1],[-4.6,-3.1],[6,4.2],[6,-4.2],[16.5,4.7],[16.5,-4.7],[23.4,1],[23.4,-1]]
 
 // A jump in the floor of more than a riser is a wall. The sole's outline is tested against it.
-const wall=25,outline=[[-4.6,0],[16.5,4.7],[16.5,-4.7],[25,0]]
+// Check both sides of the raised heel and leave toe room for the uphill offset.
+const wall=25,outline=[[-4.6,3.8],[-4.6,-3.8],[16.5,4.7],[16.5,-4.7],[27,0]]
 
 // Same contact test for the lead boot and measured soles. Each row is
 // forward, down and optionally sideways from the ankle, in centimetres.
@@ -322,6 +323,11 @@ export function stairGait(){
       f.arc=f.arc?lerp(f.arc,f.high,1-Math.exp(-dt*24)):f.high
       const {x:px,y:py,z:pz}=o
       along(f,landing,u,f.rise,f.arc,run,o)
+      // A turning toe can sweep outside both safe landing spots. Tuck
+      // the swinging boot back toward the body before limiting its speed.
+      for(let i=0;i<8&&walled(o.x,o.z,o.yaw);i++){
+        o.x=lerp(o.x,X,.1);o.z=lerp(o.z,Z,.1)
+      }
       // No leg swings faster than a sprint, however sharply she turns.
       const far=Math.hypot(o.x-px,o.y-py,o.z-pz),top=dt*(720+215*speed)
       if(far>top){const m=top/far;o.x=lerp(px,o.x,m);o.y=lerp(py,o.y,m);o.z=lerp(pz,o.z,m)}

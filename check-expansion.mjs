@@ -100,14 +100,15 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
     assert.equal(region.length,f.n?14:15)
     assert.equal(region.filter(m=>m.fieldBoss).length,10)
     assert.equal(new Set(region.map(m=>illustration(m.id))).size,f.n?12:13)
-    const node=world.zones[f.n].rooms.find(r=>r.type==='主Boss').id
-    const old=battle(f.family,128,1,{zone:f.n,node,type:'主Boss'})
+    const ctx=f.n===0?{zone:0,node:83,type:'隐藏Boss',secretIndex:3}:
+      {zone:f.n,node:world.zones[f.n].rooms.find(r=>r.type==='主Boss').id,type:'主Boss'}
+    const old=battle(f.family,128,1,ctx)
     assert(!old.souls.red[f.id])
     win(old)
     assert.equal(old.souls.red[f.id],1)
     const contract='boss_'+f.owner
     assert(old.bossCopies[contract])
-    delete old.souls.red[f.id]
+    if(f.n!==0)delete old.souls.red[f.id] // only the original other-lord migration reconstructs missing souls
     const restored=G.migrate(structuredClone(old))
     assert.equal(restored.souls.red[f.id],1)
     assert.equal(restored.bossCopies[contract],old.bossCopies[contract])

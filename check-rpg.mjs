@@ -554,14 +554,15 @@ assert(!s.demoComplete&&!s.relics.includes('月影钥匙'))
 assert(s.lv>1)
 go(18);assert(j.interact().rest)
 for(const uid of Object.values(s.equipment))if(uid)while(j.dispatch({type:'upgrade',uid}).ok){}
-for(const id of [26,44,45,46]){
+go(83);assert.match(j.bossReason(),/月影钥匙/);assert(!j.interact().ok&&!s.battle)
+for(const id of [26,83,44,45,46]){
   go(18);assert(j.interact().rest)
   go(id);assert(j.interact().ok)
-  const expected=id===26?'lord_0':'secret_0_'+(id-44)
+  const expected=id===26?'lord_0':id===83?'secret_0_3':'secret_0_'+(id-44)
   assert.equal(s.battle.monsterId,expected)
   resolve()
   if(id===26){
-    assert(s.relics.includes('月影钥匙')&&s.bossCopies.boss_lord_0>0&&s.fragments.lord_0>0)
+    assert(s.relics.includes('月影钥匙')&&!s.bossCopies.boss_lord_0&&!s.souls.red.soul_lord_0&&s.fragments.lord_0>0)
     assert(!s.permanent.charmUnlocked)
     const replay=newRun(782347,{...storage}),site=map.zones.get(26).bossTile
     replay.begin()
@@ -573,6 +574,8 @@ for(const id of [26,44,45,46]){
     assert.match(replay.prompt(),/^再次挑战/)
     assert(!replay.state.battle&&replay.interact().ok)
     assert.equal(replay.state.battle.roomBossId,'lord_0')
+  }else if(id===83){
+    assert.equal(s.bossCopies.boss_lord_0,1);assert.equal(s.souls.red.soul_lord_0,1)
     const contract=newRun(782347,{...storage}),body=contract.state
     contract.begin()
     assert(contract.dispatch({type:'extraDeck',id:'boss_lord_0',delta:1}).ok)
@@ -593,11 +596,8 @@ for(const id of [26,44,45,46]){
 }
 const contracts=s.bossCopies.boss_lord_0
 go(83)
-assert(j.interact().ok)
-assert.equal(s.battle.monsterId,'secret_0_3')
-assert.equal(newRun(782347,{...storage}).state.battle.monsterId,'secret_0_3')
-resolve()
-assert.equal(s.bossCopies.boss_lord_0,contracts)
+assert.match(j.bossReason(),/重生/);assert(!j.interact().ok)
+assert.equal(contracts,1);assert.equal(s.souls.red.soul_lord_0,1)
 assert(s.bestiary.secret_0_3.kills&&s.bestiary.lord_0.kills)
 assert.equal(s.trials.evolution_boss_lord_0.stage,3)
 for(const kind of ['strike','enemy','portrait','vanish','warning','break'])assert(played.has(kind),kind)

@@ -23,24 +23,49 @@ const verified=async(file,sha)=>{
   assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),sha)
   return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
 }
-const field=await verified('Yinling-Field.glb','41842b52ad305425ec16e7925bee5a9faa64cc1e')
-const near=await verified('Yinling.glb','9cd179774c18b68681238b0361e9527236f75793')
-assert(textures>=16)
+const fieldID='af96751780a3bd85339e8efdbd35841cc5577058',nearID='f0aff48d4112740e2799f21bb98cd5e77a1c0f24'
+const field=await verified('Yinling-Field.glb',fieldID)
+const near=await verified('Yinling.glb',nearID)
+assert.equal(textures,16)
+for(const {scene,animations} of [field,near]){
+  assert.deepEqual(animations.map(a=>a.name),['Idle','Walk','Run','Glimpse'])
+  for(const [name,frames] of [['Idle',180],['Walk',56],['Run',40]]){
+    const clip=animations.find(c=>c.name===name)
+    if(name!=='Idle')assert.equal(scene.userData.strides[name].frames,frames,name+' has matching footprints')
+    assert(Math.abs(clip.duration*60-frames)<.001,name+' keeps the original cadence')
+    for(const mesh of ['Skin','Grip_L','Portrait'])assert(clip.tracks.some(t=>t.name===mesh+'.morphTargetInfluences'),name+' '+mesh)
+  }
+  const bones=scene.getObjectByName('Silver').skeleton.bones
+  assert.equal(bones.length,61)
+  assert.equal(bones[26].name,'Add_Skirt_01') // last primary rig joint
+  for(const [prefix,count] of [['Hem',19],['Wave',12],['Bow',3]])
+    assert.equal(bones.slice(27).filter(b=>b.name.startsWith(prefix)).length,count,prefix)
+  for(const side of ['Right','Left']){
+    const joint=name=>scene.getObjectByName(side+name).getWorldPosition(new T.Vector3())
+    const span=joint('Hand').sub(joint('Arm'))
+    assert(Math.abs(span.y)<.001&&Math.abs(span.x)>.44,'T pose')
+  }
+  for(const [part,targets] of Object.entries({Portrait:['Look.L','Look.R','Up','Down','Blink','Resolve','Smile','Breath'],
+    Eyes_Lips:['Blink','Smile','Resolve','Breath'],Catchlight:['Look.L','Look.R','Up','Down']}))
+    assert.deepEqual(Object.keys(scene.getObjectByName(part).morphTargetDictionary),targets)
+}
 let request=0,resolveNear
 const hero=playableYinling(field,()=>{request++;return new Promise(r=>{resolveNear=r})})
 const scene=new T.Scene();scene.add(hero.root)
 const slot=hero.root.getObjectByName('Yinling playable model'),active=()=>slot.children[0]
-const find=n=>{let out;active().traverse(o=>{if(o.userData.name===n)out=o});return out}
+const find=n=>active().getObjectByName(n)
 const parts=()=>{const meshes=[];active().traverse(o=>{if(o.isSkinnedMesh&&o.visible&&o.layers.isEnabled(0))meshes.push(o)});return meshes}
 const tris=()=>parts().reduce((n,o)=>n+o.geometry.index.count/3,0)
 assert.equal(hero.modelLOD,'field');assert.equal(tris(),36210)
 let oldHead=hero.head
 const step=(t,s,g=null)=>hero.pose(t,1/60,s,.2,.4,.1,g,s)
-const sample=()=>{hero.root.updateMatrixWorld(true);const p=new T.Vector3();return ['head','right hand','left foot'].flatMap(b=>find(b).getWorldPosition(p).toArray())}
+const sample=()=>{hero.root.updateMatrixWorld(true);const p=new T.Vector3();return ['Head','RightHand','LeftFoot'].flatMap(b=>find(b).getWorldPosition(p).toArray())}
 step(0,0);const idle=sample()
 for(let i=1;i<75;i++)step(i/60,1.69);const walk=sample()
 for(let i=75;i<150;i++)step(i/60,4.15);const run=sample()
 assert(idle.every(Number.isFinite)&&walk.every(Number.isFinite)&&run.every(Number.isFinite));assert.notDeepEqual(idle,walk);assert.notDeepEqual(walk,run)
+assert(run[2]>walk[2]+.2,'the shared solver keeps the sprint’s forward lean')
+for(const hand of ['Skin','Grip_L'])assert(find(hand).morphTargetInfluences[find(hand).morphTargetDictionary.Loose]>.9,'run closes both hands')
 for(let i=0;i<10;i++)step(3+i/60,1,x=>.2*x)
 hero.pray(.6);hero.climb(.22,.4)
 hero.leap({weight:.7,body:[-20,3,.3,.2,-.1,.4,.6,-.5,-.2,.8,-.6],flow:.5,
@@ -55,8 +80,9 @@ const readPos=bone=>bone.getWorldPosition(new T.Vector3())
 for(const family of ['katana','daggers','greatsword','hammer','spear','bow','whip','special']){
   for(const pov of [false,true]){
     hero.firstPerson(pov);blades.equip(family,0xaa88ff);hero.combat(4,{family,eyeView:pov,swing:.32,draw:.18})
-    for(const [target,attachment] of [['right hand',hero.grip],['left hand',hero.offhand]]){
-      assert(readPos(find(target)).distanceTo(readPos(attachment))<.001,family+' '+target)
+    for(const [target,attachment,x] of [['RightWeaponPos',hero.grip,1.67],['LeftWeaponPos',hero.offhand,-1.67]]){
+      const hilt=attachment.localToWorld(new T.Vector3(x,-6.52,1.47))
+      assert(readPos(find(target)).distanceTo(hilt)<.001,family+' '+target)
     }
     const seen=parts()
     if(pov){
@@ -66,9 +92,20 @@ for(const family of ['katana','daggers','greatsword','hammer','spear','bow','whi
     }else assert.equal(tris(),36210)
   }
 }
-hero.firstPerson(false);ghosts.set(['clone-1']);assert(scene.getObjectByName('clone-1'));ghosts.clear()
+hero.firstPerson(false)
+blades.equip('katana',0xaa88ff)
+const edge=new T.Line3(blades.start,blades.end)
+for(const counter of [false,true])for(let i=0;i<=60;i++){
+  const guard=i/60,pivot=counter?.9:0,sheath=counter?1-pivot:null
+  // 一闪 passes through partial guard while her left hand already holds the scabbard.
+  hero.combat(1,{family:'katana',guard,ward:counter,cast:+counter,sheath,feet:{pivot},kata:{clip:null,crouch:counter}})
+  blades.pose(1,counter?.8:0,0,sheath,pivot,null,new T.Vector3(0,1,1.6))
+  const head=readPos(hero.head)
+  assert(edge.closestPointToPoint(head,true,new T.Vector3()).distanceTo(head)>.17,'blade through head during guard')
+}
+ghosts.set(['clone-1']);assert(scene.getObjectByName('clone-1'));ghosts.clear()
 hero.firstPerson(true);const clip=reflectionBounds(hero.root);clip(new T.PerspectiveCamera());clip(null);assert(find('Portrait').layers.isEnabled(2));assert(parts().every(o=>!o.layers.isEnabled(2)));hero.firstPerson(false)
-assert.equal(hero.modelLOD,'field');assert(!find('Hilt').visible&&!find('Steel').visible)
+assert.equal(hero.modelLOD,'field');assert(!find('Hilt')&&!find('Steel'))
 const gates=[]
 async function verify(label,fn){
   try{await fn();console.log('PASS: '+label)}
@@ -122,7 +159,8 @@ await verify('packed first-visit models are lossless, and Yinling falls back to 
 await verify('unusable packed models retry once and release every failed parser image',async()=>{
   const native=globalThis.fetch,decode=globalThis.createImageBitmap,parse=GLTFLoader.prototype.parseAsync
   globalThis.ProgressEvent??=class {constructor(type,details){this.type=type;Object.assign(this,details)}}
-  const specs=[['fujino','cast','Fujino',10,21,15],['court_ember','cast','Ember',7,35,8],['yinling','yinling','Yinling',8,18,10]]
+  // Idle still resolves the portrait texture in the rigless file, before all eight on retry.
+  const specs=[['fujino','cast','Fujino',10,21,15],['court_ember','cast','Ember',7,35,8],['yinling','yinling','Yinling',8,16,9]]
   const edited=(bytes,kind)=>{
     const len=bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,20+len)),tail=bytes.subarray(20+len)
     assert(json.animations.length)
@@ -308,7 +346,7 @@ await verify('portrait button starts the near request even without a draw frame'
   }
 })
 await verify('failed near download retries once on the next visit, never on every frame',async()=>{
-  const fresh=await verified('Yinling-Field.glb','41842b52ad305425ec16e7925bee5a9faa64cc1e')
+  const fresh=await verified('Yinling-Field.glb',fieldID)
   let n=0,resume
   const options=playableYinling(fresh,()=>{n++;if(n===1)return Promise.reject(new Error('expected QA failure'))
     return new Promise(r=>{resume=r})})
@@ -319,13 +357,13 @@ await verify('failed near download retries once on the next visit, never on ever
   // The draw loop can hide and redisplay the body near a wall: not a new visit.
   options.detail(false,false);options.detail(true,false);await turn();assert.equal(n,1)
   options.detail(false);options.detail(true);await turn();assert.equal(n,2)
-  options.detail(false);resume(await verified('Yinling.glb','9cd179774c18b68681238b0361e9527236f75793'))
+  options.detail(false);resume(await verified('Yinling.glb',nearID))
   await turn();assert.equal(options.modelLOD,'field');options.detail(true)
   assert.equal(n,2);assert.equal(options.modelLOD,'near')
 })
 await verify('close-up sheets leave the GPU after three seconds away or in battle, and only then',async()=>{
-  const options=playableYinling(await verified('Yinling-Field.glb','41842b52ad305425ec16e7925bee5a9faa64cc1e'),()=>
-    verified('Yinling.glb','9cd179774c18b68681238b0361e9527236f75793'))
+  const options=playableYinling(await verified('Yinling-Field.glb',fieldID),()=>
+    verified('Yinling.glb',nearID))
   options.detail(true)
   // The loader keeps the field model on failure; don't poll until the CI job expires.
   const deadline=performance.now()+10_000
@@ -357,4 +395,4 @@ await verify('real mirror-party clones only show the full body in both views',()
   hero.firstPerson(false)
 })
 if(gates.length)throw Error(gates.join('; '))
-console.log('PASS: exact two Blender exports, 16 embedded JPEG decodes requested, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.')
+console.log('PASS: both Yinling rig exports, 16 embedded textures, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.')

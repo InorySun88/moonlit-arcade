@@ -38,6 +38,7 @@ routine-parts routines routines/bow routines/daggers routines/greatsword routine
 royal-breach royal-collapse rules/arsenal rules/boss-phases rules/castellans rules/corridor-bosses
 rules/greatsword-book rules/incarnations rules/katana-book-data rules/katana-book rules/katana-schools rules/katana-spirit rules/lotus rules/mirror rules/party-assists rules/relics
 rules/resonance rules/sun rules/arts/hammer rules/arts/spear rules/arts/bow rules/arts/whip rules/arts/special rules/weapon-arts satchel save-slots save/manager sigils skybridge-gardens skybridge-plan sound spear-mark-preview stagecraft staging stair-gait story-actions story-portraits strikes tides-plan tower
+rules/tidemaw tidemaw tidemaw-sluice
 vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vestments votive ward-clock ward-crown ward-west wardrobe workshop-fractures workshop-fragments workshop-ruins-paths workshop-ruins-plan workshop-ruins-view workshop-ruins yinling-model yinling
 `
   for(const name of modules.trim().split(/\s+/))preload('modulepreload','./'+name+'.js')
@@ -286,6 +287,7 @@ vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vestments votive ward-
         <label><input type="radio" name="phase" value="5">垂死</label>
       </fieldset>
       <fieldset><legend>敌人血量</legend>
+        <label title="实战抽牌，生命不重置，胜负结算后可重试"><input id="raidMode" type="radio" name="health" value="raid" disabled>限血挑战</label>
         <label><input type="radio" name="health" value="repeat">击败重生</label>
         <label><input type="radio" name="health" value="infinite">无限血量</label>
       </fieldset>

@@ -99,7 +99,7 @@ if(process.argv.includes('--browser')){
           const result=dispatch(action);window.received.push({type:action.type,index:action.index,ok:result.ok});return result
         }
         if(!save&&!s.openingLesson)throw Error('no opening lesson')
-        const duel=new Proxy({active:false,locked:false,nextForm:'壹式',begin(ui){this.active=true;ui.complete()},close(){this.active=false},run(){play.end();play.begin()},pick:()=>-1},{get:(o,k)=>k in o?o[k]:noop})
+        const duel=new Proxy({active:false,locked:false,waveHandoff:false,nextForm:'壹式',begin(ui){this.active=true;ui.complete()},close(){this.active=false},run(){play.end();play.begin()},pick:()=>-1},{get:(o,k)=>k in o?o[k]:noop})
         const play=createPlay({trip,duel,roster:{},release:noop,hint:noop,coach:{closePortrait:noop},preferences:noop,sound:noop,effect:noop,translate:(en,zh)=>zh})
         const shown=e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible'
         // The renderer clears these when its opening shot ends.
@@ -247,7 +247,11 @@ if(process.argv.includes('--browser')){
             return [b.bottom<=t.top-1,m.top>=b.top-1&&m.bottom<=b.bottom+1]})
           if(!view[0])missed.push(label+': the list reaches End Turn');if(!view[1])missed.push(label+': selected foe is cut off')
           for(const act of ['endTurn',...Array.from({length:foes},(_,i)=>'target '+i)])for(const y of [.06,.5,.94])for(const x of act==='endTurn'?[.05,.5,.95]:[.5]){
-            await set();const r=await page.locator('[data-act="'+act+'"]').boundingBox()
+            await set()
+            const target=page.locator('[data-act="'+act+'"]')
+            // Like the stacked spear fixture, reveal a clipped row before probing its edges.
+            if(act!=='endTurn')await target.scrollIntoViewIfNeeded()
+            const r=await target.boundingBox()
             await page.touchscreen.tap(r.x+r.width*x,r.y+r.height*y);taps++
             const got=await page.evaluate(()=>window.received.at(-1)),was=got?.type==='selectEnemy'?'target '+got.index:got?.type||'nothing'
             if(was!==act)missed.push(label+': '+act+' at '+[x,y]+' → '+was)
@@ -327,6 +331,20 @@ if(process.argv.includes('--browser')){
         }
         if(!report)assert.deepEqual([summary.end,summary.targets,summary.area],[9,3,3],size+' stacked spear '+JSON.stringify(summary))
         seen.push('spear '+JSON.stringify(summary))
+      }
+      if(touch&&height<=540){
+        // Open the real district selector over the fixture. Six starting phases
+        // and all three HP modes must fit even on the smallest landscape phone.
+        await page.evaluate(()=>document.getElementById('sparring').showModal())
+        await page.locator('#district').selectOption('5')
+        await page.locator('#rivals label:has([value=raid_tidemaw])').tap()
+        assert(await page.locator('#raidMode').isChecked())
+        assert(await page.locator('.matchOptions').evaluate(el=>el.scrollWidth<=el.clientWidth+1),size+' clipped phase or HP options')
+        for(const n of [3,5]){
+          const input=page.locator('#match input[name=phase][value="'+n+'"]')
+          await input.locator('..').tap()
+          assert(await input.isChecked(),size+' raid phase '+n)
+        }
       }
       assert.deepEqual(errors,[])
       console.log(size+(touch?' 触屏':' 鼠标')+'　'+seen.join('　'))

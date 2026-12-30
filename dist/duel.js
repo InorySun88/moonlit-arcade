@@ -194,7 +194,7 @@ export function cues(events,action,lord,actors,guest,staged=true){
       if(e.charged){
         c.release=true;c.label='紫盾未破 · 蓄力释放'
         // The rules tag all three releases as ultimates. Match each cut to its own attack.
-        if(actors?.get(e.actor)?.id==='lord_0')
+        if(actors?.get(e.actor)?.id==='lord_0'||actors?.get(e.actor)?.raid)
           c.phase=({phase_1:'charge',phase_2:'special',phase_3:'ultimate'})[c.id]||c.phase
       }
       if(e.answer)c.label='抢攻 · 紫盾减四分之一'
@@ -516,19 +516,19 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(a?.id!==e.monsterId){
         if(a){a.release();a.shadow.removeFromParent()}
         const ready=e.monsterId==='lord_6'?prepared:e.monsterId==='lord_0'&&trip===campaign&&takeCourtBoss?.()
-        a=ready||createFoe(e.monsterId,tex,undefined,{scene,trip,role:'battle'})
+        a=ready||createFoe(e.monsterId,tex,undefined,{scene,home,surfaces:lights.surfaces,trip,role:'battle'})
         a.id=e.monsterId;a.key=e.instanceId;a.shadow=contact()
         scene.add(a.root,a.shadow);actors.set(e.instanceId,a)
         a.home=V(...(line[i]||[1+i*.41,0,-1.96]))
         a.home.x+=home
-        if(lord)a.home.z-=a.id==='lord_0'?1.92:.295
+        if(lord)a.home.z-=a.id==='lord_0'||a.raid?1.92:.295
         a.root.position.copy(a.home)
       }
       a.down=e.bossMode==='down'||e.shattered?1:0
       a.stage=Number(e.stage?.id?.at(-1))||0
       a.condition=e.stage?.form
       a.sealed=!!e.violet
-      const kneel=a.down||+(a.sealed&&a.stage===2)
+      const kneel=a.down||+(!a.raid&&a.sealed&&a.stage===2)
       if(kneel||a.gone||!a.kneel||a.condition)a.riseAt=-10
       else if(a.kneel===1)a.riseAt=clock
       a.kneel=kneel
@@ -567,7 +567,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(!c.stage?.routine.close){landing.copy(start);return}
     }
     const reach=c.ranged?c.stage.routine.close:hero.weapon?.reach||trip.actor?.reach||({daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398})[c.family]
-    const radius=(victim.id==='lord_0'?2.45:victim.lordScale?(victim.sealed?1.81:.94):lord?.154:0)+(reach||(c.form===4||c.form===5?1.29:c.form===2?1.54:c.form===3?1.748:1.607))
+    const radius=(victim.surface||(victim.id==='lord_0'?2.45:victim.lordScale?(victim.sealed?1.81:.94):lord?.154:0))+(reach||(c.form===4||c.form===5?1.29:c.form===2?1.54:c.form===3?1.748:1.607))
     landing.set(mark.x+side*radius,0,mark.z+Math.sqrt(1-side*side)*radius)
     if(c.form===5&&c.near)landing.copy(start)
   }
@@ -792,8 +792,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     fighter(trip.avatar||resident)
     active=true;ui=hud;outcome=trip.receipt?.outcome||''
     lord=isLord(trip.current())
-    stage.value=lord?2:1
-    home=world.stages[2]&&s().battle?.roomBossId==='lord_0'?world.stages[2]:world.stages[+lord]
+    const arena=catalog.monsters[s().battle?.enemies[0]?.monsterId]?.arenaX
+    stage.value=lord&&!arena?2:1
+    home=arena||(world.stages[2]&&s().battle?.roomBossId==='lord_0'?world.stages[2]:world.stages[+lord])
     clock=age=shake=freeze=rangeShot=0
     glow={}
     readyAt=0
@@ -804,7 +805,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     hero.root.visible=shadow.visible=fx.effects.visible=true
     basePoint.copy(heroPoint);basePoint.x+=home
     if(hero.weapon)basePoint.z+=Math.max(0,hero.weapon.reach-3)
-    if(trip.current().type==='主Boss')basePoint.x-=1.41
+    if(trip.current().type==='主Boss'||arena)basePoint.x-=1.41
     hero.root.position.copy(basePoint);anchor.copy(basePoint)
     retreat=stance=0;poise=null
     shadow.scale.set(1.81,.935,1)
@@ -1123,16 +1124,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         a.post?.sample(clock,a.stage,source===a?clip:null,age,a.condition==='dying'):null
       if(m)m.sealed=a.sealed
       const strike=a.motion?.sample(moving?clip:null,age,a.stage,model.position)
-      const charging=a.stage===2&&a.sealed
+      const charging=!a.raid&&a.stage===2&&a.sealed
       const brace=charging?(a===source&&k==='warning'?fade(q,.06,.417):1):0
       const stagger=a.down?fade(clock-a.fallAt,0,.41):dropping?fade(q,.02,.57):0
       a.kneel=max(brace,stagger,m?.low||0,1-fade(clock-a.riseAt,0,.344),falling?fade(q,.015,.389):0)
       if(falling)a.airborne=false
       if(a.airborne)a.kneel=0
-      const beast=a.id==='lord_0'
-      const rush=beast&&moving?clip.move==='Guard'||clip.move==='Sunder'?0:flourish(age,firstAt*.48,firstAt,lastAt+.064,span):
+      const beast=a.id==='lord_0'||a.raid
+      const rush=beast&&moving?clip.move==='Guard'||clip.move==='Sunder'||clip.stationary?0:flourish(age,firstAt*.48,firstAt,lastAt+.064,span):
         moving&&!(a.style?.ranged??spell.test(a.id))?(m?.rush??lunge):0
-      const reach=beast?4.23:a.lordScale?3.09:(pov?1.256:1.028)+(a.style?.heavy ? .206:0)
+      const reach=beast?clip.reach||4.23:a.lordScale?3.09:(pov?1.256:1.028)+(a.style?.heavy ? .206:0)
       const advance=rush*max(0,1-reach/max(.001,Math.hypot(dx,dz)))
       a.root.position.copy(a.home)
       a.root.position.x+=dx*advance
@@ -1218,7 +1219,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const giant=foe?.lordScale
     if(giant){
       const close=strike&&!clip.ranged,angle=facing
-      const surface=foe.id==='lord_0'?2.48:foe.sealed?(close?1.83:2.49):close?.84:.56
+      const surface=foe.surface||(foe.id==='lord_0'?2.48:foe.sealed?(close?1.83:2.49):close?.84:.56)
       contactPoint.x+=sin(angle)*surface;contactPoint.z+=cos(angle)*surface
       contactPoint.y+=close?1.32+model.position.y:foe.height*giant*(staged?.44:.618)
     }else contactPoint.y+=(foe?.height||1.84)*(foe?.root.scale.x||1)*.618
@@ -1230,7 +1231,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       for(const {key,id,n} of clip.gains)boost(key,id,n)
     }
     if(clip.hits){
-      if(clip.release&&source?.sealed&&age>=firstAt-.22){
+      if(clip.release&&source?.sealed&&age>=firstAt-(source.raid?.49:.22)){
         source.sealed=false;source.releaseAt=clock
         if(source.kneel)source.riseAt=clock
       }
@@ -1311,10 +1312,17 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           shake=beat?.b.shake??(heavy?.034:.014)
           freeze=beat?.b.stop??(clip.heavy?.104:heavy?.078:finish?.027:clip.family==='daggers'?.024:.041)
         }
-        if(!h.shadow&&!h.refund&&clip.move!=='Sunder')audio.effect(parry?'guard':miss?'swish':heal?'heal':blocked?h.violetLeft?'deflect':'rift':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
+        if(!h.shadow&&!h.refund&&clip.move!=='Sunder'&&!clip.surge)audio.effect(parry?'guard':miss?'swish':heal?'heal':blocked?h.violetLeft?'deflect':'rift':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
         pending??=[]
         if(clip.channel&&h.hit&&!h.shadow&&!h.refund&&!h.follow)ui.channel?.(clip.channel,h.hit)
         pending.push([h,point.clone()])
+      }
+      if(enemy&&clip.surge&&!clip.cracked&&age>=firstAt){
+        clip.cracked=true
+        audio.effect('collapse')
+        point.copy(model.position);point.y=.1
+        fx.bang(point,source.energy,true,'floor')
+        shake=.059;freeze=.106
       }
       if(enemy&&clip.move==='Sunder'&&!clip.cracked&&age>=firstAt){
         clip.cracked=true
@@ -1409,7 +1417,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(ending==='win')death=1
       const fracture=a===source&&clip.rupture?q:1
       const brace=a.id==='lord_6'&&acting&&k==='warning'&&a.stage===2
-      const move=acting&&a.id==='lord_0'?(k==='warning'?'Roar':clip.move):brace?'Recover':acting&&clip.id||''
+      const move=acting&&(a.id==='lord_0'||a.raid)?(k==='warning'?a.warning||'Roar':clip.move):brace?'Recover':acting&&clip.id||''
+      if(k==='intro'&&a.raid)a.root.position.y-=4.23*(1-fade(q,.018,.76))
       a.pose(clock+(a.key.endsWith('1')?2.62:0),acting?prep:0,acting?lunge:0,struck,death,a.down&&a.kneel,a.entryQ==null?0:1-fade(a.entryQ,0,.24),move,acting?beat:0,
         acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,brace?.128/2.35:acting?q:null,a.entryQ)
       if(death>.84)a.shadow.visible=false
@@ -1478,9 +1487,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       pos.set(home+3.18-1.76*narrow-.39*entry,.971-.31*entry,6.96+1.26*narrow-.71*entry)
       target.set(home-.84+.13*narrow,1.79+.48*narrow+.38*entry,0)
       if(foe.eyes){
-        const rear=clip.move==='Sunder'?flourish(age,0,.66,1.02,1.61):0
+        const rear=clip.surge?flourish(age,.09,.96,1.58,2.34):clip.move==='Sunder'?flourish(age,0,.66,1.02,1.61):0
         pos.y+=.87;pos.z+=1.08+1.21*rear
         target.y+=.31+1.34*rear
+        foe.frameArena?.(pos,target,rear,locked,drift?dt:0)
       }
       camera.fov=61+max(0,1/r-1)*8+3*entry
       if(hero.guest){

@@ -157,15 +157,23 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   const picker=$('sparring'),match=$('match'),district=$('district')
   district.innerHTML=regions.filter(r=>opponents[r.id]?.length).map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')
+  function raidOption(selected){
+    const option=$('raidMode'),health=match.elements.health
+    option.disabled=!catalog.monsters[match.elements.foe.value]?.raid
+    if(option.disabled&&health.value==='raid')health.value='infinite'
+    if(selected&&!option.disabled)health.value='raid'
+  }
+  $('rivals').onchange=()=>raidOption(true)
   function rivals(){
     const current=s.battle.enemies[0].monsterId
     const ids=opponents[district.value]
     $('rivals').innerHTML=ids.map(id=>{
-      const name=catalog.monsters[id].name
+      const {name,raid}=catalog.monsters[id]
       return '<label title="'+html(name)+'"><input type="radio" name="foe" value="'+id+'" aria-label="'+html(name)+'">'+
-        '<img alt="" src="'+likeness(id)+'"><span>'+shortName(name)+'</span></label>'
+        '<img alt="" src="'+likeness(id)+'"><span'+(raid?' class="raidName"':'')+'>'+shortName(name)+'</span></label>'
     }).join('')
     match.elements.foe.value=ids.includes(current)?current:ids[0]
+    raidOption(false)
     $('rivals').scrollTop=0
   }
   district.onchange=rivals
@@ -175,8 +183,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const b=s.battle
     district.value=catalog.monsters[b.enemies[0].monsterId].zone
     match.elements.phase.value=trip.startPhase
-    match.elements.health.value=b.sparring
     rivals()
+    match.elements.health.value=b.sparring
     picker.showModal()
     $('rivals').querySelector(':checked').parentNode.scrollIntoView({block:'nearest'})
   }
@@ -499,13 +507,13 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const previousTop=last?.classList.contains('imageList')?last.scrollTop:0
     partyStatus(b)
     if(trip.style){
-      $('turn').innerHTML='<span>演武场</span><em>不计入进度</em>'
-      const u=b.enemies[0],endless=b.sparring==='infinite',mode=endless?'∞ 无限血量':'击败重生'
+      $('turn').innerHTML=b.sparring==='raid'?'<span>挑战</span><b>'+b.turn+'</b>':'<span>演武场</span><em>不计入进度</em>'
+      const u=b.enemies[0],endless=b.sparring==='infinite',mode=endless?'∞ 无限血量':b.sparring==='raid'?(G.nextBlow(s,u)?.name||intent?.name||'限血挑战'):'击败重生'
       $('adversaries').innerHTML=button('opponents','<span class="rivalName">'+shortName(u.name)+'</span><strong>换敌</strong>'+
         (endless?'<span class="hp"><span>伤害 <b data-tally>'+b.damageDealt+'</b></span>'+bar(1,1)+'</span>':
           hp(u.instanceId,u.hp,u.maxhp,catalog.monsters[u.monsterId].thresholds))+
         (u.violet?violetBar(u.instanceId,u.violet,G.court.shieldSize(u)):'')+
-        '<em class="'+(u.stage?.form||'')+'">'+mode+(u.shattered?' · 虚弱':u.stage?.form?' · '+u.stage.title:u.stage?' · '+Math.round(u.stage.hp*100)+'%':'')+'</em>'+airTag(u)+lotusTag(u)+zenithTag(u),'practiceFoe')
+        '<em class="'+(u.stage?.form||'')+'">'+html(mode)+(u.shattered?' · 虚弱':u.stage?.form?' · '+u.stage.title:u.stage?' · '+Math.round(u.stage.hp*100)+'%':'')+'</em>'+airTag(u)+lotusTag(u)+zenithTag(u),'practiceFoe')
       $('order').hidden=true
     }else{
       $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.wave>1||b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
@@ -600,6 +608,10 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     end.setAttribute('aria-label','结束回合（空格） '+speedText+' '+end.title)
     end.innerHTML='<span>结束回合</span><small>'+speedText+'</small>'
     end.classList.toggle('needed',!b.hand.some((_,i)=>!G.cardReason(s,i))&&!end.disabled)
+    if(b.sparring==='raid'){
+      $('remedies').innerHTML=button('free','自由试招')+button('retryRaid','重新挑战')
+      return
+    }
     if(trip.trial){
       $('remedies').innerHTML=button('free','自由试招')+button('watch','连招演示')+button('deal','重新发牌')
       return
@@ -1017,7 +1029,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
     const tagline=(c.assistant&&(c.assistant==='juzo'?'重藏':G.partyAssists.profiles[c.assistant].name)+' · 助战')||c.bond||(c.awakening?'魂卡 · 化身':c.aspect?G.forms.byBoss[c.aspect].lord:'')||c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
       warning:'转 阶 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
-      intro:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':trip.actor?.name||'银 绫'
+      intro:monster?.raid?'RAID · '+regions[monster.zone].name:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':trip.actor?.name||'银 绫'
     }[c.kind])
     skill.innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
     if(c.assistant==='juzo')skill.insertAdjacentHTML('afterbegin','<img class="postAssistPortrait" src="./art/awakening/juzo-standing.webp" alt="重藏">')
@@ -1201,7 +1213,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(!r)return
     const won=r.outcome==='win',loot=gains(r),jump=r.levelAfter>r.levelBefore
     const chips=(list,label)=>'<div class="prizes" tabindex="0" aria-label="'+label+'">'+list.map(v=>'<span>'+v+'</span>').join('')+'</div>'
-    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):translate('Defeat','战败'))+
+    if(trip.style){
+      $('resolution').innerHTML='<small>'+html(r.monster)+'　·　第 '+r.turns+' 回合</small><h2>'+(won?'讨伐成功':'挑战失败')+
+        '</h2><div class="line"></div><p>造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken+'</p>'+
+        '<p>'+(won?'演武挑战不消耗物品，也不改变主线进度。':'终结技对紫盾造成三倍伤害。破盾可打断蓄力。')+'</p>'+
+        button('retryRaid','再战一次','primary')+button('exitPractice','退出演武')
+    }else $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):translate('Defeat','战败'))+
       '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:fatal(r.blow))+'</p>'+
       (won?chips(loot,'战利品')+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
@@ -1359,10 +1376,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   function depart(){
     if(!trip.receipt||duel.locked||teaching())return
+    if(trip.style)return command('retryRaid')
     const saved=trip.leave()
     end();reset(saved);fieldUI();coach.altar()
   }
   function practiceTip(){
+    if(s.battle.sparring==='raid')return '限血挑战 · 生命不重置 · 破盾打断蓄力 · 不计入主线'
     if(trip.actor?.freeOnly)return touch?'左下切换流派 · 轻触看牌 · 再点或上滑出招':'1–'+s.battle.hand.length+' 试招 · 左下切换流派 · Esc 返回场地'
     if(trip.trial)return '热量试战　·　空格结束回合'
     if(trip.actor&&trip.style==='twilight')return '双曙升温 · 点月门获得护盾 · 金篱将护盾转为日影'
@@ -1444,6 +1463,13 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(type==='target')return act({type:'selectEnemy',index:+value})
     if(trip.style){
       if(duel.locked)return
+      if(type==='retryRaid'&&s.battle.sparring==='raid'){
+        duel.close()
+        trip.match()
+        s=trip.state
+        $('numbers').replaceChildren()
+        return begin()
+      }
       if(type==='free')return rehearsal(true,false)
       if(type==='deal'||type==='watch'||type==='custom')return rehearsal(false,type==='watch',trip.trial?undefined:type==='custom')
       if(type==='endTurn')return act({type:'endTurn'})
@@ -1578,7 +1604,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(k==='Escape'){if(drag||queued||demo||selection>=0)command('cancel');else if(trip.style)command('exitPractice');else preferences()}
     else if(k==='Space'||k==='Enter'){
       if(duel.locked){duel.skip();keys.settle(true)}
-      else if(trip.receipt){if(!keys.stray(e))depart()}
+      else if(trip.receipt){if(e.target.closest?.('#resolution button')&&trip.style)return false;if(!keys.stray(e))depart()}
       else if(k==='Space'&&e.target===tabbed)return false
       else if(k==='Space'||e.target.id==='turnEnd'){
         // 没有牌可出时不拦，连按两下照旧跳过并结束回合。

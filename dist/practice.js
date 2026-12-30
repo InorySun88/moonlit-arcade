@@ -9,6 +9,7 @@ export const opponents=regions.filter(r=>catalog.monsters['lord_'+r.id]).map(({i
 ])
 // The cellar has a single optional opponent and no lord or trials.
 opponents[9]=['secret_9_0']
+for(const d of G.court.raids)opponents[d.zone].splice(1,0,d.id)
 
 // The curated butterfly demonstration sets up its two prerequisites each round.
 const seedButterfly=b=>Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
@@ -16,8 +17,10 @@ const seedButterfly=b=>Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn
 // Run a single real opponent on a disposable copy. Never enter a campaign room.
 export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family],actor=null){
   let state,style,opening,reserve,customTrial=false,target='court_frost',mode='infinite',stage=0
-  let bookHand
+  let bookHand,receipt
   function start(free,custom=false){
+    receipt=null
+    if(mode==='raid')free=false
     const copy=structuredClone(player),k=disciplines[style].family
     customTrial=custom
     if(G.chapterOne.active(copy))throw Error('闯关档的演武场在击败裂城兽后开放')
@@ -115,15 +118,16 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   function choose(key){
     if(!Object.hasOwn(disciplines,key)||actor&&disciplines[key].family!==family)return
     style=key
+    if(mode==='raid')mode='repeat'
     start(true)
   }
   function match(id=target,health=mode,phase=stage){
-    if(!opponents.some(group=>group.includes(id))||!['infinite','repeat'].includes(health)||![0,1,2,3,4,5].includes(phase))return
+    if(!opponents.some(group=>group.includes(id))||!(health==='raid'&&catalog.monsters[id].raid||['infinite','repeat'].includes(health))||![0,1,2,3,4,5].includes(phase))return
     target=id;mode=health;stage=phase
     start(state.battle.freePractice,customTrial)
   }
   function dispatch(action){
-    if(!['play','endTurn','selectEnemy'].includes(action.type))return {ok:false}
+    if(receipt||!['play','endTurn','selectEnemy'].includes(action.type))return {ok:false}
     const b=state.battle,from=b.events.length,turn=b.turn,played=b.hand[action.index]
     const res=G.dispatch(state,action)
     if(!res.ok)return res
@@ -131,7 +135,11 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     // The animation owns the full action batch. In disposable trials retain a
     // recent diagnostic tail; free practice already clears its buffer in restore().
     if(!b.freePractice&&b.events.length>128)b.events=b.events.slice(-64)
-    if(b.turn!==turn){
+    if(mode==='raid'){
+      // Keep the battle for the last animation and a disposable, reward-free result.
+      if(!state.hp||!b.hp)receipt={outcome:state.hp?'win':'lose',monster:b.enemies[0].name,
+        turns:turn,damageDealt:b.damageDealt,damageTaken:b.damageTaken}
+    }else if(b.turn!==turn){
       state.hp=state.maxhp
       if(b.freePractice&&style==='swarm')seedButterfly(b)
       if(b.freePractice&&style==='sleight')b.heat=75
@@ -143,9 +151,9 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   }
   const preset=G.arsenal.preset(player,family,draft)
   choose(disciplines[preset]?preset:Object.keys(disciplines).find(k=>disciplines[k].family===family))
-  return {actor,get state(){return state},dispatch,choose,match,deal(custom=customTrial){start(false,custom)},get style(){return style},
+  return {actor,get receipt(){return receipt},get state(){return state},dispatch,choose,match,deal(custom=customTrial){start(false,custom)},get style(){return style},
     get trial(){return !state.battle.freePractice},get custom(){return customTrial},get opening(){return opening},get startPhase(){return stage},
-    current:()=>({type:target.startsWith('lord_')?'主Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'})}
+    current:()=>({type:catalog.monsters[target].raid?'大型Boss':target.startsWith('lord_')?'主Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'})}
 }
 
 // Rebuild a clean round from the hero's deck draft or a guest's real school.

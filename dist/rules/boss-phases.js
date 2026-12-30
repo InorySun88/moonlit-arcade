@@ -14,6 +14,7 @@ const winter={atk:38,pierce:70,heat:8}, thorn={atk:40,drain:50,pierce:55}
 const clock={speed:50,heat:16,chase:50}
 const styles={
   moonbreaker:['断枷 狂角 碎月',swift,fury,eclipse],
+  tidemaw:['挂锚 回汐 沉渊',watch,crush,{atk:42,speed:27,heat:8}],
   keeper:['封杯 倾樽 祭无名者',{def:24,drain:18},feast,flood],
   peony:['倾心 花魁乱舞 百花缭乱',{speed:16,heat:5},{...dance,chase:26},thorn],
   briar:['饮露 荆棘盛宴 血蔷薇加冕',sip,feast,thorn],

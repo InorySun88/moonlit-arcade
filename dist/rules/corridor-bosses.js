@@ -1,5 +1,6 @@
 import {phaseSkills,charge,rise,exposed,shieldSize,shieldFactor,vulnerability,answerPower,answerCost,shieldRule} from './boss-phases.js'
 import {castellans} from './castellans.js'
+import {tidemaw} from './tidemaw.js'
 // Corridor bosses use the same combat phases as the lord. The original room
 // and reward tier stay separate so clearing a patrol never unlocks a trial.
 const G=globalThis.SoulGame,book=G.getContent(),monsters=book.monsters
@@ -88,6 +89,7 @@ function encounter(s,c){
 // Scale the *encounter snapshot*, never the shared catalogue. All later summons,
 // waves and parts in this fight read the same saved definitions after a reload.
 function prepareChapterFoes(s,b,ctx){
+  if(monsters[b.monsterId]?.raid)b.monsterData[b.monsterId]=structuredClone(G.MONSTERS[b.monsterId])
   if(b.zone!==0||ctx.practiceFamily)return
   const firstExpedition=G.chapterOne?.active(s),isLord=b.roomBossId==='lord_0',hidden=b.roomKind==='hidden'
   const fieldLord=isLord&&ctx.fieldLevel!==undefined
@@ -275,6 +277,14 @@ monsters[keeper]={
 }
 G.MONSTERS[keeper]={...monsters[keeper],family:G.MONSTERS.lord_0.family}
 pursuits[keeper]=['劝酒',14,.71]
+// Practice needs keyed lookups. Keep these entries out of the campaign
+// bestiary and the full monster dictionary serialized in every battle save.
+const raids=[tidemaw(base,technique)]
+for(const d of raids){
+  Object.defineProperty(monsters,d.id,{value:d})
+  Object.defineProperty(G.MONSTERS,d.id,{value:{...d,family:G.MONSTERS['lord_'+d.zone].family,demoStats:d}})
+  pursuits[d.id]=d.pursuit
+}
 // The court keeps its encounter ID, loot, Scarlet Moon contract and cooldown.
 Object.assign(base,{
   name:'裂城兽',art:'art/moonbreaker.webp',
@@ -304,4 +314,4 @@ function pursuit(e,turn){
   const buff=e.stage?.buff
   return {name,heat:e.heatedTurn===turn?0:heat+(buff?.heat||0),power:(e.pursuitPower??power)*(1+(buff?.chase||0)/100),id:e.monsterId+'_pursuit'}
 }
-G.court={prepareChapterFoes,charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,answerPower,answerCost,shieldRule}
+G.court={raids,prepareChapterFoes,charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,answerPower,answerCost,shieldRule}

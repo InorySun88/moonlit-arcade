@@ -13,7 +13,11 @@ const storm={speed:55,chase:90,def:-50}, eclipse={atk:32,speed:30,heat:15}
 const winter={atk:38,pierce:70,heat:8}, thorn={atk:40,drain:50,pierce:55}
 const clock={speed:50,heat:16,chase:50}
 const styles={
-  fox:['狐步 血月狂暴 九尾归一',swift,fury,eclipse],
+  vesperlich:['启卷 星轨逆流 星墓',{speed:14,ward:24},{...fury,chase:20},eclipse],
+  bellwarden:['铜壁 炉怒 终钟',coil,crush,blaze],
+  moonbreaker:['断枷 狂角 碎月',swift,fury,eclipse],
+  rimepyre:['凝霜 熔角 交蚀',{def:25,ward:20},dance,winter],
+  tidemaw:['挂锚 回汐 沉渊',watch,crush,{atk:42,speed:27,heat:8}],
   makotoDuel:['拔刀 单翼降临 黑日临界',edge,dance,eclipse],
   keeper:['封杯 倾樽 祭无名者',{def:24,drain:18},feast,flood],
   peony:['倾心 花魁乱舞 百花缭乱',{speed:16,heat:5},{...dance,chase:26},thorn],

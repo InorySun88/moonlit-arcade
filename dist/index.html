@@ -31,14 +31,14 @@ cast-guests castle cellar-floor cellar-plan chapel-plan chapter-enemy-levels cha
 crypt-plan deck-editor district-loading district-painters districts duel encounter-risk face field-patrol field-post-chapters field-post-story field first-battle-hud first-battle foe-sheets foes
 footwork foundry-arrangements foundry-plan fox-motion fox friendship-dialog friendships fujino-assist fujino fullscreen garden-vine geometry ground-reflection hair
 hizuki-body hizuki-fur hizuki-gold hizuki-hair hizuki-silk hizuki juzo kata
-keep-plan knockdown landmarks language lash leap lift light locomotion locomotion-data magic makoto-duel mirror-actors motifs music-box music/tracks observatory-collapse observatory-grilles observatory-walk outer-approach outer-arms outer-belfries outer-cellar
+keep-plan knockdown landmarks language lash leap lift light locomotion locomotion-data magic makoto-duel mirror-actors moon-court moonbreaker bellwarden motifs music-box music/tracks observatory-collapse observatory-grilles observatory-walk outer-approach outer-arms outer-belfries outer-cellar
 outer-chest-view outer-chests outer-crown outer-curtain outer-east outer-fittings outer-gate outer-gate-courts outer-mirrors outer-nave outer-vault-plan outer-wall-plan outer-wall
-performances play practice-roster practice regalia regions relic-art rpg skin-bounds
+performances play practice-roster practice regalia regions relic-art rimepyre rimepyre-bridge rpg skin-bounds
 routine-parts routines routines/bow routines/daggers routines/greatsword routines/hammer routines/katana routines/spear routines/special routines/whip
-royal-breach royal-collapse rules/arsenal rules/boss-phases rules/castellans rules/corridor-bosses
+royal-breach royal-collapse rules/arsenal rules/bellwarden rules/boss-phases rules/castellans rules/corridor-bosses rules/practice-raids rules/rimepyre
 rules/greatsword-book rules/incarnations rules/katana-book-data rules/katana-book rules/katana-schools rules/katana-spirit rules/lotus rules/mirror rules/party-assists rules/relics
-rules/resonance rules/sun rules/arts/hammer rules/arts/spear rules/arts/bow rules/arts/whip rules/arts/special rules/weapon-arts satchel save-slots save/manager sigils skybridge-gardens skybridge-plan sound spear-mark-preview stagecraft staging stair-gait story-actions story-portraits strikes tides-plan tower
-vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vestments votive ward-clock ward-crown ward-west wardrobe workshop-fractures workshop-fragments workshop-ruins-paths workshop-ruins-plan workshop-ruins-view workshop-ruins yinling-model yinling
+rules/resonance rules/sun rules/arts/hammer rules/arts/spear rules/arts/bow rules/arts/whip rules/arts/special rules/weapon-arts rules/tidemaw rules/vesperlich satchel save-slots save/manager sigils skybridge-gardens skybridge-plan sound spear-mark-preview stagecraft staging stair-ascent stair-gait story-actions story-portraits strikes tidemaw tidemaw-sluice tides-plan tower
+vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vesperlich vestments votive ward-clock ward-crown ward-west wardrobe workshop-fractures workshop-fragments workshop-ruins-paths workshop-ruins-plan workshop-ruins-view workshop-ruins yinling-model yinling
 `
   for(const name of modules.trim().split(/\s+/))preload('modulepreload','./'+name+'.js')
   for(const name of ['area','sculta','rules/world-map'])preload('preload','./'+name+'.json')
@@ -285,7 +285,8 @@ vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vestments votive ward-
         <label><input type="radio" name="phase" value="3">10%</label>
         <label><input type="radio" name="phase" value="5">垂死</label>
       </fieldset>
-      <fieldset><legend>敌人血量</legend>
+      <fieldset><legend>对战模式</legend>
+        <label id="raidMatch" hidden><input type="radio" name="health" value="raid">讨伐</label>
         <label><input type="radio" name="health" value="repeat">击败重生</label>
         <label><input type="radio" name="health" value="infinite">无限血量</label>
       </fieldset>

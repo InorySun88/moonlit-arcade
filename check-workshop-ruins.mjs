@@ -11,7 +11,8 @@ import {loadTestRules} from './load-test-rules.mjs'
 import {fallProx,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
 import * as T from './dist/vendor/three.js'
 import {buildCastle} from './dist/castle.js'
-import {solidKit} from './dist/geometry.js'
+import {solidKit,V} from './dist/geometry.js'
+import {stairAscent,onStair} from './dist/stair-ascent.js'
 import {lighting} from './dist/light.js'
 import {votiveAt} from './dist/votive.js'
 // The risk suite imports drive; only the direct route suite owns the geometry regression.
@@ -19,7 +20,7 @@ const direct=process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).h
 if(direct)await import('./check-workshop-ruins-geometry.mjs')
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
 loadTestRules(read)
-const{createJourney,saveSlot}=await import('./dist/rpg.js')
+const{createJourney,saveSlot,restoreCell}=await import('./dist/rpg.js')
 const data=JSON.parse(read('area.json')),world=JSON.parse(read('rules/world-map.json'))
 const pos=t=>({x:t.x,y:t.h,z:t.z}),code=t=>t.id+':'+t.cell
 const kit=solidKit(JSON.parse(read('sculta.json')))
@@ -138,6 +139,109 @@ function previousRoom(mode,bytes){
  raw.place.y+=8.96
  assert(!resume(raw).saved)
 }
+// A legitimately earned gallery save reaches a real non-safe stair (not
+// the army-camp flight whose rooms already disable roaming). Put only the
+// existing RNG-distance target a millimetre away; test both modes/directions.
+function verifyStairRisk(mode,bytes){
+ const key=saveSlot(mode)
+ for(const kind of ['up','down','flat']){
+   const db=new Map([[key,bytes]]),store={getItem:n=>db.get(n)??null,setItem:(n,v)=>db.set(n,v)}
+   const load=()=>createJourney(world,buildMap(data),store,221,mode),j=load();mount(j.map);assert(j.saved&&j.checkArrival(mount))
+   const m=j.map,p=j.begin(),d=drive(j,p),s=m.steps.find(s=>Math.abs(s.x+98.8)<1e-6&&Math.abs(s.z+426.12)<1e-6)
+   assert(s,'wing stair 805:3 to 87:1')
+   const f=kind==='up'?.12:kind==='down'?.84:1.12,q=V(s.x-(1-f)*s.length*s.dx,s.base+Math.min(1,f)*(s.h-s.base),s.z-(1-f)*s.length*s.dz)
+   d.reach(m.at(q.x,q.z,q.y));d.move(q.x,q.z)
+   const point=V(p.x,p.y,p.z),yaw=Math.atan2(s.dx,-s.dz)+(kind==='down'?Math.PI:0),log=j.state.roomExploration
+   assert(j.risk!=='safe'&&log.fieldRisk,'test requires a random-encounter-eligible location')
+   const saved=log.fieldRisk; saved.distance=saved.target-.001; const risk=JSON.stringify(saved),rng=j.state.rng,c=stairAscent()
+   let protectedFrames=0,protectedMetres=0,roaming=false
+   for(let i=0;i<900&&!roaming;i++){
+     const before=point.clone(),was=onStair(m,point)||c.active,up=kind!=='down'
+     let travelled
+     if(c.active){const v=c.advance(1/60,m,point,j.guardBoundary);travelled=v.metres}
+     else{
+       const dir=up?1:-1;m.walk(point,dir*s.dx*1.69/60,dir*s.dz*1.69/60,.29,j.guardBoundary)
+       travelled=Math.hypot(point.x-before.x,point.z-before.z)
+       if(up)c.begin(m,point,before,V(s.dx,0,s.dz))
+     }
+     const protectedStep=was||onStair(m,point)||c.active
+     j.enter(point,yaw);if(!j.state.battle)j.walkRisk(point,yaw,protectedStep?0:travelled)
+     j.fieldContact(point,yaw,(i+1)/60)
+     if(protectedStep){
+       assert(!j.state.battle&&JSON.stringify(log.fieldRisk)===risk&&j.state.rng===rng,'stair rolled, charged or reset roaming risk')
+       protectedFrames++;protectedMetres+=travelled
+       if(i===25){assert(j.save(point,yaw));const resumed=load();assert(resumed.saved&&resumed.checkArrival(mount));const at=resumed.begin();assert(Math.hypot(at.x-point.x,at.y-point.y,at.z-point.z)<.002);assert.equal(JSON.stringify(resumed.state.roomExploration.fieldRisk),risk)}
+     }else if(j.state.battle){roaming=!!j.state.battle.encounterContext?.roaming;assert(roaming,'flat continuation must open ordinary roaming')}
+   }
+   assert(roaming,'normal ground stopped accruing its retained near-threshold risk')
+   if(kind==='flat')assert.equal(protectedFrames,0,'ordinary same-room floor misclassified')
+   else assert(protectedFrames>90&&protectedMetres>4.5,'did not traverse a real risky staircase')
+ }
+ console.log(mode,'real risky staircase up/down: original risk and RNG retained; ordinary floor resumes roaming')
+}
+// A real earned save at a supported centre can predate the new excavation.
+// Test its old pose in the cut independently of the current run/slot.
+function checkCacheDeletion(mode,raw,lip){
+ const key=saveSlot(mode),other=saveSlot(mode==='challenge'?'all-cards':'challenge')
+ const old=JSON.parse(raw)
+ const [x,z]=lip.id===865?[-108.16,-431.275]:[89.275,-442.56]
+ old.place={...old.place,x,z,y:lip.h}
+ // All samples have the same earned gate state. Reuse only the furnished
+ // prior collision map within this fixture, not in the game's title flow.
+ let before,priorChecks=0
+ const checkPrior=(prior,p,id)=>{
+   priorChecks++
+   if(!before){mount(prior);before=prior}
+   return restoreCell(before,p)?.id===id
+ }
+ assert(old.state.node===lip.id)
+ const bytes=JSON.stringify(old),kept={[key+'.backup']:raw,[other]:'other mode',[other+'.backup']:'other backup','eclipse.moonlit.camera.sway':'off','eclipse.moonlit.rpg.v7':'retired elsewhere'}
+ function sample(kind){
+   const mem=new Map(Object.entries({...kept,[key]:bytes})),removed=[]
+   const store={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>{
+     if(kind==='denied')throw Error('blocked')
+     if(kind==='silent')return
+     removed.push(k);mem.delete(k)
+     if(kind==='uncertain')throw Error('verification failed')
+   }}
+   const j=createJourney(world,buildMap(data),store,221,mode,undefined,checkPrior)
+   assert(j.cacheSaveDeletion&&j.incompatible&&!j.saved&&!j.blocked,'incompatible cut pose must require deletion')
+   j.begin({newGame:true});j.save();assert(!j.active&&mem.get(key)===bytes&&!removed.length)
+   if(kind==='changed')mem.set(key,raw)
+   if(kind==='cancel')return assert.deepEqual(Object.fromEntries(mem),{...kept,[key]:bytes})
+   const ok=j.deleteCacheSave()
+   if(kind==='success'){
+     assert(ok&&!j.cacheSaveDeletion&&!j.replacing&&j.awakening);assert.deepEqual(removed,[key]);assert.deepEqual(Object.fromEntries(mem),kept)
+     j.begin({newGame:true});assert(j.active&&j.saved&&JSON.parse(mem.get(key)).state.node===0);mem.delete(key)
+   }else{
+     assert(!ok&&j.blocked&&j.error);j.begin({newGame:true});assert(!j.active)
+     assert.equal(mem.get(key),kind==='changed'?raw:kind==='uncertain'?undefined:bytes)
+     mem.delete(key)
+   }
+   assert.deepEqual(Object.fromEntries(mem),kept)
+ }
+ for(const kind of ['cancel','denied','silent','uncertain','changed','success'])sample(kind)
+ assert.equal(restoreCell(before,old.place)?.id,lip.id,'old affected pose must have been genuinely playable')
+ // Both outside-gap red points from R2 plus a second, deeper negative
+ // inside each gap: an old post (865) or furnishing (927) already occupied it.
+ const bad=lip.id===865?[[-110.09,-436.89],[-109.25,-430.18]]:[[87.51,-444.49],[88.5,-442]]
+ for(const [i,[x,z]] of bad.entries()){
+   const invalid=JSON.parse(raw);invalid.place={...invalid.place,x,z,y:lip.h}
+   assert(!restoreCell(before,invalid.place),'pose was already blocked before the return')
+   const p=invalid.place,inside=lip.ruinDrop.holes.some(([a,b,c,d])=>p.x-lip.x>a+.01&&p.x-lip.x<c-.01&&p.z-lip.z>b+.01&&p.z-lip.z<d-.01)
+   assert.equal(inside,!!i)
+   const original=JSON.stringify(invalid),mem=new Map([[key,original]]),oldCount=priorChecks
+   const j=createJourney(world,buildMap(data),{getItem:k=>mem.get(k)??null,setItem:()=>assert.fail('invalid save changed'),removeItem:()=>assert.fail('old invalid save erased')},221,mode,undefined,checkPrior)
+   if(j.saved)assert(!j.checkArrival(mount),'current pose must also be blocked')
+   assert(!j.saved&&j.incompatible&&j.replacing&&!j.cacheSaveDeletion&&!j.deleteCacheSave())
+   assert.equal(mem.get(key),original)
+   if(!i)assert.equal(priorChecks,oldCount,'outside-gap save needs no previous geometry')
+   else if(lip.id===927)assert(priorChecks>oldCount,'old furnishing must be checked, not just the new cut rectangle')
+ }
+ const valid=createJourney(world,buildMap(data),{getItem:k=>k===key?raw:null},221,mode)
+ assert(valid.saved&&!valid.cacheSaveDeletion&&valid.checkArrival(mount))
+ console.log(mode,lip.id,'incompatible active save: confirmed deletion, cancel, stale bytes, failure and unrelated save isolation passed')
+}
 export function testMode(mode,earned,onSave=()=>{}){
  const key=saveSlot(mode),memory=new Map([[key,earned]]),store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
  let sampled=false;
@@ -154,7 +258,7 @@ export function testMode(mode,earned,onSave=()=>{}){
  let {j,p,d}=load(),m=j.map,w=m.curtain
  const get=(id)=>plain(m)(id),reach=t=>d.reach(t)
  function reload(note){const tile=code(d.at()),doors={...j.state.roomExploration.wallDoors},receipts=JSON.stringify(j.state.worldState?.receipts)
-   assert(j.save(p,0));onSave(note,memory.get(key));({j,p,d}=load());m=j.map;w=m.curtain
+   assert(j.save(p,0));onSave(note,memory.get(key));if(direct&&note==='gallery')verifyStairRisk(mode,memory.get(key));({j,p,d}=load());m=j.map;w=m.curtain
    assert.equal(code(d.at()),tile);assert.deepEqual({...j.state.roomExploration.wallDoors},doors)
    assert.equal(JSON.stringify(j.state.worldState?.receipts),receipts);assert.equal(j.state.campaignMode??'all-cards',mode)}
  for(const [n,b] of [22,92].entries()){
@@ -237,6 +341,20 @@ export function testMode(mode,earned,onSave=()=>{}){
    assert(j.interact().ok);assert.equal(j.state.materials,received);assert.deepEqual(j.state.permanent.prayerShrines,sites)
    reload(n?'clock-prayer':'forge-prayer')
    assert(j.state.permanent.prayerShrines.includes('0:'+shrine.id))
+   // Both optional treasure loops return to a lower hall visited on the way up.
+   // Take the reward at the centre, not the drop; only the visible rim offers it.
+   const cacheHall=n?927:865,oldHall=n?898:830,top=m.zones.get(cacheHall),box=top.caches[0];
+   const lip=top.cells.find(t=>t.ruinDrop?.cacheReturn),landing=lip.ruinDrop.to;
+   assert.equal(landing.id,oldHall);reach(box);assert(j.unopened(box));
+   assert(j.interact().ok&&!j.unopened(box));assert(j.state.visited['0:'+oldHall]);
+   reach(lip);assert(!j.prompt().includes('单向'),'centre must not steal normal interaction');
+   assert(j.save(p,0));checkCacheDeletion(mode,memory.get(key),lip)
+   assert.equal(dirs(m,lip,landing),1);assert(dirs(m,landing,lip)>1,'no reverse climb');
+   const gatesBefore={...j.state.roomExploration.wallDoors},distance=d.walked;
+   reach(landing);assert(d.walked-distance<17,'actual return should use the middle shelf, not the old circuit');
+   assert.deepEqual({...j.state.roomExploration.wallDoors},gatesBefore,'return opened an unrelated gate');
+   reload(n?'float-chest-return':'prayer-gallery-return');
+   assert.equal(d.at().id,oldHall);assert(!j.unopened(m.zones.get(cacheHall).caches[0]));
    reach(n?w.ruins.shafts[1].cells[0]:w.ruins.shafts[0].cells.at(-1));reload(n?'armillary':'hoist');
    if(n===1){
      const rest=m.zones.get(924)

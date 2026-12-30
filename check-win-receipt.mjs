@@ -54,14 +54,14 @@ let r=bull(j,{stage:1,xp:20})
 shows(r,'第 2 段达成：习得「落英」 流泉 熟练 +12 · 7 / 45，满后得「接枝」');assert(gains(r).includes('落英'));j.leave()
 shows(bull(j,{stage:2,xp:40}),'第 3 段达成：习得「接枝」 流泉 熟练已满','Stage 3 done: learned 「接枝」 流泉 Mastery complete');j.leave()
 
-// 外墙的止水第 3 段是换武牌，击败绯月前领不到。
+// 外墙的止水第 3 段是换武牌，击败裂城兽前领不到。
 j=fresh('challenge');s=j.state
 Object.assign(s.items.find(g=>g.uid===s.equipment.weapon),{templateId:'corridor_stillwater_blade',name:'止水'})
-shows(bull(j,{stage:2,xp:20}),'止水 熟练 +12 · 32 / 45，满后得「随机热切」（需先击败绯月）');j.leave()
-shows(bull(j,{stage:2,xp:45}),'止水 熟练已满，需先击败绯月，再胜一场可得「随机热切」',
-  'Mastery full. Win once more after Scarlet Moon falls for 「随机热切」'.replace(/^/,'止水 '));j.leave()
+shows(bull(j,{stage:2,xp:20}),'止水 熟练 +12 · 32 / 45，满后得「随机热切」（需先击败裂城兽）');j.leave()
+shows(bull(j,{stage:2,xp:45}),'止水 熟练已满，需先击败裂城兽，再胜一场可得「随机热切」',
+  'Mastery full. Win once more after Moonbreaker falls for 「随机热切」'.replace(/^/,'止水 '));j.leave()
 
-// 绯月的基础碎片是 3，目标另算；画面写的数必须对得上实际入账。
+// 裂城兽的基础碎片是 3，目标另算；画面写的数必须对得上实际入账。
 for(const [tweak,part] of [[null,'本轮挑战 · 碎片 +7 '],[b=>{b.challengeStats.damage=81;b.potionsUsed=1},'本轮挑战 · 碎片 +4 ']]){
   j=fresh('challenge')
   j.state.realWorld.bossCycles.lord_0={number:1,readyAt:0,defeated:false,
@@ -100,7 +100,7 @@ for(const [tweak,part] of [[null,'本轮挑战 · 碎片 +7 '],[b=>{b.challengeS
   assert.equal(s.equipmentMastery[gear].stage,2);assert.equal(s.equipmentMastery[gear].xp,45)
   assert.equal(G.chapterOne.cardAllowed(s,G.definition(s,next)),false)
   const count=s.souls.red[next]||0
-  assert(trip.enter(trip.place,0).ok);assert.equal(trip.bossReason(),'')
+  assert(trip.enter(trip.map.zones.get(26).bossTile,0).ok);assert.equal(trip.bossReason(),'')
   assert(trip.interact().ok)
   const lord=s.battle.enemies.find(e=>e.monsterId==='lord_0');assert(lord.hp===lord.maxhp&&lord.hp>1)
   const receipt=finish(trip),m=receipt.mastery

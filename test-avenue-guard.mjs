@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 // ordinary encounter record when testing an older save; never award our receipt.
 export function checkAvenueGuard({G,make,newMemory,enterCity,pos}){
   const event='avenue_158_guard',foe='mob_1_6'
-  const credits=s=>[s.bosses['1:44'],s.bosses['0:43'],s.regionMarks.key_moon,s.chapterOneCleared,
+  const credits=s=>[s.bosses['1:44'],s.bosses['0:26'],s.regionMarks.key_moon,s.chapterOneCleared,
     s.demoComplete,s.relics.includes('月影钥匙'),s.bossCopies.boss_lord_0,s.fragments.lord_0,
     s.grayUnlockedSlots,s.permanent.stealUnlocked,JSON.stringify(s.regionMarks)]
   const finish=(j,lose=false)=>{

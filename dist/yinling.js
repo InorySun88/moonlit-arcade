@@ -708,8 +708,8 @@ export function createYinling(tex,kit){
   }
   // A change in intent begins a step. The body can slow immediately while the
   // planted boot finishes supporting it and the free foot completes its arc.
-  function pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed){
-    input={dt,speed,wish,turn,look,tilt,ground}
+  function pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed,runReach=1){
+    input={dt,speed,wish,turn,look,tilt,ground,runReach:1}
     rig.rotation.set(0,0,0);rig.position.set(0,0,0)
     const heading=root.rotation.y,c=cos(heading),q=sin(heading)
     const idle=sin(t*2.16),f=1-exp(-dt*13)
@@ -769,9 +769,12 @@ export function createYinling(tex,kit){
     const stairs=climbing.state,onStairs=ground?stairs.weight:0
     grade=lerp(grade,stairs.slope*onStairs,f)
     const pivot=fade(abs(turn),.151,.79)
-    const level=(158.5*max(.18,pace)+115.5*run)*(1-.287*pivot)*reachScale
+    // Use the same distance scale for solved steps, authored footprints and their clock.
+    // Tight pivots and measured stair treads retain their existing foot placements.
+    const stepScale=reachScale*(input.runReach=lerp(1,runReach,(1-pivot)*(1-onStairs)))
+    const level=(158.5*max(.18,pace)+115.5*run)*(1-.287*pivot)*stepScale
     const length=lerp(level,2*stairs.step*(1+stairs.correction),onStairs)
-    const heel=(31.4*pace-9.6*run)*(1-.35*pivot)*reachScale
+    const heel=(31.4*pace-9.6*run)*(1-.35*pivot)*stepScale
     const advance=moving?dt*100*speed/length*(.546+.454*fade(start,0,.139)):0
     const step=Math.floor((phase+advance)*2)!==Math.floor(phase*2)
     phase=(phase+advance)%1
@@ -818,7 +821,7 @@ export function createYinling(tex,kit){
     for(const leg of limbs){
       const {arm,elbow,hand,thigh,tail,tip,lock,s,plant,goal,last,from}=leg
       const p=(phase+(s>0?.5:0))%1
-      const contact=min(.614,(89.5-3.45*run)*(1-.287*pivot)*reachScale/level)
+      const contact=min(.614,(89.5-3.45*run)*(1-.287*pivot)*stepScale/level)
       const localX=v=>100*((v.x-root.position.x)*c-(v.z-root.position.z)*q)
       const localZ=v=>100*((v.x-root.position.x)*q+(v.z-root.position.z)*c)
       let yaw=s*(.164+.056*stand*s),x=s*9.33+stand*.72,z=stand*10.63*s+.41
@@ -1459,17 +1462,22 @@ export function createYinling(tex,kit){
     get bob(){return bob},get stride(){return {phase,stairs:climbing.state.weight,climb:grade,...input}},setStride(k,bellSkirt=false){reachScale=k;climbing.state.bellSkirt=bellSkirt},grip,offhand:limbs[1].hand,head,firstPerson}
 }
 
+// Manual campaign movement only. The exported source walk/run clips stay untouched.
+export const explorationRunSpeed=4.8
+export const explorationRunReach=speed=>1+.08*fade(speed,1.69,explorationRunSpeed)
+
 // Speed to cadence, shared with dist/locomotion.js so that everyone's boots strike on the same beat.
 export function strideClock(stride=1,blendRate=13){
   const {damp,smoothstep:smooth}=T.MathUtils
   let phase=0,move=0,run=0
   const clock={
     get phase(){return phase},get move(){return move},get run(){return run},
-    advance(dt,speed,wish,solver){
+    advance(dt,speed,wish,solver,runReach=1){
       const d=clamp(dt,0,.12)
       move=damp(move,wish>.03?smooth(speed,0,.55):0,blendRate,d)
       run=damp(run,smooth(speed,1.69,4.15),min(12,blendRate),d)
-      const rate=(1-run)*clamp(speed/(1.69*stride),0,1.3)/(56/60)+run*clamp(speed/(4.15*stride),0,1.3)/(40/60)
+      const length=stride*runReach
+      const rate=(1-run)*clamp(speed/(1.69*length),0,1.3)/(56/60)+run*clamp(speed/(4.15*length),0,1.3)/(40/60)
       // Stay in step with the solver, whose boots strike at the start of its clock.
       // Its flights have their own cadence, and a stop or turn can restart it.
       const strike=solver.phase+.28-.043*run,gap=((strike-phase-rate*d)%1+1.5)%1-.5

@@ -204,7 +204,7 @@ assert(!s.battle)
   const run=newRun(36,memory),s=run.state
   run.begin()
   assert(G.dispatch(s,{type:'katanaPreset',family:'katana',key:'oboro'}).ok)
-  go(43,1,run)
+  go(26,1,run)
   assert(run.interact().ok)
   const b=s.battle
   const cast=id=>{const result=act('play',choose(s,id),run);assert(result.ok,result.reason)}
@@ -260,7 +260,7 @@ assert(!s.battle)
   const memory={getItem:storage.getItem,setItem:storage.setItem}
   const run=newRun(36,memory)
   run.begin()
-  go(43,1,run);assert(run.interact().ok)
+  go(26,1,run);assert(run.interact().ok)
   const {state:old,...meta}=JSON.parse(memory[slot]),b=old.battle
   delete old.loadouts;delete old.checkpoint.loadouts;delete b.arm
   old.deck=G.arsenal.presets.focus.slice(0,20)
@@ -368,7 +368,7 @@ risk.begin()
 go(18,1,risk);assert(risk.interact().rest)
 go(83,1,risk);assert.match(risk.interact().reason,/月影钥匙/)
 go(44,1,risk);assert(!risk.interact().ok)
-go(43,1,risk);assert(risk.interact().ok)
+go(26,1,risk);assert(risk.interact().ok)
 // This is the live Area 01 stage, not the legacy level-one weapon fixture.
 assert.deepEqual([risk.state.battle.enemies[0].level,risk.state.battle.hp],[9,4529])
 assert(kit.state!==risk.state)
@@ -542,7 +542,7 @@ for(const slot of Object.keys(G.SLOT_NAMES)){
 }
 // Walking the map also samples the random regional roster; jumping directly
 // to each event cell above deliberately does not add travel distance.
-const hunt=map.zones.get(26).cells.find(t=>t.cell===5)
+const hunt=map.zones.get(488).cells.find(t=>t.cell===5)
 for(let n=0;n<90&&(n<50||!G.court.roster.every(id=>s.bestiary[id]?.kills>0));n++){
   if(n%5===0||s.hp<s.maxhp*.8){go(18);assert(j.interact().rest)}
   j.enter(hunt,0)
@@ -554,25 +554,28 @@ assert(!s.demoComplete&&!s.relics.includes('月影钥匙'))
 assert(s.lv>1)
 go(18);assert(j.interact().rest)
 for(const uid of Object.values(s.equipment))if(uid)while(j.dispatch({type:'upgrade',uid}).ok){}
-for(const id of [43,44,45,46]){
+go(83);assert.match(j.bossReason(),/月影钥匙/);assert(!j.interact().ok&&!s.battle)
+for(const id of [26,83,44,45,46]){
   go(18);assert(j.interact().rest)
   go(id);assert(j.interact().ok)
-  const expected=id===43?'lord_0':'secret_0_'+(id-44)
+  const expected=id===26?'lord_0':id===83?'secret_0_3':'secret_0_'+(id-44)
   assert.equal(s.battle.monsterId,expected)
   resolve()
-  if(id===43){
-    assert(s.relics.includes('月影钥匙')&&s.bossCopies.boss_lord_0>0&&s.fragments.lord_0>0)
+  if(id===26){
+    assert(s.relics.includes('月影钥匙')&&!s.bossCopies.boss_lord_0&&!s.souls.red.soul_lord_0&&s.fragments.lord_0>0)
     assert(!s.permanent.charmUnlocked)
-    const replay=newRun(782347,{...storage}),site=map.zones.get(43).bossTile
+    const replay=newRun(782347,{...storage}),site=map.zones.get(26).bossTile
     replay.begin()
-    go(43,1,replay)
+    go(26,1,replay)
     assert(replay.clearedBoss(site)&&!replay.prompt())
-    go(43,site.cell,replay)
+    go(26,site.cell,replay)
     assert(!replay.interact().ok&&replay.bossReason())
     replay.state.serverClockOffset=86400000
     assert.match(replay.prompt(),/^再次挑战/)
     assert(!replay.state.battle&&replay.interact().ok)
     assert.equal(replay.state.battle.roomBossId,'lord_0')
+  }else if(id===83){
+    assert.equal(s.bossCopies.boss_lord_0,1);assert.equal(s.souls.red.soul_lord_0,1)
     const contract=newRun(782347,{...storage}),body=contract.state
     contract.begin()
     assert(contract.dispatch({type:'extraDeck',id:'boss_lord_0',delta:1}).ok)
@@ -593,18 +596,15 @@ for(const id of [43,44,45,46]){
 }
 const contracts=s.bossCopies.boss_lord_0
 go(83)
-assert(j.interact().ok)
-assert.equal(s.battle.monsterId,'secret_0_3')
-assert.equal(newRun(782347,{...storage}).state.battle.monsterId,'secret_0_3')
-resolve()
-assert.equal(s.bossCopies.boss_lord_0,contracts)
+assert.match(j.bossReason(),/重生/);assert(!j.interact().ok)
+assert.equal(contracts,1);assert.equal(s.souls.red.soul_lord_0,1)
 assert(s.bestiary.secret_0_3.kills&&s.bestiary.lord_0.kills)
 assert.equal(s.trials.evolution_boss_lord_0.stage,3)
 for(const kind of ['strike','enemy','portrait','vanish','warning','break'])assert(played.has(kind),kind)
 console.log(won.length-5+' field encounters, lord victory, independent peony duel, respawn lock and all three trials passed.')
 
 
-const {opponents,practice,disciplines}=await import('./dist/practice.js')
+const {opponents,availableOpponents,practice,disciplines}=await import('./dist/practice.js')
 {
   const id='secret_8_3',mem={getItem:storage.getItem,setItem:storage.setItem},run=newRun(782347,mem)
   enterCity(run)
@@ -640,12 +640,19 @@ const {opponents,practice,disciplines}=await import('./dist/practice.js')
   assert.equal(loaded.receipt.outcome,'win')
   assert.equal(state.bestiary[id].kills,1)
   assert(!state.bosses['8:42']&&!state.trials.evolution_boss_lord_8)
+  const encountered=structuredClone(state) // Published by the real victory; before the optional rematch.
   const back=loaded.leave()
   assert(loaded.enter(back,back.yaw).ok)
   assert(loaded.bossReason().includes('重生'))
   state.realWorld.bossCycles[id].readyAt=1
   assert(loaded.interact().ok&&!state.battle.enemies[0].stage)
-  const spar=practice(newRun(73,null).state)
+  const fresh=newRun(73,null).state,hidden=practice(fresh)
+  assert(!availableOpponents(fresh,8).includes(id))
+  hidden.match(id,'repeat',3)
+  assert.notEqual(hidden.state.battle.enemies[0].monsterId,id)
+  assert(!fresh.bestiary[id])
+  assert(availableOpponents(encountered,8).includes(id))
+  const spar=practice(encountered)
   spar.match(id,'repeat',3)
   const events=spar.dispatch({type:'endTurn'}).events
   const windup=events.find(v=>v.skillId==='phase_3'&&v.type==='enemy-windup')
@@ -667,14 +674,23 @@ const {opponents,practice,disciplines}=await import('./dist/practice.js')
   }
   actor.release()
 }
-const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
+await import('./check-rimepyre.mjs')
+await import('./check-tidemaw.mjs')
+await import('./check-bellwarden.mjs')
+const {isPracticeRaid}=await import('./dist/rules/practice-raids.js')
+const roster=opponents.flat()
+// The 128 ground rigs share plates and foot contacts. Raid GLBs have their own rig checks.
+const playable=new Set(roster.filter(id=>!isPracticeRaid(id))),landings=new Set(),performances=new Map()
+assert.equal(new Set(roster).size,roster.length)
+assert(roster.includes('raid_vesperlich')&&roster.includes('raid_rimepyre')&&roster.includes('raid_tidemaw')&&roster.includes('raid_bellwarden'))
 assert.equal(playable.size,129)
+assert.equal(roster.length,133)
 assert.deepEqual(opponents[8].slice(0,2),['lord_8','secret_8_3'])
 assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
   const hashes=new Set()
-  for(const id of playable){
+  for(const id of roster){
     const bytes=fs.readFileSync('dist/'+image(id))
     assert.equal(bytes.toString('ascii',8,12),'WEBP',id)
     const hash=createHash('sha256').update(bytes).digest('hex')
@@ -1009,20 +1025,23 @@ for(let zone=0;zone<9;zone++){
   assert((zone===1?run.enter({x,y,z},0):run.travel(zone,{x,y,z},0)).ok&&run.interact().ok)
   assert.equal(run.state.battle.enemies[0].monsterId,'lord_'+zone)
   duel.begin({beat(){},complete(){}},run);duel.skip();frame()
-  const boss=scene.children.find(o=>o.isGroup&&o.visible&&o.scale.y===3.5)
+  const boss=scene.children.find(o=>o.isGroup&&o.visible&&o.scale.y===(zone===0?1.72:3.5))
   assert(boss,'Missing giant in area '+zone)
   for(const aspect of [.46,1,1.6,2.16])for(const far of [.54,5.4]){
     camera.aspect=aspect
     distance.valueAsNumber=far
     frame()
-    const head=boss.localToWorld(new T.Vector3(0,1.73,.08)).project(camera)
     const feet=boss.position.clone().project(camera)
+    // Measure the top of each silhouette. The horn tips sit well above the beast's eyes.
+    const head=boss.localToWorld(zone===0?new T.Vector3(0,3.62,1.66):new T.Vector3(0,1.73,.08)).project(camera)
+    const eye=zone===0?boss.localToWorld(new T.Vector3(0,2.48,2)).project(camera):head
+    assert(Math.abs(eye.x)<.8&&eye.y<=head.y&&eye.y>feet.y)
     const heroHead=hero.head.getWorldPosition(new T.Vector3()).project(camera)
-    assert(Math.abs(head.x)<.8&&head.y<.9&&head.y-feet.y>.68&&feet.y>-.47,'lord_'+zone)
+    assert(Math.abs(head.x)<.8&&head.y<.9&&head.y-feet.y>.68&&feet.y>-.47,'lord_'+zone+' '+[aspect,far,head.x,head.y,feet.y])
     assert(Math.abs(heroHead.x)<.8&&Math.abs(heroHead.y)<.6&&heroHead.x<head.x)
     if(aspect===1.6&&far===5.4){
       boss.updateMatrixWorld()
-      assert.equal(duel.pick((1+head.x)*.5,(1-head.y)*.5),0)
+      assert.equal(duel.pick((1+eye.x)*.5,(1-eye.y)*.5),0)
       if(zone===0){
         // A real SkinnedMesh owns a pose-dependent sphere, unlike an ordinary mesh.
         const g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([-.01,0,0,.01,0,0,0,.01,0],3))
@@ -1030,7 +1049,7 @@ for(let zone=0;zone<9;zone++){
         g.setAttribute('skinWeight',new T.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4))
         const m=new T.SkinnedMesh(g,new T.MeshBasicMaterial()),bone=new T.Bone()
         m.add(bone);m.bind(new T.Skeleton([bone]));boss.add(m);boss.updateMatrixWorld(true)
-        const mid=boss.localToWorld(new T.Vector3(0,.88,0)).project(camera)
+        const mid=boss.localToWorld(new T.Vector3(0,1.81,0)).project(camera)
         const ray=T.Raycaster.prototype,intersect=ray.intersectObject
         let calls=0
         ray.intersectObject=function(...args){calls++;return intersect.apply(this,args)}
@@ -1065,6 +1084,17 @@ for(const id of ['lord_0','secret_0_0','secret_0_1','secret_0_2']){
   assert.equal(art.size,7)
   for(const path of art)assert(fs.existsSync('dist/'+path),path)
 }
+const releaseArt=catalog.monsters.lord_0.thresholds.map(skill=>{
+  const e={type:'enemy-windup',name:skill.name,actor:'lord',skillId:skill.id,charged:true,artPhase:'ultimate'}
+  return cues([e],{type:'endTurn'},true,new Map([['lord',{id:'lord_0'}]])).find(c=>c.kind==='portrait').phase
+})
+assert.deepEqual(Array.from(releaseArt),['charge','special','ultimate'])
+assert.equal(illustration('lord_0'),'./art/moonbreaker.webp')
+assert.equal(likeness('lord_0'),'./portraits/moonbreaker.webp')
+assert.equal(likeness('lord_0',true),'./portraits/lord_0.webp')
+for(const id of ['boss_lord_0','soul_lord_0','summon_lord_0_1'])
+  assert.equal(face(catalog.cards[id]),'./art/lord_0.webp','Scarlet Moon keeps her contract and assist')
+assert.equal(illustration('lord_0','ultimate',true),'./art/lord_0_ultimate.webp')
 const forms=new Set(Array.from({length:5},(_,i)=>face(catalog.cards.katana_basic,i+1)))
 assert.equal(forms.size,5)
 for(const path of forms)assert(fs.existsSync('dist/'+path),path)
@@ -1126,8 +1156,10 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
   assert(foe.position.y<.01,id+' still airborne')
   duel.close()
 }
-for(const id of playable){
-  const drill=practice(field.state)
+for(const id of roster){
+  const player=structuredClone(field.state)
+  if(id==='secret_8_3')player.bestiary[id]={seen:1,kills:0,misses:0}
+  const drill=practice(player)
   drill.match(id,'repeat',2)
   const b=drill.state.battle,e=b.enemies[0]
   assert.equal(b.enemies.length,1)
@@ -1136,7 +1168,7 @@ for(const id of playable){
   assert.equal(drill.opening?.id,'phase_2')
   assert.equal(e.violet,G.court.shieldSize(e))
   assert.equal(e.hp,Math.round(e.maxhp*(id==='secret_8_3'?.5:.4)))
-  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_'))
+  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_')||id==='raid_vesperlich'||id==='raid_bellwarden')
   for(const stage of [4,5]){
     drill.match(id,'infinite',stage)
     const unit=drill.state.battle.enemies[0]

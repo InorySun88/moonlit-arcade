@@ -7,14 +7,15 @@ import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
 import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate,pendingCharge} from './combos.js'
 const bossRole=id=>id==='secret_0_3'||id==='secret_9_0'||id==='secret_8_3'?'隐藏首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
-export const likeness=id=>'./portraits/'+encodeURIComponent(id)+'.webp'
+const foeImage=id=>id==='lord_0'?'moonbreaker':id
+export const likeness=(id,contract=false)=>'./portraits/'+encodeURIComponent(contract?id:foeImage(id))+'.webp'
 export function showDesign(id){
   const dialog=document.getElementById('concept'),name=catalog.monsters[id].name
   const pane=dialog.querySelector('div'),pic=pane.querySelector('img'),zoom=dialog.querySelector('.designLink')
   dialog.querySelector('h2').textContent=name
   pic.alt=name+' · 角色设定图'
   pic.removeAttribute('src')
-  const url='./designs/'+encodeURIComponent(id)+'.webp'
+  const url='./designs/'+encodeURIComponent(foeImage(id))+'.webp'
   zoom.disabled=true
   pic.onload=()=>{zoom.disabled=false}
   pic.onerror=()=>{pic.alt='未能载入设定图 · 点击重试'}
@@ -98,7 +99,7 @@ export function feats(r,translate=(en,zh)=>zh){
   if(m){
     const steps=m.steps.map(({id,full,bonus},i)=>'<b>'+translate('Stage '+(m.stageBefore+i+1)+' done: ','第 '+(m.stageBefore+i+1)+' 段达成：')+
       (full?translate(card(id)+' is full, 1 Soul Crystal instead',card(id)+'已满，改得魂晶'):translate('learned ','习得')+card(id))+(bonus?translate(' + bonus ','；额外习得')+card(bonus):'')+'</b>').join(' ')
-    const gate=m.locked==='lord'?translate('after Scarlet Moon falls','需先击败绯月'):translate('after your bond deepens','需先提升好感')
+    const gate=m.locked==='lord'?translate('after Moonbreaker falls','需先击败裂城兽'):translate('after your bond deepens','需先提升好感')
     const prize=(m.nextFull?translate('1 Soul Crystal','魂晶'):card(m.next))+(m.nextBonus?translate(' + bonus ','，另得')+card(m.nextBonus):'')
     out.push('<p>'+(steps?steps+'<br>':'')+html(m.name)+'　'+(!m.next?translate('Mastery complete','熟练已满'):
       m.progress>=m.need?translate('Mastery full. Win once more'+(m.locked?' '+gate:'')+' for ','熟练已满，'+(m.locked?gate+'，':'')+'再胜一场可得')+prize:
@@ -212,17 +213,17 @@ export function createSatchel(trip,refresh,train){
     const sheet=document.getElementById('foeSheet'),pic=sheet.querySelector('img')
     const unit=s.battle?.enemies.find(e=>e.monsterId===id),stats=unit||d
     const role=d.fieldBoss?'巡逻首领':bossRole(id)
-    const soul=G.forms.byBoss[id],record=s.bestiary[id],follow=G.court.pursuit({monsterId:id},1)
+    const soul=G.forms.byEncounter[id],record=s.bestiary[id],follow=G.court.pursuit({monsterId:id,pursuitPower:unit?.pursuitPower},1)
     const move=(type,m)=>m?'<div><small>'+html(type)+'</small><strong>'+html(m.name)+'</strong><p>'+html(m.description)+'</p></div>':''
     pic.src=illustration(id,phase)
     pic.alt=d.name
     const data=sheet.querySelector('section')
     data.innerHTML='<small>'+html(regions[d.zone]?.name||'城堡')+'　/　'+role+'　·　击败 '+(record?.kills||0)+'</small>'+
       '<h2 id="foeName">'+html(d.name)+'</h2>'+
-      (d.winged?'<p>'+html(d.notes)+'</p>':'')+
+      (id==='lord_0'||d.winged?'<p>'+html(d.notes)+'</p>':'')+
       (d.bossRules?'<button class="designLink" aria-haspopup="dialog">角色设定图</button>':'')+
       '<p>'+(unit?'本场 Lv. '+unit.level:'基础数值')+'　生命 '+(unit?.maxhp||d.hp*(d.hpFactor||1))+'　基础攻击 '+stats.atk+'　基础防御 '+stats.def+'　基础速度 '+stats.speed+'</p>'+
-      (soul?'<p>领主首胜 · '+html(catalog.cards[soul.id].name+'（解锁固定连段助战）')+'</p>':'')+
+      (soul?'<p>'+html((soul.n===0?'隐藏绯月首胜 · ':'领主首胜 · ')+catalog.cards[soul.id].name+'（解锁固定连段助战）')+'</p>':'')+
       '<article>'+(d.randomSkills||[]).map(m=>move('常规',m)).join('')+
       (d.bossRules?move('追击',{name:follow.name,description:'每回合首次追击加热 '+follow.heat+'%，造成 '+Math.round(follow.power*100)+'% 攻击力的伤害。'}):'')+
       (d.thresholds||[]).map(m=>move(Math.round(m.hp*100)+'% 转阶',{name:m.title+'　·　'+m.name,description:m.bonus+'。'+m.description})).join('')+

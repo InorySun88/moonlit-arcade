@@ -283,6 +283,14 @@ function explore(map,kit){
       }
     }
     for(const g of locks)g.open=true
+    // The full-room sweep is a settled late-game route. Let the visible
+    // drawbridge finish its 0.51 s lowering with the actual world update
+    // before attempting to cross it; the dedicated bridge check covers the
+    // blocked motion and the immediate static gate state separately.
+    if(map.vintage){
+      const cell=map.vintage.bridge.cell,bank=new T.Vector3(cell.x,cell.h+1.68,cell.z)
+      for(let frame=0;frame<26;frame++)castle.update(bank,.02,undefined,cell.h)
+    }
   }
   // Steer as the HUD does. It turns on entering a tile, before its centre.
   if(map.curtain||map.avenuePlan){

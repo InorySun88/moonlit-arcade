@@ -11,7 +11,7 @@ export function installForge(w,arches,walls,block,locate){
   const edge=arches.find(e=>e.cell.id===755&&e.other.id===751)
   const {x,z,cell:back,other:trigger}=edge
   const cart=r.forge=edge.gate={name:'运料车',en:'Ore cart',key:'forge:cart',edge,trigger,back,x,z,
-    watch:locate(791,55,40),ladder,open:false}
+    watch:locate(791,55,40),release:w.royal,ladder,open:false}
   w.devices.push(cart)
   const head=locate(827,56,33)
   cart.wheel=V(head.x+3.25,head.h+5.74,head.z+2.84)
@@ -49,7 +49,7 @@ export function seesStair(cart,camera){
 }
 
 export function besideCart(c,p){
-  return !!(p&&c.seen&&!c.open&&Math.abs(p.z-c.z)<1.57&&p.x>c.x&&p.x<c.x+2.85)
+  return !!(p&&c.release.open&&!c.open&&Math.abs(p.z-c.z)<1.57&&p.x>c.x&&p.x<c.x+2.85)
 }
 
 function fracture(walls,r){

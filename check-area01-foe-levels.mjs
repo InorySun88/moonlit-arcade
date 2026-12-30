@@ -31,7 +31,7 @@ function walk(j,id){
   assert(j.state.battle?.encounterContext.roaming,'no real roaming fight at '+id)
 }
 const tile=id=>map.zones.get(id).cells[0]
-for(const [site,want] of [[638,[1,1,2]],[751,[2,2,3]],[842,[2,3,4]],[875,[4,5,6]],[26,[4,5,6]]]){
+for(const [site,want] of [[638,[1,1,2]],[751,[2,2,3]],[842,[2,3,4]],[875,[4,5,6]],[488,[4,5,6]]]){
   assert.deepEqual([0,.5,.875].map(roamingRoll=>fieldFoeLevel(tile(site),{roamingRoll})),want)
   for(const [i,roll] of [[0,.4999],[1,.87499],[2,.99999]])assert.equal(fieldFoeLevel(tile(site),{roamingRoll:roll}),want[i])
 }
@@ -59,7 +59,7 @@ for(const mode of ['challenge','all-cards']){
   ok(G.startBattle(pair.state,{zone:0,node:5,type:'战斗',fieldLevel:5,encounterIndex:1,waves:[]}))
   assert.deepEqual(Array.from(pair.state.battle.enemies,e=>[e.level,!!e.escort]),[[5,false],[5,true]])
   const first=open(mode);first.begin();first.enter(point(tile(1)),0);assert.equal(first.state.battle.level,1)
-  const crownStore=mem(),lord=open(mode,115,crownStore);lord.begin();lord.enter(point(tile(43)),0);ok(lord.interact())
+  const crownStore=mem(),lord=open(mode,115,crownStore);lord.begin();lord.enter(point(map.zones.get(26).bossTile),0);ok(lord.interact())
   const b=lord.state.battle,lead=b.enemies[0],want=mode==='challenge'?2588:4529
   assert.deepEqual([b.level,b.maxhp,lead.level,lead.maxhp],[9,want,9,want])
   // Only the actual first-expedition field crown gets the phase-overhaul attack factor.
@@ -75,6 +75,8 @@ for(const mode of ['challenge','all-cards']){
   const again=open(mode,115,crownStore);again.begin()
   assert.deepEqual(encounters(again.state),lines)
   assert.equal(again.state.battle.enemies[0].maxhp,want)
+  for(const e of [lead,again.state.battle.enemies[0]])
+    assert.equal(G.court.pursuit(e,1).power,mode==='challenge'?.66:.72)
   const training=G.court.encounter(s,{zone:0,node:1,type:'战斗',practiceFamily:'katana',waves:[],monsters:[{id:'court_bull'}]})
   assert(!Object.hasOwn(training,'fieldLevel'))
   const later=G.court.encounter(s,{zone:1,node:7,depth:0,type:'战斗'});assert(!Object.hasOwn(later,'fieldLevel'))

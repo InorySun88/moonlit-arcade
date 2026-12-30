@@ -133,7 +133,9 @@ for(const g of returns){
   assert.equal(area.clear(g.edge.x,g.edge.z,.29,0,g.edge.base),!g.ruinBlocked,g.key)
 }
 const edges=area.arches.concat(area.curtain.seals.map(g=>g.edge))
-let routes=0,closedPartitions=0,ruinedDirections=0,flights=0,drops=0
+let routes=0,closedPartitions=0,ruinedDirections=0,flights=0
+let mailDirections=0
+const walkedDrops=[],cellKey=t=>`${t.id}:${t.zone.cells.indexOf(t)+1}`
 const point=t=>({x:t.x,y:t.h,z:t.z})
 function reach(p,q){
   const dx=q.x-p.x,dz=q.z-p.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.055))
@@ -155,7 +157,8 @@ while(queue.length){
       reach(p,lip);assert(fallProx(d,p.x,p.z))
       assert(area.clear(land.x,land.z,.29,0,d.low.h))
       reach({...land,y:d.low.h},point(d.low))
-      assert(c.drop===d.low&&d.low.drop!==c);drops++
+      assert(c.drop===d.low&&d.low.drop!==c)
+      walkedDrops.push(`${cellKey(c)}>${cellKey(d.low)}`)
     }
     queue.push(c.drop)
   }
@@ -180,7 +183,29 @@ while(queue.length){
     }
     const exit=area.walls.find(w=>w.cell===c&&w.exit&&dx===span*w.nx&&dz===span*w.nz)
     if(exit){assert(area.at(p.x,p.z,p.y)?.tower);continue}
-    if(ruined){
+    if(door===area.curtain.mailReturn.edge){
+      // Only the offset dispatch opening is a route, not the retained centre wall.
+      const gate=area.curtain.mailReturn,a=point(c),b=point(next)
+      const from={...a,x:door.x},to={...b,x:door.x}
+      assert(gate.open&&allowed)
+      assert.equal(area.at(p.x,p.z,p.y),c,'open mail shutter must not remove the centre wall')
+      reach(a,from)
+      gate.open=false
+      try{
+        for(const blocked of [point(c),{...from}]){
+          for(let i=0;i<100;i++){
+            const y=blocked.y
+            area.walk(blocked,dx/100,dz/100)
+            assert(Math.abs(y-blocked.y)<.075,'discontinuous step')
+          }
+          assert.equal(area.at(blocked.x,blocked.z,blocked.y),c,'closed mail shutter crossed')
+        }
+        assert(!area.clear(door.x,door.z,.29,0,door.base),'closed mail shutter has no blocking footprint')
+      }finally{gate.open=true}
+      reach(a,to);reach(a,b)
+      assert.equal(area.at(a.x,a.z,a.y),next,'open mail shutter must be a physical route')
+      mailDirections++
+    }else if(ruined){
       // The remaining stair may climb onto its broken landing, but may not
       // cross the debris into the opposite room's actual centre.
       assert(Math.hypot(p.x-next.x,p.z-next.z,p.y-next.h)>.30,'Collapsed edge still traversable '+c.id+'→'+next.id)
@@ -194,8 +219,15 @@ while(queue.length){
 }
 assert.equal(visited.size,area.tiles.size-area.curtain.ladders.filter(g=>!g.ruin).length)
 assert.equal(routes,2*edges.length)
+assert.equal(mailDirections,2,'both dispatch shutter directions must be exercised')
 assert.equal(ruinedDirections,2*edges.filter(e=>e.ruinBarrier).length)
-assert.equal(flights,6);assert.equal(drops,5)
+assert.equal(flights,6)
+// Pin the actual traversed endpoints, not just the number of drops: losing a
+// previous route must not be hidden by adding another treasure return.
+assert.deepEqual(walkedDrops.sort(),[
+  '910:3>881:3','924:1>892:2','940:4>910:6','944:2>915:3','987:1>956:1',
+  '865:1>830:3','927:1>898:2','930:1>910:1'
+].sort(),'traversed one-way ruin drops (room:cell > room:cell)')
 assert.equal(closedPartitions,0,'the water aisle now uses whole walls')
 assert.equal(area.walls.filter(w=>w.exit).length,0)
 assert(area.steps.length>=27&&area.steps.every(s=>s.large))

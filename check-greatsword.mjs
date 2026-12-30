@@ -136,7 +136,7 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     ok(j.dispatch({type:'weaponDeck',family,cards:deck}))
   }
   const throne=j=>{
-    const room=j.map.zones.get(43)
+    const room=j.map.zones.get(26)
     ok(j.enter(room.bossTile||room.cells[0],0));ok(j.interact())
     assert.equal(j.state.battle.roomBossId,'lord_0')
   }

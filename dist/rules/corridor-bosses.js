@@ -1,5 +1,9 @@
 import {phaseSkills,charge,rise,exposed,shieldSize,shieldFactor,vulnerability,answerPower,answerCost,shieldRule} from './boss-phases.js'
+import {bellwarden} from './bellwarden.js'
 import {castellans} from './castellans.js'
+import {rimepyreId,registerRimepyre} from './rimepyre.js'
+import {isPracticeRaid} from './practice-raids.js'
+import {tidemaw} from './tidemaw.js'
 // Corridor bosses use the same combat phases as the lord. The original room
 // and reward tier stay separate so clearing a patrol never unlocks a trial.
 const G=globalThis.SoulGame,book=G.getContent(),monsters=book.monsters
@@ -88,6 +92,8 @@ function encounter(s,c){
 // Scale the *encounter snapshot*, never the shared catalogue. All later summons,
 // waves and parts in this fight read the same saved definitions after a reload.
 function prepareChapterFoes(s,b,ctx){
+  const foe=G.MONSTERS[b.monsterId]
+  if(ctx.practiceFamily&&isPracticeRaid(b.monsterId))b.monsterData[b.monsterId]=structuredClone(foe)
   if(b.zone!==0||ctx.practiceFamily)return
   const firstExpedition=G.chapterOne?.active(s),isLord=b.roomBossId==='lord_0',hidden=b.roomKind==='hidden'
   const fieldLord=isLord&&ctx.fieldLevel!==undefined
@@ -110,6 +116,7 @@ function prepareChapterFoes(s,b,ctx){
   const e=b.enemies[0],d=b.monsterData[e.monsterId]?.demoStats
   if(d)Object.assign(e,G._internals.monsterStats(d,e.level,e.kind))
   if(isLord&&firstExpedition)e.speed=Math.round(e.speed*4.3)
+  if(fieldLord&&firstExpedition)e.pursuitPower=.66
   G._internals.loadEnemy(s,0)
 }
 function areaLevel(s,z){
@@ -187,10 +194,11 @@ function limit(b,e){
 }
 // Connected attacks share one action on the timeline. Only the first chain can reheat per enemy and turn.
 const pursuits={
+  raid_vesperlich:['追星',10,.72],
   court_ember:['回燃',16,.66],court_thread:['牵丝',8,.76],court_tide:['回潮',10,.78],
   court_frost:['冰裂',8,.74],court_raven:['追雷',10,.68],court_moth:['磷光',12,.66],
   court_bull:['踏碎',8,.84],court_gear:['连齿',10,.74],court_grove:['缠枝',8,.76],
-  court_drake:['余烬',14,.78],lord_0:['狐火追魂',15,.72]
+  court_drake:['余烬',14,.78],lord_0:['逐猎',15,.72]
 }
 // Use the area's existing ids for quests, contracts, collection cards and saved kills.
 const effects={bleed,slow,fury,ward,mend}
@@ -249,7 +257,7 @@ function appoint(id,design,cards,trial=-1){
     else for(let i=0;i<3;i++)appoint('secret_'+d.zone+'_'+i,d,cards,i)
   }
 }
-// An independent side fight. Keep the lord's contract and the rose trials exclusive.
+// The optional Peony Court has its own win, challenge targets and respawn. The rose trials stay independent.
 const peony='secret_0_3',portrait='art/'+peony+'.webp'
 const {kind,weakness,resist,pattern,bossRules,levelScaling,imbalance,stealRewards,victoryRewards,
   shop,baseFragments,respawnSeconds,challengePool,coreTargets}=base
@@ -274,12 +282,66 @@ monsters[keeper]={
 }
 G.MONSTERS[keeper]={...monsters[keeper],family:G.MONSTERS.lord_0.family}
 pursuits[keeper]=['劝酒',14,.71]
+// Direct lookup only: keep this exhibition out of the campaign's save/loot catalogues.
+const bell=bellwarden(base,technique)
+Object.defineProperty(monsters,bell.id,{value:bell})
+Object.defineProperty(G.MONSTERS,bell.id,{value:{...bell,family:G.MONSTERS.lord_0.family,demoStats:bell}})
+pursuits[bell.id]=['震肩',13,.78]
+// Keep the character's contract id/upgrade inventory intact. It belongs to
+// the hidden Feiyue, not the chapter objective or the keeper derived above.
+monsters[peony].bossCard=base.bossCard
+monsters[peony].growthCap=base.growthCap
+Object.assign(G.MONSTERS[peony],{bossCard:base.bossCard,growthCap:base.growthCap})
+const contract=book.cards[base.bossCard]
+contract.desc='击败绯月别殿的隐藏绯月获得。'+contract.desc
+Object.assign(G.BLUE[base.bossCard],{desc:contract.desc})
+delete base.bossCard
+delete G.MONSTERS.lord_0.bossCard
+// The courtyard keeps its own chapter rewards, room id and cooldown.
+Object.assign(base,{
+  name:'裂城兽',art:'art/moonbreaker.webp',
+  notes:'它挣断了锁在双角上的铁链，一爪踏碎瓮城的双月石环。如今两座工坊之间只剩地裂，爪印一直延伸到中庭的老树下。',
+  randomSkills:base.randomSkills.map((m,i)=>({...m,name:['裂爪横扫','交错双撕','伏角固守'][i]})),
+  burstSkill:{...base.burstSkill,name:'碎月崩城'},
+  thresholds:phaseSkills('moonbreaker',[{name:'破门挑角'},{name:'双爪裂阵',hits:2},{name:'碎月崩城'}])
+})
+for(const [key,p] of Object.entries(base.phases))
+  p.art=key==='normal'?base.art:'art/moonbreaker_'+key+'.webp'
+Object.assign(G.MONSTERS.lord_0,base)
+const tide=tidemaw(base,technique)
+Object.defineProperty(monsters,tide.id,{value:tide})
+Object.defineProperty(G.MONSTERS,tide.id,{value:{...tide,family:G.MONSTERS['lord_'+tide.zone].family,demoStats:tide}})
+pursuits[tide.id]=tide.pursuit
+registerRimepyre(G,technique)
+pursuits[rimepyreId]=['霜牙追击',13,.73]
+// One opponent and one reward. The second stance changes his moves, not his identity.
+const makotoDuel='secret_8_3',bladeArt='art/'+makotoDuel
+monsters[makotoDuel]={
+  ...monsters[peony],id:makotoDuel,name:'月城真',zone:8,hp:308,atk:16,def:6,speed:112,
+  notes:'月城真驻守羽冠执剑堂，右肩披着红色斗篷。首次降至半血时锁血，左肩银甲后展开黑翼。展翼后可继续造成伤害。留好破茧或终结技，打断最后的五连斩。',
+  art:bladeArt+'.webp',phases:{normal:{name:'无翼',art:bladeArt+'.webp'},
+    charge:{name:'落星',art:bladeArt+'_charge.webp'},special:{name:'单翼',art:bladeArt+'_special.webp'},ultimate:{name:'黑日',art:bladeArt+'_ultimate.webp'}},
+  randomSkills:[technique('makoto_cut',['一闪',1.12]),technique('makoto_riposte',['燕返',.63,2])],
+  burstSkill:{...technique('makoto_plunge_burst',['落星',1.04,2]),releaseArt:'charge'},
+  winged:{
+    randomSkills:[technique('makoto_wing_cut',['掠影',1.23]),technique('makoto_aerial',['空裂三连',.47,3])],
+    burstSkill:{...technique('makoto_eclipse_burst',['黑日五连斩',.48,5]),releaseArt:'ultimate'}
+  },
+  thresholds:phaseSkills('makotoDuel',[{name:'落星',hits:2},{name:'断空',threshold:.5},{name:'黑日五连斩',hits:5}])
+}
+// Feiyue's inherited combat defaults must not transfer her summon contract.
+delete monsters[makotoDuel].bossCard
+delete monsters[makotoDuel].growthCap
+for(const [i,t] of monsters[makotoDuel].thresholds.entries()){
+  t.artPhase=i?'special':'normal'
+  t.releaseArt=['charge','special','ultimate'][i]
+}
+G.MONSTERS[makotoDuel]={...monsters[makotoDuel],family:G.MONSTERS.lord_0.family}
+pursuits[makotoDuel]=['追刃',14,.74]
 for(const [id,d] of Object.entries(monsters)){
   if(!d.bossRules)continue
-  if(id==='lord_0'||/^secret_0_[012]$/.test(id)){
-    const secret=id!=='lord_0'
-    d.thresholds=phaseSkills(secret?'briar':'fox',[d.thresholds[0],d.thresholds[2],d.thresholds[4]],secret?Number(id.at(-1)):-1)
-  }
+  if(/^secret_0_[012]$/.test(id))
+    d.thresholds=phaseSkills('briar',[d.thresholds[0],d.thresholds[2],d.thresholds[4]],Number(id.at(-1)))
   d.hpFactor=d.fieldBoss?5:id.startsWith('secret_')?6:7
   Object.assign(G.MONSTERS[id],{hpFactor:d.hpFactor,thresholds:d.thresholds,demoStats:d})
 }
@@ -292,6 +354,6 @@ for(const [key,c] of Object.entries(book.cards))if(c.summonOwner){
 function pursuit(e,turn){
   const [name,heat,power]=pursuits[e.monsterId]||['追击',10,.72]
   const buff=e.stage?.buff
-  return {name,heat:e.heatedTurn===turn?0:heat+(buff?.heat||0),power:power*(1+(buff?.chase||0)/100),id:e.monsterId+'_pursuit'}
+  return {name,heat:e.heatedTurn===turn?0:heat+(buff?.heat||0),power:(e.pursuitPower??power)*(1+(buff?.chase||0)/100),id:e.monsterId+'_pursuit'}
 }
 G.court={prepareChapterFoes,charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,answerPower,answerCost,shieldRule}

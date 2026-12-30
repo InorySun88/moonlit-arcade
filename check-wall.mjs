@@ -500,6 +500,12 @@ export function checkWall(newRun,walk){
       assert(!j.state.roomExploration.wallDoors?.[g.key])
       continue // only intact hardware has a lever or opening to test
     }
+    if(g===w.mailReturn){
+      // This local test has NOT completed the field-post story. Neither
+      // entering the reward tile nor claiming its chest may grant the gate.
+      enter(g.trigger);assert.equal(j.prompt(),'开启宝箱');assert(j.interact().ok)
+      assert(!g.open&&!j.state.roomExploration.wallDoors?.[g.key]);continue
+    }
     if(j.depthReason(0,g.trigger)){
       // The barracks depths stay shut until lord_5 falls. check-barracks-depth
       // earns that on foot. Here, simulate the later return.
@@ -543,7 +549,7 @@ export function checkWall(newRun,walk){
   const resumed=newRun(16,storage)
   resumed.enter(resumed.begin(),0)
   assert(resumed.map.curtain.ladders.every(g=>g.open))
-  assert(resumed.map.curtain.seals.every(g=>g.open===!g.ruinBlocked))
+  assert(resumed.map.curtain.seals.every(g=>g.open===(!g.ruinBlocked&&g!==resumed.map.curtain.mailReturn)))
   assert.equal(resumed.interact().ladder.id,502)
   // The atlas keeps the gold road between openings, but never past a gate change.
   assert.deepEqual([...mainRoad(m)],[...mainRoad(resumed.map)])

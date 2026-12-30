@@ -12,6 +12,7 @@ import {createYinling,portraitMaps} from './dist/yinling.js'
 import {standingGuests} from './dist/character-assets.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
 import {practiceRoster} from './dist/practice-roster.js'
+import {createFoe} from './dist/foes.js'
 import {juzo} from './dist/juzo.js'
 
 setFlagsFromString('--expose-gc')
@@ -102,6 +103,192 @@ for(const id of Object.keys(standingGuests)){
   const last=watch(hero,id,'lite')
   model.stop()
   await released(id+', exit',last)
+}
+// The field and duel both use the quadruped, including its own planted gait.
+{
+  setModelQuality('1')
+  const court={intact:true,strike(){this.intact=false}},sounds=[]
+  const beast=createFoe('lord_0',{},undefined,{role:'field',trip:{map:{curtain:{court}}}}),id='moonbreaker'
+  scene.add(beast.root)
+  const claw=(clip,t)=>{
+    beast.pose(t,0,0,0,0,0,0,clip.move,0,null,0,0,0,null,t/clip.span)
+    return beast.root.getObjectByName('Paw_R').getWorldPosition(new T.Vector3()).y
+  }
+  for(const tier of ['lite','full']){
+    await arrive(beast,id,tier)
+    const clip={id:'phase_3',impact:.3,hits:[{at:.3}]}
+    beast.score(clip)
+    assert.equal(clip.move,'Sunder')
+    assert.equal(clip.hits[0].at,clip.impact)
+    if(tier==='lite'){
+      const watch=(t,seen)=>beast.fieldPose(t,seen,s=>sounds.push(s))
+      watch(1,false);watch(5,true)
+      beast.root.rotation.y=1.2;watch(6.21,false)
+      assert(court.intact&&beast.root.rotation.y===0&&sounds.length===0)
+      watch(6.24,false);watch(6.3,true)
+      assert(!court.intact);assert.deepEqual(sounds,['collapse'])
+    }
+    const high=claw(clip,.9),ground=claw(clip,clip.impact)
+    assert(high>ground+2.9&&ground<.4,'paws land on the damage frame')
+    const combo={id:'minor_combo',impact:.3,hits:[{at:.3},{at:.506}]}
+    beast.score(combo)
+    assert.equal(combo.move,'DoubleRake')
+    assert.deepEqual(combo.hits.map(h=>Math.round(h.at*1000)),[367,794])
+    const old=watch(beast,id,tier)
+    if(tier==='lite'){setModelQuality('2');await arrive(beast,id,'full')}
+    else beast.release()
+    await released(id+' '+tier,old)
+  }
+}
+// A targeted spell is live when quality switches. No cached bone may retain the old rig.
+{
+  setModelQuality('1')
+  const id='raid_vesperlich',raid=createFoe(id,{},undefined,{role:'battle',scene})
+  scene.add(raid.root)
+  for(const [from,quality,to] of [['lite','2','full'],['full','0','lite']]){
+    await arrive(raid,id,from)
+    raid.pose(2,0,0,0,0,0,0,'Inversion',0,new T.Vector3(-1,1,4),3,0,0,null,44/81)
+    const old=watch(raid,id,from)
+    setModelQuality(quality)
+    assert(mounted(raid,id,from),'do not switch to the proxy while loading')
+    await arrive(raid,id,to)
+    assert(!mounted(raid,id,from))
+    await released(id+' '+from+', swapped',old)
+  }
+  const old=watch(raid,id,'lite')
+  raid.release()
+  await released(id+', exit',old)
+}
+// The two animated sockets must follow a quality swap even during a cast.
+{
+  const id='raid_rimepyre',aim=new T.Vector3(0,0,6.4),point=new T.Vector3()
+  setModelQuality('1')
+  const dragon=createFoe(id,{},undefined,{role:'battle'})
+  scene.add(dragon.root)
+  for(const tier of ['lite','full']){
+    await arrive(dragon,id,tier)
+    // Both heads follow a moving target. Holding a frame must not accumulate yaw.
+    const look=x=>{
+      dragon.pose(.5,0,0,0,0,0,0,'',0,new T.Vector3(x,0,6.4))
+      return ['FrostHead','AshHead'].map(name=>dragon.root.getObjectByName(name).quaternion.clone())
+    }
+    const left=look(-2),right=look(2)
+    assert.deepEqual(look(-2),left)
+    assert(left.every((q,i)=>q.angleTo(right[i])>.05))
+    for(const [skill,frames,bones] of [
+      ['rimepyre_fang',[13],['FrostBreath']],['rimepyre_bite',[13,27],['FrostBreath','AshBreath']],
+      ['rimepyre_sweep',[21],['Tail13']],['phase_2',[25,29],['FrostBreath','AshBreath']],
+      ['phase_3',[25,29],['FrostBreath','AshBreath']]
+    ]){
+      const clip={id:skill,impact:.52,hits:frames.map((_,i)=>({at:.52+i*.206}))}
+      dragon.score(clip)
+      for(const [i,hit] of clip.hits.entries()){
+        assert.equal(Math.round(hit.at*30),frames[i])
+        dragon.pose(hit.at,0,0,0,0,0,0,clip.move,0,aim,0,0,0,null,hit.at/clip.span)
+        dragon.root.getObjectByName(bones[i]).getWorldPosition(point)
+        if(clip.reach){
+          assert(Math.abs(point.z-clip.reach)<.08&&Math.abs(point.x)<.42&&point.y>.52&&point.y<1,skill)
+          assert(!dragon.root.getObjectByName('Crossfire').visible)
+        }else{
+          const beam=dragon.root.getObjectByName(bones[i]+'Core')
+          assert(beam.visible&&point.distanceTo(beam.position)<1e-4)
+          const mark=dragon.root.getObjectByName('Eclipse')
+          assert(mark.visible&&mark.position.distanceTo(point.copy(aim).setY(1.08))<1e-4)
+          assert(beam.localToWorld(point.set(0,1/beam.scale.y*beam.position.distanceTo(mark.position),0)).distanceTo(mark.position)<1e-4)
+        }
+      }
+    }
+    const old=watch(dragon,id,tier)
+    if(tier==='lite'){setModelQuality('2');await arrive(dragon,id,'full')}
+    else dragon.release()
+    await released(id+' '+tier,old)
+  }
+}
+// The raid owns its splash geometry and a replaceable eight-arm rig.
+{
+  const id='raid_tidemaw'
+  setModelQuality('1')
+  const actor=createFoe(id,{},undefined,{role:'battle'})
+  scene.add(actor.root)
+  function checkHit(skill,move,frames){
+    const clip={id:skill,impact:.3,hits:frames.map((_,i)=>({at:.3+.206*i}))}
+    actor.score(clip)
+    assert.equal(clip.move,move)
+    assert.deepEqual(clip.hits.map(h=>Math.round(30*h.at)),frames)
+    const aim=new T.Vector3(0,0,4.25)
+    for(const [index,{at}] of clip.hits.entries()){
+      actor.pose(at,0,0,0,0,0,0,move,0,aim,0,0,0,null,at/clip.span)
+      if(move==='Maelstrom'){
+        const {radius,force}=actor.root.getObjectByName('Tide pool').material.uniforms
+        assert(Math.abs(radius.value*actor.lordScale-aim.z)<.001&&force.value>1)
+      }else{
+        const side=index||move==='Keelhaul'||move==='LashL'?'L':'R'
+        const tip=actor.root.getObjectByName('Lash_'+side+'_15').getWorldPosition(new T.Vector3())
+        assert(Math.abs(tip.x)<.22&&Math.abs(tip.z*actor.lordScale-clip.reach)<.12)
+        assert(move==='Keelhaul'?tip.y<.12:tip.y>.55&&tip.y<.75)
+      }
+    }
+  }
+  for(const [tier,quality,next] of [['lite','2','full'],['full','1','lite'],['lite']]){
+    await arrive(actor,id,tier)
+    checkHit('tidemaw_lash','LashR',[13])
+    checkHit('raid_tidemaw_pursuit','LashL',[13])
+    checkHit('phase_1','Keelhaul',[25])
+    checkHit('phase_2','Undertow',[13,27])
+    checkHit('phase_3','Maelstrom',[50])
+    const old=watch(actor,id,tier)
+    if(next){setModelQuality(quality);await arrive(actor,id,next)}
+    else actor.release()
+    await released(id+' '+tier,old)
+  }
+  assert(!actor.root.parent&&!actor.root.getObjectByName('Tide pool'))
+}
+{
+  const id='raid_bellwarden'
+  setModelQuality('1')
+  const giant=createFoe(id,{},undefined,{role:'battle'})
+  scene.add(giant.root)
+  for(const tier of ['lite','full']){
+    await arrive(giant,id,tier)
+    const clip={id:'phase_3',impact:.522,hits:[{at:.522},{at:.728}]}
+    giant.score(clip)
+    assert.deepEqual(clip.hits.map(h=>Math.round(h.at*30)),[26,40])
+    const bone=(name,f,move=clip.move,frames=72)=>{
+      giant.pose(f/30,0,0,0,0,0,0,move,0,null,3,0,0,null,f/frames)
+      return giant.root.getObjectByName(name).getWorldPosition(new T.Vector3())
+    }
+    assert(bone('Toll',26).y>bone('Bell',26).y,'ring before the blade falls')
+    const tip=bone('SwordTip',40)
+    assert(bone('SwordTip',36).y>2.7&&Math.abs(tip.y)<.01&&tip.z>1.65,'ground contact on the second hit')
+    for(const [move,frames,f] of [['Ram',34,16],['Echo',49,15]]){
+      const hand=bone('Knuckle_L',f,move,frames).multiplyScalar(giant.lordScale)
+      assert(hand.y>1&&hand.y<1.6&&Math.hypot(hand.x,hand.z-giant.reach)<.15,'brace at player height')
+    }
+    const old=watch(giant,id,tier)
+    if(tier==='lite'){setModelQuality('2');await arrive(giant,id,'full')}
+    else giant.release()
+    await released(id+' '+tier,old)
+  }
+}
+// Changing detail or leaving during the reveal releases the rig, face, wing and sword.
+{
+  setModelQuality('1')
+  const actor=createFoe('secret_8_3',{}),id='makoto_duel'
+  scene.add(actor.root)
+  for(const tier of ['lite','full']){
+    await arrive(actor,id,tier)
+    for(const q of [.2,.6,.9]){
+      actor.pose(q,0,0,0,0,0,0,'Ascend',0,null,2,0,q,null,q)
+      const wing=q>=19/68
+      assert.equal(actor.root.getObjectByName('BlackWing').visible,wing)
+      const at=name=>actor.root.getObjectByName(name).getWorldPosition(new T.Vector3())
+      assert(at('Masamune').distanceTo(at('BladeTip'))>2)
+    }
+    const old=watch(actor,id,tier)
+    if(tier==='lite'){setModelQuality('2');await arrive(actor,id,'full')}
+    else actor.release()
+    await released(id+' '+tier,old)
+  }
 }
 // The resident is shared between the post and its temporary assist, outside the roster.
 {

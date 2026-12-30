@@ -206,8 +206,8 @@ reach(w.breach.trigger);assert(j.interact().talk==='breach'&&j.finishBarracks('b
 assert.equal(campCount(),20)
 operate(w.royal);operate(w.outer);passForge(j,reach);chest(22,3)
 clearChartCart(j,reach);operate(w.clock);operate(w.tree)
-reach(at(33));pray();reach(at(43));assert(j.interact().ok);fight()
-assert(s.bosses['0:43']&&!g.open);operate(w.gate);through(1)
+reach(at(33));pray();reach(j.map.zones.get(26).bossTile);assert(j.interact().ok);fight()
+assert(s.bosses['0:26']&&!g.open);operate(w.gate);through(1)
 // Once the inner gate is open even All Cards' broad atlas return must not admit the reserve.
 for(const {back} of gates)assert.equal(j.travelReason(0,pos(back)),depthLock)
 reach(m.ports.find(q=>q.to===0&&q.dest===56).cell);through(0)

@@ -333,12 +333,12 @@ export function magic(scene,blade){
     }
   }
   const barriers=[blood]
-  function barrier(actors,t){
+  function barrier(actors,t,hidden){
     let count=0
     embers.count=0
     for(const a of actors){
       if(a.root.visible&&a.condition&&!a.sealed&&a.kneel<.98)drift(a,t)
-      if(!a.root.visible||!a.sealed&&t-a.releaseAt>=.43)continue
+      if(!a.root.visible||a===hidden||!a.sealed&&t-a.releaseAt>=.43)continue
       if(!barriers[count]){
         const shell=blood.clone()
         shell.material=blood.material.clone()
@@ -359,7 +359,12 @@ export function magic(scene,blade){
     const release=sealed?0:min(1,(t-releaseAt)*2.33)
     const r=h*(1-(1-open)**3+.043*burst+.51*release)
     blood.position.copy(root.position);blood.position.y+=h*(.856-.32*low)
-    blood.scale.set(r,r*(1.018-.36*low),r*(.683+.131*low))
+    // A quadruped's head projects beyond the front feet. Centre the ward at the shoulders.
+    if(actor.id==='lord_0'){
+      blood.position.x+=sin(root.rotation.y)*h*.59
+      blood.position.z+=cos(root.rotation.y)*h*.59
+      blood.scale.set(r,r*(1.018-.36*low),r)
+    }else blood.scale.set(r,r*(1.018-.36*low),r*(.683+.131*low))
     u.pulse.value=burst*burst+release*.48
     u.crack.value=1-(actor.integrity??1)
     u.power.value=(1-.794*low)*(1-release)*(.67+.094*sin(3*t)+.32*burst)
@@ -504,7 +509,8 @@ export function magic(scene,blade){
         gl_FragColor=vec4(color*(glow+lines)*2.1+vec3(3.1*lines+.86*glow),power*(1.-smoothstep(.27,.49,d)));
       }`}))
   edgeLight.visible=false;edgeLight.renderOrder=8;effects.add(edgeLight)
-  function update(dt,camera,bladeOn,color,g,staged=0){
+  let previousBlade
+  function update(dt,camera,bladeOn,color,g,staged=0,enemyBlade){
     flash+=dt;lifetime+=dt;fall+=dt;shockAge+=dt
     shockwave.visible=shockAge<.446
     if(shockwave.visible){
@@ -584,7 +590,13 @@ export function magic(scene,blade){
     const twin=g?.family==='daggers',paired=twin&&(bladeOn<1||g.single&&(g.move==='cross'||g.ultimate))
     const scale=(twin?1.84:blade.family==='hammer'?2.19:blade.family==='whip'?1.06:1.43)*(g?.eyeView?.795:g?.ultimate?1.17:1)*(staged?.72:1)
     if(g?.eyeView)bladeOn*=.72
-    trail(ribbon,path,blade,dt,(!twin||paired||Math.abs(g.beat)<.125)?bladeOn:0,color,scale)
+    // Only reset when entering/leaving the duel sword; keep the other trails unchanged.
+    const active=enemyBlade||blade
+    if(previousBlade!==active&&(enemyBlade?.light!=null||previousBlade?.light!=null))path.length=0
+    previousBlade=active
+    if(enemyBlade?.light!=null)trail(ribbon,path,enemyBlade,dt,enemyBlade.light,enemyBlade.color,1)
+    else if(enemyBlade)trail(ribbon,path,enemyBlade,dt,enemyBlade.power,0xff6419,1.1)
+    else trail(ribbon,path,blade,dt,(!twin||paired||Math.abs(g.beat)<.125)?bladeOn:0,color,scale)
     if(blade.second)trail(leftRibbon,leftPath,blade.second,dt,twin&&(paired||Math.abs(g.offBeat)<.124)?bladeOn:0,0xffcf8c,scale)
   }
   function trail(ribbon,path,blade,dt,bladeOn,color,scale){

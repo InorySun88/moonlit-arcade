@@ -466,6 +466,29 @@ const gatePlinths=[]
   assert.deepEqual([...rooms].sort(),[],'outdoor scenery inside rooms')
   assert(planted.filter(o=>o.x>0).length>=62*6)
 }
+// Test the actual assembled door from both sides. Collision alone would miss
+// the old lancet overlay projecting into the player's head and shoulders.
+{
+  const g=w.mailReturn,{x,z}=g.edge,p=new T.Vector3(x,0,z+.98),ray=new T.Raycaster()
+  const bars=scene.getObjectByName('Outer Wall · '+g.name)
+  const drawn=()=>scene.children.filter(o=>o.visible&&(o.name==='Castle masonry'||o===bars))
+  const hit=(meshes,u,y,sign)=>{
+    ray.set(new T.Vector3(x+u,y,z+.72*sign),new T.Vector3(0,0,-sign))
+    ray.near=0;ray.far=1.44;return ray.intersectObjects(meshes,false).length>0
+  }
+  for(const open of [false,true]){
+    g.open=open;castle.update(p);scene.updateMatrixWorld(true)
+    assert.equal(bars.visible,!open)
+    const meshes=drawn()
+    for(const sign of [-1,1]){
+      assert.equal(hit(meshes,.03,1.18,sign),!open,'live bolt at chest height')
+      if(open)for(const [u,h] of [[-.30,.45],[.28,1.65],[-.24,2.12]])
+        assert(!hit(meshes,u,h,sign),'opaque overlay left in the open mail passage')
+      assert(hit(meshes,1.08,1.35,sign)&&hit(meshes,0,2.65,sign),'missing jamb or lintel')
+    }
+  }
+  g.open=false;castle.update(p)
+}
 // The other two guards remain compulsory even with every side door open.
 for(const g of w.seals)g.open=g!==w.tree
 for(const id of [840,37]){
@@ -855,7 +878,7 @@ for(const mode of ['all-cards','challenge']){
   const j=createJourney(JSON.parse(read('rules/world-map.json')),hall,null,782347,mode)
   buildCastle(stage,hall,kit,lighting(stage,{}))
   const texture=new T.Texture(),actors=fieldEvents(stage,j,kit,new Proxy({},{get:()=>texture}))
-  const p={...beginWalk(j)},z=hall.zones.get(43).focus.z,gate=hall.curtain.gate
+  const p={...beginWalk(j)},z=hall.zones.get(43).cells[1].z,gate=hall.curtain.gate
   let time=0,heard=0
   function walk(x,north){
     const dx=x-p.x,dz=north-p.z,n=Math.ceil(Math.hypot(dx,dz)*12)
@@ -910,6 +933,9 @@ for(const mode of ['all-cards','challenge']){
   assert(!breach.open&&j.finishBarracks('breach')&&!j.finishBarracks('breach'))
   reach(clock.trigger)
   assert(j.interact().cut)
+  const court=hall.zones.get(26).bossTile
+  reach(court)
+  assert(actors.blocks(court.x-3.35,court.z-2.84,p),'living lord in Crescent Court')
   reach(hall.zones.get(33).cells[0])
   assert(clock.open)
   for(const id of [84,637,642,648,5,38,840,22,489,491,495,37,92,26])assert(rooms.has(id))
@@ -918,15 +944,15 @@ for(const mode of ['all-cards','challenge']){
   assert.equal(j.state.node,33)
   walk(0,z+7.6)
   assert.equal(j.state.node,43)
-  assert(actors.blocks(0,z+2.87,p),'living lord must still block the centre aisle')
-  // Keep the original two clear side approaches past the living lord.
+  assert(!actors.blocks(0,z+2.87,p),'the throne aisle is clear')
+  // Both side approaches to the gate remain clear.
   const x=-2.34+(mode==='challenge'?.32:-.32)
   walk(x,z+5.37);walk(x,z+.37);walk(0,z-1.97)
   walk(gate.trigger.x,gate.trigger.z)
   assert.equal(j.state.node,56)
-  assert(!j.state.bosses['0:43']&&!gate.open)
+  assert(!j.state.bosses['0:26']&&!gate.open)
   if(mode==='challenge'){
-    assert.match(j.prompt(),/绯月/)
+    assert.match(j.prompt(),/裂城兽/)
     assert(!j.interact().ok&&!gate.open&&!j.passage())
   }
   else assert(j.interact().ok&&gate.open&&j.passage()?.to===1)

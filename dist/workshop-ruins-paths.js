@@ -17,6 +17,11 @@ const east=[
  [58,57,956,987,1,'drop'],[56,53,915,944,0,'drop'],[53,59,906,936,3,'beam'],
  [54,55,910,940,2,'drop'],[54,54,881,910,0,'drop'],[58,57,899,922,1,'stair'],
  [59,53,892,924,3,'drop']]
+// Optional branches drop back to floors already reached on the way in. The original
+// lower routes and chambers stay intact. There is no reverse climb or new lock.
+const cacheReturns=[
+ [58,32,830,865,1,'drop','沿残花架落回夜祷回廊'],
+ [59,58,898,927,2,'drop','沿断秤架落回浮箭阶']]
 export const noReveal=new Set([758,779,784,794,835,836,838,839,864,865,868,869,
  873,896,897,903,904,958,959,988])
 // The impact entered above the west gate. Its cone widens towards the roof.
@@ -58,26 +63,42 @@ export function ruinLinks(set,key,old){
 export function axis(p,x,z){switch(p.rot){case 0:return [x,z];case 1:return [-z,x];case 2:return [-x,-z];default:return [z,-x]}}
 export function worldPoint(p,x,z,y){const [a,b]=axis(p,x,z);return {x:p.low.x+a,z:p.low.z+b,y}}
 function local(p,x,z){const a=x-p.low.x,b=z-p.low.z;switch(p.rot){case 0:return [a,b];case 1:return [b,-a];case 2:return [-a,-b];default:return [-b,a]}}
-export function installPassages(zones,w,arches,walls,block,old){
- const survey=(old?previous:[[53,34,786,815,3,'beam']]).concat(east)
+export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=true){
+ const survey=(old?previous:[[53,34,786,815,3,'beam']]).concat(east,old||!withCacheReturns?[]:cacheReturns)
  const locate=(id,u,v)=>zones.get(id)?.cells.find(t=>t.u===u&&t.v===v),flights=[],drops=[],broken=[]
- for(const [u,v,lo,hi,rot,kind]of survey){
+ for(const [u,v,lo,hi,rot,kind,cacheReturn]of survey){
   const low=locate(lo,u,v),high=locate(hi,u,v);if(!low||!high||high.h-low.h<8)throw Error('Unaligned historic floors '+lo+':'+hi)
   const p={low,high,rot,kind,w:lo<870?'w':'e'};p.path=[];p.holes=[];p.rect=(x1,z1,x2,z2)=>{const[a,b]=axis(p,x1,z1),[c,d]=axis(p,x2,z2);p.holes.push([Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)])}
   if(kind==='drop'){
-   p.from=high;p.to=low;p.name=lo<870?'沿破棚落至下层':'沿折板落至下层';p.delta=high.h-low.h
+   p.from=high;p.to=low;p.name=cacheReturn||(lo<870?'沿破棚落至下层':'沿折板落至下层');p.cacheReturn=!!cacheReturn;p.delta=high.h-low.h
    p.rect(.63,-2.55,3.2,2.87)
    p.path=[[.12,-1.55,high.h],[1.82,-1.1,low.h+p.delta*.5],[2.02,.02,low.h+p.delta*.5],[2.05,1.86,low.h]]
    high.ruinDrop=p;high.drop=low;drops.push(p)
   }else{
-   p.rect(-2.72,-2.82,3.32,-.99);p.rect(1.63,-1.02,3.32,2.86);p.rect(-2.34,.97,1.66,2.86)
+   // The Hall's last flight passes immediately under a surviving strip of the
+   // upper deck. Keep its full 1.30m walking width, but cross 26cm nearer
+   // the lower end of the run and use the shallow remaining stone course.
+   if(lo===899&&hi===922&&u===58&&v===57)
+     p.upperBridge={start:-.39,end:.91,near:.45,far:3.38,depth:.12,lipInset:.18}
+   p.rect(-2.72,-2.82,3.32,-.99);p.rect(1.63,-1.02,3.32,2.86)
+   p.rect(-2.34,p.upperBridge?.near??.97,1.66,p.upperBridge?.far??2.86)
    const mid=(low.h+high.h)*.5;p.path=[[-2.73,-1.90,low.h],[2.47,-1.90,mid],[2.47,1.90,mid],[-2.73,1.90,high.h]]
    ;(low.ruinFlights??=[]).push(p);(high.ruinFlights??=[]).push(p);flights.push(p)
   }
   // A visible 1.30 m stone/iron footbridge crosses the void at the original
   // central axes; the traversable elbow goes underneath it, with 2.35 m+
   // headroom. Normal legacy rooms and adjacent door approaches stay walkable.
-  p.holes=p.holes.flatMap(([a,b,c,d])=>[ [a,Math.min(c,-.65)], [Math.max(a,.65),c] ].flatMap(([x0,x1])=>[[b,Math.min(d,-.65)],[Math.max(b,.65),d]].filter(([z0,z1])=>z1>z0&&x1>x0).map(([z0,z1])=>[x0,z0,x1,z1])))
+  p.holes=p.holes.flatMap(([a,b,c,d],i)=>{
+   // Only the upper run (third opening) of this rotated flight is offset;
+   // its longitudinal coordinate is the tile's Z axis.
+   const bridge=i===2?p.upperBridge:null,z0=bridge?.start??-.65,z1=bridge?.end??.65
+   // Preserve the 1.30m transverse strip in Z. Only the old west
+   // aperture expands to the inner edge actually swept on a turn. Its
+   // neighbouring central spine still ends at +.99, so >=1.44m remains.
+   return [[a,Math.min(c,bridge?-bridge.near:-.65)],[Math.max(a,.65),c]].flatMap(([left,right])=>
+     [[b,Math.min(d,z0)],[Math.max(b,z1),d]].filter(([near,far])=>far>near&&right>left)
+       .map(([near,far])=>[left,near,right,far]))
+  })
   ;(high.ruinCuts??=[]).push(...p.holes);low.ruinRoom=high.ruinRoom=true
  }
  const rebar=(e,closedGate=false)=>{
@@ -139,7 +160,7 @@ export function installPassages(zones,w,arches,walls,block,old){
        face==='W'?[-3.8,a,d-3.8,b]:[3.8-d,a,3.8,b]
      const [x,z,X,Z]=rect
      t.starCuts.push(rect)
-     Object.assign(block(t.x+(x+X)/2,t.z+(z+Z)/2,(X-x)/2,(Z-z)/2,.8),{layer:t.h,late:true})
+     Object.assign(block(t.x+(x+X)/2,t.z+(z+Z)/2,(X-x)/2,(Z-z)/2,.8),{layer:t.h,late:true,sheared910:id===910&&n===1&&face==='S'})
    }
    ;(t.ruinCuts??=[]).push(...t.starCuts)
  }
@@ -217,7 +238,7 @@ export function unsupported(t,x,z,y){
    const u=range(0,8,(nx*dz-nz*dx+3.8)/.95),i=Math.min(7,Math.floor(u))
    return nx*dx+nz*dz>rim[i]+(u-i)*(rim[i+1]-rim[i])-.24
  }
- if(!t.ruinCuts)return false
+ if(!t.ruinCuts||t.clockFrame?.at(x,z,y))return false
  const lx=x-t.x,lz=z-t.z
  // The game and the visible cut share the same rectangles. The old surface can be
  // exited by legacy occupants but cannot be entered afresh through the side rails.
@@ -234,7 +255,18 @@ export function slabPanels(t){
  const rs=[...(t.ruinCuts||[])];if(t.ruinHole)rs.push([-3.48,.55,-.55,3.48],[.55,.55,3.48,3.48])
  if(!rs.length)return null
  const X=[...new Set([-3.8,3.8,...rs.flatMap(r=>[r[0],r[2]])])].sort((a,b)=>a-b),Z=[...new Set([-3.8,3.8,...rs.flatMap(r=>[r[1],r[3]])])].sort((a,b)=>a-b),out=[]
- for(let i=1;i<X.length;i++)for(let j=1;j<Z.length;j++){const x=(X[i]+X[i-1])/2,z=(Z[j]+Z[j-1])/2;if(!rs.some(([a,b,c,d])=>a<x&&x<c&&b<z&&z<d))out.push([x+t.x,z+t.z,X[i]-X[i-1],Z[j]-Z[j-1]])}return out
+ const flight=t.ruinFlights?.find(p=>p.high===t&&p.upperBridge)
+ for(let i=1;i<X.length;i++)for(let j=1;j<Z.length;j++){
+  const x=(X[i]+X[i-1])/2,z=(Z[j]+Z[j-1])/2
+  if(rs.some(([a,b,c,d])=>a<x&&x<c&&b<z&&z<d))continue
+  const panel=[x+t.x,z+t.z,X[i]-X[i-1],Z[j]-Z[j-1]]
+  if(flight){
+   const [along,across]=local(flight,panel[0],panel[1]),b=flight.upperBridge
+   if(along>b.start&&along<b.end&&across>b.near&&across<b.far)panel.push(b.depth)
+  }
+  out.push(panel)
+ }
+ return out
 }
 
 

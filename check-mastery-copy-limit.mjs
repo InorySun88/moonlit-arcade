@@ -26,7 +26,7 @@ for(const mode of ['challenge','all-cards']){
   let j=open();j.begin();const s=j.state
   // Seed only level/budget to avoid grinding to the Lv.34 shop in every CI.
   G.awardXP(s,G.xpThreshold(34));s.gold+=5000
-  go(j,j.map.zones.get(43).bossTile);ok(j.interact());finish(j)
+  go(j,j.map.zones.get(26).bossTile);ok(j.interact());finish(j)
   const door=j.map.ports.find(p=>p.to===1&&p.room===56);go(j,door.cell)
   if(!j.passage())ok(j.interact())
   const passage=j.passage(),landing=j.area(1).ports.find(p=>p.to===0&&p.room===passage.dest&&p.dest===passage.room)

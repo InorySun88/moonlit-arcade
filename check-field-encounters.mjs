@@ -50,7 +50,7 @@ function arrive(id,mem=newMemory(),mode){
 }
 const scripted=arrive(1)
 assert(scripted.j.state.battle);assert.equal(scripted.j.state.battle.fieldInitiative,undefined)
-const boss=arrive(43)
+const boss=arrive(26)
 assert(!boss.j.state.battle&&boss.j.prompt().startsWith('挑战'));boss.j.interact()
 assert(boss.j.state.battle);assert.equal(boss.j.state.battle.fieldInitiative,undefined)
 for(const mode of ['all-cards','challenge']){
@@ -342,8 +342,8 @@ for(const [roll,cells] of [[0,12],[.99999,21]]){
   assert.deepEqual([...bands],['low','rising','high'])
 }
 {
-  const {j,mem}=arrive(26)
-  const tile=map.zones.get(26).cells.find(c=>c.cell===5),player=pos(tile),yaw=-.71
+  const {j,mem}=arrive(488)
+  const tile=map.zones.get(488).cells.find(c=>c.cell===5),player=pos(tile),yaw=-.71
   j.enter(player,yaw)
   assert.equal(j.risk,'low');assert(!j.patrol(0,tile.zone)&&!j.guardPost)
   assert(!j.fieldContact(player,yaw,0))
@@ -398,11 +398,11 @@ for(const [roll,cells] of [[0,12],[.99999,21]]){
   assert(!later.state.battle&&!later.state.roomExploration.fieldRisk)
   // Old version: an ordinary armed post without a fight/reward must be retired cleanly.
   later.enter(player,yaw)
-  later.record().events[5]={position:5,status:'pending',kind:'encounter',worldEventId:'wall_guard_26'}
-  later.state.worldState.receipts.wall_guard_26={status:'pending'}
+  later.record().events[5]={position:5,status:'pending',kind:'encounter',worldEventId:'wall_guard_488'}
+  later.state.worldState.receipts.wall_guard_488={status:'pending'}
   later.save(player,yaw)
   const legacy=make(mem);legacy.begin();legacy.enter(player,yaw)
-  assert(!legacy.state.battle&&!legacy.guardPost&&!legacy.state.worldState.receipts.wall_guard_26)
+  assert(!legacy.state.battle&&!legacy.guardPost&&!legacy.state.worldState.receipts.wall_guard_488)
   assert.equal(legacy.record().events[5].kind,'quiet')
 }
 console.log('Roaming: bounded risk and warning, movement only, invisible ordinary guards, travel, old saves, real win/loss and reload passed.')

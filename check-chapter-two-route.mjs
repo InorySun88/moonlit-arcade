@@ -4,6 +4,8 @@ import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap,span} from './dist/area.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
 import {mainRoad} from './dist/avenue-map.js'
+import * as T from './dist/vendor/three.js'
+import {routeGrilles} from './dist/avenue-route-grilles.js'
 import {flightGuide,dropGuide} from './dist/workshop-ruins-paths.js'
 import {rise} from './dist/tower.js'
 import {enterCity,point} from './test-city-entry.mjs'
@@ -155,6 +157,41 @@ function partyLines(j){
  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous}
 }
 
+// Exercise the production grille instances, not just a flag. Before the first
+// forward crossing the same aperture is passable on one face only.
+function checkAvenueGrilles(j){
+ const map=j.map,log=j.state.roomExploration,r=log.chapterTwoSealRoute
+ const scene=new T.Scene(),paint=routeGrilles({layout:map,scene,cube:new T.BoxGeometry(),m:{bronze:new T.MeshBasicMaterial()},stage:{value:false}})
+ const matrix=new T.Matrix4(),grilles=scene.children
+ assert.equal(grilles.length,2) // uprights and horizontal bands
+ const check=(g,p,closed)=>{
+   paint(0,p)
+   for(const obj of grilles){
+     let shown=false
+     for(let i=0;obj.visible&&i<obj.count;i++){
+       obj.getMatrixAt(i,matrix)
+       if(Math.hypot(matrix.elements[12]-g.x,matrix.elements[14]-g.z)<.001)shown=true
+     }
+     assert.equal(shown,closed,'grille at '+g.from.id+'→'+g.to.id+' viewed from '+j.state.node)
+   }
+ }
+ // The independently earned receipts are upstream of this presentation test.
+ j.state.worldState.receipts.wing_1_49={status:'done'};log.avenue158GuardDefeated=true
+ for(const [a,b,stage] of [[48,49,1],[158,40,3]]){
+   const g=map.routeBars.find(g=>g.from.id===a&&g.to.id===b)
+   r.step=stage
+   for(const [f,t,blocked] of [[g.to,g.from,true],[g.from,g.to,false],[g.to,g.from,false],[g.from,g.to,false]]){
+     const p=point(f);j.enter(p,0,true);assert.equal(j.state.node,f.id)
+     assert.equal(map.routeBlocked(f,t),blocked);check(g,p,blocked)
+     for(let i=0;i<32;i++){
+       map.walk(p,(t.x-f.x)/32,(t.z-f.z)/32,.29,j.guardBoundary);j.enter(p,0);check(g,p,blocked)
+     }
+     assert.equal(map.at(p.x,p.z,p.y),blocked?f:t)
+     assert.equal(r.step,blocked?stage:stage+1)
+   }
+ }
+}
+
 // Run the production compass over the real Avenue. Count searches (not elapsed
 // time), and compare every cached arrow to a fresh reverse tree for that goal.
 function streetCompass(j){
@@ -268,6 +305,7 @@ function streetCompass(j){
  assert.equal(mainRoad(map).size,0,'cached atlas must not highlight a completed objective')
  guide.select(entrance);sample(1,'manual return to the chapel is still available')
  assert.equal(guide.trail().target,entrance)
+ checkAvenueGrilles(j)
  j.suspend()
 }
 // The cellar bypass has access to local lower-tower devices, not the

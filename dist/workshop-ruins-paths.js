@@ -215,6 +215,32 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
  }
  return {flights,drops,broken,region,locate,exterior,fractures}
 }
+// The shoe is offset from the actor. Follow the *same* wooden wearing surface
+// for its support, rather than asking surfaceY to select a floor from ankle height.
+// Only the lower inclined timber connects the lower floor and the flat elbow;
+// the upper incline meets a different, projecting stone threshold.
+const lowerPlanks=new WeakMap()
+export function beamFooting(tile,pos,yaw){
+ if(!tile?.ruinFlights)return
+ for(const p of tile.ruinFlights){
+  if(p.kind!=='beam')continue
+  let plank=lowerPlanks.get(p)
+  if(!plank){
+   const a=worldPoint(p,...p.path[0]),b=worldPoint(p,...p.path[1]),dx=b.x-a.x,dz=b.z-a.z,
+    len=Math.hypot(dx,dz),grade=(b.y-a.y)/len
+   if(!len||!grade)continue
+   plank={a,len,s:dx/len,c:dz/len,grade}
+   lowerPlanks.set(p,plank)
+  }
+  const {a,len,s,c,grade}=plank,dx=pos.x-a.x,dz=pos.z-a.z,u=dx*s+dz*c,h=a.y+u*grade
+  if(u<=0||u>=len||Math.abs(dx*c-dz*s)>.88||Math.abs(h-pos.y)>.006)continue
+  const sn=Math.sin(yaw),cs=Math.cos(yaw)
+  // workshop-ruins-view: the .09 m wearing plank is centred .012 m below
+  // its inclined axis. Its vertical face offset is half-thickness / cos(slope).
+  return {tag:plank,x:grade*(s*cs-c*sn),z:grade*(s*sn+c*cs),grade,cs,sn,
+   h:h-pos.y-.012+.045*Math.hypot(1,grade),weight:range(0,1,Math.min(u,len-u)/.35)}
+ }
+}
 export function surfaceY(t,x,z,y){
  const c=t?.ruinCrest
  if(c&&snap(x-c.x)<=c.half&&snap(z-c.z)<=c.run)return c.h+c.rise*(1-snap(z-c.z)/c.run)

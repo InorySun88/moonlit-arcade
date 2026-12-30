@@ -333,3 +333,42 @@ async function longFlight(s,hz,irregular=false,offset=0,f=.07){
 }
 for(const s of long){await longFlight(s,30);await longFlight(s,60);await longFlight(s,30,true,s.count===336?2.6:-2.6,.37)}
 console.log('Wine-cellar extreme flights: real boot contact on every multi-tread bound, slow-frame support, unchanged ordinary stair behavior.')
+
+// These are inclined timber walkways, not automatic stairs. Sample the shipped
+// Field mesh against the plank face, never against map.floor (the bug itself).
+const {worldPoint}=await import('./dist/workshop-ruins-paths.js')
+const beams=army.curtain.ruins.flights.filter(p=>p.kind==='beam')
+assert.deepEqual(beams.map(p=>[p.low.id,p.high.id]),[[786,815],[906,936]])
+for(const route of beams)for(const up of [false,true]){
+ const [a,b]=route.path.slice(0,2).map(p=>worldPoint(route,...p)),dx=b.x-a.x,dz=b.z-a.z,
+   len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len,grade=(b.y-a.y)/len,sign=up?1:-1
+ const begin=up?a:b,pos=V().set(begin.x+sign*ux*.24,begin.y+sign*grade*.24,begin.z+sign*uz*.24)
+ const scene=await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'')
+ const h=playableYinling(scene,()=>new Promise(()=>{})),boots=h.root.getObjectByName('Boots')
+ const p=boots.geometry.attributes.position,indices=[],seen=new Set
+ for(let i=0;i<p.count;i++){
+   const weights=boots.geometry.attributes.skinWeight,ids=boots.geometry.attributes.skinIndex
+   const key=[p.getX(i),p.getY(i),p.getZ(i),...ids.array.subarray(i*4,i*4+4),...weights.array.subarray(i*4,i*4+4)].join(',')
+   if(!seen.has(key)){seen.add(key);indices.push(i)}
+ }
+ const gate={blocks:()=>false,paused:false},climb=stairAscent(),tick=controls(geo,army,h,climb,pos,Math.atan2(sign*ux,-sign*uz),gate)
+ const dt=1/30,w=V(),keys=new Set(['KeyW']);let t=0,n=0,deep=0,float=0
+ for(let i=0;i<16;i++)tick(dt,t+=dt,new Set())
+ for(let i=0;i<140;i++){
+   tick(dt,t+=dt,keys)
+   const u=(pos.x-a.x)*ux+(pos.z-a.z)*uz
+   assert(!climb.active&&Math.abs(pos.y-(a.y+u*grade))<1e-6,'an inclined plank changed physical travel or entered stair lock')
+   if(up?u>=len-.56:u<=.56)break
+   if(u<.60||u>len-.60)continue
+   h.root.updateMatrixWorld(true)
+   let contact=Infinity
+   for(const j of indices){
+     boots.getVertexPosition(j,w).applyMatrix4(boots.matrixWorld)
+     const y=a.y+grade*((w.x-a.x)*ux+(w.z-a.z)*uz)-.012+.045*Math.hypot(1,grade)
+     contact=Math.min(contact,w.y-y)
+   }
+   n++;float=Math.max(float,contact);deep=Math.max(deep,-contact)
+ }
+ assert(n>40&&float<.06&&deep<.025,`beam ${route.low.id} ${up?'up':'down'}: ${n} frames, float ${float} / penetration ${deep}m`)
+}
+console.log('Workshop timber lower inclines: real walking Field boots supported in both directions; no stair lock or physical movement change.')

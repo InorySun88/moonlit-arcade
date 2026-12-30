@@ -1,5 +1,5 @@
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
-import {surfaceY,unsupported} from './workshop-ruins-paths.js'
+import {surfaceY,unsupported,beamFooting} from './workshop-ruins-paths.js'
 import {region as ruinSector,ledges} from './workshop-ruins-plan.js'
 import {districts,thresholds} from './districts.js'
 import {cellarFloor} from './cellar-floor.js'
@@ -307,10 +307,11 @@ export function buildMap(spec,previousForge=false){
     }
     return tile?.h??0
   }
+  const beam=collapsed?(p,yaw)=>beamFooting(baseAt(p.x,p.z,p.y),p,yaw):undefined
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])
   const u=min(...us),v=min(...vs),w=max(...rooms.map(r=>r[2]+r[4]))-u,d=max(...rooms.map(r=>r[3]+r[5]))-v
   if(curtain)curtain.observatoryMap={curtain,at,zones,arches}
-  return registerRoyalGuide({area,lift,curtain,avenuePlan,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index})
+  return registerRoyalGuide({area,lift,curtain,avenuePlan,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index,beamFooting:beam})
 }
 
 // Build an area from the same room masks and connections used by the event engine.

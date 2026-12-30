@@ -42,7 +42,7 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
   const side=ladder&&g.trigger.z>low.z?1:-1
   const {x,z,angle}=ladder?{x:low.x,z:low.z+side*3.36,angle:side===1?PI:0}:edge
   const bar=(x,y,w,h,d)=>cube.clone().scale(w,h,d).translate(x,y,0)
-  const rods=[],bands=[]
+  const rods=[],bands=[],grilleHeight=5.22
   if(ladder){
     for(const s of sides){
       rods.push(bar(.62*s,4.86,.138,9.72,.19))
@@ -77,7 +77,7 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
     layout.block(x,z,.79,.19,travel).layer=low.h
   }else{
     for(let i=-6;i<=6;i++){
-      rods.push(bar(i*.344,2.61,.137,5.22,.18))
+      rods.push(bar(i*.344,grilleHeight/2,.137,grilleHeight,.18))
       bands.push(kit.grilleSpike.clone().scale(.79,.82,.79).translate(i*.344,4.61,0))
     }
     for(const h of [.34,1.72,3.74,4.69])bands.push(bar(0,h,4.51,.17,.23))
@@ -100,6 +100,11 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
   const base=moving(scene,join(rods),ward?m.glow:m.bronze,ward?cold:iron,g.name)
   const trim=moving(scene,join(bands),m.bronze,gold,g.name)
   const matrix=new T.Matrix4().makeRotationY(angle)
+  // A raised portcullis stays in its own lintel. Without this pocket the
+  // 899/895 shutter sticks 2.06 m through the continuous aisle of room 922.
+  // Open-air gates, luminous wards and ladders retain their original motion.
+  const pocket=!ladder&&!ward?Math.min(edge.cell.above?.h??Infinity,edge.other?.above?.h??Infinity)-low.h-.65:Infinity
+  const folds=pocket<travel+grilleHeight?new T.Vector3(1,1,1):null
   let t
   return (dt,pos)=>{
     const visible=!stage.value&&Math.hypot(pos.x-x,pos.y-low.h,pos.z-z)<81
@@ -113,6 +118,10 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
       // The folded tail hangs in sight, above the character's reach.
       const gap=2.85*(1-open)
       matrix.makeScale(1,1-gap/travel,1).setPosition(x,low.h+gap,z)
+    }else if(folds){
+      const lifted=Math.min(travel,Math.max(0,pocket-.8))*open
+      folds.y=clamp((pocket-lifted)/grilleHeight)
+      matrix.makeRotationY(angle).scale(folds).setPosition(x,low.h+lifted,z)
     }else matrix.setPosition(x,low.h+travel*open,z)
     place(base,matrix);place(trim,matrix)
   }

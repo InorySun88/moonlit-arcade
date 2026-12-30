@@ -114,6 +114,39 @@ console.log('No alternate branch / released return ladder bypasses either origin
 const {flightGuide,fallPose,fallProx,worldPoint}=await import('./dist/workshop-ruins-paths.js')
 const T=await import('./dist/vendor/three.js'),{buildCastle}=await import('./dist/castle.js'),{solidKit}=await import('./dist/geometry.js'),{lighting}=await import('./dist/light.js')
 const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dist/sculta.json',import.meta.url),'utf8'))),lights=lighting(stage,{}),castle=buildCastle(stage,m,kit,lights)
+// The ground-floor 899/895 shutter is directly beneath the west aisle of
+// Glassblower's Hall (922:4 -> 922:3). An open shortcut must never look like
+// a closed upstairs gate. Sample the actual moving iron and brass, not a stub.
+{
+  const gate=m.curtain.seals.find(g=>g.key==='899-895'),e=gate.edge
+  const [upper,other]=[gate.trigger.above,gate.back.above]
+  assert.deepEqual([upper.id,upper.cell,other.id,other.cell],[922,4,922,3])
+  const meshes=stage.children.filter(o=>o.name==='Outer Wall · '+gate.name)
+  assert.equal(meshes.length,2,'measure both rods and crossbars')
+  const pose=new T.Vector3(upper.x,upper.h,upper.z),mat=new T.Matrix4(),bounds=new T.Box3()
+  const extrema=dt=>{
+    castle.update(pose,dt)
+    let lo=Infinity,hi=-Infinity
+    for(const o of meshes){
+      assert(o.visible);o.getMatrixAt(0,mat);o.geometry.computeBoundingBox()
+      bounds.copy(o.geometry.boundingBox).applyMatrix4(mat)
+      lo=Math.min(lo,bounds.min.y);hi=Math.max(hi,bounds.max.y)
+    }
+    return [lo,hi]
+  }
+  const original=gate.open;gate.open=false;extrema(0)
+  for(const open of [false,true,false]){
+    gate.open=open
+    for(let i=0;i<24;i++){
+      const [lo,hi]=extrema(1/60)
+      assert(hi<upper.h-.55,'lower grille sticks through the 2F slab')
+      if(i===23)assert(open?lo>e.base+5.7:Math.abs(lo-e.base)<.001)
+    }
+    assert.equal(m.clear(e.x,e.z,.29,0,e.base),open,'lower doorway follows its bolt')
+    assert(move(p(upper),other.x,other.z)&&move(p(other),upper.x,upper.z),'2F aisle must stay open both ways')
+  }
+  gate.open=original;extrema(0)
+}
 const {checkFloorWayfinding}=await import('./check-floor-wayfinding.mjs');checkFloorWayfinding(m,stage,castle,lights,kit)
 const tf=m.curtain.ruins.flights.find(f=>f.low.id===786&&f.high.id===815)
 const sample=worldPoint(tf,-1.43,-1.90,tf.low.h+1.12)

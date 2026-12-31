@@ -332,7 +332,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       const st=trip.workshopStory
       if(!st||st.pending!==id)return false
       const i=st.page||0,row=rows[i],[voice,zh,en,cue]=row
-      const last=i===rows.length-1
+      const last=i===rows.length-1,nextLabel=last?txt('Continue','继续'):txt('Next','下一页')
       function nextPage(){
         if(workshopCue)return
         if(last){
@@ -356,7 +356,13 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
           delete dialog.dataset.sceneAction;skip.hidden=true;next.disabled=false
           // The warning has already been read. Do not present it for the
           // first time AFTER the earthquake, dodge or projectile lands.
-          if(before)nextPage();else next.focus({preventScroll:true})
+          if(before)nextPage()
+          else{
+            // A successful Retry on an insert which follows its line must
+            // continue the manuscript, not offer to replay the same cue.
+            card.advance=nextPage;next.querySelector('span').textContent=nextLabel
+            next.focus({preventScroll:true})
+          }
         }
         const failed=()=>{
           if(workshopCue!==signal||signal.signal.aborted)return
@@ -369,7 +375,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
         return true
       }
       portrait({voice,shot:'workshop',title:titles[id],line:txt(en,zh),count:number(i+1)+'  /  '+number(rows.length),advance:before&&st.cueDone!==i?startCue:nextPage,
-        nextLabel:last?txt('Continue','继续'):txt('Next','下一页')})
+        nextLabel})
       if(!cue)return
       if(st.cueDone===i){if(before)nextPage();return}
       // Continue after a committed impact: the warning has already been

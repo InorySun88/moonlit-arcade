@@ -194,12 +194,12 @@ async function boot(){
       lift=map.lift.stops.length&&liftCar(layer,map,kit)
       complete=true;failedWorkshopMount=null
     }finally{
-      if(!complete&&fittings){
+      if(!complete&&(impact||fittings||failedWorkshopMount===area)){
         // A partial build may contain both transferred and new geometry.
         // Release the new resources here; the handoff owns its held set.
-        disposeArea(layer,fittings.held)
-        // The overlay offers Retry even if the story receipt was already
-        // saved. Keep valid map coordinates but rebuild this failed scene.
+        disposeArea(layer,fittings?.held)
+        // An impact is committed before any new decoration is built. Keep
+        // the new authoritative map; a Retry must build it from scratch.
         map=failedWorkshopMount=area;lift=null
         world.renderMasonrySun=null;world.update=()=>{}
       }
@@ -381,12 +381,21 @@ async function boot(){
         workshopCinematic??=createWorkshopCinematics({scene,camera,hero,guide:guideNPC,tex,getMap:()=>map})
         workshopLoading=null
         const st=trip.workshopStory
-        if(st.applied&&failedWorkshopMount===trip.map){mount(trip.map);currentRoom=-1;stamp()}
+        if(st.applied&&failedWorkshopMount===trip.map){
+          // Resume the authoritative landing from the committed receipt, not
+          // the starting pose of an interrupted shot (possibly inside rubble).
+          player.copy(trip.place);yaw=trip.place.yaw
+          hero.root.position.copy(player)
+          mount(trip.map);currentRoom=-1;stamp()
+        }
         const ok=workshopCinematic.play(cue,{map,player,motion:motion.checked&&!matchMedia('(prefers-reduced-motion: reduce)').matches,signal,
           impactApplied:!!st.applied,juzoArrived:!!st.juzoArrived,
-          onImpact(){
+          onImpact(_cue,committed){
             if(!trip.workshopImpact(id,player,yaw))throw Error('剧情地形未能切换')
-            mountArea(trip.map,true);currentRoom=-1;stamp()
+            // A renderer failure is no longer a failed story transaction.
+            committed()
+            try{mountArea(trip.map,true);currentRoom=-1;stamp()}
+            catch(error){player.copy(trip.place);yaw=trip.place.yaw;throw error}
             return map
           },
           onJuzoArrived(pos){if(!trip.workshopStory.juzoArrived&&!trip.workshopJuzoArrival(pos,yaw))throw Error('重藏尚未穿过实际入口')},
@@ -549,7 +558,7 @@ async function boot(){
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
-  const persist=()=>{if(!workshopLoading&&!workshopCinematic?.active&&!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
+  const persist=()=>{if(!failedWorkshopMount&&!workshopLoading&&!workshopCinematic?.active&&!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=(saved,area=trip.map)=>{
     climbStairs.cancel()

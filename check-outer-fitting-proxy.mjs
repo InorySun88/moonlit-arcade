@@ -99,7 +99,7 @@ check(480,800,0,true)        // an existing empty index contributes zero, not 80
 // same unmodified source. Low arrays must remain separate and custom clones
 // must still run: not all class instances with identical profiles are equal.
 {
-  function pew(reuse,custom=false){
+  function pew(reuse,custom=false,packJoinery=false){
     const cube=new T.BoxGeometry(),drum=geometry(24,4800),low=geometry(24,48)
     const kit={volute:new T.BoxGeometry(),star:new T.OctahedronGeometry(1)}
     const proxies=new Map([[drum,low]]),m={enamel:{},glow:{}}
@@ -107,7 +107,7 @@ check(480,800,0,true)        // an existing empty index contributes zero, not 80
     let copies=0,overrides=0,model
     if(custom)cube.clone=function(){overrides++;return new T.BoxGeometry().copy(this).translate(.125,0,0)}
     T.BufferGeometry.prototype.copy=function(g){if(g===cube)copies++;return copy.call(this,g)}
-    try{model=wallFittings({m,kit,cube,drum,proxies},reuse)('pew')}
+    try{model=wallFittings({m,kit,cube,drum,proxies,packJoinery},reuse)('pew')}
     finally{T.BufferGeometry.prototype.copy=copy}
     const high=model.meshes.find(o=>o.mat===m.enamel).g,far=proxies.get(high)
     assert(far&&far!==high)
@@ -122,8 +122,62 @@ check(480,800,0,true)        // an existing empty index contributes zero, not 80
   assert(kept.overrides>0);assert.equal(kept.overrides,special.overrides)
   assert.deepEqual(kept.data,special.data)
   assert.notDeepEqual(kept.data[1],reuse.data[1],'the custom far geometry is observable')
+  const packed=pew(false,true,true)
+  assert.equal(packed.overrides,special.overrides);assert.deepEqual(packed.data,special.data)
 }
 
+
+// Compare the Avenue's packed join against the unmodified copy/bake/join path.
+// The last pew carving also lets >65K total vertices exercise both index widths.
+{
+  const bytes=a=>Buffer.from(new Uint8Array(a.buffer,a.byteOffset,a.byteLength))
+  const attr=a=>a&&[a.constructor.name,a.array.constructor.name,a.itemSize,a.normalized,bytes(a.array)]
+  const shape=g=>g&&[g.type,attr(g.index),Object.keys(g.attributes).map(k=>[k,attr(g.attributes[k])]),
+    g.groups.map(q=>({...q})),{...g.drawRange},g.boundingBox?.clone()]
+  function verify(star,{fallback=false,width}={}){
+    const undo=T.BufferGeometry.prototype.copy,before=shape(star)
+    function make(packJoinery){
+      const cube=new T.BoxGeometry(),drum=geometry(24,4800),proxies=new Map([[drum,geometry(24,48)]])
+      const kit={volute:cube,star},m={enamel:{},glow:{}}
+      let copies=0,model
+      T.BufferGeometry.prototype.copy=function(source){if(source===star)copies++;return undo.call(this,source)}
+      try{
+        const fit=wallFittings({m,kit,cube,drum,proxies,packJoinery})
+        model=fit('pew');assert.equal(fit('pew'),model)
+      }finally{T.BufferGeometry.prototype.copy=undo}
+      const g=model.meshes[0].g,low=proxies.get(g)
+      assert(low&&low!==g)
+      assert.equal(g.groups.length,0,'joined primitive groups do not survive the original join')
+      assert.notEqual(low.attributes.position.array.buffer,g.attributes.position.array.buffer)
+      if(width)assert.equal(g.index.array.constructor,width)
+      return {copies,data:[shape(g),shape(low),model.size.toArray()]}
+    }
+    const old=make(false),packed=make(true)
+    assert(old.copies>0)
+    assert.equal(packed.copies,fallback?old.copies:0,'copy unusual inputs, not eligible stock shapes')
+    assert.deepEqual(packed.data,old.data,'bounds, groups, exact normals/colors/finish, attribute order and indices')
+    assert.deepEqual(shape(star),before,'never mutate the kit')
+  }
+  const reordered=geometry(24,null)
+  delete reordered.attributes.normal
+  reordered.setAttribute('normal',new T.BufferAttribute(new Float32Array(72).fill(-0),3))
+  assert.deepEqual(Object.keys(reordered.attributes),['position','uv','normal'])
+  reordered.addGroup(0,3,1);reordered.setDrawRange(0,3)
+  verify(reordered)
+  const trailing=geometry(65536,3)
+  verify(trailing,{width:Uint16Array})
+  trailing.setIndex(new T.Uint32BufferAttribute([0,1,65535],1))
+  verify(trailing,{width:Uint32Array})
+  for(const change of [
+    g=>g.setAttribute('uv',new T.BufferAttribute(new Uint16Array(48),2,true)),
+    g=>g.setAttribute('color',new T.BufferAttribute(new Float32Array(72),3)),
+    g=>{g.morphAttributes.position=[g.attributes.position.clone()]},
+    g=>{g.attributes.normal.clone=function(){return new T.BufferAttribute(this.array.slice().fill(-0),3)}},
+    g=>{g.index.clone=function(){return new T.Uint16BufferAttribute(this.array.slice().reverse(),1)}}
+  ]){
+    const g=geometry(24,6);change(g);verify(g,{fallback:true})
+  }
+}
 
 // Baking a part in one pass must store the very same bits as Three's own chain.
 {

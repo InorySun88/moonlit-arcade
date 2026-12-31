@@ -56,12 +56,18 @@ T.Box3.prototype.setFromBufferAttribute=function(a){
 const turn=new T.Matrix4(),shrink=new T.Matrix4(),quat=new T.Quaternion(),euler=new T.Euler()
 const shrinkN=new T.Matrix3(),turnN=new T.Matrix3(),f32=Math.fround
 export function bake(g,x,y,z,w,h,d,rx,ry,rz){
+  if(g.attributes.tangent){
+    quat.setFromEuler(euler.set(rx,ry,rz,'YXZ'))
+    return g.scale(w,h,d).applyQuaternion(quat).translate(x,y,z)
+  }
+  bakeArrays(g.attributes.position.array,g.attributes.normal.array,x,y,z,w,h,d,rx,ry,rz)
+  g.boundingBox=g.boundingSphere=null
+  return g
+}
+function bakeArrays(p,n,x,y,z,w,h,d,rx,ry,rz){
   quat.setFromEuler(euler.set(rx,ry,rz,'YXZ'))
-  // No fitting has tangents. Leave any future one to the original chain.
-  if(g.attributes.tangent)return g.scale(w,h,d).applyQuaternion(quat).translate(x,y,z)
   const r=turn.makeRotationFromQuaternion(quat).elements
   const s=shrinkN.getNormalMatrix(shrink.makeScale(w,h,d)).elements,t=turnN.getNormalMatrix(turn).elements
-  const p=g.attributes.position.array,n=g.attributes.normal.array
   for(let i=0;i<p.length;i+=3){
     let e=p[i],m=p[i+1],o=p[i+2]
     let a=f32(w*e+0*m+0*o+0),b=f32(0*e+h*m+0*o+0),c=f32(0*e+0*m+d*o+0)
@@ -85,14 +91,72 @@ export function bake(g,x,y,z,w,h,d,rx,ry,rz){
     n[i+1]=b*l
     n[i+2]=c*l
   }
-  // Any bounds copied from the source describe the shape before it moved.
-  g.boundingBox=g.boundingSphere=null
+}
+
+// JOINERY has no image map. Its one-component UV is the finish selector.
+function paintFinish(u,colors,color){
+  const tint=new T.Color(color)
+  u.fill(color===oak||color===ebony?-1:
+    [iron,gold,bronze,silver].includes(color)?1:color===red||color===blue?.4:0)
+  for(let i=0;i<colors.length;i+=3){
+    colors[i]=tint.r;colors[i+1]=tint.g;colors[i+2]=tint.b
+  }
+}
+function bakePart(a,enamel,color,x,y,z,w,h,d,rx,ry,rz){
+  bake(a,x,y,z,w,h,d,rx,ry,rz)
+  if(enamel){
+    const n=a.attributes.position.count,u=a.attributes.uv.array.subarray(0,n),colors=new Float32Array(3*n)
+    paintFinish(u,colors,color)
+    a.setAttribute('uv',new T.BufferAttribute(u,1))
+    a.setAttribute('color',new T.BufferAttribute(colors,3))
+  }
+  return a
+}
+
+// The Avenue's enamel parts reference immutable kit shapes until this one model is joined.
+// Keep any unusual layout or clone/copy hook on the original path.
+function canPack(g){
+  const {position:p,normal:n,uv}=g.attributes,i=g.index,keys=Object.keys(g.attributes)
+  const stock=a=>a.clone===a.constructor.prototype.clone&&a.copy===a.constructor.prototype.copy
+  return T[g.type]===g.constructor&&g.clone===T.BufferGeometry.prototype.clone&&g.copy===g.constructor.prototype.copy&&
+    !g.morphTargetsRelative&&!Object.keys(g.morphAttributes).length&&keys.length===3&&keys[0]==='position'&&
+    p&&n&&uv&&plain(p)&&plain(n)&&stock(p)&&stock(n)&&stock(uv)&&
+    (uv.constructor===T.BufferAttribute||uv.constructor===T.Float32BufferAttribute)&&
+    uv.array.constructor===Float32Array&&uv.itemSize===2&&!uv.normalized&&
+    p.count===n.count&&p.count===uv.count&&p.count*3===p.array.length&&n.count*3===n.array.length&&uv.count*2===uv.array.length&&
+    (!i||(stock(i)&&(i.constructor===T.BufferAttribute||i.constructor===T.Uint16BufferAttribute||i.constructor===T.Uint32BufferAttribute)&&
+      (i.array.constructor===Uint16Array||i.array.constructor===Uint32Array)&&i.itemSize===1&&!i.normalized&&i.count===i.array.length))
+}
+const partRecipe=Symbol()
+function joinParts(bits){
+  if(!bits.some(b=>b[partRecipe]))return join(bits)
+  // join returns a singleton unchanged, including groups, draw range and attribute subclasses.
+  if(bits.length===1||!bits.every(b=>b[partRecipe]))return join(bits.map(b=>b[partRecipe]
+    ?bakePart(new T.BufferGeometry().copy(b.source),true,b.color,...b.pose):b))
+  // Reuse join's position packing and exact index selection (including unused trailing vertices).
+  const g=join(bits.map(({source:{index,attributes:{position}}})=>({index,attributes:{position}})))
+  const p=g.attributes.position.array,n=new Float32Array(p.length),u=new Float32Array(p.length/3),c=new Float32Array(p.length)
+  let start=0
+  for(const {source,color,pose} of bits){
+    const end=start+source.attributes.position.count
+    const norm=n.subarray(3*start,3*end)
+    norm.set(source.attributes.normal.array)
+    bakeArrays(p.subarray(3*start,3*end),norm,...pose)
+    paintFinish(u.subarray(start,end),c.subarray(3*start,3*end),color)
+    start=end
+  }
+  // Match the first shape's attribute order; a generated grid can put UV before normal.
+  for(const key of Object.keys(bits[0].source.attributes)){
+    if(key==='normal')g.setAttribute(key,new T.BufferAttribute(n,3))
+    if(key==='uv')g.setAttribute(key,new T.BufferAttribute(u,1))
+  }
+  g.setAttribute('color',new T.BufferAttribute(c,3))
   return g
 }
 
 // Bake the joinery once per design. Rivets and carved edges share the instanced
 // draw of the whole object, including where the same room repeats a fitting.
-export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc},reuseNear=false){
+export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc,packJoinery=false},reuseNear=false){
   const cache=new Map()
   const hoop=new T.TorusGeometry(1,.052,5,24),link=new T.TorusGeometry(1,.148,4,10)
   const sphere=new T.SphereGeometry(1,12,8),gem=new T.OctahedronGeometry(1)
@@ -132,23 +196,8 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc},reuseNea
       farSource.bits.length>1&&T[g.type]===g.constructor&&
       g.clone===T.BufferGeometry.prototype.clone&&g.copy===g.constructor.prototype.copy
     ))
-    const a=buffersOnly?new T.BufferGeometry().copy(g):g.clone()
-    bake(a,x,y,z,w,h,d,rx,ry,rz)
-    if(mat===m.enamel){
-      const tint=new T.Color(color),arr=new Float32Array(a.attributes.position.count*3)
-      // JOINERY has no image map. Its only UV input is U: the exact
-      // finish selector. A size-one WebGL attribute supplies 0 for V.
-      const finish=color===oak||color===ebony?-1:
-        [iron,gold,bronze,silver].includes(color)?1:color===red||color===blue?.4:0
-      const u=a.attributes.uv.array.subarray(0,a.attributes.position.count)
-      a.setAttribute('uv',new T.BufferAttribute(u.fill(finish),1))
-      for(let i=0;i<arr.length;i+=3){
-        arr[i]=tint.r
-        arr[i+1]=tint.g
-        arr[i+2]=tint.b
-      }
-      a.setAttribute('color',new T.BufferAttribute(arr,3))
-    }
+    const a=packJoinery&&buffersOnly&&canPack(g)?{[partRecipe]:true,source:g,color,pose:[x,y,z,w,h,d,rx,ry,rz]}:
+      bakePart(buffersOnly?new T.BufferGeometry().copy(g):g.clone(),mat===m.enamel,color,x,y,z,w,h,d,rx,ry,rz)
     if(!farSource&&proxies&&mat===m.enamel){
       const low=farShape(g)
       if(reuseNear&&g===low)(group.same??=[])[group.bits.length]=g
@@ -2682,7 +2731,7 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc},reuseNea
       draw(key)
       const meshes=[],bounds=new T.Box3()
       for(const {mat,tint,bits} of groups.values()){
-        const g=join(bits)
+        const g=packJoinery?joinParts(bits):join(bits)
         g.computeBoundingBox()
         bounds.union(g.boundingBox)
         meshes.push({g,mat,tint})
@@ -2698,7 +2747,7 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc},reuseNea
         farSource=enamel
         draw(key)
         farSource=null
-        const low=join(groups.get(m.enamel).bits)
+        const bits=groups.get(m.enamel).bits,low=packJoinery?joinParts(bits):join(bits)
         if(low.index?.count<solid.index.count*.89)proxies.set(solid,low.translate(-center.x,-bounds.min.y,-center.z))
       }
       // A glint in a painted eye or a cold crystal should not cast firelight.

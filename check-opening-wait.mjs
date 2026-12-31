@@ -8,6 +8,25 @@ const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
 const {createJourney}=await import('./dist/rpg.js'),{awakening}=await import('./dist/awakening.js'),{districtLoading}=await import('./dist/district-loading.js')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
+// A recovered post-line workshop shot must return to Next, including its
+// callback. Re-run the actual portrait control flow without DOM assets.
+{
+  const {workshopScenes,workshopBeforeCue}=await import('./dist/workshop-story-scenes.js')
+  const source=read('awakening.js'),from=source.indexOf('  function workshop(id){'),to=source.indexOf('  function altar(',from)
+  assert(from>=0&&to>from)
+  const factory=new Function('trip','workshopScenes','workshopBeforeCue',`
+    const dialog={open:false,dataset:{}},span={textContent:''},next={disabled:false,querySelector:()=>span,focus(){}},skip={hidden:true,querySelector:()=>({})},calls=[]
+    const txt=en=>en,number=String,release=()=>{},finishWorkshop=()=>true,closePortrait=()=>{dialog.open=false}
+    let workshopCue=null,workshopScene=null,card
+    const portrait=({advance,nextLabel})=>{card={advance};span.textContent=nextLabel;dialog.open=true;next.disabled=false}
+    const playWorkshopCue=(id,cue,done,failed)=>{calls.push({id,cue,done,failed});return true}
+    `+source.slice(from,to)+`return {open:workshop,calls,next,span,advance:()=>card.advance()}`)
+  const st={pending:'direct-road-strike',page:0},trip={workshopStory:st,get workshopPending(){return st.pending},workshopCueDone(id,page){assert.equal(id,st.pending);assert.equal(page,st.page);st.cueDone=page;return true},workshopPage(id,from,to){assert.equal(id,st.pending);assert.equal(from,st.page);st.page=to;return true}}
+  const w=factory(trip,workshopScenes,workshopBeforeCue);assert(w.open(st.pending));assert.equal(w.calls[0].cue,'show-first-impact')
+  st.applied=true;w.calls[0].failed();assert.equal(w.span.textContent,'Retry action');w.advance();assert.equal(w.calls.length,2)
+  assert.equal(w.calls[1].cue,'show-first-impact');w.calls[1].done();assert.equal(st.cueDone,0);assert.equal(w.span.textContent,'Next')
+  w.advance();assert.equal(st.page,1);assert.equal(w.calls.length,3);assert.equal(w.calls[2].cue,'distant-duel')
+}
 // A new player may open the opening before the title's late sheets arrive. It must keep its page,
 // give the world the download when the player wants to leave, and never leave before the wait ends.
 {

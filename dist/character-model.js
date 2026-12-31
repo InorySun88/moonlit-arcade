@@ -34,6 +34,9 @@ const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30
 const tsubakiFull={jsonBytes:1803004,binBytes:15626324,metadataHash:'5f1c17b31f7c1375fca93c0d301bb534567d25500b88e53fdc85c204c8b861b4'}
 const bishopFull={jsonBytes:775284,binBytes:15709168,metadataHash:'c140c992d9db4a8c1fe72a7c286d1ef19ff732d08b88f610ac1c9f477bc5d885'}
 const ziweiFull={jsonBytes:856304,binBytes:15702576,metadataHash:'092c0a6a59c9e867762963a943d0abcafb0050617caedfbb98eeb40542666309'}
+// Crescent Court can mount either direct export. The two fingerprints pin different layouts.
+const moonbreakerFull={jsonBytes:136160,binBytes:6437736,metadataHash:'5813d361ad372e64838430e7d9f7b3ebc98bdc4d5f2df95fbb7da568d88dd226'}
+const moonbreakerLite={jsonBytes:136100,binBytes:2374792,metadataHash:'93bda8faa4229a27356e2e9f9c19f8cfc9b12c5a84c769f40b190643a77e8a45'}
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
   const required=id==='akari'?['Idle','Walk','Run','Draw','Sheathe','Butterfly','Expressions','Blink','Portrait','Tempest','E01','E02','E03','E04','E05','E06','E07','E08']:
@@ -68,6 +71,10 @@ export async function readCharacterModel(id,tier,signal){
     else if(id==='lord_2'&&files.length===1&&files[0]==='Bishop.glb')owned=bishopFull
     else if(id==='lord_3'&&files.length===1&&files[0]==='Ziwei.glb')owned=ziweiFull
     else if(id==='tsubaki'&&files.length===2&&files[0]==='Tsubaki.glb.gz.1'&&files[1]==='Tsubaki.glb.gz.2')owned=tsubakiFull
+  }
+  if(id==='moonbreaker'&&files.length===1){
+    if(tier==='full'&&files[0]==='Moonbreaker.glb')owned=moonbreakerFull
+    else if(tier==='lite'&&files[0]==='Moonbreaker-Field.glb')owned=moonbreakerLite
   }
   try{return await readFiles(files,signal,required,bones,owned,id)}
   catch(error){
@@ -117,7 +124,7 @@ async function readFiles(paths,signal,required,bones,owned,id){
     if(signal.aborted)throw signal.reason
     const loader=new GLTFLoader()
     // A redirect or a missing response URL must not opt the Bishop into its reviewed BIN path.
-    return direct&&owned===bishopFull?parseOwnedFull(loader,data,base.href,signal,owned):loader.parseAsync(data,base.href)
+    return direct&&owned===bishopFull?parseReviewedGLB(loader,data,base.href,signal,owned):loader.parseAsync(data,base.href)
   }
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal,...behind})
@@ -128,7 +135,7 @@ async function readFiles(paths,signal,required,bones,owned,id){
   }
   const [first,{GLTFLoader}]=await Promise.all([part(0),import('./vendor/GLTFLoader.js')])
   // The reviewed single-file paths require their direct, original response URL.
-  if((owned===ziweiFull||owned===bishopFull)&&(first.redirected||first.url!==new URL(paths[0],base).href))owned=null
+  if((owned===ziweiFull||owned===bishopFull||id==='moonbreaker')&&(first.redirected||first.url!==new URL(paths[0],base).href))owned=null
   let body=first
   if(paths.length>1){
     let i=0,reader=first.body.getReader()
@@ -153,12 +160,12 @@ async function readFiles(paths,signal,required,bones,owned,id){
   if(signal.aborted)throw signal.reason
   // A redirected single-file response is not the registered asset URL.
   if(owned&&paths.length===1&&((first.url&&first.url!==new URL(paths[0],base).href)||(owned===juzoFull&&first.redirected)))owned=null
-  const parse=loader=>owned?parseOwnedFull(loader,data,base.href,signal,owned):loader.parseAsync(data,base.href)
+  const parse=loader=>owned?parseReviewedGLB(loader,data,base.href,signal,owned):loader.parseAsync(data,base.href)
   return required?loadFieldModel(GLTFLoader,parse,required,bones,signal):parse(new GLTFLoader())
 }
 // r169 first copies the entire embedded BIN, then copies every buffer view out of it.
-// Only the opted-in Full paths reach this check; a digest failure keeps Three's stock semantics.
-async function parseOwnedFull(loader,data,base,signal,{jsonBytes,binBytes,metadataHash}){
+// Only the opted-in layouts reach this check; a digest failure keeps Three's stock semantics.
+async function parseReviewedGLB(loader,data,base,signal,{jsonBytes,binBytes,metadataHash}){
   const start=28+jsonBytes
   const stock=()=>{if(signal.aborted)throw signal.reason;return loader.parseAsync(data,base)}
   if(!(data instanceof ArrayBuffer)||data.byteLength!==start+binBytes||!globalThis.crypto?.subtle)return stock()

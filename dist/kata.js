@@ -407,8 +407,11 @@ function advance(c,t){
   return c.heavy||family==='whip'?u*u*(3-2*u):1-(1-u*u)**1.7
 }
 // Same fields as footwork() in strikes.js, so the duel's camera and root keep one contract.
-export function steps(c,t,g){
-  if(c.stage)return travel(c,t)
+export function steps(c,t,g,actor){
+  if(c.stage){
+    const feet=travel(c,t)
+    return actor?.strikeSteps?.(c,t,feet)??feet
+  }
   const base=footwork(c,t,g)
   if(!c.track)return base
   const {list,beats}=c.track

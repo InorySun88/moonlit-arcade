@@ -52,7 +52,7 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
   const skin=characterModel('tsubaki',root,on=>{model.visible=!on}),stride=dress(skin,driver,gait,motion.body)
   // Tsubaki has her own avatar/root rather than borrowing the player's rig.
   root.addEventListener('added',()=>skin.start())
-  root.addEventListener('removed',()=>skin.stop())
+  root.addEventListener('removed',()=>{stopFlourish();skin.stop()})
   const guide=guideWhip(skin)
   const skirt=drape(model,motion),lash=kaeritoge(model,right.hand,left.hand)
   const cup=model.children.filter(m=>m.name.startsWith('LeftCup_'))
@@ -103,6 +103,37 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
     for(const m of cup)m.morphTargetInfluences[0]=release
     skirt()
   }
+  let loading,film,start,elapsed=-1,frame=-1
+  function stopFlourish(){
+    loading?.abort();loading=null
+    film?.dispose();film=null
+    elapsed=frame=-1
+  }
+  function flourish(){
+    stopFlourish()
+    start=null;elapsed=0
+  }
+  function renderFlourish(renderer,foe,motion,audio,t){
+    if(elapsed<0||loading||!skin.scene)return false
+    if(!film){
+      const request=loading=new AbortController()
+      import('./tsubaki-flurry.js').then(({thornFlurry})=>thornFlurry(skin.tier==='lite',!!foe,request.signal)).then(next=>{
+        if(request.signal.aborted)return next.dispose()
+        film=next;loading=null
+      }).catch(e=>{
+        if(request.signal.aborted)return
+        stopFlourish();console.warn('返棘·连斩载入失败',e)
+      })
+      return false
+    }
+    start??=t
+    elapsed=t-start
+    if(elapsed>=film.duration||elapsed<0){stopFlourish();return false}
+    const next=Math.floor(elapsed*30)
+    frame=film.accents.find(f=>frame<f&&f<next)??next
+    film.render(renderer,skin.scene,foe,frame,motion,audio)
+    return true
+  }
   const weapon={
     family:'whip',reach:3.92,start:V(),end:V(),
     apply(){release=0},
@@ -118,7 +149,9 @@ export function equipTsubaki(model,gait=gaits.tsubaki){
   return {root,head:motion.head,weapon,get bob(){return motion.bob},
     // Her authored clips plant both feet. Only the drawn rig and the first-person view sway.
     get sideStep(){return skin.tier&&!ownEyes?0:1},
-    guest:{name:'椿',family:'whip',style:'coil',portrait:model.userData.portrait},
+    renderFlourish,stopFlourish,pauseFlourish:()=>film?.pause(),
+    get flourishTime(){return elapsed},get flourishHits(){return film?.hits},
+    guest:{name:'椿',family:'whip',style:'coil',portrait:model.userData.portrait,gesture:'返棘·连斩',flourish},
     firstPerson(on){ownEyes=on;skin.visible(!on);for(const m of body)if(on)m.layers.disable(0);else m.layers.enable(0)},
     pose(t,...args){
       guide.restore()

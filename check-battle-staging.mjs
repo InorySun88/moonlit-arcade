@@ -268,16 +268,38 @@ function skin(root,most){
   })
   return out
 }
+// An X separation squared is a lower bound on Three.js's distanceToSquared.
+// Sort only this frame's body samples, then skip points that cannot improve the minimum.
+function closestGapSq(bow,body,bestSq){
+  const finite=p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)
+  assert(bow.length&&body.length&&bow.every(finite)&&body.every(finite),'霜羽: expected finite bow and body samples')
+  body.sort((a,b)=>a.x-b.x)
+  for(const a of bow){
+    let lo=0,hi=body.length
+    while(lo<hi){
+      const mid=lo+Math.floor((hi-lo)/2),dx=a.x-body[mid].x
+      if(dx>0&&dx*dx>bestSq)lo=mid+1
+      else hi=mid
+    }
+    for(let i=lo;i<body.length;i++){
+      const b=body[i],dx=b.x-a.x
+      if(dx>0&&dx*dx>bestSq)break
+      bestSq=Math.min(bestSq,a.distanceToSquared(b))
+    }
+  }
+  return bestSq
+}
 for(const air of [false,true])for(const pick of [0,1]){
-  let frame=0,gap=9
+  let frame=0,gapSq=9*9
   play('bow','falcon','arts_falcon_3',air,null,{pick,each(scene,roots){
     // The first hit lands 0.46 s in.
     if(++frame<54||frame>56)return
     scene.updateMatrixWorld(true)
     let bow;scene.traverse(o=>{if(/· bow$/.test(o.name))bow=o})
     const body=skin(roots[pick],2500)
-    for(const a of skin(bow,1200))for(const b of body)gap=Math.min(gap,a.distanceTo(b))
+    gapSq=closestGapSq(skin(bow,1200),body,gapSq)
   }})
+  const gap=Math.sqrt(gapSq)
   if(report)console.log('霜羽',air?'floating':'standing','enemy',pick,'bow to body',gap)
   assert(gap<.06,'霜羽: the bow does not reach '+(air?'floating':'standing')+' enemy '+pick+': '+gap)
 }

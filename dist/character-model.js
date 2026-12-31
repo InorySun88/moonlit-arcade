@@ -36,7 +36,7 @@ const bishopFull={jsonBytes:775284,binBytes:15709168,metadataHash:'c140c992d9db4
 const ziweiFull={jsonBytes:856304,binBytes:15702576,metadataHash:'092c0a6a59c9e867762963a943d0abcafb0050617caedfbb98eeb40542666309'}
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
-  const required=id==='akari'?['Idle','Walk','Run','Draw','Sheathe','Butterfly','Expressions','Blink','Portrait','E01','E02','E03','E04','E05','E06','E07','E08']:
+  const required=id==='akari'?['Idle','Walk','Run','Draw','Sheathe','Butterfly','Expressions','Blink','Portrait','Tempest','E01','E02','E03','E04','E05','E06','E07','E08']:
     id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
     id==='makoto_duel'?['Idle','Run','Cut','Hurt','Plunge','Guard','Fall','Riposte','Break','WingIdle','WingRun','WingCut','WingHurt',
       'Arc','WingGuard','WingFall','Aerial','Eclipse','WingBreak','Ascend']:
@@ -198,7 +198,7 @@ async function parseOwnedViews(loader,json,text,base,source,start){
   try{return await loader.parseAsync(json,base)}finally{loader.unregister(plugin)}
 }
 // Each actor has its own mutable mixer, meshes and skeleton. The HTTP cache can share immutable bytes.
-function discard(asset,district=false){
+export function discard(asset,district=false){
   const owned=new Set(),images=new Set()
   asset.scene.traverse(o=>{
     if(!district&&o.geometry)owned.add(o.geometry)

@@ -15,7 +15,7 @@ const {createSatchel}=await import('./dist/satchel.js')
 // HTMLDialogElement closes synchronously, but dispatches its close event in a later task.
 function satchel(trip){
   const list={scrollTop:0,scrollHeight:900,querySelectorAll:()=>[]},events=new EventTarget(),pending=[]
-  const menu={open:false,html:'',classList:{toggle(){}},replaceChildren(){},contains:()=>false,querySelectorAll:()=>[],
+  const menu={open:false,html:'',classList:{toggle(){}},replaceChildren(){menu.html=''},contains:()=>false,querySelectorAll:()=>[],
     showModal(){menu.open=true},close(){if(menu.open){menu.open=false;pending.push(()=>events.dispatchEvent(new Event('close')))}},
     addEventListener:(...args)=>events.addEventListener(...args),
     set innerHTML(v){menu.html=v;list.scrollTop=0},
@@ -43,7 +43,7 @@ for(const mode of ['challenge','all-cards']){
   const worn=slot=>s.items.find(g=>g.uid===s.equipment[slot])
   ui.show()
   assert(!ui.menu.html.includes('新</em>')&&ui.list.scrollTop===0,'the starting outfit is worn, not a find')
-  ui.menu.close();ui.flush()
+  ui.menu.close();ui.flush();assert.equal(ui.menu.html,'',mode+' closed bag released its rendered view')
 
   const coat=chest(trip,2,1),hood=chest(trip,2,2)
   // Looking at another page first doesn't use the marks up, and neither does a reload.

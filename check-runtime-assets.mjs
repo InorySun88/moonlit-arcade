@@ -54,6 +54,12 @@ for(const id of Object.keys(characterAssets))for(const tier of ['lite','full']){
     addPair({source:null,outputs:names.map(n=>dir+n),raw:null,packed:false,pin})
   }else addPair({source:'design/characters/'+id+'/'+(id==='yae'?'portrait':'blender')+'/'+file,outputs:names.map(n=>dir+n),raw:packed&&tier==='lite'?dir+file:null,packed})
 }
+// Pin both stage exports used by the special move,
+// without registering design copies or adding them as playable characters.
+for(const [file,sha,size] of [
+  ['ThornGallery.glb','34ba929d9155d95bed29ffa577ccb3275be8ece7',818576],
+  ['ThornSentinel.glb','f88749878a9f8f0cd329d9d1113868d4cd9fcc38',1053340]
+])addPair({outputs:['dist/art/cast/'+file],prop:{type:'blob',mode:'100644',sha,size}})
 // Yinling's field packager uses its shipped raw GLB instead of reading the
 // optional historic design copy. If that copy remains, it must match.
 const yd='dist/art/yinling/',ys='design/characters/yinling/model/'
@@ -96,7 +102,7 @@ function htmlReason(entry,bytes){
 // Return a diagnostic or a byte check. History needs only the metadata result;
 // the final tree uses the same byte check for local Git and for GitHub.
 function modelCheck(pair,next,prior,sizeOf){
-  const source=next.get(pair.source),plain=pair.raw||(!pair.packed?pair.outputs[0]:null)
+  const source=pair.prop??next.get(pair.source),plain=pair.raw||(!pair.packed?pair.outputs[0]:null)
   if(pair.pin){
     if(!regular(next.get(makotoReleaseManifest)))return 'approved runtime release is missing its independent hash manifest'
     if(next.has(pair.pin.sourcePath))return 'approved runtime release must not carry a duplicate design GLB'
@@ -115,6 +121,7 @@ function modelCheck(pair,next,prior,sizeOf){
     const size=missingSize(value,sizeOf)
     if(!Number.isSafeInteger(size)||size<=0)throw Error('Missing exact blob size for '+JSON.stringify(path))
     if(size>25*MiB)return 'runtime model output exceeds the 25 MiB host limit: '+path
+    if(pair.prop&&size!==pair.prop.size)return 'stage prop differs from its pinned size: '+path
     if(pair.pin&&size!==pair.pin.bytes)return 'runtime release differs from the independently approved GLB size: '+path
     if(path===plain&&!same(value,reference))return 'approved export must exactly match its shipped raw GLB'
   }
@@ -183,6 +190,9 @@ function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null,que
       // Prefer the changed source path in diagnostic messages.
       if(!touched.has(pair)||path===pair.source)touched.set(pair,path)
     }
+  }
+  for(const pair of pairs)if(pair.prop&&prior.some(tree=>tree.has(pair.outputs[0]))&&!next.has(pair.outputs[0])){
+    touched.set(pair,pair.outputs[0])
   }
   // Check BOTH pinned tiers when the release/manifest changes, when a tier
   // disappears, or whenever the expected pair has a design alias. This is
@@ -404,6 +414,13 @@ async function selfTest(){
     assert(errors.some(e=>e.path===entry.path&&e.why.includes(contains)),JSON.stringify(errors))
   }
   ok(base,base);ok(base,map()) // grandfather untouched; deletions permitted
+  for(const pair of pairs.filter(p=>p.prop)){
+    const entry={path:pair.outputs[0],...pair.prop}
+    ok(base,map(entry))
+    bad({...entry,sha:'0'.repeat(40)},'exactly match')
+    bad({...entry,size:entry.size+1},'pinned size')
+    assert(diffPolicy([map(entry)],map()).some(e=>e.path===entry.path))
+  }
   bad({...oldMother,sha:fake('',4).sha},'editable')
   bad(fake('dist/art/cast/Hidden.BLEND1',5),'editable')
   bad(fake('design/characters/yae/save.blend2.gz',6),'editable')

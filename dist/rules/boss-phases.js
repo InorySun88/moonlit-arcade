@@ -13,7 +13,12 @@ const storm={speed:55,chase:90,def:-50}, eclipse={atk:32,speed:30,heat:15}
 const winter={atk:38,pierce:70,heat:8}, thorn={atk:40,drain:50,pierce:55}
 const clock={speed:50,heat:16,chase:50}
 const styles={
+  vesperlich:['启卷 星轨逆流 星墓',{speed:14,ward:24},{...fury,chase:20},eclipse],
+  bellwarden:['铜壁 炉怒 终钟',coil,crush,blaze],
   moonbreaker:['断枷 狂角 碎月',swift,fury,eclipse],
+  rimepyre:['凝霜 熔角 交蚀',{def:25,ward:20},dance,winter],
+  tidemaw:['挂锚 回汐 沉渊',watch,crush,{atk:42,speed:27,heat:8}],
+  makotoDuel:['拔刀 单翼降临 黑日临界',edge,dance,eclipse],
   keeper:['封杯 倾樽 祭无名者',{def:24,drain:18},feast,flood],
   peony:['倾心 花魁乱舞 百花缭乱',{speed:16,heat:5},{...dance,chase:26},thorn],
   briar:['饮露 荆棘盛宴 血蔷薇加冕',sip,feast,thorn],
@@ -141,7 +146,7 @@ export function phaseSkills(style,skills,trial=-1){
       buff[k]=(buff[k]||0)+v
     }
     const power=[2.6,3.1,3.6][i]
-    return {id:'phase_'+(i+1),hp,enabled:true,name:skill.name,title,buff,bonus:describe(buff),
+    return {id:'phase_'+(i+1),hp:skill.threshold??hp,enabled:true,name:skill.name,title,buff,bonus:describe(buff),
       power,hits,targetMode:'all',targetSide:'player',
       description:'蓄力 '+Math.round(power*100)+'%攻击力，'+(hits>1?hits+'击':'一击')+'；玩家本体有余热时可接追击，各段平分，受余热易伤影响。'}
   })
@@ -175,4 +180,4 @@ export const vulnerability=50
 export const answerPower=1.8
 export const answerCost=e=>Math.floor(shieldSize(e)/4)
 export const shieldFactor=card=>card?.move?.finish||card?.move?.breaker?3:1
-export const shieldRule='紫盾值为首领最大生命的 50%。破茧和终结技对紫盾造成 3 倍伤害。破盾打断蓄力，本回合可继续连击，后续伤害提高 '+vulnerability+'%。开盾不会中断你的回合。每次转阶，首领都会在那个回合结束时抢攻一次，整套威力为攻击力的 '+Math.round(answerPower*100)+'%，出手后紫盾少四分之一；当回合打破新开的紫盾可以取消。下回合结束时紫盾仍在，首领放出蓄力技。抢攻或蓄力只在玩家本体有余热且未被打断时接追击。40% 起身后狂暴，不再获得普通护盾。10% 破盾后若存活，起身进入垂死，仅保留防御降低。'
+export const shieldRule=boss=>'紫盾值为首领最大生命的 50%。破茧和终结技对紫盾造成 3 倍伤害。破盾打断蓄力，本回合可继续连击，后续伤害提高 '+vulnerability+'%。开盾不会中断你的回合。每次转阶，首领都会在那个回合结束时抢攻一次，整套威力为攻击力的 '+Math.round(answerPower*100)+'%，出手后紫盾少四分之一；当回合打破新开的紫盾可以取消。下回合结束时紫盾仍在，首领放出蓄力技。抢攻或蓄力只在玩家本体有余热且未被打断时接追击。'+Math.round(boss.thresholds[1].hp*100)+'% '+(boss.winged?'展翼，':'')+'起身后狂暴，不再获得普通护盾。10% 破盾后若存活，起身进入垂死，仅保留防御降低。'

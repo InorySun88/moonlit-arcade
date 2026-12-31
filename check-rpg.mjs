@@ -604,14 +604,96 @@ for(const kind of ['strike','enemy','portrait','vanish','warning','break'])asser
 console.log(won.length-5+' field encounters, lord victory, independent peony duel, respawn lock and all three trials passed.')
 
 
-const {opponents,practice,disciplines}=await import('./dist/practice.js')
-const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
-assert.equal(playable.size,128)
+const {opponents,availableOpponents,practice,disciplines}=await import('./dist/practice.js')
+{
+  const id='secret_8_3',mem={getItem:storage.getItem,setItem:storage.setItem},run=newRun(782347,mem)
+  enterCity(run)
+  const hall=run.area(8).zones.get(35),at=hall.bossTile
+  run.state.cleared['8:35']=true // The old patrol shouldn't hide the duel.
+  assert(run.travel(8,{x:at.x,y:at.h,z:at.z},0).ok)
+  assert.equal(run.current().name,'羽冠执剑堂')
+  assert(!run.clearedBoss(at)&&run.interact().ok)
+  const s=run.state,b=s.battle,e=b.enemies[0],half=Math.round(e.maxhp/2)
+  assert.equal(b.roomBossId,id)
+  assert.equal(G.answerSkill(s,e).id,'makoto_cut')
+  const hit=(s,fixed)=>G.damageEnemy(s,0,'physical',{source:'player',fixed})
+  hit(s,2*e.maxhp);hit(s,100)
+  assert.equal(e.hp,half)
+  assert(G.afterAction(s).ok)
+  const actor=createFoe(id,{})
+  actor.id=id
+  const cast=new Map([[e.instanceId,actor]])
+  const clips=cues(b.events,{type:'play'},true,cast)
+  assert.equal(clips.filter(c=>c.move==='Ascend').length,1)
+  assert.equal(G.answerSkill(s,e).id,'makoto_wing_cut')
+  run.save()
+  const loaded=newRun(7,mem),state=loaded.state,foe=state.battle.enemies[0]
+  loaded.begin()
+  assert.equal(foe.stage.id,'phase_2')
+  assert.equal(G.bossArtPhase(state,foe),'special')
+  hit(state,foe.violet)
+  assert(foe.shattered&&foe.hp===half)
+  assert(G.afterAction(state).ok&&loaded.dispatch({type:'endTurn'}).ok)
+  assert.equal(foe.stage.form,'fury')
+  assert(!state.battle.events.some(v=>v.type==='enemy-windup'&&v.skillId==='phase_2'))
+  const contractInventory=()=>JSON.stringify([state.bossCopies,state.bossGrowth,state.summonOwned,state.summonDecks])
+  const priorContracts=contractInventory()
+  for(let i=0;state.battle&&i<30;i++)assert(loaded.dispatch({type:'auto'}).ok)
+  assert.equal(loaded.receipt.outcome,'win')
+  assert.equal(contractInventory(),priorContracts,'Makoto must not award or modify any summon contract')
+  assert.equal(state.bestiary[id].kills,1)
+  assert(!state.bosses['8:42']&&!state.trials.evolution_boss_lord_8)
+  const encountered=structuredClone(state) // Published by the real victory; before the optional rematch.
+  const back=loaded.leave()
+  assert(loaded.enter(back,back.yaw).ok)
+  assert(loaded.bossReason().includes('重生'))
+  state.realWorld.bossCycles[id].readyAt=1
+  assert(loaded.interact().ok&&!state.battle.enemies[0].stage)
+  const fresh=newRun(73,null).state,hidden=practice(fresh)
+  assert(!availableOpponents(fresh,8).includes(id))
+  hidden.match(id,'repeat',3)
+  assert.notEqual(hidden.state.battle.enemies[0].monsterId,id)
+  assert(!fresh.bestiary[id])
+  assert(availableOpponents(encountered,8).includes(id))
+  const spar=practice(encountered)
+  spar.match(id,'repeat',3)
+  const events=spar.dispatch({type:'endTurn'}).events
+  const windup=events.find(v=>v.skillId==='phase_3'&&v.type==='enemy-windup')
+  assert.equal(windup.hits,5)
+  const final=cues(events,{type:'endTurn'},true,new Map([[windup.actor,actor]])).find(c=>c.move==='Eclipse')
+  assert.deepEqual(final.hits.map(h=>Math.round(h.at*60)),[35,53,71,90,152])
+  for(const [stage,phase,move,hits] of [[0,'charge','Plunge',2],[4,'ultimate','Eclipse',5]]){
+    spar.match(id,'repeat',stage)
+    const b=spar.state.battle,unit=b.enemies[0]
+    b.heat=53
+    for(const u of [unit,b])Object.assign(u,{bossMode:'burst',burstCount:3,burstRemaining:1,atb:1000})
+    const action={type:'endTurn'},events=spar.dispatch(action).events
+    const attack=cues(events,action,true,new Map([[unit.instanceId,actor]])).find(c=>c.kind==='enemy')
+    assert.deepEqual([attack.move,attack.phase,attack.hits.length],[move,phase,hits])
+  }
+  for(const [key,p] of Object.entries(catalog.monsters[id].phases)){
+    assert.equal(illustration(id,key),'./'+p.art)
+    assert(fs.existsSync('dist/'+p.art))
+  }
+  actor.release()
+}
+await import('./check-rimepyre.mjs')
+await import('./check-tidemaw.mjs')
+await import('./check-bellwarden.mjs')
+const {isPracticeRaid}=await import('./dist/rules/practice-raids.js')
+const roster=opponents.flat()
+// The 128 ground rigs share plates and foot contacts. Raid GLBs have their own rig checks.
+const playable=new Set(roster.filter(id=>!isPracticeRaid(id))),landings=new Set(),performances=new Map()
+assert.equal(new Set(roster).size,roster.length)
+assert(roster.includes('raid_vesperlich')&&roster.includes('raid_rimepyre')&&roster.includes('raid_tidemaw')&&roster.includes('raid_bellwarden'))
+assert.equal(playable.size,129)
+assert.equal(roster.length,133)
+assert.deepEqual(opponents[8].slice(0,2),['lord_8','secret_8_3'])
 assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
   const hashes=new Set()
-  for(const id of playable){
+  for(const id of roster){
     const bytes=fs.readFileSync('dist/'+image(id))
     assert.equal(bytes.toString('ascii',8,12),'WEBP',id)
     const hash=createHash('sha256').update(bytes).digest('hex')
@@ -621,8 +703,12 @@ for(const image of [likeness,id=>'./designs/'+id+'.webp']){
 }
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
-assert.equal(regional.length,113)
-for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2","secret_0_3"]){
+assert.equal(regional.length,114)
+// Makoto uses authored break and recovery clips on a single skin.
+// The tier tests exercise his wing, facial expressions and weapon socket.
+const plated=new Set([...playable].filter(id=>id!=='secret_8_3'))
+assert.equal(plated.size,128)
+for(const id of [...regional.filter(id=>plated.has(id)),...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2","secret_0_3"]){
  const m=createFoe(id,mat)
  const look=designs[id]?.key||(id.startsWith('court_')?id.slice(6):'')
  if(look)assert(Number.isInteger(wardrobe(look).tile),id)
@@ -760,10 +846,10 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
  }
  m.release()
 }
-assert.equal(landings.size,playable.size)
-for(const [key,tracks] of performances)assert.equal(tracks.size,playable.size,'duplicate motion · '+key)
-console.log(performances.size*playable.size+' post-break trajectories, both recoveries, foot clearance and returns to guard passed.')
-console.log(playable.size+' distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
+assert.equal(landings.size,plated.size)
+for(const [key,tracks] of performances)assert.equal(tracks.size,plated.size,'duplicate motion · '+key)
+console.log(performances.size*plated.size+' post-break trajectories, both recoveries, foot clearance and returns to guard passed.')
+console.log(plated.size+' distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
 
 // Sample the two actual combat cameras, including skip, phase change and release.
 const vs=newRun(36,null)
@@ -775,7 +861,8 @@ const hero=createYinling(mat,solidKit(JSON.parse(input('sculta.json'))))
 scene.add(hero.root)
 const sounds=[],hits=[],beats=[]
 const distance={valueAsNumber:1.62}
-const createCombat=trip=>createDuel({scene,camera,hero,tex:mat,trip,distance,world:{stages:[172,268]},motion:{checked:true},
+const motion={checked:true}
+const createCombat=trip=>createDuel({scene,camera,hero,tex:mat,trip,distance,world:{stages:[172,268]},motion,
   lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:s=>sounds.push(s)}})
 let duel=createCombat(vs)
 let tick=0
@@ -1073,8 +1160,10 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
   assert(foe.position.y<.01,id+' still airborne')
   duel.close()
 }
-for(const id of playable){
-  const drill=practice(field.state)
+for(const id of roster){
+  const player=structuredClone(field.state)
+  if(id==='secret_8_3')player.bestiary[id]={seen:1,kills:0,misses:0}
+  const drill=practice(player)
   drill.match(id,'repeat',2)
   const b=drill.state.battle,e=b.enemies[0]
   assert.equal(b.enemies.length,1)
@@ -1082,8 +1171,8 @@ for(const id of playable){
   assert.equal(e.name,catalog.monsters[id].name)
   assert.equal(drill.opening?.id,'phase_2')
   assert.equal(e.violet,G.court.shieldSize(e))
-  assert.equal(e.hp,Math.round(e.maxhp*.4))
-  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_'))
+  assert.equal(e.hp,Math.round(e.maxhp*(id==='secret_8_3'?.5:.4)))
+  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_')||id==='raid_vesperlich'||id==='raid_bellwarden')
   for(const stage of [4,5]){
     drill.match(id,'infinite',stage)
     const unit=drill.state.battle.enemies[0]
@@ -1295,6 +1384,83 @@ for(const id of skills)if(catalog.cards[id].move.finish)assert(portraits.has(id)
 assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,218)
 assert.equal(JSON.stringify(field.state),savedBefore)
 console.log('All 218 skills and 24 finisher portraits rendered without changing the campaign.')
+
+// Reduced motion still frames only the two real stationary giant wind-ups.
+// The idle view, ordinary cards, guarding and the first frenzy turn keep
+// their original composition. Widen only within the actual special clip.
+{
+  const defaults={aspect:camera.aspect,motion:motion.checked,shoulder:duel.shoulder}
+  for(const [id,move,hitCount,frenzyAt] of [['raid_tidemaw','Maelstrom',1,92],['raid_bellwarden','LastBell',2,68]])
+    for(const [aspect,enabled,kind,hz] of [[1.6,false,'special',60],[1.6,true,'special',60],[393/851,false,'special',30],[393/851,true,'special',30],
+      [393/851,false,'frenzy',60],[1.6,false,'card',60],[393/851,false,'card',30],[393/851,false,'enterFrenzy',60]]){
+      const frenzy=kind==='frenzy'||kind==='enterFrenzy'
+      const raid=practice(G.newGame(frenzy?27:413,'all-cards')),end={type:'endTurn'}
+      raid.match(id,'raid',frenzy?0:3)
+      let action=end
+      if(frenzy){
+        // Reach the real frenzy with cards/rules; do not set battle flags.
+        for(let n=0;n<frenzyAt;n++){
+          const ix=G.combos.hint(raid.state),pick=ix>=0&&n%3!==2?{type:'play',index:ix}:end
+          if(kind==='enterFrenzy'){
+            const trial=structuredClone(raid.state)
+            if(pick.type==='play')G.playCard(trial,pick.index);else G.endTurn(trial)
+            if(trial.battle?.bossMode==='burst'&&raid.state.battle?.bossMode!=='burst'){action=pick;break}
+          }
+          assert(raid.dispatch(pick).ok)
+        }
+        assert.equal(raid.state.battle.bossMode==='burst',kind==='frenzy')
+        assert.notEqual(raid.state.battle.enemies[0].stage?.id,'phase_3')
+      }else assert.equal(raid.opening.id,'phase_3')
+      if(kind==='card'){
+        const attack=raid.state.battle.hand.findIndex((u,i)=>!G.cardReason(raid.state,i)&&['attack','strike'].includes(G.definition(raid.state,u)?.kind))
+        const ix=attack>=0?attack:raid.state.battle.hand.findIndex((_,i)=>!G.cardReason(raid.state,i))
+        assert(ix>=0);action={type:'play',index:ix}
+      }
+      camera.aspect=aspect;motion.checked=enabled
+      if(!duel.shoulder)duel.switchView()
+      let clip,samples=0,first,facing,travel=0,angle=0,hits=0,ordinary=0,clock=0
+      const fovs=[],contactFovs=[]
+      const advance=()=>duel.update(clock+=1/hz,1/hz)
+      duel.begin({beat:c=>{clip=c},hit:h=>{if(clip?.move===move&&h.type==='damage'){hits++;contactFovs.push(camera.fov)}},boost(){},complete(){}},raid)
+      duel.skip();for(let i=0;i<hz;i++)advance()
+      const baseFov=61+Math.max(0,1/aspect-1)*8
+      assert(Math.abs(camera.fov-baseFov)<1e-6,move+' changed ordinary idle FOV')
+      const reply=raid.dispatch(action);assert(reply.ok)
+      if(kind==='enterFrenzy')assert.equal(raid.state.battle.bossMode,'burst')
+      duel.run(reply.events,action)
+      for(let i=0;i<1000&&duel.locked;i++){
+        const before=clip;advance()
+        if(before!==clip||!duel.locked)continue
+        if(clip?.kind!=='enemy'||clip.move!==move){
+          if(!enabled&&clip?.kind!=='end')assert(Math.abs(camera.fov-baseFov)<1e-6,clip?.move+' changed non-special FOV')
+          ordinary++;continue
+        }
+        first??=camera.position.clone();facing??=camera.quaternion.clone()
+        travel=Math.max(travel,first.distanceTo(camera.position))
+        angle=Math.max(angle,facing.angleTo(camera.quaternion))
+        fovs.push(camera.fov);samples++
+      }
+      assert(!duel.locked);advance()
+      if(!raid.receipt)assert(Math.abs(camera.fov-baseFov)<1e-6,move+' did not restore idle FOV')
+      if(kind==='special'||kind==='frenzy'){
+        assert(samples>hz*2&&hits===hitCount,move+' played through wind-up and recovery')
+        if(enabled)assert(travel>.8,move+' still has the authored moving shot')
+        else{
+          assert(travel<1e-6&&angle<1e-6,move+' moved the reduced-motion camera')
+          const peak=Math.max(...fovs),steps=[baseFov,...fovs,baseFov]
+          assert(steps.every((f,i)=>!i||Math.abs(f-steps[i-1])<5),move+' cut abruptly between fields of view')
+          assert(contactFovs.every(f=>Math.abs(f-peak)<1e-6),move+' zoomed through actual impacts')
+          const wide=id==='raid_bellwarden'||aspect<1
+          assert(wide?peak>baseFov+10:peak===baseFov,move+' did not fit the appropriate aspect')
+        }
+      }else assert(samples===0&&ordinary>0,move+' expected an ordinary action')
+      duel.close()
+    }
+  camera.aspect=defaults.aspect;motion.checked=defaults.motion
+  if(duel.shoulder!==defaults.shoulder)duel.switchView()
+}
+
+
 
 }
 await checkRpgScenarios()

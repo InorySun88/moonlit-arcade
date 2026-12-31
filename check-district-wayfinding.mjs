@@ -5,7 +5,8 @@ import {buildMap} from './dist/area.js'
 import {buildCastle} from './dist/castle.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
-import {readPainter} from './dist/district-painters.js'
+import {readPainter,districtPainter} from './dist/district-painters.js'
+import {observeKeepLamps} from './test-castle-lamp-neighborhood.mjs'
 import {loadTestRules} from './load-test-rules.mjs'
 
 const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
@@ -35,7 +36,9 @@ const almost=(a,b)=>Math.abs(a-b)<.001
 async function check(id){
   await readPainter(id)
   const j=createJourney(world,buildMap(area),null,221),map=j.area(id)
-  const scene=new T.Scene(),lights=lighting(scene,{}),castle=buildCastle(scene,map,kit,lights)
+  const scene=new T.Scene(),lights=lighting(scene,{}),build=()=>buildCastle(scene,map,kit,lights)
+  // Reuse the existing real keep scene; the lighting regression needs no second build.
+  const castle=id===10?observeKeepLamps(districtPainter(id),build,lights.U):build()
   const m=lights.surfaces,names=new Map(Object.entries(m).map(([k,v])=>[v,k]))
   function sample(room,cell){
     const t=map.zones.get(room).cells[cell],foot=new T.Vector3(t.x,t.h+.18,t.z)

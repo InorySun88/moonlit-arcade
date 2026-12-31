@@ -10,12 +10,14 @@ import {regalia} from './dist/magic.js'
 import {reflectionBounds} from './dist/yinling.js'
 import {mirrorParty} from './dist/mirror-actors.js'
 
-// Node verifies real geometry, skin, animation, JPEG data and actor state. GPU
+// Node verifies real geometry, skin, animation, texture data and actor state. GPU
 // image decode is deliberately left to the browser, not faked as a render test.
 globalThis.self??=globalThis
-let textures=0
+let textures=0,bladeImages=0
 globalThis.createImageBitmap=async blob=>{
-  const bytes=new Uint8Array(await blob.arrayBuffer());assert.deepEqual([...bytes.slice(0,2)],[255,216]);textures++
+  const bytes=new Uint8Array(await blob.arrayBuffer())
+  if(blob.type==='image/png'){assert.deepEqual([...bytes.slice(0,8)],[137,80,78,71,13,10,26,10]);bladeImages++}
+  else{assert.deepEqual([...bytes.slice(0,2)],[255,216]);textures++}
   return {width:2,height:2,close(){}}
 }
 const verified=async(file,sha)=>{
@@ -23,12 +25,18 @@ const verified=async(file,sha)=>{
   assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),sha)
   return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
 }
-const fieldID='af96751780a3bd85339e8efdbd35841cc5577058',nearID='f0aff48d4112740e2799f21bb98cd5e77a1c0f24'
+const fieldID='71b379ef7602605db785e4832ee374616e1949ad',nearID='f0aff48d4112740e2799f21bb98cd5e77a1c0f24'
 const field=await verified('Yinling-Field.glb',fieldID)
 const near=await verified('Yinling.glb',nearID)
 assert.equal(textures,16)
+assert.equal(bladeImages,1)
+const attackNames=['katana_basic','katana_combo','katana_leap','katana_lotus_spark','katana_mirror_split',
+  'weapon_daggers','arts_sleight_5','arts_twilight_3','arts_sleight_3','arts_sleight_1','arts_sleight_4','arts_swarm_1','arts_twilight_8']
+assert.deepEqual(Object.keys(field.scene.userData.attacks),attackNames)
+assert(field.scene.getObjectByName('CrimsonKatana').material.map)
+
 for(const {scene,animations} of [field,near]){
-  assert.deepEqual(animations.map(a=>a.name),['Idle','Walk','Run','Glimpse'])
+  assert.deepEqual(animations.map(a=>a.name),['Idle','Walk','Run','Glimpse',...(scene===field.scene?attackNames:[])])
   for(const [name,frames] of [['Idle',180],['Walk',56],['Run',40]]){
     const clip=animations.find(c=>c.name===name)
     if(name!=='Idle')assert.equal(scene.userData.strides[name].frames,frames,name+' has matching footprints')
@@ -76,10 +84,20 @@ await new Promise(r=>setTimeout(r,0))
 assert.equal(hero.modelLOD,'field');hero.detail(true);assert.equal(request,1);assert.equal(tris(),75652);assert.notEqual(hero.head,oldHead)
 const before=hero.modelRevision;hero.detail(false);assert.equal(hero.modelRevision,before+1);assert.equal(tris(),36210);assert.equal(slot.children.length,1)
 const blades=regalia(hero.grip,hero.offhand,scene),ghosts=mirrorParty(scene,hero,blades)
+const katana=blades.root.getObjectByName('CrimsonKatana')
+assert(katana?.visible)
+for(const id of attackNames){
+  const {beats}=field.scene.userData.attacks[id],span=field.animations.find(a=>a.name===id).duration
+  const c={id,family:id.startsWith('katana_')?'katana':'daggers',span,track:{beats}}
+  assert.equal(hero.strikeSteps(c,beats[0],{}).strikeClip,id)
+  for(const variant of [{form:2},{family:'spear'},{span:span+.2},{track:{beats:beats.slice(1)}}])
+    assert.deepEqual(hero.strikeSteps({...c,...variant},0,{}),{},id+' variant retains its card motion')
+}
 const readPos=bone=>bone.getWorldPosition(new T.Vector3())
 for(const family of ['katana','daggers','greatsword','hammer','spear','bow','whip','special']){
   for(const pov of [false,true]){
     hero.firstPerson(pov);blades.equip(family,0xaa88ff);hero.combat(4,{family,eyeView:pov,swing:.32,draw:.18})
+    assert.equal(blades.root.visible,family==='katana')
     for(const [target,attachment,x] of [['RightWeaponPos',hero.grip,1.67],['LeftWeaponPos',hero.offhand,-1.67]]){
       const hilt=attachment.localToWorld(new T.Vector3(x,-6.52,1.47))
       assert(readPos(find(target)).distanceTo(hilt)<.001,family+' '+target)
@@ -101,6 +119,8 @@ for(const counter of [false,true])for(let i=0;i<=60;i++){
   hero.combat(1,{family:'katana',guard,ward:counter,cast:+counter,sheath,feet:{pivot},kata:{clip:null,crouch:counter}})
   blades.pose(1,counter?.8:0,0,sheath,pivot,null,new T.Vector3(0,1,1.6))
   const head=readPos(hero.head)
+  const tip=katana.localToWorld(new T.Vector3(.14639163,0,.9610759).divideScalar(1.17))
+  assert(tip.distanceTo(blades.end)<.001,'blade trail follows the curved tip')
   assert(edge.closestPointToPoint(head,true,new T.Vector3()).distanceTo(head)>.17,'blade through head during guard')
 }
 ghosts.set(['clone-1']);assert(scene.getObjectByName('clone-1'));ghosts.clear()
@@ -159,8 +179,8 @@ await verify('packed first-visit models are lossless, and Yinling falls back to 
 await verify('unusable packed models retry once and release every failed parser image',async()=>{
   const native=globalThis.fetch,decode=globalThis.createImageBitmap,parse=GLTFLoader.prototype.parseAsync
   globalThis.ProgressEvent??=class {constructor(type,details){this.type=type;Object.assign(this,details)}}
-  // Idle still resolves the portrait texture in the rigless file, before all eight on retry.
-  const specs=[['fujino','cast','Fujino',10,21,15],['court_ember','cast','Ember',7,35,8],['yinling','yinling','Yinling',8,16,9]]
+  // Idle still resolves the portrait texture in the rigless file, before the complete field set on retry.
+  const specs=[['fujino','cast','Fujino',10,21,15],['court_ember','cast','Ember',7,35,8],['yinling','yinling','Yinling',9,16,10]]
   const edited=(bytes,kind)=>{
     const len=bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,20+len)),tail=bytes.subarray(20+len)
     assert(json.animations.length)
@@ -395,4 +415,4 @@ await verify('real mirror-party clones only show the full body in both views',()
   hero.firstPerson(false)
 })
 if(gates.length)throw Error(gates.join('; '))
-console.log('PASS: both Yinling rig exports, 16 embedded textures, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.')
+console.log('PASS: both Yinling rig exports, 17 embedded textures, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.')

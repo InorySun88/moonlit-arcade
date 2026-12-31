@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
+import {buildMap} from './dist/area.js'
+import {wallDirections,wallGuide,wallTarget} from './dist/outer-wall-plan.js'
+import {drive} from './check-workshop-ruins.mjs'
+import {clearChartCart} from './check-wall.mjs'
+import {sightForge} from './test-royal-forge.mjs'
+import {fujinoAdvice} from './dist/awakening.js'
+import {workshopScenes} from './dist/workshop-story-scenes.js'
+import {dodge} from './dist/workshop-story-terrain.js'
+import * as T from './dist/vendor/three.js'
+import {solidKit} from './dist/geometry.js'
+import {lighting} from './dist/light.js'
+import {buildCastle} from './dist/castle.js'
+if(!process.argv[2]){for(const mode of ['challenge','all-cards']){const res=spawnSync(process.execPath,['--expose-gc',fileURLToPath(import.meta.url),mode],{stdio:'inherit'});assert.equal(res.status,0)}process.exit(0)}
+const read=n=>fs.readFileSync('./dist/'+n,'utf8')
+const {createJourney,restoreCell,saveSlot}=await import('./dist/rpg.js')
+const data=JSON.parse(read('area.json')),world=JSON.parse(read('rules/world-map.json')),kit=solidKit(JSON.parse(read('sculta.json')))
+const mode=process.argv[2]||'challenge',db=new Map(),store={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v)}
+const boot=()=>createJourney(world,buildMap(data),store,321,mode,undefined,undefined,p=>buildMap({...data,workshopPhase:p}))
+let j=boot(),p,phase=0
+function tile(id,n=1){const t=j.map.zones.get(id).cells.find(t=>t.cell===n);assert(t);return t}
+const mounts=new WeakSet()
+function mountMap(m){
+ if(mounts.has(m))return
+ const scene=new T.Scene();m.baseBlocks=m.blocks.length;buildCastle(scene,m,kit,lighting(scene,{carving:new T.Texture()}));mounts.add(m)
+ scene.clear();global.gc?.()
+}
+const mount=()=>mountMap(j.map)
+function at(x,z,y=0){return {x,y:j.map.floor(x,z,false,y),z}}
+function approach(id,n=1){const t=tile(id,n);p=at(t.x,t.z,t.h);assert(restoreCell(j.map,p),id+':'+n+' fixture cell must truly support feet');return j.enter(p,0)}
+function walkTo(x,z,{max=5000}={}){
+ for(let i=0;i<max;i++){const dx=x-p.x,dz=z-p.z,dist=Math.hypot(dx,dz);if(dist<.08)return true;const f=Math.min(1,.11/dist);j.map.walk(p,dx*f,dz*f,.29)}
+ return false
+}
+function continueAt(){
+ const a={...p},s=j.workshopStory
+ j=boot();assert(j.saved,'saved story was rejected');assert.equal(j.workshopPending,s.pending)
+ assert.equal(j.workshopStory.applied,s.applied);assert.equal(j.workshopStory.juzoArrived,s.juzoArrived)
+ assert(Math.hypot(j.place.x-a.x,j.place.y-a.y,j.place.z-a.z)<.001,'story Continue moved feet')
+ mount();assert(j.checkArrival(mountMap),'furnished story Continue failed')
+ p=j.begin();return p
+}
+function pageCue(id,i){
+ const cue=workshopScenes[id][i][3]
+ if(cue==='royal-tremor'||cue==='show-first-impact'||cue==='front-gate-impact'){
+   const next=cue==='royal-tremor'?1:cue==='show-first-impact'?5:7
+   assert(j.workshopImpact(id,p,0))
+   assert.equal(j.map.workshopPhase,next)
+   mount()
+   continueAt()
+   assert(j.workshopImpact(id,p,0),'already applied cue must be idempotent')
+ }else if(cue==='diverge'){
+   assert(j.map.workshopPhase===5)
+   assert(walkTo(...dodge.yinling),'dodge is a real supported trajectory')
+   assert(j.workshopImpact(id,p,0));assert(j.map.workshopPhase===6);mount();continueAt()
+ }else if(cue==='eastward-departure'){
+   assert(!j.workshopJuzoArrival(at(7.6,-456),0),'must cross the true sill')
+   // The actual NPC route driver is independently checked by the cinematic
+   // smoke. This test exercises the true physical entrance and receipt, not
+   // a simulated NPC authorization/room visit.
+   const v=at(7.6,-456)
+   for(let n=0;n<100;n++)j.map.walk(v,.076,0,.29)
+   assert(Math.abs(v.x-15.2)<.05)
+   assert(j.workshopJuzoArrival(v,0));assert(!j.workshopJuzoArrival(v,0))
+   continueAt()
+ }
+ if(cue)assert(j.workshopCueDone(id,i))
+}
+function finish(id){
+ assert.equal(j.workshopPending,id)
+ const rows=workshopScenes[id]
+ for(let i=j.workshopStory.page||0;i<rows.length;i++){
+   pageCue(id,i)
+   if(i<rows.length-1)assert(j.workshopPage(id,i,i+1))
+ }
+ assert(j.workshopContinue(id,p,0),'complete '+id)
+ if(!j.workshopPending)j.enter(p,0)
+}
+mount();p=j.begin({newGame:true})
+assert.equal(j.map.workshopPhase,0)
+// This fixture starts after the original outside-wall/tutorial sequence;
+// the project's existing full campaign route tests cover that sequence.
+j.state.worldState.flags.field_post_juzo_departed=true
+j.state.roomExploration.wallDoors={breach:true,barracks:true}
+for(const g of [j.map.curtain.breach,j.map.curtain.winch])g.open=true
+const early=tile(38);p=at(early.x,early.z);j.enter(p,0);j.save(p,0)
+continueAt();j.enter(p,0)
+assert.equal(j.map.workshopPhase,0)
+assert(j.map.arches.some(e=>e.openHall)&&!j.map.curtain.storyHallPieces,'before damage has a true open hall')
+const fork=tile(754);assert(walkTo(fork.x,fork.z),'actual 38→754 first fork');assert.equal(j.enter(p,0).workshop,'royal-fall');finish('royal-fall')
+const hall=j.map.curtain.storyHallPieces
+assert.equal(hall.filter(e=>e.kind==='wall').length,25);assert.equal(hall.filter(e=>e.kind==='portal').length,25)
+for(const {edge:e,kind}of hall){
+ assert(e.storyHallRubble&&!e.seal)
+ if(kind==='wall'){assert(e.block.top===3.25);assert(!j.map.clear(e.x,e.z,.29,0,e.base),'collapsed divider must really block feet')}
+ else assert(e.storyHallJambs.every(b=>b.top===2.75),'collapsed portal jambs should not retain an invisible full-height wall')
+}
+
+assert.equal(approach(752).workshop,'juzo-rescue');finish('juzo-rescue')
+// #590's actual 773 switch must remain available with both story routes.
+// Only the first alternative uses the optional gallery view.
+assert(j.save(p,0));const afterRescue=db.get(saveSlot(mode))
+function releaseForge(withGallery){
+ const d=drive(j,p),c=j.map.curtain.ruins.forge
+ assert(!c.open&&!c.release.open&&!c.seen)
+ if(withGallery){d.reach(c.watch);sightForge(j);assert(c.seen)}
+ d.reach(c.release.trigger);assert.equal(j.prompt(),'扳动机关')
+ const r=j.interact();assert(r.ok&&c.open&&c.release.open&&r.event.text.includes('运料车'))
+ assert.equal(j.state.roomExploration.wallDoors[c.key],true);assert.equal(j.state.roomExploration.wallDoors[c.release.key],true)
+ assert.equal(c.seen,withGallery);assert(j.map.clear(c.x,c.z,.29,0,0))
+ assert.notEqual(j.prompt(),'扳动机关');assert(j.save(p,0));continueAt()
+ const ret=j.map.curtain.ruins.forge;assert(ret.open&&ret.release.open&&ret.seen===withGallery&&!ret.rolling)
+ assert.equal(j.workshopStory.phase,2)
+}
+releaseForge(true);db.set(saveSlot(mode),afterRescue);j=boot();mount();assert(j.checkArrival(mountMap));p=j.begin();j.enter(p,0)
+releaseForge(false)
+const w=j.map.curtain
+p=at(w.royal.edge.x-1.8,w.royal.edge.z+1.6);j.enter(p,0);if(!j.workshopPending)j.enter(p,0)
+assert.equal(j.workshopPending,'royal-exit');finish('royal-exit')
+approach(85,14);if(!j.workshopPending)j.enter(p,0)
+assert.equal(j.workshopPending,'plaza-sighting');finish('plaza-sighting')
+finish('direct-road-strike')
+assert.equal(j.map.workshopPhase,5)
+p=at(...dodge.centre);j.enter(p,0);if(!j.workshopPending)j.enter(p,0);assert.equal(j.workshopPending,'party-strike');finish('party-strike')
+assert.equal(j.workshopStory.juzoArrived,true)
+const e=j.map.curtain.storyEntrance
+p=at(e.x-3.6,e.z);j.enter(p,0);if(!j.workshopPending)j.enter(p,0);assert.equal(j.workshopPending,'astrology-front-strike')
+finish('astrology-front-strike')
+assert.equal(j.map.workshopPhase,7)
+assert.equal(j.workshopStory.phase,7)
+assert(!wallDirections(j.map,tile(92)).has(j.map.curtain.storyEntrance.cell))
+assert(!j.map.curtain.clock.open&&!j.state.roomExploration.wallDoors['92-26'])
+assert.equal(j.map.curtain.clock.trigger.cell,3);assert.equal(j.map.curtain.clock.back.cell,7)
+assert.equal(j.map.curtain.clock.name,'占星工坊中庭侧门');assert.equal(tile(92).zone.name,'占星工坊门厅')
+assert.match(wallGuide(j.map.curtain,92,true,false),/中庭侧门/)
+assert.doesNotMatch(wallGuide(j.map.curtain,92,true,false),/正门/)
+continueAt();assert(!j.map.curtain.clock.open&&j.map.curtain.storyEntrance.storyRubble)
+
+approach(840);if(!j.workshopPending)j.enter(p,0)
+assert.equal(j.workshopPending,'wall-guard-before');finish('wall-guard-before')
+assert.equal(j.workshopStory.phase,8)
+j.enter(p,0)
+assert.equal(j.guardPost?.id,840,'original fixed guard must arm after dialogue')
+const g=j.guardPose(j.guardPost);p=at(g.x,g.z,tile(840).h);j.enter(p,0)
+j.fieldContact(p,0,12);j.fieldContact(p,0,15)
+assert.equal(j.state.battle?.worldEventId,'wall_guard_840','the original real fixed encounter')
+assert.equal(j.state.battle.enemies[0].monsterId,'court_gear')
+// Balance belongs to the existing combat tests. Keep this authored fixture
+// short while defeating the real guard through the normal battle resolver.
+j.state.hp=j.state.maxhp=10000
+for(const foe of j.state.battle.enemies){foe.hp=1;foe.shield=0}
+for(let i=0;i<80&&j.state.battle;i++)assert(j.dispatch({type:'auto'}).ok)
+assert.equal(j.receipt?.outcome,'win')
+assert.equal(j.state.worldState.receipts.wall_guard_840.status,'done')
+j.leave()
+j.enter(p,0);j.enter(p,0)
+assert.equal(j.workshopPending,'wall-guard-dialogue');finish('wall-guard-dialogue')
+const look=tile(491,2),route=wallDirections(j.map,look)
+assert(route.has(j.map.at(p.x,p.z,p.y)),'must be able to reach the actual upper battlement after victory')
+for(let t=j.map.at(p.x,p.z,p.y);t!==look;t=j.map.at(p.x,p.z,p.y)){
+ const n=route.get(t)?.to;assert(n,'stale roof path')
+ assert(walkTo(n.x,n.z),t.id+'→'+n.id+' genuine rooftop movement')
+ assert.equal(j.map.at(p.x,p.z,p.y),n)
+ j.enter(p,0)
+}
+assert.equal(j.workshopStory.phase,9)
+assert.equal(j.prompt(),'观察战况')
+const before=JSON.stringify({bosses:j.state.bosses,items:j.state.items,souls:j.state.souls,hp:j.state.hp,xp:j.state.xp,rng:j.state.rng})
+assert.equal(j.interact()?.workshop,'wall-duel');finish('wall-duel')
+assert.equal(j.workshopStory.watch,true)
+assert.equal(JSON.stringify({bosses:j.state.bosses,items:j.state.items,souls:j.state.souls,hp:j.state.hp,xp:j.state.xp,rng:j.state.rng}),before)
+assert.notEqual(j.interact().workshop,'wall-duel')
+// The complete directed traversal from the real wall lookout, through the
+// existing one-way roof drop and chart mechanism to the ORIGINAL 92:3 lock.
+// The new exterior entrance remains physically closed and never earns it.
+let d=drive(j,p),w2=j.map.curtain
+assert.equal(wallTarget(j.map,j.state,d.at()),w2.jump.to)
+d.reach(w2.jump.to);assert.equal(d.at(),w2.jump.to)
+assert(!w2.clock.open&&!w2.tree.open)
+clearChartCart(j,d.reach)
+assert(w2.ruins.cart.open&&j.state.roomExploration.starBridgeSeen)
+assert.equal(wallTarget(j.map,j.state,d.at()),w2.clock.trigger)
+assert.match(fujinoAdvice((_,zh)=>zh,j)[1],/中庭的侧门/)
+d.reach(w2.clock.trigger);assert.equal(d.at().cell,3);assert.equal(j.prompt(),'从内侧打开占星工坊中庭侧门')
+const opened=j.interact();assert(opened.ok&&w2.clock.open);assert.match(opened.event.text,/中庭侧门/)
+assert(!w2.tree.open&&w2.storyEntrance.storyRubble)
+d.reach(w2.clock.back);assert.equal(d.at().id,26);assert.equal(d.at().cell,7)
+assert(j.save(p,0));continueAt();w2=j.map.curtain;assert(w2.clock.open&&w2.storyEntrance.storyRubble&&!w2.tree.open)
+assert.equal(j.map.at(p.x,p.z,p.y).id,26)
+console.log(mode,'actual first fork, normal/early 773 switch, staged impacts and Continue, Juzo arrival, original fixed guard, wall drop, optional lookout, chart cart and rear gate to 26:7 passed')

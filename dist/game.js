@@ -119,7 +119,8 @@ async function boot(){
   // while the title's sheets and Yinling are still downloading.
   const [data,parts,source]=await Promise.all([json('area'),json('sculta'),json('rules/world-map')])
   const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
-  const origin=buildMap(data),world={},layer=new T.Group()
+  let origin=buildMap(data),bindPost=()=>{}
+  const world={},layer=new T.Group()
   const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
   scene.add(layer)
   const fieldAirMaterials={}
@@ -172,6 +173,7 @@ async function boot(){
     }
     if(map&&!customDistance)setDistance((area.area.id<=1||area.survey)?5.4:1.62,false)
     map=area
+    if(area.curtain){origin=area;bindPost(area.curtain.breach)}
     body.dataset.region=area.area.id
     camera.near=(area.area.id<=1||area.survey)?.12:.035
     camera.far=!area.area.id?2620:area.area.id===1||area.survey?1960:180
@@ -214,7 +216,9 @@ async function boot(){
     }
   }
   const saveKey=saveSlot(mode)
-  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice,checkPriorCachePose)
+  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice,checkPriorCachePose,
+    demo?undefined:phase=>buildMap({...data,workshopPhase:phase}))
+  origin=trip.area(0)
   addEventListener('storage',e=>{
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
   })
@@ -347,6 +351,51 @@ async function boot(){
   const events=fieldEvents(scene,trip,kit,tex),foeLabel=$('openingFoe'),foePoint=V()
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
   const gunner=juzo(layer,origin.curtain.breach)
+  bindPost=next=>gunner.bindWall(next)
+  let workshopCinematic=null,workshopLoading=null
+  function playWorkshopCue(id,cue,done,failed,signal){
+    const request=workshopLoading={skip:false}
+    leaveLookout();climbStairs.cancel()
+    const cues=async()=>{
+      try{
+        const {createWorkshopCinematics}=await import('./workshop-story-cinematics.js')
+        if(signal.aborted||workshopLoading!==request)return
+        workshopCinematic??=createWorkshopCinematics({scene,camera,hero,guide:guideNPC,tex,getMap:()=>map})
+        workshopLoading=null
+        const st=trip.workshopStory
+        const ok=workshopCinematic.play(cue,{map,player,motion:motion.checked&&!matchMedia('(prefers-reduced-motion: reduce)').matches,signal,
+          impactApplied:!!st.applied,juzoArrived:!!st.juzoArrived,
+          onImpact(){
+            if(!trip.workshopImpact(id,player,yaw))throw Error('剧情地形未能切换')
+            mount(trip.map);currentRoom=-1;stamp()
+            return map
+          },
+          onJuzoArrived(pos){if(!trip.workshopStory.juzoArrived&&!trip.workshopJuzoArrival(pos,yaw))throw Error('重藏尚未穿过实际入口')},
+          onError(error){console.warn('Workshop cinematic:',error);failed()},
+          onComplete(){done()}
+        })
+        if(!ok)return failed()
+        if(request.skip)workshopCinematic.skip()
+      }catch(error){
+        if(signal.aborted)return
+        if(workshopLoading===request)workshopLoading=null
+        console.warn('Workshop cinematic:',error);failed()
+      }
+    }
+    signal.addEventListener('abort',()=>{if(workshopLoading===request)workshopLoading=null},{once:true})
+    cues()
+    wake()
+    return true
+  }
+  function skipWorkshopCue(){
+    if(workshopLoading){workshopLoading.skip=true;return true}
+    return workshopCinematic?.skip()||false
+  }
+  function finishWorkshop(id){
+    if(!trip.workshopContinue(id,player,yaw))return false
+    play.fieldUI()
+    return true
+  }
   const atPost=()=>story.open&&story.dataset.shot==='post'
   let actorShot=null
   function playStoryAction(cue,done,signal,progress){
@@ -480,7 +529,7 @@ async function boot(){
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
-  const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
+  const persist=()=>{if(!workshopLoading&&!workshopCinematic?.active&&!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=(saved,area=trip.map)=>{
     climbStairs.cancel()
@@ -595,7 +644,8 @@ async function boot(){
     play.fieldUI()
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
     else{
-      conversation.altar()
+      if(trip.workshopPending)conversation.workshop(trip.workshopPending)
+      else conversation.altar()
       play.settleDeck() // practice can end at the title instead of the editor
     }
   }
@@ -676,7 +726,8 @@ async function boot(){
     persist()
     if(duel.active)play.end()
     leaveTour()
-    mount(origin)
+    workshopCinematic?.dispose();workshopCinematic=null
+    mount(trip.area(0))
     player.copy(birth)
     light=false
     $('fire').setAttribute('aria-pressed','false')
@@ -1322,6 +1373,15 @@ async function boot(){
   // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
+    if(story.open&&story.dataset.shot==='workshop'&&story.hasAttribute('data-scene-action')){
+      time+=dt
+      events.update('story',time,player,yaw,audio.effect)
+      workshopCinematic?.tick(elapsed)
+      U.hero.value.copy(player)
+      world.update(camera.position,dt,camera,player.y)
+      pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
+      return
+    }
     if(bladeTour?.film(dt)||duel.drawRescue(elapsed))return
     if(climbStairs.active&&(!stairContext()||!climbStairs.matches(map,player)))climbStairs.cancel()
     if(actorShot&&story.open){
@@ -1551,7 +1611,7 @@ async function boot(){
     requestAnimationFrame(animate)
   }
   let resized=false
-  const moving=()=>!paused()||(atPost()||story.open&&story.dataset.shot==='actor')&&!phoneRotation.open
+  const moving=()=>!paused()||(atPost()||story.open&&(story.dataset.shot==='actor'||story.dataset.shot==='workshop'&&story.hasAttribute('data-scene-action')))&&!phoneRotation.open
   const turning=()=>!phoneRotation.open&&story.open&&(story.dataset.shot==='votive'&&altarTurn!==null||forgeShot?.at!=null&&!forgeShot.shown)
   function park(){
     // This already-queued frame drew nothing: the world stands still behind a
@@ -1564,7 +1624,7 @@ async function boot(){
       requestAnimationFrame(animate)
     })
     // Every pause is a dialog. A story can also change its shot while open.
-    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open','data-shot','data-forge-pan']})
+    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open','data-shot','data-scene-action','data-forge-pan']})
   }
   function controls(){
     $('portrait').hidden=view==='free'
@@ -1661,7 +1721,7 @@ async function boot(){
       }
       play.fieldUI()
     }
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,playAction:playStoryAction,waitForArt,waitForGuide})
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,playAction:playStoryAction,waitForArt,waitForGuide,playWorkshopCue,skipWorkshopCue,finishWorkshop})
     talk.onclick=()=>{
       if(view!=='walk'||tour||talk.hidden||paused()||!fujinoPost(map,trip.state))return
       if(trip.barracksTalk==='gate')conversation.barracks('gate')

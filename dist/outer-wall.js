@@ -99,7 +99,7 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
       bands.push(kit.grilleSpike.clone().scale(.79,.82,.79).translate(i*.344,4.61,0))
     }
     for(const h of [.34,1.72,3.74,4.69])bands.push(bar(0,h,4.51,.17,.23))
-    if(g!==layout.curtain?.winch){
+    if(g!==layout.curtain?.winch&&!(g===layout.curtain?.royal&&layout.curtain?.ruins?.forge)){
       const mount=low===edge.cell||low===edge.other?edge:layout.arches.find(e=>!e.stair&&(e.cell===low||e.other===low))
       const p=front(put,mount.x,low.h,mount.z,mount.angle+(mount.cell===low?0:PI))
       // Seat the open-air lock on the forecourt-facing bevel of the tall jamb. A wide plate
@@ -206,7 +206,8 @@ function stonework(parts){
   }
   // Only a neighbouring floor can cap a room. The observatory's indoor
   // stairs and sight wells end under a roof unless the shell is broken.
-  const roof=t=>!t.ruinRoof&&!t.ruinBalcony&&
+  const tornBay=t=>royal(t)&&t.v===41&&(t.id===765&&t.u===56||t.id===773||t.id===776)
+  const roof=t=>!tornBay(t)&&!t.ruinRoof&&!t.ruinBalcony&&
     (!t.above||(royal(t)||observatory(t))&&t.above.h-t.h>9)&&
     (observatory(t)||!t.ruinShaft&&!t.ruinRoom)
   for(const zone of layout.zones.values()){
@@ -220,7 +221,7 @@ function stonework(parts){
       box(t.x,top+.23,t.z,8.36,.46,8.36,m.stone,slate,0,range)
     if(!decor[zone.id])continue
     for(const t of zone.cells){
-      if(t.above?.cut||t.ruinShaft||t.ruinRoof)continue
+      if(tornBay(t)||t.above?.cut||t.ruinShaft||t.ruinRoof)continue
       const cuts=t.above?.ruinCuts
       // Each diagonal reaches only as far as the first missing slab at either end.
       for(const a of sides){
@@ -278,7 +279,7 @@ function stonework(parts){
     (!e.ruinBarrier||royal(e.cell)&&!e.stair))portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
-    if(e.drop||cell.log||other?.log||!other&&(cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
+    if(e.starFrameMouth||e.drop||cell.log||other?.log||!other&&(cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
     if(!other&&cell.id===5){
       // Only the south road and the eastern apron read as through streets.
       // Mark their five existing collision edges with low stone, not new blocks.
@@ -301,7 +302,7 @@ function stonework(parts){
       }
       continue
     }
-    if(e.ruinWindow||e.starArcade||e.starScar)continue // The ruins supply the masonry and guards.
+    if(e.ruinWindow||e.starArcade||e.starScar||e.forgeReleaseView)continue // The ruins supply the masonry and guards.
     if(e.seal&&e.seal===layout.curtain.mailReturn){
       const g=e.seal,top=Math.min(height(cell),height(other)),y=base+g.clearance
       for(const [l,r] of g.piers){
@@ -329,6 +330,10 @@ function stonework(parts){
       box(x,h-drop/2-.16,z,7.61,drop,.81,m.stone,slate,r,144)
       box(x,h-.28,z,7.64,.42,1.08,m.trim,ash,r,86)
     }
+    // The stepped eastern shell includes the exposed ends of the cross walls.
+    if(tornBay(cell)&&(nx===1&&!other||nz===-1))continue
+    // Ground-floor breach below 791. Its playable upper slab stays intact.
+    if(royal(cell)&&cell.id===765&&cell.v===41&&cell.u===55&&nx===1&&!other)continue
     if(cell.zone.inside||other?.zone.inside){
       // Where a flight crosses this line overhead, wall and window end under its treads.
       const over=other&&layout.arches.find(a=>a.stair&&a.base>base&&a.base-base<9&&Math.abs(a.x-x)+Math.abs(a.z-z)<.01)
@@ -346,6 +351,8 @@ function stonework(parts){
       }
       continue
     }
+    // The shattered west parapet is in the court mesh. Keep its collision edges.
+    if(layout.curtain.ruins&&!other&&cell.id===85&&nx===-1&&cell.v===43&&cell.u>=54&&cell.u<=58)continue
     const wall=cell.id>=488,west=cell.x<0
     const p=front(put,x,h,z,r)
     p(cube,m.stone,0,.285,0,7.63,.57,.69,ash)

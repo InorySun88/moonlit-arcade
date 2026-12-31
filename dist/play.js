@@ -17,7 +17,7 @@ import {isPracticeRaid} from './rules/practice-raids.js'
 import {trainees,latestChoice} from './practice-roster.js'
 import {cardRule,cardNote,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,chargeHeld,pendingCharge,pendingAnswer,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions,styleOptionsFor} from './satchel.js'
-import {clauses,setFullCardArt} from './card-view.js'
+import {clauses,setCardBackground,retryCardArt,fullCardArtAttrs,setFullCardArt} from './card-view.js'
 
 // The quartermaster, the orchestra and the cellar each kept a different
 // account of the homecoming. Reuse the inscription's claim on revisits.
@@ -758,7 +758,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const art=face(c,form)
       if(card.dataset.art!==art){
         card.dataset.art=art
-        card.style.setProperty('--art','url("'+art+'")')
+        setCardBackground(card,art)
         if(at>=0&&!reduced.matches)card.querySelector('.painting').animate([
           {filter:'brightness(1.8)',clipPath:'inset(0 86% 0 0)'},{filter:'brightness(1)',clipPath:'inset(0)'}
         ],{duration:214,easing:'ease-out'})
@@ -870,6 +870,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     e.preventDefault();e.stopPropagation()
     explanation.scrollTop+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?explanation.clientHeight:1)
   },{passive:false})
+  explanation.addEventListener('error',retryCardArt,true)
   function explain(i,tapped=false){
     const b=s.battle,id=b?.hand[i],box=explanation
     if(!id||!canLink())return
@@ -883,7 +884,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     box.classList.toggle('lotusRule',c.move?.school==='lotus'||shadow(c.move))
     box.classList.toggle('artsRule',!!G.arts.books[c.family]&&!!c.move)
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
-    box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span>'+(reason?'<em>'+html(reason)+'</em>':'')+'<p>'+html(own)+'</p>'+
+    box.innerHTML='<img '+fullCardArtAttrs(face(c,nextForm(b)))+' alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span>'+(reason?'<em>'+html(reason)+'</em>':'')+'<p>'+html(own)+'</p>'+
       ruleLine(rule,!reason&&p?.bond,true)+(note&&!reason?'<p class="predicted">'+(c.move?.book==='isshin'?translate('This play: ','本次　'):'本次　')+html(note)+'</p>':'')+
       (hints.length?'<p class="suggestion">'+html(hints.join(' · '))+'</p>':'')+'</div>'+(shared?'<small>'+html(shared)+'</small>':'')
     box.hidden=false;fitExplanation();box.scrollTop=0
@@ -1120,7 +1121,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(flight)launchRect=launchRects.get(c.instance)
     cast.removeAttribute('style')
     cast.className=duo?'duo':flight?'flight':cut?'split':c.rupture?'omen rupture':'omen'
-    cast.style.setProperty('--art','url("'+art+'")')
+    setCardBackground(cast,art)
     cast.style.setProperty('--tone',hex(c.tint||0xff457b))
     cast.innerHTML='<i></i>'
     if(duo){

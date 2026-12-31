@@ -45,6 +45,36 @@ const paintedFaces={
 }
 export const paintedFace=src=>paintedFaces[src]
 
+// CSS backgrounds have no error event. Warm the same no-CORS image that CSS
+// uses; the four promises are shared by repeated hands and casts.
+const backgroundChecks=new Map()
+export function setCardBackground(node,src){
+  const painting=paintedFace(src),known=backgroundChecks.get(painting)
+  const value='url("'+(painting&&known!==false?painting:src)+'")'
+  node.style.setProperty('--art',value)
+  if(!painting||typeof known==='boolean')return
+  let check=known
+  if(!check){
+    const probe=new Image()
+    check=new Promise(resolve=>{probe.onload=()=>resolve(true);probe.onerror=()=>resolve(false)})
+    backgroundChecks.set(painting,check)
+    check.then(ready=>backgroundChecks.set(painting,ready))
+    probe.src=painting
+  }
+  check.then(ready=>{
+    if(!ready&&node.style.getPropertyValue('--art')===value)
+      node.style.setProperty('--art','url("'+src+'")')
+  })
+}
+
+// A battle face shares its no-CORS request with the hand/cast CSS (rather than
+// revalidating in anonymous mode again on hover). Its size is always full.
+// Deck-editor tiles and the separate support portrait keep their scene/thumbnail policy.
+export function fullCardArtAttrs(src){
+  const painting=paintedFace(src)
+  return (painting?'data-card-art="'+html(src)+'" ':'')+'src="'+html(painting||src)+'"'
+}
+
 export function retryCardArt({target:image}){
   const src=image.dataset?.cardArt
   if(!src)return

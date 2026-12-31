@@ -8,7 +8,7 @@ import {loadTestRules} from './load-test-rules.mjs'
 const at=f=>new URL('./dist/'+f,import.meta.url),read=f=>fs.readFileSync(at(f),'utf8')
 loadTestRules(read)
 const {G,catalog}=await import('./dist/rpg.js'),{small}=await import('./dist/deck-editor.js')
-const {face,setFullCardArt}=await import('./dist/card-view.js'),{keys}=await import('./dist/rules/katana-schools.js')
+const {face,setFullCardArt,setCardBackground,fullCardArtAttrs,retryCardArt}=await import('./dist/card-view.js'),{keys}=await import('./dist/rules/katana-schools.js')
 const list=new URL('./card-thumbs.json',import.meta.url),record=fs.existsSync(list)?JSON.parse(fs.readFileSync(list,'utf8')):{}
 const A=G.arsenal,hash=f=>createHash('sha256').update(fs.readFileSync(at(f))).digest('hex').slice(0,16)
 // Every painting a tile can show: all weapons, card swaps, soul cards and retired monster cards.
@@ -40,6 +40,42 @@ const ordinary=new TestImage(),original=face(catalog.cards.katana_basic)
 setFullCardArt(ordinary,original)
 ordinary.dispatchEvent(new Event('error'))
 assert.deepEqual(ordinary.requests,[[original,null]],'ordinary cards keep the original request')
+
+// Hand and cast are CSS backgrounds. Failed scene art must retry the original,
+// but a late failure cannot overwrite a card that has already changed.
+const realImage=globalThis.Image,probes=[]
+globalThis.Image=class {set src(url){this.url=url;probes.push(this)}}
+try{
+  const node=()=>{let css='';return {style:{getPropertyValue:()=>css,setProperty:(key,value)=>{assert.equal(key,'--art');css=value}}}}
+  const card=node(),cast=node(),ordinaryFace=face(catalog.cards.katana_basic),bg=src=>'url("'+src+'")'
+  assert.equal(fullCardArtAttrs(ordinaryFace),'src="'+ordinaryFace+'"')
+  const urls=shared.map(id=>face(catalog.cards[id]))
+  for(const [i,src] of urls.entries()){
+    const painting='./textures/painting'+i+'.webp'
+    assert.equal(fullCardArtAttrs(src),'data-card-art="'+src+'" src="'+painting+'"')
+    setCardBackground(card,src);setCardBackground(cast,src)
+    assert.equal(probes.length,i+1,'one check per painting, even across surfaces')
+    assert.equal(probes[i].url,painting)
+    assert.equal(card.style.getPropertyValue('--art'),bg(painting))
+    if(i===1){
+      setCardBackground(cast,ordinaryFace)
+      probes[i].onerror();await Promise.resolve()
+      assert.equal(card.style.getPropertyValue('--art'),bg(src),'CSS falls back to original')
+      assert.equal(cast.style.getPropertyValue('--art'),bg(ordinaryFace),'late error does not replace new art')
+      setCardBackground(card,src)
+      assert.equal(card.style.getPropertyValue('--art'),bg(src),'remember failed painting and avoid another fetch')
+    }else{
+      probes[i].onload();await Promise.resolve()
+      assert.equal(card.style.getPropertyValue('--art'),bg(painting))
+    }
+  }
+  setCardBackground(cast,ordinaryFace)
+  assert.equal(probes.length,4,'no probe or alias for other artwork')
+  const parsed=new TestImage()
+  parsed.crossOrigin='anonymous';parsed.dataset.cardArt=urls[3]
+  retryCardArt({target:parsed});retryCardArt({target:parsed})
+  assert.deepEqual(parsed.requests,[[urls[3],null]],'parsed preview and pile use the original only once')
+}finally{if(realImage===undefined)delete globalThis.Image;else globalThis.Image=realImage}
 
 // Lossy or alpha WebP header, enough to read the dimensions.
 function size(f){

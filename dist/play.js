@@ -268,7 +268,6 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function fieldUI(fromWalk=false){
     if(!trip.active)return
     const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的裂城兽'?translate('Defeat Moonbreaker to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
-      tip==='推开运料车'?translate('Push the ore cart',tip):
       tip==='移开星图车'?translate('Move the chart cart',tip):
       tip==='抽开邮袋侧闸的内闩'?translate('Unbolt the dispatch shutter',tip):
       tip==='扳动机关'?translate('Operate the mechanism',tip):tip==='查看工坊正门'?translate('Inspect the workshop gate',tip):

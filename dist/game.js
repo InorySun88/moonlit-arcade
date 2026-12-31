@@ -1,3 +1,4 @@
+import {frameForge,forgeClueLines} from './royal-breach.js'
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {phone,phoneRotation} from './phone-rotation.js'
@@ -1250,6 +1251,58 @@ async function boot(){
     const a=hero.root.rotation.y
     return 100*groundOffset((x*cos(a)+z*sin(a))*.01,(z*cos(a)-x*sin(a))*.01,tread)
   }
+  let forgeShot=null,forgeRedraw=false
+  function beginForge(){
+    if(forgeShot||!trip.canObserveForge(player))return false
+    const c=map.curtain.ruins.forge,saved={eye:camera.position.clone(),rotation:camera.quaternion.clone(),fov:camera.fov,visible:hero.root.visible}
+    const shot=forgeShot={c,saved,at:null,shown:false,
+      from:{eye:V(player.x,player.y+1.63,player.z),rotation:saved.rotation.clone(),fov:saved.fov}}
+    // Cut from the exploration camera to her actual eye on the landing.
+    // Start the pan there (not inside the rear chase camera or in room 773).
+    camera.position.copy(shot.from.eye)
+    camera.lookAt(c.watch.x+.65,c.watch.h+2.12,c.watch.z-3.55)
+    camera.updateMatrixWorld();shot.from.rotation.copy(camera.quaternion)
+    hero.root.visible=false
+    conversation.forge(forgeClueLines,()=>{
+      shot.at=performance.now();showForge(!motion.checked||reduced)
+      // Wake even if the first page parked the frame loop (the shot name
+      // stays the same between pages).
+      story.dataset.forgePan='true'
+    },()=>{
+      if(!shot.shown){showForge(true);return false}
+      return true
+    })
+    return true
+  }
+  function showForge(snap=false){
+    const shot=forgeShot;if(!shot)return
+    if(phoneRotation.open||document.hidden){forgeRedraw=true;return}
+    forgeRedraw=false
+    if(shot.at!==null){
+      const t=snap||shot.shown?1:fade(performance.now()-shot.at,0,830)
+      frameForge(shot.c,camera,shot.from,t)
+      hero.root.visible=false
+      world.update(camera.position,0,camera,player.y)
+      pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
+      if(t===1&&!shot.shown)shot.shown=trip.observeForge(player,yaw,camera)
+    }else{
+      world.update(camera.position,0,camera,player.y)
+      pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
+    }
+  }
+  // A resize while the phone is turned or the tab hidden can clear the
+  // canvas while the dialogue is parked. Restore a still page once when
+  // permitted; a live pan will draw naturally through its existing RAF.
+  function repaintForge(){
+    if(forgeRedraw&&forgeShot&&story.open&&!phoneRotation.open&&!document.hidden&&
+        (forgeShot.at===null||forgeShot.shown))showForge()
+  }
+  function exitForge(){
+    if(!forgeShot)return
+    const s=forgeShot.saved;forgeShot=null;forgeRedraw=false;delete story.dataset.forgePan
+    camera.position.copy(s.eye);camera.quaternion.copy(s.rotation);camera.fov=s.fov
+    camera.updateProjectionMatrix();camera.updateMatrixWorld();hero.root.visible=s.visible
+  }
   let altarTurn=null
   function lookAtAltar(start=false){
     // Pan the real chapel camera, not the player. The settled shot is still
@@ -1279,6 +1332,7 @@ async function boot(){
       if(finished)shot.done()
       return
     }
+    if(story.open&&forgeShot)return showForge()
     if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
     if(!duel.active){
@@ -1335,8 +1389,7 @@ async function boot(){
           // Random risk only: entering a room, quest gates and visible scripted
           // enemies keep the normal route. Do not clear stored/accumulated risk.
           play.walk(player,yaw,!stairFrame&&!vista&&!paused()?footDistance:0)
-          if(map.curtain?.ruins&&trip.state.node===791&&
-             trip.observeForge(player,yaw,!ride&&!vista&&!portrait&&!paused()&&!duel.active?camera:null,dt))play.fieldUI(true)
+          if(!ride&&!vista&&!paused()&&!duel.active&&trip.state.node===791&&beginForge())return showForge()
           if(trip.state.node===493&&map.curtain?.ruins&&!vista&&!paused()&&!duel.active&&
             trip.observeStarBridge(player,yaw,camera))play.fieldUI(true)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
@@ -1495,12 +1548,12 @@ async function boot(){
     if(!moving()&&!turning())return park()
     // Fit a new window size before drawing it, so the observer below has nothing left to draw again.
     if(resized&&!document.hidden){resized=false;pipeline3d.resize()}
-    if(!document.hidden)moving()?draw(Math.min(elapsed,.07),elapsed):lookAtAltar()
+    if(!document.hidden)moving()?draw(Math.min(elapsed,.07),elapsed):forgeShot?showForge():lookAtAltar()
     requestAnimationFrame(animate)
   }
   let resized=false
   const moving=()=>!paused()||(atPost()||story.open&&story.dataset.shot==='actor')&&!phoneRotation.open
-  const turning=()=>!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null
+  const turning=()=>!phoneRotation.open&&story.open&&(story.dataset.shot==='votive'&&altarTurn!==null||forgeShot?.at!=null&&!forgeShot.shown)
   function park(){
     // This already-queued frame drew nothing: the world stands still behind a
     // dialog. Ask for no more until it moves. Inputs and resize draw synchronously.
@@ -1512,7 +1565,7 @@ async function boot(){
       requestAnimationFrame(animate)
     })
     // Every pause is a dialog. A story can also change its shot while open.
-    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open','data-shot']})
+    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open','data-shot','data-forge-pan']})
   }
   function controls(){
     $('portrait').hidden=view==='free'
@@ -1544,6 +1597,7 @@ async function boot(){
     phoneRotation.addEventListener('rotationchange',()=>{
       if(!parked)last=performance.now()
       if(phoneRotation.open){regionLoading.close();release()}
+      else repaintForge()
     })
     function open(d,initialRegion){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
@@ -1614,7 +1668,7 @@ async function boot(){
       if(trip.barracksTalk==='gate')conversation.barracks('gate')
       else conversation()
     }
-    story.onclose=()=>{wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
+    story.onclose=()=>{if(!story.open)exitForge();wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
     play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,
       fieldLocked:()=>climbStairs.active,partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,tempest,$('satchel'),$('sparring'),$('practiceCharacters')]){
@@ -2129,7 +2183,7 @@ async function boot(){
       if(held.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e)){sprint=!sprint;syncSprint()}
     })
     window.addEventListener('blur',release)
-    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!parked)last=performance.now()})
+    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!parked)last=performance.now();if(!document.hidden)repaintForge()})
     const arena=$('battle')
     graphics.onwheel=arena.onwheel=e=>{
       if(ride||paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return
@@ -2215,7 +2269,8 @@ async function boot(){
   const resize=()=>{
     resized=false
     if(!pipeline3d.resize())return
-    if(story.open&&story.dataset.shot==='votive')lookAtAltar() // resizing clears the otherwise paused canvas
+    if(story.open&&forgeShot)showForge() // resizing clears the otherwise paused canvas
+    else if(story.open&&story.dataset.shot==='votive')lookAtAltar()
     else if(!covered())draw(0)
   }
   if(window.ResizeObserver)new ResizeObserver(resize).observe(graphics)

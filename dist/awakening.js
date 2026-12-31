@@ -176,14 +176,14 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(partyOnly||voice==='yinling'||upcoming===hero)picture('.yinling',hero)
       if(!withFujino&&upcoming===ally)q('.fujino').decode?.().catch(()=>{})
       if(voice!=='yinling'&&upcoming===hero)q('.yinling').decode?.().catch(()=>{})
-    }else{
+    }else if(shot!=='forge'){
       if(shot==='grille')picture('.yinling',standingPortrait('yinling'))
       else{picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)}
       if(chapter)picture('.yinling','yinling')
       if(shot==='gate'&&voice==='akari')picture('.gateGuest',face)
       if(upcoming&&globalThis.Image)new Image().src=art+upcoming+'.webp'
     }
-    q('.sceneName small').textContent=shot==='post'||shot==='grille'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
+    q('.sceneName small').textContent=shot==='forge'?txt('ROYAL WORKS','王家工坊'):shot==='post'||shot==='grille'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
@@ -327,6 +327,14 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     portrait({title:txt('Pray at the statue','向圣像祈祷'),line:txt(en,zh),chapter:true,
       pose:standingPortrait('fujino'),nextLabel:txt('Back to the statue','返回圣像'),
       advance:()=>{closePortrait();turnBack()}})
+  }
+  // These are the existing field lines, not a newly attributed conversation.
+  // Keep the real scene behind them: the mechanism is the subject of the shot.
+  function forge(lines,startPan,finish){
+    const page=i=>portrait({title:txt('Upper gallery','上层回廊'),voice:'field',shot:'forge',
+      line:txt(...lines[i]),count:number(i+1)+'  /  '+number(2),nextLabel:txt('Continue','继续'),
+      advance:()=>{if(!i){page(1);startPan()}else if(finish())closePortrait()}})
+    page(0)
   }
   function grilleHint(first){
     const atDoor=first==='grille'
@@ -564,5 +572,5 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       chat.focus()
     }else if(!early)firstPair() // Otherwise the world still needs the line; ask on the second page.
   }
-  return Object.assign(open,{unfinished,party:()=>open(true),portrait,closePortrait,transition,altar,prayerReminder,barracks,grilleHint})
+  return Object.assign(open,{unfinished,party:()=>open(true),portrait,closePortrait,transition,altar,prayerReminder,barracks,grilleHint,forge})
 }

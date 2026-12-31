@@ -19,6 +19,10 @@ import {castellans} from './dist/rules/castellans.js'
 import {enterCity,point} from './test-city-entry.mjs'
 
 function walk(map,start,end,arrive){
+  if(map.curtain?.ruins&&[start,end].every(p=>map.at(p.x,p.z,p.y)?.id===85)){
+    start={...start,y:map.floor(start.x,start.z,false,start.y)}
+    end={...end,y:map.floor(end.x,end.z,false,end.y)}
+  }
   const p={...start},dx=end.x-start.x,dz=end.z-start.z
   const steps=Math.ceil(Math.hypot(dx,dz)/.09)
   for(let i=0;i<steps;i++){
@@ -318,7 +322,7 @@ function explore(map,kit){
           assert.equal(trail.length-1-trail.indexOf(w.clock.trigger),3,'front gate to the lord')
         }else{
           assert(!trail.includes(w.jump.to)&&!trail.includes(w.clock.trigger))
-          assert.equal(tree.get(t).steps,[48,34,34][mask-5],'fallen-tree shortcut')
+          assert.equal(tree.get(t).steps,(w.ruins?[48,36,36]:[48,34,34])[mask-5],'fallen-tree shortcut')
         }
       }
       const limit=Math.ceil((tree.get(t).steps+1)*span/.11)

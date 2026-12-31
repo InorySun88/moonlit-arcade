@@ -108,7 +108,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   let training=null
   const chooser=$('practiceCharacters'),choice=latestChoice(roster.load,roster.discard)
   const rosterTrigger='button[data-act="roster"]'
-  let chooserSession
+  const gesture=$('practiceGesture')
+  let chooserSession,loadingBurst
+  function abortBurst(){
+    loadingBurst?.abort();loadingBurst=null;gesture.disabled=false
+  }
   const focusRoster=()=>hud.querySelector(rosterTrigger)?.focus({preventScroll:true})
   function train(family,draft,origin=null){
     if(duel.active)return
@@ -120,10 +124,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   function characters(){
     if(!training||chooser.open)return
-    release();command('cancel');choice.cancel()
+    release();command('cancel');choice.cancel();abortBurst()
     const selected=training.fighter.id
     $('trainees').innerHTML=Object.entries(trainees).map(([id,v])=>'<button type="button" data-fighter="'+id+'" aria-pressed="'+(id===selected)+'"><strong>'+v.name+'</strong><small>'+v.weapon+(id===selected?' · 重试':'')+'</small></button>').join('')
-    $('practiceGesture').hidden=!training.fighter.actor?.flourish
+    const actor=training.fighter.actor
+    gesture.hidden=!(actor?.flourish||actor?.prepareBurst)
+    gesture.textContent=actor?.prepareBurst?'岚枪四式 · 奥义':'刀镡合蝶'
     $('rosterStatus').textContent=''
     chooserSession=training
     chooser.showModal();$('trainees').querySelector('[aria-pressed=true]').focus()
@@ -131,12 +137,13 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   chooser.addEventListener('close',()=>{
     if(chooser.open)return
     const session=chooserSession
-    chooserSession=null;choice.cancel()
+    chooserSession=null;choice.cancel();abortBurst()
     if(session&&session===training&&duel.active&&!hud.hidden&&!hud.inert&&!document.querySelector('dialog[open]'))focusRoster()
   })
   $('trainees').onclick=e=>{
     const id=e.target.closest('[data-fighter]')?.dataset.fighter,session=training
     if(!session||!chooser.open||!Object.hasOwn(trainees,id))return
+    abortBurst()
     $('rosterStatus').textContent='正在准备'+trainees[id].name+'…'
     choice.select(id,fighter=>{
       if(training!==session||!chooser.open)return false
@@ -149,12 +156,32 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       chooser.close();begin()
     },()=>{if(training===session&&chooser.open)$('rosterStatus').textContent='角色暂时未能载入。可点角色重试，或关闭继续当前演武。'})
   }
-  $('practiceGesture').onclick=()=>{
-    const actor=training?.fighter.actor
-    if(!chooser.open||!actor?.flourish)return
-    choice.cancel();chooser.close()
+  gesture.onclick=async()=>{
+    const session=training,actor=session?.fighter.actor
+    if(!chooser.open||loadingBurst||!(actor?.flourish||actor?.prepareBurst))return
+    choice.cancel()
+    let preview
+    if(actor.prepareBurst){
+      // Keep the chooser open while loading. Another fighter or a dismissal cancels the insert.
+      const request=loadingBurst=new AbortController()
+      gesture.disabled=true
+      $('rosterStatus').textContent='正在准备岚枪四式…'
+      try{preview=await actor.prepareBurst(request.signal)}
+      catch(error){
+        if(!request.signal.aborted){
+          abortBurst()
+          $('rosterStatus').textContent='岚枪四式暂时未能载入，可点按重试。'
+        }
+        return
+      }
+      if(request!==loadingBurst||!chooser.open||training!==session){preview.dispose();return}
+      loadingBurst=null;gesture.disabled=false
+    }
+    chooser.close()
     if(duel.locked)duel.skip()
-    actor.flourish()
+    if(!preview)actor.flourish()
+    else if(duel.previewBurst(preview))hud.classList.add('busy')
+    else {preview.dispose();notice('演出尚未就绪')}
   }
   const picker=$('sparring'),match=$('match'),district=$('district')
   district.innerHTML=regions.filter(r=>opponents[r.id]?.length).map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')
@@ -1253,9 +1280,20 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     $('resolution').hidden=false
     $('resolution').querySelector('button').focus({preventScroll:true})
   }
+  // The opener is already pending. Spend normal cards on the sword contacts. The
+  // last thrust resolves any remaining wards, but the farewell waits for the wall.
+  function rescueHit(last){
+    while(s.openingLesson?.phase==='assist'){
+      trip.finishBeat(playingBeat)
+      const move=trip.assistBeat(s.openingLesson.step)
+      playingBeat=move?.step??null
+      if(!last||!move)return
+    }
+  }
   function runAssist(){
     const l=s.openingLesson
     toggleAuto(false);queued=null;demo=false;cancelDrag()
+    if(l.phase==='assist'&&(!l.step||l.pending)&&!reduced.matches)duel.prepareRescue()
     if(!l.introduced&&l.phase==='assist'){
       status()
       coach.portrait({title:translate('The greatsword','大剑出鞘'),pose:'guide',
@@ -1372,7 +1410,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     opening=true
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
-    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,insert:on=>hud.classList.toggle('insert',on)},trip,prepared)
+    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,rescueHit,rescueView:on=>{hud.hidden=on;$('allyTurn').hidden=true},
+      insert:on=>hud.classList.toggle('insert',on)},trip,prepared)
   }
   function end(switching=false,retryActor=null){
     let kept=false

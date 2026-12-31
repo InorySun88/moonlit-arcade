@@ -1124,7 +1124,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   }
   function actor(){
     return {root,pose,reel(b){blow=b},post,motion,height,lift,shade,energy,release,style,face,lordScale,
-      refreshSkin:skin?.refresh,restart,
+      refreshSkin:skin?.refresh,restart,get skin(){return skin},
       get hand(){return id==='lord_6'&&skin?.scene?.getObjectByName('Stem')||fallback?.hand||hand}}
   }
   return actor()

@@ -5,12 +5,12 @@ import {operateWall} from './dist/outer-wall-plan.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8');loadTestRules(read)
 const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:true}),scene=new T.Scene(),lights=lighting(scene,{}),model=buildCastle(scene,map,solidKit(JSON.parse(read('sculta.json'))),lights)
 function walkTo(t,eye){
- const foot={x:t.x,y:t.h,z:t.z}
+ const foot={x:t.x,y:map.floor(t.x,t.z,false,t.h),z:t.z}
  for(let step=0;step<120;step++){
   const dx=eye.x-foot.x,dz=eye.z-foot.z,f=Math.min(1,.11/(Math.hypot(dx,dz)||1))
   map.walk(foot,dx*f,dz*f,.29)
  }
- assert(Math.hypot(eye.x-foot.x,t.h-foot.y,eye.z-foot.z)<.02,'viewpoint not reachable on foot')
+ assert(Math.hypot(eye.x-foot.x,map.floor(eye.x,eye.z,false,t.h)-foot.y,eye.z-foot.z)<.02,'viewpoint not reachable on foot')
 }
 // The desktop lookout is the narrower of the two landscape views.
 function viewFrom(t,eye,target,dt=.1){
@@ -177,19 +177,25 @@ for(const [high,low] of [[508,509],[502,501]]){
    const eye=new T.Vector3(t.x,t.h+1.62,t.z)
    const {objs}=viewFrom(t,eye,eye.clone().add(new T.Vector3(1,-.2,0)))
    const opaque=objs.filter(o=>!o.material.transparent)
-   for(const [dx,dz] of [[-.71,-.63],[.45,.51]]){
-     const x=t.x+dx,z=t.z+dz
-     assert(map.clear(x,z,.29,0,t.h),'not a walkable floor sample: '+id)
-     const hits=new T.Raycaster(new T.Vector3(x,t.h+.12,z),down,0,.3).intersectObjects(opaque,false)
-     const tile=hits.find(h=>h.object.geometry.type==='PlaneGeometry')
+   const samples=[[-.71,-.63],[.45,.51]]
+   if(id===765)samples.push([0,3.79],[0,3.81]) // 1 cm either side of the foundation split
+   for(const [dx,dz] of samples){
+     const broken=id===765&&dz<3.8
+     const x=t.x+dx,z=t.z+dz,y=map.floor(x,z,false,t.h)
+     assert(map.clear(x,z,.29,0,y),'not a walkable floor sample: '+id)
+     const hits=new T.Raycaster(new T.Vector3(x,t.h+.12,z),down,0,broken?1.7:.3).intersectObjects(opaque,false)
+     const tile=hits.find(h=>broken?h.object.geometry.name==='Court · spall':h.object.geometry.type==='PlaneGeometry')
      const plinth=hits.find(({object,instanceId})=>{
        if(!object.isInstancedMesh||object.geometry.type!=='BoxGeometry')return false
        object.getMatrixAt(instanceId,matrix)
        return matrix.elements[0]>10&&matrix.elements[10]>10
      })
-     assert(tile&&plinth&&Math.abs(tile.point.y-t.h)<.001,'missing royal tile or foundation: '+id)
+     assert(tile&&plinth&&Math.abs(tile.point.y-y)<.001,'missing royal tile or foundation: '+id)
      const gap=tile.point.y-plinth.point.y
-     assert(gap>=.03&&gap<=.06&&hits[0]===tile,'royal floor must win depth with clearance: '+[id,dx,dz,gap])
+     if(broken){
+       if(dz<1)assert(y<-.05)
+       assert(Math.abs(plinth.point.y+1.52)<.001&&gap>=.03&&hits[0]===tile,'exposed or missing west footing')
+     }else assert(gap>=.03&&gap<=.06&&hits[0]===tile,'royal floor must win depth with clearance: '+[id,dx,dz,gap])
    }
  }
 }
@@ -246,8 +252,9 @@ for(const [id,v,dx,dz] of [[785,38,0,-1],[788,40,-1,0]]){
 // The working armillary in the shaft is checked separately below.
 {
  const eye=new T.Vector3(12.63,1.68,-409.32),t=map.at(eye.x,eye.z,0)
+ eye.y+=map.floor(eye.x,eye.z,false,t.h)
  walkTo(t,eye)
- const target=new T.Vector3(23.4,.56,-410.6),{objs}=viewFrom(t,eye,target)
+ const target=new T.Vector3(23.4,.96,-410.6),{objs}=viewFrom(t,eye,target)
  const [hit]=new T.Raycaster(eye,target.sub(eye).normalize(),.035,14).intersectObjects(objs,false)
  assert.equal(hit?.object.geometry.name,'Observatory · split celestial globe','globe hidden from the forecourt')
  const matrix=new T.Matrix4()

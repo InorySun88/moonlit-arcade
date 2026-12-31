@@ -10,6 +10,7 @@ import * as T from './dist/vendor/three.js'
 import {solidKit} from './dist/geometry.js'
 import {createYinling,portraitMaps} from './dist/yinling.js'
 import {standingGuests} from './dist/character-assets.js'
+import {sakuyaTour} from './dist/sakuya.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
 import {practiceRoster} from './dist/practice-roster.js'
 import {createFoe} from './dist/foes.js'
@@ -49,7 +50,10 @@ function watch(avatar,id,tier){
   return {meshes,buffers}
 }
 async function left({meshes,buffers}){
-  for(let i=0;i<12;i++){await turn();gc()}
+  for(let i=0;i<12;i++){
+    await turn();gc()
+    if(!meshes.some(m=>m.deref())&&!buffers.some(([b])=>b.deref()))break
+  }
   const held=buffers.filter(([b])=>b.deref())
   return {meshes:meshes.filter(m=>m.deref()).length,bytes:held.reduce((n,[,size])=>n+size,0)}
 }
@@ -90,17 +94,20 @@ for(const id of ['sosuke','yayoi','yae','akari','tsubaki']){
     leave(guest)
   }
 }
-// The standing tour mounts directly without a practice actor or gait.
+// The portrait tours mount directly. Sakuya also fits the shared gait to each live tier.
 for(const id of Object.keys(standingGuests)){
   setModelQuality('1')
   const model=characterModel(id,hero.root)
   assert(await model.start())
+  const tour=id==='sakuya'?sakuyaTour(model,hero,null,null,()=>{}):null
   for(const [from,quality,to] of [['lite','2','full'],['full','1','lite']]){
+    if(tour){hero.pose(1,1/60,1.69);tour.pose(1,1/60,1.69)}
     const previous=watch(hero,id,from)
     setModelQuality(quality);await arrive(hero,id,to)
     await released(id+' '+from+', replaced by '+to,previous)
   }
   const last=watch(hero,id,'lite')
+  tour?.stop()
   model.stop()
   await released(id+', exit',last)
 }

@@ -133,7 +133,7 @@ export function fujino(layer,button){
       o.frustumCulled=on
     }
   }
-  let mixer,head,turn=0,site,fighter,skin,dressing
+  let mixer,head,turn=0,site,fighter,skin
   // Across rooms keep the current body. Lower presets still release Full immediately; a
   // higher preset waits until her next post, scene or support call. Never refetch per step.
   let offPost=false,retainedTier=null
@@ -144,11 +144,11 @@ export function fujino(layer,button){
   // The saved tier is the field's last request, not just its mounted body: a
   // legitimate Full already decoding may finish; an arena-only upgrade may not start.
   function parkForPractice(){offPost=true}
-  function reconnect(){if(!offPost&&skin)dressing=skin.refresh()}
+  function reconnect(){if(!offPost&&skin)skin.refresh()}
   function wake(){
     if(!offPost)return
     offPost=false
-    if(skin)dressing=skin.refresh()
+    if(skin)skin.refresh()
   }
   const loader=resident(layer,'fujino',(model,rig)=>{
     if(!model.animations.length||!['head','pelvis','Lionheart','right arm','left arm','right elbow','left elbow','right hand','left hand'].every(k=>model.getObjectByName(k)))throw Error('藤乃助战骨架不完整')
@@ -156,11 +156,11 @@ export function fujino(layer,button){
     mixer=rig
     skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})},undefined,undefined,quality)
     globalThis.addEventListener?.('online',reconnect)
-    dressing=skin.start()
+    skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
-    mixer=head=site=fighter=dressing=retainedTier=null;turn=0;offPost=false
+    mixer=head=site=fighter=retainedTier=null;turn=0;offPost=false
   },()=>{
     globalThis.removeEventListener?.('online',reconnect)
     skin?.stop();skin=null
@@ -241,9 +241,12 @@ export function fujino(layer,button){
     const take=clip.drawSword?'Draw':clip.kind==='vanish'?'Recover':clip.hits?.length?assistClip(clip.move):'Guard'
     skin?.sample(take,clock,Math.min(1,at/(clip.span-arrival)))
   }
-  // Her final model, or the first one if that is all there is.
-  const arrive=async()=>{await prepare();await dressing}
-  return {stand,prepare,arrive,parkForPractice,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene}}
+  // A quality change can replace the initial request while the warning is open.
+  const arrive=async()=>{
+    await prepare()
+    while(skin?.pending)await skin.pending
+  }
+  return {stand,prepare,arrive,parkForPractice,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene},get skin(){return skin}}
 }
 
 // Sample Yinling's pose before the duel poses her own body, just like a mirror
@@ -259,15 +262,17 @@ function lionheart(stand,hero){
   const arms=['right','left'].map((side,i)=>({s:i?1:-1,arm:find(side+' arm'),elbow:find(side+' elbow'),hand:find(side+' hand')}))
   const {weaponHands,reachHand,wristAt,wrist:gripRotation}=weaponArms(stand,hips,arms,1,1.235)
   const rest=hips.position.clone(),grip=sword.position.clone(),down=sword.quaternion.clone()
-  // The field sword points down its local -Y, the combat grip points along +Z.
-  const raised=new T.Quaternion().setFromAxisAngle(V(1,0,0),-PI/2)
+  // Map the two shared grip frames into the horizontal wrist bind.
+  const palm=arms.map(a=>new T.Quaternion().fromArray(a.hand.userData.assistAxis))
+  const raised=palm[0].clone().multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),-PI/2))
   const planted=sword.getWorldQuaternion(new T.Quaternion()).premultiply(stand.quaternion.clone().invert())
   const wrist=new T.Quaternion(),aim=new T.Quaternion()
   const toWrist=()=>arms[0].hand.getWorldQuaternion(wrist).invert().multiply(stand.quaternion)
   // Both game exports use the field rig, but GLTFLoader sanitises spaces in
   // node names. Keep translations/bind lengths on each body; only the pelvis
   // and the sword travel. Restore the mixer's values before sampling again.
-  const fitted=new WeakMap(),swordAxis=V(1,0,0),offset=V(),basis=new T.Quaternion()
+  const fitted=new WeakMap(),swordAxis=V(1,0,0).applyQuaternion(palm[0]),offset=V(),basis=new T.Quaternion()
+  for(const q of palm)q.invert()
   let covered
   function releasePose(){
     if(!covered)return
@@ -326,6 +331,7 @@ function lionheart(stand,hero){
         gripRotation.copy(basis).multiply(hand.getWorldQuaternion(aim));reachHand(arms[i],1)
       }
     }else weaponHands('greatsword',g,cast+.5*sin(PI*ready),0,0,0,false)
+    for(let i=0;i<2;i++)arms[i].hand.quaternion.multiply(palm[i])
     sword.quaternion.copy(raised)
     if(ready<1){
       // Lift the point in character space while the hands change grip.

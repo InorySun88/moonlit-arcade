@@ -1,3 +1,4 @@
+import {forgeClueLines} from './royal-breach.js'
 import {makeObservatoryShutters} from './observatory-walk.js'
 import {cellarDirections} from './cellar-floor.js'
 import {towers,wallBays} from './outer-belfries.js'
@@ -75,7 +76,7 @@ export function observatoryTarget(w,seen){
 // Seeing the exit is an optional clue. Only the actual downstairs release
 // frees the cart, whether found using that clue or by exploring first.
 export function forgeTarget(c){
-  return c.release.open?c.trigger:c.seen?c.release.trigger:c.watch
+  return c.seen||c.release.open?c.release.trigger:c.watch
 }
 export function wallTarget(map,state,tile){
   const w=map.curtain,throne=map.zones.get(43),seen=state.visited
@@ -259,11 +260,18 @@ export function postGuards(map,nodes,court){
 }
 
 export function operateWall(wall,g,inside=false){
+  // The old ore-cart hand interaction is no longer a legal unlocking action.
+  const forge=wall.ruins?.forge
+  if(forge&&g===forge)return {ok:false,reason:'井栏旁的机关控制运料车。'}
+  if(forge&&g===wall.royal&&g.open)return {ok:false,reason:'机关已经打开了。'}
   g.open=true
   wall.revision++
   if(g===wall.ruins?.cart)return {ok:true,cut:true}
   if(g===wall.mailReturn)return {ok:true,cut:true,event:{text:'邮袋侧闸已开，可以直接走回旧军邮站。',en:'The dispatch shutter is open. You can walk straight back to the old field post.'}}
-  if(g===wall.ruins?.forge)return {ok:true,event:{text:'运料车沿旧轨滑开，露出一道矮门。',en:'The cart rolls aside, revealing a low doorway.'}}
+  if(forge&&g===wall.royal&&!forge.open){
+    forge.open=forge.rolling=true
+    return {ok:true,cut:true,event:{text:'某处的门开了。运料车沿旧轨滑开，露出一道矮门。',en:'Somewhere, a gate opened. The ore cart rolls aside, revealing a low doorway.'}}
+  }
   if(g===wall.winch||g===wall.royal)return {ok:true,cut:true,event:{text:'某处的门开了。',en:'Somewhere, a gate opened.'}}
   const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
     g===wall.postern?'运酒暗门已开，穿过鹰门桥下即可抵达大道。':
@@ -435,7 +443,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
   const cart=w.ruins?.forge
   if(cart&&!cart.open&&!w.tree.open){
     if(!cart.release.open&&!cart.seen){
-      if(id===791)return txt('The way is buried. Look left across the break.','前面塌了。往左看看断口对面。')
+      if(id===791)return txt(...forgeClueLines[0])
       if(id===799)return txt('Take the gallery north.','沿回廊往北走。')
       if(id===751)return txt('The maintenance ladder is east of the forge hammer.','锻锤东侧有一座检修梯。')
       if(id===750)return txt('Take the north arch to the brass ladder.','穿过北拱门，找灯下的铜梯。')
@@ -443,11 +451,9 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
     }else{
       if(id===791)return txt('Go south to the ladder.','往南回检修梯。')
       if(id===799)return txt('Climb down to the forge.','从检修梯下去，回大锻厅。')
-      if(cart.release.open&&id===751)return txt('Push the ore cart','推开运料车')
-      if(cart.release.open&&id===750)return txt('Go west to the forge. Look for rails.','向西回大锻厅，找地上的车轨。')
     }
   }
-  if(id===773&&!w.royal.open&&(cell==null||cell===w.royal.trigger||cell===w.royal.trigger.cell))return txt('There’s a mechanism by the well. What happens if you pull it?','井栏旁有个机关。扳一下，会发生什么？')
+  if(id===773&&!w.royal.open&&(cell==null||cell===w.royal.trigger||cell===w.royal.trigger.cell))return txt(...forgeClueLines[1])
   if(!w.tree.open&&(id>=750&&id<870||id>=86&&id<=88)){
     const route=royalTurn(w,id,cell,txt)
     if(id===750&&!w.royal.open)return txt('The east door is barred. Search the workshops, or return west to the forge.','东侧正门锁着。可在工坊里寻找机关，也可向西回大锻厅。')

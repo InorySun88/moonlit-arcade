@@ -6,7 +6,7 @@ const luminous={transparent:true,depthWrite:false,blending:T.AdditiveBlending,fo
 const up=V(0,1,0)
 
 export function regalia(grip,offhand,scene){
-  const root=new T.Group(),parts=new Map()
+  const root=new T.Group()
   grip.add(root)
   root.position.set(1.67,-6.52,1.47)
   const gold=new T.MeshStandardMaterial({color:0xffcd7d,metalness:.66,roughness:.23,emissive:0x341b09})
@@ -17,6 +17,82 @@ export function regalia(grip,offhand,scene){
   const tint=new T.MeshBasicMaterial({color:0xff8b4e,side:T.DoubleSide})
   const gears=armory(grip,offhand,scene,{gold,wrap,steel,fire})
   const halo=new T.MeshBasicMaterial({...luminous,color:0x91daff,opacity:.26})
+  const katana=grip.getObjectByName('CrimsonKatana')
+  const scabbard=katana?crimsonBlade(root,katana,gold,wrap):gildedBlade(root,gold,wrap,garnet,steel,fire,tint,halo)
+  const start=V(),end=V(),joint=V(),held=root.position.clone()
+  let family='katana',worn=0
+  function equip(next,color){
+    family=next;root.visible=next==='katana'
+    gears.select(next,color)
+  }
+  root.visible=false
+  return {root,start,end,second:gears.second,joint,equip,get family(){return family},
+  hide(){gears.select('katana',worn);root.visible=false},
+  apply(color){
+    worn=color
+    tint.color.set(color).multiplyScalar(1.49)
+    halo.color.set(color)
+    steel.emissive.set(0xb4d7ff).multiplyScalar(.219)
+    equip('katana',color)
+  },pose(t,drive,fall,sheath,pivot,g,mark,trick,offTrick,flow){
+    if(family!=='katana'){gears.pose(t,g,mark,start,end,trick,offTrick,flow);return}
+    const cut=katana&&trick?.cover!==undefined
+    if(katana){
+      const cover=cut?trick.cover:fade(pivot,.77,1)*(1-(sheath||0))
+      const drawn=1-cover
+      scabbard.visible=cover>.035
+      if(scabbard.visible){
+        const width=1-.97*fade(drawn,.56,1)
+        scabbard.position.set(0,14.4*drawn**2.65,89*drawn)
+        scabbard.scale.set(width,width,cover)
+      }
+      end.set(0,14.639,96.108)
+      joint.set(0,14.4*drawn**2.65,9+80*drawn)
+    }else{
+      scabbard.visible=pivot>.77
+      if(scabbard.visible){
+        scabbard.position.z=9.03+42.8*sheath
+        scabbard.scale.setScalar(fade(pivot,.77,1))
+      }
+      halo.opacity=.006+.009*sin(t*3.4)**2+drive*.12
+      end.set(0,-3.71,99)
+      joint.set(0,0,9.03+42.8*sheath)
+    }
+    if(cut)root.rotation.set(0,0,0)
+    else root.rotation.set((-.024-.032*sin(t*2)+.28*fall)*(1-pivot),-.004*(1-pivot),lerp(.016+.34*drive,1.554,pivot))
+    gears.loosen(root,held,cut?null:trick)
+    root.updateWorldMatrix(true,false)
+    start.set(0,0,9).applyMatrix4(root.matrixWorld)
+    end.applyMatrix4(root.matrixWorld)
+    joint.applyMatrix4(root.matrixWorld)
+  }}
+}
+
+// The blade and its grip are a single rigid mesh. The glove socket uses
+// centimetres, with the cutting edge a quarter turn from the mesh's local X.
+function crimsonBlade(root,blade,gold,wrap){
+  blade.visible=blade.castShadow=blade.receiveShadow=true
+  blade.layers.enable(2)
+  blade.rotation.z=PI/2;blade.scale.setScalar(117)
+  const scabbard=new T.Group()
+  root.add(blade,scabbard)
+  function band(z,length,r=1){
+    return grid(20,length>12?44:3,(u,v)=>{
+      const d=z+length*v,a=(d-8.8)/89,k=r*(1-.18*a)
+      return [1.7*k*cos(u*tau),14.4*a**2.65+3.3*k*sin(u*tau),d]
+    },true)
+  }
+  function add(g,m){
+    const mesh=new T.Mesh(g,m)
+    mesh.layers.enable(2);scabbard.add(mesh)
+  }
+  add(band(8.9,89.7),new T.MeshStandardMaterial({color:0x331124,metalness:.16,roughness:.35,side:T.DoubleSide}))
+  add(join([[8.9,2.3],[12.2,.6],[16.1,.7],[27,.8],[93.2,.6],[95.5,3.3]].map(([z,n])=>band(z,n,1.066))),gold)
+  add(join(Array.from({length:6},(_,i)=>band(17.8+1.4*i,1.1,1.08))),wrap)
+  return scabbard
+}
+function gildedBlade(root,gold,wrap,garnet,steel,fire,tint,halo){
+  const parts=new Map()
   function part(m,g){
     if(!parts.has(m))parts.set(m,[])
     parts.get(m).push(g)
@@ -92,36 +168,7 @@ export function regalia(grip,offhand,scene){
     const filigree=new T.Mesh(join([1,-1].map(k=>tube([[1.45*s,k*.87,1.6],[s*1.62,k*1.6,4.7],[s*1.81,0,7.2],[s*1.55,k*1.94,9.8]],.134,7))),gold)
     scabbard.add(filigree)
   }
-  const start=V(),end=V(),joint=V(),held=root.position.clone()
-  let family='katana',worn=0
-  function equip(next,color){
-    family=next;root.visible=next==='katana'
-    gears.select(next,color)
-  }
-  root.visible=false
-  return {root,start,end,second:gears.second,joint,equip,get family(){return family},
-  hide(){gears.select('katana',worn);root.visible=false},
-  apply(color){
-    worn=color
-    tint.color.set(color).multiplyScalar(1.49)
-    halo.color.set(color)
-    steel.emissive.set(0xb4d7ff).multiplyScalar(.219)
-    equip('katana',color)
-  },pose(t,drive,fall,sheath,pivot,g,mark,trick,offTrick,flow){
-    if(family!=='katana'){gears.pose(t,g,mark,start,end,trick,offTrick,flow);return}
-    scabbard.visible=pivot>.77
-    if(scabbard.visible){
-      scabbard.position.z=9.03+42.8*sheath
-      scabbard.scale.setScalar(fade(pivot,.77,1))
-    }
-    root.rotation.set((-.024-.032*sin(t*2)+.28*fall)*(1-pivot),-.004*(1-pivot),lerp(.016+.34*drive,1.554,pivot))
-    gears.loosen(root,held,trick)
-    halo.opacity=.006+.009*sin(t*3.4)**2+drive*.12
-    root.updateWorldMatrix(true,false)
-    start.set(0,0,9).applyMatrix4(root.matrixWorld)
-    end.set(0,-3.71,99).applyMatrix4(root.matrixWorld)
-    joint.set(0,0,9.03+42.8*sheath).applyMatrix4(root.matrixWorld)
-  }}
+  return scabbard
 }
 const sides=[-1,1]
 function haloMaterial(strength){

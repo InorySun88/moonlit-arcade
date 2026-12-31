@@ -1,3 +1,4 @@
+import {impactHeight} from './court-impact.js'
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
 import {surfaceY,unsupported} from './workshop-ruins-paths.js'
 import {region as ruinSector,ledges} from './workshop-ruins-plan.js'
@@ -43,7 +44,13 @@ export function buildMap(spec,previousForge=false){
     while(t?.above&&y>(t.h+t.above.h)*.5)t=t.above
     return t
   }
-  const baseAt=(x,z,y)=>atLevel(1-Math.round(z/span),46+Math.round(x/span),y)
+  let clockFrame
+  const baseAt=(x,z,y)=>{
+    const carrier=clockFrame?.at(x,z,y)
+    // The transient service shelf is a real support, not a playable checkpoint
+    // in the unrelated roof room stacked above it.
+    return carrier?carrier.cell??undefined:atLevel(1-Math.round(z/span),46+Math.round(x/span),y)
+  }
   const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
   for(const [id,name,u,v,w,d,mask,type,en,upper] of rooms){
     // Omit the entire bay before stacking floors, finding neighbours or building collision.
@@ -230,10 +237,21 @@ export function buildMap(spec,previousForge=false){
   const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts),arches,west.reserveDoors):null
   if(curtain&&ruinedWorkshops){
     installRuins(zones,arches,curtain,block,walls,previousForge,cacheReturns)
+    clockFrame=curtain.ruins.clockFrame
     // Only a pre-collapse save inside this wing needs a second collision map.
     if(collapsed)curtain.ruins.previousForge=()=>buildMap(spec,true)
     if(collapsed&&cacheReturns)curtain.ruins.beforeCacheReturns=()=>buildMap({...spec,cacheReturns:false})
     curtain.intactPlan=()=>buildMap({...spec,ruinedWorkshops:false})
+    for(const id of [765,773,776])for(const t of zones.get(id).cells)
+      if((t.v===40||t.v===41)&&!t.fracture&&t.u>=56&&t.u<=58)t.courtDeck=true
+    // Five severed centre-to-centre links. Route the field guide around
+    // their shear faces; the actual footing still comes from impactHeight.
+    const court=zones.get(85).cells
+    for(const [a,b] of [[17,23],[18,24],[30,36],[33,39],[42,48]]){
+      const left=court[a-1],right=court[b-1]
+      ;(left.partition??=new Set()).add(right)
+      ;(right.partition??=new Set()).add(left)
+    }
   }
   // Keep the two warded pockets separate in walk and campaign-map checks.
   if(curtain)for(const [id,,,,,,,,,level] of west.rooms){
@@ -259,7 +277,9 @@ export function buildMap(spec,previousForge=false){
   // A flight overhead has its rails on the landing, not in the outer wall's room below.
   const overhead=region?rise+.01:rise*.75
   function clear(x,z,r,eye=0,y,from){
-    if(curtain?.ruins&&eye<.001&&unsupported(baseAt(x,z,y),x,z,y)&&!(from&&unsupported(baseAt(from.x,from.z,from.y),from.x,from.z,from.y)))return false
+    const deck=clockFrame?.at(x,z,y)
+    if(deck&&!eye&&!clockFrame.at(x,z,y,r)&&(!deck.cell||Math.abs(z-deck.cell.z)>half))return false
+    if(!deck&&curtain?.ruins&&eye<.001&&unsupported(baseAt(x,z,y),x,z,y)&&!(from&&unsupported(baseAt(from.x,from.z,from.y),from.x,from.z,from.y)))return false
     if(curtain&&baseAt(x,z,y)?.log&&(!curtain.tree.open||abs(x)+r>1.36))return false
     if(deckHeight(x,z,y)!==undefined){
       for(const [a,b] of dirs){
@@ -269,6 +289,9 @@ export function buildMap(spec,previousForge=false){
       return true
     }
     for(const b of bins.get(key(Math.floor(x/span),Math.floor(z/span)))||[]){
+      // A thin, real clockframe projects over a strip of the sheared lower slab.
+      // The original foot blockers still protect every unsupported side of it.
+      if(b.sheared910&&deck&&deck===clockFrame.lower&&clockFrame.at(x,z,y,r))continue
       if(eye>b.top||b.gate?.open||b.layer!=null&&((y??0)-b.layer>rise+.01||b.layer-(y??0)>overhead))continue
       if(blockDistanceSq(b,x,z)<r*r){
         // A save made before this footprint existed may stand inside it. It can walk out, not back in.
@@ -282,7 +305,10 @@ export function buildMap(spec,previousForge=false){
     return true
   }
   function walk(pos,dx,dz,r=.29,blocked){
-    const count=max(1,Math.ceil(Math.hypot(dx,dz)/.12))
+    // A tilted flag can add a 9 cm lip to a near 1:1 slope. Sample
+    // the court more finely without changing the permitted step height.
+    const pitch=curtain?.ruins&&baseAt(pos.x,pos.z,pos.y)?.id===85 ? .055 : .12
+    const count=max(1,Math.ceil(Math.hypot(dx,dz)/pitch))
     function valid(x,z){
       return at(x,z,pos.y)&&clear(x,z,r,0,pos.y,pos)&&abs(floor(x,z,false,pos.y)-pos.y)<.165&&!blocked?.(x,z,pos)
     }
@@ -295,6 +321,8 @@ export function buildMap(spec,previousForge=false){
   function floor(x,z,tread=false,y){
     const deck=deckHeight(x,z,y,tread)
     if(deck!==undefined)return deck
+    const frameDeck=clockFrame?.at(x,z,y)
+    if(frameDeck)return frameDeck.h
     const tile=baseAt(x,z,y)
     if(tile?.ruinFlights||tile?.ruinCrest){const h=surfaceY(tile,x,z,y);if(h!==undefined)return h}
     if(tile?.steps)for(const step of tile.steps){
@@ -305,6 +333,7 @@ export function buildMap(spec,previousForge=false){
         return lerp(step.h,base,tread&&!step.rubble&&!step.ruinRamp?Math.floor(t*step.count)/step.count:t)
       }
     }
+    if(curtain?.ruins&&(tile?.id===85||tile?.courtDeck))return impactHeight(x,z)
     return tile?.h??0
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])

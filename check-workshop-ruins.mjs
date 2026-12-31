@@ -12,6 +12,7 @@ import {fallProx,fallPose,worldPoint} from './dist/workshop-ruins-paths.js'
 import * as T from './dist/vendor/three.js'
 import {buildCastle} from './dist/castle.js'
 import {solidKit,V} from './dist/geometry.js'
+import {courtHop} from './dist/court-impact.js'
 import {stairAscent,onStair} from './dist/stair-ascent.js'
 import {lighting} from './dist/light.js'
 import {votiveAt} from './dist/votive.js'
@@ -61,10 +62,51 @@ export function drive(j,p,sample){
    }
  }
  const close=(a,b)=>Math.abs(a-b)<.01
+ function traverseCourt(from,to){
+   const {tree,royal,outer}=m.curtain
+   const entry=[tree.back,royal.back,outer.trigger]
+   const a=entry.indexOf(from),b=entry.indexOf(to)
+   if(!m.curtain.ruins||a<0||b<0||a===b)return false
+   const ridge=[[0,-433.2],[-5.9,-432],[-6.15,-429],[-9.5,-425],[-9.5,-422.52],null,[-9.5,-421.08],[-9.5,-419.67],null,[-9.5,-418.23],
+     [-9.5,-417],[-6.5,-413],[-10,-409],[-16.4,-411],[-21,-407],[-19,-401],[-23,-395.2]]
+   const street=[[-23,-395.2],[-19,-393],[-17,-390],[-14,-391.4],[-13.07,-391.4],null,[-11.63,-391.4],
+     [-10.22,-391.4],null,[-8.78,-391.4],[-8,-391.4],[-4.6,-387.7],[0,-385],[0,-380]]
+   const path=[...Math.min(a,b)===0?ridge:[],...Math.max(a,b)===2?street:[]]
+   if(a>b)path.reverse()
+   for(const [i,q] of path.entries()){
+     if(q){move(...q);continue}
+     const [x,z]=path[i+1],input={x:x-p.x,z:z-p.z}
+     const hop=courtHop(m,p,input,j.guardBoundary)
+     assert(hop,'missing court jump '+[p.x,p.z])
+     const y=p.y
+     assert(!courtHop(m,p,input,()=>true),'blocked jump')
+     const probe={...p}
+     m.walk(probe,input.x,input.z,.29,j.guardBoundary)
+     assert(Math.hypot(probe.x-x,probe.z-z)>.5,'walked through a broken slab')
+     let top=y
+     for(let f=0;f<40;f++){
+       const done=hop(1/60)
+       top=Math.max(top,p.y)
+       assert(p.y>=m.floor(p.x,p.z,false,p.y)-.001,'clipped slab')
+       if(done)break
+     }
+     assert(top>Math.max(y,p.y)+.25&&Math.abs(y-p.y)>.45)
+     assert(Math.abs(p.y-m.floor(p.x,p.z,false,p.y))<.001)
+     walked+=hop.courtMetres
+     j.enter(p,0);j.walkRisk(p,0,hop.courtMetres);settle()
+   }
+   move(to.x,to.z)
+   return true
+ }
  function reach(goal){
    const from=at(),way=wallDirections(m,goal);assert(way.has(from),'no path '+code(from)+'→'+code(goal))
    for(let t=at();t!==goal;t=at()){
      const next=way.get(t)?.to;assert(next,'stale guide '+code(t))
+     if(t.id===85&&next.id===85){
+       let end=next
+       while(end!==goal&&way.get(end)?.to.id===85)end=way.get(end).to
+       if(traverseCourt(t,end))continue
+     }
      const f=t.ruinFlights?.find(p=>next===p.low||next===p.high)
      if(f){
        const arr=t===f.low?f.path:f.path.slice().reverse(),A=arr[0],E=arr.at(-1)
@@ -425,7 +467,60 @@ export function testMode(mode,earned,onSave=()=>{}){
      for(const id of [439,440,441,442,441,440,439,37]){reach(get(id));assert.equal(d.at().id,id)}
      assert(!w.clock.open&&!w.tree.open)
      reach(w.clock.trigger);assert(j.interact().ok&&w.clock.open);assert(!w.tree.open)
-     reach(w.tree.trigger);assert(j.interact().ok&&w.tree.open);reach(w.tree.back);reach(w.outer.back);reload('camp');assert(w.tree.open&&w.royal.open&&w.clock.open&&w.outer.open);reach(get(33));assert.equal(d.at().id,33);reach(get(43));assert.equal(d.at().id,43)}
+     const cross=(t,expected)=>{
+       reach(t)
+       assert.equal(code(d.at()),expected)
+     }
+     assert.equal(code(d.at()),'92:3')
+     cross(w.clock.back,'26:7')
+     cross(w.tree.trigger,'26:4')
+     for(const [z,sign] of [[-463.6,1],[-433.2,-1]]){
+       const feet={x:0,y:0,z}
+       m.walk(feet,0,32*sign,.29,j.guardBoundary)
+       assert(sign>0?feet.z<-459.8:feet.z>-437)
+     }
+     assert(j.interact().ok&&w.tree.open)
+     cross(w.tree.back,'85:53')
+     const start=d.walked
+     cross(w.royal.back,'85:14')
+     cross(w.royal.doorway,'750:2')
+     const workshop=d.walked
+     cross(w.royal.back,'85:14')
+     cross(w.outer.trigger,'85:1')
+     cross(w.outer.back,'5:9')
+     console.log(mode,'oak → royal → outer gate (m)',(workshop-start).toFixed(2),(d.walked-workshop).toFixed(2))
+     reload('camp')
+     assert(w.tree.open&&w.royal.open&&w.clock.open&&w.outer.open)
+     cross(w.outer.trigger,'85:1')
+     cross(w.tree.back,'85:53')
+     cross(w.tree.trigger,'26:4')
+     cross(w.clock.back,'26:7')
+     cross(w.clock.trigger,'92:3')
+     cross(w.clock.back,'26:7')
+     cross(w.tree.trigger,'26:4')
+     cross(w.tree.back,'85:53')
+     reload('fallen-oak')
+     // A former flat-floor save and a new one in the same depression
+     // must restore the identical cell, including its actual foot height.
+     reach(m.at(-15.2,-433.2,0))
+     d.move(-15.2,-428.7)
+     assert(p.y<-.8)
+     const standing={...p}
+     reload('impact')
+     const old=JSON.parse(memory.get(key))
+     old.place.y=0
+     memory.set(key,JSON.stringify(old))
+     ;({j,p,d}=load())
+     m=j.map;w=m.curtain
+     assert(Math.hypot(p.x-standing.x,p.y-standing.y,p.z-standing.z)<.001)
+     d.move(-7.6,-425.6);d.move(-7.15,-419.2);d.move(0,-418)
+     assert(p.y<-7.5,'failed to descend into the plaza crater')
+     reload('deep-impact')
+     assert(Math.abs(p.y-m.floor(p.x,p.z,false,0))<.001&&p.y<-7.5)
+     d.move(-7.15,-419.2);d.move(-7.6,-425.6);d.move(-15.2,-428.7)
+     d.move(-15.2,-433.2);d.move(0,-433.2);reach(w.tree.back)
+     cross(w.outer.back,'5:9')
+     reach(get(33));assert.equal(d.at().id,33);reach(get(43));assert.equal(d.at().id,43)}
    assert(sampled,'actual mid-flight save must be exercised');console.log(mode,'loop',n+1,before,'→1; true guard receipt, reverse-side unlock and reload',r.material, 'walked over ground before shortcut',via.toFixed(1),'m including fall arc; ladder rise',Math.abs(l.high.h-l.low.h).toFixed(2),'m')
  }
 }

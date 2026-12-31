@@ -201,9 +201,10 @@ function wreckage({layout,m,box,put,cube,kit,lanterns},{spall,timber,scantling,b
   const tie=(a,b,w,d)=>beam(timber,m.fracture,at(...a),at(...b),w,d,oak)
   stone(-13,49,-15,81,2,59,0x282b38)
   // Recess the three ground-level plinths beneath the playable floor planes.
-  // The exposed return still reaches 17 m; all four foundations start at -14 m.
+  // Split the west footing at the broken deck (z -414.2). Keep 4 cm
+  // below its lowest vertex (-1.48) without lowering the intact aisle.
   const plinthTop=-.04,bottom=-14
-  for(const [x,d,w,l,top] of [[-12,18,88,19,plinthTop],[-49,43,14,47,plinthTop],[19,45,12,40,plinthTop],[-12,79,60,13,17]]){
+  for(const [x,d,w,l,top] of [[-12,18,88,19,plinthTop],[-49,43,14,47,plinthTop],[19,33.4,12,16.8,plinthTop],[19,53.4,12,23.2,-1.52],[-12,79,60,13,17]]){
     stone(x,d,(bottom+top)/2,w,top-bottom,l,0x474458)
   }
   for(const [x,d,y,r,h,n] of [[-10,50,-13,21,16,95],[-20,38,-10,12,17,63],[3,56,-11,9,18,38],[-29,56,-12,9,14,42]]){

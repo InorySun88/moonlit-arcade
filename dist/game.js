@@ -11,6 +11,7 @@ import {volleyCaption} from './field-post-story.js'
 import {awakening} from './awakening.js'
 import {ladderAxis,reachableLip,ruinLookout} from './workshop-ruins.js'
 import {worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
+import {courtHop} from './court-impact.js'
 import {leapRide} from './leap.js'
 import {stairAscent,onStair} from './stair-ascent.js'
 import {createJourney,saveSlot,restoreCell} from './rpg.js'
@@ -1202,6 +1203,14 @@ async function boot(){
       p.x=clamp(p.x,(map.bounds.v-51)*span,east)
       p.y=clamp(p.y,map.floor(p.x,p.z,false,p.y)+.11,map.crown?1100:avenue?775:64)
     }else{
+      if(currentRoom===85&&map.curtain?.ruins&&(v||h)&&stairAllowed()){
+        const hop=courtHop(map,player,travel,blocksStep)
+        if(hop){
+          ride=hop;heading=hop.heading;velocity.setScalar(0);turn=walkSpeed=intent=0
+          body.classList.add('riding')
+          return 0
+        }
+      }
       const a=player.clone()
       // The map probes both axes and may split one real input into many substeps.
       // Only a rejected component the player is actively pushing qualifies (not coasting into a wall).
@@ -1276,7 +1285,13 @@ async function boot(){
       if(ride){
         const done=ride(elapsed,player,camera)
         if(!ride.turnback)walkSpeed=intent=ride.leap?.speed||0
-        if(done&&ride.turnback){
+        if(ride.courtMetres){
+          frameCamera(dt)
+          if(done){
+            footDistance=ride.courtMetres
+            ride=null;body.classList.remove('riding')
+          }
+        }else if(done&&ride.turnback){
           const finish=ride.turnback
           ride=null;body.classList.remove('riding')
           finish()
@@ -1427,6 +1442,7 @@ async function boot(){
     tour?.actor?.walk(time,dt,walkSpeed)
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
+    if(ride?.courtMetres&&ride.pose)hero.leap(ride.pose)
     if(ride?.leap)hero.leap(ride.leap.pose)
     if((onFoot&&!vista||view==='free')&&currentRoom!==-1){
       radar(map,onFoot?player:camera.position,currentRoom,currentFloor,local?player:null,

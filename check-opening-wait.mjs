@@ -1,12 +1,32 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {buildMap} from './dist/area.js'
+import {workshopFittingHandoff} from './dist/castle.js'
 import {loadTestRules} from './load-test-rules.mjs'
 
 const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
 const {createJourney}=await import('./dist/rpg.js'),{awakening}=await import('./dist/awakening.js'),{districtLoading}=await import('./dist/district-loading.js')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
+// A recovered post-line workshop shot must return to Next, including its
+// callback. Re-run the actual portrait control flow without DOM assets.
+{
+  const {workshopScenes,workshopBeforeCue}=await import('./dist/workshop-story-scenes.js')
+  const source=read('awakening.js'),from=source.indexOf('  function workshop(id){'),to=source.indexOf('  function altar(',from)
+  assert(from>=0&&to>from)
+  const factory=new Function('trip','workshopScenes','workshopBeforeCue',`
+    const dialog={open:false,dataset:{}},span={textContent:''},next={disabled:false,querySelector:()=>span,focus(){}},skip={hidden:true,querySelector:()=>({})},calls=[]
+    const txt=en=>en,number=String,release=()=>{},finishWorkshop=()=>true,closePortrait=()=>{dialog.open=false}
+    let workshopCue=null,workshopScene=null,card
+    const portrait=({advance,nextLabel})=>{card={advance};span.textContent=nextLabel;dialog.open=true;next.disabled=false}
+    const playWorkshopCue=(id,cue,done,failed)=>{calls.push({id,cue,done,failed});return true}
+    `+source.slice(from,to)+`return {open:workshop,calls,next,span,advance:()=>card.advance()}`)
+  const st={pending:'direct-road-strike',page:0},trip={workshopStory:st,get workshopPending(){return st.pending},workshopCueDone(id,page){assert.equal(id,st.pending);assert.equal(page,st.page);st.cueDone=page;return true},workshopPage(id,from,to){assert.equal(id,st.pending);assert.equal(from,st.page);st.page=to;return true}}
+  const w=factory(trip,workshopScenes,workshopBeforeCue);assert(w.open(st.pending));assert.equal(w.calls[0].cue,'show-first-impact')
+  st.applied=true;w.calls[0].failed();assert.equal(w.span.textContent,'Retry action');w.advance();assert.equal(w.calls.length,2)
+  assert.equal(w.calls[1].cue,'show-first-impact');w.calls[1].done();assert.equal(st.cueDone,0);assert.equal(w.span.textContent,'Next')
+  w.advance();assert.equal(st.page,1);assert.equal(w.calls.length,3);assert.equal(w.calls[2].cue,'distant-duel')
+}
 // A new player may open the opening before the title's late sheets arrive. It must keep its page,
 // give the world the download when the player wants to leave, and never leave before the wait ends.
 {
@@ -120,19 +140,19 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
   assert(Object.values(parts).every(x=>x.length>200))
   const names=['sky','sigil','hide','brocade','faces','muses','jacquard','wing','painting0','painting1','painting2','painting3','triumph','westview','eastview','anime']
   const old=[...names.filter(n=>n!=='sky'&&n!=='wing'),'pearl'],settled=()=>new Promise(setImmediate)
-  async function title({awakening=true,demo=null,search='',model=true,rate=200}={}){
+  async function title({awakening=true,demo=null,search='',model=true,rate=200,stairLock=false}={}){
     const on=[],panel={active:false,wait(p,go){this.active=true;p.then(go,()=>{})}},opened=[]
-    const all={titleMaps:['sky'],worldMaps:names,portraitMaps:['pearl'],demo,params:new URLSearchParams(search),mode:'all-cards',saveSlot:()=>0,createJourney:()=>({awakening,suspend(){}}),
+    const all={workshopFittingHandoff,titleMaps:['sky'],worldMaps:names,portraitMaps:['pearl'],demo,params:new URLSearchParams(search),mode:'all-cards',saveSlot:()=>0,createJourney:(_rules,origin)=>({awakening,suspend(){},area:id=>{assert.equal(id,0);return origin}}),
       readYinling:async()=>model?{scene:{traverse(){}}}:null,json:async()=>({}),solidKit:()=>({}),lighting:()=>({surfaces:{}}),buildMap:()=>({area:{id:1},blocks:[],lift:{stops:[]}}),buildCastle:()=>({}),
       atmosphere(){},T:{Texture:class{},Group:class{traverse(){}clear(){}}},scene:{add(){}},camera:{updateProjectionMatrix(){}},body:{dataset:{},classList:{remove(){}}},window:{},crypto:{getRandomValues:x=>x},addEventListener(){},console:{warn(){}},
       loadTextures:async(files,turn)=>Object.fromEntries(await Promise.all(files.map(async n=>{
         if(!files.includes('sky')){const done=await turn?.();await new Promise((ok,bad)=>on.push({n,ok,bad})).finally(done)}
         return [n,{image:n}]}))),
-      regionLoading:panel,story:{open:false},view:'title',leaveTour(){},setView:v=>opened.push(v),performance:{now:()=>1e4,getEntriesByType:()=>[{encodedBodySize:rate*1e4}]},graphics:{focus(){}},$:()=>({value:1}),hero:{root:{rotation:{}}},heading:0,freeArea:0,freeFov:0,
+      regionLoading:panel,climbStairs:{active:stairLock},story:{open:false},view:'title',leaveTour(){},setView:v=>opened.push(v),performance:{now:()=>1e4,getEntriesByType:()=>[{encodedBodySize:rate*1e4}]},graphics:{focus(){}},$:()=>({value:1}),hero:{root:{rotation:{}}},heading:0,freeArea:0,freeFov:0,
       ride:null,paused:()=>false,musicBox:{},prefs:{},release(){},caption(){},txt:x=>x,chart:{},drawMap:()=>opened.push('chart')}
     const boot=new Function(...Object.keys(all),'return (async()=>{'+parts.vm.replace(/await art\n/,'void art.catch(()=>{})\n')+parts.wait+parts.chart+';return {late,free,map:()=>open(chart),again:()=>waitForArt(()=>{}),lost:()=>art.failed}})()')
     const ways=await boot(...Object.values(all));await settled()
-    return {on,opened,panel,...ways,asked:()=>on.map(x=>x.n)}
+    return {on,opened,panel,...ways,climbStairs:all.climbStairs,asked:()=>on.map(x=>x.n)}
   }
   for(const [who,how] of Object.entries({'continue, a reload included':{awakening:false},'a guest tour':{demo:'akari'},'a link to a district':{search:'map=3'},'the fallback model':{model:false}})){
     const t=await title(how);assert.deepEqual(t.asked(),old,who+' asks for every sheet at once, in the old order')
@@ -142,6 +162,10 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     assert.equal((await title({rate:800})).on.length,6,'as many as a browser opens, on a fast line')
     t.free();await settled();assert.equal(t.on.length,old.length,'free camera');assert(t.panel.active)
     for(const x of t.on)x.ok();await settled();await settled();assert.deepEqual(t.opened,['free'])
+    const locked=await title({stairLock:true}),initial=locked.asked()
+    locked.free();await settled();assert.deepEqual(locked.asked(),initial,'free-camera entry must not escape the active staircase');assert(!locked.panel.active&&!locked.opened.length)
+    locked.climbStairs.active=false;locked.free();await settled();assert.equal(locked.on.length,old.length,'once landed, free camera still opens the loading path')
+    for(const x of locked.on)x.ok();await settled();await settled();assert.deepEqual(locked.opened,['free'])
     const map=await title();map.map();await settled();assert.equal(map.on.length,old.length,'the atlas, before a district is chosen')
     const lost=await title();lost.on[0].bad(Error('lost'));await settled();assert(lost.lost());lost.again();await settled();assert.equal(lost.on.length,old.length,'after an error')
   }

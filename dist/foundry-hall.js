@@ -116,7 +116,9 @@ function well({layout,kit,put,m,box,cube,drum,lanterns}){
     if(!hall(cell)||Math.abs(cell.i+nx)>1||Math.abs(cell.j-nz-7)>1)continue
     e.open='well'
     const p=front(put,x,0,z,angle)
-    p(cube,m.stone,0,-10,-.33,bay,20,.65,coal,0,0,0,112)
+    // Keep the shaft lining at -20 m, but recess its cap below the paving at 0.
+    const cap=-.04,bottom=-20
+    p(cube,m.stone,0,(bottom+cap)/2,-.33,bay,cap-bottom,.65,coal,0,0,0,112)
     p(cube,m.bronze,0,-.39,0,bay,.68,.51,bronze)
     if(!port){
       p(bars,m.bronze,0,0,0,1,1,1,iron)

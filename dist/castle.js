@@ -1,3 +1,4 @@
+import {arcadeLip} from './court-impact.js'
 import {registerGroundBatch} from './ground-reflection.js'
 import {districtPainter} from './district-painters.js'
 import * as T from './vendor/three.js'
@@ -5,6 +6,7 @@ import {span,half} from './area.js'
 import {rise} from './tower.js'
 import {slabPanels} from './workshop-ruins-paths.js'
 import {ruinsScenery,ruinsFlight} from './workshop-ruins-view.js'
+import {buildCourtStage,courtX} from './moon-court.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers,wallSkyline} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
@@ -152,7 +154,89 @@ export function castlePlacementRows(layout,kit){
   }
   return {begin,record,finish}
 }
-export function buildCastle(scene,layout,kit,lights){
+// A one-mount ownership transfer of immutable stonework model recipes.
+// This belongs to one game's solid kit/material set; never share across games.
+// No placements, colliders, gate functions, mesh instances or old maps enter it.
+// The two actual south doors share these complete recipes (including the
+// low relief, material role, tint, footprint and light); tests compare both
+// real painters. Never share the other factories used in the chapel or nave.
+export const pairedFittingKeys=Object.freeze([
+  'anvil','arch','armillary','armor','banquet','barricade','basin','beast','bell','bellows','bench',
+  'blackseal','bottles','bower','brazier','bucket','cage','candelabrum','cask','censer','chain','chalice',
+  'chart','cistern','coffer','command','crescent','crown','davit','dryer','dummy','fallen','fan','flywheel',
+  'font','forge','funnel','gutter','harp','hearth','hide','hook','horn','hourglass','kettle','kiln',
+  'lantern','loom','mirror','needlework','organ','ossuary','pennant','pew','phase','pipe','portrait',
+  'press','pump','regulator','reliquary','rib','rigging','rope','rose','rubbing','ruin','saltvault',
+  'salute','screen','scroll','seal','shards','shelf','shield','shrine','shutter','silverurn','spears',
+  'spillway','spring','stained','standard','sunclock','tablet','tattered','telescope','throne','thurible',
+  'torn','trellis','urn','vane','vespers','waxpot','well','wheel','winch',
+])
+const pairedKeys=new Set(pairedFittingKeys)
+const boundaryPhase=layout=>layout.area.id===1||layout.area.id===0&&layout.workshopPhase===7
+export function pairedFittingBoundary(from,to,port,pos){
+  if(!from||!to||!boundaryPhase(from)||!boundaryPhase(to)||from.area.id===to.area.id||
+    !port||port.high||port.to!==to.area.id)return false
+  const outer=from.area.id===0?port.room:port.dest,avenue=from.area.id===1?port.room:port.dest
+  if(!(outer===56&&avenue===0||outer===534&&avenue===68))return false
+  const source=from.ports.find(p=>p===port||p.room===port.room&&p.dest===port.dest&&p.to===port.to&&p.cell===port.cell)
+  const target=to.ports.find(p=>p.room===port.dest&&p.dest===port.room&&p.to===from.area.id&&!p.high)
+  return !!(source&&target&&!source.high&&(!port.end||port.end===target.cell)&&to.at(pos.x,pos.z,pos.y)===target.cell)
+}
+
+export function workshopFittingHandoff(){
+  let mounted
+  return function begin(layout,impact=false,paired=false){
+    const id=layout.area.id,phase=id===0?layout.workshopPhase:null
+    const early=phase!=null&&phase<7,boundary=boundaryPhase(layout)
+    // Only use the previous active painter's resources. The earlier phases
+    // retain their own complete recipe list for the original story handoff.
+    let prior=(impact&&phase!=null&&mounted?.early||
+      paired&&boundary&&mounted?.boundary&&mounted.id!==id)?mounted:null
+    let next=early||boundary?{id,early,boundary,recipes:new Map(),resources:new Set()}:null
+    mounted=null
+    if(!prior&&!next)return null
+    const claimed=new Set()
+    function register(key,entry){
+      if(!next||!early&&!pairedKeys.has(key))return
+      next.recipes.set(key,entry)
+      for(const {g} of entry.model.meshes)next.resources.add(g)
+      for(const [,low] of entry.lods)next.resources.add(low)
+    }
+    return {
+      held:prior?.resources,
+      bind(bake,proxies){
+        const used=new Map()
+        return key=>{
+          if(used.has(key))return used.get(key)
+          let entry=prior?.recipes.get(key),model
+          if(entry){
+            model=entry.model
+            for(const {g} of model.meshes)claimed.add(g)
+            for(const [near,low] of entry.lods){proxies.set(near,low);claimed.add(low)}
+            register(key,entry)
+          }else{
+            model=bake(key)
+            if(next&&(early||pairedKeys.has(key))){
+              const lods=[]
+              for(const {g} of model.meshes)if(proxies.has(g))lods.push([g,proxies.get(g)])
+              register(key,{model,lods})
+            }
+          }
+          used.set(key,model);return model
+        }
+      },
+      finish(ok){
+        if(prior)for(const g of prior.resources)if(!ok||!claimed.has(g))g.dispose()
+        mounted=ok?next:null
+        // The painter can keep its parts object in render closures. Sever this
+        // transaction after ownership is settled, including skipped recipes.
+        prior=next=null;claimed.clear();this.held=undefined
+      }
+    }
+  }
+}
+
+export function buildCastle(scene,layout,kit,lights,workshopFittings){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
   const rows=castlePlacementRows(layout,kit)
   // The outer wall and Avenue copy these carvings into hundreds of fittings.
@@ -459,8 +543,9 @@ export function buildCastle(scene,layout,kit,lights){
   }
   // The upper walls and lower bridge foundations are separate so the arcades
   // can be seen from outside by the detached camera.
-  function slab(x,h,z,w,d){
-    box(x,h-.284,z,w,.55,d,m.stone,gray,0,region?67:246)
+  function slab(x,h,z,w,d,depth=.55){
+    // Keep the wearing face fixed; any thinner course loses depth on its underside.
+    box(x,h-.284+(.55-depth)/2,z,w,depth,d,m.stone,gray,0,region?67:246)
     put(plane,m.floor,x,h,z,w,d,1,region===1?0xf5e5c8:0xbecee1,0,-PI/2,0,avenue?130:44)
   }
   function rail(x,z,y,X,Z,Y=y){
@@ -565,7 +650,7 @@ export function buildCastle(scene,layout,kit,lights){
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
-  const parts={scene,layout,proxies,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames,beamSites}
+  const parts={scene,layout,proxies,workshopFittings,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames,beamSites}
   const paint=districtPainter(region),heart=layout.keep&&paint.heart(parts)
   const throughDoor=layout.vintage&&paint.sight(layout)
   const openViews=new Set()
@@ -599,8 +684,17 @@ export function buildCastle(scene,layout,kit,lights){
   const wind=random(409)
   if(!layout.survey)for(const tile of layout.tiles.values()){
     const {id,x,z,h,u,v,cut,log}=tile
-    if(log||tile.fracture)continue
-    const rp=slabPanels(tile);if(rp){for(const [cx,cz,w,d] of rp)slab(cx,h,cz,w,d)}
+    if(log||tile.fracture||tile.storyRescuePit)continue
+    if(tile.courtDeck)continue
+    if(layout.curtain?.ruins&&id===85&&u>=52&&u<=58&&v>=43&&v<=48){
+      // The bell-side cutouts stay on their original narrow ledge.
+      if(v===48)for(const [cx,cz,w,d] of slabPanels(tile)||[[x,z,span,span]]){
+        const left=Math.max(arcadeLip(u),cx-w/2),right=cx+w/2
+        if(right>left)slab((left+right)/2,h,cz,right-left,d)
+      }
+      continue
+    }
+    const rp=slabPanels(tile);if(rp){for(const [cx,cz,w,d,depth] of rp)slab(cx,h,cz,w,d,depth)}
     else if(!cut)slab(x,h,z,span,span)
     else{
       // Three floor pieces leave the upper half of the stair uncovered.
@@ -946,6 +1040,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
     roses(x,.005,-1.23,3.46,110)
   }
+  if(layout.curtain){buildCourtStage(parts);stages.push(courtX)}
   arena=false
   recentBasis.length=0
   layout.index()
@@ -983,9 +1078,19 @@ export function buildCastle(scene,layout,kit,lights){
   // Turning never changes a distance. Until the eye is `reach` metres from
   // the anchor, only these sectors and placements can come within range.
   const reach=8,anchor=V(Infinity),near=[]
+  // These four Chapter II districts finish placing their fixed lamps at build time.
+  // Keep their painter order (stable distance ties), not the previous frame's top ten.
+  const lampRange=31,lampSurveyRadius2=(lampRange+reach+.000001)**2
+  const nearLamps=region===1||region===2||region===10||region===11?[]:null
   let survey=0
   function gather(pos){
     anchor.copy(pos);survey++;near.length=0
+    if(nearLamps){
+      nearLamps.length=0
+      // A lamp closer than 31 m before the next 8 m anchor move was within 39 m
+      // here. Use full XYZ: vertically stacked floors have independent lights.
+      for(const p of lanterns)if(p.distanceToSquared(pos)<=lampSurveyRadius2)nearLamps.push(p)
+    }
     for(const cell of sectors)
       if((cell.x-pos.x)**2+(cell.z-pos.z)**2<=(sqrt(cell.r2)+reach+.1)**2)near.push(cell)
   }
@@ -1228,7 +1333,7 @@ export function buildCastle(scene,layout,kit,lights){
         a.needsUpdate=true
       }
     }
-    const nearest=lanterns.filter(p=>p.distanceToSquared(pos)<31**2).sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos))
+    const nearest=(nearLamps??lanterns).filter(p=>p.distanceToSquared(pos)<lampRange**2).sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos))
     U.lamps.value.forEach((v,i)=>{
       if(nearest[i])v.copy(nearest[i]);else v.set(0,-80,0)
       if(layout.keep)U.tapers.value[i]=nearest[i]?.taper?1:0

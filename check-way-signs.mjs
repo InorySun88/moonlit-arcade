@@ -1,8 +1,8 @@
-// 外墙主线的指引：每间房都有中英文，写的方向就是实际出口；绯月倒下后仍指向进城的路。
+// 外墙主线的指引：每间房都有中英文，写的方向就是实际出口；裂城兽倒下后仍指向进城的路。
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {buildMap} from './dist/area.js'
-import {knowsJuzo,wallDirections,wallGuide} from './dist/outer-wall-plan.js'
+import {knowsJuzo,wallDirections,wallGuide,operateWall} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {fujinoPost} from './dist/outer-wall-plan.js'
 
@@ -66,9 +66,11 @@ for(const txt of [zh,en])assert.doesNotMatch(wallGuide(w,751,true,true,txt,true,
   'the forge sign must not direct the player along a removed floor marking')
 assert.match(wallGuide(w,791,true,true,zh,true,cart.watch),/左/)
 cart.seen=true;w.revision++
-follow(cart.watch,cart.trigger,true)
-assert.match(wallGuide(w,751,true,true,zh,true,cart.trigger),/推得动/)
-cart.open=true;w.revision++
+follow(cart.watch,w.royal.trigger,true)
+assert.match(wallGuide(w,773,true,true,zh,true,w.royal.trigger),/井栏旁有个机关/)
+assert(operateWall(w,w.royal).ok&&cart.open&&cart.rolling)
+for(const txt of [zh,en])assert.doesNotMatch(wallGuide(w,751,true,true,txt,true,cart.trigger)||'',/push the ore cart|推开运料车/i)
+follow(w.royal.trigger,w.jump.from,true)
 follow(w.breach.trigger,w.jump.from,true)
 if(w.ruins){
   const {cart}=w.ruins
@@ -80,7 +82,9 @@ if(w.ruins){
 follow(w.jump.to,w.clock.trigger,true)
 // The forecourt shortcut does not shorten the climb. A felled tree does.
 w.royal.open=w.outer.open=true;follow(w.breach.trigger,w.jump.from,true)
-w.clock.open=w.tree.open=true;follow(w.breach.trigger,zone(43).cells[0],true);follow(w.clock.trigger,zone(43).cells[0],true)
+w.clock.open=w.tree.open=true;follow(w.breach.trigger,zone(26).center,true);follow(w.clock.trigger,zone(26).center,true)
+follow(zone(26).center,zone(33).cells[0],true)
+assert.match(wallGuide(w,26,true,true,zh),/裂城兽.*圣像/)
 for(const id of [763,86,798,88,843])assert(!wallGuide(w,id,true,true,zh,true),'no climb once the rift is bridged')
 // The same rooms point toward the post until the route via the outer gate
 // AND the fallen tree is usable. Opening the Royal Works door is optional.
@@ -93,7 +97,7 @@ for(const royal of [false,true])for(const fallen of [false,true])for(const outer
 assert(walked.size>=59,'first-visit route should cover all 59 signed rooms')
 for(const g of w.devices)g.open=false
 
-// Scarlet Moon falls: the real field panel and the real one-second ticker.
+// Moonbreaker falls: the real field panel and the real one-second ticker.
 const panel={innerHTML:'',addEventListener:none,matches:()=>false,querySelector:()=>null}
 const any=new Proxy(none,{get:(_,k)=>k===Symbol.toPrimitive?()=>'':k===Symbol.iterator?function*(){}:k==='matches'?()=>false:any,set:()=>true,apply:()=>any})
 let clock=null
@@ -104,7 +108,7 @@ const {solidKit}=await import('./dist/geometry.js'),{fieldEvents}=await import('
 for(const mode of ['all-cards','challenge']){
   const saved=new Map(),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)}
   const j=createJourney(JSON.parse(read('rules/world-map.json')),map,storage,221,mode)
-  j.begin();const s=j.state,throne=zone(43).bossTile,p={x:throne.x,y:throne.h,z:throne.z}
+  j.begin();const s=j.state,throne=zone(26).bossTile,p={x:throne.x,y:throne.h,z:throne.z}
   const go=t=>j.enter({x:t.x,y:t.h,z:t.z},0)
   const chest=(id,cell)=>{
     go(j.map.zones.get(id).cells.find(t=>t.cell===cell))
@@ -114,20 +118,34 @@ for(const mode of ['all-cards','challenge']){
   // boss is a late fight: do not approximate victory by editing enemy HP.
   chest(2,1)
   prepareRankedCrown({G,j,home:fujinoPost(j.map,s),go,chest})
-  j.enter(p,0);assert.equal(s.node,43);assert(j.interact().ok)
+  j.enter(p,0);assert.equal(s.node,26);assert(j.interact().ok)
   for(let n=0;s.battle&&n<150;n++)assert(j.dispatch({type:'auto'}).ok)
-  assert(!s.battle&&s.bosses['0:43']);assert.equal(j.receipt?.outcome,'win');j.leave();j.enter(p,0)
+  assert(!s.battle&&s.bosses['0:26']);assert.equal(j.receipt?.outcome,'win');j.leave();j.enter(p,0)
   let translate=zh
   const play=createPlay({trip:j,duel:any,camera:any,roster:any,translate:(a,b)=>translate(a,b),viewFromRampart:none,release:none,hint:none})
   const line=()=>{play.fieldUI();return panel.innerHTML.match(/<div class="guide">(.*?)<\/div>/)[1].replace(/<[^>]+>/g,'')}
   assert.match(j.bossReason(),/^重生还需 \d+ 秒$/)
-  assert.match(line(),/^北行进城　·　东侧通别殿　·　重生还需 1\d\d 秒$/)
-  translate=en;assert.match(line(),/^North into the city\. A side hall lies east\. Rematch in 1\d\d s\.$/)
+  assert.match(line(),/^老树伸向南岸　·　东北进领主前厅　·　重生还需 1\d\d 秒$/)
+  translate=en;assert.match(line(),/^An old tree leans over the rift\. Northeast to the Queen’s Landing\. Rematch in 1\d\d s\.$/)
   const count={textContent:''};let gone=false;clock={querySelector:()=>count,remove(){gone=true;clock=null}}
   const actors=fieldEvents(new T.Scene(),j,solidKit(JSON.parse(read('sculta.json'))),{brocade:new T.Texture()})
   actors.update('walk',0,p,0);assert.match(String(count.textContent),/^1\d\d$/);assert(!gone)
   s.serverClockOffset=181e3;actors.update('walk',2,p,0)
   assert(gone,'the countdown leaves on its own');assert.equal(j.bossReason(),'')
-  assert.equal(line(),'North into the city. A side hall lies east.')
+  assert.equal(line(),'An old tree leans over the rift. Northeast to the Queen’s Landing.')
+
+  // The compass ends on one cell of the parapet. Its ordinary walking hint
+  // must not be another G action, appear on the next cell or survive the sight.
+  const c=map.curtain.ruins.cart,watch=c.watch,other=watch.zone.cells.find(t=>t!==watch)
+  const bearing=()=>{play.fieldUI();return panel.innerHTML.match(/<div class="guide starBearing">(.*?)<\/div>/)?.[1]}
+  go(other);assert(!bearing())
+  go(watch);translate=zh;assert.match(bearing(),/断桥.*新月.*礼拜堂/)
+  translate=en;assert.match(bearing(),/crescent.*walking view.*chapel/i)
+  const eye={x:watch.x,y:watch.h,z:watch.z-1.6},cam=new T.PerspectiveCamera(48,16/9,.035,180)
+  j.enter(eye,0);cam.position.set(eye.x,eye.y+1.68,eye.z)
+  cam.lookAt(c.mark.x,c.mark.y-1.7,eye.z+24);cam.updateMatrixWorld()
+  assert(!j.observeStarBridge(eye,0,cam));assert(bearing()&&!c.open)
+  cam.lookAt(c.mark.x,c.mark.y-1.7,eye.z-24);cam.updateMatrixWorld()
+  assert(j.observeStarBridge(eye,0,cam));assert(!bearing()&&!c.open)
 }
 console.log('Way signs:',walked.size,'rooms along the outer wall route have a line in both languages, and the fallen throne points into the city.')

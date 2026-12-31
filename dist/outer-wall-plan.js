@@ -1,3 +1,5 @@
+import {storyCourtDetour,storyCourtPoints} from './workshop-story-route.js'
+import {forgeClueLines} from './royal-breach.js'
 import {makeObservatoryShutters} from './observatory-walk.js'
 import {cellarDirections} from './cellar-floor.js'
 import {towers,wallBays} from './outer-belfries.js'
@@ -72,6 +74,11 @@ export function observatoryTarget(w,seen){
   const c=w.ruins?.cart
   return c&&!c.open?(seen?c.trigger:c.watch):w.clock.trigger
 }
+// Seeing the exit is an optional clue. Only the actual downstairs release
+// frees the cart, whether found using that clue or by exploring first.
+export function forgeTarget(c){
+  return c.seen||c.release.open?c.release.trigger:c.watch
+}
 export function wallTarget(map,state,tile){
   const w=map.curtain,throne=map.zones.get(43),seen=state.visited
   if(state.roomExploration.outerWall&crossed){
@@ -79,15 +86,30 @@ export function wallTarget(map,state,tile){
     if(entrance)return entrance
   }
   const past=state.campaignMode!=='challenge'&&(tile===throne.cells[1]||tile?.id===56)
-  if(state.bosses['0:43']||past)return w.gate.trigger
+  if(state.bosses['0:26']||past)return w.gate.trigger
   // Before the grille opens, leave the solution to exploration. Do not pin
   // the hidden mechanism or give its exact distance away on the compass.
   if(!w.winch.open)return state.roomExploration.rooms['0:637']?.visited[w.breach.trigger.cell]?null:w.breach.trigger
   if(!w.breach.open&&state.worldState?.receipts?.wall_guard_5?.status!=='done')return w.winch.exit.other
   if(!w.breach.open)return state.roomExploration.gateTalk?w.breach.trigger:w.outer.back
-  if(w.clock.open)return throne.cells[0]
+  const story=state.roomExploration.outerWorkshopStory
+  if(story&&state.worldState?.flags?.field_post_juzo_departed&&story.phase<9){
+    const at=(id,n=1)=>map.zones.get(id)?.cells.find(t=>t.cell===n)
+    if(story.phase===0)return at(754)
+    if(story.phase===1)return at(752)
+    if(story.phase===2||story.phase===3){
+      const cart=w.ruins?.forge
+      if(cart&&!cart.open)return forgeTarget(cart)
+      return story.phase===2?w.royal.doorway:w.storyEntrance?at(85,14):undefined
+    }
+    if(story.phase===4)return at(85,14)
+    if(story.phase===5)return at(85,36)
+    if(story.phase===6)return w.storyEntrance.cell
+    if(story.phase<=8&&state.worldState?.receipts?.wall_guard_840?.status!=='done')return at(840)
+  }
+  if(w.clock.open)return map.zones.get(26).center
   const cart=w.ruins?.forge
-  if(cart&&!cart.open&&!seen['0:495'])return cart.seen?cart.trigger:cart.watch
+  if(cart&&!cart.open&&!seen['0:495'])return forgeTarget(cart)
   return seen['0:495']?observatoryTarget(w,state.roomExploration.starBridgeSeen):w.jump.to
 }
 
@@ -121,7 +143,12 @@ export function wallFloor(z){
 }
 
 // Finish the turn before pointing across a narrow stair rail or a door jamb.
-export function wallAim(p,t,to){
+export function wallAim(p,t,to,path){
+  const story=storyCourtPoints(path,p)
+  if(story!==null)return story[0]||null
+  const slot=t.mailReturn
+  if(slot?.open&&(t===slot.trigger?slot.back:slot.trigger)===to)
+    return {x:slot.edge.x,z:Math.abs(p.x-slot.edge.x)>.28?t.z:to.z}
   return Math.abs(t.x===to.x?p.x-t.x:p.z-t.z)>.65?t:to
 }
 
@@ -150,7 +177,23 @@ export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
     }
     return seal
   })
+  // The dispatch shutter cuts only the western side of ONE bay. Both rooms
+  // also meet at a second, uninterrupted wall; their central fittings stay put.
+  const from=zones.get(641).cells.at(-1),to=zones.get(637).cells.at(-1)
+  const face=walls.find(e=>e.cell===from&&e.other===to)
+  const slab=face.block,half=.75,x=face.x-2.5,clearance=2.4
+  const edge={...face,x}
+  const mailReturn={key:'deadLetterReturn',name:'邮袋侧闸',trigger:from,back:to,edge,clearance,
+    piers:[[face.x-slab.rx,x-half],[x+half,face.x+slab.rx]]}
+  face.seal=edge.seal=from.mailReturn=to.mailReturn=mailReturn
+  // No solid footprint outside the old wall. Keep the grate, each pier and
+  // the minimap aperture tied to the same interval, including on Continue.
+  for(const [l,r] of mailReturn.piers)block((l+r)/2,face.z,(r-l)/2,slab.rz,slab.top).layer=face.base
+  Object.assign(slab,{x,rx:half,top:clearance,gate:mailReturn})
+  seals.push(mailReturn)
   const [outer,royal,clock,tree,cooper]=seals
+  const court=zones.get(26)
+  court.center=court.cells[4] // The ring and challenge share the middle of the 3×3 plaza.
   // The grate and its saved 750-85 seal never move. Its existing brass
   // pull now mounts just inside the Rain Curb, off the lamp-room loop.
   royal.doorway=royal.trigger
@@ -189,7 +232,7 @@ export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
   const breach={key:'breach',name:'旧军邮站裂墙',en:'Cracked wall'}
   breach.edge=barricade(breach,637,38)
   breach.trigger=breach.edge.cell
-  const gap=zones.get(85).cells.filter(t=>t.u>58)
+  const gap=zones.get(85).cells.filter(t=>t.u>58&&t.v===46)
   for(const t of gap)t.log=tree
   const jump={from:zones.get(491).cells.at(-1),to:tile(495)}
   jump.from.drop=jump.to
@@ -216,35 +259,43 @@ export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
   const observatory=makeObservatoryShutters(barricade,zones)
   const devices=[gate,postern,sluice,...seals,...ladders,winch,breach,...tideSeals]
   for(const g of devices)g.open=false
-  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,depthSeal,tideSeals,jump,seals,observatory,ladders,mirrors,devices,revision:0}
+  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,mailReturn,depthSeal,tideSeals,jump,seals,observatory,ladders,mirrors,devices,revision:0}
 }
 
 export function postGuards(map,nodes,court){
   for(const [id,n,champion] of [[4],[8],[5,2,'court_bull'],[840,1,'court_gear'],[37,2,'court_moth']]){
     const z=map.zones.get(id),cell=n??z.guard
     const monsters=champion?[{id:champion,rewardKind:'elite'}]:[{id:court.patrolId(0,id,cell)}]
-    if(champion){
+    if(champion&&(id!==840||!map.curtain.story||map.curtain.story.astrology)){
       z.champion=monsters[0]
       z.bossTile=z.cells.find(t=>t.cell===cell)
       map.bossSites.push(z.bossTile)
     }
     if(id===4)monsters.push({id:court.patrolId(0,id,cell,5),escort:true})
-    nodes[id].events.unshift({cell,monsters,name:z.name+'守卫',id:'wall_guard_'+id,
+    if(!nodes[id].events.some(e=>e.id==='wall_guard_'+id))nodes[id].events.unshift({cell,monsters,name:z.name+'守卫',id:'wall_guard_'+id,
       type:'encounter',trigger:'cell_enter',once:true,chance:1})
   }
 }
 
 export function operateWall(wall,g,inside=false){
+  // The old ore-cart hand interaction is no longer a legal unlocking action.
+  const forge=wall.ruins?.forge
+  if(forge&&g===forge)return {ok:false,reason:'井栏旁的机关控制运料车。'}
+  if(forge&&g===wall.royal&&g.open)return {ok:false,reason:'机关已经打开了。'}
   g.open=true
   wall.revision++
   if(g===wall.ruins?.cart)return {ok:true,cut:true}
-  if(g===wall.ruins?.forge)return {ok:true,event:{text:'运料车沿旧轨滑开，露出一道矮门。',en:'The cart rolls aside, revealing a low doorway.'}}
+  if(g===wall.mailReturn)return {ok:true,cut:true,event:{text:'邮袋侧闸已开，可以直接走回旧军邮站。',en:'The dispatch shutter is open. You can walk straight back to the old field post.'}}
+  if(forge&&g===wall.royal&&!forge.open){
+    forge.open=forge.rolling=true
+    return {ok:true,cut:true,event:{text:'某处的门开了。运料车沿旧轨滑开，露出一道矮门。',en:'Somewhere, a gate opened. The ore cart rolls aside, revealing a low doorway.'}}
+  }
   if(g===wall.winch||g===wall.royal)return {ok:true,cut:true,event:{text:'某处的门开了。',en:'Somewhere, a gate opened.'}}
   const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
     g===wall.postern?'运酒暗门已开，穿过鹰门桥下即可抵达大道。':
     g===wall.sluice?'水脉沉闸已升，前方是猩红酒窖。':
     g===wall.outer?'门闩升起。军营和裂谷前院之间可以直接往返了。':
-    g===wall.clock?'占星工坊正门已开。西侧的老树向裂谷倾斜。':
+    g===wall.clock?(wall.story?'占星工坊中庭侧门已开。西侧的老树向裂谷倾斜。':'占星工坊正门已开。西侧的老树向裂谷倾斜。'):
     g===wall.tree?'老树横倒在地裂上，可以沿树干往返外城门和内城门了。':
     g===wall.breach?'重藏轰开了北墙。穿过缺口就是王家工坊。':
     g.ruin?g.name+'已解锁，可以往返。':
@@ -259,12 +310,15 @@ export function operateWall(wall,g,inside=false){
 export function wallDirections(layout,destination,shortcuts=true){
   if(layout.survey)return cellarDirections(destination)
   const doors=new Map(),way=new Map([[destination,{steps:0}]])
+  const detour=storyCourtDetour(layout,destination)
+  if(detour)for(const e of [...detour.entries].reverse().concat(detour.aliases))way.set(e.tile,{
+    to:e.next,steps:detour.entries.length-1-e.index,storyDetour:detour,storyInterval:e})
   function link(a,b){
     if(!doors.has(a))doors.set(a,[])
     doors.get(a).push(b)
   }
   const seals=layout.curtain?.seals||[]
-  for(const {cell:a,other:b,gate,ruinDrop,ruinBarrier} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
+  for(const {cell:a,other:b,gate,ruinDrop,ruinBarrier} of [...layout.arches,...seals.filter(s=>shortcuts?s.open||s===layout.curtain.tree&&layout.curtain.story&&!layout.curtain.story.road:s===layout.curtain.clock).map(s=>s.edge)]){
     if(ruinBarrier||gate&&!gate.open&&(gate===layout.curtain?.ruins?.forge||gate===layout.curtain?.ruins?.cart))continue
     if(ruinDrop){link(ruinDrop.to,ruinDrop.from);continue}
     // Live routes always honour the shutters and the wall, including when
@@ -297,7 +351,8 @@ export function wallDirections(layout,destination,shortcuts=true){
     const court=layout.curtain&&(to.id===26||to.id===33)
     for(const [x,z] of court?inward:offsets){
       const t=layout.at(to.x+x,to.z+z,to.h)
-      if(t?.id===to.id&&!to.partition?.has(t)&&(!t.log||shortcuts&&t.log.open))visit(t)
+      if(t?.id===to.id&&!way.has(t)&&!to.partition?.has(t)&&(!t.log||shortcuts&&t.log.open)&&
+        (!detour||t.id!==85||detour.safe(t,to)))visit(t)
     }
   }
   return way
@@ -317,7 +372,7 @@ function royalTurn(w,id,number,txt){
   if(!t)return
   if(!c.path||w.revision!==c.rev){
     const cart=w.ruins?.forge
-    c.path=wallDirections(map,cart&&!cart.open?(cart.seen?cart.trigger:cart.watch):map.zones.get(22).cells[1])
+    c.path=wallDirections(map,cart&&!cart.open?forgeTarget(cart):map.zones.get(22).cells[1])
     c.rev=w.revision
   }
   let a=t,b=c.path.get(t)?.to
@@ -350,6 +405,7 @@ function observatoryGuide(w,id,p,txt,seen){
   }
 }
 export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,starBridgeSeen=false){
+  if(w.story?.royal&&!w.story.astrology&&(id===840||id===22))return txt('The fallen lintel blocks the wall ascent. Return to the forecourt first.','残梁堵着登墙坡道。先返回王家工坊前院。')
   const cell=typeof p==='object'&&p&&'x' in p?(w.observatoryMap?.at(p.x,p.z,p.y??p.h)||p):p
   if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495||id===493&&w.ruins))return observatoryGuide(w,id,p,txt,starBridgeSeen)
   // A locked or adjacent return ladder is not the mandatory path. Its exact
@@ -400,29 +456,38 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
     return id===634?post?txt('West to the Hall of Shorn Crests.','向西去剪徽厅'):txt('East to the Barracks Lodge.','向东回军营门房'):
       post?txt('Up the stair, then west to the Field Post.','登上窄梯，向西去旧军邮站'):txt('South down the stair to the Hall of Shorn Crests.','向南下窄梯，回剪徽厅')
   }
+  if(id===85&&w.story&&!w.tree.open){
+    if(!w.story.road)return txt('The road north is still intact. Look past the tree.','北面的路仍可通行。望向树后。')
+    if(!w.story.split)return txt('The road ahead has been severed. Keep to the supported stone.','前路已经断裂，小心脚下。')
+    if(!w.story.astrology)return txt('Wind around the rubble towards the Observatory entrance.','绕过瓦砾，前往占星工坊入口。')
+  }
   if(id===85)return w.tree.open?txt('Cross the rift north along the fallen tree.','沿倒树向北穿过地裂'):
     txt('The ground is gone to the north. Climb the Royal Works instead.','北面地表塌陷　·　返回王家工坊上楼')
+  if(id===26&&locked)return txt('Fight Moonbreaker by the old tree. Rest first at the statue in the hall to the northeast.','老树旁挑战裂城兽　·　可先去东北的领主前厅，在圣像处休整')
   if(id===26)return w.tree.open?txt('South over the tree to the forecourt. Northeast to the Queen’s Landing.','南沿倒树回前院　·　东北进前厅'):
     txt('An old tree leans over the rift. Northeast to the Queen’s Landing.','老树伸向南岸　·　东北进领主前厅')
+  if(id===92&&w.story)return w.clock.open?txt('West through the court-side gate to Crescent Court.','向西穿过中庭侧门，前往月弧中庭'):
+    txt('Unbar the court-side gate from inside. North to the coopers’ postern.','从内部抽开中庭侧门门闩，北侧通运桶暗门。')
   if(id===92)return w.clock.open?txt('West through the front door to Crescent Court.','西出正门，前往月弧中庭'):
     txt('Unbar the front door from inside. North to the coopers’ postern.','在门内卸下横闩　·　北侧通运桶暗门')
   const cart=w.ruins?.forge
   if(cart&&!cart.open&&!w.tree.open){
-    if(id===791)return cart.seen?txt('A stair under the sun wheel! Go south to the ladder.','金轮旗下有座石阶！往南回检修梯。'):
-      txt('The way is buried. Look left across the break.','前面塌了。往左看看断口对面。')
-    if(id===799)return cart.seen?txt('Climb down to the forge.','从检修梯下去，回大锻厅。'):
-      txt('Take the gallery north.','沿回廊往北走。')
-    if(id===751)return cart.seen?txt('The cart bears the same wheel. It might move.','车上也有金轮纹。这辆车好像推得动。'):
-      txt('The maintenance ladder is east of the forge hammer.','锻锤东侧有一座检修梯。')
-    if(id===750)return cart.seen?txt('Go west to the forge. Look for rails.','向西回大锻厅，找地上的车轨。'):
-      txt('Take the north arch to the brass ladder.','穿过北拱门，找灯下的铜梯。')
-    if(id===763&&!cart.seen)return txt('Climb up the brass ladder.','沿铜梯上二楼。')
+    if(!cart.release.open&&!cart.seen){
+      if(id===791)return txt(...forgeClueLines[0])
+      if(id===799)return txt('Take the gallery north.','沿回廊往北走。')
+      if(id===751)return txt('The maintenance ladder is east of the forge hammer.','锻锤东侧有一座检修梯。')
+      if(id===750)return txt('Take the north arch to the brass ladder.','穿过北拱门，找灯下的铜梯。')
+      if(id===763)return txt('Climb up the brass ladder.','沿铜梯上二楼。')
+    }else{
+      if(id===791)return txt('Go south to the ladder.','往南回检修梯。')
+      if(id===799)return txt('Climb down to the forge.','从检修梯下去，回大锻厅。')
+    }
   }
-  if(id===773&&!w.royal.open&&(cell==null||cell===w.royal.trigger||cell===w.royal.trigger.cell))return txt('There’s a mechanism by the well. What happens if you pull it?','井栏旁有个机关。扳一下，会发生什么？')
+  if(id===773&&!w.royal.open&&(cell==null||cell===w.royal.trigger||cell===w.royal.trigger.cell))return txt(...forgeClueLines[1])
   if(!w.tree.open&&(id>=750&&id<870||id>=86&&id<=88)){
     const route=royalTurn(w,id,cell,txt)
     if(id===750&&!w.royal.open)return txt('The east door is barred. Search the workshops, or return west to the forge.','东侧正门锁着。可在工坊里寻找机关，也可向西回大锻厅。')
-    if(id===750&&w.royal.open)return txt('East to the forecourt, west to the forge and upper floors.','向东出正门去裂谷前院，向西回锻厅可继续登楼。')
+    if(id===750&&w.royal.open)return w.story?.royal?txt('Follow the rubble gap east to the forecourt; west goes to the forge and upper floors.','从东侧坍塌门旁石缝绕去裂谷前院，西回锻厅可继续登楼。'):txt('East to the forecourt, west to the forge and upper floors.','向东出正门去裂谷前院，向西回锻厅可继续登楼。')
     if(route)return route
   }
   if(w.tree.open&&w.royal.open){
@@ -432,7 +497,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
   }
   if(id===750)return w.royal.open?txt('East out the front door. The outer gate opens from the forecourt.','东出正门，可从前院打开外城门'):
     txt('The barred east door leads to the forecourt.','东侧门闩通往裂谷前院')
-  if(id===43)return locked&&!w.gate.open?txt('Defeat Scarlet Moon to unbar the front gate from this side. A side hall lies east.','从这侧推开正门须先击败绯月　·　东侧通别殿'):
+  if(id===43)return locked&&!w.gate.open?txt('Defeat Moonbreaker in Crescent Court before opening the front gate. A side hall lies east.','先回月弧中庭击败裂城兽　·　东侧通别殿'):
     txt('North into the city. A side hall lies east.','北行进城　·　东侧通别殿')
   if(id===56)return w.gate.open?txt('North to the Avenue of Triumph.','北进凯旋大道'):txt('Push the doors open at the golden rings.','在金色门环前推开双翼')
   const sign=({
@@ -449,7 +514,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
     22:['Climb the rubble slope on the east side to the outer wall.','沿东侧碎石坡登上外城墙'],
     489:['East over the gatehouse.','向东越过城门楼'],
     491:['East to the gap. The Observatory roof is below.','向东走到断口　·　下方是占星工坊天台'],
-    37:['West, then north to the front door. North downstairs to the Scarlet Cellar.','北下酒窖去猩红酒窖　·　向西转北去工坊正门'],
+    37:w.story?['West, then north to the court-side gate. North downstairs to the Scarlet Cellar.','北下酒窖去猩红酒窖　·　向西转北去中庭侧门']:['West, then north to the front door. North downstairs to the Scarlet Cellar.','北下酒窖去猩红酒窖　·　向西转北去工坊正门'],
     33:['North to the Scarlet Throne. Save at the statue on the west side.','西侧圣像可存档　·　北进绯月王座'],
     50:['North along the west wall to the beacon. South to the Royal Works.','向北沿西墙去烽台　·　南返王家工坊'],
     490:['North to Mist Beacon. The east mirror leads to Gale Watch.','北取雾隐　·　东侧镜门通往守风楼'],
@@ -457,10 +522,10 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
     442:['North along the east side of the pool to the Wax Gallery.','沿池东侧向北，穿过封蜡廊'],
     443:['North to Twin Cups. South to the Observatory.','向北进双盏厅，南返占星工坊'],
     445:['West to unbar the side door. North downstairs to the Scarlet Cellar.','向西可开工坊侧门　·　北下压榨坊，通猩红酒窖'],
-    446:['Follow the slope west to the Observatory’s front door.','沿坡向西，回到占星工坊正门'],
+    446:w.story?['Follow the slope west to the Observatory vestibule.','沿坡向西，回到占星工坊门厅']:['Follow the slope west to the Observatory’s front door.','沿坡向西，回到占星工坊正门'],
     449:['The postern on the south side leads straight to the Observatory.','南面运桶侧门直通占星工坊'],
     520:['West to the Scarlet Cellar. East to the wine postern.','西行去猩红酒窖　·　东行去运酒暗门'],
-    527:locked?['Defeat Scarlet Moon before raising this seal.','先击败绯月，再来提闸进入北窖']:['North to the Scarlet Cellar. South to the vault keeper’s hearth.','北通猩红酒窖　·　南返守窖人炉边'],
+    527:locked?['Defeat Moonbreaker before raising this seal.','先击败裂城兽，再来提闸进入北窖']:['North to the Scarlet Cellar. South to the vault keeper’s hearth.','北通猩红酒窖　·　南返守窖人炉边'],
     534:['The postern leads to the Avenue. South to the vault keeper’s hearth.','暗门通往凯旋大道　·　南返守窖人炉边']
   })[id]
   return sign&&txt(...sign)

@@ -1,8 +1,10 @@
+import {impactCourt} from './court-impact.js'
 import * as T from './vendor/three.js'
 import {PI,sin,cos,random,grid,tube,join,clamp,fade} from './geometry.js'
 import {moving,place} from './outer-east.js'
 import {front} from './outer-gate.js'
 import {barbican} from './outer-curtain.js'
+import {moonCourt,courtX} from './moon-court.js'
 import {pineNeedles} from './skybridge-gardens.js'
 
 const slate=0x515568,limestone=0xa4a6ad,gold=0xe7b86d,red=0x9d2632
@@ -85,14 +87,15 @@ export function buildApproach(parts){
     put(k.pennon,m.cloth,6.82*s,1.57,z+.34,.8,3.54,.37,red)
     put(k.pinnacle,m.edge,6.82*s,5.11,z,.58,1.56,.58,limestone)
   }
-  // Fractured scarps span the courtyard. The log has its own walk surface.
+  // Only the original, pre-collapse plan still has the parallel scarps.
   const north=tree.edge.z,south=north+3*7.6
   // The fractured surface stones are separate dodecahedra: their gaps must
   // show the body of this bank, not the distant landscape. Set the masonry
   // back from their irregular faces and below the paving. Never add a walk
   // surface to the gulf; the fallen tree remains the only crossing.
   const rockBase=-32,lipTop=-.14,west=-20*2.42-3.62,east=6*2.42+3.62
-  for(const sign of sides){
+  if(layout.curtain.ruins)impactCourt(parts)
+  else for(const sign of sides){
     const bank=sign===1?north:south
     const bays=Math.ceil((east-west)/7.6),width=(east-west)/bays
     for(let i=0;i<bays;i++)
@@ -104,7 +107,7 @@ export function buildApproach(parts){
   // the eastern cellar remain open. No cap spans the gap between the banks.
   box(west,(rockBase+lipTop)/2,(north+south)/2,3.8,lipTop-rockBase,
     south-north+9.8,m.stone,slate,0,178)
-  const terraceStart=north-2.72-4.8/2
+  const terraceStart=layout.curtain.ruins?north:north-2.72-4.8/2
   const terraceEnd=Math.min(...layout.zones.get(26).cells.map(t=>t.z))-7.6/2
   box((west+east)/2,(rockBase+lipTop)/2,(terraceStart+terraceEnd)/2,
     east-west,lipTop-rockBase,terraceStart-terraceEnd,m.stone,slate,0,178)
@@ -127,14 +130,17 @@ export function buildApproach(parts){
   }
   for(const sign of sides){
     const bank=sign===1?north:south
-    for(let i=-20;i<=6;i++){
+    // Preserve the seeded stones at the unrelated one-way jump below.
+    if(layout.curtain.ruins){
+      for(let i=0;i<27*(5+4*9);i++)rand()
+    }else for(let i=-20;i<=6;i++){
       const x=i*2.42,z=bank-sign*(.5+rand())
       put(rock,m.stone,x,-15,z,3.62,15.63,3.26,slate,rand(),sign*.11,rand()*.13,147)
       put(rock,m.edge,x,-.84,z,2.01,1.15,1.67,i%3?0x817978:limestone,rand(),.27*sign,rand()*.41,102)
       for(let j=0;j<4;j++)put(rock,m.stone,x+rand(),-1-rand()*7,z+sign*rand()*4,
         rand(),rand()*1.21,rand(),slate,rand(),rand(),rand(),80)
     }
-    for(let i=1;i<8;i++){
+    for(let i=1;i<=(layout.curtain.ruins?1:7);i++){
       const z=wall-i*7.6
       put(plane,m.bronze,sign*2.55,.023,z,.092,7.43,1,gold,0,-PI/2)
       if(i%2){
@@ -149,7 +155,8 @@ export function buildApproach(parts){
     put(k.pennon,m.cloth,x+.08,top-3.8,z+sign*2.98,.7,3.72,.25,red,PI/2)
   }
   const oak=oldTree(parts,tree),wallHit=barracks(parts)
-  return (dt,pos)=>{oak(dt,pos);wallHit(dt,pos)}
+  const court=layout.curtain.court=moonCourt(parts)
+  return (dt,pos)=>{oak(dt,pos);wallHit(dt,pos);court.update(dt,pos)}
 }
 
 function barracks({scene,layout,stage,put,box,cube,drum,rock,kit:k,m}){
@@ -267,15 +274,29 @@ function oldTree({scene,layout,stage,rock,m},tree){
     vertices.setXYZ(i,a*r,y,Math.max(-1.09,b*r))
   }
   trunk.computeVertexNormals()
-  const bark=[trunk],leaves=[],grain=[],rand=random(26)
+  const bark=[trunk],leaves=[],grain=[],rand=random(26),tips=[],edges=[]
+  const leaf=new T.OctahedronGeometry(1)
+  function bough(x,y,z,w){
+    for(let i=0;i<6;i++){
+      const a=rand()*2*PI,size=w*(.32+rand()*.35)
+      const u=x+cos(a)*w*.64,v=y+rand()*.97,h=z+sin(a)*w*.37
+      leaves.push(rock.clone().scale(size,.61*size,.86*size).rotateZ(rand()-.5).translate(u,v,h))
+      for(let j=0;j<12;j++){
+        const p=rand()*2*PI,d=size*(.64+rand()*.46),r=.19+rand()*.38
+        const cluster=j<3?edges:tips
+        cluster.push(leaf.clone().scale(r,.12*r,.64*r).rotateZ(rand()*1.5-1).rotateY(-p)
+          .translate(u+cos(p)*d,v+size*(rand()-.24),h+sin(p)*d))
+      }
+    }
+  }
   for(const s of sides){
     for(let i=0;i<7;i++){
       const y=7+i*2.17+rand()*2,h=2+rand()*4,d=(i%3)*1.47
       const b=s*(3.96+rand()),tip=s*(5.2+rand()*3)
       bark.push(tube([[s,y,0],[s*2.79,y+1.17,d],[b,y+h,d+.74],[tip,y+h+1,d+.37]],.48-i*.034))
       bark.push(tube([[b,y+h,d+.74],[b+s*.45,y+h+2,d+1],[b+s*1.3,y+h+3,d+.37]],.14))
-      if(i>2)for(let j=0;j<4;j++)leaves.push(rock.clone().scale(1+rand(),.87+rand(),1.12)
-        .rotateZ(rand()).translate(tip+rand()*2-1,y+h+rand()*2,d+.42+rand()))
+      bough(tip,y+h+.63,d+.37,1.86+rand())
+      if(i>1)bough(b+s*1.3,y+h+2.69,d+.37,1.53+rand())
     }
     for(let i=0;i<4;i++)bark.push(tube([[s*.81,6,i*.27],[s*1.83,2,i*.4],[s*(3+i*.37),.94,i*.58]],.43))
     for(let i=0;i<10;i++){
@@ -283,19 +304,24 @@ function oldTree({scene,layout,stage,rock,m},tree){
       grain.push(tube(Array.from({length:18},(_,j)=>[a+.06*sin(j*2+i),j*1.43,-1.06+rand()*.052]),.065,4))
     }
   }
-  const wood=moving(scene,join(bark),m.plain,0x633d2e,tree.name)
-  const rings=moving(scene,join(grain),m.plain,0xb37a48,tree.name)
-  const crown=moving(scene,join(leaves),m.plain,0xa54b27,tree.name)
+  bough(0,24,.29,3.64)
+  const layers=[[bark,m.plain,0x633d2e],[grain,m.plain,0xb37a48],[leaves,m.plain,0xc9481f],
+    [tips,m.plain,0xff8623],[edges,m.glow,0xf69c34]].map(([g,mat,tint])=>moving(scene,join(g),mat,tint,tree.name))
   const stop=layout.block(x,z-.51,1.92,1.39,26)
   stop.gate=tree;stop.layer=0
-  const matrix=new T.Matrix4()
-  let t
+  const matrix=new T.Matrix4(),scale=new T.Vector3(.55,.42,.55)
+  let t,staged=false
+  tree.unsettledStump=null // a newly mounted, already felled oak starts flat
   return (dt,pos)=>{
-    wood.visible=crown.visible=rings.visible=!stage.value&&Math.hypot(pos.x-x,pos.y,pos.z-z)<161
-    const next=t==null||!dt||!wood.visible?+tree.open:clamp(t+(tree.open?1:-1)*dt/.94)
-    if(t===next)return
-    t=next
-    matrix.makeRotationX(PI*.5*t*t).setPosition(x,-1.09,z-.61)
-    place(wood,matrix);place(crown,matrix);place(rings,matrix)
+    const arena=!!stage.value&&Math.abs(pos.x-courtX)<30
+    const visible=arena||!stage.value&&Math.hypot(pos.x-x,pos.y,pos.z-z)<161
+    for(const obj of layers)obj.visible=visible
+    const next=arena||staged||t==null||!dt||!visible?+tree.open:clamp(t+(tree.open?1:-1)*dt/.94)
+    if(t===next&&staged===arena)return
+    t=next;staged=arena
+    tree.unsettledStump=t<1?stop:null
+    if(arena)matrix.makeRotationZ(tree.open?PI*.5:.09).scale(scale).setPosition(courtX-10.6,-.51,-8.1)
+    else matrix.makeRotationX(PI*.5*t*t).setPosition(x,-1.09,z-.61)
+    for(const obj of layers)place(obj,matrix)
   }
 }

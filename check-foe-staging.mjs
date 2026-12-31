@@ -125,3 +125,6 @@ assert.throws(()=>dressHair({tex:{pearl:new Texture()},head:{},hair:{},front:{},
 }}),e=>e===reached)
 assert.notEqual(privateSheets[0].buffer,privateSheets[1].buffer)
 console.log('Hair-sheet topology: same-build staging only, independent live singleton/player indices, two encounters, exact winding and index widths')
+
+// The first courtyard boss must release its source while its decoded scene is still mounted.
+await import('./check-moonbreaker-buffer.mjs')

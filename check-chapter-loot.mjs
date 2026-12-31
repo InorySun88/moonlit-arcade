@@ -42,7 +42,7 @@ for(const seed of [14,221,4027]){
   assert(!G.arsenal.arm(s,'daggers').ok)
   assert(!run.dispatch({type:'unequip',slot:'weapon'}).ok)
   assert(!G.unlockWeapon(s,'双匕首').ok)
-  assert.throws(()=>practice(s),/绯月/)
+  assert.throws(()=>practice(s),/裂城兽/)
   assert(!run.dispatch({type:'buyWeapon',id:'weapon_daggers'}).ok)
   assert(!run.dispatch({type:'buy',what:'weapon'}).ok)
   assert(!run.dispatch({type:'forge',id:'weapon_daggers'}).ok)
@@ -51,11 +51,11 @@ for(const seed of [14,221,4027]){
   assert(!run.dispatch({type:'weaponDeck',family:'daggers',cards:G.arsenal.presets.twilight}).ok)
   assert(!run.dispatch({type:'katanaPreset',family:'katana',key:'mixed'}).ok)
   assert(!run.dispatch({type:'katanaPreset',family:'katana',key:'lotus'}).ok)
-  assert.match(run.travelReason(1,{x:0,y:0,z:0}),/绯月/)
+  assert.match(run.travelReason(1,{x:0,y:0,z:0}),/裂城兽/)
   assert(run.travelReason(9,run.area(9).ports[0].cell),'不得跳过地下道')
   for(const p of run.map.ports){
-    assert.match(W.rawTravelReason(s,'0:'+p.room,p.to+':'+p.dest),/绯月/)
-    assert.match(W.travelReason(s,'0:'+p.room,p.to+':'+p.dest),/绯月/)
+    assert.match(W.rawTravelReason(s,'0:'+p.room,p.to+':'+p.dest),/裂城兽/)
+    assert.match(W.travelReason(s,'0:'+p.room,p.to+':'+p.dest),/裂城兽/)
     assert(!X.travel(s,p.to,p.dest).ok)
   }
 
@@ -104,7 +104,7 @@ for(const seed of [14,221,4027]){
   const gate=run.map.curtain.gate
   run.enter(nearGate.cell,0)
   assert(!run.passage())
-  assert.match(run.prompt(),/绯月/)
+  assert.match(run.prompt(),/裂城兽/)
   assert(!run.interact().ok)
   assert(!gate.open)
   const wall=run.map.curtain
@@ -114,13 +114,19 @@ for(const seed of [14,221,4027]){
   assert(!run.state.visited['1:68']&&!run.state.chapterOneCleared)
   assert(!run.travel(1,run.area(1).ports[0].cell,0).ok)
   assert(run.enter(wall.sluice.trigger,0)?.ok)
-  assert.match(run.prompt(),/绯月/)
+  assert.match(run.prompt(),/裂城兽/)
   assert(!run.interact().ok&&!wall.sluice.open&&!run.passage())
   assert(!run.travel(9,run.area(9).ports[0].cell,0).ok)
   assert(!run.travel(1,run.area(1).ports[0].cell,0).ok)
   for(const g of wall.seals){
     if(g.ruinBlocked){
       assert(g.edge.ruinBarrier&&!g.open)
+    }else if(g===wall.royal){
+      // passForge physically operated this same Rain Curb release; it is not a second loot event.
+      assert(g.open);assert(run.enter(g.trigger,0)?.ok);assert.notEqual(run.prompt(),'扳动机关')
+    }else if(g===wall.mailReturn){
+      assert(run.enter(g.trigger,0)?.ok);assert.notEqual(run.prompt(),'抽开邮袋侧闸的内闩')
+      assert(!g.open) // room-centre inspection is not an operation from the bolt
     }else if(g.trigger.id===604){
       assert.equal(g.back.id,600)
       assert(!run.enter(g.trigger,0).ok&&!g.open) // Name Register lies wholly behind the tide ward.

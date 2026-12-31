@@ -5,11 +5,11 @@ import {cardAllowed as oathCard,familyAllowed,typeAllowed,gearAllowed,covenants}
 
 // Chapter 1 is the Outer Wall, ending at the main lord's battle, not the
 // optional Peony Court. Never infer completion from floor travel or level.
-export const mode='challenge',boss='0:43'
+export const mode='challenge',boss='0:26'
 export const active=s=>s?.campaignMode===mode&&!s.chapterOneCleared&&!s.bosses?.[boss]
 // A genuine arrival under Eagle Gate permits Avenue encounters, not chapter rewards.
 export const blocksZone=(s,id)=>active(s)&&id!==0&&!(id===1&&s.zone===1&&s.visited?.['1:68'])
-export const locked='先击败外墙的绯月，才能更换武器、进入北窖或从外墙推开内城正门。'
+export const locked='先击败外墙的裂城兽，才能更换武器、进入北窖或从外墙推开内城正门。'
 export const unavailable='闯关档需要先获得对应卡牌。'
 export const starter=[
   ...Array(14).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat')
@@ -75,6 +75,12 @@ function start(s,keys){
   s.deck=starter.slice()
 }
 function win(s){
+  // Move the old throne victory, never count both halls for the second-lord unlock.
+  if(s.bosses?.['0:43']){
+    s.bosses[boss]=true
+    s.cleared[boss]=true
+    delete s.bosses['0:43']
+  }
   // This is based on the real non-roaming main-boss victory marker. Retain
   // unlock through New Game+ without giving a second starter or chest set.
   if(s.campaignMode===mode&&s.bosses?.[boss])s.chapterOneCleared=true

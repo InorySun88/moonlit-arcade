@@ -20,11 +20,11 @@ export function ambience(music){
   function expireIfDue(){
     if(restAt!==undefined&&Date.now()>=restAt)expireTails()
   }
-  function chime(hz,duration,volume,delay=0,output=master){
+  function chime(hz,duration,volume,delay=0,output=master,attack=minAttack(duration)){
     const tone=ctx.createOscillator(), gain=ctx.createGain(),t=ctx.currentTime+delay
     tone.frequency.value=hz
     gain.gain.setValueAtTime(.00001,t)
-    gain.gain.exponentialRampToValueAtTime(volume,t+minAttack(duration))
+    gain.gain.exponentialRampToValueAtTime(volume,t+attack)
     gain.gain.exponentialRampToValueAtTime(.00001,t+duration)
     tone.connect(gain).connect(output)
     tone.start(t);tone.stop(t+duration);tail(tone,t+duration)
@@ -88,6 +88,25 @@ export function ambience(music){
     },9000)
   }
   return {
+    get enabled(){return on},
+    // A gesture can be interrupted or paused. Rejoin it at the current movie frame.
+    clip(bytes){
+      let buffer,source,started
+      ctx.decodeAudioData(bytes.slice(0)).then(data=>{buffer=data},()=>{})
+      function stop(){
+        if(source){source.stop();source.disconnect();tails.delete(source);source=null}
+      }
+      function sync(t){
+        if(!on||asleep)return stop()
+        if(!buffer||t>=buffer.duration)return
+        if(source&&Math.abs(ctx.currentTime-started-t)<.12)return
+        stop()
+        source=ctx.createBufferSource();source.buffer=buffer;source.connect(master)
+        started=ctx.currentTime-t
+        source.start(0,t);tail(source,started+buffer.duration)
+      }
+      return {sync,stop}
+    },
     toggle(){
       return serial(async()=>{
         if(!ctx)start()
@@ -174,6 +193,27 @@ export function ambience(music){
       if(['win','lose','heal','cut','vanish'].includes(kind)){
         const melody={win:[293.66,440,554.37,659.26,880],lose:[246.94,196,146.83,123.47],heal:[523.25,659.26,987.77],cut:[73.42,110,587.33],vanish:[392,293.66,146.83]}[kind]
         melody.forEach((n,i)=>{chime(n,kind==='heal'?.92:1.52,.089,i*.087);chime(n*2.003,.91,.021,.021+i*.087)})
+      }
+      if(kind==='toll'){
+        // Simultaneous inharmonic partials of a heavy, cracked bronze bell.
+        for(const [hz,span,gain] of [[78,2.1,.26],[157,1.9,.16],[163,1.6,.095],[236,1.25,.105],[341,1.44,.09],[612,.72,.052],[1189,.45,.038],[2351,.13,.047]])
+          chime(hz,span,gain,0,master,.005)
+        return
+      }
+      if(kind==='collapse'){
+        // A deep footfall, a rolling crack and the delayed chips of the stone ring.
+        chime(54,.93,.32)
+        for(const [delay,hz,end,span,volume] of [[0,640,58,1.18,.66],[.027,3900,212,.39,.26],
+          [.11,1240,450,.17,.15],[.19,2900,510,.15,.09],[.34,890,335,.29,.11],[.56,1830,590,.18,.063]]){
+          const t=ctx.currentTime+delay,crack=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+          crack.buffer=air;filter.type='bandpass';filter.Q.value=.54
+          filter.frequency.setValueAtTime(hz,t);filter.frequency.exponentialRampToValueAtTime(end,t+span*.57)
+          gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(volume,t+.007)
+          gain.gain.exponentialRampToValueAtTime(.0001,t+span)
+          crack.connect(filter).connect(gain).connect(master)
+          crack.start(t,Math.random()*3,span);tail(crack,t+span)
+        }
+        return
       }
       const slide=kind==='slide',rift=kind==='rift',heavy=kind==='sweep',arrow=kind==='release'
       if(arrow){chime(468,.34,.106);chime(936,.162,.055,.016)}

@@ -57,6 +57,7 @@ export function roomLabel(region,r,toward){
   if(region===1)return [r.vault?r.name:avenueRooms[r.id][1],avenueRooms[r.id][8]]
   if(toward!=null)return [regions[toward].name+'门廊','Gate to '+regions[toward].en]
   if(r.type==='入口')return [regions[region].floors[0],'Entrance']
+  if(region===8&&r.secretIndex===3)return [r.name,'Hall of the Winged Blade']
   if(region===cellar&&r.type==='隐藏Boss')return [r.name,'The Cupbearer']
   if(r.gateRelic)return [r.name,'Peony Court']
   if(r.type==='隐藏Boss')return ['秘仪 · '+['封印','镜影','遗忘'][r.secretIndex],'Trial '+(r.secretIndex+1)]
@@ -164,6 +165,7 @@ export function upperGalleries(world,entry,north,chapel){
         cells:undefined,routes:[],terrain:{},internalPlatforms:[],nextCellId:width+1,endCell,events,
         defaultEvents:r?.defaultEvents??['战斗','宝箱','祭坛','精英','事件'].includes(r?.type??type)}
     })
+    if(id===8)Object.assign(rooms[35],{type:'隐藏Boss',secretIndex:3,legacyGate:false,defaultEvents:false})
     world.zones[id]={id,name:regions[id].name,rooms}
   }
   const avenue=world.zones[1]

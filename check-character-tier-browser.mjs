@@ -13,7 +13,7 @@ const server=createServer((req,res)=>{
   if(!f.startsWith(dist+sep)||!fs.existsSync(f)){res.writeHead(404).end();return}
   res.setHeader('Content-Type',mime[extname(f)]||'application/octet-stream')
   if(p==='/game.js'){
-    let s=fs.readFileSync(f,'utf8').replace('Object.assign(world,buildCastle(layer,map,kit,lights))','Object.assign(world,{stages:[172,268],flames:[],beamSites:[],update(){}})')
+    let s=fs.readFileSync(f,'utf8').replace('Object.assign(world,buildCastle(layer,map,kit,lights,fittings))','Object.assign(world,{stages:[172,268],flames:[],beamSites:[],update(){}})')
     s=s.replace('const scene=new T.Scene()','const scene=globalThis.tierScene=new T.Scene()')
     res.end(s);return
   }
@@ -71,7 +71,7 @@ try{
     await p.goto(url+'?demo='+id+'&mode=challenge&map=04&room=2',{waitUntil:'domcontentloaded'})
     await p.waitForSelector('body.ready',{timeout:120000});await has(id,'lite')
     assert(await p.locator('#demoFace').isVisible())
-    assert.equal(await p.locator('#demoFight:visible,#demoFlourish:visible,#guestPractice:visible').count(),0)
+    assert.equal(await p.locator('#demoFight:visible,#demoFlourish:visible,#guestPractice:visible').count(),id==='sakuya'?2:0)
     const expression=()=>p.evaluate(({material,offset})=>{
       let face
       window.tierScene.traverseVisible(o=>{if(o.material?.name===material)face=o.morphTargetInfluences})
@@ -108,6 +108,14 @@ try{
       await p.locator('#demoFace').click();assert.equal(await expression(),n)
     }
     await preset('0');await has(id,'lite');assert.equal(await expression(),first)
+    if(id==='sakuya'){
+      await p.locator('#demoFight').click()
+      await p.locator('#demoFlourish').click()
+      await p.waitForSelector('body.sakuya-film')
+      await p.locator('#demoFlourish').click()
+      await p.waitForSelector('body.sakuya-film',{state:'detached'})
+      assert.deepEqual(await visible(),['lite'])
+    }
     assert(await p.evaluate(keys=>keys.every(k=>localStorage.getItem(k)==='untouched'&&!localStorage.getItem(k+'.backup')),slots))
     await p.locator('#leaveTour').click()
     await p.waitForURL(u=>!u.searchParams.has('demo')&&u.searchParams.get('mode')==='challenge',{waitUntil:'commit'})

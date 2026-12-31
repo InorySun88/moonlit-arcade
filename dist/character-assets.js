@@ -3,13 +3,19 @@ export const characterAssets={
   fujino:'Fujino', yae:'Yae', sosuke:'Sosuke', yayoi:'Yayoi', akari:'Akari', tsubaki:'Tsubaki',
   sakuya:'Sakuya', v7:'V7',
   makoto:'Makoto', juzo:'Juzo',
+  makoto_duel:'MakotoDuel',
+  raid_vesperlich:'Vesperlich', raid_rimepyre:'Rimepyre',
+  raid_tidemaw:'Tidemaw',
+  raid_bellwarden:'Bellwarden',
   moonbreaker:'Moonbreaker', lord_1:'Rider', lord_2:'Bishop', lord_3:'Ziwei', lord_4:'Huansha', lord_5:'Hailongji',
   lord_6:'Qiangwei', lord_7:'Jinri', lord_8:'Chifei',
   court_ember:'Ember', court_thread:'Thread', court_tide:'Tide', court_frost:'Frost'
 }
 // Standalone portrait tours have authored facial clips, but no playable fallback rig.
 export const standingGuests={
-  sakuya:{english:'Sakuya',name:'雨宫朔夜',clips:['Idle','Expressions']},
+  fujino:{english:'Fujino',name:'藤乃',clips:['Lion Oath','Salute','Walk','Run','Draw','Guard','Cleave','Sweep','Rise','Recover','Oathbreaker']},
+  sakuya:{english:'Sakuya',name:'雨宫朔夜',clips:['Idle','Expressions','Walk','Run','katana_basic',
+    'katana_combo','katana_leap','katana_lotus_spark','katana_mirror_split','ThousandLeaves']},
   v7:{english:'Ritsu',name:'月城律',firstExpression:2,clips:['Tender','Severe','Mock','Disdain','Fury','Laugh','Shock','Grief']},
   makoto:{english:'Makoto',name:'月城真',firstExpression:5,clips:['E01','E02','E03','E04','E05','E06','E07','E08']}
 }

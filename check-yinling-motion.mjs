@@ -93,6 +93,7 @@ const worst={},note=(family,key,value,name)=>{
   const w=(worst[family]??={})
   if(!w[key]||value>w[key][0])w[key]=[+value.toFixed(3),name]
 }
+const played=new Set()
 let frames=0
 for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [reaches[c.family]||0,2.9]){
   const {family}=c,name=`${school}/${c.id}${c.form?'#'+c.form:''} ${c.move}`,landing=c.ranged?2.9:reaches[family]
@@ -125,7 +126,8 @@ for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [r
   let before=null,clock=1
   const frame=(age,strike)=>{
     const arc=strike&&c.form!==5?arcAt(c,age):null,g=arc?gesture(c,age):null
-    const feet=strike?steps(c,age,g):null
+    const feet=strike?steps(c,age,g,hero):null
+    if(feet?.strikeClip)played.add(feet.strikeClip)
     const flour=(t,a,b,d,e)=>fade(t,a,b)*(1-fade(t,d,e))
     const gather=drawCut&&strike?flour(age,0,first*.284,first-.143,first-.023):0,pivot=feet?.pivot||gather
     const sheath=!strike?null:c.form===5?drawLength(age):gather?.073+.927*fade(age,first-.147,first-.045):feet?.pivot?feet.drawn:null
@@ -179,6 +181,7 @@ const limits={sunk:.004,floating:.01,tipInFloor:0,short:0,beside:.56,handSpeed:2
 for(const [family,w] of Object.entries(worst))for(const [key,[value,name]] of Object.entries(w))
   assert(value<=limits[key],`${family} ${key} ${value} > ${limits[key]} in ${name}`)
 if(only){console.log('PASS '+only+': '+clips.filter(([,c])=>c.family===only).length+' clips');process.exit(0)}
+if(runtime)assert.equal(played.size,13,'all equipped strikes reached in practice')
 assert.deepEqual(Object.keys(worst).sort(),[...families].sort(),'every weapon was played')
 console.log(`Yinling's ${runtime?'Blender body':'procedural body'} motion: ${clips.length} clips, ${frames} frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.`)
 

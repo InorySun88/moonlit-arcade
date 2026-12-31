@@ -28,9 +28,8 @@ jobs:
     outputs:
       policy: ${{ steps.assets.outcome }}
     steps:
-      # Policy evaluates the complete Git trees/history by SHA. Locally it opens
-      # just its JavaScript imports and the registered final runtime model bytes.
-      # Keep wildcard paths so newly registered characters/packed parts are present.
+      # The verifier walks complete pinned trees/history. Fetch final model bytes
+      # by blob ID only for changed, registered pairs (including all their parts).
       - uses: actions/checkout@v7
         id: checkout
         with:
@@ -41,10 +40,6 @@ jobs:
             /check-runtime-assets.mjs
             /makoto-runtime-release.mjs
             /dist/character-assets.js
-            /dist/art/cast/*.glb
-            /dist/art/cast/*.glb.gz.*
-            /dist/art/yinling/*.glb
-            /dist/art/yinling/*.glb.gz.*
           persist-credentials: false
       - &verify_revision
         id: revision
@@ -106,27 +101,60 @@ jobs:
         run: node check-retired-save-webdriver.mjs
         timeout-minutes: 8
 
-  quota_browser:
-    name: 退役后配额告警与恢复浏览器
+  # Isolated browser contexts exercise one mode per runner. Keep BOTH modes' real
+  # v6 archives and the preferences in each shard. Only all-cards owns the new-game failure.
+  quota_challenge:
+    name: 退役后配额告警与恢复浏览器（闯关）
     needs: asset_policy
     if: *policy_passed
     runs-on: ubuntu-latest
     timeout-minutes: 28
     outputs:
       quota: ${{ steps.quota.outcome }}
+      cases: ${{ steps.quota.outputs.cases }}
     steps:
-      - *tested_checkout
+      - &quota_checkout
+        uses: actions/checkout@v7
+        id: checkout
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*.mjs
+            /package.json
+            /dist/
+            !/dist/music/*
+            /dist/music/tracks.js
+          persist-credentials: false
       - *verify_revision
       - *node_26
-      - name: 退役后配额告警与恢复真实浏览器验收
+      - name: 真实闯关配额失败、继续与恢复
         id: quota
-        run: node check-retired-save-webdriver.mjs --quota
+        run: node check-retired-save-webdriver.mjs --quota=challenge
+        timeout-minutes: 20
+
+  quota_all_cards:
+    name: 退役后配额告警与恢复浏览器（全卡及首次存档）
+    needs: asset_policy
+    if: *policy_passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    outputs:
+      quota: ${{ steps.quota.outcome }}
+      cases: ${{ steps.quota.outputs.cases }}
+    steps:
+      - *quota_checkout
+      - *verify_revision
+      - *node_26
+      - name: 真实全卡配额失败、继续与恢复；首次存档失败
+        id: quota
+        run: node check-retired-save-webdriver.mjs --quota=all-cards
         timeout-minutes: 20
 
   # Keep this protected check unconditional. Skipping a job can look like success on a PR.
   required:
     name: 必须通过
-    needs: [asset_policy, node_retired, quota_browser]
+    needs: [asset_policy, node_retired, quota_challenge, quota_all_cards]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -137,32 +165,42 @@ jobs:
         env:
           ASSET_JOB: ${{ needs.asset_policy.result }}
           NODE_JOB: ${{ needs.node_retired.result }}
-          QUOTA_JOB: ${{ needs.quota_browser.result }}
+          CHALLENGE_JOB: ${{ needs.quota_challenge.result }}
+          ALL_CARDS_JOB: ${{ needs.quota_all_cards.result }}
           POLICY: ${{ needs.asset_policy.outputs.policy }}
           SUITE: ${{ needs.node_retired.outputs.suite }}
           RETIRED: ${{ needs.node_retired.outputs.retired }}
-          QUOTA: ${{ needs.quota_browser.outputs.quota }}
+          CHALLENGE: ${{ needs.quota_challenge.outputs.quota }}
+          ALL_CARDS: ${{ needs.quota_all_cards.outputs.quota }}
+          CHALLENGE_CASES: ${{ needs.quota_challenge.outputs.cases }}
+          ALL_CARDS_CASES: ${{ needs.quota_all_cards.outputs.cases }}
         run: |
           import os
           from itertools import product
 
-          def gate(jobs, steps):
-              return jobs == ("success",) * 3 and steps == ("success",) * 4
+          expected_cases = ("challenge", "all-cards,first-failure")
 
-          # Negative controls exercise the same predicate as this run, including absent results.
-          jobs_ok, steps_ok = ("success",) * 3, ("success",) * 4
+          def gate(jobs, steps, cases):
+              return (jobs == ("success",) * 4 and steps == ("success",) * 5
+                      and cases == expected_cases)
+
+          jobs_ok, steps_ok = ("success",) * 4, ("success",) * 5
           possible = ("success", "failure", "cancelled", "skipped", "")
-          for row in product(possible, repeat=3):
-              assert gate(row, steps_ok) == all(x == "success" for x in row)
           for row in product(possible, repeat=4):
-              assert gate(jobs_ok, row) == all(x == "success" for x in row)
+              assert gate(row, steps_ok, expected_cases) == all(x == "success" for x in row)
+          for row in product(possible, repeat=5):
+              assert gate(jobs_ok, row, expected_cases) == all(x == "success" for x in row)
+          for row in product(("", "challenge", "all-cards", "first-failure",
+                              "all-cards,first-failure", "first-failure,first-failure"), repeat=2):
+              assert gate(jobs_ok, steps_ok, row) == (row == expected_cases)
 
           def results(names):
               return tuple(os.environ.get(key, "") for key in names.split())
-          jobs = results("ASSET_JOB NODE_JOB QUOTA_JOB")
-          steps = results("POLICY SUITE RETIRED QUOTA")
-          print(f"asset/node/quota jobs={jobs}; policy/suite/retired/quota steps={steps}")
-          raise SystemExit(0 if gate(jobs, steps) else 1)
+          jobs = results("ASSET_JOB NODE_JOB CHALLENGE_JOB ALL_CARDS_JOB")
+          steps = results("POLICY SUITE RETIRED CHALLENGE ALL_CARDS")
+          cases = results("CHALLENGE_CASES ALL_CARDS_CASES")
+          print(f"Required jobs={jobs}; steps={steps}; native quota cases={cases}")
+          raise SystemExit(0 if gate(jobs, steps, cases) else 1)
       - name: 拒绝已取消的工作流
         if: ${{ cancelled() }}
         run: exit 1

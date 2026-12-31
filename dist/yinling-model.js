@@ -68,6 +68,8 @@ function modelView(asset,driver){
   const obj=asset.scene,body=[],eyes=[],arms=[]
   const suit=wear(driver,obj,gaits.yinling,{clips:true}),{head}=suit.bones
   const find=name=>obj.getObjectByName(name),right=find('Skin'),left=find('Grip_L')
+  // Only the field rig carries equipment. The same hilt follows the active glove in both views.
+  const katana=find('CrimsonKatana')?.removeFromParent()
   obj.traverse(o=>{
     if(!o.isMesh)return
     o.frustumCulled=false;o.castShadow=!o.material.transparent;o.receiveShadow=true;o.layers.enable(2)
@@ -82,14 +84,21 @@ function modelView(asset,driver){
   // card IK and shared locomotion also write these same joints between samples.
   const rest=new Map(),takes=new Map(),q=new T.Quaternion(),v=new T.Vector3()
   for(const clip of asset.animations){
-    const tracks=clip.tracks.map(track=>{
+    const attack=obj.userData.attacks?.[clip.name]
+    let travel
+    const tracks=[]
+    for(const track of clip.tracks){
       const {nodeName,propertyName}=T.PropertyBinding.parseTrackName(track.name)
+      if(attack&&nodeName==='YinlingRig'&&propertyName==='position'){
+        travel=track.createInterpolant()
+        continue
+      }
       const to=find(nodeName)[propertyName]
       if(!Array.isArray(to)&&!rest.has(to))rest.set(to,to.clone())
-      return {to,sampler:track.createInterpolant(),
-        shared:/^(Hips|Spine|Chest|Neck|Head|(Left|Right)(UpLeg|Leg|Foot))$/.test(nodeName)}
-    })
-    takes.set(clip.name,{tracks,duration:clip.duration})
+      tracks.push({to,sampler:track.createInterpolant(),
+        shared:/^(Hips|Spine|Chest|Neck|Head|(Left|Right)(UpLeg|Leg|Foot))$/.test(nodeName)})
+    }
+    takes.set(clip.name,{tracks,duration:clip.duration,attack,travel})
   }
   for(const name of fieldClips)if(!takes.has(name))throw Error('Missing Yinling clip '+name)
   function reset(){
@@ -117,19 +126,22 @@ function modelView(asset,driver){
     grip.scale.setScalar(.01)
     grip.position.set(s*.0167,.0652,-.0147).applyQuaternion(grip.quaternion)
     weapon.add(grip)
+    if(!i&&katana){katana.visible=false;grip.add(katana)}
     const rotation=weapon.parent.quaternion.clone().multiply(grip.quaternion).invert()
     const shift=grip.position.clone().applyQuaternion(weapon.parent.quaternion).add(weapon.parent.position)
     return {limb,arm,start:arm.position.clone(),grip,rotation,shift,from:i?driver.offhand:driver.grip}
   })
   const {wrist,wristAt,reachHand}=weaponArms(obj,suit.pelvis,suit.legs,1)
   const inverse=new T.Quaternion(),wristWorld=new T.Quaternion(),shoulder=new T.Vector3()
-  function fromSolver(weight=1){
+  function fromSolver(weight=1,brace=0){
     suit.fight(weight)
     obj.getWorldQuaternion(wristWorld)
     inverse.copy(wristWorld).invert()
     for(const {limb,arm,from,rotation,shift} of sockets){
       from.getWorldQuaternion(wrist).premultiply(inverse).multiply(rotation)
       obj.worldToLocal(from.getWorldPosition(wristAt)).sub(v.copy(shift).applyQuaternion(wrist))
+      // Brace behind the curved blade without putting the palm through its edge.
+      if(from===driver.offhand)wristAt.z-=.11*brace
       // Let the shoulder follow the far hand when a two-handed card extends
       // past this model's shorter arm. Both grips stay on the same shaft.
       obj.worldToLocal(arm.getWorldPosition(shoulder))
@@ -172,14 +184,40 @@ function modelView(asset,driver){
     sample('Run',phase*takes.get('Run').duration,move*run*(1-.4*stairs),true)
     if(glimpse)expression()
   }
+  // Authored strikes already contain their own turns and airtime. Replace just
+  // the staging offsets. The approach, hit clock, camera and effects stay on the card.
+  function strikeSteps(c,t,feet){
+    const take=takes.get(c.id)
+    if(!take?.travel||c.form>1||c.family!==(c.id.startsWith('katana_')?'katana':'daggers'))return feet
+    const {beats}=take.attack,marks=c.track?.beats
+    // Alternate forms, follow-ups and shortened chains keep their existing choreography.
+    if(marks?.length!==beats.length||Math.abs(take.duration-c.span)>.001||beats.some((h,i)=>Math.abs(h-marks[i])>.001))return feet
+    const [x,y,z]=take.travel.evaluate(t)
+    feet.ahead=z;feet.side=-x;feet.lift=y;feet.air=feet.vault=clamp(y/.8,0,1)
+    feet.turn=feet.flip=feet.roll=0
+    feet.strikeClip=c.id
+    return feet
+  }
   function combat(pose){
-    // Card timing, guard, throws and both wrist targets come from the game driver.
     reset()
-    fromSolver()
-    const {family='katana',feet}=pose
+    const {family='katana',feet,kata}=pose
+    const key=feet?.strikeClip,take=takes.get(key)
+    if(take&&kata?.clip?.id===key){
+      const t=kata.age
+      sample(key,t)
+      const draw=take.attack.draw
+      const cover=draw?1-smooth(t,draw[0],draw[1])+smooth(t,draw[2],take.duration):0
+      // The wrist keys include both the grip change and the edge angle.
+      pose.trick=family==='katana'?{cover}:null
+      pose.offTrick=null
+      const gap=sockets[0].grip.parent.getWorldPosition(wristAt).distanceTo(sockets[1].grip.parent.getWorldPosition(shoulder))
+      morph(left,'Grip',family==='daggers'?1:1-smooth(gap,.18,.31))
+    }else{
+      fromSolver(1,family==='katana'&&!feet?.pivot?pose.guard:0)
+      morph(left,'Grip',['katana','whip','special'].includes(family)?0:1)
+      morph(left,'Sheath',feet?.pivot||0)
+    }
     morph(right,'Grip',1)
-    morph(left,'Grip',['katana','whip','special'].includes(family)?0:1)
-    morph(left,'Sheath',feet?.pivot||0)
     expression()
   }
   function first(on){
@@ -197,7 +235,7 @@ function modelView(asset,driver){
     once.setLoop(T.LoopOnce,1);once.clampWhenFinished=true;once.play()
     return {tick(dt,progress){player.update(dt);if(!finished)progress?.(once.time);return finished},stop(){player.stopAllAction();player.uncacheRoot(obj)}}
   }
-  return {obj,head,gait,combat,first,fromSolver,storyClip,grip:sockets[0].grip,offhand:sockets[1].grip}
+  return {obj,head,gait,combat,strikeSteps,first,fromSolver,storyClip,grip:sockets[0].grip,offhand:sockets[1].grip}
 }
 
 export function playableYinling(field,loadNear=()=>readYinling('near')){
@@ -244,7 +282,7 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
     fetchNear() // one in flight and at most one attempt per visit, never one per frame
   }
   return {
-    ...driver,grip:fieldView.grip,offhand:fieldView.offhand,get head(){return current.head},get bob(){return driver.bob},get blink(){return driver.blink},get stride(){return driver.stride},
+    ...driver,strikeSteps:fieldView.strikeSteps,grip:fieldView.grip,offhand:fieldView.offhand,get head(){return current.head},get bob(){return driver.bob},get blink(){return driver.blink},get stride(){return driver.stride},
     get modelRevision(){return revision},get modelLOD(){return current===fieldView?'field':'near'},detail,
     storyClip(name){
       if(!driver.rig.visible)return null
@@ -256,8 +294,8 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
       return {tick:clip.tick,stop(){clip.stop();current.first(first);detail(prior,false)}}
     },
     firstPerson(on){if(first!==!!on){first=!!on;current.first(first)}},
-    pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed){
-      const step=driver.pose(t,dt,speed,turn,look,tilt,ground,wish)
+    pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed,runReach=1){
+      const step=driver.pose(t,dt,speed,turn,look,tilt,ground,wish,runReach)
       restNear(dt)
       if(!driver.rig.visible)return step // e.g. Akari is borrowing the motion driver
       const glimpse=wantNear&&!wish?smooth(t%14,8,8.4)*(1-smooth(t%14,11.6,12)):0

@@ -6,7 +6,7 @@ import {relicArtUrl,watchRelicImages} from './relic-art.js'
 import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
 import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate,pendingCharge} from './combos.js'
-const bossRole=id=>id==='secret_0_3'||id==='secret_9_0'?'隐藏首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
+const bossRole=id=>id==='secret_0_3'||id==='secret_9_0'||id==='secret_8_3'?'隐藏首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
 const foeImage=id=>id==='lord_0'?'moonbreaker':id
 export const likeness=(id,contract=false)=>'./portraits/'+encodeURIComponent(contract?id:foeImage(id))+'.webp'
 export function showDesign(id){
@@ -220,14 +220,14 @@ export function createSatchel(trip,refresh,train){
     const data=sheet.querySelector('section')
     data.innerHTML='<small>'+html(regions[d.zone]?.name||'城堡')+'　/　'+role+'　·　击败 '+(record?.kills||0)+'</small>'+
       '<h2 id="foeName">'+html(d.name)+'</h2>'+
-      (id==='lord_0'?'<p>'+html(d.notes)+'</p>':'')+
+      (id==='lord_0'||d.winged?'<p>'+html(d.notes)+'</p>':'')+
       (d.bossRules?'<button class="designLink" aria-haspopup="dialog">角色设定图</button>':'')+
       '<p>'+(unit?'本场 Lv. '+unit.level:'基础数值')+'　生命 '+(unit?.maxhp||d.hp*(d.hpFactor||1))+'　基础攻击 '+stats.atk+'　基础防御 '+stats.def+'　基础速度 '+stats.speed+'</p>'+
       (soul?'<p>'+html((soul.n===0?'隐藏绯月首胜 · ':'领主首胜 · ')+catalog.cards[soul.id].name+'（解锁固定连段助战）')+'</p>':'')+
       '<article>'+(d.randomSkills||[]).map(m=>move('常规',m)).join('')+
       (d.bossRules?move('追击',{name:follow.name,description:'每回合首次追击加热 '+follow.heat+'%，造成 '+Math.round(follow.power*100)+'% 攻击力的伤害。'}):'')+
       (d.thresholds||[]).map(m=>move(Math.round(m.hp*100)+'% 转阶',{name:m.title+'　·　'+m.name,description:m.bonus+'。'+m.description})).join('')+
-      move('爆发',d.burstSkill)+'</article>'
+      move('爆发',d.burstSkill)+(d.winged?d.winged.randomSkills.map(m=>move('展翼',m)).join('')+move('展翼爆发',d.winged.burstSkill):'')+'</article>'
     if(d.bossRules)data.querySelector('.designLink').onclick=()=>showDesign(id)
     sheet.showModal()
     data.scrollTop=sheet.scrollTop=0
@@ -242,6 +242,7 @@ export function createSatchel(trip,refresh,train){
       const tasks=goals(b)
       const follow=G.court.pursuit(foe,b.turn),rate=coolingRate(s)
       const phase=foe.reflectionOf?'normal':G.bossArtPhase(s,foe,intent),limit=!foe.reflectionOf&&G.court.limit(b,foe),boss=!foe.reflectionOf&&b.monsterData[foe.monsterId]?.demoStats
+      const burst=boss?.winged&&G.court.exposed(foe)?boss.winged.burstSkill:boss?.burstSkill
       return '<div class="strip">'+btn+'</div><div class="scroll locker">'+
         action('portrait '+foe.monsterId+' '+phase,'<img alt="'+html(foe.name)+'" src="'+illustration(foe.monsterId,phase)+'"><small>查看立绘与招式</small>','foeArt')+
         '<h3>'+html(foe.name)+'　<span class="foeLevel">Lv. '+foe.level+'</span></h3>'+
@@ -251,8 +252,8 @@ export function createSatchel(trip,refresh,train){
         (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。'+(G.chargeHeld(b)?(foe.answer?'本回合不破盾，会先以「'+html(G.answerSkill(s,foe).name)+'」抢攻，这名首领预计造成 '+pendingCharge(s,b.heat,foe)+' 点伤害，未扣除我方护盾。':'')+'蓄力在下回合结束时放出，之前打破即可。':'本回合结束时，这名首领的蓄力连段预计造成 '+pendingCharge(s,b.heat,foe)+' 点伤害，未扣除我方护盾。')+'</p>':'')+
         (foe.shattered?'<p class="stageInfo">虚弱　蓄力已打断，本回合受到的伤害增加 '+G.court.vulnerability+'%。</p>':'')+
         (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击。结束回合时'+(G.willAnswer(b,foe)?'它会以「'+html(G.answerSkill(s,foe).name)+'」抢攻，然后':'它会')+'依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
-        (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'反击牌可迎击抢攻或蓄力。命中生盾按首领基础攻击计算。</p>':'')+
-        (boss?.bossRules&&boss.burstSkill&&foe.stage?.form!=='dying'?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
+        (boss?.bossRules?'<p>'+html(G.court.shieldRule(boss))+'反击牌可迎击抢攻或蓄力。命中生盾按首领基础攻击计算。</p>':'')+
+        (boss?.bossRules&&burst&&foe.stage?.form!=='dying'?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(burst.name)+' · '+html(burst.description)+'</p>':'')+
         (foe.reflectionOf?'<p>倒影　剩余 '+foe.turnsLeft+' 次出手　累计损失 '+foe.loss+' 点生命　预计返伤 '+Math.round(foe.loss*.15)+'</p>':'<p>下次行动　'+html(intent?.name)+'　'+html(intent?.description||'')+'</p>')+
         (!b.summon&&!foe.violet&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
         (tasks?'<h3>本轮挑战</h3>'+tasks:'')+

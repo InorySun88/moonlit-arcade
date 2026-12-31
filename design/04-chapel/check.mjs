@@ -9,6 +9,7 @@ import {readPainter} from '../../dist/district-painters.js'
 import {solidKit} from '../../dist/geometry.js'
 import {lighting} from '../../dist/light.js'
 import {sites} from '../../dist/chapel-plan.js'
+import {checkPavedWallCap} from '../check-paved-wall-cap.mjs'
 
 const url=file=>new URL(file,import.meta.url)
 const read=file=>readFileSync(url(file))
@@ -24,7 +25,9 @@ const journey=createJourney(JSON.parse(src('rules/world-map.json')),buildMap(JSO
 const map=journey.area(2),scene=new T.Scene()
 const kit=solidKit(JSON.parse(src('sculta.json')))
 await readPainter(2)
-const castle=buildCastle(scene,map,kit,lighting(scene,{}))
+const lights=lighting(scene,{}),castle=buildCastle(scene,map,kit,lights)
+// The floor at the front of the choir stalls used to fight the screen underneath.
+checkPavedWallCap(scene,castle,lights.surfaces,-15.20,58.24,-475.32,31.36)
 const plans=sites.map(({id,name})=>{
   const z=map.zones.get(id)
   assert(z.name.startsWith(name))

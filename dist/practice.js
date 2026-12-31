@@ -1,5 +1,7 @@
 import {G,catalog} from './rpg.js'
 import {regions} from './regions.js'
+import {vesperlich} from './rules/vesperlich.js'
+import {practiceRaidZones,isPracticeRaid} from './rules/practice-raids.js'
 import {disciplines} from './combos.js'
 export {disciplines}
 
@@ -7,18 +9,29 @@ export const opponents=regions.filter(r=>catalog.monsters['lord_'+r.id]).map(({i
   'lord_'+id,...(id?Array.from({length:10},(_,i)=>'mob_'+id+'_'+i):['secret_0_3',...G.court.roster]),
   ...[0,1,2].map(i=>'secret_'+id+'_'+i)
 ])
+opponents[8].splice(1,0,'secret_8_3')
 // The cellar has a single optional opponent and no lord or trials.
 opponents[9]=['secret_9_0']
+for(const [id,zone] of Object.entries(practiceRaidZones))opponents[zone].splice(1,0,id)
+
+// Keep the optional duelist out of player-facing previews until the campaign has met them.
+function revealed(player,id){
+  if(id!=='secret_8_3')return true
+  const entry=player?.bestiary?.[id]
+  return !!(entry?.seen||entry?.kills)
+}
+export const availableOpponents=(player,zone)=>(opponents[zone]||[]).filter(id=>revealed(player,id))
 
 // The curated butterfly demonstration sets up its two prerequisites each round.
 const seedButterfly=b=>Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
 
 // Run a single real opponent on a disposable copy. Never enter a campaign room.
-export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family],actor=null){
+export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family],actor=null,campaign=player){
   let state,style,opening,reserve,customTrial=false,target='court_frost',mode='infinite',stage=0
-  let bookHand
+  let bookHand,receipt
   function start(free,custom=false){
     const copy=structuredClone(player),k=disciplines[style].family
+    receipt=null
     customTrial=custom
     if(G.chapterOne.active(copy))throw Error('闯关档的演武场在击败裂城兽后开放')
     if(copy.campaignMode===G.arsenal.chapter.mode){
@@ -114,16 +127,19 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   }
   function choose(key){
     if(!Object.hasOwn(disciplines,key)||actor&&disciplines[key].family!==family)return
+    if(mode==='raid')mode='repeat'
     style=key
     start(true)
   }
   function match(id=target,health=mode,phase=stage){
-    if(!opponents.some(group=>group.includes(id))||!['infinite','repeat'].includes(health)||![0,1,2,3,4,5].includes(phase))return
+    if(!revealed(campaign,id)||!opponents.some(group=>group.includes(id))||![0,1,2,3,4,5].includes(phase))return
+    if(!['infinite','repeat','raid'].includes(health))return
+    if(health==='raid'&&(!isPracticeRaid(id)||actor?.freeOnly))health='repeat'
     target=id;mode=health;stage=phase
-    start(state.battle.freePractice,customTrial)
+    start(mode!=='raid'&&state.battle?.freePractice,customTrial)
   }
   function dispatch(action){
-    if(!['play','endTurn','selectEnemy'].includes(action.type))return {ok:false}
+    if(receipt||!state.battle||!['play','endTurn','selectEnemy'].includes(action.type))return {ok:false}
     const b=state.battle,from=b.events.length,turn=b.turn,played=b.hand[action.index]
     const res=G.dispatch(state,action)
     if(!res.ok)return res
@@ -131,7 +147,10 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     // The animation owns the full action batch. In disposable trials retain a
     // recent diagnostic tail; free practice already clears its buffer in restore().
     if(!b.freePractice&&b.events.length>128)b.events=b.events.slice(-64)
-    if(b.turn!==turn){
+    if(mode==='raid'){
+      if(!state.hp||!b.hp)receipt={raid:true,outcome:state.hp?'win':'lose',monster:b.name,zone:b.zone,turns:b.turn,
+        damageDealt:b.damageDealt,damageTaken:b.damageTaken,breaks:b.challengeStats.breaks}
+    }else if(b.turn!==turn){
       state.hp=state.maxhp
       if(b.freePractice&&style==='swarm')seedButterfly(b)
       if(b.freePractice&&style==='sleight')b.heat=75
@@ -144,8 +163,9 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   const preset=G.arsenal.preset(player,family,draft)
   choose(disciplines[preset]?preset:Object.keys(disciplines).find(k=>disciplines[k].family===family))
   return {actor,get state(){return state},dispatch,choose,match,deal(custom=customTrial){start(false,custom)},get style(){return style},
-    get trial(){return !state.battle.freePractice},get custom(){return customTrial},get opening(){return opening},get startPhase(){return stage},
-    current:()=>({type:target.startsWith('lord_')?'主Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'})}
+    get mode(){return mode},get receipt(){return receipt},get trial(){return !state.battle?.freePractice},get custom(){return customTrial},get opening(){return opening},get startPhase(){return stage},
+    // The library duel and bell warden use the offset lord stage; the dragon has its own bridge.
+    current:()=>({type:target.startsWith('lord_')||target===vesperlich.id||target==='raid_bellwarden'?'主Boss':isPracticeRaid(target)?'讨伐Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'})}
 }
 
 // Rebuild a clean round from the hero's deck draft or a guest's real school.
@@ -155,7 +175,7 @@ export function practiceRound(player,session,fighter,previous=null,seed){
   const source=actor?G.newGame(seed??(crypto.getRandomValues(new Uint32Array(1))[0]||178),'all-cards'):player
   const family=actor?.family||session.family
   const draft=actor?(actor.style?G.arsenal.presets[actor.style]:undefined):session.draft
-  const round=practice(source,family,draft,actor)
+  const round=practice(source,family,draft,actor,player)
   if(actor?.style&&round.style!==actor.style)round.choose(actor.style)
   if(previous){
     const b=previous.state.battle

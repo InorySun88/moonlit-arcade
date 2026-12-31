@@ -86,7 +86,17 @@ function costView(m,price){
   const until=step?mode==='heat'?'至上限':'至用尽':''
   return [(step?'每击':'')+name+amount+'%'+until,(mode==='vent'?'排':mode==='cool'?'降':'+')+amount]
 }
-export function cardRule(d,p){
+const zhText=(_en,zh)=>zh
+// Eligibility is tested on each incoming segment; a native Book activation
+// itself supplies Spirit, so a pre-cast empty gauge is not a reliable veto.
+const isshinNote=(b,p,t)=>!(b.refined>0||p.blade?.book&&p.blade.open)
+  ?t('No Refined Qi: evade only.','没有炼气：只闪避，不反击')
+  :!(b.bookGauge>0||p.blade?.book)
+    ?t('No Spirit: evade only.','没有气刃：只闪避，不反击')
+    :t('On each evade, spend 1 Refined Qi to counter all foes at '+Math.round(p.returnPower)+'% while Spirit and Refined Qi last.',
+       '有气刃和炼气时，每闪避一段消耗1层炼气，反击全体'+Math.round(p.returnPower)+'%')
+export const cardNote=(b,d,p,t=zhText)=>d.move?.book==='isshin'&&!p?.as&&Number.isFinite(p?.returnPower)?isshinNote(b,p,t):p?.note
+export function cardRule(d,p,t=zhText){
   if(d.mantle)return {label:'领主首胜 · 助战',text:'固定连段 · 不占用武器牌组'}
   if(d.link)return {label:(d.link.reset?'轮回':d.link.family?'定向':'随机')+' · 上限+100%（最高500%） · '+(d.link.keep?'保留已排热量':'重置已排热量'),text:''}
   const m=d.move
@@ -104,7 +114,9 @@ export function cardRule(d,p){
   }
   if(m.book==='link')return {label:d.school+' · 每击排热'+m.use+'%',badge:p?.linkVent?'排'+p.linkVent:'排'+m.use+'/击',text:'单体 · 每击'+m.power+'%',chain:accent(d)}
   if(m.book==='crown')return {label:'红莲流 · 焚苑送墓触发 · 未满热才升温100%',badge:'触发',text:'先洗回、加攻；已满热不追击',chain:accent(d)}
-  if(m.book==='isshin')return {label:'胧月流 · 反击 · 无热量费用',text:'结束回合，逐段必闪；反击消耗炼气',chain:accent(d)}
+  if(m.book==='isshin')return {label:t('Oboro · Counter · No heat cost','胧月流 · 反击 · 无热量费用'),
+    text:t('End turn and evade each incoming hit until your next turn. With Spirit, spend 1 Refined Qi per evaded hit to counter all foes.',
+      '结束回合，至下个己方回合逐段必闪。有气刃时，每段可消耗1层炼气反击全体。'),chain:accent(d)}
   const fin=finishTypes[m.finish]
   const role=m.ignition||m.thousand?'终结技':fin?.name||category(m)
   const price=p?.vent&&!m.copy?'种子 · 排热'+m.heat+'%':m.ignition?'每次升温'+m.heat+'%':m.thousand?'升温100%':fin?.cost||(m.use?'排热'+m.use+'%':m.counter?'无需热量':'升温'+m.heat+'%')
@@ -112,10 +124,13 @@ export function cardRule(d,p){
   const gain=m.gate||m.finish?'每排热10%增伤'+useBonus(m,10)+'%，至多'+useBonus(m,100)+'%':''
   const loss=m.counter?'保热、保增益，重启连段':m.finish?'削盾×3 · 衰减'+m.loss+'%':m.power?
     '衰减 '+m.open+'%起手 / '+m.loss+'%接段':m.cooling?'保热 · 加速散热':m.heat?'':'保热'
-  return {label:d.school+' · '+role+' · '+required+price,
+  const basic=m.book==='basic',heat=p?.delta??m.heat
+  const label=basic?t('Oboro · Attack · '+(p?'':'Opening ')+'heat +'+heat+'%',
+    d.school+' · '+role+' · '+(p?'':'起手')+'升温'+heat+'%'):d.school+' · '+role+' · '+required+price
+  return {label,
     text:[gain,fin?.step&&!m.thousand?(m.trueRelease?'满蓄每击全额，否则后续每击25%':'后续每击25%'):'',loss].filter(Boolean).join(' · '),chain:accent(d)}
 }
-export function forecast(b,d,p){
+export function forecast(b,d,p,t=zhText){
   if(p.invalid&&!p.choosing)return p.invalid
   if(d.move?.book==='crown')return '不能主动打出，须由焚苑从手中送墓'
   const lock=gaugeLock(b,d.move)||swarmLock(b,d.move)
@@ -138,6 +153,7 @@ export function forecast(b,d,p){
       p.sun!==b.sun?'日影 '+b.sun+' → '+p.sun:'',p.moon!==b.moon?'月影 '+b.moon+' → '+p.moon:'',
       p.consumeDouble?'新增槽值翻倍':'',p.overheat?'过热':''].filter(Boolean).join('　')||p.note||'热量不变'
   }
+  if(d.move?.book==='isshin')return t('End your turn; evade each incoming hit until your next turn.','结束回合，至下个己方回合逐段必闪')+' · '+isshinNote(b,p,t)
   if(d.move?.counter)return '迎击 · 增伤+'+p.counterBonus+'% · 保留热量'+b.heat+'%'
   if(d.link)return '热量 '+b.heat+'%　上限 '+b.heatCap+'% → '+p.heatCap+'%　已排热 '+b.heatUsed+'% → '+p.heatUsed+'%'
   const pay=p.payment
@@ -166,6 +182,7 @@ export function forecast(b,d,p){
         :'已满热，只洗回并加攻，不升温、不追击')
     }
   }
+  if(d.move?.book==='basic'&&!p.as)return t('Heat '+b.heat+'% → '+p.heat+'% / '+p.heatCap+'% · '+(p.overheat?'Overheat; venting still available':'Scale '+b.scale+'% → '+p.scale+'%'),quote)
   return quote
 }
 export function guide(){
@@ -427,6 +444,7 @@ function calculate(s,d,i,pick,blade,gear=1){
     if(m.book==='isshin')p.counterBonus=0
     p.returnPower=m.counter*(1+(blade?.bonus||0)/100)*(1+p.counterBonus/100)*(1+b.focus/100)
     p.note=(m.metric==='shield'?'盾值'+shield+' · 防反全体':'反击全体')+Math.round(p.returnPower)+'%'+(p.forceCrit?' · 必暴击':'')+(b.focus?' · 蓄力+'+b.focus+'%':'')
+    if(m.book==='isshin')p.note=isshinNote(b,p,zhText)
     if(m.metric==='dodge')p.note='闪避 · 反击攻击者'+Math.round(p.returnPower)+'%×'+p.hits+' · 必暴击'
   }
   const x=d.aspect&&b.morph?G.forms.preview(b,m):null

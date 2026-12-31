@@ -48,10 +48,10 @@ assert.equal(fixtures.filter(b=>b.original).length,289)
 assert.equal(furnishings.length,2099)
 assert.equal(walls.length,1772)
 assert.equal(spans.length,71)
-assert.equal(byType('战斗').length,39)
+assert.equal(byType('战斗').length,38)
 assert.equal(byType('精英').length,8)
 assert.equal(posts.length,15)
-assert.deepEqual(rooms.filter(z=>z.type.endsWith('Boss')).map(z=>z.id),[42,43,44,45])
+assert.deepEqual(rooms.filter(z=>z.type.endsWith('Boss')).map(z=>z.id),[35,42,43,44,45])
 for(const z of rooms){
   const group=z.fixtures.filter(b=>!b.original&&b.side==null)
   assert.deepEqual(group.slice(0,6).map(b=>b.model),suites[z.id][4].split(' '),z.name)
@@ -133,6 +133,8 @@ assert.equal(links,31352)
 assert.equal(doors,410)
 console.log('Walked',links,'directed links including',doors,'door and seam crossings. All 128 lock masks, switches and',posts.length,'patrol lanes passed.')
 
+// The lift test uses an admitted Keep, as in checkCastle. New entries need the south door first.
+run.state.roomExploration.chapterTwoSealRoute.legacyTowerMask|=1
 for(const port of map.ports){
   assert(run.travel(zone,point(port.cell),port.yaw).ok)
   if(port.room===0){

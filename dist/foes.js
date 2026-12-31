@@ -16,6 +16,7 @@ import {moonbreaker} from './moonbreaker.js'
 import {rimepyre} from './rimepyre.js'
 import {tidemaw} from './tidemaw.js'
 import {bellwarden} from './bellwarden.js'
+import {makotoDuel} from './makoto-duel.js'
 import {foxMotion} from './fox-motion.js'
 import {textiles} from './atelier.js'
 import {wardrobe} from './wardrobe.js'
@@ -214,6 +215,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   // Scarlet Moon still owns her summon, art tour and the side hall.
   if(scarlet&&roomSource)return moonbreaker(new T.Group(),roomSource,readModel,battleMaterial,pulse,ash,temper)
   if(id==='raid_rimepyre')return rimepyre(new T.Group(),readModel,battleMaterial,pulse,ash,temper)
+  if(id==='secret_8_3')return makotoDuel(new T.Group(),readModel,battleMaterial,pulse,ash,temper)
   for(const key of ['hide','wing','brocade','pearl']){
     // The lazy wing sheet is unused by Ember and Scarlet Moon.
     if(key==='wing'&&(id==='court_ember'||scarlet))continue
@@ -1122,7 +1124,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   }
   function actor(){
     return {root,pose,reel(b){blow=b},post,motion,height,lift,shade,energy,release,style,face,lordScale,
-      refreshSkin:skin?.refresh,restart,
+      refreshSkin:skin?.refresh,restart,get skin(){return skin},
       get hand(){return id==='lord_6'&&skin?.scene?.getObjectByName('Stem')||fallback?.hand||hand}}
   }
   return actor()

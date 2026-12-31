@@ -27,17 +27,17 @@ if(new URLSearchParams(location.search).get('save')!=='manage'){
   const preload=(rel,href)=>document.head.append(Object.assign(document.createElement('link'),{rel,href,...rel==='preload'&&{as:'fetch',crossOrigin:'anonymous'}}))
   const modules=`
 afterbreak altar-story archive-plan apparitions area armor armory atelier atlas avenue-map avenue-plan awakening ballroom-placements ballroom-plan breach-blast briar card-motions card-view
-cast-guests castle cellar-floor cellar-plan chapel-plan chapter-enemy-levels chapter-one chapter-two-route character-assets character-model clock-plan combos crown-plan crown-suites
+cast-guests castle cellar-floor cellar-plan chapel-plan chapter-enemy-levels chapter-one chapter-two-route character-assets character-model clock-plan combos court-impact court-mesh crown-plan crown-suites
 crypt-plan deck-editor district-loading district-painters districts duel encounter-risk face field-patrol field-post-chapters field-post-story field first-battle-hud first-battle foe-sheets foes
 footwork foundry-arrangements foundry-plan fox-motion fox friendship-dialog friendships fujino-assist fujino fullscreen garden-vine geometry ground-reflection hair
 hizuki-body hizuki-fur hizuki-gold hizuki-hair hizuki-silk hizuki juzo kata
-keep-plan knockdown landmarks language lash leap lift light locomotion locomotion-data magic mirror-actors moon-court moonbreaker bellwarden motifs music-box music/tracks observatory-collapse observatory-grilles observatory-walk outer-approach outer-arms outer-belfries outer-cellar
+keep-plan knockdown landmarks language lash leap lift light locomotion locomotion-data magic makoto-duel mirror-actors moon-court moonbreaker bellwarden motifs music-box music/tracks observatory-collapse observatory-grilles observatory-walk outer-approach outer-arms outer-belfries outer-cellar
 outer-chest-view outer-chests outer-crown outer-curtain outer-east outer-fittings outer-gate outer-gate-courts outer-mirrors outer-nave outer-vault-plan outer-wall-plan outer-wall
 performances play practice-roster practice regalia regions relic-art rimepyre rimepyre-bridge rpg skin-bounds
 routine-parts routines routines/bow routines/daggers routines/greatsword routines/hammer routines/katana routines/spear routines/special routines/whip
 royal-breach royal-collapse rules/arsenal rules/bellwarden rules/boss-phases rules/castellans rules/corridor-bosses rules/practice-raids rules/rimepyre
 rules/greatsword-book rules/incarnations rules/katana-book-data rules/katana-book rules/katana-schools rules/katana-spirit rules/lotus rules/mirror rules/party-assists rules/relics
-rules/resonance rules/sun rules/arts/hammer rules/arts/spear rules/arts/bow rules/arts/whip rules/arts/special rules/weapon-arts rules/tidemaw rules/vesperlich satchel save-slots save/manager sigils skybridge-gardens skybridge-plan sound spear-mark-preview stagecraft staging stair-gait story-actions story-portraits strikes tidemaw tidemaw-sluice tides-plan tower
+rules/resonance rules/sun rules/arts/hammer rules/arts/spear rules/arts/bow rules/arts/whip rules/arts/special rules/weapon-arts rules/tidemaw rules/vesperlich satchel save-slots save/manager sigils skybridge-gardens skybridge-plan sound spear-mark-preview stagecraft staging stair-ascent stair-gait star-frame story-actions story-portraits strikes thunder-footing tidemaw tidemaw-sluice tides-plan tower
 vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vesperlich vestments votive ward-clock ward-crown ward-west wardrobe workshop-fractures workshop-fragments workshop-ruins-paths workshop-ruins-plan workshop-ruins-view workshop-ruins yinling-model yinling
 `
   for(const name of modules.trim().split(/\s+/))preload('modulepreload','./'+name+'.js')
@@ -127,8 +127,20 @@ vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vesperlich vestments v
   <button id="demoRetry" aria-live="polite" hidden></button>
   <button id="demoFight" hidden>双刀演武</button>
   <button id="demoFlourish" hidden>刀镡合蝶</button>
+  <button id="demoTempest" hidden>岚影十字</button>
+  <button id="demoTrueTempest" hidden>真·岚影十字</button>
   <button id="guestPractice" hidden>返棘 · 试招</button>
 </div>
+<dialog id="tempest" aria-labelledby="tempestTitle">
+  <section></section>
+  <form method="dialog">
+    <strong id="tempestTitle"></strong>
+    <span role="status"></span>
+    <button type="button" disabled></button>
+    <input type="range" min="0" max="14" step="0.01" value="0" disabled>
+    <button type="submit"></button>
+  </form>
+</dialog>
 <div id="toast" role="status"></div>
 <div id="ballistaCue" role="status"></div>
 <div id="screenNotice" role="status" hidden><span></span> <a href="./" target="_blank" rel="noopener" hidden></a></div>
@@ -280,7 +292,7 @@ vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vesperlich vestments v
       <fieldset><legend>起始阶段</legend>
         <label><input type="radio" name="phase" value="0">满血</label>
         <label><input type="radio" name="phase" value="1">90%</label>
-        <label><input type="radio" name="phase" value="2">40% 战破</label>
+        <label><input type="radio" name="phase" value="2"><span id="breakPoint">40% 战破</span></label>
         <label><input type="radio" name="phase" value="4">狂暴</label>
         <label><input type="radio" name="phase" value="3">10%</label>
         <label><input type="radio" name="phase" value="5">垂死</label>

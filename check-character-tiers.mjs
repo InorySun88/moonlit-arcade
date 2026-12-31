@@ -27,7 +27,7 @@ const select=new EventTarget();select.value='1';bindModelQuality(select)
 const set=v=>{select.value=v;select.dispatchEvent(new Event('input'))}
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const until=async f=>{const end=Date.now()+30000;while(!f()){if(Date.now()>end)throw Error('timed out');await wait(20)}}
-// The standing tour drives facial expressions only. No steps or card motions.
+// The portrait, equipped hand and blade must survive each tier swap together.
 function checkSakuya(skin){
   const faces=[],head=skin.scene.getObjectByName('Head')
   skin.scene.traverse(o=>{if(o.morphTargetInfluences)faces.push(o)})
@@ -41,6 +41,28 @@ function checkSakuya(skin){
   }
   skin.sample('Idle',2.26)
   for(const face of faces)assert.equal(face.morphTargetInfluences[6],1,'Idle blink')
+  const node=name=>skin.scene.getObjectByName(name),blade=node('SakuyaKatana'),hand=node('RightHand')
+  assert.equal(blade.parent.parent.parent,hand)
+  assert.equal(node('BladeTip').parent,blade)
+  const {bones,boneInverses}=faces[0].skeleton
+  const rest=name=>new T.Vector3().setFromMatrixPosition(boneInverses[bones.indexOf(node(name))].clone().invert())
+  for(const side of ['Right','Left']){
+    const arm=rest(side+'Arm')
+    for(const joint of ['ForeArm','Hand']){
+      const p=rest(side+joint)
+      assert(Math.abs(arm.y-p.y)<1e-5&&Math.abs(arm.z-p.z)<1e-5&&Math.abs(arm.x-p.x)>.2)
+    }
+  }
+  const at=o=>o.getWorldPosition(new T.Vector3())
+  const cuts=skin.scene.userData.attacks
+  assert.equal(Object.keys(cuts).length,5)
+  for(const [name,{beats}] of Object.entries({...cuts,ThousandLeaves:{beats:[0,218/30,400/30]}})){
+    assert(skin.has(name))
+    for(const t of beats){
+      skin.sample(name,t)
+      assert(at(blade).distanceTo(at(hand))<.07&&at(node('BladeTip')).distanceTo(at(blade))>1.1,name)
+    }
+  }
 }
 // The standing tour drives facial expressions only. No steps or card motions.
 function checkMakoto(skin){
@@ -217,6 +239,36 @@ for(const id of Object.keys(characterAssets)){
     else if(id==='makoto')checkMakoto(skin)
     else if(id==='v7')checkV7(skin)
     else if(id==='juzo')checkJuzo(skin)
+    else if(id==='makoto_duel'){
+      const node=name=>skin.scene.getObjectByName(name)
+      const sword=node('Masamune'),face=node('Part_00'),wing=node('BlackWing')
+      assert.equal(sword.parent.name,'LeftWeapon')
+      assert.equal(sword.parent.parent.parent,node('LeftHand'))
+      assert.equal(sword.children[0],node('BladeTip'))
+      assert.equal(sword.geometry.index.count/3,429)
+      assert.equal(wing.geometry.index.count/3,500)
+      assert.equal(wing.skeleton.bones[0],face.skeleton.bones[0])
+      assert.equal(face.morphTargetInfluences.length,8)
+      let facial=0
+      skin.scene.traverse(o=>{if(o.isSkinnedMesh&&/^Part_0[0-7]$/.test(o.name))facial+=o.geometry.index.count/3})
+      assert.equal(facial,51840)
+      assert(n/3-facial<=4968)
+      const rest=name=>new T.Vector3().setFromMatrixPosition(face.skeleton.boneInverses[face.skeleton.bones.indexOf(node(name))].clone().invert())
+      for(const side of ['Left','Right']){
+        const shoulder=rest(side+'Arm'),hand=rest(side+'Hand')
+        assert(Math.abs(shoulder.y-hand.y)<1e-5&&Math.abs(shoulder.z-hand.z)<1e-5)
+        assert(Math.abs(shoulder.x-hand.x)>.5)
+      }
+      assert(rest('Mantle').x<0&&rest('LeftWing_00').x>0)
+      for(const [clip,t,open] of [['Idle',.1,false],['Ascend',18/68,false],['Ascend',19.1/68,true],['Eclipse',76/98,true],['Cut',.27,false]]){
+        skin.sample(clip,0,t)
+        skin.scene.updateMatrixWorld(true)
+        assert.equal(node('LeftWing_00').scale.x>.0001,open,clip)
+        const at=o=>o.getWorldPosition(new T.Vector3())
+        assert(at(node('BladeTip')).distanceTo(at(sword))>1.9,clip)
+        assert(at(sword).distanceTo(at(node('LeftHand')))<.11,clip)
+      }
+    }
     else{
       const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
       skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
@@ -755,6 +807,59 @@ let played=0,lent=0
     }
     assert(room>.1,'idle leaves its sphere: '+room)
     assert(meshes.every((o,i)=>o.frustumCulled&&o.boundingSphere.center.equals(centres[i])))
+    // Reuse the real field body, including its measured idle spheres, as the
+    // opening film does. The film must render her, not just the enemy, and
+    // return every mesh's original render state to the field.
+    const {lionOath}=await import('./dist/fujino/film.js')
+    const host=new T.Group(),opponent=characterModel('court_ember',host)
+    await opponent.start();assert(opponent.scene)
+    const actor=guide.skin.scene,options=meshes.map(o=>[o.material,o.frustumCulled])
+    const owner=actor.parent,serve=globalThis.fetch,load=T.TextureLoader.prototype.loadAsync
+    let target=null,viewport=new T.Vector4(0,0,960,540),seen=0,fail=false
+    const renderer={
+      localClippingEnabled:false,shadowMap:{needsUpdate:false},
+      getSize:v=>v.set(960,540),getPixelRatio:()=>1,
+      getRenderTarget:()=>target,setRenderTarget:v=>{target=v},
+      getViewport:v=>v.copy(viewport),setViewport:(...v)=>{if(v.length===1)viewport.copy(v[0]);else viewport.set(...v)},
+      render(scene,camera){
+        if(!scene.isScene)return
+        if(fail)throw Error('test film draw interruption')
+        scene.updateMatrixWorld(true);camera.updateMatrixWorld(true)
+        const point=actor.getObjectByName('head').getWorldPosition(new T.Vector3()).project(camera)
+        const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+        if(Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1){
+          seen++
+          assert(actor.visible&&meshes.some(o=>o.visible&&(!o.frustumCulled||frustum.intersectsObject(o))),'film culled the entire character in frame')
+        }
+        assert(meshes.every(o=>!o.frustumCulled),'film reuses the field idle bounds during an attack')
+      },
+      renderLists:{get:()=>({init(){},finish(){}})}
+    }
+    globalThis.fetch=(u,o)=>String(u).endsWith('/fujino-oath.bin')?
+      Promise.resolve(new Response(readFileSync(new URL('./dist/art/fujino-oath.bin',import.meta.url)))):serve(u,o)
+    T.TextureLoader.prototype.loadAsync=async()=>new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
+    let shot
+    function restored(){
+      assert.equal(actor.parent,owner);assert.equal(opponent.scene.parent,host)
+      assert(meshes.every((o,i)=>o.material===options[i][0]&&o.frustumCulled===options[i][1]))
+      assert.equal(renderer.localClippingEnabled,false);assert.equal(renderer.shadowMap.needsUpdate,false)
+      assert.equal(target,null)
+    }
+    try{
+      shot=await lionOath(renderer,new AbortController().signal,opponent)
+      for(const frame of [0,60,90,150,300,450,570,750,845]){
+        assert(shot.draw(guide.skin,frame/60,false));restored()
+      }
+      assert(seen>0)
+      fail=true
+      assert.throws(()=>shot.draw(guide.skin,1,false),/test film draw interruption/)
+      restored()
+    }finally{
+      shot?.dispose();globalThis.fetch=serve;T.TextureLoader.prototype.loadAsync=load
+      opponent.stop()
+    }
+    // Restore the field sample before the pre-existing ordinary assist test.
+    step(0)
     guide.assist(hero,new T.Vector3(2,0,0),1.5,{entry:1,kind:'assist',hits:[]},0,0)
     assert(meshes.every(o=>!o.frustumCulled))
     layer.children[0].removeFromParent()
@@ -774,6 +879,8 @@ let played=0,lent=0
   step(post);step(post);assert.equal(requested(),prior+1,'one visible return request')
   assert.equal(cast('lite'),lite,'keep the old body until the replacement arrives')
   await guide.arrive();assert(cast('full'));assert(!lite.parent)
+  set('1');await guide.arrive();assert(cast('lite'),'the opening cut waits for the new field body')
+  set('2');await guide.arrive();assert(cast('full'),'the opening cut joins the current upgrade')
   step(null);set('1');assert(!cast('full'),'release Full immediately even off-room')
   await until(()=>cast('lite'))
   // A queued support can be prepared outside her room; temporary null posts during
@@ -845,3 +952,4 @@ let played=0,lent=0
   globalThis.fetch=models
 }
 console.log('PASS: '+Object.keys(sizes).length+' real lightweight/full pairs, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')
+

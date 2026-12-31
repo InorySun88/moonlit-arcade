@@ -1,6 +1,7 @@
 import {installForge} from './royal-breach.js'
 import {installPassages,ruinLinks,fallPose,fallProx} from './workshop-ruins-paths.js'
 import {V} from './geometry.js'
+import {starFrame} from './star-frame.js'
 // Chapter 01 ruined workshop layout. Keep the real room/cell IDs, original actors, events and guards.
 // This file is map data and geometry only: no story, encounters, save or battle mutation.
 export const ruinsVersion='02'
@@ -16,8 +17,8 @@ export function cutPanels(x,z,half=3.8){
   for(let i=0;i<5;i++)for(let j=0;j<3;j++)if((i!==1&&i!==3)||j!==1)s.push([x+(xs[i]+xs[i+1])/2,z+(zs[j]+zs[j+1])/2,xs[i+1]-xs[i],zs[j+1]-zs[j]])
   return s
 }
-export function installRuins(zones,arches,w,block,walls,old=false){
-  const {flights,drops,broken,region,locate,exterior,fractures}=installPassages(zones,w,arches,walls,block,old),shafts=[],lifts=[]
+export function installRuins(zones,arches,w,block,walls,old=false,cacheReturns=true){
+  const {flights,drops,broken,region,locate,exterior,fractures}=installPassages(zones,w,arches,walls,block,old,cacheReturns),shafts=[],lifts=[]
   for(const {name,u,v,ids,low,high,reverse,color,material,bu,bv} of [
     old?{u:54,v:37,ids:[751,789,820,851]}:
     {name:'运料井回梯',u:51,v:35,ids:[756,783,811,845],low:756,high:783,bu:51,bv:35,reverse:false,color:0xf7b567,material:'forge'},
@@ -78,6 +79,10 @@ export function installRuins(zones,arches,w,block,walls,old=false){
   }
   for(const s of [-1,1])close(crest.x+s*(3.8+crest.half)/2,crest.z,(3.8-crest.half)/2,crest.run,1.02)
   const far=[489,491,495].map(id=>zones.get(id).cells[0]);w.ruins={shafts,drops,flights,lifts,broken,region,lookout,galleryGlimpse,starView,landmarks:far,exterior,fractures,cart,crest}
+  if(cacheReturns){
+    const frame=starFrame(locate(930,51,52),locate(910,54,52),walls,block)
+    w.ruins.clockFrame=frame;drops.push(frame.drop)
+  }
   installForge(w,arches,walls,block,locate)
   return w.ruins
 }

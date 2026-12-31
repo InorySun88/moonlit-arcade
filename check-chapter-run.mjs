@@ -121,7 +121,7 @@ function campaign(seed,kind,route){
     if(t.kind==='lord'){assert(s.bosses['0:26']);done=true;return}
     j.leave();const r=j.enter(p,0);assert(r?.ok!==false,r?.reason);pack()
   }
-  function step(t){return stepPoint(point(t),t)}
+  function step(t){return stepPoint({...point(t),y:j.map.floor(t.x,t.z,false,t.h)},t)}
   function stepPoint(target,t){
     const dx=target.x-p.x,dz=target.z-p.z,dist=Math.hypot(dx,dz)
     if(dist<1e-8)return

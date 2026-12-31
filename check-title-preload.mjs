@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {regions} from './dist/regions.js'
+import {workshopFittingHandoff} from './dist/castle.js'
 import {standingGuests} from './dist/character-assets.js'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
@@ -44,7 +45,7 @@ function attempt({failJSON,failMount,direct=false}={}){
     },
     readYinling:async()=>({scene:{traverse(){}}}),T:{Texture:class {},Group:group},
     json:async name=>{await plan.promise;if(name===failJSON)throw Error('missing '+name);return {}},
-    solidKit:()=>({}),lighting:()=>({surfaces:{}}),buildMap:()=>({area:{id:1},blocks:[],lift:{stops:[]}}),
+    solidKit:()=>({}),workshopFittingHandoff,lighting:()=>({surfaces:{}}),buildMap:()=>({area:{id:1},blocks:[],lift:{stops:[]}}),
     buildCastle(){mounts.push(1);if(failMount)throw Error('mount failed');return {}},atmosphere(){},
     scene:{add(){}},camera:{updateProjectionMatrix(){}},body:{dataset:{}},window:{},
     demo:null,mode:'challenge',saveSlot:()=>0,createJourney:(_rules,origin)=>({area:id=>{assert.equal(id,0);return origin}}),crypto:{getRandomValues:a=>a.fill(1)},

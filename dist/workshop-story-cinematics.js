@@ -382,8 +382,12 @@ export function createWorkshopCinematics({scene,camera,hero,tex,getMap,isFirstPe
  function fireImpact(s){
   if(s.applied||s.ctx.impactApplied)return
   if(!impactCues.has(s.cue)||!s.ctx.onImpact)throw Error('No story impact receiver: '+s.cue)
+  // The journey may durably commit the impact before remounting its scene.
+  // If the receiver throws afterwards, cleanup MUST preserve the new shore.
+  // Receivers which reject before committing still roll back the staging.
   s.applied=true
-  try{if(s.ctx.onImpact(s.cue)===false)throw Error('Workshop phase rejected: '+s.cue)}catch(e){s.applied=false;throw e}
+  let committed=false
+  try{if(s.ctx.onImpact(s.cue,()=>{committed=true})===false)throw Error('Workshop phase rejected: '+s.cue)}catch(e){s.applied=committed;throw e}
  }
  function play(cue,ctx){
   if(!Object.hasOwn(cues,cue)||current||ctx.signal?.aborted)return false

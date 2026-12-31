@@ -212,6 +212,33 @@ async function run({reduced=false,skipping=false,all=true}={}){
   q={completed:0,error:null};assert(cin.play('diverge',args('diverge',{signal:ctrl.signal})))
   await until(()=>cin.ready||!cin.active);for(let i=0;i<22;i++)cin.tick(1/30)
   assert(!near(p,start.x,start.z,.1));ctrl.abort();assert(!cin.active&&q.completed===0);assert(p.distanceTo(start)<1e-7)
+  // A true terrain receiver can fail after committing the new map/landing.
+  // Under two-stage ownership this must not rewind to the pre-blast center.
+  // The same receiver failing *before* commit must still roll back.
+  // Run the game's actual receiver, not a parallel implementation of the
+  // commit handshake. This also detects losing committed() during a refactor.
+  const game=readFileSync(new URL('./dist/game.js',import.meta.url),'utf8')
+  const first=game.indexOf('onImpact(_cue,committed){'),last=game.indexOf('          onJuzoArrived(',first)
+  assert(first>=0&&last>first,'actual workshop impact receiver')
+  const receiver=new Function('trip','player','mountArea','stamp','id','let yaw=0,currentRoom=-1,map=trip.map;return ({'+game.slice(first,last)+'}).onImpact')
+  for(const committed of [false,true]){
+   m=getMap(5);stage('diverge');const center=p.clone();let landed=null,attempts=0
+   q={completed:0,error:null}
+   const trip={get map(){return m},get place(){return {...landed,yaw:0}},workshopImpact(){
+    attempts++;assert(near(p,-12,-421),'the physical escape precedes impact')
+    if(!committed)return false
+    m=getMap(6);p.y=m.floor(p.x,p.z,false,p.y);landed=p.clone();return true
+   }}
+   const failMount=()=>{throw Error('controlled renderer failure')}
+   assert(cin.play('diverge',args('diverge',{onImpact:receiver(trip,p,failMount,()=>{},'party-strike')})))
+   assert(cin.skip());assert.match(q.error?.message||'',committed?/controlled renderer failure/:/剧情地形未能切换/)
+   assert(!cin.active&&q.completed===0&&attempts===1)
+   assert(p.distanceTo(committed?landed:center)<1e-7,'rollback follows the story commit, not renderer completion')
+   if(committed){assert(m.clear(p.x,p.z,.29,0,p.y));assert(Math.abs(p.y-m.floor(p.x,p.z,false,p.y))<1e-7)
+    await shot('diverge',{impactApplied:true,onImpact(){assert.fail('Retry re-fired committed impact')}},true);assert(p.distanceTo(landed)<1e-7)
+    assert(near(p,-12,-421))
+   }
+  }
   // A blocked crossing fails closed, never fabricates an arrival or scene-end.
   m=getMap(6);const walk=m.walk;m.walk=()=>{};q={completed:0,error:null}
   assert(cin.play('eastward-departure',args('eastward-departure')));cin.skip()

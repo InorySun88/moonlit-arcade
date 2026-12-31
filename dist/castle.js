@@ -613,13 +613,17 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
       return
     }
     const tread=length/count
+    // On the two Royal Forge sun stairs the metal and stone fronts were flush.
+    // Extend only the exposed metal face, leaving its back set into the riser.
+    const lip=sunStair ? .004 : 0
     const votive=region===1&&width>5&&z< -240&&x===0
     for(let i=0;i<count;i++){
       const inset=length-(i+.5)*tread
       // In the cellar each tread bears on solid masonry down to the lower floor.
       const skirt=(!region&&base<0||region===1&&large)?.16*i:0
       stone(x-inset*dx,base+.16*i+.071-skirt*.5,z-inset*dz,width+.126,.176+skirt,tread+.018,pale,r,sunStair?138:avenue&&width>5?302:skirt?99:46)
-      gold(cube,x-(inset+tread*.5)*dx,base+.16*i+.127,z-(inset+tread*.5)*dz,width,.019,.018,r,0xb49869,23)
+      const nose=inset+(tread+lip)*.5
+      gold(cube,x-nose*dx,base+.16*i+.127,z-nose*dz,width,.019,.018+lip,r,0xb49869,23)
       if(votive){
         const u=z+inset,y=base+i*.16
         box(0,y+.087,u,3.64,.177,tread+.031,m.carpet,0x9c2134,0,112)

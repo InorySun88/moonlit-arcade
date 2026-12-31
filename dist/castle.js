@@ -157,17 +157,47 @@ export function castlePlacementRows(layout,kit){
 // A one-mount ownership transfer of immutable stonework model recipes.
 // This belongs to one game's solid kit/material set; never share across games.
 // No placements, colliders, gate functions, mesh instances or old maps enter it.
+// The two actual south doors share these complete recipes (including the
+// low relief, material role, tint, footprint and light); tests compare both
+// real painters. Never share the other factories used in the chapel or nave.
+export const pairedFittingKeys=Object.freeze([
+  'anvil','arch','armillary','armor','banquet','barricade','basin','beast','bell','bellows','bench',
+  'blackseal','bottles','bower','brazier','bucket','cage','candelabrum','cask','censer','chain','chalice',
+  'chart','cistern','coffer','command','crescent','crown','davit','dryer','dummy','fallen','fan','flywheel',
+  'font','forge','funnel','gutter','harp','hearth','hide','hook','horn','hourglass','kettle','kiln',
+  'lantern','loom','mirror','needlework','organ','ossuary','pennant','pew','phase','pipe','portrait',
+  'press','pump','regulator','reliquary','rib','rigging','rope','rose','rubbing','ruin','saltvault',
+  'salute','screen','scroll','seal','shards','shelf','shield','shrine','shutter','silverurn','spears',
+  'spillway','spring','stained','standard','sunclock','tablet','tattered','telescope','throne','thurible',
+  'torn','trellis','urn','vane','vespers','waxpot','well','wheel','winch',
+])
+const pairedKeys=new Set(pairedFittingKeys)
+const boundaryPhase=layout=>layout.area.id===1||layout.area.id===0&&layout.workshopPhase===7
+export function pairedFittingBoundary(from,to,port,pos){
+  if(!from||!to||!boundaryPhase(from)||!boundaryPhase(to)||from.area.id===to.area.id||
+    !port||port.high||port.to!==to.area.id)return false
+  const outer=from.area.id===0?port.room:port.dest,avenue=from.area.id===1?port.room:port.dest
+  if(!(outer===56&&avenue===0||outer===534&&avenue===68))return false
+  const source=from.ports.find(p=>p===port||p.room===port.room&&p.dest===port.dest&&p.to===port.to&&p.cell===port.cell)
+  const target=to.ports.find(p=>p.room===port.dest&&p.dest===port.room&&p.to===from.area.id&&!p.high)
+  return !!(source&&target&&!source.high&&(!port.end||port.end===target.cell)&&to.at(pos.x,pos.z,pos.y)===target.cell)
+}
+
 export function workshopFittingHandoff(){
   let mounted
-  return function begin(layout,impact=false){
-    const phase=layout.area.id===0?layout.workshopPhase:null
-    let prior=impact&&phase!=null?mounted:null
-    let next=phase!=null&&phase<7?{recipes:new Map(),resources:new Set()}:null
+  return function begin(layout,impact=false,paired=false){
+    const id=layout.area.id,phase=id===0?layout.workshopPhase:null
+    const early=phase!=null&&phase<7,boundary=boundaryPhase(layout)
+    // Only use the previous active painter's resources. The earlier phases
+    // retain their own complete recipe list for the original story handoff.
+    let prior=(impact&&phase!=null&&mounted?.early||
+      paired&&boundary&&mounted?.boundary&&mounted.id!==id)?mounted:null
+    let next=early||boundary?{id,early,boundary,recipes:new Map(),resources:new Set()}:null
     mounted=null
     if(!prior&&!next)return null
     const claimed=new Set()
     function register(key,entry){
-      if(!next)return
+      if(!next||!early&&!pairedKeys.has(key))return
       next.recipes.set(key,entry)
       for(const {g} of entry.model.meshes)next.resources.add(g)
       for(const [,low] of entry.lods)next.resources.add(low)
@@ -186,7 +216,7 @@ export function workshopFittingHandoff(){
             register(key,entry)
           }else{
             model=bake(key)
-            if(next){
+            if(next&&(early||pairedKeys.has(key))){
               const lods=[]
               for(const {g} of model.meshes)if(proxies.has(g))lods.push([g,proxies.get(g)])
               register(key,{model,lods})

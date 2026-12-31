@@ -37,7 +37,7 @@ import {rise} from './tower.js'
 import {regions} from './regions.js'
 import {liftCar} from './lift.js'
 import {atlas,floorAt,floorLabel,minimap} from './atlas.js'
-import {buildCastle,worldMaps,workshopFittingHandoff} from './castle.js'
+import {buildCastle,worldMaps,workshopFittingHandoff,pairedFittingBoundary} from './castle.js'
 import {readPainter,preloadSavedPainters} from './district-painters.js'
 import {districtLoading} from './district-loading.js'
 import {lighting,pipeline,atmosphere} from './light.js'
@@ -162,9 +162,9 @@ async function boot(){
     }finally{disposeArea(group)}
   }
   function mount(area){return mountArea(area,false)}
-  function mountArea(area,impact){
+  function mountArea(area,impact,boundary=false){
     if(map===area&&failedWorkshopMount!==area)return
-    const fittings=beginFittings(area,impact)
+    const fittings=beginFittings(area,impact,boundary)
     let complete=false
     try{
       const garbage=disposeArea(layer,fittings?.held)
@@ -194,7 +194,7 @@ async function boot(){
       lift=map.lift.stops.length&&liftCar(layer,map,kit)
       complete=true;failedWorkshopMount=null
     }finally{
-      if(!complete&&(impact||fittings||failedWorkshopMount===area)){
+      if(!complete&&(impact||boundary||fittings?.held||area.area.id===0&&area.workshopPhase!=null&&area.workshopPhase<7||failedWorkshopMount===area)){
         // A partial build may contain both transferred and new geometry.
         // Release the new resources here; the handoff owns its held set.
         disposeArea(layer,fittings?.held)
@@ -560,9 +560,10 @@ async function boot(){
   const direct=$('direct')
   const persist=()=>{if(!failedWorkshopMount&&!workshopLoading&&!workshopCinematic?.active&&!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
   addEventListener('pagehide',persist)
-  const reset=(saved,area=trip.map)=>{
+  const reset=(saved,area=trip.map,boundary=false)=>{
     climbStairs.cancel()
-    mount(area)
+    if(boundary)mountArea(area,false,true)
+    else mount(area)
     vista=null
     yaw=saved.yaw
     const entry=map.at(saved.x,saved.z,saved.y)
@@ -1944,11 +1945,41 @@ async function boot(){
         reset({...pos,yaw:facing},area)
         setView('walk')
       }else{
+        const boundary=method==='paired'&&!demo&&!tour&&view==='walk'&&map===trip.map&&
+          (map.area.id===0&&map.workshopPhase===7&&area.area.id===1||
+           map.area.id===1&&area.area.id===0&&area.workshopPhase===7)&&
+          pairedFittingBoundary(map,area,trip.passage(),pos)
         const result=trip.travel(area.area.id,pos,facing,method)
         if(!result?.ok)return hint(result?.reason||'无法前往')
-        reset({...pos,yaw:facing})
-        if(trip.state.battle)play.begin()
-        else play.fieldUI()
+        const arrived=()=>{
+          if(trip.state.battle)play.begin()
+          else play.fieldUI()
+        }
+        if(boundary){
+          // Travel already committed the destination, risk and receipts. A
+          // renderer Retry can rebuild, never cross the gate a second time.
+          const rebuild=handoff=>{
+            try{reset(trip.place,trip.map,handoff)}
+            catch(error){
+              failedWorkshopMount=trip.map
+              player.copy(trip.place);yaw=trip.place.yaw
+              hero.root.position.copy(player)
+              throw error
+            }
+          }
+          try{rebuild(true)}
+          catch(error){
+            console.warn('Paired district mount:',error)
+            regionLoading.recover(()=>{
+              rebuild(false)
+            },()=>{
+              arrived()
+              if(trip.current().type!=='主Boss')hint(name)
+            })
+            return
+          }
+        }else reset({...pos,yaw:facing})
+        arrived()
       }
       if(visit||trip.current().type!=='主Boss')hint(name)
     }

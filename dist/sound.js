@@ -88,6 +88,25 @@ export function ambience(music){
     },9000)
   }
   return {
+    get enabled(){return on},
+    // A gesture can be interrupted or paused. Rejoin it at the current movie frame.
+    clip(bytes){
+      let buffer,source,started
+      ctx.decodeAudioData(bytes.slice(0)).then(data=>{buffer=data},()=>{})
+      function stop(){
+        if(source){source.stop();source.disconnect();tails.delete(source);source=null}
+      }
+      function sync(t){
+        if(!on||asleep)return stop()
+        if(!buffer||t>=buffer.duration)return
+        if(source&&Math.abs(ctx.currentTime-started-t)<.12)return
+        stop()
+        source=ctx.createBufferSource();source.buffer=buffer;source.connect(master)
+        started=ctx.currentTime-t
+        source.start(0,t);tail(source,started+buffer.duration)
+      }
+      return {sync,stop}
+    },
     toggle(){
       return serial(async()=>{
         if(!ctx)start()

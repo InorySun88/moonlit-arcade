@@ -134,25 +134,29 @@ function chapelSurvey(area,here,txt){
   </svg>`
 }
 
-// The road only changes with a gate, so reopening the map reuses it.
+// Reuse the road between gate changes unless standing at a doorway changes the Avenue objective.
 const roads=new WeakMap()
 export function mainRoad(area){
   const plan=area.curtain||area.avenuePlan
   if(!plan)return
   const state=plan.devices.map(g=>g.open?'1':'0').join('')+(plan.observatory?plan.revision:'')+':'+(area.routeRevision?.()||0)
+  const target=area.avenuePlan?area.routeTarget?.():undefined
   let last=roads.get(area)
-  if(last?.state!==state)roads.set(area,last={state,road:traceRoad(area)})
+  if(!last||last.state!==state||last.target!==target)roads.set(area,last={state,target,road:traceRoad(area,target)})
   return last.road
 }
-function traceRoad(area){
+function traceRoad(area,avenueTarget){
+  // The entire current main route is inside the shattered forecourt; the
+  // minimap draws its measured turns, while the overview highlights its room.
+  if(area.curtain?.story?.split&&!area.curtain.story.astrology)return new Set([area.curtain.storyEntrance.cell.id])
   const cart=area.curtain?.ruins?.forge
   if(cart&&!cart.open&&!area.curtain.clock.open&&area.curtain.breach.open){
-    const goal=cart.seen?cart.trigger:cart.watch,way=wallDirections(area,goal)
+    const goal=cart.seen?cart.release.trigger:cart.watch,way=wallDirections(area,goal)
     const road=new Set()
     for(let t=cart.seen?cart.watch:area.curtain.breach.trigger;t;t=way.get(t)?.to)road.add(t.id)
     return road
   }
-  const current=area.routeTarget?.(area.zones.get(0).center)
+  const current=area.avenuePlan?avenueTarget:area.routeTarget?.(area.zones.get(0).center)
   if(current===null)return new Set() // Completed Avenue route: no active road to highlight.
   const goal=current||area.curtain?.gate.trigger||area.zones.get(43).center
   const tree=wallDirections(area,goal,!area.curtain||area.curtain.clock.open)

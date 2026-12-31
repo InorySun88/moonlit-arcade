@@ -55,7 +55,8 @@ const stock={
 // the very edges used by collision, including the flights below street level.
 function precinct(parts,service){
   const {layout,m,kit:k,box,put,cube,cap,drum,disc,ring,arch,lanterns,candles}=parts
-  const build=wallFittings(parts),bays=new Map()
+  const bake=wallFittings({...parts,packJoinery:true}),bays=new Map()
+  const build=parts.workshopFittings?.bind(bake,parts.proxies)??bake
   // The receiving rooms use only part of the cellar's arcade set. Resolve each
   // model in the shared workshop when placing its first bay, still during build.
   const vaultWall=arcades({

@@ -1,6 +1,7 @@
 // Run with node design/06-foundry/check.mjs from the worktree.
 import {arrangements} from '../../dist/foundry-arrangements.js'
 import {buildCentres} from '../../dist/foundry-centres.js'
+import {checkPavedWallCap} from '../check-paved-wall-cap.mjs'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
@@ -21,6 +22,8 @@ const trip=createJourney(data('rules/world-map.json'),buildMap(data('area.json')
 const a=trip.area(11),scene=new T.Scene()
 const kit=solidKit(data('sculta.json')),lights=lighting(scene,{})
 const model=buildCastle(scene,a,kit,lights)
+// Counterweight forecourt, looking down at the suspended cage shaft.
+checkPavedWallCap(scene,model,lights.surfaces,368.27,0,-995.60,-20)
 const {devices,plan,views}=a.survey,center=id=>a.zones.get(id).center
 console.log(a.tiles.size,'tiles',a.steps.length,'stairs',a.blocks.length,'blocks',a.arches.length,'arches')
 const closed=directions(center(0))

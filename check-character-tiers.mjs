@@ -27,7 +27,7 @@ const select=new EventTarget();select.value='1';bindModelQuality(select)
 const set=v=>{select.value=v;select.dispatchEvent(new Event('input'))}
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const until=async f=>{const end=Date.now()+30000;while(!f()){if(Date.now()>end)throw Error('timed out');await wait(20)}}
-// The standing tour drives facial expressions only. No steps or card motions.
+// The portrait, equipped hand and blade must survive each tier swap together.
 function checkSakuya(skin){
   const faces=[],head=skin.scene.getObjectByName('Head')
   skin.scene.traverse(o=>{if(o.morphTargetInfluences)faces.push(o)})
@@ -41,6 +41,28 @@ function checkSakuya(skin){
   }
   skin.sample('Idle',2.26)
   for(const face of faces)assert.equal(face.morphTargetInfluences[6],1,'Idle blink')
+  const node=name=>skin.scene.getObjectByName(name),blade=node('SakuyaKatana'),hand=node('RightHand')
+  assert.equal(blade.parent.parent.parent,hand)
+  assert.equal(node('BladeTip').parent,blade)
+  const {bones,boneInverses}=faces[0].skeleton
+  const rest=name=>new T.Vector3().setFromMatrixPosition(boneInverses[bones.indexOf(node(name))].clone().invert())
+  for(const side of ['Right','Left']){
+    const arm=rest(side+'Arm')
+    for(const joint of ['ForeArm','Hand']){
+      const p=rest(side+joint)
+      assert(Math.abs(arm.y-p.y)<1e-5&&Math.abs(arm.z-p.z)<1e-5&&Math.abs(arm.x-p.x)>.2)
+    }
+  }
+  const at=o=>o.getWorldPosition(new T.Vector3())
+  const cuts=skin.scene.userData.attacks
+  assert.equal(Object.keys(cuts).length,5)
+  for(const [name,{beats}] of Object.entries({...cuts,ThousandLeaves:{beats:[0,218/30,400/30]}})){
+    assert(skin.has(name))
+    for(const t of beats){
+      skin.sample(name,t)
+      assert(at(blade).distanceTo(at(hand))<.07&&at(node('BladeTip')).distanceTo(at(blade))>1.1,name)
+    }
+  }
 }
 // The standing tour drives facial expressions only. No steps or card motions.
 function checkMakoto(skin){
@@ -785,6 +807,102 @@ let played=0,lent=0
     }
     assert(room>.1,'idle leaves its sphere: '+room)
     assert(meshes.every((o,i)=>o.frustumCulled&&o.boundingSphere.center.equals(centres[i])))
+    // Reuse the real field body, including its measured idle spheres, as the
+    // opening film does. The film must render her, not just the enemy, and
+    // return every mesh's original render state to the field.
+    const {lionOath}=await import('./dist/fujino/film.js')
+    const host=new T.Group(),opponent=characterModel('court_ember',host)
+    await opponent.start();assert(opponent.scene)
+    const actor=guide.skin.scene,options=meshes.map(o=>[o.material,o.frustumCulled])
+    const owner=actor.parent,serve=globalThis.fetch,load=T.TextureLoader.prototype.loadAsync
+    let target=null,viewport=new T.Vector4(0,0,960,540),seen=0,fail=false,sample
+    const renderer={
+      localClippingEnabled:false,shadowMap:{needsUpdate:false},
+      getSize:v=>v.set(960,540),getPixelRatio:()=>1,
+      getRenderTarget:()=>target,setRenderTarget:v=>{target=v},
+      getViewport:v=>v.copy(viewport),setViewport:(...v)=>{if(v.length===1)viewport.copy(v[0]);else viewport.set(...v)},
+      render(scene,camera){
+        if(!scene.isScene)return
+        if(fail)throw Error('test film draw interruption')
+        scene.updateMatrixWorld(true);camera.updateMatrixWorld(true)
+        const head=actor.getObjectByName('head'),lion=scene.getObjectByName('GoldenLion')
+        const spirit=lion.children[0].material.uniforms,mark=scene.getObjectByName('Roar')
+        const point=head.getWorldPosition(new T.Vector3())
+        sample={
+          distance:point.distanceTo(camera.position),
+          camera:[camera.fov,...camera.matrixWorld.elements],
+          root:actor.matrixWorld.elements[13],grip:actor.getObjectByName('Lionheart').matrixWorld.elements[13],
+          hand:actor.getObjectByName('left_hand').getWorldPosition(new T.Vector3()),
+          foeY:opponent.scene.matrixWorld.elements[13],foeZ:opponent.scene.matrixWorld.elements[14],
+          tip:new T.Vector3(0,-1.3498,0).applyMatrix4(actor.getObjectByName('Lionheart').matrixWorld),
+          size:lion.visible?lion.scale.x:0,position:lion.position.clone(),
+          plane:scene.getObjectByName('Airwall').parent.position.z,
+          jaw:spirit.jaw.value,decay:spirit.release.value,
+          roar:mark.visible,etch:mark.children[0].material.uniforms.release.value
+        }
+        point.project(camera)
+        const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+        if(Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1){
+          seen++
+          assert(actor.visible&&meshes.some(o=>o.visible&&(!o.frustumCulled||frustum.intersectsObject(o))),'film culled the entire character in frame')
+        }
+        assert(meshes.every(o=>!o.frustumCulled),'film reuses the field idle bounds during an attack')
+      },
+      renderLists:{get:()=>({init(){},finish(){}})}
+    }
+    globalThis.fetch=(u,o)=>String(u).endsWith('/fujino-oath.bin')?
+      Promise.resolve(new Response(readFileSync(new URL('./dist/art/fujino-oath.bin',import.meta.url)))):serve(u,o)
+    T.TextureLoader.prototype.loadAsync=async()=>new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
+    let shot
+    function restored(){
+      assert.equal(actor.parent,owner);assert.equal(opponent.scene.parent,host)
+      assert(meshes.every((o,i)=>o.material===options[i][0]&&o.frustumCulled===options[i][1]))
+      assert.equal(renderer.localClippingEnabled,false);assert.equal(renderer.shadowMap.needsUpdate,false)
+      assert.equal(target,null)
+    }
+    try{
+      shot=await lionOath(renderer,new AbortController().signal,opponent)
+      const draw=t=>{assert(shot.draw(guide.skin,t,false));restored();return sample}
+      for(const frame of [0,60,90,150,300,450,570,750])draw(frame/60)
+      const [open,drop,turn,slam,toss,first,second,strike]=shot.impacts
+      const [,,,,wall,openJaw,bite,fadeOut,wide,raise,plant,snap,touch,fang,brow,etched,end]=shot.closing
+      for(const [up,down] of [[open,drop],[turn,slam]]){
+        assert(draw((up+down)/2).foeY>.6&&draw(down).foeY>.3&&draw(down+.12).foeY<.02)
+      }
+      assert(draw(toss+.35).foeY>1.3,'cut to the charge at the top of the launch')
+      const a=draw(first),b=draw(second),wind=draw(strike-.1),hit=draw(strike)
+      for(const pose of [a,b,hit]){
+        assert(pose.foeY>.35&&Math.abs(pose.root)<.01&&pose.tip.y>pose.grip+.32,'grounded swing into an airborne target')
+      }
+      assert(a.size>0&&a.size<b.size&&a.position.z<b.position.z&&wind.position.z<hit.position.z)
+      const send=draw(strike+1/60)
+      assert(send.tip.distanceTo(hit.tip)>.4&&send.foeZ>hit.foeZ+.05&&send.foeY>hit.foeY+.05,'launch on the next frame')
+      for(let i=Math.round(strike*60);i<=Math.round(wall*60);i++){
+        const pass=draw(i/60)
+        assert(pass.distance>3&&pass.size>0&&Math.abs(pass.position.z-pass.foeZ)<1.6,'escort the target to the wall')
+      }
+      const crash=draw(wall),jaws=draw(openJaw),shut=draw(bite),ash=draw(fadeOut)
+      assert(crash.position.z===crash.plane&&crash.plane>hit.position.z+13)
+      assert(crash.jaw<.5&&jaws.jaw>1.5&&shut.jaw<-.45&&!shut.decay,'bite after the target is pinned')
+      assert(jaws.foeZ===crash.foeZ&&shut.foeZ===crash.foeZ&&ash.decay>.5&&!draw(wide).size)
+      const raised=draw(raise),planted=draw(plant),lift=draw(snap),lock=draw(touch)
+      assert(raised.tip.y>.2&&planted.tip.y<0&&planted.tip.distanceTo(lock.tip)<.002,'plant the blade before the salute')
+      assert(planted.hand.y<lift.hand.y&&!lift.roar&&lock.roar&&lift.hand.distanceTo(lock.hand)>.05)
+      const teeth=draw(fang),eyes=draw(brow),finish=draw(etched)
+      assert(lock.etch<.05&&teeth.etch>.3&&teeth.etch<eyes.etch&&finish.etch===1,'the lion is etched behind the pinned target')
+      assert.deepEqual({...lock,etch:finish.etch},finish,'hold the pose through the wall imprint')
+      assert.deepEqual(draw(end),finish,'cut on the completed imprint')
+      assert(!shot.draw(guide.skin,end+1/60,false))
+      assert(seen>0)
+      fail=true
+      assert.throws(()=>shot.draw(guide.skin,plant,false),/test film draw interruption/)
+      restored()
+    }finally{
+      shot?.dispose();globalThis.fetch=serve;T.TextureLoader.prototype.loadAsync=load
+      opponent.stop()
+    }
+    // Restore the field sample before the pre-existing ordinary assist test.
+    step(0)
     guide.assist(hero,new T.Vector3(2,0,0),1.5,{entry:1,kind:'assist',hits:[]},0,0)
     assert(meshes.every(o=>!o.frustumCulled))
     layer.children[0].removeFromParent()
@@ -804,6 +922,8 @@ let played=0,lent=0
   step(post);step(post);assert.equal(requested(),prior+1,'one visible return request')
   assert.equal(cast('lite'),lite,'keep the old body until the replacement arrives')
   await guide.arrive();assert(cast('full'));assert(!lite.parent)
+  set('1');await guide.arrive();assert(cast('lite'),'the opening cut waits for the new field body')
+  set('2');await guide.arrive();assert(cast('full'),'the opening cut joins the current upgrade')
   step(null);set('1');assert(!cast('full'),'release Full immediately even off-room')
   await until(()=>cast('lite'))
   // A queued support can be prepared outside her room; temporary null posts during
@@ -875,3 +995,4 @@ let played=0,lent=0
   globalThis.fetch=models
 }
 console.log('PASS: '+Object.keys(sizes).length+' real lightweight/full pairs, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')
+

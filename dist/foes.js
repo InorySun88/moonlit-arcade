@@ -138,7 +138,8 @@ export function scarletSurfaces(full){
   return assemble('lord_0',new Proxy({},{get:()=>placeholder}),full,true)
 }
 
-const fieldRiders=new WeakMap()
+// One live exploration owner per scene and audited room boss; no cross-map pool.
+const fieldRiders=new WeakMap(),fieldBishops=new WeakMap()
 
 function riderAttribute(a){
   return a?.isBufferAttribute&&!a.isInstancedBufferAttribute&&ArrayBuffer.isView(a.array)&&
@@ -159,7 +160,7 @@ function identical(a,b){
   return !(a.byteLength%4)||a[a.length-1]===b[b.length-1]
 }
 
-function pairRiderArrays(field,battle){
+function pairFallbackArrays(field,battle){
   if(field.length!==battle.length)return
   const edits=[],seen=new Set()
   for(let i=0;i<field.length;i++){
@@ -187,15 +188,17 @@ function pairRiderArrays(field,battle){
   for(const [attr,array] of edits)attr.array=array
 }
 
-function linkRiderFallback({scene,trip,role},tex,full,meshes){
-  if(trip?.map?.area?.id!==1||trip.current?.()?.id!==44)return
+function linkRoomFallback(id,{scene,trip,role},tex,full,meshes){
+  const area=trip?.map?.area?.id
+  const owners=id==='lord_1'&&area===1?fieldRiders:id==='lord_2'&&area===2?fieldBishops:null
+  if(!owners||!scene?.isScene||trip.current?.()?.id!==44)return
   if(role==='field'){
     const record={trip,map:trip.map,tex,full,meshes}
-    fieldRiders.set(scene,record)
-    return ()=>{if(fieldRiders.get(scene)===record)fieldRiders.delete(scene)}
+    owners.set(scene,record)
+    return ()=>{if(owners.get(scene)===record)owners.delete(scene)}
   }
-  const field=fieldRiders.get(scene)
-  if(role==='battle'&&field?.trip===trip&&field.map===trip.map&&field.tex===tex&&field.full===full)pairRiderArrays(field.meshes,meshes)
+  const field=owners.get(scene)
+  if(role==='battle'&&field?.trip===trip&&field.map===trip.map&&field.tex===tex&&field.full===full)pairFallbackArrays(field.meshes,meshes)
 }
 
 // The room-45 field actor stays mounted during its duel. Only join()'s fresh,
@@ -1062,7 +1065,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   batches.clear()
   if(remesh)return meshes
   const off=scarlet?followScarlet(meshes,full,conformSkirt):
-    id==='lord_1'&&roomSource?linkRiderFallback(roomSource,tex,full,meshes):null
+    roomSource&&(id==='lord_1'||id==='lord_2')?linkRoomFallback(id,roomSource,tex,full,meshes):null
   function battleMaterial(mat){
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()
     mat.customProgramCacheKey=()=>key+'-wraith'

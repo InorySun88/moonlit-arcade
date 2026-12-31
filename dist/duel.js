@@ -63,6 +63,8 @@ const enemyLayout=[
 ]
 // Presentation only: the rules already resolved the new wave and its targets.
 // Lanes approach from the rear of the arena; the prior roster is not retained.
+// Only these hand-built rigs can be restarted within a band of the postal ambush.
+const postalRigIds=new Set(['mob_0_0','mob_0_1','mob_0_2'])
 const entryDuration=.62,entryStagger=.055
 const waveTime=count=>entryDuration+Math.max(0,count-1)*entryStagger
 const waveStep=(elapsed,lane)=>Math.min(1,Math.max(0,(elapsed-lane*entryStagger)/entryDuration))
@@ -376,9 +378,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   let retreat=0,stance=0,poise=null,latched=false
   const s=()=>trip.state
-  function releaseActor(a){
-    a.release()
+  function releaseContact(a){
     a.shadow.geometry.dispose();a.shadow.material.dispose();a.shadow.removeFromParent()
+  }
+  function releaseActor(a){
+    a.release();releaseContact(a)
     actors.delete(a.key)
   }
   function clearActors(again){
@@ -509,6 +513,17 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const prepared=current?null:createFoe('lord_6',tex)
     return {prepared,ready:(current||prepared).refreshSkin()}
   }
+  function takePostalRig(id,units){
+    if(!postalRigIds.has(id))return
+    for(const old of actors.values()){
+      // A non-null skin (even one still loading), an image or a surviving ID
+      // must keep the usual path. Never transfer the old actor's battle flags.
+      if(old.id!==id||old.image||old.skin!==null||typeof old.restart!=='function'||
+        units.some(e=>e.instanceId===old.key))continue
+      actors.delete(old.key);releaseContact(old)
+      return old.restart()
+    }
+  }
   function placeEnemies(incoming,prepared){
     const b=incoming?{...s().battle,enemies:incoming,enemyIndex:0}:s().battle
     if(!b)return
@@ -519,6 +534,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       for(const c of b.clones||[])clones.add(c.id)
       party.set([...clones])
     }
+    const postal=incoming&&s().battle?.encounterContext?.fieldPostAmbush
     const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(incoming||b.waves?.length||b.wave>1?3:2,count-1)]
     let imageIndex=0
     for(const [i,e] of b.enemies.entries()){
@@ -531,7 +547,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(a?.id!==e.monsterId){
         if(a){a.release();a.shadow.removeFromParent()}
         const ready=e.monsterId==='lord_6'?prepared:e.monsterId==='lord_0'&&trip===campaign&&takeCourtBoss?.()
-        a=ready||createFoe(e.monsterId,tex,undefined,{scene,home,surfaces:lights.surfaces,trip,role:'battle'})
+        const restarted=postal&&takePostalRig(e.monsterId,b.enemies)
+        a=ready||restarted||createFoe(e.monsterId,tex,undefined,{scene,home,surfaces:lights.surfaces,trip,role:'battle'})
         a.id=e.monsterId;a.key=e.instanceId;a.shadow=contact()
         scene.add(a.root,a.shadow);actors.set(e.instanceId,a)
         a.home=V(...(line[i]||[1+i*.41,0,-1.96]))

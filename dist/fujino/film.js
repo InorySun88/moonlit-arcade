@@ -137,7 +137,7 @@ function ember(scene,{impacts,blasts,final,wall:[,,plane]},skin){
 }
 
 export async function lionOath(renderer,signal,opponent){
-  const data=await readOath(signal)
+  const data=await readOath(signal,!opponent)
   signal.throwIfAborted()
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,16/9,.028,450)
   const stage=arena(scene),sparks=particles(scene,data),target=opponent?ember(scene,data,opponent):stone(scene,data)

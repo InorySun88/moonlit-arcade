@@ -2,17 +2,39 @@ import * as T from '../vendor/three.js'
 
 // Header, texture bytes, then 20 half-floats per particle in separate byte planes.
 // Only the current frame is uploaded. Three's interleaved attributes share one buffer per draw.
-export async function readOath(signal){
-  const response=await fetch(new URL('../art/fujino-oath.bin',import.meta.url),{signal})
+async function packet(url,signal){
+  const response=await fetch(url,{signal})
   if(!response.ok)throw Error('狮誓破阵 '+response.status)
-  const bytes=new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+  const raw=new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
   signal.throwIfAborted()
-  let ptr=4+new DataView(bytes.buffer).getUint32(0,true)
-  const data=JSON.parse(new TextDecoder().decode(bytes.subarray(4,ptr)))
+  const start=4+new DataView(raw.buffer).getUint32(0,true)
+  return {data:JSON.parse(new TextDecoder().decode(raw.subarray(4,start))),bytes:raw.subarray(start)}
+}
+
+export async function readOath(signal,useStone=true){
+  signal.throwIfAborted()
+  // The tutorial borrows its live opponent. Only the standalone show needs the
+  // stone target's texture, mesh and its eighteen bone matrices on every frame.
+  const [{data,bytes},stone]=await Promise.all([
+    packet(new URL('../art/fujino-oath.bin',import.meta.url),signal),
+    useStone&&packet(new URL('../art/fujino-oath-stone.bin',import.meta.url),signal)
+  ])
+  const [geometry,texture,bones]=data.rock
+  if(stone){
+    const extra=stone.data
+    if(extra.image[0]!==stone.bytes.length||extra.bones.length!==data.frames.length||
+      extra.bones.some(row=>row.length!==bones*16))throw Error('石靶数据不完整')
+    data.shapes[geometry]=extra.shape
+    data.frames.forEach((f,i)=>{f[10]=extra.bones[i]})
+  }
+  let ptr=0
   const loader=new T.TextureLoader()
-  const maps=await Promise.all(data.images.map(async ([size,u,v,flip,space])=>{
-    const url=size&&URL.createObjectURL(new Blob([bytes.subarray(ptr,ptr+size)],{type:'image/webp'}))
-    ptr+=size
+  const maps=await Promise.all(data.images.map(async (entry,i)=>{
+    const replacement=stone&&i===texture
+    const [size,u,v,flip,space]=replacement?stone.data.image:entry
+    const image=replacement?stone.bytes:bytes.subarray(ptr,ptr+size)
+    ptr+=entry[0] // Only the core file contributes to the particle-plane offset.
+    const url=size&&URL.createObjectURL(new Blob([image],{type:'image/webp'}))
     try{
       const t=url?await loader.loadAsync(url):new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
       t.wrapS=u;t.wrapT=v;t.flipY=flip;t.colorSpace=space;t.needsUpdate=true
@@ -20,6 +42,7 @@ export async function readOath(signal){
     }finally{if(url)URL.revokeObjectURL(url)}
   }))
   signal.throwIfAborted()
+  if(stone)data.images[texture]=stone.data.image
   const count=(bytes.length-ptr)/40
   let total=0
   for(const frame of data.frames){
@@ -110,6 +133,10 @@ export function particles(scene,{shapes,maps,batches,rows}){
     for(let i=0;i<draws.length;i+=2){
       const {mesh,buffer}=parts[draws[i]],count=draws[i+1]
       buffer.array.set(rows.subarray(at,at+count*20));at+=count*20
+      // A first WebGL allocation uploads all capacity without clearing ranges.
+      // Replace, do not append, a pending range when several poses precede a draw.
+      buffer.clearUpdateRanges()
+      if(count<buffer.count)buffer.addUpdateRange(0,count*buffer.stride)
       buffer.needsUpdate=true;mesh.geometry.instanceCount=count
       mesh.visible=true;visible.push(mesh)
     }

@@ -146,6 +146,9 @@ export function mainRoad(area){
   return last.road
 }
 function traceRoad(area,avenueTarget){
+  // The entire current main route is inside the shattered forecourt; the
+  // minimap draws its measured turns, while the overview highlights its room.
+  if(area.curtain?.story?.split&&!area.curtain.story.astrology)return new Set([area.curtain.storyEntrance.cell.id])
   const cart=area.curtain?.ruins?.forge
   if(cart&&!cart.open&&!area.curtain.clock.open&&area.curtain.breach.open){
     const goal=cart.seen?cart.release.trigger:cart.watch,way=wallDirections(area,goal)

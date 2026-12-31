@@ -1,3 +1,4 @@
+import {storyCourtDetour,storyCourtPoints} from './workshop-story-route.js'
 import {forgeClueLines} from './royal-breach.js'
 import {makeObservatoryShutters} from './observatory-walk.js'
 import {cellarDirections} from './cellar-floor.js'
@@ -142,7 +143,9 @@ export function wallFloor(z){
 }
 
 // Finish the turn before pointing across a narrow stair rail or a door jamb.
-export function wallAim(p,t,to){
+export function wallAim(p,t,to,path){
+  const story=storyCourtPoints(path,p)
+  if(story!==null)return story[0]||null
   const slot=t.mailReturn
   if(slot?.open&&(t===slot.trigger?slot.back:slot.trigger)===to)
     return {x:slot.edge.x,z:Math.abs(p.x-slot.edge.x)>.28?t.z:to.z}
@@ -307,6 +310,9 @@ export function operateWall(wall,g,inside=false){
 export function wallDirections(layout,destination,shortcuts=true){
   if(layout.survey)return cellarDirections(destination)
   const doors=new Map(),way=new Map([[destination,{steps:0}]])
+  const detour=storyCourtDetour(layout,destination)
+  if(detour)for(const e of [...detour.entries].reverse())way.set(e.tile,{
+    to:e.next,steps:detour.entries.length-1-e.index,storyDetour:detour,storyInterval:e})
   function link(a,b){
     if(!doors.has(a))doors.set(a,[])
     doors.get(a).push(b)
@@ -345,7 +351,8 @@ export function wallDirections(layout,destination,shortcuts=true){
     const court=layout.curtain&&(to.id===26||to.id===33)
     for(const [x,z] of court?inward:offsets){
       const t=layout.at(to.x+x,to.z+z,to.h)
-      if(t?.id===to.id&&!to.partition?.has(t)&&(!t.log||shortcuts&&t.log.open))visit(t)
+      if(t?.id===to.id&&!way.has(t)&&!to.partition?.has(t)&&(!t.log||shortcuts&&t.log.open)&&
+        (!detour||t.id!==85||detour.safe(t,to)))visit(t)
     }
   }
   return way

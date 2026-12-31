@@ -330,6 +330,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(entry.workshopPhase===phase)return entry
     const a=areaMap(zones,0,phase===undefined?legacyEntry:workshopFactory(phase),cellarMap,chapel)
     postGuards(a,zones[0].nodes,G.court);cacheSites(a)
+    if(a.curtain.story?.split&&!a.curtain.story.astrology)a.routeTarget=()=>a.curtain.storyEntrance.cell
     return a
   }
   function selectWorkshop(state,position){

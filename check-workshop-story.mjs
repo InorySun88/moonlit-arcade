@@ -2,12 +2,15 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {buildMap} from './dist/area.js'
-import {wallDirections,wallGuide,wallTarget} from './dist/outer-wall-plan.js'
+import {buildMap,span} from './dist/area.js'
+import {minimap,floorAt} from './dist/atlas.js'
+import {mainRoad} from './dist/avenue-map.js'
+import {wallDirections,wallGuide,wallTarget,wallAim} from './dist/outer-wall-plan.js'
 import {drive} from './check-workshop-ruins.mjs'
 import {clearChartCart} from './check-wall.mjs'
 import {sightForge} from './test-royal-forge.mjs'
 import {fujinoAdvice} from './dist/awakening.js'
+import {storyCourtPoints} from './dist/workshop-story-route.js'
 import {workshopScenes,workshopBeforeCue} from './dist/workshop-story-scenes.js'
 import {dodge} from './dist/workshop-story-terrain.js'
 import * as T from './dist/vendor/three.js'
@@ -146,8 +149,43 @@ finish('direct-road-strike')
 assert.equal(j.map.workshopPhase,5)
 p=at(...dodge.centre);j.enter(p,0);if(!j.workshopPending)j.enter(p,0);assert.equal(j.workshopPending,'party-strike');finish('party-strike')
 assert.equal(j.workshopStory.juzoArrived,true)
-const e=j.map.curtain.storyEntrance
-p=at(e.x-3.6,e.z);j.enter(p,0);if(!j.workshopPending)j.enter(p,0);assert.equal(j.workshopPending,'astrology-front-strike')
+// Follow the SAME route and exact waypoint API used by the shipping
+// arrow and minimap; no centre-to-centre walk into the crater, no teleport.
+assert.equal(j.map.at(p.x,p.z,p.y).cell,34)
+let walked=0,reloaded=false,course=new Set(),way
+function assertRadar(m,t,tree,points){
+ const strokes=[],noop=()=>{};let lines=[]
+ const surface=back=>({width:360,height:360,addEventListener:noop,getContext:()=>new Proxy({
+  beginPath(){lines=[]},moveTo(){},lineTo(x,y){if(!back)lines.push([x,y])},stroke(){if(!back&&this.strokeStyle==='#ffe094')strokes.push(...lines)}
+ },{get:(o,k)=>k in o?o[k]:noop})})
+ const button={firstElementChild:surface(false),lastElementChild:{},classList:{toggle:noop}}
+ globalThis.document={getElementById:()=>button,createElement:()=>surface(true)}
+ try{const radar=minimap(j);radar(m,p,t.id,floorAt(m,t,p.x,p.z,p.y),p,Math.PI,0,tree,m.curtain.revision)}finally{delete globalThis.document}
+ const scale=16/span*240/128,expected=[]
+ for(const q of points){const dx=(q.x-p.x)*scale,dz=(q.z-p.z)*scale;expected.push([dx,dz]);if(Math.hypot(dx,dz)>90)break}
+ assert.deepEqual(strokes,expected,'actual minimap must draw the same remaining bent path, not grid centres')
+}
+let radarAfterSave=false
+for(let k=0;k<1000&&!j.workshopPending;k++){
+ const m=j.map,t=m.at(p.x,p.z,p.y),target=wallTarget(m,j.state,t)
+ assert.equal(target.cell,56,'must guide to real outer entrance')
+ if(!way||way.storyMap!==m){way=wallDirections(m,target);way.storyMap=m;assert.equal(m.routeTarget(),target);assert.deepEqual([...mainRoad(m)],[85])}
+ const path=way.get(t),points=storyCourtPoints(path,p)
+ assert(points?.length,'guide cannot drop from the real supported path '+t.cell)
+ const aim=wallAim(p,t,path.to,path);assert.deepEqual(aim,points[0])
+ if(k===0||reloaded&&!radarAfterSave){assertRadar(m,t,way,points);if(reloaded)radarAfterSave=true}
+ const dx=aim.x-p.x,dz=aim.z-p.z,len=Math.hypot(dx,dz),f=Math.min(1,.11/len),old={...p}
+ m.walk(p,dx*f,dz*f,.29,j.guardBoundary)
+ const step=Math.hypot(p.x-old.x,p.z-old.z);assert(step>.0001,'actual guidance walk blocked at '+JSON.stringify(old)+' toward '+JSON.stringify(aim))
+ walked+=step;course.add(t.cell)
+ j.enter(p,0);j.fieldContact(p,0,k*.05)
+ if(!reloaded&&walked>19&&!j.workshopPending){
+  assert(j.save(p,0));continueAt();assert.equal(j.workshopStory.phase,6);assert(j.workshopStory.juzoArrived);reloaded=true
+ }
+}
+assert(reloaded&&radarAfterSave&&walked>38&&walked<55,'curved guided route must be physically meaningful '+walked)
+assert(course.size>=6,'the displayed route must bend around real cells')
+assert.equal(j.workshopPending,'astrology-front-strike');console.log(mode,'real arrow + minimap path from 85:34 to 85:56:',walked.toFixed(3),'m via',Array.from(course).join('→'),', Continue passed')
 finish('astrology-front-strike')
 assert.equal(j.map.workshopPhase,7)
 assert.equal(j.workshopStory.phase,7);assert(!j.map.curtain.storyAscentDebris);assert(tile(840).zone.champion)

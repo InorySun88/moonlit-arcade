@@ -1,3 +1,4 @@
+import {storyCourtPoints} from './workshop-story-route.js'
 import {frameForge,forgeClueLines} from './royal-breach.js'
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
@@ -863,13 +864,23 @@ async function boot(){
       trail.run=trip.runGeneration
     }
     const path=trail.tree.get(t)
-    const hidden=!path?.to
+    const detour=map.curtain?storyCourtPoints(path,player):null
+    const hidden=detour!==null?!detour.length:!path?.to
     if(direction.hidden!==hidden)direction.hidden=hidden
     if(hidden){
       if(path&&!trail.auto&&!trail.prayer){trail=null;hint(txt('Arrived','已到达')+' · '+txt(t.zone.en,t.zone.name))}
       return
     }
     const {to,steps}=path
+    if(detour){
+      const aim=detour[0]
+      aimGuide(Math.atan2(aim.x-player.x,player.z-aim.z)-yaw)
+      let metres=0,prev=player
+      for(const p of detour){metres+=Math.hypot(p.x-prev.x,p.z-prev.z);prev=p}
+      const tag=txt('Observatory entrance','占星工坊入口')+' · '+Math.round(metres)+' m'
+      if(tag!==targetName.textContent)targetName.textContent=tag
+      return
+    }
     const segment=flightGuide(t,to,player)
     if(segment){const {flight:crossing,point:goal}=segment
       aimGuide(Math.atan2(goal.x-player.x,player.z-goal.z)-yaw)

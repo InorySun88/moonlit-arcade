@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.js'
-import {V,fade} from '../geometry.js'
+import {V,fade,clamp} from '../geometry.js'
 import {readOath,particles} from './particles.js'
 import {oath} from './oath.js'
 import {barrier} from './barrier.js'
@@ -30,6 +30,51 @@ function disposeTree(root){
   root.removeFromParent()
 }
 
+// Lift the gripped blade clear of the tile, then drive the point into it.
+// Bend the elbow in rib space without stretching either segment or losing the grip.
+function swordPlant(nodes){
+  const {right_arm:arm,right_elbow:elbow,right_hand:hand,right_elbow_arc:arc,right_cuff:cuff,Lionheart:sword,neck}=nodes
+  const joints=[arm,elbow,hand,arc,cuff,sword,neck],saved=joints.map(()=>new T.Quaternion())
+  const u=V(),v=V(),reach=V(),bend=V(),goal=V(),tip=V(),turn=new T.Quaternion()
+  let changed=false
+  return {
+    apply(t){
+      for(const [i,bone] of joints.entries())saved[i].copy(bone.quaternion)
+      changed=true
+      tip.set(0,-1.3498,0).applyMatrix4(sword.matrixWorld)
+      goal.set(-.607,.001,27.025).sub(tip).multiplyScalar(fade(t,-12,-7))
+      goal.y+=.295*fade(t,-34,-13)-.37*clamp((t+7)/7)**2
+      goal.applyQuaternion(nodes.ribs.getWorldQuaternion(turn).invert())
+      u.copy(elbow.position).applyQuaternion(arm.quaternion)
+      v.copy(hand.position).applyQuaternion(elbow.quaternion).applyQuaternion(arm.quaternion)
+      reach.copy(u).add(v).add(goal)
+      const a=u.length(),b=v.length(),d=clamp(reach.length(),Math.abs(a-b)+.001,a+b-.001)
+      const x=(a*a-b*b+d*d)/(2*d)
+      reach.normalize()
+      bend.copy(u).projectOnPlane(reach).setLength(Math.sqrt(Math.max(0,a*a-x*x))).addScaledVector(reach,x)
+      arm.quaternion.premultiply(turn.setFromUnitVectors(u.normalize(),goal.copy(bend).normalize()))
+      turn.setFromUnitVectors(v.normalize(),reach.multiplyScalar(d).sub(bend).normalize())
+      elbow.quaternion.premultiply(saved[0]).premultiply(turn)
+      hand.quaternion.premultiply(saved[1]).premultiply(saved[0]).premultiply(turn.copy(elbow.quaternion).invert())
+      elbow.quaternion.premultiply(turn.copy(arm.quaternion).invert())
+      arc.quaternion.identity().slerp(elbow.quaternion,.5)
+      cuff.quaternion.identity().slerp(hand.quaternion,.5)
+      // Roll the guard in her grip during the recovery. Set the broad edge
+      // across the tile before the point lands, then keep it planted.
+      const axis=tip.setFromMatrixColumn(sword.matrixWorld,0)
+      sword.rotateY((Math.atan2(axis.z,axis.x)-2.67)*fade(t,-31,-13))
+      neck.rotateX(-.082*fade(t,-26,-10)+.212*fade(t,-7,2)-.13*fade(t,3,17))
+      neck.updateMatrixWorld(true)
+      arm.updateMatrixWorld(true)
+    },
+    restore(){
+      if(!changed)return
+      for(const [i,bone] of joints.entries())bone.quaternion.copy(saved[i])
+      changed=false
+    }
+  }
+}
+
 // Both tiers use the live facial animation and joint transforms. Replace materials
 // only for the draw, so a skipped cut never leaves a gold gaze on the field.
 function wardrobe(scene,actor,data){
@@ -49,7 +94,7 @@ function wardrobe(scene,actor,data){
   for(const {o,original,m} of outfits){display(m);o.material=original}
   layer.traverse(o=>display(o.material))
   scene.add(layer)
-  return {actor,nodes,trace,wall,
+  return {actor,nodes,trace,wall,plant:swordPlant(nodes),
     dress(on){
       for(const suit of outfits){
         const {o,original,m}=suit
@@ -65,6 +110,88 @@ function wardrobe(scene,actor,data){
       disposeTree(layer)
     }
   }
+}
+
+// A rising swing turns the upper body around the waist, leaving the feet
+// and the grip intact. Use that same pivot to bend the trail and sparks.
+const axis=V(-.86,0,-.51).normalize()
+function incline(f){
+  return (.44-.06*fade(f,323,329)+.21*fade(f,335,341))*fade(f,315,320)*fade(f,349,344)
+}
+
+// The ring and its embers are stored as camera-space 3x4 matrices.
+// Turn only those batches around the same waist as the live sword.
+function sweepRing(frame,rows,waist,off){
+  const {fromHalfFloat:read,toHalfFloat:write}=T.DataUtils
+  const view=new T.Quaternion().fromArray(frame[1]).normalize().invert()
+  const turn=new T.Quaternion().setFromAxisAngle(axis.clone().applyQuaternion(view),incline(frame[3]))
+  const center=waist.clone().sub(V().fromArray(frame[0])).applyQuaternion(view)
+  const delta=V(0,off,0).applyQuaternion(view).add(center).sub(center.clone().applyQuaternion(turn))
+  const draws=frame[2],v=V()
+  let at=frame.start
+  for(let i=0;i<draws.length;i+=2){
+    const batch=draws[i],end=at+20*draws[i+1]
+    if(batch>=126&&batch<=136)for(;at<end;at+=20){
+      for(let k=at;k<at+4;k++){
+        v.set(read(rows[k]),read(rows[k+4]),read(rows[k+8])).applyQuaternion(turn)
+        if(k===at+3)v.add(delta)
+        rows[k]=write(v.x);rows[k+4]=write(v.y);rows[k+8]=write(v.z)
+      }
+    }
+    at=end
+  }
+}
+
+function pursuit({frames,impacts,path,contact,blasts,rows},skin){
+  const [open,drop,turn,slam,lift,spin,,finish]=impacts,wall=blasts.at(-1)
+  const rise=f=>.38*fade(f,drop-13,drop-3)*fade(f,drop+2,drop)
+    +.42*fade(f,slam-9,slam-2)*fade(f,slam+2,slam)
+    -.065*fade(f,331.5,334.5)*fade(f,338,334.8)
+  const arc=(f,start,end,peak)=>{
+    const t=(f-start)/(end-start)
+    return 4*peak*t*(1-t)+rise(end)*t
+  }
+  const pelvis=skin.scene.getObjectByName('pelvis'),spine=skin.scene.getObjectByName('spine')
+  const pivots=[]
+  for(const frame of frames){
+    const f=frame[3],foe=frame[8],bones=frame[10]
+    const y=foe[1],up=rise(f)
+    const liftView=f<315?up:.31*fade(f,316,321)*fade(f,wall,finish+13)
+    if(f>=open&&f<drop)foe[1]=arc(f,open,drop,.62)
+    else if(f>=turn&&f<slam)foe[1]=arc(f,turn,slam,.68)
+    else if((f>=drop&&f<turn)||(f>=slam&&f<lift-1))foe[1]=up
+    else if(f>=lift+10.5&&f<spin)foe[1]=1.46-1.03*((f-lift-10.5)/(spin-lift-10.5))**3
+    else if(f>=spin&&f<wall)foe[1]+=(.43+.14*fade(f,spin,finish))*fade(f,wall,finish+13)
+    const send=fade(f,finish,finish+.65)*fade(f,finish+10,finish+2)
+    foe[1]+=.18*send;foe[2]+=.28*send
+    for(let i=13;i<bones.length;i+=16){
+      bones[i]+=foe[1]-y;bones[i+1]+=.28*send
+    }
+    if(f>=315&&f<=350){
+      skin.sample('Oathbreaker',frame[5])
+      pelvis.updateMatrix()
+      const point=spine.position.clone().applyMatrix4(pelvis.matrix)
+      pivots.push({f,point})
+      if(f>=320&&f<337)sweepRing(frame,rows,point,up-liftView+.15)
+    }
+    frame[0][1]+=liftView;frame[11][1]+=liftView
+    frame[6]+=liftView*5.2
+  }
+  const q=new T.Quaternion(),r=new T.Quaternion(),point=V(),pivot=V()
+  function aim(v,f){
+    const angle=incline(f)
+    if(angle){
+      const k=pivots.findIndex(p=>p.f>=f),a=pivots[k-1],b=pivots[k]
+      pivot.lerpVectors(a.point,b.point,(f-a.f)/(b.f-a.f))
+      q.setFromAxisAngle(axis,angle)
+      point.fromArray(v).sub(pivot).applyQuaternion(q).add(pivot).toArray(v)
+      if(v.length>3)r.fromArray(v,3).premultiply(q).toArray(v,3)
+    }
+    v[1]+=rise(f)
+  }
+  path.forEach((v,i)=>aim(v,i/4))
+  contact.forEach((v,i)=>aim(v,impacts[i]))
+  return rise
 }
 
 function stone(scene,{shapes,rock,maps}){
@@ -116,16 +243,21 @@ function ember(scene,{impacts,blasts,final,wall:[,,plane]},skin){
     const high=fade(Math.abs(f-impacts[1]),13,0),turn=fade(Math.abs(f-impacts[4]),13,0)
     const thrust=fade(f,impacts[6],final)*(1-fade(f,final,final+6))
     carrier.position.x-=.15*high+.055*turn+.32*thrust
-    carrier.position.z-=.31*(1-fade(f,final,final+5))+.05*high+.08*thrust
+    carrier.position.z-=.31*(1-fade(f,final,final+5))+.05*high+.21*thrust
     carrier.position.z+=(plane-.43-carrier.position.z)*fade(f,wall-3,wall)
     carrier.rotation.set(0,Math.PI+.08,0)
-    carrier.rotateX(-.12*kick-.55*launch+.14*crash)
-    carrier.rotateZ(.07*kick+.28*launch)
+    const skid=fade(f,impacts[3],impacts[3]+4)*fade(f,impacts[4]-3,impacts[3]+19)
+    const toss=fade(f,impacts[0],impacts[0]+6)*fade(f,impacts[1]+1,impacts[1]-5)
+      +fade(f,impacts[2],impacts[2]+5)*fade(f,impacts[3]+1,impacts[3]-4)
+      +fade(f,impacts[4],impacts[4]+6)*fade(f,impacts[5]+2,impacts[5]-6)
+    carrier.rotateX(-.12*kick-.55*launch+.14*crash-.26*toss)
+    carrier.rotateZ(.07*kick+.28*launch+.14*toss)
     carrier.rotateY(-.43*launch)
     carrier.scale.setScalar(1.1)
     skin.sample('Idle',Math.min(f,wall)/30)
-    if(kick)skin.reel(.41*kick-.55*crash,.13*kick,(hit===165?.36:-.16)*kick)
+    if(kick||toss||skid)skin.reel(.41*kick-.55*crash+.19*toss-.71*skid,.13*kick-.19*skid,(hit===165?.36:-.16)*kick+.35*skid)
     for(const {o,m} of suits){m.emissiveIntensity=frame[9];o.material=m}
+    return carrier.position
   }
   pose.restore=()=>{
     if(!parent)return
@@ -139,7 +271,9 @@ function ember(scene,{impacts,blasts,final,wall:[,,plane]},skin){
 export async function lionOath(renderer,signal,opponent){
   const data=await readOath(signal)
   signal.throwIfAborted()
+  let rise
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,16/9,.028,450)
+  const carrier=new T.Group();scene.add(carrier)
   const stage=arena(scene),sparks=particles(scene,data),target=opponent?ember(scene,data,opponent):stone(scene,data)
   for(const [g,t,color] of data.walls){
     scene.add(new T.Mesh(data.shapes[g],new T.MeshBasicMaterial({map:data.maps[t],color,side:T.DoubleSide})))
@@ -169,11 +303,43 @@ export async function lionOath(renderer,signal,opponent){
     if(!playing||Math.abs(sound.currentTime-seconds)>.12)sound.currentTime=seconds
     if(!playing){playing=true;sound.play().catch(()=>{})}
   }
+  // Keep the charge at the apex. Play the last contact once and go
+  // straight into the launch, skipping the recorded duplicate poses.
+  const frames=data.frames,at=clock=>frames.findIndex(row=>row[3]>=clock)
+  const apex=at(data.impacts[4]+11),trim=frames.findIndex((row,i)=>i>apex&&!row[7])-apex
+  frames.splice(apex,trim)
+  const strike=at(data.final),repeat=frames.findIndex(row=>row[3]>data.final)-strike-1
+  frames.splice(strike+1,repeat)
+  const impacts=data.impacts.map(t=>at(t)/60),blasts=data.blasts.map(at)
+  const wallHit=blasts.at(-1),recovery=wallHit+12,wide=wallHit+36
+  const plant=wide+37,portrait=plant+17,snap=portrait+89,touch=snap+7,etched=touch+20,end=etched+24
+  const rim=at(data.touch),near=rim-16
+  const closing=[...blasts,wallHit+17,wallHit+22,wallHit+29,wide,plant-7,plant,
+    snap,touch,touch+6,touch+13,etched,end-1].map(i=>i/60)
+  const nextPosition=V(),nextRotation=new T.Quaternion()
+  const saved=new T.Quaternion(),parentTurn=new T.Quaternion(),tilt=new T.Quaternion()
   function draw(skin,seconds,audible=false){
-    const frame=data.frames[Math.floor(seconds*60)]
-    if(!frame)return false
+    const i=Math.floor(seconds*60+1e-6)
+    if(i<0||i>=end)return false
+    rise??=pursuit(data,skin)
+    const seat=i-plant
+    let source=i,pose=i
+    if(i>=wide){
+      // Finish bringing the sword around in the wide shot. Her free hand
+      // stays down through the plant and the settling beat.
+      source=recovery+(rim-recovery)*clamp((i-wide)/(touch-wide))
+      if(i<portrait){
+        pose=recovery-10+Math.min(0,seat+9)+10*fade(seat,-9,17)
+      }else{
+        const lift=Math.min(1,(i-portrait)/(snap-portrait))
+        const flick=clamp((i-snap)/(touch-snap))
+        pose=recovery+(near-recovery)*lift*(1.74-.74*lift)+(rim-near)*flick**3
+      }
+    }
+    const frame=frames[Math.floor(source)]
+    const [position,rotation,,f,clock,,fov]=frame
+    const time=i<wide?frame[5]:(pose+trim+repeat)/60,angle=incline(f)
     sync(seconds,audible)
-    const [position,rotation,,f,clock,time,fov]=frame
     const actor=skin.scene,parent=actor.parent
     if(costume?.actor!==actor){
       costume?.dispose()
@@ -181,28 +347,58 @@ export async function lionOath(renderer,signal,opponent){
     }
     const {nodes,trace,wall}=costume
     const clip=renderer.localClippingEnabled,refresh=renderer.shadowMap.needsUpdate
-    scene.add(actor);costume.dress(true)
+    carrier.position.y=rise(f)
+    carrier.add(actor);costume.dress(true)
     try{
       skin.sample('Oathbreaker',time)
-      actor.updateMatrixWorld(true)
+      if(angle){
+        saved.copy(nodes.spine.quaternion)
+        parentTurn.copy(nodes.pelvis.quaternion)
+        tilt.setFromAxisAngle(axis,angle).multiply(parentTurn)
+        nodes.spine.quaternion.premultiply(tilt.premultiply(parentTurn.invert()))
+      }
+      carrier.updateMatrixWorld(true)
+      if(i>=wide)costume.plant.apply(seat)
       nodes.pelvis.getWorldPosition(hip)
       nodes.head.getWorldPosition(head)
       other.fromArray(frame[8]);other.y+=1
       camera.position.fromArray(position);camera.quaternion.fromArray(rotation).normalize()
+      if(i>=recovery&&i<wide){
+        // Stay with the pinned target until the jaws close and the mane clears.
+        const [p,q]=frames[recovery-1],track=fade(i,recovery-1,wide)
+        camera.position.fromArray(p).add(nextPosition.set(-.38,.23,.04).multiplyScalar(track))
+        camera.quaternion.fromArray(q).normalize()
+        camera.rotateY(.061*track)
+        camera.rotateX(-.045*track)
+      }else if(i>=wide&&i<portrait){
+        const track=fade(i,wide,plant+4),kick=seat<0?0:.051*Math.cos(seat*1.4)*Math.exp(-seat*.49)
+        camera.position.set(-2.83+.26*track,1.14-.58*track,23.8+.34*track)
+        camera.lookAt(-1.34,.94-.09*track+kick,27.48)
+      }else if(!Number.isInteger(source)){
+        const [p,q]=frames[Math.ceil(source)],mix=source%1
+        camera.position.lerp(nextPosition.fromArray(p),mix)
+        camera.quaternion.slerp(nextRotation.fromArray(q).normalize(),mix)
+      }
       camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true)
       moon.target.position.copy(hip).lerp(other,.43)
       moon.position.copy(moon.target.position).add(delta)
       shadow.visible=camera.position.y>.1
       stage(camera,f,hip,other,frame)
-      target(frame);sparks(frame)
-      trace(f,camera,hip,other,true,clock,clock===data.final)
-      wall(clock,camera,true)
+      const focus=target(frame)
+      if(focus){other.copy(focus);other.y+=1}
+      sparks(frame)
+      trace(f,camera,hip,other,true,i<wide?clock:Math.max(frames[wide-1][4],clock),seat)
+      // Hold her pose on the rim while the fracture keeps travelling.
+      const glass=i<wide?clock:Math.max(frames[wide-1][4],Math.min(clock,data.touch-1))
+      wall(i<touch?glass:frames[rim+Math.min(i,etched)-touch][4],camera,true)
       renderer.localClippingEnabled=true
       renderer.shadowMap.needsUpdate=true
-      view.expose(f,f>=data.blasts.at(-1)+6?4.5:head.distanceTo(camera.position),skin.tier==='full')
+      view.expose(f,i>=portrait?4.5:head.distanceTo(camera.position),skin.tier==='full')
     }finally{
       renderer.localClippingEnabled=clip;renderer.shadowMap.needsUpdate=refresh
       target.restore?.()
+      if(angle)nodes.spine.quaternion.copy(saved)
+      costume.plant.restore()
       costume.dress(false);parent.add(actor)
       // Don't keep a previous quality tier in the renderer's transparent draw list.
       const list=renderer.renderLists.get(scene,0)
@@ -210,11 +406,6 @@ export async function lionOath(renderer,signal,opponent){
     }
     return true
   }
-  const at=clock=>data.frames.findIndex(row=>row[3]>=clock)/60
-  const impacts=data.impacts.map(at)
-  // The mandatory closing poses are sampled even after a long frame.
-  const closing=[data.frames.findLastIndex(row=>row[4]===data.final)/60,
-    at(data.blasts.at(-1)),at(data.touch),(data.frames.length-1)/60]
   return {draw,impacts,closing,dispose(){
     quiet()
     if(sound){document.removeEventListener('visibilitychange',quiet);sound.removeAttribute('src');sound.load()}

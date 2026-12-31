@@ -1,4 +1,6 @@
 import {impactHeight} from './court-impact.js'
+import {storyFacadeKind,storyFacadeHeight} from './workshop-story-building-damage.js'
+import {storyCourt,storyFront,storyHall,storyTerrain,storyCrater,storyHallMasonry,storyAscentMasonry,storyRescueMasonry,storyRescueFloor,storyRescueClear} from './workshop-story-terrain.js'
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
 import {surfaceY,unsupported} from './workshop-ruins-paths.js'
 import {region as ruinSector,ledges} from './workshop-ruins-plan.js'
@@ -21,8 +23,10 @@ export const span=7.6, half=span/2
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
 export function buildMap(spec,previousForge=false){
   const {region=0,ruinedWorkshops=true,cacheReturns=true}=spec
+  const chapter=!region&&spec.workshopPhase!=null?storyTerrain(spec.workshopPhase):null
+  const damaged=chapter?chapter.royal:ruinedWorkshops,starDamaged=chapter?chapter.astrology:ruinedWorkshops
   let {rooms,doors,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[]}=spec
-  const collapsed=!region&&ruinedWorkshops&&!previousForge
+  const collapsed=!region&&damaged&&!previousForge
   const additions=[belfries,west,collapsed?ruinedCrown:crown,clock]
   if(!region){
     if(collapsed)rooms=rooms.map(forgeLanding)
@@ -36,7 +40,7 @@ export function buildMap(spec,previousForge=false){
   const area=regions[region],lift=spire(area,span),deckHeight=lift.height
   const tiles=new Map(),zones=new Map(),walls=[],arches=[],posts=new Map(),steps=[],blocks=[]
   const links=new Set(doors.map(([a,b])=>pair(a,b)))
-  if(!region&&ruinedWorkshops)ruinEdges(links,pair,previousForge)
+  if(!region&&damaged)ruinEdges(links,pair,previousForge,starDamaged)
   const key=(u,v)=>u+','+v
   // A shaft may cross both a street and a roof. Follow the nearest deck continuously.
   function atLevel(u,v,y){
@@ -54,7 +58,7 @@ export function buildMap(spec,previousForge=false){
   const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
   for(const [id,name,u,v,w,d,mask,type,en,upper] of rooms){
     // Omit the entire bay before stacking floors, finding neighbours or building collision.
-    if(!region&&ruinedWorkshops&&id>=870&&id<990&&!ruinSector.has(id))continue
+    if(!region&&starDamaged&&id>=870&&id<990&&!ruinSector.has(id))continue
     const level=upper??floorOf(area,v+area.start-46+(d-1)/2)
     const height=level*rise
     const zone={id,type,name,en,u,v,w,d,height,level:level+1,cells:[]}
@@ -62,6 +66,9 @@ export function buildMap(spec,previousForge=false){
       canopy:canopies.includes(id),grotto:grottos.includes(id),guard:guards[id]})
     zones.set(id,zone)
     function addCell(u,v){
+      // The crown's easternmost two bays are completely lost in the quake.
+      // These are actual absent upper supports, not intact hidden colliders.
+      if(chapter?.royal&&id===843&&v===41&&(u===52||u===53))return
       const cell={id,u,v,x:(v-46)*span,z:(1-u)*span,h:height,zone}
       const k=key(cell.u,cell.v),overlap=tiles.get(k)
       if(overlap&&region<=1){
@@ -81,7 +88,8 @@ export function buildMap(spec,previousForge=false){
       if(mask&&!mask.some(([a,b])=>a===i&&b===j))continue
       addCell(u+i,v+j)
     }
-    if(!region&&ruinedWorkshops&&ledges[id]){
+    if(chapter&&id===85)for(const [a,b] of storyFront)addCell(a,b)
+    if(!region&&starDamaged&&ledges[id]){
       for(const [a,b] of ledges[id])addCell(a,b)
       const rows=zone.cells.map(t=>t.u),cols=zone.cells.map(t=>t.v)
       zone.u=min(...rows);zone.v=min(...cols)
@@ -105,9 +113,10 @@ export function buildMap(spec,previousForge=false){
     blocks.push(b)
     return b
   }
+  const shortcutPairs=new Set(additions.flatMap(a=>a.shortcuts||[]).map(([a,b])=>pair(a,b)))
   const offsets=new Map((region===1?flightBays:bays).map(([a,b,n])=>[pair(a,b),n]))
   // Place the surviving doors at the far ends of the switchbacks.
-  if(!region&&ruinedWorkshops)for(const [a,b,n] of [
+  if(!region&&starDamaged)for(const [a,b,n] of [
     [908,914,14],[925,926,59],[940,941,11],[974,978,13],[977,978,56],[979,987,12]
   ])offsets.set(pair(a,b),n)
   const found=new Set()
@@ -130,7 +139,22 @@ export function buildMap(spec,previousForge=false){
     for(let i=0;i<4;i++){
       const [du,dv]=dirs[i],other=beside(cell,i)
       const bay=!region&&!collapsed&&royalBay(cell,other)
+      const hall=chapter&&!damaged&&storyHall(cell,other)&&!shortcutPairs.has(pair(id,other.id))
+      const approach=chapter&&other&&[id,other.id].includes(85)&&[id,other.id].includes(92)&&u===61&&other.u===61
       if(other&&(other.id===id&&bay!=='screen'||i>=2))continue
+      if(approach||hall){
+        const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
+        const e={x:cx,z:cz,h,base:h,nx,nz,angle:-i*Math.PI/2,cell,other}
+        if(hall)e.openHall=true
+        else e.storyDoor=true
+        arches.push(e)
+        if(approach&&chapter.astrology){
+          e.storyRubble=true
+          e.ruinBarrier={kind:'story entrance fall',edge:e}
+          for(let k=0;k<3;k++)block(cx+(nz?k-1:0)*2.42,cz+(nx?k-1:0)*2.42,nx?.85:1.14,nx?1.14:.85,3.85).layer=h
+        }
+        continue
+      }
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
       const broadStair=region===1&&i===0&&abs(x)<8&&u>=33&&u<40
       const offset=other&&offsets.get(pair(id,other.id))
@@ -157,6 +181,7 @@ export function buildMap(spec,previousForge=false){
         for(const s of [-1,1]){
           const jamb=block(cx+s*nz*2.985,cz+s*nx*2.985,nx?.54:broadStair?.45:.86,nx?.86:.54)
           if(refit)jamb.late=true
+          if(chapter?.royal&&storyHall(cell,other))(edge.storyHallJambs??=[]).push(jamb)
         }
         if(edge.h>edge.base+.01){
           const slope=h<other.h?1:-1
@@ -166,7 +191,7 @@ export function buildMap(spec,previousForge=false){
           // flight can still run almost to the centre of the next tile.
           // The cellar flights meet at a right angle. Keep both runs
           // outside the width of the other, including their handrails.
-          const extent=t=>!region&&ruinedWorkshops&&t.id===439?half-width/2-.24:region===1&&!broadStair&&[-1,1].some(s=>{
+          const extent=t=>!region&&starDamaged&&t.id===439?half-width/2-.24:region===1&&!broadStair&&[-1,1].some(s=>{
             const side=atLevel(t.u+s*nx,t.v+s*nz,t.h)
             return side?.h===t.h&&(side.id===t.id||links.has(pair(t.id,side.id)))
           })?2.2:3.28
@@ -235,23 +260,73 @@ export function buildMap(spec,previousForge=false){
     }
   }
   const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts),arches,west.reserveDoors):null
-  if(curtain&&ruinedWorkshops){
-    installRuins(zones,arches,curtain,block,walls,previousForge,cacheReturns)
+  if(curtain&&chapter){
+    curtain.story=chapter
+    storyCourt(curtain,zones,walls,arches,block)
+  }
+  if(curtain&&damaged){
+    installRuins(zones,arches,curtain,block,walls,previousForge,cacheReturns,starDamaged)
     clockFrame=curtain.ruins.clockFrame
     // Only a pre-collapse save inside this wing needs a second collision map.
-    if(collapsed)curtain.ruins.previousForge=()=>buildMap(spec,true)
-    if(collapsed&&cacheReturns)curtain.ruins.beforeCacheReturns=()=>buildMap({...spec,cacheReturns:false})
-    curtain.intactPlan=()=>buildMap({...spec,ruinedWorkshops:false})
+    if(collapsed)curtain.ruins.previousForge=()=>buildMap({...spec,workshopPhase:undefined},true)
+    if(collapsed&&cacheReturns)curtain.ruins.beforeCacheReturns=()=>buildMap({...spec,workshopPhase:undefined,cacheReturns:false})
+    curtain.intactPlan=()=>buildMap({...spec,workshopPhase:undefined,ruinedWorkshops:false})
     for(const id of [765,773,776])for(const t of zones.get(id).cells)
       if((t.v===40||t.v===41)&&!t.fracture&&t.u>=56&&t.u<=58)t.courtDeck=true
     // Five severed centre-to-centre links. Route the field guide around
     // their shear faces; the actual footing still comes from impactHeight.
     const court=zones.get(85).cells
-    for(const [a,b] of [[17,23],[18,24],[30,36],[33,39],[42,48]]){
+    if(!chapter||chapter.split)for(const [a,b] of [[17,23],[18,24],[30,36],[33,39],[42,48]]){
       const left=court[a-1],right=court[b-1]
       ;(left.partition??=new Set()).add(right)
       ;(right.partition??=new Set()).add(left)
     }
+  }
+  if(chapter?.royal){
+    storyHallMasonry(curtain,walls,arches);storyAscentMasonry(curtain,arches,block);storyRescueMasonry(curtain,zones)
+    // The blast cuts the actual floor profiles as well as their curtain-facing
+    // wall. Keep the intact version unchanged; the eastern gallery and crown
+    // no longer retain an unnaturally complete rectangular silhouette.
+    const profiles={
+      'lower-corner':[1.30,1.42,1.95,2.37,1.76,2.16,2.72,2.95,3.12],
+      'lower-shoulder':[3.12,2.44,2.33,1.78,1.59,1.82,2.12,2.53,2.75],
+      'lower-end':[2.75,2.38,2.09,1.82,2.39,2.82,3.26,3.50,3.80],
+      'east-crown':[3.10,2.55,2.85,1.68,1.33,1.26,1.21,1.42,2.50]
+    }
+    for(const e of [...walls,...arches]){
+      const kind=storyFacadeKind(e);if(!kind)continue
+      e.storyFacade=kind;e.cell.ruinRoof=true
+      if(profiles[kind])e.cell.fracture={nx:e.nx,nz:e.nz,rim:profiles[kind]}
+      // Match the surviving masonry footprint, including wall sections that
+      // have moved inward with the torn floor. The original barrier remains
+      // solely as a foot-edge guard; its old two-storey top cannot hide views.
+      if(e.block&&!e.seal&&storyFacadeHeight(kind,0)!==undefined){
+        e.block.top=.02
+        for(let i=0;i<8;i++){
+          const u=-3.325+i*.95,f=e.cell.fracture
+          const inset=f?.nx===e.nx&&f.nz===e.nz?(f.rim[7-i]+f.rim[8-i])*.5-3.8:0
+          const x=e.x+e.nz*u+e.nx*inset,z=e.z-e.nx*u+e.nz*inset
+          const h=Math.max(storyFacadeHeight(kind,u-.46),storyFacadeHeight(kind,u),storyFacadeHeight(kind,u+.46))
+          block(x,z,e.nx?.56:.62,e.nz?.56:.62,h).layer=e.base
+        }
+      }
+    }
+    // The adjoining surviving platforms are chipped deeply toward their
+    // real support below. The known middle of the 53:40 vista still stands.
+    for(const t of zones.get(843).cells)if(t.v===40&&t.u>=52){
+      t.fracture={nx:1,nz:0,rim:t.u===53?[1.78,1.36,.92,1.28,1.12,.88,.53,.96,1.24]:[1.24,1.16,.44,.82,1.27,.78,1.49,1.56,2.1]}
+      for(const e of walls)if(e.cell===t&&!e.other)e.storyMissingCap=true
+    }
+    for(const t of zones.get(843).cells)if(t.u===53&&t.v<40){
+      t.fracture={nx:0,nz:-1,rim:t.v===38?[3.8,2.72,1.92,1.02,1.36,.86,1.72,2.04,1.36]:[1.36,.71,1.12,.64,1.82,1.11,2.12,2.71,3.0]}
+      for(const e of walls)if(e.cell===t&&!e.other&&e.nx)e.storyMissingCap=true
+    }
+    zones.get(840).cells.find(t=>t.u===51&&t.v===39).ruinRoof=true
+    zones.get(799).cells.find(t=>t.u===54&&t.v===40).ruinRoof=true
+    // Broken cornice pieces with height occupy two small wall-foot volumes,
+    // not a fake all-room collision box; the central gallery aisle survives.
+    block(-37.72,-414.93,.78,.58,1.18).layer=0
+    block(-36.47,-414.45,.65,.52,.82).layer=0
   }
   // Keep the two warded pockets separate in walk and campaign-map checks.
   if(curtain)for(const [id,,,,,,,,,level] of west.rooms){
@@ -277,6 +352,13 @@ export function buildMap(spec,previousForge=false){
   // A flight overhead has its rails on the landing, not in the outer wall's room below.
   const overhead=region?rise+.01:rise*.75
   function clear(x,z,r,eye=0,y,from){
+    if(chapter?.royal&&!eye&&curtain.storyRescue){
+      const tile=baseAt(x,z,y),pit=curtain.storyRescue
+      // The larger hole approaches the bay boundary. A foot centred in the
+      // neighbouring ground cell must not extend over an unsupported lip.
+      if((tile?.storyRescuePit||tile?.h===pit.tile.h&&Math.abs(y??0)<.26)&&!storyRescueClear(pit,x,z,r,y??0))return false
+    }
+    if(chapter?.split&&!eye&&baseAt(x,z,y)?.id===85&&storyCrater(x,z,impactHeight))return false
     const deck=clockFrame?.at(x,z,y)
     if(deck&&!eye&&!clockFrame.at(x,z,y,r)&&(!deck.cell||Math.abs(z-deck.cell.z)>half))return false
     if(!deck&&curtain?.ruins&&eye<.001&&unsupported(baseAt(x,z,y),x,z,y)&&!(from&&unsupported(baseAt(from.x,from.z,from.y),from.x,from.z,from.y)))return false
@@ -324,6 +406,7 @@ export function buildMap(spec,previousForge=false){
     const frameDeck=clockFrame?.at(x,z,y)
     if(frameDeck)return frameDeck.h
     const tile=baseAt(x,z,y)
+    if(tile?.storyRescuePit){const pit=storyRescueFloor(tile.storyRescuePit,x,z);if(pit!==undefined)return pit}
     if(tile?.ruinFlights||tile?.ruinCrest){const h=surfaceY(tile,x,z,y);if(h!==undefined)return h}
     if(tile?.steps)for(const step of tile.steps){
       const {x:sx,z:sz,dx,dz,length,base}=step
@@ -333,13 +416,13 @@ export function buildMap(spec,previousForge=false){
         return lerp(step.h,base,tread&&!step.rubble&&!step.ruinRamp?Math.floor(t*step.count)/step.count:t)
       }
     }
-    if(curtain?.ruins&&(tile?.id===85||tile?.courtDeck))return impactHeight(x,z)
+    if(curtain?.ruins&&(tile?.id===85||tile?.courtDeck))return impactHeight(x,z,chapter?.split!==false)
     return tile?.h??0
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])
   const u=min(...us),v=min(...vs),w=max(...rooms.map(r=>r[2]+r[4]))-u,d=max(...rooms.map(r=>r[3]+r[5]))-v
   if(curtain)curtain.observatoryMap={curtain,at,zones,arches}
-  return registerRoyalGuide({area,lift,curtain,avenuePlan,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index})
+  return registerRoyalGuide({area,lift,curtain,workshopPhase:spec.workshopPhase,avenuePlan,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index})
 }
 
 // Build an area from the same room masks and connections used by the event engine.
@@ -377,7 +460,8 @@ export function areaMap(compiled,id,entry,north,chapel){
     }
     if(id===1)[zone.name,zone.en]=roomLabel(id,r)
     for(const [index,tile] of zone.cells.entries()){
-      const pos=id===1||!id&&(r.width!==zone.w||r.height!==zone.d)?r.cells[index]:r.cells.find(c=>c.x===tile.u-zone.u&&c.y===tile.v-zone.v)
+      const storyId=id===0&&r.storyCells?.[tile.u+','+tile.v]
+      const pos=storyId?{id:storyId}:id===1||!id&&(r.width!==zone.w||r.height!==zone.d)?r.cells[index]:r.cells.find(c=>c.x===tile.u-zone.u&&c.y===tile.v-zone.v)
       if(!pos)throw Error('地图版本不符 '+id+'/'+tile.id)
       tile.cell=pos.id
     }

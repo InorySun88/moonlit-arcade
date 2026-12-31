@@ -170,7 +170,7 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
     }
     return {wall,fall}
   }
-  const sample=headwindBreak()
+  const sample=layout.curtain.ruins.astrology===false?{}:headwindBreak()
   const iron=0x644b46,verdigris=0x58b4b5
   const firebrick=[0xb88971,0xd3a77e,0xb1917c,0x8c7674,0xe1c6a3,0xbcb4a9]
   const rubble=forge=>forge?firebrick[Math.floor(rand()*firebrick.length)]:tone()
@@ -330,6 +330,7 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
   // The canopy still meets both authored fall poses. Sling its outside edge
   // from the unbroken strip and keep the two openings and the middle aisle clear.
   for(const drop of drops){
+    if(drop.clockFrame)continue // its separated bearings use the old escapement
     const {high,low,rot,delta,w}=drop
     const forge=w==='w',metal=forge?brass:verdigris
     const deck=front(put,high.x,high.h,high.z,-rot*PI/2)

@@ -464,10 +464,29 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #direct:disabled{display:none}
 #tourTools{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);display:flex;gap:.4rem;z-index:3}
 #tourTools button{padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem}
+#tourTools #demoTempest{background:linear-gradient(115deg,#462b62,#241d3f);border-color:#cdaee8;color:#fff0fa}
+#tourTools #demoTrueTempest{background:linear-gradient(115deg,#1e3568,#482351);border-color:#ffe0a4;color:#ffedc7}
+#tempest{width:min(100%,(90dvh - 3rem)*16/9);max-width:calc(100% - 2 * var(--cutout));padding:0;background:#090c19}
+#tempest::backdrop{background:#040611ed}
+#tempest section{aspect-ratio:16/9;background:radial-gradient(ellipse at 50% 75%,#35254a,#0c1020)}
+#tempest canvas{width:100%;display:block}
+#tempest form{display:flex;align-items:center;gap:.8rem;padding:0 1rem;height:3rem;font-size:.9rem}
+#tempest strong{font-weight:500;letter-spacing:.08em;color:var(--gold)}
+#tempest span{margin-right:auto}
+#tempest span:empty,#tempest button:disabled,#tempest input:disabled{display:none}
+#tempest input{flex:1;min-width:2rem;height:1.8rem}
+#tempest button{min-width:3rem;min-height:2.6rem;color:#f6eafa}
+#tourTools:has(#demoTempest:not([hidden])){flex-wrap:wrap;max-width:min(19.5rem,42vw - var(--edge))}
+@media(max-width:580px){
+  #tempest form{padding:0 .5rem;gap:.32rem;font-size:.78rem}
+  #tempest strong{letter-spacing:0}
+}
 #demoRetry{position:absolute;top:calc(100% + .35rem);white-space:nowrap}
 #qualityRetry{width:100%;color:var(--gold)}
 :is(#demoRetry,#qualityRetry):disabled{opacity:1}
 #tourTools :is(#demoFight,#guestPractice){background:linear-gradient(115deg,#75182d,#421621);border-color:#d8a772;color:#fff2d5}
+body:is(.sakuya-film,.fujino-film) :is(header,footer,#touch,#quick,#minimap,#wallGuide,#tourTools button:not(#demoFlourish)){display:none}
+body:is(.sakuya-film,.fujino-film) #tourTools{top:auto;left:auto;bottom:var(--edge);right:var(--edge)}
 body:is(.quiet,.fighting,:not([data-view=tour])) #tourTools,body[data-view=tour] :is(#up,#down){display:none}
 @media (max-height:540px),(max-width:580px){
   #tourTools{top:calc(3rem + max(4dvh,env(safe-area-inset-top)));gap:.25rem}

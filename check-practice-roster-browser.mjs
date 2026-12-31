@@ -50,7 +50,7 @@ function instrumentation(s){
     section(s,'    for(const modal of [prefs,musicBox,chart,liftMenu,','    function localize(short)')+
     section(s,"    window.addEventListener('keydown'","    window.addEventListener('keyup'")
   if(stage){
-    s=replace(s,'Object.assign(world,buildCastle(layer,map,kit,lights))','Object.assign(world,{stages:[172,268],update(){}})')
+    s=replace(s,'Object.assign(world,buildCastle(layer,map,kit,lights,fittings))','Object.assign(world,{stages:[172,268],update(){}})')
     s=replace(s,'atmosphere(layer,map,world,U,fieldAirMaterials)','void 0')
   }
   return s

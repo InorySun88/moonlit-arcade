@@ -1,3 +1,5 @@
+import {storyCourtPoints} from './workshop-story-route.js'
+import {frameForge,forgeClueLines} from './royal-breach.js'
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {phone,phoneRotation} from './phone-rotation.js'
@@ -11,6 +13,7 @@ import {volleyCaption} from './field-post-story.js'
 import {awakening} from './awakening.js'
 import {ladderAxis,reachableLip,ruinLookout} from './workshop-ruins.js'
 import {worldPoint,flightGuide,dropGuide} from './workshop-ruins-paths.js'
+import {courtHop} from './court-impact.js'
 import {leapRide} from './leap.js'
 import {stairAscent,onStair} from './stair-ascent.js'
 import {createJourney,saveSlot,restoreCell} from './rpg.js'
@@ -34,7 +37,7 @@ import {rise} from './tower.js'
 import {regions} from './regions.js'
 import {liftCar} from './lift.js'
 import {atlas,floorAt,floorLabel,minimap} from './atlas.js'
-import {buildCastle,worldMaps} from './castle.js'
+import {buildCastle,worldMaps,workshopFittingHandoff} from './castle.js'
 import {readPainter,preloadSavedPainters} from './district-painters.js'
 import {districtLoading} from './district-loading.js'
 import {lighting,pipeline,atmosphere} from './light.js'
@@ -89,8 +92,8 @@ function fail(error){
 if(params.get('save')==='manage')location.replace(campaignURL(mode,true))
 else boot().catch(fail)
 async function boot(){
-  // Only the full-screen colour pass draws on the canvas; the scene keeps its depth in its own target.
-  const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,depth:false,preserveDrawingBuffer:true})
+  // Only Sakuya's directed sequence draws 3D straight to the canvas. The field uses its own depth target.
+  const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,depth:demo==='sakuya',preserveDrawingBuffer:true})
   bindModelQuality($('quality'),renderer)
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
@@ -117,11 +120,12 @@ async function boot(){
   // while the title's sheets and Yinling are still downloading.
   const [data,parts,source]=await Promise.all([json('area'),json('sculta'),json('rules/world-map')])
   const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
-  const origin=buildMap(data),world={},layer=new T.Group()
+  let origin=buildMap(data),bindPost=()=>{}
+  const world={},layer=new T.Group()
   const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
   scene.add(layer)
-  const fieldAirMaterials={}
-  let map,lift,ride=null,customDistance=false
+  const fieldAirMaterials={},beginFittings=workshopFittingHandoff()
+  let map,lift,failedWorkshopMount,ride=null,customDistance=false
   function releaseParkedPracticeFrame(){
     // Exit-to-deck pauses the field renderer. Its last battle drawing can
     // otherwise keep a disposed opponent alive until the deck is closed.
@@ -137,7 +141,7 @@ async function boot(){
     }
   }
   // Discard only area-owned GPU resources. Character, atlas textures and lighting stay resident.
-  function disposeArea(group){
+  function disposeArea(group,held){
     const garbage=new Set()
     group.traverse(o=>{
       if(o.isInstancedMesh)garbage.add(o)
@@ -145,7 +149,7 @@ async function boot(){
       if(o.material)garbage.add(o.material)
     })
     group.clear()
-    for(const resource of garbage)if(!shared.has(resource))resource.dispose()
+    for(const resource of garbage)if(!shared.has(resource)&&!held?.has(resource))resource.dispose()
     return garbage
   }
   // Used only for a rejected save inside one of the two new cache openings.
@@ -157,32 +161,50 @@ async function boot(){
       return restoreCell(prior,p)?.id===id
     }finally{disposeArea(group)}
   }
-  function mount(area){
-    if(map===area)return
-    const garbage=disposeArea(layer)
-    if(map){
-      // The scene has finished its frame. Drop the departing district before
-      // building its replacement, without flushing the post-process scene.
-      garbage.clear()
-      const lastDraw=renderer.renderLists.get(scene,0)
-      lastDraw.init()
-      lastDraw.finish()
+  function mount(area){return mountArea(area,false)}
+  function mountArea(area,impact){
+    if(map===area&&failedWorkshopMount!==area)return
+    const fittings=beginFittings(area,impact)
+    let complete=false
+    try{
+      const garbage=disposeArea(layer,fittings?.held)
+      if(map){
+        // The scene has finished its frame. Drop the departing district before
+        // building its replacement, without flushing the post-process scene.
+        garbage.clear()
+        const lastDraw=renderer.renderLists.get(scene,0)
+        lastDraw.init()
+        lastDraw.finish()
+      }
+      if(map&&!customDistance)setDistance((area.area.id<=1||area.survey)?5.4:1.62,false)
+      map=area
+      if(area.curtain){origin=area;bindPost(area.curtain.breach)}
+      body.dataset.region=area.area.id
+      camera.near=(area.area.id<=1||area.survey)?.12:.035
+      camera.far=!area.area.id?2620:area.area.id===1||area.survey?1960:180
+      camera.updateProjectionMatrix()
+      map.baseBlocks??=map.blocks.length
+      map.blocks.length=map.baseBlocks
+      // Both callbacks close over the departing district's placement graph.
+      world.renderMasonrySun=null
+      world.update=()=>{}
+      Object.assign(world,buildCastle(layer,map,kit,lights,fittings))
+      atmosphere(layer,map,world,U,fieldAirMaterials)
+      for(const m of Object.values(fieldAirMaterials))shared.add(m)
+      lift=map.lift.stops.length&&liftCar(layer,map,kit)
+      complete=true;failedWorkshopMount=null
+    }finally{
+      if(!complete&&(impact||fittings||failedWorkshopMount===area)){
+        // A partial build may contain both transferred and new geometry.
+        // Release the new resources here; the handoff owns its held set.
+        disposeArea(layer,fittings?.held)
+        // An impact is committed before any new decoration is built. Keep
+        // the new authoritative map; a Retry must build it from scratch.
+        map=failedWorkshopMount=area;lift=null
+        world.renderMasonrySun=null;world.update=()=>{}
+      }
+      fittings?.finish(complete)
     }
-    if(map&&!customDistance)setDistance((area.area.id<=1||area.survey)?5.4:1.62,false)
-    map=area
-    body.dataset.region=area.area.id
-    camera.near=(area.area.id<=1||area.survey)?.12:.035
-    camera.far=!area.area.id?2620:area.area.id===1||area.survey?1960:180
-    camera.updateProjectionMatrix()
-    map.baseBlocks??=map.blocks.length
-    map.blocks.length=map.baseBlocks
-    // Both callbacks close over the departing district's placement graph.
-    world.renderMasonrySun=null
-    world.update=()=>{}
-    Object.assign(world,buildCastle(layer,map,kit,lights))
-    atmosphere(layer,map,world,U,fieldAirMaterials)
-    for(const m of Object.values(fieldAirMaterials))shared.add(m)
-    lift=map.lift.stops.length&&liftCar(layer,map,kit)
   }
   let storage
   // The guest tour has no campaign storage, even when opened from a challenge title.
@@ -212,7 +234,9 @@ async function boot(){
     }
   }
   const saveKey=saveSlot(mode)
-  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice,checkPriorCachePose)
+  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice,checkPriorCachePose,
+    demo?undefined:phase=>buildMap({...data,workshopPhase:phase}))
+  origin=trip.area(0)
   addEventListener('storage',e=>{
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
   })
@@ -269,6 +293,15 @@ async function boot(){
   const tourFighter=demo&&!standing?await roster.load(demo):null
   const hero=(tourFighter||roster.resident()).avatar
   const standModel=standing?characterModel(demo,hero.root):null
+  const lion=demo==='fujino'
+  const bladeTour=lion?(await import('./fujino/tour.js')).fujinoTour(standModel,hero,renderer,bladeLabels,()=>sound):
+    demo==='sakuya'?(await import('./sakuya.js')).sakuyaTour(standModel,hero,renderer,{kit,slate:tex.slate},bladeLabels):null
+  function bladeLabels(){
+    body.classList.toggle(demo+'-film',bladeTour.playing)
+    caption('demoFight',lion?txt('Greatsword ','大剑演武 ')+bladeTour.number+'/6':txt('Katana ','太刀演武 ')+bladeTour.number+'/5')
+    const art=lion?txt('Lion Oath','狮誓破阵'):txt('Thousand Leaves','千叶一闪')
+    caption('demoFlourish',bladeTour.playing?txt('Skip','跳过'):bladeTour.loading?txt('Loading…','加载中…'):art)
+  }
   // Explicit technical tour only; no roster, campaign, encounter or save entry.
   const combatPreview=demo==='makoto'&&params.get('combatPreview')==='shared'?
     (await import('./standing-combat-preview.js')).standingCombatPreview(standModel,hero):null
@@ -309,13 +342,14 @@ async function boot(){
     for(const b of buttons)b.onclick=switchModel
     status()
     $('demoFace').onclick=()=>{
+      bladeTour?.cancel()
       if(combatPreview){combatPreview.next(time);faceLabel();wake();return}
       expression=expression%8+1
       faceStart=time
       poseFace()
       faceLabel()
     }
-    addEventListener('pagehide',e=>{if(!e.persisted){combatPreview?.stop();standModel.stop()}})
+    addEventListener('pagehide',e=>{if(!e.persisted){bladeTour?.stop();combatPreview?.stop();standModel.stop()}})
   }
   const blessing=prayerLight(scene)
   const player=V()
@@ -335,6 +369,61 @@ async function boot(){
   const events=fieldEvents(scene,trip,kit,tex),foeLabel=$('openingFoe'),foePoint=V()
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
   const gunner=juzo(layer,origin.curtain.breach)
+  bindPost=next=>gunner.bindWall(next)
+  let workshopCinematic=null,workshopLoading=null
+  function playWorkshopCue(id,cue,done,failed,signal){
+    const request=workshopLoading={skip:false}
+    leaveLookout();climbStairs.cancel()
+    const cues=async()=>{
+      try{
+        const {createWorkshopCinematics}=await import('./workshop-story-cinematics.js')
+        if(signal.aborted||workshopLoading!==request)return
+        workshopCinematic??=createWorkshopCinematics({scene,camera,hero,guide:guideNPC,tex,getMap:()=>map})
+        workshopLoading=null
+        const st=trip.workshopStory
+        if(st.applied&&failedWorkshopMount===trip.map){
+          // Resume the authoritative landing from the committed receipt, not
+          // the starting pose of an interrupted shot (possibly inside rubble).
+          player.copy(trip.place);yaw=trip.place.yaw
+          hero.root.position.copy(player)
+          mount(trip.map);currentRoom=-1;stamp()
+        }
+        const ok=workshopCinematic.play(cue,{map,player,motion:motion.checked&&!matchMedia('(prefers-reduced-motion: reduce)').matches,signal,
+          impactApplied:!!st.applied,juzoArrived:!!st.juzoArrived,
+          onImpact(_cue,committed){
+            if(!trip.workshopImpact(id,player,yaw))throw Error('剧情地形未能切换')
+            // A renderer failure is no longer a failed story transaction.
+            committed()
+            try{mountArea(trip.map,true);currentRoom=-1;stamp()}
+            catch(error){player.copy(trip.place);yaw=trip.place.yaw;throw error}
+            return map
+          },
+          onJuzoArrived(pos){if(!trip.workshopStory.juzoArrived&&!trip.workshopJuzoArrival(pos,yaw))throw Error('重藏尚未穿过实际入口')},
+          onError(error){console.warn('Workshop cinematic:',error);failed()},
+          onComplete(){done()}
+        })
+        if(!ok)return failed()
+        if(request.skip)workshopCinematic.skip()
+      }catch(error){
+        if(signal.aborted)return
+        if(workshopLoading===request)workshopLoading=null
+        console.warn('Workshop cinematic:',error);failed()
+      }
+    }
+    signal.addEventListener('abort',()=>{if(workshopLoading===request)workshopLoading=null},{once:true})
+    cues()
+    wake()
+    return true
+  }
+  function skipWorkshopCue(){
+    if(workshopLoading){workshopLoading.skip=true;return true}
+    return workshopCinematic?.skip()||false
+  }
+  function finishWorkshop(id){
+    if(!trip.workshopContinue(id,player,yaw))return false
+    play.fieldUI()
+    return true
+  }
   const atPost=()=>story.open&&story.dataset.shot==='post'
   let actorShot=null
   function playStoryAction(cue,done,signal,progress){
@@ -454,21 +543,22 @@ async function boot(){
   try{const saved=storage?.getItem(motionKey);if(saved==='on'||saved==='off')motion.checked=saved==='on'}catch{}
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
-  let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false
+  let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false,showingFlourish=false
   let boom=1,stairBoom=1,stairLift=0
   const climbStairs=stairAscent()
   let lastStairHop=-1
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner,takeCourtBoss:events.takeCourtBoss})
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,renderer,audible:()=>sound,guide:guideNPC,postGunner:gunner,takeCourtBoss:events.takeCourtBoss})
   let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave'),retiredDialog=$('retiredSaveGate')
   const retiredGate=bindRetiredSaveGate(retiredDialog,txt,()=>window.localStorage,()=>$('play').focus({preventScroll:true}))
-  const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open||retiredDialog.open
+  const tempest=$('tempest')
+  const covered=()=>tempest.open||regionLoading.active||phoneRotation.open||story.open||titleSave.open||retiredDialog.open
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
-  const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
+  const persist=()=>{if(!failedWorkshopMount&&!workshopLoading&&!workshopCinematic?.active&&!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=(saved,area=trip.map)=>{
     climbStairs.cancel()
@@ -583,7 +673,8 @@ async function boot(){
     play.fieldUI()
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
     else{
-      conversation.altar()
+      if(trip.workshopPending)conversation.workshop(trip.workshopPending)
+      else conversation.altar()
       play.settleDeck() // practice can end at the title instead of the editor
     }
   }
@@ -652,18 +743,20 @@ async function boot(){
         txt('Full card library · separate save','完整卡库 · 独立存档'))
   }
   function leaveTour(){
+    bladeTour?.stop()
     combatPreview?.hide()
     tour?.actor?.hide()
     caption('leaveTour',txt('End tour','结束参观'))
     tour=null
-    $('demoFace').hidden=$('leaveTour').hidden=$('guestPractice').hidden=$('demoFight').hidden=$('demoFlourish').hidden=true
+    $('demoFace').hidden=$('leaveTour').hidden=$('guestPractice').hidden=$('demoFight').hidden=$('demoFlourish').hidden=$('demoTempest').hidden=$('demoTrueTempest').hidden=true
   }
   function title(){
     if(demo)return location.replace(campaignURL(mode))
     persist()
     if(duel.active)play.end()
     leaveTour()
-    mount(origin)
+    workshopCinematic?.dispose();workshopCinematic=null
+    mount(trip.area(0))
     player.copy(birth)
     light=false
     $('fire').setAttribute('aria-pressed','false')
@@ -799,13 +892,23 @@ async function boot(){
       trail.run=trip.runGeneration
     }
     const path=trail.tree.get(t)
-    const hidden=!path?.to
+    const detour=map.curtain?storyCourtPoints(path,player):null
+    const hidden=detour!==null?!detour.length:!path?.to
     if(direction.hidden!==hidden)direction.hidden=hidden
     if(hidden){
       if(path&&!trail.auto&&!trail.prayer){trail=null;hint(txt('Arrived','已到达')+' · '+txt(t.zone.en,t.zone.name))}
       return
     }
     const {to,steps}=path
+    if(detour){
+      const aim=detour[0]
+      aimGuide(Math.atan2(aim.x-player.x,player.z-aim.z)-yaw)
+      let metres=0,prev=player
+      for(const p of detour){metres+=Math.hypot(p.x-prev.x,p.z-prev.z);prev=p}
+      const tag=txt('Observatory entrance','占星工坊入口')+' · '+Math.round(metres)+' m'
+      if(tag!==targetName.textContent)targetName.textContent=tag
+      return
+    }
     const segment=flightGuide(t,to,player)
     if(segment){const {flight:crossing,point:goal}=segment
       aimGuide(Math.atan2(goal.x-player.x,player.z-goal.z)-yaw)
@@ -1140,7 +1243,7 @@ async function boot(){
     const turnKey=active('ArrowRight')-active('ArrowLeft')
     yaw+=turnKey*dt*1.58
     pitch=clamp(pitch+(active('ArrowUp')-active('ArrowDown'))*dt*1.1,-1.384,upperPitch())
-    if(standModel&&view==='walk')return
+    if(standModel&&view==='walk'&&(!bladeTour||bladeTour.busy))return
     const run=view==='walk'?sprint:touchSprint||held.has('ShiftLeft')||held.has('ShiftRight')
     const v=active('KeyW')-active('KeyS')-stick.z, h=active('KeyD')-active('KeyA')+stick.x
     // Translation and facing belong to the current flight until its true upper
@@ -1191,6 +1294,14 @@ async function boot(){
       p.x=clamp(p.x,(map.bounds.v-51)*span,east)
       p.y=clamp(p.y,map.floor(p.x,p.z,false,p.y)+.11,map.crown?1100:avenue?775:64)
     }else{
+      if(currentRoom===85&&map.curtain?.ruins&&(v||h)&&stairAllowed()){
+        const hop=courtHop(map,player,travel,blocksStep)
+        if(hop){
+          ride=hop;heading=hop.heading;velocity.setScalar(0);turn=walkSpeed=intent=0
+          body.classList.add('riding')
+          return 0
+        }
+      }
       const a=player.clone()
       // The map probes both axes and may split one real input into many substeps.
       // Only a rejected component the player is actively pushing qualifies (not coasting into a wall).
@@ -1229,6 +1340,58 @@ async function boot(){
     const a=hero.root.rotation.y
     return 100*groundOffset((x*cos(a)+z*sin(a))*.01,(z*cos(a)-x*sin(a))*.01,tread)
   }
+  let forgeShot=null,forgeRedraw=false
+  function beginForge(){
+    if(forgeShot||!trip.canObserveForge(player))return false
+    const c=map.curtain.ruins.forge,saved={eye:camera.position.clone(),rotation:camera.quaternion.clone(),fov:camera.fov,visible:hero.root.visible}
+    const shot=forgeShot={c,saved,at:null,shown:false,
+      from:{eye:V(player.x,player.y+1.63,player.z),rotation:saved.rotation.clone(),fov:saved.fov}}
+    // Cut from the exploration camera to her actual eye on the landing.
+    // Start the pan there (not inside the rear chase camera or in room 773).
+    camera.position.copy(shot.from.eye)
+    camera.lookAt(c.watch.x+.65,c.watch.h+2.12,c.watch.z-3.55)
+    camera.updateMatrixWorld();shot.from.rotation.copy(camera.quaternion)
+    hero.root.visible=false
+    conversation.forge(forgeClueLines,()=>{
+      shot.at=performance.now();showForge(!motion.checked||reduced)
+      // Wake even if the first page parked the frame loop (the shot name
+      // stays the same between pages).
+      story.dataset.forgePan='true'
+    },()=>{
+      if(!shot.shown){showForge(true);return false}
+      return true
+    })
+    return true
+  }
+  function showForge(snap=false){
+    const shot=forgeShot;if(!shot)return
+    if(phoneRotation.open||document.hidden){forgeRedraw=true;return}
+    forgeRedraw=false
+    if(shot.at!==null){
+      const t=snap||shot.shown?1:fade(performance.now()-shot.at,0,830)
+      frameForge(shot.c,camera,shot.from,t)
+      hero.root.visible=false
+      world.update(camera.position,0,camera,player.y)
+      pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
+      if(t===1&&!shot.shown)shot.shown=trip.observeForge(player,yaw,camera)
+    }else{
+      world.update(camera.position,0,camera,player.y)
+      pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
+    }
+  }
+  // A resize while the phone is turned or the tab hidden can clear the
+  // canvas while the dialogue is parked. Restore a still page once when
+  // permitted; a live pan will draw naturally through its existing RAF.
+  function repaintForge(){
+    if(forgeRedraw&&forgeShot&&story.open&&!phoneRotation.open&&!document.hidden&&
+        (forgeShot.at===null||forgeShot.shown))showForge()
+  }
+  function exitForge(){
+    if(!forgeShot)return
+    const s=forgeShot.saved;forgeShot=null;forgeRedraw=false;delete story.dataset.forgePan
+    camera.position.copy(s.eye);camera.quaternion.copy(s.rotation);camera.fov=s.fov
+    camera.updateProjectionMatrix();camera.updateMatrixWorld();hero.root.visible=s.visible
+  }
   let altarTurn=null
   function lookAtAltar(start=false){
     // Pan the real chapel camera, not the player. The settled shot is still
@@ -1248,7 +1411,23 @@ async function boot(){
   }
   // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
+  function drawingFlourish(){
+    if(showingFlourish&&!duel.active&&walkSpeed>.035)duel.stopFlourish()
+    showingFlourish=duel.renderFlourish(renderer,time)
+    body.classList.toggle('flurry',showingFlourish)
+    return showingFlourish
+  }
   function draw(dt,elapsed=dt){
+    if(story.open&&story.dataset.shot==='workshop'&&story.hasAttribute('data-scene-action')){
+      time+=dt
+      events.update('story',time,player,yaw,audio.effect)
+      workshopCinematic?.tick(elapsed)
+      U.hero.value.copy(player)
+      world.update(camera.position,dt,camera,player.y)
+      pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
+      return
+    }
+    if(bladeTour?.film(dt)||duel.drawRescue(elapsed))return
     if(climbStairs.active&&(!stairContext()||!climbStairs.matches(map,player)))climbStairs.cancel()
     if(actorShot&&story.open){
       const shot=actorShot,finished=shot.clip.tick(elapsed,shot.progress)
@@ -1257,6 +1436,7 @@ async function boot(){
       if(finished)shot.done()
       return
     }
+    if(story.open&&forgeShot)return showForge()
     if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
     if(!duel.active){
@@ -1264,7 +1444,13 @@ async function boot(){
       if(ride){
         const done=ride(elapsed,player,camera)
         if(!ride.turnback)walkSpeed=intent=ride.leap?.speed||0
-        if(done&&ride.turnback){
+        if(ride.courtMetres){
+          frameCamera(dt)
+          if(done){
+            footDistance=ride.courtMetres
+            ride=null;body.classList.remove('riding')
+          }
+        }else if(done&&ride.turnback){
           const finish=ride.turnback
           ride=null;body.classList.remove('riding')
           finish()
@@ -1307,8 +1493,7 @@ async function boot(){
           // Random risk only: entering a room, quest gates and visible scripted
           // enemies keep the normal route. Do not clear stored/accumulated risk.
           play.walk(player,yaw,!stairFrame&&!vista&&!paused()?footDistance:0)
-          if(map.curtain?.ruins&&trip.state.node===791&&
-             trip.observeForge(player,yaw,!ride&&!vista&&!portrait&&!paused()&&!duel.active?camera:null,dt))play.fieldUI(true)
+          if(!ride&&!vista&&!paused()&&!duel.active&&trip.state.node===791&&beginForge())return showForge()
           if(trip.state.node===493&&map.curtain?.ruins&&!vista&&!paused()&&!duel.active&&
             trip.observeStarBridge(player,yaw,camera))play.fieldUI(true)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
@@ -1380,7 +1565,7 @@ async function boot(){
       world.update(camera.position,dt)
       // A resumed Field Post battle can reach the assist before Juzo has had a visible frame.
       if(trip.state.battle?.fieldPostAssist==='pending')gunner.rehearse(pipeline3d.rehearse)
-      pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition,arena.rift)
+      if(!drawingFlourish())pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition,arena.rift)
       duel.rehearseGarden(pipeline3d.rehearse)
       return
     }
@@ -1406,12 +1591,16 @@ async function boot(){
         const label=combatPreview.label(txt)
         if($('demoFace').textContent!==label)caption('demoFace',label)
       }
-      else if(demo==='sakuya')poseFace()
+      else if(bladeTour){
+        hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0)
+        if(!bladeTour.pose(time,dt,walkSpeed))poseFace()
+      }
     }
     else if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0,campaignFoot()?explorationRunReach(walkSpeed):1))audio.step()
     tour?.actor?.walk(time,dt,walkSpeed)
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
+    if(ride?.courtMetres&&ride.pose)hero.leap(ride.pose)
     if(ride?.leap)hero.leap(ride.leap.pose)
     if((onFoot&&!vista||view==='free')&&currentRoom!==-1){
       radar(map,onFoot?player:camera.position,currentRoom,currentFloor,local?player:null,
@@ -1454,7 +1643,7 @@ async function boot(){
       nearby.intensity=.23+1.51*blessing(player,ride.t)
     }
     const focus=view==='title'||(portrait&&onFoot)?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
-    pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked,0,null,ordinaryGroundWalk)
+    if(!drawingFlourish())pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked,0,null,ordinaryGroundWalk)
   }
   function animate(now){
     if(!running)return
@@ -1463,13 +1652,14 @@ async function boot(){
     if(!moving()&&!turning())return park()
     // Fit a new window size before drawing it, so the observer below has nothing left to draw again.
     if(resized&&!document.hidden){resized=false;pipeline3d.resize()}
-    if(!document.hidden)moving()?draw(Math.min(elapsed,.07),elapsed):lookAtAltar()
+    if(!document.hidden)moving()?draw(Math.min(elapsed,.07),elapsed):forgeShot?showForge():lookAtAltar()
     requestAnimationFrame(animate)
   }
   let resized=false
-  const moving=()=>!paused()||(atPost()||story.open&&story.dataset.shot==='actor')&&!phoneRotation.open
-  const turning=()=>!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null
+  const moving=()=>!paused()||(atPost()||story.open&&(story.dataset.shot==='actor'||story.dataset.shot==='workshop'&&story.hasAttribute('data-scene-action')))&&!phoneRotation.open
+  const turning=()=>!phoneRotation.open&&story.open&&(story.dataset.shot==='votive'&&altarTurn!==null||forgeShot?.at!=null&&!forgeShot.shown)
   function park(){
+    if(showingFlourish)duel.pauseFlourish()
     // This already-queued frame drew nothing: the world stands still behind a
     // dialog. Ask for no more until it moves. Inputs and resize draw synchronously.
     const watch=parked=new MutationObserver(()=>{
@@ -1480,12 +1670,12 @@ async function boot(){
       requestAnimationFrame(animate)
     })
     // Every pause is a dialog. A story can also change its shot while open.
-    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open','data-shot']})
+    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open','data-shot','data-scene-action','data-forge-pan']})
   }
   function controls(){
     $('portrait').hidden=view==='free'
     if(standModel){
-      $('stick').hidden=$('run').hidden=view==='walk'
+      $('stick').hidden=$('run').hidden=view==='walk'&&!bladeTour
       faceLabel()
     }
     const toggle=$('switch')
@@ -1493,7 +1683,7 @@ async function boot(){
     toggle.setAttribute('aria-label',toggle.title)
     const keys=view==='title'?[['W A S D','Move','移动'],['mouse','Look','环视'],['Shift','Toggle run','切换走跑'],['Esc','Settings','设置']]:
       view==='free'?[['W A S D','Fly','飞行'],['Q E','Height','升降'],['V','Title','返回标题'],['H','Hide UI','隐藏界面']]:
-      standModel?[['mouse','Orbit','环视'],['P','Portrait','人物视角'],['E',combatPreview?'Shared motion test':'Expression',combatPreview?'共通动作测试':'表情'],['H','Hide UI','隐藏界面']]:
+      standModel?[...(bladeTour?[['W A S D','Walk','行走'],['Shift','Toggle run','切换走跑']]:[]),['mouse','Orbit','环视'],['P','Portrait','人物视角'],['E',lion?'Greatsword':combatPreview?'Shared motion test':'Expression',lion?'大剑演武':combatPreview?'共通动作测试':'表情'],['H','Hide UI','隐藏界面']]:
       [['W A S D','Walk','行走'],['Shift','Toggle run','切换走跑'],['V','Free camera','自由镜头'],['P','Portrait','人物视角'],['H','Hide UI','隐藏界面']]
     $('hints').innerHTML=touch?'<span>'+txt('Drag to look · Pinch to zoom','拖动环视 · 双指缩放')+'</span>':keys.map(([code,en,zh])=>'<span>'+(code==='mouse'?'<svg><use href="#mouse"/></svg>':code.split(' ').map(k=>'<kbd>'+k+'</kbd>').join(''))+txt(en,zh)+'</span>').join('')
   }
@@ -1512,6 +1702,7 @@ async function boot(){
     phoneRotation.addEventListener('rotationchange',()=>{
       if(!parked)last=performance.now()
       if(phoneRotation.open){regionLoading.close();release()}
+      else repaintForge()
     })
     function open(d,initialRegion){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
@@ -1576,16 +1767,16 @@ async function boot(){
       }
       play.fieldUI()
     }
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,playAction:playStoryAction,waitForArt,waitForGuide})
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,playAction:playStoryAction,waitForArt,waitForGuide,playWorkshopCue,skipWorkshopCue,finishWorkshop})
     talk.onclick=()=>{
       if(view!=='walk'||tour||talk.hidden||paused()||!fujinoPost(map,trip.state))return
       if(trip.barracksTalk==='gate')conversation.barracks('gate')
       else conversation()
     }
-    story.onclose=()=>{wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
+    story.onclose=()=>{if(!story.open)exitForge();wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
     play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,
       fieldLocked:()=>climbStairs.active,partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
-    for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
+    for(const modal of [prefs,musicBox,chart,liftMenu,tempest,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.
       modal.onclose=()=>{wake();if(modal.id!=='practiceCharacters'&&!paused())graphics.focus({preventScroll:true})}
@@ -1608,7 +1799,10 @@ async function boot(){
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
       caption('demoFight',demo&&demo!=='akari'?txt('Practice · E','演武 · E'):txt('Daggers · E','双刀演武 · E'))
-      caption('demoFlourish',txt('Butterfly','刀镡合蝶'))
+      caption('demoFlourish',demo==='tsubaki'?txt('Thorn Flurry',tourFighter.actor.gesture):txt('Butterfly','刀镡合蝶'))
+      caption('demoTempest',txt('Stormcross','岚影十字'))
+      caption('demoTrueTempest',txt('True Stormcross','真·岚影十字'))
+      if(bladeTour)bladeLabels()
       caption('guestPractice',txt('Whip practice','返棘 · 试招')+(touch?'':' (E)'))
       caption('leaveTour',demo?txt('End demo','退出试演'):tour?.actor?txt('Exit demo','退出演示'):txt('End tour','结束参观'))
       direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
@@ -1647,12 +1841,40 @@ async function boot(){
       controls();locationText(short)
     }
     $('guestPractice').onclick=$('demoFight').onclick=()=>{
+      if(bladeTour){release();closeup(true);bladeTour.attack();return}
       if(tourFighter&&tour&&!duel.active&&!paused())play.demonstrate(tourFighter)
     }
+    $('demoTempest').onclick=$('demoTrueTempest').onclick=async e=>{
+      if(demo!=='akari'||!tour||duel.active||paused())return
+      const evolved=e.currentTarget===$('demoTrueTempest')
+      open(tempest)
+      if(!tempest.open)return
+      const controller=new AbortController(),status=tempest.querySelector('[role=status]')
+      tempest.addEventListener('close',()=>controller.abort(),{once:true})
+      caption('tempestTitle',evolved?txt('Akari · True Stormcross','朱里 · 真·岚影十字'):txt('Akari · Stormcross','朱里 · 岚影十字'))
+      tempest.querySelector('[type=submit]').textContent=txt('Close','关闭')
+      status.textContent=txt('Loading…','载入中…')
+      try{
+        const {perform}=await import('./akari-tempest.js')
+        if(!controller.signal.aborted)await perform(tempest,controller.signal,txt,evolved)
+      }catch(error){
+        if(controller.signal.aborted)return
+        status.textContent=txt('Could not load. Close to retry.','载入失败，请关闭后重试。')
+        console.warn('Stormcross',error)
+      }
+    }
+    graphics.addEventListener('pointerdown',()=>{
+      if(showingFlourish)duel.stopFlourish()
+    })
     $('demoFlourish').onclick=()=>{
       release()
-      closeup(true)
-      tour.actor.flourish()
+      if(bladeTour){
+        bladeTour.perform().catch(e=>{console.warn(e);hint(txt('Unable to play. Try again.','演出读取失败，请重试。'))})
+        graphics.focus({preventScroll:true})
+        return
+      }
+      if(demo==='tsubaki')tourFighter.actor.flourish()
+      else {closeup(true);tour.actor.flourish()}
       graphics.focus({preventScroll:true})
     }
     // Touring moves the avatar and camera only. Keep the campaign and its
@@ -2031,7 +2253,7 @@ async function boot(){
       if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
       if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
       if(tour&&(demo||tour.actor)&&!duel.active&&e.code==='KeyE'){
-        if(!e.repeat)$(standModel?'demoFace':demo==='tsubaki'?'guestPractice':'demoFight').click()
+        if(!e.repeat)$(standModel&&!lion?'demoFace':demo==='tsubaki'?'guestPractice':'demoFight').click()
         e.preventDefault();return
       }
       if(view==='walk'&&(!tour||duel.active)&&play.key(e)){e.preventDefault();return}
@@ -2069,7 +2291,7 @@ async function boot(){
       if(held.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e)){sprint=!sprint;syncSprint()}
     })
     window.addEventListener('blur',release)
-    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!parked)last=performance.now()})
+    document.addEventListener('visibilitychange',()=>{persist();release();if(document.hidden&&showingFlourish)duel.pauseFlourish();audio.pause(document.hidden);music.hidden(document.hidden);if(!parked)last=performance.now();if(!document.hidden)repaintForge()})
     const arena=$('battle')
     graphics.onwheel=arena.onwheel=e=>{
       if(ride||paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return
@@ -2131,9 +2353,11 @@ async function boot(){
     tour={title:true,standing,actor:tourFighter?.actor.show?tourFighter.actor:null}
     tour.actor?.show()
     $('leaveTour').hidden=false
-    if(standModel)$('demoFace').hidden=false
-    else if(demo==='tsubaki')$('guestPractice').hidden=false
+    if(standModel)$('demoFace').hidden=lion
+    else if(demo==='tsubaki')$('guestPractice').hidden=$('demoFlourish').hidden=false
     else { $('demoFight').hidden=false;$('demoFlourish').hidden=!tour.actor?.flourish }
+    $('demoTempest').hidden=$('demoTrueTempest').hidden=demo!=='akari'
+    if(bladeTour)$('demoFight').hidden=$('demoFlourish').hidden=false
     player.copy(birth)
     heading=PI;yaw=-PI;pitch=-.025
     portrait='figure';portraitDistance=3.57;shoulder=0
@@ -2153,7 +2377,8 @@ async function boot(){
   const resize=()=>{
     resized=false
     if(!pipeline3d.resize())return
-    if(story.open&&story.dataset.shot==='votive')lookAtAltar() // resizing clears the otherwise paused canvas
+    if(story.open&&forgeShot)showForge() // resizing clears the otherwise paused canvas
+    else if(story.open&&story.dataset.shot==='votive')lookAtAltar()
     else if(!covered())draw(0)
   }
   if(window.ResizeObserver)new ResizeObserver(resize).observe(graphics)

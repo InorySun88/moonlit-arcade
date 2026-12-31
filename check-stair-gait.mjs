@@ -167,14 +167,14 @@ console.log(`Stairs: ${flights} straight flights and ${frames} frames of stops, 
 // the actual move() block and render it with the shipped GLB, not a scripted
 // teleport or a pose manufactured independently of the movement controller.
 const {stairAscent,climbableFlights,onStair}=await import('./dist/stair-ascent.js')
-const geo=await import('./dist/geometry.js'),army=maps[0]
+const geo=await import('./dist/geometry.js'),{explorationRunSpeed}=await import('./dist/yinling.js'),army=maps[0]
 const game=await readFile(new URL('./dist/game.js',import.meta.url),'utf8')
 const body=(start,end)=>{const a=game.indexOf(start),b=game.indexOf(end,a+1);assert(a>=0&&b>a,start);return game.slice(a,b)}
-const movement=body('  const stairContext=','  const stairLead=')+body('  function move(dt){', '  // Neither the boots nor the camera')
-const controls=new Function('G','map','hero','climbStairs','player','initialYaw','gate',`
+const movement=body('  const stairContext=','  const stairLead=')+body('  const campaignFoot=', '  // Neither the boots nor the camera')
+const compileControls=new Function('explorationRunSpeed','G','map','hero','climbStairs','player','initialYaw','gate',`
  const {V,min,max,cos,sin,PI,clamp,lerp,fade}=G,wrap=a=>Math.atan2(sin(a),cos(a)),response=(dt,n)=>1-Math.exp(-dt*n)
  const currentRoom=map.at(player.x,player.z,player.y)?.id,camera={fov:45}
- const view='walk',standModel=false,demo=null,tour=false,ride=null,duel={active:false},trip={active:true},sprint=false,
+ const view='walk',standModel=false,demo=null,tour=false,ride=null,duel={active:false},trip={active:true},sprint=!!gate.run,yinling=gate.guest?null:hero,
  story={open:false},regionLoading={active:false},atPost=()=>false,paused=()=>gate.paused,stopAtPrayerExit=()=>{}
  const velocity=V(),stick={x:0,z:0},blocksStep=gate.blocks,upperPitch=()=>1.51,leaveLookout=()=>{}
  let walkSpeed=0,intent=0,turn=0,vista=null,entrance=null,portrait=false,pitch=0,yaw=initialYaw,heading=PI-yaw,held=new Set
@@ -189,6 +189,18 @@ const controls=new Function('G','map','hero','climbStairs','player','initialYaw'
    else hero.pose(time,dt,walkSpeed,turn,0,0,support,walkSpeed?intent:0)
    return {travelled,yaw,heading,hop,portrait}
  }`)
+const controls=compileControls.bind(null,explorationRunSpeed)
+// Same real move() and collision map as the stair cases below: a tap selecting
+// the faster field pace must not speed up walking, a guest or a fully blended stair.
+for(const hz of [30,60])for(const [run,guest,stairs,wanted] of [
+ [true,false,0,5.4],[false,false,0,1.69],[true,true,0,4.15],[true,false,1,4.15]
+]){
+ const pos=V().set(0,0,-462),actor={root:new T.Object3D(),stride:{stairs},pose(){}},dt=1/hz
+ const tick=controls(geo,army,actor,stairAscent(),pos,0,{run,guest,blocks:()=>false})
+ const keys=new Set(['KeyW']);let last
+ for(let i=0;i<2*hz;i++)last=tick(dt,i*dt,keys)
+ assert(Math.abs(last.travelled*hz-wanted)<.001,'settled campaign pace on the real controller: '+[hz,run,guest,stairs,last.travelled*hz,wanted])
+}
 const flight=army.steps.find(s=>s.count===28&&Math.abs(s.x+38.52)<.001&&Math.abs(s.z+364.8)<.001)
 assert(flight,'army-camp 28-tread flight')
 const upper=flight.h,forwardYaw=Math.atan2(flight.dx,-flight.dz),start=()=>V().set(flight.x-.92*flight.length*flight.dx,flight.base+.08*(flight.h-flight.base),flight.z-.92*flight.length*flight.dz)

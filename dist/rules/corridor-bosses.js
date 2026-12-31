@@ -314,6 +314,30 @@ Object.defineProperty(G.MONSTERS,tide.id,{value:{...tide,family:G.MONSTERS['lord
 pursuits[tide.id]=tide.pursuit
 registerRimepyre(G,technique)
 pursuits[rimepyreId]=['霜牙追击',13,.73]
+// One opponent and one reward. The second stance changes his moves, not his identity.
+const makotoDuel='secret_8_3',bladeArt='art/'+makotoDuel
+monsters[makotoDuel]={
+  ...monsters[peony],id:makotoDuel,name:'月城真',zone:8,hp:308,atk:16,def:6,speed:112,
+  notes:'月城真驻守羽冠执剑堂，右肩披着红色斗篷。首次降至半血时锁血，左肩银甲后展开黑翼。展翼后可继续造成伤害。留好破茧或终结技，打断最后的五连斩。',
+  art:bladeArt+'.webp',phases:{normal:{name:'无翼',art:bladeArt+'.webp'},
+    charge:{name:'落星',art:bladeArt+'_charge.webp'},special:{name:'单翼',art:bladeArt+'_special.webp'},ultimate:{name:'黑日',art:bladeArt+'_ultimate.webp'}},
+  randomSkills:[technique('makoto_cut',['一闪',1.12]),technique('makoto_riposte',['燕返',.63,2])],
+  burstSkill:{...technique('makoto_plunge_burst',['落星',1.04,2]),releaseArt:'charge'},
+  winged:{
+    randomSkills:[technique('makoto_wing_cut',['掠影',1.23]),technique('makoto_aerial',['空裂三连',.47,3])],
+    burstSkill:{...technique('makoto_eclipse_burst',['黑日五连斩',.48,5]),releaseArt:'ultimate'}
+  },
+  thresholds:phaseSkills('makotoDuel',[{name:'落星',hits:2},{name:'断空',threshold:.5},{name:'黑日五连斩',hits:5}])
+}
+// Feiyue's inherited combat defaults must not transfer her summon contract.
+delete monsters[makotoDuel].bossCard
+delete monsters[makotoDuel].growthCap
+for(const [i,t] of monsters[makotoDuel].thresholds.entries()){
+  t.artPhase=i?'special':'normal'
+  t.releaseArt=['charge','special','ultimate'][i]
+}
+G.MONSTERS[makotoDuel]={...monsters[makotoDuel],family:G.MONSTERS.lord_0.family}
+pursuits[makotoDuel]=['追刃',14,.74]
 for(const [id,d] of Object.entries(monsters)){
   if(!d.bossRules)continue
   if(/^secret_0_[012]$/.test(id))

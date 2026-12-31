@@ -1,3 +1,4 @@
+import {arcadeLip} from './court-impact.js'
 import {registerGroundBatch} from './ground-reflection.js'
 import {districtPainter} from './district-painters.js'
 import * as T from './vendor/three.js'
@@ -153,7 +154,59 @@ export function castlePlacementRows(layout,kit){
   }
   return {begin,record,finish}
 }
-export function buildCastle(scene,layout,kit,lights){
+// A one-mount ownership transfer of immutable stonework model recipes.
+// This belongs to one game's solid kit/material set; never share across games.
+// No placements, colliders, gate functions, mesh instances or old maps enter it.
+export function workshopFittingHandoff(){
+  let mounted
+  return function begin(layout,impact=false){
+    const phase=layout.area.id===0?layout.workshopPhase:null
+    let prior=impact&&phase!=null?mounted:null
+    let next=phase!=null&&phase<7?{recipes:new Map(),resources:new Set()}:null
+    mounted=null
+    if(!prior&&!next)return null
+    const claimed=new Set()
+    function register(key,entry){
+      if(!next)return
+      next.recipes.set(key,entry)
+      for(const {g} of entry.model.meshes)next.resources.add(g)
+      for(const [,low] of entry.lods)next.resources.add(low)
+    }
+    return {
+      held:prior?.resources,
+      bind(bake,proxies){
+        const used=new Map()
+        return key=>{
+          if(used.has(key))return used.get(key)
+          let entry=prior?.recipes.get(key),model
+          if(entry){
+            model=entry.model
+            for(const {g} of model.meshes)claimed.add(g)
+            for(const [near,low] of entry.lods){proxies.set(near,low);claimed.add(low)}
+            register(key,entry)
+          }else{
+            model=bake(key)
+            if(next){
+              const lods=[]
+              for(const {g} of model.meshes)if(proxies.has(g))lods.push([g,proxies.get(g)])
+              register(key,{model,lods})
+            }
+          }
+          used.set(key,model);return model
+        }
+      },
+      finish(ok){
+        if(prior)for(const g of prior.resources)if(!ok||!claimed.has(g))g.dispose()
+        mounted=ok?next:null
+        // The painter can keep its parts object in render closures. Sever this
+        // transaction after ownership is settled, including skipped recipes.
+        prior=next=null;claimed.clear();this.held=undefined
+      }
+    }
+  }
+}
+
+export function buildCastle(scene,layout,kit,lights,workshopFittings){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
   const rows=castlePlacementRows(layout,kit)
   // The outer wall and Avenue copy these carvings into hundreds of fittings.
@@ -567,7 +620,7 @@ export function buildCastle(scene,layout,kit,lights){
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
-  const parts={scene,layout,proxies,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames,beamSites}
+  const parts={scene,layout,proxies,workshopFittings,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames,beamSites}
   const paint=districtPainter(region),heart=layout.keep&&paint.heart(parts)
   const throughDoor=layout.vintage&&paint.sight(layout)
   const openViews=new Set()
@@ -601,7 +654,16 @@ export function buildCastle(scene,layout,kit,lights){
   const wind=random(409)
   if(!layout.survey)for(const tile of layout.tiles.values()){
     const {id,x,z,h,u,v,cut,log}=tile
-    if(log||tile.fracture)continue
+    if(log||tile.fracture||tile.storyRescuePit)continue
+    if(tile.courtDeck)continue
+    if(layout.curtain?.ruins&&id===85&&u>=52&&u<=58&&v>=43&&v<=48){
+      // The bell-side cutouts stay on their original narrow ledge.
+      if(v===48)for(const [cx,cz,w,d] of slabPanels(tile)||[[x,z,span,span]]){
+        const left=Math.max(arcadeLip(u),cx-w/2),right=cx+w/2
+        if(right>left)slab((left+right)/2,h,cz,right-left,d)
+      }
+      continue
+    }
     const rp=slabPanels(tile);if(rp){for(const [cx,cz,w,d,depth] of rp)slab(cx,h,cz,w,d,depth)}
     else if(!cut)slab(x,h,z,span,span)
     else{

@@ -3,6 +3,7 @@ import {readdirSync,readFileSync,statSync} from 'node:fs'
 import {tracks} from './dist/music/tracks.js'
 import {songOrder} from './dist/music-box.js'
 import * as T from './dist/vendor/three.js'
+import {impactHeight} from './dist/court-impact.js'
 import {buildMap,span} from './dist/area.js'
 import {syncObservatory} from './dist/observatory-walk.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
@@ -133,9 +134,11 @@ for(const g of returns){
   assert.equal(area.clear(g.edge.x,g.edge.z,.29,0,g.edge.base),!g.ruinBlocked,g.key)
 }
 const edges=area.arches.concat(area.curtain.seals.map(g=>g.edge))
-let routes=0,closedPartitions=0,ruinedDirections=0,flights=0
+const courtBreaks=[]
+let routes=0,ruinedDirections=0,flights=0
+let mailDirections=0
 const walkedDrops=[],cellKey=t=>`${t.id}:${t.zone.cells.indexOf(t)+1}`
-const point=t=>({x:t.x,y:t.h,z:t.z})
+const point=t=>({x:t.x,y:area.floor(t.x,t.z,false,t.h),z:t.z})
 function reach(p,q){
   const dx=q.x-p.x,dz=q.z-p.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.055))
   for(let i=0;i<n;i++){
@@ -173,16 +176,46 @@ while(queue.length){
     const next=door?(door.cell===c?door.other:door.cell):area.at(c.x+dx,c.z+dz,c.h)
     const p=point(c)
     const divided=c.partition?.has(next),ruined=door?.ruinBarrier
-    if(divided){assert(next.partition.has(c)&&!door);closedPartitions++}
+    if(divided){
+      assert(next.partition.has(c)&&!door&&c.id===85&&next.id===85)
+      courtBreaks.push(cellKey(c)+'>'+cellKey(next))
+    }
     const allowed=next&&(c.id===next.id&&!divided||door&&!ruined)
-    for(let i=0;i<100;i++){
+    // Probe the court at 3.8 cm intervals so one call cannot hide two
+    // movement substeps. Tilted stones have authored lips of up to 9 cm.
+    const court=c.id===85||next?.id===85,n=court?200:100
+    for(let i=0;i<n;i++){
       const y=p.y
-      area.walk(p,dx/100,dz/100)
-      assert(Math.abs(y-p.y)<.075,'discontinuous step')
+      area.walk(p,dx/n,dz/n)
+      const onPaving=court&&area.at(p.x,p.z,p.y)?.id===85
+      if(onPaving)assert(Math.abs(p.y-impactHeight(p.x,p.z))<.001,'off the impact mesh')
+      assert(Math.abs(y-p.y)<(onPaving?.09:.075),'discontinuous step '+cellKey(c))
     }
     const exit=area.walls.find(w=>w.cell===c&&w.exit&&dx===span*w.nx&&dz===span*w.nz)
     if(exit){assert(area.at(p.x,p.z,p.y)?.tower);continue}
-    if(ruined){
+    if(door===area.curtain.mailReturn.edge){
+      // Only the offset dispatch opening is a route, not the retained centre wall.
+      const gate=area.curtain.mailReturn,a=point(c),b=point(next)
+      const from={...a,x:door.x},to={...b,x:door.x}
+      assert(gate.open&&allowed)
+      assert.equal(area.at(p.x,p.z,p.y),c,'open mail shutter must not remove the centre wall')
+      reach(a,from)
+      gate.open=false
+      try{
+        for(const blocked of [point(c),{...from}]){
+          for(let i=0;i<100;i++){
+            const y=blocked.y
+            area.walk(blocked,dx/100,dz/100)
+            assert(Math.abs(y-blocked.y)<.075,'discontinuous step')
+          }
+          assert.equal(area.at(blocked.x,blocked.z,blocked.y),c,'closed mail shutter crossed')
+        }
+        assert(!area.clear(door.x,door.z,.29,0,door.base),'closed mail shutter has no blocking footprint')
+      }finally{gate.open=true}
+      reach(a,to);reach(a,b)
+      assert.equal(area.at(a.x,a.z,a.y),next,'open mail shutter must be a physical route')
+      mailDirections++
+    }else if(ruined){
       // The remaining stair may climb onto its broken landing, but may not
       // cross the debris into the opposite room's actual centre.
       assert(Math.hypot(p.x-next.x,p.z-next.z,p.y-next.h)>.30,'Collapsed edge still traversable '+c.id+'→'+next.id)
@@ -196,15 +229,17 @@ while(queue.length){
 }
 assert.equal(visited.size,area.tiles.size-area.curtain.ladders.filter(g=>!g.ruin).length)
 assert.equal(routes,2*edges.length)
+assert.equal(mailDirections,2,'both dispatch shutter directions must be exercised')
 assert.equal(ruinedDirections,2*edges.filter(e=>e.ruinBarrier).length)
 assert.equal(flights,6)
 // Pin the actual traversed endpoints, not just the number of drops: losing a
 // previous route must not be hidden by adding another treasure return.
 assert.deepEqual(walkedDrops.sort(),[
   '910:3>881:3','924:1>892:2','940:4>910:6','944:2>915:3','987:1>956:1',
-  '865:1>830:3','927:1>898:2'
+  '865:1>830:3','927:1>898:2','930:1>910:1'
 ].sort(),'traversed one-way ruin drops (room:cell > room:cell)')
-assert.equal(closedPartitions,0,'the water aisle now uses whole walls')
+assert.deepEqual(courtBreaks.sort(),[[17,23],[18,24],[30,36],[33,39],[42,48]]
+  .flatMap(([a,b])=>['85:'+a+'>85:'+b,'85:'+b+'>85:'+a]).sort(),'only the five court breaks block both directions')
 assert.equal(area.walls.filter(w=>w.exit).length,0)
 assert(area.steps.length>=27&&area.steps.every(s=>s.large))
 // The first rendered slab already rises one step above the lower landing.

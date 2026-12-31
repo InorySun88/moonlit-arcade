@@ -1,6 +1,7 @@
 import {installForge} from './royal-breach.js'
 import {installPassages,ruinLinks,fallPose,fallProx} from './workshop-ruins-paths.js'
 import {V} from './geometry.js'
+import {starFrame} from './star-frame.js'
 // Chapter 01 ruined workshop layout. Keep the real room/cell IDs, original actors, events and guards.
 // This file is map data and geometry only: no story, encounters, save or battle mutation.
 export const ruinsVersion='02'
@@ -16,13 +17,14 @@ export function cutPanels(x,z,half=3.8){
   for(let i=0;i<5;i++)for(let j=0;j<3;j++)if((i!==1&&i!==3)||j!==1)s.push([x+(xs[i]+xs[i+1])/2,z+(zs[j]+zs[j+1])/2,xs[i+1]-xs[i],zs[j+1]-zs[j]])
   return s
 }
-export function installRuins(zones,arches,w,block,walls,old=false,cacheReturns=true){
-  const {flights,drops,broken,region,locate,exterior,fractures}=installPassages(zones,w,arches,walls,block,old,cacheReturns),shafts=[],lifts=[]
+export function installRuins(zones,arches,w,block,walls,old=false,cacheReturns=true,astrology=true){
+  const {flights,drops,broken,region,locate,exterior,fractures}=installPassages(zones,w,arches,walls,block,old,cacheReturns,astrology),shafts=[],lifts=[]
   for(const {name,u,v,ids,low,high,reverse,color,material,bu,bv} of [
     old?{u:54,v:37,ids:[751,789,820,851]}:
     {name:'运料井回梯',u:51,v:35,ids:[756,783,811,845],low:756,high:783,bu:51,bv:35,reverse:false,color:0xf7b567,material:'forge'},
     {name:'星图厅检修梯',u:53,v:55,ids:[881,905,940,973],low:940,high:973,bu:53,bv:55,reverse:true,color:0x83dbe7,material:'clock'}
   ]){
+    if(!astrology&&material==='clock')continue
     const cells=ids.map(id=>spot(zones,id,u,v));if(cells.some(t=>!t))throw Error('Unaligned ruin shaft '+name)
     const {x,z}=cells[0],s={cells,u,v,x,z,color,material}
     cells.forEach((t,n)=>{
@@ -46,17 +48,17 @@ export function installRuins(zones,arches,w,block,walls,old=false,cacheReturns=t
   // supported bay of the same courtyard, not on either broken flight.
   zones.get(858).shrine=locate(858,56,32)
   // Keep the east resting place clear of the landing from the broken deck.
-  zones.get(910).shrine=locate(910,55,53)
-  zones.get(924).shrine=locate(924,59,54)
+  if(astrology){zones.get(910).shrine=locate(910,55,53)
+  zones.get(924).shrine=locate(924,59,54)}
   const lookout=locate(843,53,40),galleryGlimpse=locate(827,56,33);lookout.ruinBalcony=true;galleryGlimpse.ruinGlimpse=true
-  const starView=locate(967,52,51);starView.ruinExteriorLook=true;
+  const starView=locate(967,52,51);if(astrology)starView.ruinExteriorLook=true;
   // The eastern parapet overlooks the far half of the lost skywalk.
   // Both its gap and the way in through the chart store are real apertures.
   const watch=locate(493,50,55),trigger=w.jump.to,edge=arches.find(e=>e.cell===trigger&&e.other.id===967)
   const crest={x:76,z:-399,h:trigger.h,run:2.64,rise:1.68,half:1.54}
   const cart={key:'ruins:star-cart',name:'星图车',trigger,portal:edge,watch,open:false,
     x:edge.x,z:edge.z+1.07,shift:2.29,mark:V(crest.x+1.93,crest.h+4.92,crest.z+.48)}
-  edge.gate=cart
+  if(astrology){edge.gate=cart
   w.devices.push(cart)
   const close=(x,z,rx,rz,top,gate)=>Object.assign(block(x,z,rx,rz,top),{layer:trigger.h,gate})
   for(const s of [-1,1])close(edge.x+s*1.69,edge.z,.68,.61,4.8)
@@ -77,7 +79,12 @@ export function installRuins(zones,arches,w,block,walls,old=false,cacheReturns=t
     t.ruinCuts=[[-3.8,Math.min(a,b),3.8,Math.max(a,b)]]
   }
   for(const s of [-1,1])close(crest.x+s*(3.8+crest.half)/2,crest.z,(3.8-crest.half)/2,crest.run,1.02)
-  const far=[489,491,495].map(id=>zones.get(id).cells[0]);w.ruins={shafts,drops,flights,lifts,broken,region,lookout,galleryGlimpse,starView,landmarks:far,exterior,fractures,cart,crest}
+  }
+  const far=[489,491,495].map(id=>zones.get(id).cells[0]);w.ruins={astrology,shafts,drops,flights,lifts,broken,region,lookout,galleryGlimpse,starView,landmarks:far,exterior,fractures,cart,crest}
+  if(cacheReturns&&astrology){
+    const frame=starFrame(locate(930,51,52),locate(910,54,52),walls,block)
+    w.ruins.clockFrame=frame;drops.push(frame.drop)
+  }
   installForge(w,arches,walls,block,locate)
   return w.ruins
 }

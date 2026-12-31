@@ -306,7 +306,7 @@ function streetCompass(j){
 // The cellar bypass has access to local lower-tower devices, not the
 // Waterways beyond them. Use the real paired doors; only upstream Avenue
 // discovery is staged in this focused test.
-function foundryShortcut(j,mode){
+function lowerTowerShortcuts(j,mode){
  j.afterErase(false);j.begin({newGame:true})
  const post=j.map.curtain.postern
  assert(j.enter(point(post.trigger),0).ok);assert(j.interact().cut)
@@ -332,11 +332,45 @@ function foundryShortcut(j,mode){
    for(const method of ['paired','atlas'])assert(!j.travel(5,point(far.cell),0,method).ok)
    assert.equal(j.state.zone,11)
  }else assert.equal(j.passage()?.to,5)
+
+ // The same bypass can finish the Lower Keep, but its high mirror is still
+ // optional. Check both the seal interaction and the guide on the landing.
+ const crossDoor=(tile,dest)=>{
+   assert(j.enter(point(tile),0).ok);const p=j.passage();assert.equal(p?.to,dest)
+   assert(j.travel(dest,point(p.end),0,'paired').ok)
+ }
+ crossDoor(j.map.avenuePost.trigger,1)
+ crossDoor(street.ports.find(p=>p.to===10).cell,10)
+ const pad=cell(j.map,20,25),high=j.map.avenuePost.returnCell
+ const mirror=['The Lower Keep seal is released. Return by the high mirror or the west stair.','主塔下层封印已解除；可经高处归镜或原路西阶返回。']
+ const west=['The Lower Keep seal is released. Go back down the west stair and through the south door to the Avenue.','主塔下层封印已解除；沿原路下西阶，从南扉返回大道。']
+ const hint=mode==='challenge'?west:mirror
+ const loot=()=>JSON.stringify([j.state.souls,j.state.bossCopies])
+ const before=loot()
+ log.keepWindStep=7 // seven upstream footsteps; check-keep-ring walks them
+ const checkHint=(expected,dest)=>{
+   assert(j.enter(point(pad),0).ok)
+   for(let n=0;n<2;n++)assert.deepEqual(j.interact().event,{en:expected[0],text:expected[1]})
+   assert.deepEqual(j.windGuide,expected)
+   assert(j.enter(point(high),0).ok);assert.deepEqual(j.windGuide,expected)
+   assert.equal(j.passage()?.to,dest)
+ }
+ checkHint(hint,mode==='challenge'?undefined:1)
+ crossDoor(j.map.avenuePost.trigger,1)
+ const chapel=cell(street,43,1);assert(j.enter(point(chapel),0).ok)
+ assert(!j.passage(),'one seal cannot open the chapel')
+ log.clockNeedleSeal=true // solely the other tower's upstream receipt
+ assert.equal(j.passage()?.to,2);assert.equal(loot(),before)
+ assert(!j.state.bosses['0:26']&&!j.state.chapterOneCleared)
+ if(mode==='challenge'){
+   j.state.chapterOneCleared=true // alternate upstream outcome; the old mirror is now usable
+   crossDoor(street.ports.find(p=>p.to===10).cell,10);checkHint(mirror,1)
+ }
  j.suspend()
 }
 for(const mode of ['challenge','all-cards']){
  const comp=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,311,mode)
  comp.begin({newGame:true})
  if(mode==='challenge')comp.state.bosses['0:26']=true // only seed the prerequisite to reach this district
- enterCity(comp);streetCompass(comp);foundryShortcut(comp,mode)
+ enterCity(comp);streetCompass(comp);lowerTowerShortcuts(comp,mode)
 }

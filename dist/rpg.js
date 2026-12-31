@@ -1642,7 +1642,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
     if(map.keep&&atWindSeal(location)){
       const already=s.roomExploration.keepWindSeal
-      const [en,text]=inspectWindSeal(s.roomExploration)
+      const [en,text]=inspectWindSeal(s.roomExploration,chapterOne(s))
       if(s.roomExploration.keepWindSeal!==already)save()
       return {ok:true,event:{en,text}}
     }
@@ -1888,7 +1888,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     get cacheSaveDeletion(){return cacheSaveDeletion},deleteCacheSave,get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get readFailed(){return storageReadFailed},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},
-    get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node)},
+    get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node,chapterOne(s))},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,observeStarBridge,canObserveForge,observeForge,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,

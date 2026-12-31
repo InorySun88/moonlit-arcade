@@ -243,3 +243,5 @@ console.log('Avenue Rider field and battle keep independent geometry and mutable
 
 // Part of the mandatory victory/lifetime check, not an optional profiling script.
 await import('./check-rider-source.mjs')
+
+await import('./check-room45-batches.mjs')

@@ -198,6 +198,58 @@ function linkRiderFallback({scene,trip,role},tex,full,meshes){
   if(role==='battle'&&field?.trip===trip&&field.map===trip.map&&field.tex===tex&&field.full===full)pairRiderArrays(field.meshes,meshes)
 }
 
+// The room-45 field actor stays mounted during its duel. Only join()'s fresh,
+// deep-copied, unskinned multi-part batches may be leased: a singleton can
+// still be animated via its producer's reference (notably the two knee folds).
+const field45Batches=new WeakMap()
+function equalBatch(a,b){
+  if(a.type!=='BufferGeometry'||b.type!==a.type||a.groups.length||b.groups.length||
+    a.drawRange.start!==b.drawRange.start||a.drawRange.count!==b.drawRange.count||
+    Object.keys(a.morphAttributes).length||Object.keys(b.morphAttributes).length)return false
+  const keys=Object.keys(a.attributes)
+  if(keys.length!==Object.keys(b.attributes).length||!a.index||!b.index)return false
+  return [null,...keys].every(key=>{
+    const p=key===null?a.index:a.attributes[key],q=key===null?b.index:b.attributes[key]
+    return riderAttribute(p)&&riderAttribute(q)&&sameRiderLayout(p,q)&&
+      p.usage===T.StaticDrawUsage&&q.usage===p.usage&&p.version===0&&q.version===0&&
+      (p.array instanceof Float32Array||p.array instanceof Uint16Array||p.array instanceof Uint32Array)&&
+      identical(p.array,q.array)
+  })
+}
+function room45Batches({scene,trip,role},tex,full){
+  if(!scene||trip?.map?.area?.id!==1||trip.current?.()?.id!==45)return
+  const field=role==='field'
+  const record=field?{trip,map:trip.map,tex,full,slots:new Map()}:field45Batches.get(scene)
+  if(field)field45Batches.set(scene,record)
+  else if(role!=='battle'||!record||record.trip!==trip||record.map!==trip.map||record.tex!==tex||record.full!==full)return
+  const held=new Map()
+  return {
+    take(slot,geometry){
+      let lease
+      if(field)record.slots.set(slot,lease={geometry,owners:0})
+      else{
+        lease=record.slots.get(slot)
+        if(!lease||!equalBatch(lease.geometry,geometry))return geometry
+        // The fresh join has not been mounted, uploaded or exposed to an animation.
+      }
+      lease.owners++
+      held.set(lease.geometry,lease)
+      return lease.geometry
+    },
+    release(meshes){
+      if(field){
+        if(field45Batches.get(scene)===record)field45Batches.delete(scene)
+        record.slots.clear()
+      }
+      for(const {geometry} of meshes){
+        const lease=held.get(geometry)
+        if(!lease||--lease.owners===0)geometry.dispose()
+      }
+      held.clear()
+    }
+  }
+}
+
 export function createFoe(id,tex,readModel,usage){
   // Standalone portraits start at full detail. The game binds the player's
   // setting before it creates the first encounter.
@@ -986,6 +1038,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   else if(gargoyle||wolf)beast()
   else lady()
   const materials=new Set(),meshes=[],bound=[]
+  const batches45=id==='secret_1_0'&&roomSource?room45Batches(roomSource,tex,full):null
   for(const [part,set] of batches)for(const [mat,geos] of set){
     // join copies grouped indices but forwards a singleton as-is. Never lend
     // shared temporary topology to a mutable mounted mesh (or remesh output).
@@ -996,7 +1049,8 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
       meshes.push({name:mat.name,index:g.index,attributes:g.attributes})
       continue
     }
-    const mesh=rig?new T.SkinnedMesh(g,mat):new T.Mesh(g,mat)
+    const geometry=batches45&&!rig&&geos.length>1?batches45.take(meshes.length,g):g
+    const mesh=rig?new T.SkinnedMesh(geometry,mat):new T.Mesh(geometry,mat)
     if(rig){
       const bones=rig.joints,bind=new T.Skeleton(bones,rig.inverses)
       mesh.bind(bind,new T.Matrix4());bound.push(bind)
@@ -1106,11 +1160,14 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
     }
   }
   function release(){
+    if(batches45?.released)return
+    if(batches45)batches45.released=true
     fallback?.release()
     off?.()
     skin?.stop()
     for(const skeleton of bound)skeleton.dispose()
-    for(const mesh of meshes)mesh.geometry.dispose()
+    if(batches45)batches45.release(meshes)
+    else for(const mesh of meshes)mesh.geometry.dispose()
     for(const mat of materials)mat.dispose()
     root.removeFromParent()
   }

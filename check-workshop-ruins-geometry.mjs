@@ -116,6 +116,42 @@ const {flightGuide,fallPose,fallProx,worldPoint}=await import('./dist/workshop-r
 const T=await import('./dist/vendor/three.js'),{buildCastle}=await import('./dist/castle.js'),{solidKit}=await import('./dist/geometry.js'),{lighting}=await import('./dist/light.js')
 const carving=new T.Texture() // Enable the live TEXTURED path without a WebGL upload.
 const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dist/sculta.json',import.meta.url),'utf8'))),lights=lighting(stage,{carving}),castle=buildCastle(stage,m,kit,lights)
+// The brass nosing and the masonry riser formerly occupied the same plane
+// on both Royal Forge sun stairs. Probe actual submitted triangles, not the
+// recipe: a moving camera can otherwise alternate between the two colours.
+{
+  const stairs=m.arches.filter(e=>e.stair?.sunStair)
+  assert.deepEqual(stairs.map(e=>[e.cell.id,e.other.id].sort((a,b)=>a-b).join(':')).sort(),['87:805','87:827'])
+  const matrix=new T.Matrix4(),ray=new T.Raycaster()
+  ray.far=.13
+  for(const {stair:s} of stairs){
+    const tread=s.length/s.count,local=[]
+    castle.update(new T.Vector3(s.x-s.dx*s.length/2,(s.h+s.base)/2,s.z-s.dz*s.length/2))
+    stage.updateMatrixWorld(true)
+    stage.traverseVisible(batch=>{
+      if(!batch.isInstancedMesh||![lights.surfaces.bronze,lights.surfaces.edge].includes(batch.material))return
+      for(let i=0;i<batch.count;i++){
+        batch.getMatrixAt(i,matrix);matrix.premultiply(batch.matrixWorld)
+        const v=matrix.elements,along=(s.x-v[12])*s.dx+(s.z-v[14])*s.dz,across=(v[12]-s.x)*s.dz-(v[14]-s.z)*s.dx
+        if(Math.abs(across)>.02||along<-.02||along>s.length+.02||v[13]<s.base||v[13]>s.h)continue
+        const piece=new T.Mesh(batch.geometry,batch.material)
+        piece.matrixWorld.copy(matrix);local.push(piece)
+      }
+    })
+    ray.ray.direction.set(s.dx,0,s.dz)
+    assert.equal(s.count,28)
+    for(let i=0;i<s.count;i++)for(const side of [-s.width*.4,0,s.width*.4]){
+      const run=s.length-i*tread+.08
+      ray.ray.origin.set(s.x-run*s.dx+side*s.dz,s.base+.16*i+.127,s.z-run*s.dz-side*s.dx)
+      const hits=ray.intersectObjects(local,false)
+      const brass=hits.find(h=>h.object.material===lights.surfaces.bronze)
+      const stone=hits.find(h=>h.object.material===lights.surfaces.edge)
+      assert(brass&&stone,'missing physical brass or backing on tread '+i)
+      const gap=stone.distance-brass.distance
+      assert(gap>=.002&&gap<=.005,'brass must stand a few mm proud of its riser; tread '+i+' gap '+gap)
+    }
+  }
+}
 // The 899→922 return arm rises beneath the surviving Hall crossing. Probe
 // the actual near-LOD stone *and* its fractured trim; the 2F walkway also
 // has to remain traversable. Testing only the stair's centre misses the trim.

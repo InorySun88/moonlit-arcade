@@ -109,6 +109,10 @@ actor.hide()
 assert(hero.rig.visible&&!model.parent)
 
 // Both views use the same steel. The two trails must follow the visible guard and point.
+// Constant GLSL smoothstep bounds must ascend on every GPU.
+for(const path of ['tempest-stage.js','tempest-slashes.js','tempest-fx.js']){
+  for(const [,a,b] of read(path).matchAll(/smoothstep\(\s*(-?(?:\d+\.?\d*|\.\d+))\s*,\s*(-?(?:\d+\.?\d*|\.\d+))\s*,/g))assert(Number(a)<Number(b),path+' has reversed smoothstep bounds')
+}
 const stage=JSON.parse(gunzipSync(readFileSync('dist/art/akari-tempest.bin')))
 assert.equal(stage.view.length,14*60+1)
 assert.equal(stage.echo.length,5)

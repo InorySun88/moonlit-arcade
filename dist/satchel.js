@@ -1,5 +1,5 @@
 import {handDetail} from './spear-mark-preview.js'
-import {action,html,illustration,face,description,cardTone,cardSource,crest,ruleLine} from './card-view.js'
+import {action,html,illustration,face,description,cardTone,cardSource,crest,ruleLine,fullCardArtAttrs,retryCardArt} from './card-view.js'
 export {html,illustration,face,description,crest,ruleLine}
 import {createDeckEditor} from './deck-editor.js'
 import {relicArtUrl,watchRelicImages} from './relic-art.js'
@@ -111,7 +111,7 @@ const row=(id,c,n='',right='',plan)=>{
   const mark=crest(c),tone=cardTone(c)
   const origin=right?cardSource(id):''
   return '<div class="indexCard'+(mark?' schoolCard':'')+'" style="--tone:#'+tone.toString(16).padStart(6,'0')+'">'+
-    '<img loading="lazy" decoding="async" src="'+face(c)+'" alt=""><div>'+mark+'<strong>'+html(c.mirrorFaceName?'留影 · '+c.mirrorFaceName:c.heldName?'留影 · '+c.heldName:c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p>'+ruleLine(cardRule(c,plan))+origin+'</div>'+right+'</div>'
+    '<img loading="lazy" decoding="async" '+fullCardArtAttrs(face(c))+' alt=""><div>'+mark+'<strong>'+html(c.mirrorFaceName?'留影 · '+c.mirrorFaceName:c.heldName?'留影 · '+c.heldName:c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p>'+ruleLine(cardRule(c,plan))+origin+'</div>'+right+'</div>'
 }
 export const styleOptionsFor=only=>Object.entries(families).filter(([k])=>!only||k===only).map(([family,name])=>{
   const options=Object.entries(disciplines).filter(([,d])=>(d.family||'katana')===family)
@@ -154,6 +154,7 @@ export const goals=b=>(b.challengeTargets||[]).map(c=>{
 export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
+  menu.addEventListener('error',e=>{if(e.target.matches?.('.indexCard img[data-card-art]'))retryCardArt(e)},true)
   let tab='gear',chosen,filter='',confirm='',page='draw'
   const seen=new Set()
   let allRows

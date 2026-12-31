@@ -1,6 +1,7 @@
 // Two enemies on the real stage. A staged card may only move the ones it hits, and only when it hits
 // them. A floating bystander keeps floating, and the rules alone decide who stays on the floor.
 import assert from 'node:assert/strict'
+import {checkThunderFooting,checkThunderBowContinuation} from './check-thunder-footing.mjs'
 import {readFileSync} from 'node:fs'
 import * as T from './dist/vendor/three.js'
 import {loadTestRules} from './load-test-rules.mjs'
@@ -8,7 +9,7 @@ import {buildMap} from './dist/area.js'
 import {createYinling} from './dist/yinling.js'
 const read=name=>readFileSync(new URL('./dist/'+name,import.meta.url),'utf8')
 loadTestRules(read)
-const {G,createJourney}=await import('./dist/rpg.js'),{createDuel}=await import('./dist/duel.js')
+const {G,createJourney}=await import('./dist/rpg.js'),{createDuel,cues}=await import('./dist/duel.js')
 const noop=()=>{},report=process.argv.includes('--report')
 globalThis.document??={querySelector:()=>null}
 const world=JSON.parse(read('rules/world-map.json')),area=JSON.parse(read('area.json'))
@@ -17,7 +18,8 @@ const world=JSON.parse(read('rules/world-map.json')),area=JSON.parse(read('area.
 const motion={checked:true},theatre=(()=>{
   const scene=new T.Scene(),tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),hero=createYinling(null)
   scene.add(hero.root)
-  return {scene,hero,duel:createDuel({scene,hero,tex,motion,camera:new T.PerspectiveCamera(46,1.62,.035,180),
+  const camera=new T.PerspectiveCamera(46,1.62,.035,180)
+  return {scene,hero,camera,duel:createDuel({scene,hero,tex,motion,camera,
     trip:createJourney(world,buildMap(area),null,221,'all-cards'),distance:{valueAsNumber:1.62},world:{stages:[172,268]},
     lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})}
 })()
@@ -251,6 +253,9 @@ for(const [monsters,evade,air] of [[null,[0,1],true],[null,0,true],[null,1,true]
   assert.equal(near.reduce((a,b)=>a+b),broken*Math.ceil(22*Math.min(1,1.3/broken)),'only the bells over the ones who were hit break')
 }
 
+const {checkBowSwap}=await import('./check-bow-swap-staging.mjs')
+checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,motion,noop})
+
 // 霜羽 opens with the bow itself. Its limb reaches the body at the first hit, whoever she picked.
 const corner=new T.Vector3()
 const solid=m=>m.isMesh&&![m.material].flat().some(x=>x.transparent||x.isShaderMaterial)
@@ -263,16 +268,38 @@ function skin(root,most){
   })
   return out
 }
+// An X separation squared is a lower bound on Three.js's distanceToSquared.
+// Sort only this frame's body samples, then skip points that cannot improve the minimum.
+function closestGapSq(bow,body,bestSq){
+  const finite=p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)
+  assert(bow.length&&body.length&&bow.every(finite)&&body.every(finite),'霜羽: expected finite bow and body samples')
+  body.sort((a,b)=>a.x-b.x)
+  for(const a of bow){
+    let lo=0,hi=body.length
+    while(lo<hi){
+      const mid=lo+Math.floor((hi-lo)/2),dx=a.x-body[mid].x
+      if(dx>0&&dx*dx>bestSq)lo=mid+1
+      else hi=mid
+    }
+    for(let i=lo;i<body.length;i++){
+      const b=body[i],dx=b.x-a.x
+      if(dx>0&&dx*dx>bestSq)break
+      bestSq=Math.min(bestSq,a.distanceToSquared(b))
+    }
+  }
+  return bestSq
+}
 for(const air of [false,true])for(const pick of [0,1]){
-  let frame=0,gap=9
+  let frame=0,gapSq=9*9
   play('bow','falcon','arts_falcon_3',air,null,{pick,each(scene,roots){
     // The first hit lands 0.46 s in.
     if(++frame<54||frame>56)return
     scene.updateMatrixWorld(true)
     let bow;scene.traverse(o=>{if(/· bow$/.test(o.name))bow=o})
     const body=skin(roots[pick],2500)
-    for(const a of skin(bow,1200))for(const b of body)gap=Math.min(gap,a.distanceTo(b))
+    gapSq=closestGapSq(skin(bow,1200),body,gapSq)
   }})
+  const gap=Math.sqrt(gapSq)
   if(report)console.log('霜羽',air?'floating':'standing','enemy',pick,'bow to body',gap)
   assert(gap<.06,'霜羽: the bow does not reach '+(air?'floating':'standing')+' enemy '+pick+': '+gap)
 }
@@ -334,3 +361,8 @@ for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false
   assert(dodged&&again>dodged+1&&dive>1.3,'深渊 lifts A, misses once and hits again')
   assert(top>1&&top<1.2,'深渊 lifts an enemy that has just dodged: '+top)
 }
+
+// Reuse this stage rather than load a second copy of the cast in CI.
+checkThunderFooting({G,createJourney,world,map:buildMap(area),...theatre})
+
+checkThunderBowContinuation({G,createJourney,world,map:buildMap(area),...theatre,motion})

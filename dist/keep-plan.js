@@ -215,15 +215,17 @@ const notes=[
 const approachRooms=new Set([0,9,10,15,16,17,18,19,20,21])
 const approach=['Take the west stair past the winch room to Windshear Terrace.','沿西阶穿过绞盘房，上行至风剪台。']
 const cleared=['The Lower Keep seal is released. Return by the high mirror or the west stair.','主塔下层封印已解除；可经高处归镜或原路西阶返回。']
-export function windGuide(log,room){
+const westReturn=['The Lower Keep seal is released. Go back down the west stair and through the south door to the Avenue.','主塔下层封印已解除；沿原路下西阶，从南扉返回大道。']
+const returnGuide=southOnly=>southOnly?westReturn:cleared
+export function windGuide(log,room,southOnly){
   if(!approachRooms.has(room))return
-  if(log.keepWindSeal)return room===20||room===21?cleared:undefined
+  if(log.keepWindSeal)return room===20||room===21?returnGuide(southOnly):undefined
   const step=log.keepWindStep??0
   return !step&&(room===0||room===9||room===10)?approach:notes[step]
 }
-export function inspectWindSeal(log){
-  if(log.keepWindSeal)return cleared
+export function inspectWindSeal(log,southOnly){
+  if(log.keepWindSeal)return returnGuide(southOnly)
   if(log.keepWindStep!==outerWalk.length)return notes[log.keepWindStep??0]||notes[0]
   log.keepWindSeal=true
-  return cleared
+  return returnGuide(southOnly)
 }

@@ -167,6 +167,7 @@ function ensureBossState(s){const b=s.battle,d=b&&(b.monsterData?.[b.monsterId]|
 }
 function bossPhase(s){const b=s.battle;return b&&(b.monsterData?.[b.monsterId]||MONSTERS[b.monsterId])?.bossRules?(b.bossMode||'normal'):null;}
 function bossArtPhase(s,unit,preview){const b=s.battle;if(!b)return 'normal';const e=unit||b,foe=unit||b.enemies?.[b.enemyIndex];
+ if(foe?.stage?.artPhase)return foe.stage.artPhase;
  if(foe?.violet)return foe.stage?.id==='phase_2'&&foe.monsterId?.startsWith('secret_0_')?'broken':'charge';
  if(foe?.stage?.form||foe?.shattered&&foe.stage?.hp<=.4)return 'broken';
  return e.armorBroken?'broken':((preview||e.plannedIntent||b.plannedIntent)?.type==='charge')?'charge':e.bossMode==='burst'?'burst':'normal';}

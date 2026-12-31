@@ -1,3 +1,4 @@
+import {storyCourtPoints} from './workshop-story-route.js'
 import {regions,foxHall,districtOrder} from './regions.js'
 import {sections} from './avenue-plan.js'
 import {avenueSurvey,mainRoad,surveyFrame,cellarDiagram,roomPath} from './avenue-map.js'
@@ -336,7 +337,10 @@ export function minimap(trip){
     if(tree&&visible(room)){
       let t=map.at(x,z,focus.y)
       ctx.beginPath();ctx.moveTo(0,0)
-      while(tree.get(t)?.to&&tree.get(t).to!==t.mirror?.end){
+      const detour=storyCourtPoints(tree.get(t),focus)
+      if(detour){for(const p of detour){ctx.lineTo((p.x-x)*scale,(p.z-z)*scale)
+        if(Math.hypot(p.x-x,p.z-z)*scale>90)break}}
+      else while(tree.get(t)?.to&&tree.get(t).to!==t.mirror?.end){
         t=tree.get(t).to
         if(!visible(t.tower?-2:t.id))break
         ctx.lineTo((t.x-x)*scale,(t.z-z)*scale)
@@ -667,7 +671,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       if(!id){
         for(const g of area.curtain.devices)if(!g.ruinBlocked&&g.trigger.zone===z&&
           (g!==area.curtain.ruins?.cart||g.open)&&
-          (g!==area.curtain.ruins?.forge||g.seen||g.open)&&(g!==winch&&g!==area.curtain.royal||discovered(g)))
+          (g!==area.curtain.ruins?.forge||g.release.open||g.open)&&(g!==winch&&g!==area.curtain.royal||discovered(g)))
           mark(drawn,b,g.trigger.u+.5,g.trigger.v+.5,'horn'+(g.open?' raised':''))
         if(z.type==='休息'||z.type==='入口')mark(drawn,b,z.cells[0].u+.45,z.cells[0].v+.25,'votive')
         for(const t of z.caches||[])if(trip.unopened(t))mark(drawn,b,t.u+.78,t.v+.23,'cache')

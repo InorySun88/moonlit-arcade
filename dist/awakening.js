@@ -1,3 +1,5 @@
+import {workshopGuide} from './workshop-story-state.js'
+import {workshopScenes,workshopBeforeCue} from './workshop-story-scenes.js'
 import {storyActions} from './story-actions.js'
 import {partyRouteGuide} from './chapter-two-route.js'
 import {catalog,flowBlade} from './rpg.js'
@@ -13,7 +15,7 @@ const art='./art/awakening/'
 // The portrait stays at dialogue scale. Yinling's in-scene motion is tracked in #401.
 const postPose={point:'fujino-point',pain:'yinling-pain',depart:'fujino-shrug'}
 // Only a character (or an unidentified voice) can occupy the speaker rail.
-const voices={yinling:altarVoices.yinling,fujino:altarVoices.fujino,juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari']}
+const voices={yinling:altarVoices.yinling,fujino:altarVoices.fujino,juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari'],sosuke:['宗介','Sosuke']}
 const systemKinds={help:['助战说明','Assist guide'],prayer:['提示','Hint'],join:['队伍','Party']}
 const icon=id=>'<svg><use href="#'+id+'"/></svg>'
 const number=n=>String(n).padStart(2,'0')
@@ -44,7 +46,9 @@ export function fujinoAdvice(t,trip){
     const [zh,en]=altarPages.find(p=>p.step===prayerPage).line
     return [t('Pray at the statue','向圣像祈祷'),t(en,zh)]
   }
-  const {state}=trip,route=partyRouteGuide(state)
+  const {state}=trip,storyHint=workshopGuide(state,t)
+  if(storyHint)return [t('The workshops','两座工坊'),storyHint]
+  const route=partyRouteGuide(state)
   if(route)return [t(trip.map.area.en,trip.map.area.name),t(...(trip.windGuide||trip.needleGuide||route))]
   const atWall=!!trip.map.curtain,map=atWall?trip.map:trip.area(0)
   const w=map.curtain,target=wallTarget(map,state)
@@ -73,6 +77,9 @@ export function fujinoAdvice(t,trip){
   if(target===w.jump.to)return [t('Cross the wall','登上外城墙'),
     t('Climb to the Royal Workshop roof. Take the rubble slope east onto the wall. At the gap, jump down to the astrologers’ roof.',
       '从王家工坊上天台，沿东边的碎石坡登上城墙。一直往东走，到断口再跳，底下就是占星工坊的天台。')]
+  if(target===w.clock.trigger&&w.story)return [t('Open the court-side gate','打开占星工坊中庭侧门'),
+    t('Go down from the Observatory roof. Turn west on the ground floor, then north to the vestibule. The court-side gate is still standing. Lift its bar to reach the beast in Crescent Court.',
+      '从占星工坊的天台下到一楼，往西转、再向北进门厅。通往月弧中庭的侧门还没塌，把它的横闩卸下来就能去找那头巨兽。')]
   if(target===w.clock.trigger)return [t('Unbar the workshop','打开占星工坊正门'),
     t('Go down through the astrologers’ workshop. Turn west on the ground floor, then north into the entry hall. Lift the bar off the front door.',
       '从占星工坊的天台下到一楼，往西转，再向北进门厅。把正门的横闩卸下来，就能见到广场上那头巨兽。')]
@@ -130,10 +137,10 @@ function lessons(t,touch,first,challenge,party){
   ]
 }
 
-export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar,endBarracks,playAction=()=>false,waitForArt=()=>false,waitForGuide=()=>false}){
+export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar,endBarracks,playAction=()=>false,waitForArt=()=>false,waitForGuide=()=>false,playWorkshopCue=()=>false,skipWorkshopCue=()=>false,finishWorkshop=()=>false}){
   const q=s=>dialog.querySelector(s),next=q('.advance'),back=q('.prev'),skip=q('.skip'),topics=q('.topics')
   const choices=q('.talkChoices'),chat=q('.chat'),tutorial=q('.tutorial')
-  let story,guide,first,screen,index,post,card,party=false,urgent=false
+  let story,guide,first,screen,index,post,card,party=false,urgent=false,workshopCue=null,workshopScene=null
   const interlude=storyActions(playAction,{
     enter(){
       release()
@@ -152,6 +159,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   dialog.addEventListener?.('close',()=>{
     if(dialog.open)return // A previous close event may arrive after a new conversation opened.
     interlude.cancel()
+    workshopCue?.abort();workshopCue=null;workshopScene=null
     forgetPreloads()
   })
   // The warning, combat briefing and farewell all speak through the same
@@ -163,7 +171,12 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     card={advance,previous}
     screen='portrait'
     dialog.dataset.shot=shot;dialog.dataset.speaker=voice
-    if(shot==='post'){
+    if(shot==='workshop'){
+      const face=standingPortrait(voice)
+      if(face&&voice==='juzo')picture('.postSpeaker',face,'juzo')
+      if(face&&voice==='yinling')picture('.yinling',face)
+      if(face&&voice==='fujino')picture('.fujino',face)
+    }else if(shot==='post'){
       // Fixed sides in the live Field Post: the host on the left, the
       // party on the right. Do not introduce Fujino before her entrance.
       dialog.toggleAttribute('data-post-with-fujino',withFujino)
@@ -176,14 +189,14 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(partyOnly||voice==='yinling'||upcoming===hero)picture('.yinling',hero)
       if(!withFujino&&upcoming===ally)q('.fujino').decode?.().catch(()=>{})
       if(voice!=='yinling'&&upcoming===hero)q('.yinling').decode?.().catch(()=>{})
-    }else{
+    }else if(shot!=='forge'){
       if(shot==='grille')picture('.yinling',standingPortrait('yinling'))
       else{picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)}
       if(chapter)picture('.yinling','yinling')
       if(shot==='gate'&&voice==='akari')picture('.gateGuest',face)
       if(upcoming&&globalThis.Image)new Image().src=art+upcoming+'.webp'
     }
-    q('.sceneName small').textContent=shot==='post'||shot==='grille'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
+    q('.sceneName small').textContent=shot==='workshop'?txt('OUTER WALL','外城墙'):shot==='forge'?txt('ROYAL WORKS','王家工坊'):shot==='post'||shot==='grille'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
@@ -299,6 +312,75 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     // Resume the committed spoken page without replaying the departure.
     page()
   }
+  function workshop(id){
+    if(trip.workshopPending!==id||!workshopScenes[id]||workshopCue||workshopScene===id&&dialog.open)return false
+    workshopScene=id
+    const rows=workshopScenes[id]
+    const titles={
+      'royal-fall':txt('Royal Workshop · Collapse','王家工坊 · 坍塌'),
+      'juzo-rescue':txt('Royal Workshop · Rescue','王家工坊 · 救援'),
+      'royal-exit':txt('Royal Workshop · Fallen Gate','王家工坊 · 门前废墟'),
+      'plaza-sighting':txt('The Barbican · Distant Duel','瓮城 · 远处的战斗'),
+      'direct-road-strike':txt('The Barbican · Severed Road','瓮城 · 断路'),
+      'party-strike':txt('The Barbican · Separation','瓮城 · 分离'),
+      'astrology-front-strike':txt('Observatory · Ruined Entrance','占星工坊 · 毁坏的入口'),
+      'wall-guard-before':txt('The Battlement · Guard','外城墙 · 守卫'),
+      'wall-guard-dialogue':txt('The Battlement · Above the Ruins','外城墙 · 登墙'),
+      'wall-duel':txt('The Battlement · Looking North','外城墙 · 眺望战况')
+    }
+    function page(){
+      const st=trip.workshopStory
+      if(!st||st.pending!==id)return false
+      const i=st.page||0,row=rows[i],[voice,zh,en,cue]=row
+      const last=i===rows.length-1
+      function nextPage(){
+        if(workshopCue)return
+        if(last){
+          if(!finishWorkshop(id))return
+          workshopScene=null;closePortrait()
+          // The true first road collapse follows the distant sighting, not
+          // an arbitrary re-entered grid. No repeated portrait/back button.
+          if(trip.workshopPending)workshop(trip.workshopPending)
+        }else if(trip.workshopPage(id,i,i+1))page()
+      }
+      const before=workshopBeforeCue.has(cue)
+      function startCue(){
+        if(workshopCue||trip.workshopPending!==id||trip.workshopStory.page!==i)return false
+        const signal=workshopCue=new AbortController()
+        release();dialog.dataset.sceneAction='';next.disabled=true
+        skip.hidden=false;skip.querySelector('span').textContent=txt('Skip action','跳过动作')
+        const ended=()=>{
+          if(workshopCue!==signal||signal.signal.aborted)return
+          if(!trip.workshopCueDone(id,i))return failed()
+          workshopCue=null
+          delete dialog.dataset.sceneAction;skip.hidden=true;next.disabled=false
+          // The warning has already been read. Do not present it for the
+          // first time AFTER the earthquake, dodge or projectile lands.
+          if(before)nextPage();else next.focus({preventScroll:true})
+        }
+        const failed=()=>{
+          if(workshopCue!==signal||signal.signal.aborted)return
+          workshopCue=null
+          delete dialog.dataset.sceneAction;skip.hidden=true;next.disabled=false
+          next.querySelector('span').textContent=txt('Retry action','重试演出')
+          card.advance=startCue
+        }
+        if(!playWorkshopCue(id,cue,ended,failed,signal.signal))failed()
+        return true
+      }
+      portrait({voice,shot:'workshop',title:titles[id],line:txt(en,zh),count:number(i+1)+'  /  '+number(rows.length),advance:before&&st.cueDone!==i?startCue:nextPage,
+        nextLabel:last?txt('Continue','继续'):txt('Next','下一页')})
+      if(!cue)return
+      if(st.cueDone===i){if(before)nextPage();return}
+      // Continue after a committed impact: the warning has already been
+      // read, so finish the original cue without recreating the warning or
+      // terrain. A fresh warning remains visible until the user's advance.
+      if(before&&!st.applied)return
+      startCue()
+    }
+    page()
+    return true
+  }
   function altar(receipt=''){
     const c=trip.state.altarPromise
     if(!c||trip.receipt||trip.state.battle||trip.state.gameOver||!trip.active)return
@@ -327,6 +409,14 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     portrait({title:txt('Pray at the statue','向圣像祈祷'),line:txt(en,zh),chapter:true,
       pose:standingPortrait('fujino'),nextLabel:txt('Back to the statue','返回圣像'),
       advance:()=>{closePortrait();turnBack()}})
+  }
+  // These are the existing field lines, not a newly attributed conversation.
+  // Keep the real scene behind them: the mechanism is the subject of the shot.
+  function forge(lines,startPan,finish){
+    const page=i=>portrait({title:txt('Upper gallery','上层回廊'),voice:'field',shot:'forge',
+      line:txt(...lines[i]),count:number(i+1)+'  /  '+number(2),nextLabel:txt('Continue','继续'),
+      advance:()=>{if(!i){page(1);startPan()}else if(finish())closePortrait()}})
+    page(0)
   }
   function grilleHint(first){
     const atDoor=first==='grille'
@@ -485,13 +575,13 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     focus.focus()
   }
   function previous(){
-    if(interlude.active)return
+    if(workshopCue||interlude.active)return
     if(screen==='portrait')return card?.previous?.()
     if(index)draw(index-1)
     else if(!first)menu()
   }
   function advance(){
-    if(interlude.active)return
+    if(workshopCue||interlude.active)return
     if(screen==='portrait')return card?.advance()
     if(screen==='choices')return
     if(screen==='chat')return leave()
@@ -506,17 +596,17 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     if(!takeBlade(true))return dialog.close()
     draw(0,'lesson',true)
   }
-  dialog.oncancel=e=>{e.preventDefault();if(interlude.skip())return;if(screen==='portrait')return;if(first||screen==='choices')leave();else menu()}
+  dialog.oncancel=e=>{e.preventDefault();if(workshopCue){skipWorkshopCue();return}if(interlude.skip())return;if(screen==='portrait')return;if(first||screen==='choices')leave();else menu()}
   chat.onclick=()=>{draw(0,'chat');back.focus()}
   tutorial.onclick=()=>{draw(0,'lesson');next.focus()}
   const oath=q('.friendship')
   oath.onclick=()=>showFriendship(trip,'fujino',txt,party)
-  skip.onclick=()=>{if(!interlude.skip())leave()}
+  skip.onclick=()=>{if(workshopCue)return skipWorkshopCue();if(!interlude.skip())leave()}
   back.onclick=previous
   next.onclick=advance
   dialog.onclick=e=>{if(!e.target.closest('button'))advance()}
   dialog.onkeydown=e=>{
-    if(interlude.active&&e.code!=='Escape'&&e.code!=='Tab'&&(!['Enter','Space'].includes(e.code)||e.repeat)){e.preventDefault();e.stopPropagation();return}
+    if((workshopCue||interlude.active)&&e.code!=='Escape'&&e.code!=='Tab'&&(!['Enter','Space'].includes(e.code)||e.repeat)){e.preventDefault();e.stopPropagation();return}
     if(e.ctrlKey||e.metaKey||e.altKey)return
     if(e.repeat&&['Enter','Space'].includes(e.code))e.preventDefault()
     if(screen==='choices'&&e.code.startsWith('Arrow')){
@@ -564,5 +654,5 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       chat.focus()
     }else if(!early)firstPair() // Otherwise the world still needs the line; ask on the second page.
   }
-  return Object.assign(open,{unfinished,party:()=>open(true),portrait,closePortrait,transition,altar,prayerReminder,barracks,grilleHint})
+  return Object.assign(open,{unfinished,party:()=>open(true),portrait,closePortrait,transition,altar,prayerReminder,barracks,grilleHint,workshop,forge})
 }

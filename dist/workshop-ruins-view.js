@@ -4,6 +4,7 @@ import {opening,openings,ladderAxis} from './workshop-ruins.js'
 import {workshopFractures} from './workshop-fractures.js'
 import {observatoryCollapse} from './observatory-collapse.js'
 import {front} from './outer-gate.js'
+import {drawStarFrame} from './star-frame.js'
 import {royalCollapse} from './royal-collapse.js'
 // Opaque slabs use the same height sampler and footprint as movement. No textures, art
 // downloads, physics actor, transparent sorting, or geometry allocated inside the frame loop.
@@ -34,7 +35,9 @@ export function ruinsFlight({put,box,cube,m},{x,z,base,h,dx,dz,length,width,kind
 export function ruinsScenery(parts){
   const {scene,layout,put,box,cube,m,stage}=parts
   const rocks=workshopFractures(parts),cart=royalCollapse(parts,rocks)
-  const crossing=observatoryCollapse(parts,rocks)
+  const damagedClock=layout.curtain.ruins.astrology!==false
+  const crossing=damagedClock?observatoryCollapse(parts,rocks):()=>{}
+  if(damagedClock)drawStarFrame(parts,rocks)
   const {sleeve,stud,scantling,course,bond,spall,timber,lip,chips}=rocks
   const {shafts,lifts}=layout.curtain.ruins,items=[]
   for(const shaft of shafts){
@@ -96,14 +99,18 @@ export function ruinsScenery(parts){
     const cornerRise=.99*(p.path[1][2]-p.path[0][2])/(p.path[1][0]-p.path[0][0])
     // Follow the two long sides and the crosswalk of the U in flight-local
     // coordinates. Leave the upper threshold clear for the sloping tread.
-    for(const [l,z,r,d] of [[-2.72,-2.82,3.32,-.99],[-2.34,.97,3.32,2.86]]){
+    const upper=p.upperBridge
+    for(const [l,z,r,d,bridge] of [[-2.72,-2.82,3.32,-.99],[-2.34,upper?.near??.97,3.32,upper?.far??2.86,upper]]){
+      const start=bridge?.start??-.65,end=bridge?.end??.65,inset=bridge?.lipInset??0
       for(const edge of [z,d]){
-        lip(deck,l,-.65,edge,forge,false)
-        lip(deck,.65,Math.abs(edge)>2?r:1.63,edge,forge,false)
+        const rim=edge+(edge===z?-inset:inset)
+        lip(deck,l,start,rim,forge,false)
+        lip(deck,end,Math.abs(edge)>2?r:1.63,rim,forge,false)
       }
-      // Keep the underside flush above the head of the descending flight.
-      if(z<0)lip(front(deck,-.65,0,0,-Math.PI/2),z,d,0,forge,false)
-      lip(front(deck,.65,0,0,-Math.PI/2),z,d,0,forge,false)
+      if(z<0)lip(front(deck,start,0,0,-Math.PI/2),z,d,0,forge,false)
+      // Re-space the original three edging stones; adding a stone here would
+      // reseed every later fracture, even in unrelated rooms.
+      lip(front(deck,end,0,0,-Math.PI/2),z,d,0,forge,false,bridge?3:undefined)
     }
     for(let i=1;i<p.path.length;i++){
       const a=p.path[i-1],b=p.path[i],n=Math.hypot(b[0]-a[0],b[1]-a[1]),ox=(a[1]-b[1])/n,oz=(b[0]-a[0])/n
@@ -153,12 +160,13 @@ export function ruinsScenery(parts){
   w.silhouettes=[
    feature('Ruins sight · fallen wall course',489,1.80,[[1.8,1.4,0,4.1,1.50,1.28,-.38],[-1.1,.30,0,2.4,1.25,1.52,.26]],m.stone,0xc6a991),
    feature('Ruins sight · outer gate merlon',491,2.05,[[.78,2.20,.95,1.26,4.40,1.15],[-1.44,1.47,.97,1.05,3.08,1.07],[.18,4.51,.95,2.56,.36,1.31]],m.trim,0xb3b2af),
-   feature('Ruins sight · observatory gable',495,4.90,[[.65,2.0,.10,4.16,.45,1.66,.58],[3.86,2.0,.10,4.16,.45,1.66,-.58],[2.15,3.13,.05,.32,1.1,.36]],m.bronze,0x598e9a)]
+   ...(damagedClock?[feature('Ruins sight · observatory gable',495,4.90,[[.65,2.0,.10,4.16,.45,1.66,.58],[3.86,2.0,.10,4.16,.45,1.66,-.58],[2.15,3.13,.05,.32,1.1,.36]],m.bronze,0x598e9a)]:[])]
   // Tie the tilted course and merlons to the existing side walls. All
   // bearings stay on the perimeter, with clear headroom over the stair.
   for(const t of w.landmarks){
     const p=front(put,t.x,t.h,t.z)
     if(t.id===495){
+      if(!damagedClock)continue
       for(const x of [-.79,5.28]){
         p(scantling,m.fracture,x,5.65,.08,.4,.42,7.42,0x956341,0,0,0,180)
         // The north-west corner is supported by the lintel over 967.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {buildMap,span} from './dist/area.js'
 import {minimap,floorAt} from './dist/atlas.js'
-import {wallDirections} from './dist/outer-wall-plan.js'
+import {operateWall,wallDirections} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {saveSlot,eraseSave} from './dist/save-slots.js'
 import {rise} from './dist/tower.js'
@@ -111,8 +111,41 @@ function avenueDoors(j){
   s.visited['1:48']=true;expect(56,5,48,1) // history survives a locked edge
   route.legacyChapel=true;expect(58,1,44,1);expect(26,6,158,1)
 }
+// The tree is a saved shortcut, but before the first projectile both banks
+// already meet on intact stone. Compare the live HUD to actual walk() steps.
+function workshopRoad(j){
+  const spec=JSON.parse(read('area.json')),draw=hud(j),visits=JSON.stringify(j.state.visited)
+  for(const phase of [1,5]){
+    const map=buildMap({...spec,workshopPhase:phase}),w=map.curtain,oak=w.tree
+    const check=(offset,passable)=>{
+      for(const [from,to] of [[oak.back,oak.trigger],[oak.trigger,oak.back]]){
+        const p={x:from.x+offset,y:map.floor(from.x+offset,from.z,false,from.h),z:from.z}
+        const n=Math.ceil(Math.abs(to.z-from.z)/.08)
+        for(let k=0;k<n;k++)map.walk(p,0,(to.z-from.z)/n,.29)
+        assert.equal(map.at(p.x,p.z,p.y).id,passable?to.id:from.id)
+        const tree=wallDirections(map,to),view=draw(map,from,{tree,gate:w.revision})
+        pixel(view,to.id,passable?1:0)
+        assert.equal(tree.get(from)?.to===to,passable)
+        assert.equal(view.segments.length>0,passable)
+      }
+    }
+    assert(!j.state.visited['0:26']&&!j.state.visited['0:85'])
+    check(phase===1?-2.35:0,phase===1)
+    if(phase===5){
+      // A prior visit is still known after the road collapses, but there is no route across.
+      const remembered=hud({state:{visited:{'0:26':true}},unopened:j.unopened,clearedBoss:j.clearedBoss})
+      const past=remembered(map,oak.back,{tree:wallDirections(map,oak.trigger)})
+      pixel(past,26,1);assert.equal(past.segments.length,0)
+      assert(operateWall(w,oak).ok) // the actual tree-felling mechanism
+      check(0,true)
+    }else assert(!oak.open,'drawing the intact road must not fell the tree')
+    pixel(draw(map,w.clock.back,{gate:w.revision}),w.clock.trigger.id,0)
+  }
+  assert.equal(JSON.stringify(j.state.visited),visits,'viewing either bank must not discover it')
+}
 for(const mode of ['challenge','all-cards']){
   const j=journey(mode),map=j.map,draw=hud(j),pos={...j.begin({newGame:true})}
+  workshopRoad(j)
   const spawn=map.at(pos.x,pos.z,pos.y),r=id=>map.zones.get(id).cells[0]
   j.enter(pos,0);assert.equal(spawn.id,0)
   const initial=draw(map,spawn);pixel(initial,0,2);pixel(initial,1,1);pixel(initial,2,0);pixel(initial,663,0)
@@ -201,4 +234,4 @@ for(const mode of ['challenge','all-cards']){
   avenueDoors(continued)
   continued.suspend()
 }
-console.log('HUD discovery: both modes preserve visited rooms and hide unseen stairs; tide wards and Avenue progression gates reveal only traversable neighbours.')
+console.log('HUD discovery: both modes preserve visited rooms and hide unseen stairs; the workshop road, tide wards and Avenue gates reveal only traversable neighbours.')

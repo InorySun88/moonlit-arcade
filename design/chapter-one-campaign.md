@@ -51,8 +51,8 @@ On 2026-12-26 the demo owner chose to retain the workshop floor loops and the cu
 
 ## Reproduction
 
-- [Historical receipts](qa/chapter-one-autoplay.ndjson.gz) contain the seeds, routes, movement, loadouts, battles and outcomes. `npm run chapter:checks` checks the map, saves, catalog, loot and these receipts. Intentional wrong-slot tests log a mode mismatch.
-- `node check-chapter-balance.mjs ./my-receipts.ndjson.gz` regenerates all runs with the real campaign. `node check-chapter-run.mjs completion tune 0 1 --witness` reproduces both exits after winning.
+- The [120 archived receipts](qa/chapter-one-autoplay.ndjson.gz) record the earlier runs described above. `npm run chapter:checks` checks the map, saves, catalog and loot; it does not read those receipts or replay the 120 games. Intentional wrong-slot tests log a mode mismatch.
+- `npm test` runs a three-seed normal-route smoke check. For the full balance check, run `npm run chapter:balance -- ./my-receipts.ndjson.gz`: it plays 96 normal and 24 completion runs on the current game, checks the results, then writes fresh receipts. `node check-chapter-run.mjs completion tune 0 1 --witness` reproduces both exits after winning.
 - `node check-chapter-direct-compare.mjs BASE.ndjson.gz CANDIDATE.ndjson.gz` pairs the fixed no-detour seeds and reads real boss/roaming receipts. It is a diagnostic in addition to, not a replacement for, the normal 96 + completion 24 gate.
 - The [original All Cards reference](qa/chapter-one-all-cards-main.json) still covers all 52 formations. The [Moonbreaker reference](qa/chapter-one-moonbreaker.json) pins the current lord and campaign snapshots. The [outer wall reference](qa/chapter-one-outer-wall.json) covers the chapel opening, inventory, catalog and five save snapshots.
 - See [first-area acceptance](01-outer-wall/acceptance.md) for the browser and whole-castle checks.

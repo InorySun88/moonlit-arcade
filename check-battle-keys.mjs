@@ -33,18 +33,19 @@ const kept={}
 for(const k in globals){kept[k]=Object.getOwnPropertyDescriptor(globalThis,k);Object.defineProperty(globalThis,k,{value:globals[k],configurable:true,writable:true})}
 try{
   const {createPlay}=await import('./dist/play.js')
-  function fight(prepare){
+  function fight(prepare,{seed=221,mode='challenge',start,english=false}={}){
     ids.clear()
-    const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,221,'challenge')
+    const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,seed,mode)
     trip.begin({newGame:true});const s=trip.state
-    assert(G.startBattle(s,{zone:0,node:16,encounterIndex:0,type:'战斗',monsters:['court_ember','court_ember']}).ok)
+    if(start)start(s)
+    else assert(G.startBattle(s,{zone:0,node:16,encounterIndex:0,type:'战斗',monsters:['court_ember','court_ember']}).ok)
     prepare?.(s)
     let ui,left=0
     const duel={active:false,locked:false,nextForm:'壹式',
       begin(x){ui=x;this.active=this.locked=true},run(){this.locked=true},skip(){if(this.locked)this.finish()},
       finish(){this.locked=false;ui.complete()},close(){this.active=this.locked=false}}
     const leave=trip.leave.bind(trip);trip.leave=()=>{left++;return leave()}
-    const play=createPlay({trip,duel,roster:{},release(){},reset(){},hint(){},coach:{altar(){}},viewFromRampart(){},effect(){},translate:(en,zh)=>zh})
+    const play=createPlay({trip,duel,roster:{},release(){},reset(){},hint(){},coach:{altar(){}},viewFromRampart(){},effect(){},translate:(en,zh)=>english?en:zh})
     play.begin()
     const button=name=>Object.assign(element(name),{tagName:'BUTTON'})
     return {s,duel,button,left:()=>left,wait:ms=>{now+=ms},turn:()=>s.battle.turn,auto:()=>byId('arenaTools').querySelector('[data-act=auto]').textContent==='停止托管',
@@ -53,6 +54,34 @@ try{
       point(target){for(const g of byId('battle').heard.pointerdown||[])g({target})},
       press:(code,target=element(),repeat=false,lag=0)=>play.key({code,target,repeat,timeStamp:now-lag}),
       strike(){const i=s.battle.hand.findIndex((id,i)=>G.definition(s,id).move?.power&&!G.cardReason(s,i));assert(i>=0,'no attack in hand');play.key({code:'Digit'+(i+1),target:element()})}}
+  }
+
+  // Read the recommendation strip itself, not the independent hand-card forecast.
+  for(const [seed,recipe,trail,name,fee,refund] of [
+    [1,'mixed',['弓影','赤露'],'怀表',20,true],
+    [44,'mixed',['丹火','金砂'],'摆钟',10,true],
+    [7,'clock',['时差','秘械·点火','怀表'],'怀表',20,false],
+    [18,'clock',['秒针','时差','摆钟'],'摆钟',10,false]
+  ])for(const english of [false,true]){
+    const f=fight(null,{seed,mode:'all-cards',english,start(s){
+      assert(G.dispatch(s,{type:'armWeapon',family:'special'}).ok)
+      assert(G.dispatch(s,{type:'katanaPreset',family:'special',key:recipe}).ok)
+      assert(G.startBattle(s,{zone:0,node:43,type:'主Boss'}).ok)
+      for(const name of trail){
+        const i=s.battle.hand.findIndex((uid,i)=>G.definition(s,uid).name===name&&!G.cardReason(s,i))
+        assert(i>=0&&G.playCard(s,i).ok,'legal setup: '+name)
+      }
+    }})
+    f.duel.finish()
+    const s=f.s,b=s.battle,i=G.combos.hint(s),line=byId('comboGuide')
+    assert(!line.hidden&&line.innerHTML.includes('<em>建议 '+name+'</em>'),line.innerHTML)
+    assert.equal(G.definition(s,b.hand[i]).name,name)
+    const charge=b.heatUsed,tip=line.innerHTML
+    f.press('Digit'+(i+1));f.duel.finish()
+    const net=b.heatUsed-charge
+    assert.equal(net,refund?0:fee)
+    const cue=refund?(english?'Vent '+fee+'% · Overclock refund · net '+net+'%':'排热 '+fee+'% · 超频返还，净排热 '+net+'%'):'排热 '+fee+'%'
+    assert(tip.includes('<span>'+cue+'</span>'),tip)
   }
 
   // The steering key is still under the finger when a fight opens.

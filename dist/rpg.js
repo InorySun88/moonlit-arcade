@@ -379,11 +379,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   // The Drowned Bell Lake lord awards this permanent mark on a real victory.
   // The room receipt also recognizes older saves; the mark survives New Game+.
   const depthUnlocked=state=>!!(state.regionMarks?.key_wing||state.bosses?.['5:52'])
+  function earnedMailReturn(state,w=wall){
+    const log=state.roomExploration,room=log?.rooms?.['0:641'],reward=room?.events?.[w.mailReturn.trigger.cell]
+    return !!(log?.wallDoors?.breach&&!log.fieldPostPhase&&room?.rewardClaimed&&reward?.kind==='room-treasure'&&reward.status==='done')
+  }
+  const nearMailReturn=p=>!!p&&Math.hypot(p.x-wall.mailReturn.edge.x,p.z-wall.mailReturn.edge.z)<1.55
   function restoreWallGates(w,state){
     w.revision++
     const curtain=state.roomExploration?.outerWall||0
     for(const g of [...w.devices,...w.mirrors])
       g.open=g.ruinBlocked?false:g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
+    w.mailReturn.open=w.mailReturn.open&&earnedMailReturn(state,w)
     // Existing journeys that already crossed the threshold keep their route.
     if(w.ruins&&state.visited?.['0:967'])w.ruins.cart.open=true
     const cart=w.ruins?.forge
@@ -806,6 +812,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(!z?.bossTile)return false
     // Former ordinary encounters in Crescent Court must not hide its new lord.
     if(z.type==='主Boss')return !!s.bosses[id+':'+z.id]
+    // Clearing the old patrol in the hall did not defeat its new challenger.
+    if(id===8&&z.id===35)return !!s.bestiary.secret_8_3?.kills
     return z.champion?s.worldState?.receipts?.['wall_guard_'+z.id]?.status==='done':
       !!s.cleared[id+':'+z.id]
   }
@@ -1009,7 +1017,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   }
   function observeForge(pos,yaw,camera,dt){
     const c=wall.ruins?.forge
-    if(!c||c.seen||c.open)return
+    if(!c||c.seen||c.open||c.release.open)return
     if(location!==c.watch||!ready||s.battle||receipt||!camera||Math.abs(pos.y-c.watch.h)>.08||
        Math.abs(pos.z-c.watch.z)>2.65||Math.abs(pos.x-c.watch.x)>2.55||!seesStair(c,camera)){
       c.hold=0
@@ -1027,6 +1035,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(!ready||!tile||s.battle||receipt||s.gameOver)return
     if(location===tile){
       const cart=wall.ruins?.forge
+      if(tile===wall.mailReturn.trigger){
+        const near=nearMailReturn(lastFeet)
+        lastFeet.x=pos.x;lastFeet.z=pos.z
+        if(near!==nearMailReturn(lastFeet)){save(pos,yaw,true);return {ok:true}}
+      }
       if(tile===cart?.trigger){
         const near=besideCart(cart,lastFeet)
         lastFeet.x=pos.x;lastFeet.z=pos.z
@@ -1059,7 +1072,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const sameRoom=location?.zone===tile.zone
     const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
     if(wall.ruins&&location===wall.ruins.forge.watch)wall.ruins.forge.hold=0
-    location=tile;lastFeet=tile.ruinDrop||tile===wall.ruins?.forge.trigger||tile===wall.ruins?.cart.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
+    location=tile;lastFeet=tile.ruinDrop||tile===wall.mailReturn.trigger||tile===wall.ruins?.forge.trigger||tile===wall.ruins?.cart.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id),key=s.zone+':'+tile.id
     const freshWorkshop=tile.zone.workshopPace&&!s.visited[key]
@@ -1398,6 +1411,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
     if(map.survey)return map.survey.devices.find(g=>!g.open&&g.trigger===location)
     if(map.curtain)return wall.devices.find(g=>!g.open&&!g.ruinBlocked&&g!==wall.breach&&!g.outward&&g.trigger===location&&
+      (g!==wall.mailReturn||earnedMailReturn(s)&&nearMailReturn(lastFeet))&&
       (g!==wall.ruins?.cart||nearCart(lastFeet))&&
       (g!==wall.ruins?.forge||besideCart(g,lastFeet)))
     if(map.outerGate&&!wall.gate.open&&location===map.ports[0].cell)return wall.gate
@@ -1506,7 +1520,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
     }
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
-    if(location?.ruinDrop&&dropAction())return '沿斜面抵达断口 · '+location.ruinDrop.name+'（单向）'
+    if(location?.ruinDrop&&dropAction())return (location.ruinDrop.clockFrame?'':'沿斜面抵达断口 · ')+location.ruinDrop.name+'（单向）'
+    // The clockframe belongs to its host room for discovery and saving, not
+    // for remote interaction with the chest behind it.
+    if(location?.ruinDrop?.clockFrame&&lastFeet?.z<location.z-3.8)return ''
     if(location?.drop&&dropAction())return '跳下城墙 · 占星工坊天台（单向）'
     if(location?.rear&&!location.rear.open&&location===location.rear.trigger)return '抽开'+location.rear.bolt+'门闩'
     const route=chapterDoor()
@@ -1531,6 +1548,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(map.keep&&atWindSeal(location))return '调查听风楼铜纹'
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
+      if(g===wall.mailReturn)return '抽开邮袋侧闸的内闩'
       if(g===wall.winch||g===wall.royal)return '扳动机关'
       if(g&&g===wall.ruins?.cart)return '移开星图车'
       if(g&&g===wall.ruins?.forge)return '推开运料车'

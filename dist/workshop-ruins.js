@@ -1,6 +1,7 @@
 import {installForge} from './royal-breach.js'
 import {installPassages,ruinLinks,fallPose,fallProx} from './workshop-ruins-paths.js'
 import {V} from './geometry.js'
+import {starFrame} from './star-frame.js'
 // Chapter 01 ruined workshop layout. Keep the real room/cell IDs, original actors, events and guards.
 // This file is map data and geometry only: no story, encounters, save or battle mutation.
 export const ruinsVersion='02'
@@ -78,6 +79,10 @@ export function installRuins(zones,arches,w,block,walls,old=false,cacheReturns=t
   }
   for(const s of [-1,1])close(crest.x+s*(3.8+crest.half)/2,crest.z,(3.8-crest.half)/2,crest.run,1.02)
   const far=[489,491,495].map(id=>zones.get(id).cells[0]);w.ruins={shafts,drops,flights,lifts,broken,region,lookout,galleryGlimpse,starView,landmarks:far,exterior,fractures,cart,crest}
+  if(cacheReturns){
+    const frame=starFrame(locate(930,51,52),locate(910,54,52),walls,block)
+    w.ruins.clockFrame=frame;drops.push(frame.drop)
+  }
   installForge(w,arches,walls,block,locate)
   return w.ruins
 }

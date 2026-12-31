@@ -157,3 +157,6 @@ for(const [cols,rows,wrap,reverse] of [[8,5,true,false],[7,6,false,true],[255,25
   equal(g,plain,`grid ${cols}x${rows}`)
 }
 assert.deepEqual(sample([[0,1,5],[1,3,4],[3,2,-1]],1),[3,4])
+
+// GLB boss: test the actual end-turn and knockout transitions, not a stand-in rig.
+if(!only||only.includes('secret_8_3'))await import('./check-makoto-posture.mjs')

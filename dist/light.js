@@ -677,6 +677,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   const quad=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const settings={rift:{value:new T.Vector4()},transition:{value:0},exposure:{value:1},focus:{value:0},pixel:{value:new T.Vector2()},image:{value:color.texture},depths:{value:color.depthTexture},time:U.time,grain:{value:1}}
   settings.clipPlanes={value:new T.Vector2()}
+  settings.insertLens={value:new T.Vector2()}
   const pass=new T.ShaderMaterial({
     uniforms:settings,
     vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -684,7 +685,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
       varying vec2 st;
       uniform float exposure,focus,time,grain,transition;
       uniform vec4 rift;
-      uniform vec2 pixel,clipPlanes;
+      uniform vec2 pixel,clipPlanes,insertLens;
       uniform sampler2D image,depths;
       #include <packing>
       float zAt(vec2 q){return -perspectiveDepthToViewZ(texture2D(depths,q).x,clipPlanes.x,clipPlanes.y);}
@@ -712,6 +713,12 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
           uv=clamp(uv+edge*rift.w,0.,1.);
         }
         vec3 c=texture2D(image,uv).rgb;
+        if(insertLens.x>0.){
+          vec2 stepUV=(st-.5)*insertLens.x*.023;
+          c*=3.;
+          for(int i=1;i<8;i++)c+=texture2D(image,uv-stepUV*float(i)).rgb;
+          c*=.1;
+        }
         float z=zAt(st);
         float radius=focus>0.?smoothstep(.225,2.45,abs(z-focus))*min(5.4,.0044/pixel.y):0.;
         if(radius>.02){
@@ -774,6 +781,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
         }
         gl_FragColor=vec4(x,1.);
         #include <colorspace_fragment>
+        if(insertLens.y>0.)gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.019,.021,.051),insertLens.y);
         gl_FragColor.rgb+=grain*(hash(gl_FragCoord.xy+mod(floor(time*17.),251.))-.5)/226.;
       }`
   })
@@ -892,6 +900,8 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     if(gpuLost)return
     if(rift)settings.rift.value.copy(rift)
     else settings.rift.value.w=0
+    if(camera.userData?.insertLens)settings.insertLens.value.copy(camera.userData.insertLens)
+    else settings.insertLens.value.set(0,0)
     settings.transition.value=transition
     // Close over the last exploration frame, then open onto the live battle.
     if(transition&&Math.abs(transition)<.5){

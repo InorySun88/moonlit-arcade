@@ -10,6 +10,7 @@ import * as T from './dist/vendor/three.js'
 import {solidKit} from './dist/geometry.js'
 import {createYinling,portraitMaps} from './dist/yinling.js'
 import {standingGuests} from './dist/character-assets.js'
+import {sakuyaTour} from './dist/sakuya.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
 import {practiceRoster} from './dist/practice-roster.js'
 import {createFoe} from './dist/foes.js'
@@ -49,7 +50,10 @@ function watch(avatar,id,tier){
   return {meshes,buffers}
 }
 async function left({meshes,buffers}){
-  for(let i=0;i<12;i++){await turn();gc()}
+  for(let i=0;i<12;i++){
+    await turn();gc()
+    if(!meshes.some(m=>m.deref())&&!buffers.some(([b])=>b.deref()))break
+  }
   const held=buffers.filter(([b])=>b.deref())
   return {meshes:meshes.filter(m=>m.deref()).length,bytes:held.reduce((n,[,size])=>n+size,0)}
 }
@@ -90,17 +94,20 @@ for(const id of ['sosuke','yayoi','yae','akari','tsubaki']){
     leave(guest)
   }
 }
-// The standing tour mounts directly without a practice actor or gait.
+// The portrait tours mount directly. Sakuya also fits the shared gait to each live tier.
 for(const id of Object.keys(standingGuests)){
   setModelQuality('1')
   const model=characterModel(id,hero.root)
   assert(await model.start())
+  const tour=id==='sakuya'?sakuyaTour(model,hero,null,null,()=>{}):null
   for(const [from,quality,to] of [['lite','2','full'],['full','1','lite']]){
+    if(tour){hero.pose(1,1/60,1.69);tour.pose(1,1/60,1.69)}
     const previous=watch(hero,id,from)
     setModelQuality(quality);await arrive(hero,id,to)
     await released(id+' '+from+', replaced by '+to,previous)
   }
   const last=watch(hero,id,'lite')
+  tour?.stop()
   model.stop()
   await released(id+', exit',last)
 }
@@ -267,6 +274,26 @@ for(const id of Object.keys(standingGuests)){
     const old=watch(giant,id,tier)
     if(tier==='lite'){setModelQuality('2');await arrive(giant,id,'full')}
     else giant.release()
+    await released(id+' '+tier,old)
+  }
+}
+// Changing detail or leaving during the reveal releases the rig, face, wing and sword.
+{
+  setModelQuality('1')
+  const actor=createFoe('secret_8_3',{}),id='makoto_duel'
+  scene.add(actor.root)
+  for(const tier of ['lite','full']){
+    await arrive(actor,id,tier)
+    for(const q of [.2,.6,.9]){
+      actor.pose(q,0,0,0,0,0,0,'Ascend',0,null,2,0,q,null,q)
+      const wing=q>=19/68
+      assert.equal(actor.root.getObjectByName('BlackWing').visible,wing)
+      const at=name=>actor.root.getObjectByName(name).getWorldPosition(new T.Vector3())
+      assert(at('Masamune').distanceTo(at('BladeTip'))>2)
+    }
+    const old=watch(actor,id,tier)
+    if(tier==='lite'){setModelQuality('2');await arrive(actor,id,'full')}
+    else actor.release()
     await released(id+' '+tier,old)
   }
 }

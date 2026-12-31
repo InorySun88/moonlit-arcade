@@ -90,8 +90,8 @@ function fail(error){
 if(params.get('save')==='manage')location.replace(campaignURL(mode,true))
 else boot().catch(fail)
 async function boot(){
-  // Only the full-screen colour pass draws on the canvas; the scene keeps its depth in its own target.
-  const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,depth:false,preserveDrawingBuffer:true})
+  // Only Sakuya's directed sequence draws 3D straight to the canvas. The field uses its own depth target.
+  const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,depth:demo==='sakuya',preserveDrawingBuffer:true})
   bindModelQuality($('quality'),renderer)
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
@@ -270,6 +270,15 @@ async function boot(){
   const tourFighter=demo&&!standing?await roster.load(demo):null
   const hero=(tourFighter||roster.resident()).avatar
   const standModel=standing?characterModel(demo,hero.root):null
+  const lion=demo==='fujino'
+  const bladeTour=lion?(await import('./fujino/tour.js')).fujinoTour(standModel,hero,renderer,bladeLabels,()=>sound):
+    demo==='sakuya'?(await import('./sakuya.js')).sakuyaTour(standModel,hero,renderer,{kit,slate:tex.slate},bladeLabels):null
+  function bladeLabels(){
+    body.classList.toggle(demo+'-film',bladeTour.playing)
+    caption('demoFight',lion?txt('Greatsword ','大剑演武 ')+bladeTour.number+'/6':txt('Katana ','太刀演武 ')+bladeTour.number+'/5')
+    const art=lion?txt('Lion Oath','狮誓破阵'):txt('Thousand Leaves','千叶一闪')
+    caption('demoFlourish',bladeTour.playing?txt('Skip','跳过'):bladeTour.loading?txt('Loading…','加载中…'):art)
+  }
   // Explicit technical tour only; no roster, campaign, encounter or save entry.
   const combatPreview=demo==='makoto'&&params.get('combatPreview')==='shared'?
     (await import('./standing-combat-preview.js')).standingCombatPreview(standModel,hero):null
@@ -310,13 +319,14 @@ async function boot(){
     for(const b of buttons)b.onclick=switchModel
     status()
     $('demoFace').onclick=()=>{
+      bladeTour?.cancel()
       if(combatPreview){combatPreview.next(time);faceLabel();wake();return}
       expression=expression%8+1
       faceStart=time
       poseFace()
       faceLabel()
     }
-    addEventListener('pagehide',e=>{if(!e.persisted){combatPreview?.stop();standModel.stop()}})
+    addEventListener('pagehide',e=>{if(!e.persisted){bladeTour?.stop();combatPreview?.stop();standModel.stop()}})
   }
   const blessing=prayerLight(scene)
   const player=V()
@@ -461,7 +471,7 @@ async function boot(){
   let lastStairHop=-1
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner,takeCourtBoss:events.takeCourtBoss})
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,renderer,audible:()=>sound,guide:guideNPC,postGunner:gunner,takeCourtBoss:events.takeCourtBoss})
   let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave'),retiredDialog=$('retiredSaveGate')
   const retiredGate=bindRetiredSaveGate(retiredDialog,txt,()=>window.localStorage,()=>$('play').focus({preventScroll:true}))
@@ -653,6 +663,7 @@ async function boot(){
         txt('Full card library · separate save','完整卡库 · 独立存档'))
   }
   function leaveTour(){
+    bladeTour?.stop()
     combatPreview?.hide()
     tour?.actor?.hide()
     caption('leaveTour',txt('End tour','结束参观'))
@@ -1141,7 +1152,7 @@ async function boot(){
     const turnKey=active('ArrowRight')-active('ArrowLeft')
     yaw+=turnKey*dt*1.58
     pitch=clamp(pitch+(active('ArrowUp')-active('ArrowDown'))*dt*1.1,-1.384,upperPitch())
-    if(standModel&&view==='walk')return
+    if(standModel&&view==='walk'&&(!bladeTour||bladeTour.busy))return
     const run=view==='walk'?sprint:touchSprint||held.has('ShiftLeft')||held.has('ShiftRight')
     const v=active('KeyW')-active('KeyS')-stick.z, h=active('KeyD')-active('KeyA')+stick.x
     // Translation and facing belong to the current flight until its true upper
@@ -1258,6 +1269,7 @@ async function boot(){
   // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
+    if(bladeTour?.film(dt)||duel.drawRescue(elapsed))return
     if(climbStairs.active&&(!stairContext()||!climbStairs.matches(map,player)))climbStairs.cancel()
     if(actorShot&&story.open){
       const shot=actorShot,finished=shot.clip.tick(elapsed,shot.progress)
@@ -1421,7 +1433,10 @@ async function boot(){
         const label=combatPreview.label(txt)
         if($('demoFace').textContent!==label)caption('demoFace',label)
       }
-      else if(demo==='sakuya')poseFace()
+      else if(bladeTour){
+        hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0)
+        if(!bladeTour.pose(time,dt,walkSpeed))poseFace()
+      }
     }
     else if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0,campaignFoot()?explorationRunReach(walkSpeed):1))audio.step()
     tour?.actor?.walk(time,dt,walkSpeed)
@@ -1501,7 +1516,7 @@ async function boot(){
   function controls(){
     $('portrait').hidden=view==='free'
     if(standModel){
-      $('stick').hidden=$('run').hidden=view==='walk'
+      $('stick').hidden=$('run').hidden=view==='walk'&&!bladeTour
       faceLabel()
     }
     const toggle=$('switch')
@@ -1509,7 +1524,7 @@ async function boot(){
     toggle.setAttribute('aria-label',toggle.title)
     const keys=view==='title'?[['W A S D','Move','移动'],['mouse','Look','环视'],['Shift','Toggle run','切换走跑'],['Esc','Settings','设置']]:
       view==='free'?[['W A S D','Fly','飞行'],['Q E','Height','升降'],['V','Title','返回标题'],['H','Hide UI','隐藏界面']]:
-      standModel?[['mouse','Orbit','环视'],['P','Portrait','人物视角'],['E',combatPreview?'Shared motion test':'Expression',combatPreview?'共通动作测试':'表情'],['H','Hide UI','隐藏界面']]:
+      standModel?[...(bladeTour?[['W A S D','Walk','行走'],['Shift','Toggle run','切换走跑']]:[]),['mouse','Orbit','环视'],['P','Portrait','人物视角'],['E',lion?'Greatsword':combatPreview?'Shared motion test':'Expression',lion?'大剑演武':combatPreview?'共通动作测试':'表情'],['H','Hide UI','隐藏界面']]:
       [['W A S D','Walk','行走'],['Shift','Toggle run','切换走跑'],['V','Free camera','自由镜头'],['P','Portrait','人物视角'],['H','Hide UI','隐藏界面']]
     $('hints').innerHTML=touch?'<span>'+txt('Drag to look · Pinch to zoom','拖动环视 · 双指缩放')+'</span>':keys.map(([code,en,zh])=>'<span>'+(code==='mouse'?'<svg><use href="#mouse"/></svg>':code.split(' ').map(k=>'<kbd>'+k+'</kbd>').join(''))+txt(en,zh)+'</span>').join('')
   }
@@ -1625,6 +1640,7 @@ async function boot(){
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
       caption('demoFight',demo&&demo!=='akari'?txt('Practice · E','演武 · E'):txt('Daggers · E','双刀演武 · E'))
       caption('demoFlourish',txt('Butterfly','刀镡合蝶'))
+      if(bladeTour)bladeLabels()
       caption('guestPractice',txt('Whip practice','返棘 · 试招')+(touch?'':' (E)'))
       caption('leaveTour',demo?txt('End demo','退出试演'):tour?.actor?txt('Exit demo','退出演示'):txt('End tour','结束参观'))
       direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
@@ -1663,10 +1679,16 @@ async function boot(){
       controls();locationText(short)
     }
     $('guestPractice').onclick=$('demoFight').onclick=()=>{
+      if(bladeTour){release();closeup(true);bladeTour.attack();return}
       if(tourFighter&&tour&&!duel.active&&!paused())play.demonstrate(tourFighter)
     }
     $('demoFlourish').onclick=()=>{
       release()
+      if(bladeTour){
+        bladeTour.perform().catch(e=>{console.warn(e);hint(txt('Unable to play. Try again.','演出读取失败，请重试。'))})
+        graphics.focus({preventScroll:true})
+        return
+      }
       closeup(true)
       tour.actor.flourish()
       graphics.focus({preventScroll:true})
@@ -2047,7 +2069,7 @@ async function boot(){
       if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
       if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
       if(tour&&(demo||tour.actor)&&!duel.active&&e.code==='KeyE'){
-        if(!e.repeat)$(standModel?'demoFace':demo==='tsubaki'?'guestPractice':'demoFight').click()
+        if(!e.repeat)$(standModel&&!lion?'demoFace':demo==='tsubaki'?'guestPractice':'demoFight').click()
         e.preventDefault();return
       }
       if(view==='walk'&&(!tour||duel.active)&&play.key(e)){e.preventDefault();return}
@@ -2147,9 +2169,10 @@ async function boot(){
     tour={title:true,standing,actor:tourFighter?.actor.show?tourFighter.actor:null}
     tour.actor?.show()
     $('leaveTour').hidden=false
-    if(standModel)$('demoFace').hidden=false
+    if(standModel)$('demoFace').hidden=lion
     else if(demo==='tsubaki')$('guestPractice').hidden=false
     else { $('demoFight').hidden=false;$('demoFlourish').hidden=!tour.actor?.flourish }
+    if(bladeTour)$('demoFight').hidden=$('demoFlourish').hidden=false
     player.copy(birth)
     heading=PI;yaw=-PI;pitch=-.025
     portrait='figure';portraitDistance=3.57;shoulder=0

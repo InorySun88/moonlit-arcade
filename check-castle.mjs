@@ -75,7 +75,11 @@ function walkRooms(map){
         const matches=(u,v)=>u===v||promenade&&u.id===v.id
         return (!gate||gate.open)&&(matches(a,t)&&matches(b,dest)||matches(a,dest)&&matches(b,t))
       }))continue
-      walk(map,point(t),point(dest))
+      const slot=t.mailReturn
+      if(slot?.open&&(slot.trigger===t?slot.back:slot.trigger)===dest){
+        const from={...point(t),x:slot.edge.x},to={...point(dest),x:slot.edge.x}
+        walk(map,point(t),from);walk(map,from,to);walk(map,to,point(dest))
+      }else walk(map,point(t),point(dest))
       if(!reached.has(dest)){
         reached.set(dest,reached.get(t)+1)
         queue.push(dest)
@@ -806,6 +810,9 @@ function campaign(newRun,world,slot){
   const j=newRun(782347,store),s=j.state,seen=new Set()
   beginWalk(j)
   enterCity(j)
+  // This district-order sweep visits the Chapel before either tower. Use the
+  // pre-seal atlas here, as in checkDistrictFixtures. Fresh admission has its own route test.
+  s.roomExploration.chapterTwoSealRoute.legacyChapel=true
   function win(){
     const b=s.battle
     assert.equal(b.zone,s.zone,'Battle credited to the wrong district')
@@ -822,7 +829,7 @@ function campaign(newRun,world,slot){
     count++;j.leave()
   }
   function go(id,t){
-    const first=j.map.area.id===id&&(!s.visited[id+':'+t.id]||t.zone.champion&&!j.clearedBoss(t))
+    const first=j.map.area.id===id&&(!s.roomExploration.rooms[id+':'+t.id]?.visited[t.cell]||t.zone.champion&&!j.clearedBoss(t))
     const result=first?j.enter(point(t),0):j.travel(id,point(t),0)
     assert(result.ok,id+"/"+t.id+" "+result.reason)
     if(s.battle)win()
@@ -906,7 +913,8 @@ function campaign(newRun,world,slot){
     }
     if(id!==9)for(const t of map.tiles.values()){
       if(t.zone.type.includes('Boss')||t.zone.outpost)continue
-      if(t.mirror?.high||t.rear?.ladder&&t===t.rear.trigger||t.returnMirror||(map.curtain||map.avenuePlan||map.chapel)?.ladders.some(g=>g.trigger===t)){
+      if(j.depthReason(id,t)||t.mirror?.high||t.rear?.ladder&&t===t.rear.trigger||t.returnMirror||
+        (map.curtain||map.avenuePlan||map.chapel)?.ladders.some(g=>g.trigger===t&&!g.ruin)){
         assert(j.travelReason(id,point(t)))
         continue
       }
@@ -960,5 +968,6 @@ function campaign(newRun,world,slot){
     console.log(map.area.name,'level',s.lv,'battles',count,'save length',store[slot].length)
   }
   console.log('Largest save',largest,'bytes')
-  assert.deepEqual([seen.size,Object.keys(s.bosses).length,Object.keys(s.trials).length],[128,9,9])
+  assert(seen.has('secret_8_3')&&s.bestiary.secret_8_3.kills)
+  assert.deepEqual([seen.size,Object.keys(s.bosses).length,Object.keys(s.trials).length],[129,9,9])
 }

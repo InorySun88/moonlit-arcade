@@ -4,6 +4,7 @@ import {boundSkin,joinSkins} from './skin-bounds.js'
 import {plainCopy,shippedFiles,tierFor,loadFieldModel,standingGuests} from './character-assets.js'
 
 let selected=null
+const displayQuality=()=>selected
 const listeners=new Set()
 // While the opening is being read, its pictures come before the models behind it.
 export const behind={}
@@ -26,7 +27,7 @@ export function bindModelQuality(select,renderer){
 // extension), not the large BIN. A re-export with a different layout keeps the stock parser.
 const roseFull={jsonBytes:1093804,binBytes:20353184,metadataHash:'288681e822e4e17674e8f666ed1d22efaeddab19bcdd1daea9ef77ea829519d8'}
 const yaeFull={jsonBytes:344412,binBytes:22069420,metadataHash:'78bcc3a00e56537cab1173c59c00bfc53e898f9076a2117b82978a1ea681794c'}
-const fujinoFull={jsonBytes:287896,binBytes:10026360,metadataHash:'c616b23896b85b2cc1efdf5bd6757558a2678f2946a2ad6a30f65e094f14d8f6'}
+const fujinoFull={jsonBytes:327804,binBytes:4365564,metadataHash:'6269d51ad55163beb465174bebf9227d84917c381435bd97fcf8e8233a7f34a8'}
 // The resident's reviewed Full metadata includes KHR_materials_specular. Three still parses materials.
 const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30d3367f51eac053bd734cb64fd3f1f783eb8dc151be017b098'}
 // The packed Tsubaki export has reviewed quantized and sparse accessors, still parsed by Three.
@@ -37,6 +38,8 @@ export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
   const required=id==='akari'?['Idle','Walk','Run','Draw','Sheathe','Butterfly','Expressions','Blink','Portrait','E01','E02','E03','E04','E05','E06','E07','E08']:
     id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
+    id==='makoto_duel'?['Idle','Run','Cut','Hurt','Plunge','Guard','Fall','Riposte','Break','WingIdle','WingRun','WingCut','WingHurt',
+      'Arc','WingGuard','WingFall','Aerial','Eclipse','WingBreak','Ascend']:
     id==='raid_vesperlich'?['Idle','Walk','Run','Rake','StarLance','Syzygy','Guard','Chant','Eclipse','Inversion','Hurt','Recover','Fall']:
     id==='raid_tidemaw'?['Idle','Walk','Run','LashR','LashL','Undertow','Keelhaul','Guard','Gather','Maelstrom','Hurt','Recover','Fall']:
     id==='raid_bellwarden'?['Idle','Walk','Run','DragSlash','Ram','Echo','Guard','Kindle','Tolling','LastBell','Hurt','Recover','Fall']:
@@ -44,9 +47,12 @@ export async function readCharacterModel(id,tier,signal){
     id==='raid_rimepyre'?['Idle','Walk','Run','Snap','TwinBite','TailSweep','Guard','Charge','Plunge','Crossfire','Hurt','Recover','Fall']:
     id==='lord_6'?['Idle','Invitation','Recover','Expressions','Kata_aspect_6_18']:
     Object.hasOwn(standingGuests,id)?standingGuests[id].clips:
-    plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
+    plain?['Idle','Walk']:null
   const bones=id==='akari'?['Pelvis','Neck','Head','RightHand','LeftHand','Asanagi','Yunagi','RightHanger','LeftHanger']:
+    id==='fujino'?['pelvis','head','right hand','left hand','Lionheart']:
+    id==='sakuya'?['Hips','Head','LeftHand','RightHand','RightFoot','LeftFoot']:
     id==='juzo'?['pelvis','head','right hand','left hand','right foot','left foot']:
+    id==='makoto_duel'?['Hips','Head','LeftHand','RightHand','Mantle','LeftWing_00','LeftWing_05']:
     id==='raid_vesperlich'?['Waist','Head','Palm_L','Index2_L','Palm_R','Long2_R','Train_3','Meridian','Nova','Ray','Trace3']:
     id==='raid_tidemaw'?['Mantle','Ammonite','Head','Beak','Anchor','Lash_L_15','Lash_R_15','Grasp_L_13','Grasp_R_13','Brace_R_09','Keel_L_09']:
     id==='raid_bellwarden'?['Pelvis','Head','Star','Bell','Clapper','Toll','Blade','SwordTip','Foot_L','Foot_R']:
@@ -252,17 +258,18 @@ function practicePose(scene,clips){
 }
 // The caller owns the gameplay skeleton, hit tests, camera, weapon contacts and the old visual.
 // Only the active actor subscribes, and only one visual is mounted. Failed loads keep the fallback.
-export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel,quality=()=>selected){
+export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel,quality=displayQuality){
   let request,attempt,tier,view,mixer,clips,action,shown=true,last=['Idle',0,null]
   let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
   let settle=null // between two clips of a card battle
   let joints=null,reeled=[] // the bones that give way when she is struck
   const turned=new T.Quaternion(),boots=new WeakMap()
   let rememberPracticePose=false
-  const keepUntilReady=id==='moonbreaker'||/^raid_/.test(id)||id==='akari'||id==='lord_6'||id==='juzo'||Object.hasOwn(standingGuests,id)
+  const keepUntilReady=id==='makoto_duel'||id==='moonbreaker'||/^raid_/.test(id)||id==='akari'||id==='lord_6'||id==='juzo'
+    ||quality===displayQuality&&Object.hasOwn(standingGuests,id)
   const idle=id==='fujino'?'Lion Oath':'Idle'
-  function sample(name,t,progress=null){
-    last[0]=name;last[1]=t;last[2]=progress
+  function sample(name,t,progress=null,from=null){
+    last[0]=name;last[1]=t;last[2]=progress;last[3]=from
     if(!view)return
     upright()
     if(gait||settle){lift();unsettle();mixer.stopAllAction();gait=settle=action=null}
@@ -271,7 +278,16 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(action?.getClip()!==clip){action?.stop();action=mixer.clipAction(clip);action.play();action.paused=true}
     const duration=clip.duration||1
     action.time=progress===null?(Math.max(0,t)%duration):Math.max(0,Math.min(1,progress))*duration
-    mixer.update(0)
+    // Optional overlap from the actual preceding sample. Keep the transfer local
+    // to this pose, so a tier change can replay it and other takes retain full weight.
+    const prior=from&&clips.get(from.name)
+    if(prior&&prior!==clip&&from.weight>0){
+      const layer=mixer.clipAction(prior)
+      layer.play();layer.paused=true;layer.time=from.at*prior.duration;layer.weight=from.weight
+      action.weight=1-from.weight
+      mixer.update(0)
+      layer.stop();action.weight=1
+    }else mixer.update(0)
   }
   // A blow travels up the body: hips and knees give, the back bends, the head comes last. Call it
   // after sample(), every frame it lasts. back, side and twist are radians for the whole trunk, in
@@ -464,8 +480,9 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     if(tier===next&&view){request?.abort();request=null;attempt=next;return true}
     attempt=next
     request?.abort();const controller=request=new AbortController()
-    // Keep the visible actor on screen while its replacement decodes.
-    if(!keepUntilReady&&tier==='full'&&next==='lite')clear()
+    // The playing insert needs its model's camera until the new tier takes over.
+    const hold=keepUntilReady||id==='sosuke'&&action?.getClip().name==='GaleBurst'
+    if(!hold&&tier==='full'&&next==='lite')clear()
     controller.done=(async()=>{
       try{
         let loaded=next,asset
@@ -505,7 +522,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         clips=new Map(asset.animations.map(c=>[c.name,c]))
         if(id==='lord_6')gardenFinish(clips)
         asset.scene.name='Cast '+id+' '+tier;asset.scene.userData.cast={id,tier}
-        const enemy=id==='moonbreaker'||/^(lord|court|raid)_/.test(id)
+        const enemy=id==='makoto_duel'||id==='moonbreaker'||/^(lord|court|raid)_/.test(id)
         if(enemy)joinSkins(asset.scene)
         const materials=new Set()
         asset.scene.traverse(o=>{if(o.isMesh){
@@ -533,7 +550,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
       finally{
         if(request===controller){
           request=null
-          if(keepUntilReady||id==='fujino')attempt=tier // The field can retry a failed selection without toggling quality.
+          if(hold||id==='fujino')attempt=tier // The field can retry a failed selection without toggling quality.
         }
       }
     })()
@@ -549,6 +566,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     },
     stop(district=false){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear(district===true)},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
+    get pending(){return request?.done},
     enablePracticeRetry,refresh,sample,reel,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }

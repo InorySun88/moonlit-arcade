@@ -97,9 +97,10 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   assert.equal(Object.keys(G.forms.skills).length,180)
   for(const f of profiles){
     const region=Object.values(monsters).filter(m=>m.zone===f.n&&m.bossRules)
-    assert.equal(region.length,f.n?14:15)
+    const sideDuel=f.n===0||f.n===8
+    assert.equal(region.length,sideDuel?15:14)
     assert.equal(region.filter(m=>m.fieldBoss).length,10)
-    assert.equal(new Set(region.map(m=>illustration(m.id))).size,f.n?12:13)
+    assert.equal(new Set(region.map(m=>illustration(m.id))).size,f.n&&!sideDuel?12:13)
     const ctx=f.n===0?{zone:0,node:83,type:'隐藏Boss',secretIndex:3}:
       {zone:f.n,node:world.zones[f.n].rooms.find(r=>r.type==='主Boss').id,type:'主Boss'}
     const old=battle(f.family,128,1,ctx)

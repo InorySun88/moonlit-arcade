@@ -47,7 +47,7 @@ function attempt({failJSON,failMount,direct=false}={}){
     solidKit:()=>({}),lighting:()=>({surfaces:{}}),buildMap:()=>({area:{id:1},blocks:[],lift:{stops:[]}}),
     buildCastle(){mounts.push(1);if(failMount)throw Error('mount failed');return {}},atmosphere(){},
     scene:{add(){}},camera:{updateProjectionMatrix(){}},body:{dataset:{}},window:{},
-    demo:null,mode:'challenge',saveSlot:()=>0,createJourney:()=>({}),crypto:{getRandomValues:a=>a.fill(1)},
+    demo:null,mode:'challenge',saveSlot:()=>0,createJourney:(_rules,origin)=>({area:id=>{assert.equal(id,0);return origin}}),crypto:{getRandomValues:a=>a.fill(1)},
     addEventListener(){},params:new URLSearchParams(direct?'map=3':''),console:{warn:(...e)=>warnings.push(e)}
   }).then(ok=>({ok}),e=>({error:e.message}))
   return {plan,title,late,waves,warnings,mounts,result}

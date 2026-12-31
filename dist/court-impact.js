@@ -5,11 +5,30 @@ import {courses,heights,lifted,west} from './court-mesh.js'
 // keep their own surfaces. Use the same NW–SE diagonal for feet and faces.
 const x0=-26.6,z0=-437,pitch=.95
 const grids=[[heights,x0,lifted],[west,-49.4,{}]]
+// The second strike cuts the central bowl. Earlier Royal debris and the
+// rough surrounding field already exist. Height and triangles use one set
+// of measured vertex samples, never independent visual-only displacement.
+const clamp=n=>Math.max(0,Math.min(1,n))
+const smooth=n=>{n=clamp(n);return n*n*(3-2*n)}
+const earlyHeights=heights.map((row,j)=>row.map((value,i)=>{
+  const x=x0+pitch*i,z=z0+pitch*j
+  const radius=Math.hypot((x-2.0)/15.4,(z+420.5)/11.2)
+  const blend=1-smooth((radius-.65)/.44)
+  return Math.round(value*(1-blend)+Math.max(-21,Math.min(19,value))*blend)
+}))
+const earlyLifted=Object.fromEntries(Object.entries(lifted).map(([key,value])=>{
+  const width=heights[0].length-1,i=+key%width,j=Math.floor(+key/width)
+  const x=x0+pitch*(i+.5),z=z0+pitch*(j+.5)
+  const radius=Math.hypot((x-2)/15.4,(z+420.5)/11.2)
+  return [key,Math.round(value*smooth((radius-.65)/.44))]
+}))
+const earlyGrids=[[earlyHeights,x0,earlyLifted],[west,-49.4,{}]]
 // Leave the original observatory cutouts on their existing stone lip.
 const limit=[47,46,45,44,45,46,47]
 export const arcadeLip=u=>x0+pitch*limit[58-u]
-export function impactHeight(x,z){
-  return x<x0?sample(grids[1],x,z):sample(grids[0],x,z)
+export function impactHeight(x,z,split=true){
+  const field=split?grids:earlyGrids
+  return x<x0?sample(field[1],x,z):sample(field[0],x,z)
 }
 function sample([heights,start,lifted],x,z){
   const u=(x-start)/pitch,v=(z-z0)/pitch,width=heights[0].length-1
@@ -36,7 +55,8 @@ function carvingUV(g){
   g.setAttribute('uv',uv)
 }
 
-export function impactCourt({put,m}){
+export function impactCourt({put,m,layout}){
+  const field=layout?.curtain?.story?.split===false?earlyGrids:grids
   function surface(name,positions,index,mat,tint){
     const mesh=new T.BufferGeometry()
     mesh.setAttribute('position',new T.Float32BufferAttribute(positions,3))
@@ -58,7 +78,7 @@ export function impactCourt({put,m}){
   // each edge, avoiding a second copy of their coordinates in the asset.
   const positions=[],paving=[],broken=[],plates=[],edges=[],core=[]
   const corners=[[0,0],[0,1],[1,1],[1,0]]
-  for(const [heights,start,lifted] of grids){
+  for(const [heights,start,lifted] of field){
     const width=heights[0].length-1
     const adjacent=[-1,width,1,-width]
     for(let j=0;j<heights.length-1;j++)for(let i=0;i<width;i++){
@@ -92,7 +112,7 @@ export function impactCourt({put,m}){
 // Two broken slabs on the court ridge. The horizontal edges are tile
 // boundaries; both contact heights come from the same mesh as walking.
 export function courtHop(map,p,input,blocked){
-  if(!map.curtain?.ruins||map.at(p.x,p.z,p.y)?.id!==85)return
+  if(!map.curtain?.ruins||map.curtain.story?.split===false||map.at(p.x,p.z,p.y)?.id!==85)return
   const speed=Math.hypot(input.x,input.z)
   if(speed<.1)return
   for(const [axis,side,centre,lo,hi] of [['z','x',-9.5,-421.8,-418.95],['x','z',-391.4,-12.35,-9.5]]){

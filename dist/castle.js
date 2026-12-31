@@ -602,7 +602,7 @@ export function buildCastle(scene,layout,kit,lights){
   const wind=random(409)
   if(!layout.survey)for(const tile of layout.tiles.values()){
     const {id,x,z,h,u,v,cut,log}=tile
-    if(log||tile.fracture)continue
+    if(log||tile.fracture||tile.storyRescuePit)continue
     if(tile.courtDeck)continue
     if(layout.curtain?.ruins&&id===85&&u>=52&&u<=58&&v>=43&&v<=48){
       // The bell-side cutouts stay on their original narrow ledge.

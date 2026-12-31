@@ -1,3 +1,4 @@
+import {workshopGuide} from './workshop-story-state.js'
 import {handDetail} from './spear-mark-preview.js'
 import {avenueGuide,sealTextEn,discoveryHint} from './chapter-two-route.js'
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
@@ -375,7 +376,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // walking camera can see the crescent and bridge that unlock the chart cart.
     const bearing=!trip.tower&&cart&&!cart.open&&!wall.clock.open&&!s.roomExploration.starBridgeSeen&&
       s.node===cart.watch.id&&n===cart.watch.cell&&translate('At the broken edge, look across the gap at the crescent. Stay in walking view, not the chapel lookout.','走到断桥边，用行走视角看对岸桥上的新月，不用「眺望礼拜堂」。')
-    const line=openingGuide||dest||(wind&&translate(...wind))||note||(route&&translate(...route))||bearing||way||''
+    const line=openingGuide||dest||(wind&&translate(...wind))||note||(route&&translate(...route))||workshopGuide(s,translate)||bearing||way||''
     const gear=equipment(s,'weapon'),risk=trip.risk
     const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
     const markup=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
@@ -393,10 +394,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // scene/UI updates may have changed this subtree since the last walk.
     if(fromWalk!==true||lord||fieldPresses.size||field.matches(':focus-within, :active')||
       field.querySelector('.prompt')||field.innerHTML!==markup)field.innerHTML=markup
-    field.title=gear?gear.name+' · '+(trip.tower?trip.map.area.tower:r.name.split(' · ').at(-1)+' '+n):''
+    field.title=gear?gear.name+' · '+(trip.tower?trip.map.area.tower:(trip.map.curtain?.story&&s.node===92?trip.map.zones.get(92).name:r.name.split(' · ').at(-1))+' '+n):''
   }
   function walk(player,yaw,metres=0){
     const change=trip.enter(player,yaw)
+    if(change?.workshop){coach.workshop(change.workshop);return}
     const risk=change?.ok===false||change?.grilleHint?null:trip.walkRisk(player,yaw,metres)
     if(risk&&!risk.ok)hint(risk.reason)
     if(!change&&!risk)return
@@ -414,6 +416,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // On short screens the gate's missing seals and return route only appear here.
     if(!res.ok)return hint(res.reason===discoveryHint[1]?translate(...discoveryHint):res.reason,trip.map.vintage?.tide.id===s.node?4700:undefined)
     if(s.battle)return begin()
+    if(res.workshop)return coach.workshop(res.workshop)
     if(res.talk)return coach.barracks(res.talk)
     if(res.prayer){
       fieldUI()

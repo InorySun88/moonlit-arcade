@@ -164,7 +164,7 @@ function pursuit({frames,impacts,path,contact,blasts,rows},skin){
     else if(f>=spin&&f<wall)foe[1]+=(.43+.14*fade(f,spin,finish))*fade(f,wall,finish+13)
     const send=fade(f,finish,finish+.65)*fade(f,finish+10,finish+2)
     foe[1]+=.18*send;foe[2]+=.28*send
-    for(let i=13;i<bones.length;i+=16){
+    if(bones)for(let i=13;i<bones.length;i+=16){
       bones[i]+=foe[1]-y;bones[i+1]+=.28*send
     }
     if(f>=315&&f<=350){
@@ -269,7 +269,7 @@ function ember(scene,{impacts,blasts,final,wall:[,,plane]},skin){
 }
 
 export async function lionOath(renderer,signal,opponent){
-  const data=await readOath(signal)
+  const data=await readOath(signal,!opponent)
   signal.throwIfAborted()
   let rise
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,16/9,.028,450)

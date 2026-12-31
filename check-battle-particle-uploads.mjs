@@ -92,3 +92,6 @@ function run(every){
   return total
 }
 for(const every of [1,3,12])console.log('PASS, draw every '+every+' tick(s)',run(every))
+
+// The authored rescue uses a half-float instanced writer distinct from the ordinary battle effects.
+await import('./test-fujino-oath-packets.mjs')

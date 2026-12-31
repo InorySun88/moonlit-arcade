@@ -31,10 +31,13 @@ function roomIndex(map){
   const passages=new Map(),stairs=new Map(),docks=new Map(),blockOwners=new WeakMap()
   const add=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v)}
   const link=(from,to,gate)=>{if(from.id!==to.id)add(passages,from.id,{from,to,gate})}
-  const door=({cell:a,other:b,gate,seal,ruinDrop,ruinBarrier})=>{
+  const door=edge=>{
+    const {cell:a,other:b,gate,seal,ruinDrop,ruinBarrier}=edge
     if(ruinBarrier)return
     if(ruinDrop){link(ruinDrop.from,ruinDrop.to);return}
-    const g=gate||seal
+    // The pre-strike road is passable before the oak's saved shortcut is earned.
+    // Use its physical gate; after the strike that gate is the oak seal again.
+    const g=gate||(edge===map.curtain?.tree?.edge?edge.block.gate:seal)
     // Tide wards block entry, not escape from the inside. Ordinary doors block both ways.
     const barrier=from=>g?.outward&&from===g.back?null:g
     link(a,b,barrier(a));link(b,a,barrier(b))

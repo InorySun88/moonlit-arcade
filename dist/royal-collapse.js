@@ -218,7 +218,7 @@ export function royalCollapse(parts,rocks){
   const deck=join(plates)
   deck.name='Royal fractured decks'
   put(deck,m.floor,x,0,z,1,1,1,0xbecee1,0,0,0,221)
-  for(const e of ruins.exterior)if(e.forgeEdge){
+  for(const e of ruins.exterior)if(e.forgeEdge&&!e.storyMissingCap){
     const {cell:t,nx,nz}=e
     if(t.fracture?.nx===nx&&t.fracture.nz===nz)continue
     const view=t===c.watch||t.ruinGlimpse||t.ruinBalcony
@@ -254,8 +254,16 @@ function wreckage({layout,m,box,put,cube,kit,lanterns},{spall,timber,scantling,b
   // Split the west footing at the broken deck (z -414.2). Keep 4 cm
   // below its lowest vertex (-1.48) without lowering the intact aisle.
   const plinthTop=-.04,bottom=-14
+  const plinth=(x,d,w,l,top)=>stone(x,d,(bottom+top)/2,w,top-bottom,l,0x474458)
   for(const [x,d,w,l,top] of [[-12,18,88,19,plinthTop],[-49,43,14,47,plinthTop],[19,33.4,12,16.8,plinthTop],[19,53.4,12,23.2,-1.52],[-12,79,60,13,17]]){
-    stone(x,d,(bottom+top)/2,w,top-bottom,l,0x474458)
+    const pit=layout.curtain.storyRescue
+    if(x!==-12||d!==18||!pit){plinth(x,d,w,l,top);continue}
+    // The broad foundation used to cover the rescue actor like a solid lid.
+    // Recess only the affected tile and leave the old foundation outside it.
+    const a=pit.tile.x-o.x-3.8,b=a+7.6,c=o.z-pit.tile.z-3.8,e=c+7.6
+    const L=x-w/2,R=x+w/2,F=d-l/2,B=d+l/2
+    for(const [x0,x1,z0,z1]of [[L,a,F,B],[b,R,F,B],[a,b,F,c],[a,b,e,B]])plinth((x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0,top)
+    plinth((a+b)/2,(c+e)/2,b-a,e-c,-pit.depth-.31)
   }
   for(const [x,d,y,r,h,n] of [[-10,50,-13,21,16,95],[-20,38,-10,12,17,63],[3,56,-11,9,18,38],[-29,56,-12,9,14,42]]){
     for(let i=0;i<n;i++){

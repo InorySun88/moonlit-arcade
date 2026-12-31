@@ -170,7 +170,7 @@ export function workshopFractures({layout,put,kit,m,cube,drum,proxies,lanterns})
     }
     return {wall,fall}
   }
-  const sample=headwindBreak()
+  const sample=layout.curtain.ruins.astrology===false?{}:headwindBreak()
   const iron=0x644b46,verdigris=0x58b4b5
   const firebrick=[0xb88971,0xd3a77e,0xb1917c,0x8c7674,0xe1c6a3,0xbcb4a9]
   const rubble=forge=>forge?firebrick[Math.floor(rand()*firebrick.length)]:tone()

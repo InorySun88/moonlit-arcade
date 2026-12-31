@@ -8,6 +8,8 @@ import {armsReserve} from './outer-arms.js'
 import {buildWineVault} from './outer-cellar.js'
 import {buildNave} from './outer-nave.js'
 import {buildApproach} from './outer-approach.js'
+import {storyBuildingScenery} from './workshop-story-building-damage.js'
+import {storyFrontScenery} from './workshop-story-terrain.js'
 import {innerGateCourts} from './outer-gate-courts.js'
 import {buildVotives} from './votive.js'
 import {belfries} from './outer-belfries.js'
@@ -23,6 +25,7 @@ export function buildOuterWall(parts){
   const {layout}=parts
   const {winch,breach}=layout.curtain
   stonework(parts)
+  if(layout.curtain.story){storyFrontScenery(parts);storyBuildingScenery(parts)}
   buildWest(parts)
   buildCrown(parts)
   buildClock(parts)
@@ -99,7 +102,7 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
       bands.push(kit.grilleSpike.clone().scale(.79,.82,.79).translate(i*.344,4.61,0))
     }
     for(const h of [.34,1.72,3.74,4.69])bands.push(bar(0,h,4.51,.17,.23))
-    if(g!==layout.curtain?.winch){
+    if(g!==layout.curtain?.winch&&!(g===layout.curtain?.royal&&layout.curtain?.ruins?.forge)){
       const mount=low===edge.cell||low===edge.other?edge:layout.arches.find(e=>!e.stair&&(e.cell===low||e.other===low))
       const p=front(put,mount.x,low.h,mount.z,mount.angle+(mount.cell===low?0:PI))
       // Seat the open-air lock on the forecourt-facing bevel of the tall jamb. A wide plate
@@ -159,7 +162,7 @@ function stonework(parts){
   const {layout,put,box,kit:k,m,cube,arch,plane,lanterns}=parts
   const royal=t=>layout.curtain.ruins&&t.id>=750&&t.id<870
   // The observatory slab starts 8.40 m above the lower paving.
-  const observatory=t=>layout.curtain.ruins&&t.id>=870&&t.id<990
+  const observatory=t=>layout.curtain.ruins&&layout.curtain.ruins.astrology!==false&&t.id>=870&&t.id<990
   const height=t=>t.h+(royal(t)?8.42:observatory(t)?8.44:
     t.id===43?14.5:t.h<0||t.id>=600&&t.id<990||t.id>=86&&t.id<=91?8.04:9.6)
   const fitting=wallFittings(parts,true),used=new Map()
@@ -256,7 +259,7 @@ function stonework(parts){
       if(!hall)put(k.pinnacle,m.edge,u,spring,v,.38,1.33,.38,silver,r)
     }
     if(!hall)return
-    const top=stair&&cell.above&&other.above?base+(layout.curtain.ruins&&cell.id>=870&&cell.id<990?8.44:8.04):
+    const top=stair&&cell.above&&other.above?base+(observatory(cell)?8.44:8.04):
       Math.max(cell.zone.inside?height(cell):h,other.zone.inside?height(other):h,spring+2.86)
     put(haunch,m.stone,x,spring,z,1,1,1,ash,r,0,0,108)
     for(const a of sides)box(x+nz*a*3.047,(spring+y)*.5,z-nx*a*3.047,1.521,spring-y,.85,m.stone,ash,r)
@@ -275,11 +278,11 @@ function stonework(parts){
       }
     }
   }
-  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.stair?.sunStair&&e!==layout.curtain.ruins?.forge.edge&&!e.ruinDrop&&
+  for(const e of layout.arches)if(!e.storyFacade&&!e.openHall&&!e.storyRubble&&!e.storyHallRubble&&!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.stair?.sunStair&&e!==layout.curtain.ruins?.forge.edge&&!e.ruinDrop&&
     (!e.ruinBarrier||royal(e.cell)&&!e.stair))portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
-    if(e.starFrameMouth||e.drop||cell.log||other?.log||!other&&(cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
+    if(e.storyMissingCap||e.storyFacade||e.storyHallRubble||e.starFrameMouth||e.drop||cell.log||other?.log||!other&&(cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
     if(!other&&cell.id===5){
       // Only the south road and the eastern apron read as through streets.
       // Mark their five existing collision edges with low stone, not new blocks.
@@ -302,7 +305,7 @@ function stonework(parts){
       }
       continue
     }
-    if(e.ruinWindow||e.starArcade||e.starScar)continue // The ruins supply the masonry and guards.
+    if(e.ruinWindow||e.starArcade||e.starScar||e.forgeReleaseView)continue // The ruins supply the masonry and guards.
     if(e.seal&&e.seal===layout.curtain.mailReturn){
       const g=e.seal,top=Math.min(height(cell),height(other)),y=base+g.clearance
       for(const [l,r] of g.piers){
@@ -324,6 +327,13 @@ function stonework(parts){
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue
     const high=layout.curtain.ladders.some(g=>!g.ruin&&(g.trigger===cell&&nz===1||g.foot===cell&&nz===-1))
     if(high)continue
+    if(layout.curtain.story?.royal&&!other&&nz===-1&&
+      (cell.id===489||cell.id===22&&cell.u===50&&cell.v===40)){
+      // This exposed flank follows the real 22-to-489 grade. Its rubble
+      // apron is furnished by storyFrontScenery; do not hide it behind an
+      // intact horizontal skirt or a decorative row of merlons.
+      continue
+    }
     if(!other){
       // Short skirts above the wine cellar never pierce its ceiling.
       const drop=cell.overpass?.5:cell.zone.span?3.44:3.8

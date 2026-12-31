@@ -5,6 +5,7 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import * as T from './dist/vendor/three.js'
 import {readOath,particles} from './dist/fujino/particles.js'
+import {lionOath} from './dist/fujino/film.js'
 
 const dir=new URL('./dist/art/',import.meta.url),core='fujino-oath.bin',extra='fujino-oath-stone.bin'
 const hash=(...parts)=>parts.reduce((h,x)=>h.update(x),createHash('sha256')).digest('hex')
@@ -136,6 +137,15 @@ try{
   assert(live.maps.every((t,i)=>i===image||t.userData.bytes===demo.maps[i].userData.bytes))
   assert(Buffer.from(live.rows.buffer).equals(Buffer.from(demo.rows.buffer)))
   for(const d of [live,demo]){d.maps.forEach(t=>t.dispose());d.shapes.forEach(g=>g.dispose())}
+  // #612 keeps the raw 846-frame packet but trims duplicated contacts and
+  // extends the closing choreography. Exercise film's actual loader and schedule.
+  for(const opponent of [{},undefined]){
+    const shot=await lionOath({},sig,opponent)
+    assert.deepEqual(requests.splice(0),opponent?[core]:[core,extra])
+    assert.deepEqual(shot.impacts.map(t=>Math.round(t*60)),[139,195,241,285,366,531,548,572])
+    assert.deepEqual(shot.closing.map(t=>Math.round(t*60)),[582,593,604,615,626,643,648,655,662,692,699,805,812,818,825,832,855])
+    shot.dispose()
+  }
   for(const failed of [core,extra])for(const streaming of [false,true])await groupFailure(failed,streaming)
   await groupCancel(true);await groupCancel(false)
   console.log('PASS sibling request cancellation in both failure directions, stalled headers/body, retry and caller exit')

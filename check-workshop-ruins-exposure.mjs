@@ -19,7 +19,7 @@ function follow(end){
   seq.push(next)
  }
 }
-if(s==='W'){follow(r.forge.watch);follow(r.forge.trigger);r.forge.open=true}
+if(s==='W'){follow(r.forge.watch);follow(r.forge.release.trigger);r.forge.release.open=r.forge.open=true}
 else{follow(r.cart.watch);follow(r.cart.trigger);r.cart.open=true}
 follow(target)
 const d=wallDirections(m,target)

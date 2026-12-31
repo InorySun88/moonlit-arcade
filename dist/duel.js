@@ -341,6 +341,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   let blade=weaponFor(hero),party=mirrorParty(scene,hero,blade)
   const fx=magic(scene,blade),stagefx=stagecraft(fx.effects),shadow=contact()
+  function renderFlourish(renderer,time){
+    if(!(hero.flourishTime>=0))return false
+    const foe=active?actors.get(s().battle?.enemies[selected]?.instanceId):null
+    return hero.renderFlourish(renderer,foe,motion.checked,audio,time)
+  }
   function fighter(next){
     if(next===hero)return
     if(hero!==resident)hero.root.removeFromParent()
@@ -842,6 +847,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function run(events,action){
     if(locked)return
+    hero.stopFlourish?.()
     if(rescue&&action.type==='assist'){
       locked=true;age=0;clip={kind:'rescue',events,action,deadline:performance.now()+12000}
       return
@@ -934,6 +940,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function begin(hud,journey=campaign,prepared){
     if(active)return
+    hero.stopFlourish?.()
     trip=journey
     fighter(trip.avatar||resident)
     active=true;ui=hud;outcome=trip.receipt?.outcome||''
@@ -978,6 +985,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(nextOpponent){
+    hero.stopFlourish?.()
     stopRescue()
     clip.preview?.dispose()
     const again=trip.style&&nextOpponent
@@ -1325,7 +1333,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(hide&&a.root.visible){a.hiddenForCut=true;a.root.visible=a.shadow.visible=false}
       if(!hide&&a.hiddenForCut){a.hiddenForCut=false;a.root.visible=a.shadow.visible=!a.gone}
     }
-    const wide=clip.preview||shoulder||staged||ally||cover||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
+    const wide=clip.preview||hero.flourishTime>=0||shoulder||staged||ally||cover||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
     const pov=!ending&&!cutIn&&!wide&&!landingCut&&!riseCut
     hero.firstPerson(pov)
     if(motionPose)motionPose.eyeView=pov
@@ -1698,7 +1706,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(!a.root.visible)continue
       const dying=k==='vanish'&&clip.falls.includes(a.key)
       const acting=a===source&&(enemy||k==='warning')
-      const struck=clamp(((a.recoil||0)-clock)/.311)
+      const impact=a===foe&&hero.flourishTime>=0?hero.flourishTime*30:-1
+      const struck=impact<0?clamp(((a.recoil||0)-clock)/.311):
+        max(0,...(hero.flourishHits||[]).map(f=>fade(impact,f-1,f+2)*fade(impact,f+11,f+2)))
       a.reel?.(bent(a))
       if(!a.frame)a.root.position.z-=struck*.194*(1-a.kneel)
       let death=dying?fade(q,.02,.981):0
@@ -2086,5 +2096,5 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }
-  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,prepareGarden,rehearseGarden,prepareRescue,drawRescue,equip,begin,update,run,previewBurst,skip,close,pick}
+  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,prepareGarden,rehearseGarden,prepareRescue,drawRescue,equip,begin,renderFlourish,pauseFlourish:()=>hero.pauseFlourish?.(),stopFlourish:()=>hero.stopFlourish?.(),update,run,previewBurst,skip,close,pick}
 }

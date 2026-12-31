@@ -1,6 +1,7 @@
 import fs from 'node:fs';import assert from'node:assert/strict';import * as T from './dist/vendor/three.js';import{buildMap}from'./dist/area.js';import{buildCastle}from'./dist/castle.js';import{solidKit}from'./dist/geometry.js';import{lighting}from'./dist/light.js';import{ruinLookout}from'./dist/workshop-ruins.js';import{loadTestRules}from'./load-test-rules.mjs';
-import {seesStair} from './dist/royal-breach.js'
+import {seesStair,frameForge,forgeEye,seesRelease} from './dist/royal-breach.js'
 import {worldPoint} from './dist/workshop-ruins-paths.js'
+import {operateWall} from './dist/outer-wall-plan.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8');loadTestRules(read)
 const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:true}),scene=new T.Scene(),lights=lighting(scene,{}),model=buildCastle(scene,map,solidKit(JSON.parse(read('sculta.json'))),lights)
 function walkTo(t,eye){
@@ -325,6 +326,143 @@ for(const [id,x,z,u,y,d] of [
  assert.equal(first(eye,cart,objs)?.object.name,'Outer Wall · Royal cart wheel')
 }
 
+// An actual switch invocation must move both real cart meshes along the
+// existing rails, even if a zero-delta UI refresh falls between the E and
+// the first live world step. This is not a simulated second cart interaction.
+{
+ const w=map.curtain,c=w.ruins.forge,s=c.release.trigger
+ const eye=new T.Vector3(s.x,s.h+1.63,s.z),target=c.releaseFocus
+ const coords=name=>{
+   const o=scene.getObjectByName('Outer Wall · Royal '+name),mat=new T.Matrix4()
+   assert(o?.isInstancedMesh&&o.visible);o.getMatrixAt(0,mat)
+   return mat.elements[14]
+ }
+ const step=dt=>{viewFrom(s,eye,target,dt);return ['ore cart','cart wheel'].map(coords)}
+ const start=step(0);assert(start.every(z=>Math.abs(z-c.z)<1e-4))
+ assert(!operateWall(w,c).ok&&!c.open&&!map.clear(c.x,c.z,.29,0,0))
+ assert(operateWall(w,w.royal).ok&&c.open&&c.rolling)
+ // Even the closest corner of the real switch tile is over 30 metres
+ // away. The 0.75s motion finishes well before the player reaches the hall.
+ const minimum=Math.hypot(Math.abs(s.x-c.x)-3.8,Math.abs(s.z-c.z)-3.8)
+ assert(minimum>30&&map.clear(c.x,c.z,.29,0,0))
+ assert.deepEqual(step(0),start)
+ let prior=start
+ for(let i=0;i<8;i++){
+   const moved=step(.1);assert(moved.every((z,j)=>z<prior[j]&&Math.abs(z-moved[0])<1e-4))
+   if(i===2)assert(!operateWall(w,w.royal).ok&&c.rolling,'repeat E restarted automatic slide')
+   prior=moved
+ }
+ assert(!c.rolling&&prior.every(z=>Math.abs(z-(c.z-2.58))<1e-4))
+ assert.deepEqual(step(.1),prior)
+ // A restored (already moved) cart instantly starts in its parked pose,
+ // whereas rollback before unlocking restores the shut collision & mesh.
+ c.open=c.release.open=false;w.revision++
+ assert.deepEqual(step(0),start);assert(!map.clear(c.x,c.z,.29,0,0))
+ c.open=true;assert.deepEqual(step(0),prior);assert(map.clear(c.x,c.z,.29,0,0))
+ c.open=false;w.revision++;step(0)
+ console.log('real 773 operated once: actual ore cart and wheel slid 2.58m over 0.75s, zero-delta refresh did not snap; parked remains after Continue')
+}
+
+// The actual pull in 773 is visible from above through a real broken slab.
+{
+ const c=map.curtain.ruins.forge,t=c.watch,s=c.release.trigger,focus=c.releaseFocus
+ assert.equal(s.id,773);assert.equal(map.at(c.releaseMount.x,c.releaseMount.z,c.releaseMount.y),s)
+ const eye=forgeEye(c),far=focus.clone()
+ walkTo(t,eye)
+ for(const aspect of [21/9,16/9,1.42,.6]){
+   const cam=new T.PerspectiveCamera(61,aspect,.035,180),from={eye:eye.clone(),rotation:cam.quaternion.clone(),fov:cam.fov}
+   frameForge(c,cam,from,1);assert(seesRelease(c,cam))
+   const screen=focus.clone().project(cam)
+   assert(Math.abs(screen.x)<.05&&screen.y>.05&&screen.y<.60,'switch obscured by dialogue or heading')
+ }
+ for(const [x,z] of [[0,0],[-.23,.15],[.26,-.035]]){
+   const a=eye.clone().add(new T.Vector3(x,0,z));walkTo(t,a)
+   const {objs}=viewFrom(t,a,far,.42),opaque=objs.filter(o=>!o.material.transparent&&o.material.depthWrite)
+   const first=(p)=>new T.Raycaster(a,p.clone().sub(a).normalize(),.035,a.distanceTo(p)+.38).intersectObjects(opaque,false)[0]
+   const h=first(far);assert(h?.object.geometry.name?.includes('Rain Curb · release'),'not the actual handwheel at '+[x,z,h?.object.geometry.name,h?.distance])
+ }
+ // Every point of the possible eye glide stays on 791's walkable apron.
+ for(const x of [-2.64,0,2.64])for(const z of [-.30,1.1,2.08]){
+   for(let i=0;i<=18;i++){
+     const a=new T.Vector3(t.x+x,t.h+1.63,t.z+z).lerp(eye,i/18)
+     assert(map.clear(a.x,a.z,.10,0,t.h)&&map.at(a.x,a.z,t.h)===t,'camera crossed a wall or void')
+   }
+ }
+ // A centre ray alone passed while the torus clipped the stone jamb. Check
+ // the whole assembled wheel, all its shaft/spoke vertices and the visible
+ // ring from real upper and lower locations. The stationary iron shoe may
+ // overlap the jamb (it is the mount), but the moving parts may not.
+ const near=new T.Vector3(s.x-.8,s.h+1.55,s.z+2.6),u=new T.Vector3(Math.cos(c.releaseAngle),0,-Math.sin(c.releaseAngle))
+ walkTo(s,near)
+ const parts=[],solids=[],backings=[],physical=viewFrom(s,near,focus).objs
+ for(const o of physical){
+   if(!o.isInstancedMesh||o.name!=='Castle masonry'||o.material.transparent||!o.material.depthWrite)continue
+   const g=o.geometry;g.computeBoundingBox()
+   for(let i=0;i<o.count;i++){
+     const mat=new T.Matrix4();o.getMatrixAt(i,mat);mat.premultiply(o.matrixWorld)
+     const box=g.boundingBox.clone().applyMatrix4(mat);if(box.distanceToPoint(focus)>.82)continue
+     if(/Rain Curb · release (crank|axle|spoke|ratchet)$/.test(g.name)){parts.push({g,mat,box});continue}
+     if(/Rain Curb · release/.test(g.name)){backings.push({g,box});continue}
+     const pos=g.attributes.position,idx=g.index,at=i=>new T.Vector3().fromBufferAttribute(pos,idx?idx.getX(i):i).applyMatrix4(mat)
+     const tri=[]
+     for(let j=0;j<(idx?.count??pos.count);j+=3)tri.push(new T.Triangle(at(j),at(j+1),at(j+2)))
+     const mesh=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide}));mesh.matrixAutoUpdate=false;mesh.matrix.copy(mat);mesh.updateMatrixWorld()
+     solids.push({g,box,tri,mesh})
+   }
+ }
+ const shoe=solids.find(({g})=>g.name==='Rain Curb · jamb shoe')
+ assert(shoe&&backings.some(({g,box})=>g.name==='Rain Curb · release body'&&box.intersectsBox(shoe.box))&&solids.some(o=>o!==shoe&&o.box.intersectsBox(shoe.box)),'iron mount must touch both plate and stone')
+ assert.deepEqual(parts.map(({g})=>g.name.split(' ').at(-1)).sort(),['axle','axle','crank','ratchet','spoke','spoke','spoke'])
+ const cross=new T.Vector3(.416,.394,.857).normalize(),q=new T.Vector3();let vertices=0,minimum=Infinity,rimClearance=Infinity
+ for(const {g,mat,box} of parts){
+   const pos=g.attributes.position,idx=g.index
+   function clearance(p){
+     let nearest=Infinity
+     for(const {box,tri,mesh} of solids){
+       if(box.distanceToPoint(p)>nearest)continue
+       for(const t of tri)nearest=Math.min(nearest,t.closestPointToPoint(p,q).distanceTo(p))
+       if(box.containsPoint(p)){
+         const hits=new T.Raycaster(p,cross,0,100).intersectObject(mesh,false)
+         const crossings=new Set(hits.filter(h=>h.distance>1e-5).map(h=>h.distance.toFixed(5))).size
+         assert.equal(crossings%2,0,'rotating release part embedded in fixed stone')
+       }
+     }
+     assert(nearest>.035,g.name+' mounted too close to masonry: '+nearest)
+     minimum=Math.min(minimum,nearest)
+     if(g.name.endsWith('crank'))rimClearance=Math.min(rimClearance,nearest)
+   }
+   const samples=Array.from({length:pos.count},(_,i)=>new T.Vector3().fromBufferAttribute(pos,i).applyMatrix4(mat))
+   for(const p of samples){vertices++;clearance(p)}
+   // A long spoke might cross a pillar despite three clear vertices. Tile
+   // its triangles into subtriangles of max edge < the certified clearance.
+   const at=i=>samples[idx?idx.getX(i):i]
+   for(let i=0;i<(idx?.count??pos.count);i+=3){
+     const [a,b,d]=[at(i),at(i+1),at(i+2)]
+     const n=Math.ceil(Math.max(a.distanceTo(b),b.distanceTo(d),d.distanceTo(a))/.034)
+     if(n<=1)continue
+     for(let j=0;j<=n;j++)for(let k=0;k<=n-j;k++){
+       if(j===n||k===n||j===0&&k===0)continue // corners already checked
+       clearance(a.clone().multiplyScalar(1-(j+k)/n).addScaledVector(b,j/n).addScaledVector(d,k/n))
+     }
+   }
+ }
+ for(const a of [eye,eye.clone().add(new T.Vector3(-.23,0,.15)),eye.clone().add(new T.Vector3(.26,0,-.035)),near]){
+   const room=a===near?s:t,{objs}=viewFrom(room,a,focus,.4),opaque=objs.filter(o=>!o.material.transparent&&o.material.depthWrite)
+   for(let i=0;i<96;i++){
+     const theta=2*Math.PI*i/96,p=focus.clone().addScaledVector(u,.31*Math.cos(theta)).add(new T.Vector3(0,.31*Math.sin(theta),0))
+     const hit=new T.Raycaster(a,p.clone().sub(a).normalize(),.035,a.distanceTo(p)+.12).intersectObjects(opaque,false)[0]
+     assert(/Rain Curb · release (crank|axle)/.test(hit?.object.geometry.name),'stone masks ring at '+i+' from '+room.id)
+   }
+ }
+ console.log('773 wheel repair: '+vertices+' actual vertices, no contact, '+(rimClearance*100).toFixed(2)+'cm rim / '+(minimum*100).toFixed(2)+'cm rotating-part clearance; 384 visible ring samples')
+ const approach={x:eye.x,y:t.h,z:t.z+.23}
+ for(let i=0;i<130;i++)map.walk(approach,0,-.09,.29)
+ assert(approach.z>t.z-.73&&Math.abs(approach.y-t.h)<.01)
+ const {objs}=viewFrom(t,eye,far)
+ const stop=new T.Raycaster(new T.Vector3(eye.x,t.h+.70,t.z+.70),new T.Vector3(0,0,-1),0,1.90).intersectObjects(objs,false)
+ assert(stop.length,'the near rail must visibly mark the impassable edge')
+ console.log('791 real release in 773: legal fixed upper camera, crank first hit, guarded one-way boundary')
+}
 // A full-width landing or a handrail continued past its return can visibly
 // cross the player even when the map accepts the entire switchback.
 for(const p of map.curtain.ruins.flights){

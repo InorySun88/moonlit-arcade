@@ -84,12 +84,13 @@ try{
     }`)})
   })
   await context.route('**/fujino/film.js',async route=>{
-    const res=await route.fetch(),js=await res.text(),line='target(frame);sparks(frame)'
+    const res=await route.fetch(),js=await res.text(),line='sparks(frame)'
     assert(js.includes(line))
     await route.fulfill({response:res,body:js.replace(line,line+`
       if(opponent){
         const body=opponent.scene,point=body.getObjectByName('Spine').getWorldPosition(V()).project(camera)
-        ;(window.rescueFrames??=[]).push({time,held:clock===data.final,wall:clock>=data.touch,
+        ;(window.rescueFrames??=[]).push({time:seconds,z:body.parent.position.z,
+          hit:i===strike,flying:i>strike&&i<wallHit,wall:i>=touch,
           body:body.name,visible:body.parent.visible&&Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1})
       }`)})
   })
@@ -281,8 +282,9 @@ try{
   }else{
     const frames=await p.evaluate(()=>window.rescueFrames)
     assert(frames.every(f=>f.body.startsWith('Cast court_ember ')))
-    assert(frames.filter(f=>f.held&&f.visible).length>=2)
-    assert(frames.some(f=>f.wall&&f.visible))
+    const hit=frames.find(f=>f.hit&&f.visible)
+    assert(hit&&frames.some(f=>f.flying&&f.visible&&f.z>hit.z))
+    assert(frames.some(f=>f.wall&&f.visible&&f.z>hit.z+13))
     if(secondWard)assert(sawWard||await p.evaluate(()=>window.sawWard))
   }
   const victory=await raw();assert.equal(victory.state.openingLesson.phase,'farewell');assert.equal(victory.state.metrics.kills,1)

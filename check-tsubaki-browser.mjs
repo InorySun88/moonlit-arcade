@@ -55,8 +55,8 @@ try{
     }`)})
   })
   await p.route('**/duel.js',async route=>{
-    const response=await route.fetch(),js=await response.text(),line='camera.updateProjectionMatrix();camera.updateMatrixWorld()'
-    assert(js.includes(line))
+    const response=await route.fetch(),js=await response.text(),line='\n    camera.updateProjectionMatrix();camera.updateMatrixWorld()'
+    assert.equal(js.split(line).length,2)
     await route.fulfill({response,body:js.replace(line,line+`
     if(hero.guest&&attack){
       const guest=model.getObjectByName('Tsubaki'),ferrule=guest.getObjectByName('RightHand').localToWorld(V(...guest.userData.outlet))
@@ -98,6 +98,8 @@ try{
   await p.locator('#quality').selectOption(tier==='full'?'2':'0')
   await press('#resume')
   await p.waitForFunction(t=>window.castTier===t,tier)
+  await press('#demoFlourish')
+  await p.waitForSelector('body.flurry')
   if(touch){
     const pad=await p.locator('#stick').boundingBox(),x=pad.x+pad.width/2,y=pad.y+pad.height/2
     const cdp=await p.context().newCDPSession(p)
@@ -120,11 +122,17 @@ try{
   }
   const ready=()=>p.waitForSelector('#battle.training:not(.busy) #stylePick')
   await ready()
+  assert(!await p.locator('body.flurry').count())
   console.log('Walk, sprint and practice opened')
   assert.equal(await p.locator('#stylePick').inputValue(),'coil')
   assert.equal(await p.locator('#duelist strong').first().textContent(),'椿')
   const schools=Object.keys(disciplines).filter(k=>disciplines[k].family==='whip')
   assert.deepEqual(await p.locator('#stylePick option').evaluateAll(a=>a.map(e=>e.value)),schools)
+  await press('[data-act=roster]')
+  await press('#practiceGesture')
+  await p.waitForSelector('body.flurry')
+  await p.waitForSelector('body.flurry',{state:'detached'})
+  await unchanged()
   for(const school of schools){
     await p.locator('#stylePick').selectOption(school)
     const ids=Array.from(disciplines[school].cards)

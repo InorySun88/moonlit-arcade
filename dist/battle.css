@@ -1,3 +1,5 @@
+body.flurry :is(#battle,#quick,#top,#tourTools,#toast,#journey,footer){visibility:hidden;pointer-events:none}
+body.flurry #touch{opacity:0}
 #subtitle{margin:-1.16rem .3rem 2rem;color:#e3c58e;font:500 clamp(.8rem,1.15vw,1.14rem) var(--display);letter-spacing:.25em}
 .fighting :is(#quick,#top,#touch,footer,#journey,#toast),body:not([data-view=walk]) #journey,body.quiet #journey{display:none!important}
 #battle,#journey,#satchel,#foeSheet,#sparring,#concept{--serif:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;--shadow:0 2px 5px #000c;--gold:#f0d396;--blood:#781634;--aqua:#97eaff;font-variant-numeric:tabular-nums}

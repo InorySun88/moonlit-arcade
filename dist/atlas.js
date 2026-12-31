@@ -1,3 +1,4 @@
+import {storyCourtPoints} from './workshop-story-route.js'
 import {regions,foxHall,districtOrder} from './regions.js'
 import {sections} from './avenue-plan.js'
 import {avenueSurvey,mainRoad,surveyFrame,cellarDiagram,roomPath} from './avenue-map.js'
@@ -336,7 +337,10 @@ export function minimap(trip){
     if(tree&&visible(room)){
       let t=map.at(x,z,focus.y)
       ctx.beginPath();ctx.moveTo(0,0)
-      while(tree.get(t)?.to&&tree.get(t).to!==t.mirror?.end){
+      const detour=storyCourtPoints(tree.get(t),focus)
+      if(detour){for(const p of detour){ctx.lineTo((p.x-x)*scale,(p.z-z)*scale)
+        if(Math.hypot(p.x-x,p.z-z)*scale>90)break}}
+      else while(tree.get(t)?.to&&tree.get(t).to!==t.mirror?.end){
         t=tree.get(t).to
         if(!visible(t.tower?-2:t.id))break
         ctx.lineTo((t.x-x)*scale,(t.z-z)*scale)

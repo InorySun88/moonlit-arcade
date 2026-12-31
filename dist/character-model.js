@@ -31,12 +31,12 @@ const fujinoFull={jsonBytes:327804,binBytes:4365564,metadataHash:'6269d51ad55163
 // The resident's reviewed Full metadata includes KHR_materials_specular. Three still parses materials.
 const juzoFull={jsonBytes:264380,binBytes:21560988,metadataHash:'8fe646a32d47c30d3367f51eac053bd734cb64fd3f1f783eb8dc151be017b098'}
 // The packed Tsubaki export has reviewed quantized and sparse accessors, still parsed by Three.
-const tsubakiFull={jsonBytes:1783296,binBytes:19828448,metadataHash:'83f5348f85f8deb7105097f3ff8219bf0455b192623e92689834d2a785c90a1d'}
+const tsubakiFull={jsonBytes:1803004,binBytes:15626324,metadataHash:'5f1c17b31f7c1375fca93c0d301bb534567d25500b88e53fdc85c204c8b861b4'}
 const bishopFull={jsonBytes:775284,binBytes:15709168,metadataHash:'c140c992d9db4a8c1fe72a7c286d1ef19ff732d08b88f610ac1c9f477bc5d885'}
 const ziweiFull={jsonBytes:856304,binBytes:15702576,metadataHash:'092c0a6a59c9e867762963a943d0abcafb0050617caedfbb98eeb40542666309'}
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
-  const required=id==='akari'?['Idle','Walk','Run','Draw','Sheathe','Butterfly','Expressions','Blink','Portrait','E01','E02','E03','E04','E05','E06','E07','E08']:
+  const required=id==='akari'?['Idle','Walk','Run','Draw','Sheathe','Butterfly','Expressions','Blink','Portrait','Tempest','E01','E02','E03','E04','E05','E06','E07','E08']:
     id==='juzo'?['Carry','Volley','Unarmed','Ready','Expressions','E01','E02','E03','E04','E05','E06','E07','E08']:
     id==='makoto_duel'?['Idle','Run','Cut','Hurt','Plunge','Guard','Fall','Riposte','Break','WingIdle','WingRun','WingCut','WingHurt',
       'Arc','WingGuard','WingFall','Aerial','Eclipse','WingBreak','Ascend']:
@@ -198,7 +198,7 @@ async function parseOwnedViews(loader,json,text,base,source,start){
   try{return await loader.parseAsync(json,base)}finally{loader.unregister(plugin)}
 }
 // Each actor has its own mutable mixer, meshes and skeleton. The HTTP cache can share immutable bytes.
-function discard(asset,district=false){
+export function discard(asset,district=false){
   const owned=new Set(),images=new Set()
   asset.scene.traverse(o=>{
     if(!district&&o.geometry)owned.add(o.geometry)
@@ -540,6 +540,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         }})
         for(const m of materials)material(m)
         host.add(asset.scene);asset.scene.visible=shown
+        if(id==='tsubaki')asset.scene.animations=asset.animations
         // The post owns the weapon mixer and its absolute shot clock.
         if(id==='juzo')asset.scene.animations=asset.animations
         else sample(...last)

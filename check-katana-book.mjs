@@ -360,3 +360,55 @@ export function checkBook({G,battle,play,index,verifyPiles,cardRule,forecast}){
   }
   console.log('Book techniques: 9 Oboro + 8 Lotus, real physical sources, costs, conditional grave activations, targeting and per-segment reactions passed.')
 }
+
+// Use the real chapter chest, legal unmodified decks, field encounter and
+// deal order. Read the same rule, forecast and note as the HUD/ARIA label.
+export function checkBookPreviews({G,journey,cardRule,forecast,cardNote}){
+  const en=x=>x,ok=r=>assert(r?.ok,r?.reason)
+  for(const mode of ['challenge','all-cards'])for(const funded of [false,true]){
+    const j=journey(123,mode),s=j.state,spawn={...j.begin({newGame:true})}
+    const t=j.map.zones.get(12).cells.find(t=>t.cell===1)
+    ok(j.enter({x:t.x,y:t.h,z:t.z},0));ok(j.interact())
+    const deck=[...Array(14).fill('katana_basic'),...Array(3).fill(funded?'katana_retreat':'katana_combo'),...Array(3).fill('katana_isshin')]
+    assert.equal(G.arsenal.legal(s,deck,'katana'),'');ok(j.dispatch({type:'weaponDeck',family:'katana',cards:deck}))
+    for(let n=0;n<450&&!s.battle;n++){
+      j.map.walk(spawn,0,-.055,.29,j.guardBoundary);j.enter(spawn,0);j.fieldContact(spawn,0,n*.02)
+    }
+    const b=s.battle;assert.equal(b.worldEventId,'encounter_early_flow_guard')
+    const index=(s,k)=>s.battle.hand.findIndex(id=>G.definition(s,id).move?.book===k)
+    const at=(s,k)=>{const i=index(s,k);assert(i>=0,k);return i}
+    const use=(s,k,c)=>G.playCard(s,at(s,k),c?[s.battle.hand[at(s,c)]]:undefined)
+    const quote=(s,k)=>{
+      const snapshot=JSON.stringify(s),i=at(s,k),b=s.battle,d=G.definition(s,b.hand[i]),p=G.combos.plan(s,d,i)
+      const label=cardRule(d,p).label,english=cardRule(d,p,en).label,view=forecast(b,d,p),viewEn=forecast(b,d,p,en)
+      const note=cardNote(b,d,p),noteEn=cardNote(b,d,p,en)
+      assert.equal(JSON.stringify(s),snapshot,'preview cannot change battle, piles or RNG')
+      return {label,english,view,viewEn,note,noteEn,p,d}
+    }
+    const retained=structuredClone(s)
+    for(const [n,rate] of (funded?[12,6,3,3]:[12,6,3,3,3,12]).entries()){
+      const q=quote(s,'basic'),old=b.heat
+      assert(q.label.endsWith('升温'+rate+'%'));assert(q.english.endsWith('heat +'+rate+'%'))
+      assert(q.view.includes(old+'% → '+(old+rate)+'%'));assert.match(cardRule(q.d).label,/起手升温12%/)
+      ok(use(s,'basic'));assert.equal(b.heat,old+rate);assert.equal(b.turn,1)
+      if(n===0&&!funded){
+        ok(use(retained,'basic'))
+        const r=quote(retained,'isshin'),c=retained.battle,mark=c.events.length
+        assert.deepEqual([c.heat,c.bookGauge,c.refined],[12,25,0])
+        assert.match(r.view,/结束回合.*逐段必闪.*只闪避，不反击/);assert.match(r.viewEn,/End your turn.*evade only/i)
+        assert(!/保留热量|增伤\+0%|反击全体235%/.test(r.view+r.note))
+        assert.equal(r.note,r.p.note);assert.match(r.noteEn,/No Refined Qi/)
+        ok(use(retained,'isshin'));assert.deepEqual([c.turn,c.heat],[2,0])
+        assert(!c.events.slice(mark).some(e=>e.type==='card-start'&&e.name==='一闪反击'))
+      }
+    }
+    if(funded){
+      ok(use(s,'step','basic'));assert.deepEqual([b.bookGauge,b.refined],[25,1])
+      const r=quote(s,'isshin'),mark=b.events.length
+      assert.match(r.view,/有气刃和炼气时.*每闪避一段消耗1层炼气/);assert(r.note.includes(Math.round(r.p.returnPower)+'%'))
+      assert.match(r.noteEn,/spend 1 Refined Qi/);ok(use(s,'isshin'))
+      assert.equal(b.events.slice(mark).filter(e=>e.type==='card-start'&&e.name==='一闪反击').length,1)
+      assert.deepEqual([b.turn,b.heat,b.refined],[2,0,0])
+    }
+  }
+}

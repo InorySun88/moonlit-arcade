@@ -1,3 +1,4 @@
+import {workshopGuide} from './workshop-story-state.js'
 import {handDetail} from './spear-mark-preview.js'
 import {avenueGuide,sealTextEn,discoveryHint} from './chapter-two-route.js'
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
@@ -14,7 +15,7 @@ import {feats} from './satchel.js'
 import {practiceRound,opponents,availableOpponents} from './practice.js'
 import {isPracticeRaid} from './rules/practice-raids.js'
 import {trainees,latestChoice} from './practice-roster.js'
-import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,chargeHeld,pendingCharge,pendingAnswer,inCombo,practiceGateHint} from './combos.js'
+import {cardRule,cardNote,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,chargeHeld,pendingCharge,pendingAnswer,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions,styleOptionsFor} from './satchel.js'
 import {clauses,setFullCardArt} from './card-view.js'
 
@@ -129,7 +130,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     $('trainees').innerHTML=Object.entries(trainees).map(([id,v])=>'<button type="button" data-fighter="'+id+'" aria-pressed="'+(id===selected)+'"><strong>'+v.name+'</strong><small>'+v.weapon+(id===selected?' · 重试':'')+'</small></button>').join('')
     const actor=training.fighter.actor
     gesture.hidden=!(actor?.flourish||actor?.prepareBurst)
-    gesture.textContent=actor?.prepareBurst?'岚枪四式 · 奥义':'刀镡合蝶'
+    gesture.textContent=actor?.prepareBurst?'岚枪四式 · 奥义':actor?.gesture||'刀镡合蝶'
     $('rosterStatus').textContent=''
     chooserSession=training
     chooser.showModal();$('trainees').querySelector('[aria-pressed=true]').focus()
@@ -268,7 +269,6 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function fieldUI(fromWalk=false){
     if(!trip.active)return
     const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的裂城兽'?translate('Defeat Moonbreaker to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
-      tip==='推开运料车'?translate('Push the ore cart',tip):
       tip==='移开星图车'?translate('Move the chart cart',tip):
       tip==='抽开邮袋侧闸的内闩'?translate('Unbolt the dispatch shutter',tip):
       tip==='扳动机关'?translate('Operate the mechanism',tip):tip==='查看工坊正门'?translate('Inspect the workshop gate',tip):
@@ -376,7 +376,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // walking camera can see the crescent and bridge that unlock the chart cart.
     const bearing=!trip.tower&&cart&&!cart.open&&!wall.clock.open&&!s.roomExploration.starBridgeSeen&&
       s.node===cart.watch.id&&n===cart.watch.cell&&translate('At the broken edge, look across the gap at the crescent. Stay in walking view, not the chapel lookout.','走到断桥边，用行走视角看对岸桥上的新月，不用「眺望礼拜堂」。')
-    const line=openingGuide||dest||(wind&&translate(...wind))||note||(route&&translate(...route))||bearing||way||''
+    const line=openingGuide||dest||(wind&&translate(...wind))||note||(route&&translate(...route))||workshopGuide(s,translate)||bearing||way||''
     const gear=equipment(s,'weapon'),risk=trip.risk
     const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
     const markup=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
@@ -394,10 +394,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // scene/UI updates may have changed this subtree since the last walk.
     if(fromWalk!==true||lord||fieldPresses.size||field.matches(':focus-within, :active')||
       field.querySelector('.prompt')||field.innerHTML!==markup)field.innerHTML=markup
-    field.title=gear?gear.name+' · '+(trip.tower?trip.map.area.tower:r.name.split(' · ').at(-1)+' '+n):''
+    field.title=gear?gear.name+' · '+(trip.tower?trip.map.area.tower:(trip.map.curtain?.story&&s.node===92?trip.map.zones.get(92).name:r.name.split(' · ').at(-1))+' '+n):''
   }
   function walk(player,yaw,metres=0){
     const change=trip.enter(player,yaw)
+    if(change?.workshop){coach.workshop(change.workshop);return}
     const risk=change?.ok===false||change?.grilleHint?null:trip.walkRisk(player,yaw,metres)
     if(risk&&!risk.ok)hint(risk.reason)
     if(!change&&!risk)return
@@ -415,6 +416,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // On short screens the gate's missing seals and return route only appear here.
     if(!res.ok)return hint(res.reason===discoveryHint[1]?translate(...discoveryHint):res.reason,trip.map.vintage?.tide.id===s.node?4700:undefined)
     if(s.battle)return begin()
+    if(res.workshop)return coach.workshop(res.workshop)
     if(res.talk)return coach.barracks(res.talk)
     if(res.prayer){
       fieldUI()
@@ -762,7 +764,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         ],{duration:214,easing:'ease-out'})
       }
       card.dataset.i=index
-      const m=c.move,p=handPlan(s,c,index),rule=cardRule(c,p)
+      const m=c.move,p=handPlan(s,c,index),rule=cardRule(c,p,translate),note=cardNote(b,c,p,translate)
       const cost=rule?.badge|| (c.mantle?'魂':p?.vent?'排'+m.heat:p?.payment&&m.school==='lotus'?'血'+m.heat+'%':
         m?.finish?finishTypes[m.finish].badge:c.link?(c.link.keep?'热':'冷'):m?.use?'排'+m.use:m?.counter?'反':p?'+'+p.delta:G.cardCost(s,id))
       const cue=c.mantle?'变身':c.summonOwner?'召唤技':c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate&&!p?.vent?(m.finish?p.channel&&!why?p.hits+'击':'终':'强')+' ≥'+c.gate+'%':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
@@ -781,7 +783,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       card.classList.toggle('recommended',index===pick)
       card.classList.toggle('lessonTarget',taught&&index===pick)
       card.classList.toggle('lastLink',!!m?.finish)
-      card.spoken=description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):'')
+      card.spoken=description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p,translate):'')
       badge(card,mark)
       card.setAttribute('aria-disabled',!!why)
       card.classList.toggle('locked',!!why)
@@ -796,7 +798,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       cardText(card.querySelector('.cost b'),cost)
       cardText(card.querySelector('em'),index<10?(index+1)%10:'')
       card.querySelector('small').textContent=why===heatLock?'过热中':why||(c.link?(p.heatCap===b.heatCap?'上限已满':'上限+100%')+' · '+(c.link.keep?'保留已排热量':'已排热量归零'):
-        (p?.payment?'支付'+p.payment.amount+' · ':risk?'将过热 · ':'')+(combo?(p.note?p.note+' · ':'')+benefit(combo):p?.note||clauses(c)[0].split(/。| · /)[0]))
+        (p?.payment?'支付'+p.payment.amount+' · ':risk?'将过热 · ':'')+(combo?(note?note+' · ':'')+benefit(combo):note||clauses(c)[0].split(/。| · /)[0]))
       card.classList.toggle('enhanced',!!p?.boosted&&!why)
       const target=c.link?'换武':c.targetSide==='self'?'自身':m?.scatter?'每击随机':(p?.targetMode||c.targetMode)==='all'?'全体敌人':b.enemies[b.enemyIndex]?.name
       card.querySelector('.cardLabel').dataset.aim='◇ '+target
@@ -872,8 +874,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const b=s.battle,id=b?.hand[i],box=explanation
     if(!id||!canLink())return
     const c=G.definition(s,id),reason=G.cardReason(s,i)
-    const p=handPlan(s,c,i),rule=cardRule(c,p)
-    const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id),[own,shared]=clauses(c)
+    const p=handPlan(s,c,i),rule=cardRule(c,p,translate),note=cardNote(b,c,p,translate)
+    const preview=p?forecast(b,c,p,translate):'召唤行动力 '+G.cardCost(s,id),[own,shared]=clauses(c)
     const hints=[!reason&&handDetail(b,c,p),c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
       practiceGateHint(b)].filter(Boolean)
     box.dataset.i=i
@@ -882,7 +884,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     box.classList.toggle('artsRule',!!G.arts.books[c.family]&&!!c.move)
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
     box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span>'+(reason?'<em>'+html(reason)+'</em>':'')+'<p>'+html(own)+'</p>'+
-      ruleLine(rule,!reason&&p?.bond,true)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+
+      ruleLine(rule,!reason&&p?.bond,true)+(note&&!reason?'<p class="predicted">'+(c.move?.book==='isshin'?translate('This play: ','本次　'):'本次　')+html(note)+'</p>':'')+
       (hints.length?'<p class="suggestion">'+html(hints.join(' · '))+'</p>':'')+'</div>'+(shared?'<small>'+html(shared)+'</small>':'')
     box.hidden=false;fitExplanation();box.scrollTop=0
   }

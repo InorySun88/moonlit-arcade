@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {V,PI,join,random} from './geometry.js'
-import {stairEdge} from './royal-breach.js'
+import {stairEdge,forgeCartSlide} from './royal-breach.js'
 import {moving,place} from './outer-east.js'
 
 const iron=0x383544,ash=0xa3a5af,gold=0xe9b864,oak=0x895035,wine=0xac2430
@@ -42,9 +42,7 @@ function oreCart({scene,stage,m,cube,box},cart,wheel){
   const seal=moving(scene,wheel,m.glow,0xe5aa53,'Royal cart wheel')
   let slide,placed
   return (dt,p)=>{
-    const target=cart.open?1:0
-    if(slide===undefined||!target||!dt)slide=target
-    else slide=Math.min(1,slide+dt*1.34)
+    slide=forgeCartSlide(cart,slide,dt)
     body.visible=seal.visible=!stage.value&&Math.hypot(x-p.x,z-p.z)<39
     if(!body.visible||placed===slide)return
     placed=slide
@@ -100,17 +98,69 @@ export function royalCollapse(parts,rocks){
 
   // Top flight crushed against its end wall. The lower ladder is sheltered.
   const t=c.watch
-  for(let i=0;i<10;i++)box(t.x,H+.09+.06*i,t.z-.79-i*.32,6.2,.18+i*.12,.36,m.stone,ash)
+  // The stair survives on the east side. Its torn western cheek gives a
+  // downward sightline through the *slab*, not just an eye-level wall hole.
+  const lipZ=t.z-.74
+  for(let i=0;i<10;i++){
+    const b=.07*Math.sin(i*2.82)
+    box(t.x+1.56+b,H+.09+.06*i,t.z-.79-i*.32,3.01-2*b,.18+i*.12,.36,m.stone,ash)
+  }
   for(let i=0;i<23;i++){
-    const u=(rand()-.5)*5.62,h=i<12?.6+rand():1.74+rand()*2.2
-    put(spall,m.fracture,t.x+u,H+h,t.z-3.31,1.22+rand()*1.96,1+rand()*1.94,1.51,ash,rand(),rand()*.81,rand()-.5,86)
+    const u=.77+rand()*1.91,h=i<12?.6+rand():1.74+rand()*2.2
+    put(spall,m.fracture,t.x+u,H+h,t.z-3.31,.69+rand()*.65,1+rand()*1.94,1.51,ash,rand(),rand()*.81,rand()-.5,86)
   }
   for(const [y,a,d] of [[1.18,.24,3.59],[3.1,-.53,2.92],[4.77,.94,3.08]]){
-    put(cube,m.stone,t.x,H+y,t.z-d,6.45,1.03,1.57,0x72788b,0,.16,a,108)
-    put(timber,m.fracture,t.x,H+y-.44,t.z-d+.69,6.52,.42,.51,oak,0,0,a,92)
+    put(cube,m.stone,t.x+1.74,H+y,t.z-d,3.62,1.03,1.57,0x72788b,0,.16,a,108)
+    put(timber,m.fracture,t.x+1.74,H+y-.44,t.z-d+.69,3.69,.42,.51,oak,0,0,a,92)
   }
-  for(const a of sides)put(scantling,m.fracture,t.x+a*.48,H+4.4,t.z-1.89,2.76,.14,.14,oak,.16,0,1.09,68)
-  for(let i=0;i<4;i++)put(scantling,m.fracture,t.x+i*.22-.47,H+4.34+i*.39,t.z-1.77,.98,.11,.11,oak,0,0,-.33,68)
+  // Structural shoulder and the remains of the upper lintel. Do not draw a
+  // wall or skirt across the aperture. A low bent loading rail, not an
+  // invisible full-height wall, tells the player where the safe walk stops.
+  const wallZ=t.z-3.8
+  for(const [cx,width,top] of [[1.82,3.96,7.92],[-3.60,.48,4.63]]){
+    box(t.x+cx,H+(top-.65)/2,wallZ,width,top+.65,.81,m.stone,ash,0,110)
+    box(t.x+cx,H-.73,wallZ,width,.29,.93,m.edge,iron,0,84)
+  }
+  for(let i=0;i<7;i++){
+    const k=(i+.5)/7,u=-3.34+3.22*k,h=.55+1.30*k
+    put(bond,m.fracture,t.x+u,H+5.88+h/2,wallZ,.58,h,.87,ash,0,0,.12*Math.sin(i*4),104)
+  }
+  put(timber,m.fracture,t.x-1.77,H+5.94,wallZ-.11,3.22,.35,.53,oak,0,0,.13,105)
+  for(const [u,h] of [[-3.21,.72],[-.28,.88]]){
+    box(t.x+u,H+h*.48,lipZ+.04,.17,h,.21,m.bronze,iron,0,72)
+    box(t.x+u,H+.065,lipZ+.04,.31,.13,.33,m.edge,ash,0,72)
+  }
+  put(scantling,m.fracture,t.x-1.76,H+.72,lipZ+.04,3.11,.13,.16,oak,0,0,.052,78)
+  for(let i=0;i<8;i++){
+    const u=-3.19+i*.407
+    put(spall,m.fracture,t.x+u,H-.29,lipZ+.06,.48,.38+.04*Math.sin(i),.33,ash,.08*i,0,.12*Math.sin(i*3),85)
+  }
+  // Replace the hidden back-of-jamb plate, don't add a dummy switch for
+  // the camera. One press in 773 operates the same saved gate as before.
+  const mount=c.releaseMount,angle=c.releaseAngle,cs=Math.cos(angle),sn=Math.sin(angle)
+  const fit=(g,material,u,y,d,w,h,l,color,roll=0)=>put(g,material,
+    mount.x+u*cs+d*sn,mount.y+y,mount.z-u*sn+d*cs,w,h,l,color,angle,0,roll,75)
+  const plate=cube.clone();plate.name='Rain Curb · release body'
+  const socket=cube.clone();socket.name='Rain Curb · release socket'
+  const shoe=cube.clone();shoe.name='Rain Curb · jamb shoe'
+  const hardware=kit.garnet.clone();hardware.name='Rain Curb · release hardware'
+  // Seat the diagonal casting on a square iron shoe rooted in the actual jamb.
+  // Only this backing may enter masonry; all rotating parts sit clear of it.
+  put(shoe,m.edge,mount.x+.24,mount.y+1.40,mount.z+.26,.40,.82,.49,iron,0,0,0,75)
+  fit(socket,m.edge,0,1.40,-.06,.53,.82,.29,iron)
+  fit(plate,m.edge,0,1.40,.03,.82,.97,.24,iron)
+  for(const u of [-.31,.31])for(const h of [1.04,1.76])
+    fit(hardware,m.bronze,u,h,.176,.06,.065,.045,gold)
+  const crank=new T.TorusGeometry(.31,.055,8,24);crank.name='Rain Curb · release crank'
+  const pin=new T.CylinderGeometry(.078,.078,.22,10).rotateX(PI/2);pin.name='Rain Curb · release axle'
+  const ratchet=kit.ratchet.clone();ratchet.name='Rain Curb · release ratchet'
+  const spoke=cube.clone();spoke.name='Rain Curb · release spoke'
+  fit(ratchet,m.bronze,0,1.49,.20,.56,.56,.12,0x8e7756)
+  fit(crank,m.bronze,0,1.49,.32,1,1,1,gold)
+  for(const a of [0,PI/3,PI*2/3])fit(spoke,m.bronze,0,1.49,.32,.58,.045,.048,gold,a)
+  fit(pin,m.bronze,0,1.49,.34,1,1,1,iron)
+  fit(hardware,m.glow,0,1.49,.46,.071,.096,.06,amber)
+  fit(pin,m.bronze,.228,1.68,.434,.87,.87,1.58,gold)
 
   // The banner and the stair belong to the walkable west landing.
   const p=c.wheel
@@ -168,7 +218,7 @@ export function royalCollapse(parts,rocks){
   const deck=join(plates)
   deck.name='Royal fractured decks'
   put(deck,m.floor,x,0,z,1,1,1,0xbecee1,0,0,0,221)
-  for(const e of ruins.exterior)if(e.forgeEdge){
+  for(const e of ruins.exterior)if(e.forgeEdge&&!e.storyMissingCap){
     const {cell:t,nx,nz}=e
     if(t.fracture?.nx===nx&&t.fracture.nz===nz)continue
     const view=t===c.watch||t.ruinGlimpse||t.ruinBalcony
@@ -204,8 +254,16 @@ function wreckage({layout,m,box,put,cube,kit,lanterns},{spall,timber,scantling,b
   // Split the west footing at the broken deck (z -414.2). Keep 4 cm
   // below its lowest vertex (-1.48) without lowering the intact aisle.
   const plinthTop=-.04,bottom=-14
+  const plinth=(x,d,w,l,top)=>stone(x,d,(bottom+top)/2,w,top-bottom,l,0x474458)
   for(const [x,d,w,l,top] of [[-12,18,88,19,plinthTop],[-49,43,14,47,plinthTop],[19,33.4,12,16.8,plinthTop],[19,53.4,12,23.2,-1.52],[-12,79,60,13,17]]){
-    stone(x,d,(bottom+top)/2,w,top-bottom,l,0x474458)
+    const pit=layout.curtain.storyRescue
+    if(x!==-12||d!==18||!pit){plinth(x,d,w,l,top);continue}
+    // The broad foundation used to cover the rescue actor like a solid lid.
+    // Recess only the affected tile and leave the old foundation outside it.
+    const a=pit.tile.x-o.x-3.8,b=a+7.6,c=o.z-pit.tile.z-3.8,e=c+7.6
+    const L=x-w/2,R=x+w/2,F=d-l/2,B=d+l/2
+    for(const [x0,x1,z0,z1]of [[L,a,F,B],[b,R,F,B],[a,b,F,c],[a,b,e,B]])plinth((x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0,top)
+    plinth((a+b)/2,(c+e)/2,b-a,e-c,-pit.depth-.31)
   }
   for(const [x,d,y,r,h,n] of [[-10,50,-13,21,16,95],[-20,38,-10,12,17,63],[3,56,-11,9,18,38],[-29,56,-12,9,14,42]]){
     for(let i=0;i<n;i++){

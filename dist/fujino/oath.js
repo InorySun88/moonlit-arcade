@@ -96,20 +96,21 @@ function halo(parent){
   g.material.uniforms.power.value=power;g.visible=power>.001
  }
 }
-export function oath(scene,nodes,{path,impacts:hits,contact,touch,relief}){
+export function oath(scene,nodes,data){
+ const {path,impacts:hits,contact}=data
  const root=new T.Group();scene.add(root)
  const sweep=bladeFX(root,path,hits,contact)
  const impact=quake(root,hits,contact)
- const spirit=guardian(root,nodes,touch,relief)
+ const spirit=guardian(root,nodes,data)
  const emblem=halo(root)
  const shine=new T.PointLight(0xffbb53,0,3.1,1.65);root.add(shine)
  const a=V()
- return (f,cam,hip,foe,enabled,clock,caught)=>{
+ return (f,cam,hip,foe,enabled,clock,seat)=>{
   root.visible=enabled
-  spirit(clock,cam,hip,enabled)
+  spirit(clock,cam,hip,enabled,foe)
   if(!enabled)return
   sweep(f,cam)
-  impact(f,cam,foe,caught)
+  impact(f,cam,foe,seat,nodes.Lionheart)
   const charge=show(f,255,282,305,318)
   nodes.Lion_pauldron.getWorldPosition(a)
   a.lerp(cam.position,.093)

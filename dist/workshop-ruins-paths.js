@@ -56,15 +56,15 @@ const tornSlabs=[
  [977,3,{N:[2.98,2.59,3.12,2.41],S:[2.58,3.03,2.83,2.05]}],
  [977,4,{N:[3.08,2.36],S:[2.87,2.14]}]
 ]
-export function ruinLinks(set,key,old){
- for(const [a,b]of sealedBays)set.delete(key(a,b))
- for(const [a,b]of reopen)if(old||b>=870)set.add(key(a,b))
+export function ruinLinks(set,key,old,astrology=true){
+ if(astrology)for(const [a,b]of sealedBays)set.delete(key(a,b))
+ for(const [a,b]of reopen)if((astrology||b<870)&&(old||b>=870))set.add(key(a,b))
 }
 export function axis(p,x,z){switch(p.rot){case 0:return [x,z];case 1:return [-z,x];case 2:return [-x,-z];default:return [z,-x]}}
 export function worldPoint(p,x,z,y){const [a,b]=axis(p,x,z);return {x:p.low.x+a,z:p.low.z+b,y}}
 function local(p,x,z){const a=x-p.low.x,b=z-p.low.z;switch(p.rot){case 0:return [a,b];case 1:return [b,-a];case 2:return [-a,-b];default:return [-b,a]}}
-export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=true){
- const survey=(old?previous:[[53,34,786,815,3,'beam']]).concat(east,old||!withCacheReturns?[]:cacheReturns)
+export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=true,astrology=true){
+ const survey=(old?previous:[[53,34,786,815,3,'beam']]).concat(astrology?east:[],old||!withCacheReturns?[]:cacheReturns.filter(p=>astrology||p[2]<870))
  const locate=(id,u,v)=>zones.get(id)?.cells.find(t=>t.u===u&&t.v===v),flights=[],drops=[],broken=[]
  for(const [u,v,lo,hi,rot,kind,cacheReturn]of survey){
   const low=locate(lo,u,v),high=locate(hi,u,v);if(!low||!high||high.h-low.h<8)throw Error('Unaligned historic floors '+lo+':'+hi)
@@ -103,6 +103,7 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
  }
  const rebar=(e,closedGate=false)=>{
   if(!e.other)return
+  if(!astrology&&(e.cell.id>=870&&e.cell.id<990||e.other.id>=870&&e.other.id<990))return
   if(!blocks(e.cell.id,e.other.id,old))return
   // The bottom of 89 fell away. Its upper end now hangs from 915.
   if(e.stair&&[e.cell,e.other].some(t=>t.id===90&&t.h===e.h))return
@@ -115,7 +116,7 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
   Object.assign(block(cx,cz,e.nx?.38:2.36,e.nx?2.36:.38,2.26),{layer:at,late:true})
  }
  const shutter=arches.find(e=>pair(e.cell.id,e.other.id)==='973/977').gate
- shutter.ruinSheared=shutter.open=true // permanently collapsed to one side
+ if(astrology)shutter.ruinSheared=shutter.open=true // permanently collapsed to one side
  for(const e of arches)rebar(e)
  // Some automatic gallery shutters sit behind a real collapsed arch.
  // They are no longer return passages, even after the old floor receipt.
@@ -124,7 +125,7 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
  // Both workshops retain opaque party walls.
  for(const e of walls){
   const a=e.cell,b=e.other
-  if(a.id>=870&&a.id<990&&b?.id>=870&&b.id<990&&a.h===b.h&&!a.steps&&!b.steps&&distance(e.x,e.h+4,e.z)<16)e.starScar=true
+  if(astrology&&a.id>=870&&a.id<990&&b?.id>=870&&b.id<990&&a.h===b.h&&!a.steps&&!b.steps&&distance(e.x,e.h+4,e.z)<16)e.starScar=true
  }
  // Outer curtain faces are damaged selectively, rather than making every wall glass.
  // Roofs and outer deck corners progressively fail on higher storeys. Keep all central
@@ -136,7 +137,7 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
  for(const [id,v,first,rows] of [
    [85,48,53,[[.15,.61,1.13],[1.13,1.76,2.48],[2.48,3.09,2.76],[2.76,1.85,1.19],[1.19,.84,.21]]],
    [89,50,54,[[.42,.83,1.73],[2.48,3.1,2.82],[2.7,1.44,.68]]]
- ])for(const t of zones.get(id).cells)if(t.v===v&&rows[t.u-first]){
+ ])for(const t of zones.get(id).cells)if((id!==89||astrology)&&t.v===v&&rows[t.u-first]){
    const [a,b,c]=rows[t.u-first],west=id===89
    t.ruinCuts=[[3.8-a,1.3,3.8,3.8],[3.8-b,-1.3,3.8,1.3],[3.8-c,-3.8,3.8,-1.3]]
    if(west)t.ruinCuts=t.ruinCuts.map(([x,z,X,Z])=>[-X,z,-x,Z])
@@ -149,8 +150,8 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
  }
  // Keep the run-up (x + 3.1) and the full landing. The cracked coping
  // ends over the existing one-way jump edge.
- w.jump.from.ruinCuts=[[3.24,-1.51,3.8,1.36],[3.52,-2.38,3.8,-1.51],[3.57,1.36,3.8,2.24]]
- for(const [id,n,edges] of tornSlabs){
+ if(astrology)w.jump.from.ruinCuts=[[3.24,-1.51,3.8,1.36],[3.52,-2.38,3.8,-1.51],[3.57,1.36,3.8,2.24]]
+ if(astrology)for(const [id,n,edges] of tornSlabs){
    const t=zones.get(id).cells[n-1],band=[-3.8,-1.83,-.62,1.61,3.8]
    t.starCuts=[]
    t.ruinBrokenDeck=true
@@ -164,14 +165,14 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
    }
    ;(t.ruinCuts??=[]).push(...t.starCuts)
  }
- for(const [id,zone] of zones)if(id>=870&&id<990&&!noReveal.has(id)){
+ if(astrology)for(const [id,zone] of zones)if(id>=870&&id<990&&!noReveal.has(id)){
    for(const t of zone.cells)if(!t.above&&distance(t.x,t.h+8,t.z)<13+t.h*.68)t.ruinRoof=true
  }
  for(const e of walls){
    const t=e.cell,level=1+Math.round(t.h/8.96)
    if(!e.other&&(e.nx===1&&t.id===85&&t.ruinCuts||t===w.jump.from&&e.nz===-1))e.starArcade=true
    // Half-storey landings over the crater have lost their west side only.
-   if(!e.other&&!e.seal&&e.block&&(t.id===89||(t.id===90||t.id===91)&&t.u===54)&&e.nx===-1){
+   if(astrology&&!e.other&&!e.seal&&e.block&&(t.id===89||(t.id===90||t.id===91)&&t.u===54)&&e.nx===-1){
      e.starArcade=true;e.block.top=1.18;exterior.push(e)
      if(!t.above)t.ruinRoof=true
      continue
@@ -186,6 +187,7 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
    const gable=t.id===987&&t.u===59&&t.v===56&&e.nz===1
    const oldVista=t.ruinBalcony||t.id===855
    if(t.id>=870){
+     if(!astrology)continue
      const r=distance(e.x,t.h+4,e.z),breach=9+level*5
      if(!sight&&!gable&&r>breach){
        if(r<breach+6&&!t.steps)e.starScar=true

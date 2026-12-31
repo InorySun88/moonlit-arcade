@@ -81,13 +81,12 @@ const oboro={
   // 迅雷: a breath with the hand on the hilt. Then she is behind the mark and the line is still white.
   katana_thunder:act(.42,[
     {gap:.4,mute:true,s:nuki,strike:.05,wait:.2,arc:null,trace:[[-.05,.16]],
-      go:{...home(-.2,-.01),f:[[-.07,0],[0,1,'in']],z:[[-.01,0],[.07,2.9,'out']]},
+      go:{...home(-.2,-.01),f:[[-.07,0],[-.01,1,'in']]},
       cam:shot([-.4,start],[-.02,{w:1,yaw:1.32,pitch:-.02,dist:2.9,fov:42,at:.35}],[.05,{at:.95,dist:3.7,fov:52,yaw:1.45,pitch:.02},'out']),
       fx:[[-.16,'burst',{on:'hilt',size:.8,life:.2}],...blink(-.03),[-.02,'rush',{life:.3}]]},
     {gap:.13,dir:[1.1,.3],stop:.07,shake:.035,knock:{push:.16,tilt:.24},body:[[.1,{...crouched,y:30,ax:-50,ay:46,az:4,aw:-2,ap:.36,ar:-.4,bx:24,by:9,bz:-9,rz:54,lz:-52,rx:-11,lx:12}]],
-      go:{z:[[.17,2.9],[.32,0,'io']],side:[[.17,0],[.24,-.9,'out'],[.32,0,'in']]},
       cam:shot([.14,{w:1,at:1}],[.36,{w:.5,at:.5}]),
-      fx:[arc(-.02,[1.1,.25],{size:1.6,wide:1.7,face:1.5,tilt:.25,bite:.86,life:.46}),[0,'scatter',{along:[1,.2,.2],cone:.3,speed:6,n:16,life:.5}],...blink(.17),[.3,'dust',{on:'feet',size:1.4}]]}]),
+      fx:[arc(-.02,[1.1,.25],{size:1.6,wide:1.7,face:1.5,tilt:.25,bite:.86,life:.46}),[0,'scatter',{along:[1,.2,.2],cone:.3,speed:6,n:16,life:.5}],[.3,'dust',{on:'feet',size:1.4}]]}]),
   // 燕返: through the mark, back up over it, and down out of the moon. The blade is home before the swallow shows.
   katana_swallow:act(1.35,[
     {gap:.95,s:nuki,strike:.05,wait:.3,stop:.06,shake:.035,arc:{size:1.8,wide:1.7,face:1.5,tilt:.25,bite:.8,life:.55},

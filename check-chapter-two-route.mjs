@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap,span} from './dist/area.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
-import {mainRoad} from './dist/avenue-map.js'
+import {mainRoad,avenueSurvey} from './dist/avenue-map.js'
 import * as T from './dist/vendor/three.js'
 import {routeGrilles} from './dist/avenue-route-grilles.js'
 import {flightGuide,dropGuide} from './dist/workshop-ruins-paths.js'
@@ -156,6 +156,39 @@ function partyLines(j){
    })
  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous}
 }
+
+function streetAtlas(mode){
+ const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,313,mode)
+ j.begin({newGame:true})
+ if(mode==='challenge')j.state.bosses['0:26']=true // isolated initial district admission
+ enterCity(j)
+ const map=j.map,s=j.state,log=s.roomExploration,r=log.chapterTwoSealRoute
+ const cell=(id,c)=>map.zones.get(id).cells.find(t=>t.cell===c)
+ // Keep the stage unchanged while sampling either side of its approach. The
+ // reverse tree starts at the district entrance, but its goal must be the
+ // same far side the minimap gives when the player stands at the threshold.
+ const handoff=(step,near,threshold,destination)=>{
+   r.step=step
+   const at=t=>{j.enter(point(t),0);return mainRoad(map)}
+   const before=at(near);assert(!before.has(destination.id),'premature atlas destination')
+   const guided=at(threshold)
+   assert.equal(map.routeTarget(threshold),destination)
+   assert(guided.has(destination.id),'atlas misses doorway '+threshold.id+':'+threshold.cell+' → '+destination.id+':'+destination.cell)
+   assert(avenueSurvey(map,threshold.id,(_,zh)=>zh).includes('<path data-focus="'+destination.id+'" fill="#edc277"'),'area survey must paint the new goal')
+   assert.equal(mainRoad(map),guided,'reopening at the same objective reuses the road')
+   assert(!at(near).has(destination.id),'stepping back must not retain the next door')
+   assert.equal(r.step,step)
+ }
+ s.cleared['1:45']=true;s.roomWins['1:45']=1
+ handoff(0,cell(45,5),cell(56,5),cell(48,2))
+ handoff(1,cell(48,8),cell(48,9),cell(49,1))
+ s.worldState.receipts.wing_1_49={status:'done'}
+ handoff(2,cell(26,5),cell(26,6),cell(158,1))
+ log.avenue158GuardDefeated=true
+ handoff(3,cell(158,6),cell(158,7),cell(40,3))
+ j.suspend()
+}
+for(const mode of ['challenge','all-cards'])streetAtlas(mode)
 
 // Exercise the production grille instances, not just a flag. Before the first
 // forward crossing the same aperture is passable on one face only.
@@ -311,7 +344,7 @@ function streetCompass(j){
 // The cellar bypass has access to local lower-tower devices, not the
 // Waterways beyond them. Use the real paired doors; only upstream Avenue
 // discovery is staged in this focused test.
-function foundryShortcut(j,mode){
+function lowerTowerShortcuts(j,mode){
  j.afterErase(false);j.begin({newGame:true})
  const post=j.map.curtain.postern
  assert(j.enter(point(post.trigger),0).ok);assert(j.interact().cut)
@@ -337,11 +370,45 @@ function foundryShortcut(j,mode){
    for(const method of ['paired','atlas'])assert(!j.travel(5,point(far.cell),0,method).ok)
    assert.equal(j.state.zone,11)
  }else assert.equal(j.passage()?.to,5)
+
+ // The same bypass can finish the Lower Keep, but its high mirror is still
+ // optional. Check both the seal interaction and the guide on the landing.
+ const crossDoor=(tile,dest)=>{
+   assert(j.enter(point(tile),0).ok);const p=j.passage();assert.equal(p?.to,dest)
+   assert(j.travel(dest,point(p.end),0,'paired').ok)
+ }
+ crossDoor(j.map.avenuePost.trigger,1)
+ crossDoor(street.ports.find(p=>p.to===10).cell,10)
+ const pad=cell(j.map,20,25),high=j.map.avenuePost.returnCell
+ const mirror=['The Lower Keep seal is released. Return by the high mirror or the west stair.','主塔下层封印已解除；可经高处归镜或原路西阶返回。']
+ const west=['The Lower Keep seal is released. Go back down the west stair and through the south door to the Avenue.','主塔下层封印已解除；沿原路下西阶，从南扉返回大道。']
+ const hint=mode==='challenge'?west:mirror
+ const loot=()=>JSON.stringify([j.state.souls,j.state.bossCopies])
+ const before=loot()
+ log.keepWindStep=7 // seven upstream footsteps; check-keep-ring walks them
+ const checkHint=(expected,dest)=>{
+   assert(j.enter(point(pad),0).ok)
+   for(let n=0;n<2;n++)assert.deepEqual(j.interact().event,{en:expected[0],text:expected[1]})
+   assert.deepEqual(j.windGuide,expected)
+   assert(j.enter(point(high),0).ok);assert.deepEqual(j.windGuide,expected)
+   assert.equal(j.passage()?.to,dest)
+ }
+ checkHint(hint,mode==='challenge'?undefined:1)
+ crossDoor(j.map.avenuePost.trigger,1)
+ const chapel=cell(street,43,1);assert(j.enter(point(chapel),0).ok)
+ assert(!j.passage(),'one seal cannot open the chapel')
+ log.clockNeedleSeal=true // solely the other tower's upstream receipt
+ assert.equal(j.passage()?.to,2);assert.equal(loot(),before)
+ assert(!j.state.bosses['0:26']&&!j.state.chapterOneCleared)
+ if(mode==='challenge'){
+   j.state.chapterOneCleared=true // alternate upstream outcome; the old mirror is now usable
+   crossDoor(street.ports.find(p=>p.to===10).cell,10);checkHint(mirror,1)
+ }
  j.suspend()
 }
 for(const mode of ['challenge','all-cards']){
  const comp=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,311,mode)
  comp.begin({newGame:true})
  if(mode==='challenge')comp.state.bosses['0:26']=true // only seed the prerequisite to reach this district
- enterCity(comp);streetCompass(comp);foundryShortcut(comp,mode)
+ enterCity(comp);streetCompass(comp);lowerTowerShortcuts(comp,mode)
 }

@@ -22,6 +22,7 @@ export function castGuest(hero,id){
       const c=p.castAction
       skin.play(t,c?cardMotion(id,c,skin.has):null,motions[id].grip)
     }}
+  if(id==='sosuke')actor.prepareBurst=async signal=>(await import('./sosuke-gale.js')).galeBurst(skin,signal)
   if(id==='yayoi'){
     const rewind=skin.enablePracticeRetry()
     actor.retryPracticeVisual=()=>{

@@ -570,6 +570,8 @@
   .file{top:calc(4vh + 3.26rem);--pic:34px;font-size:.73rem}
   .fieldMenu{top:calc(4vh + 6.32rem);gap:.71em;font-size:.73rem}
   .guide{display:none}
+  /* The compass stops on this tile; keep just its camera cue on short screens. */
+  .guide.starBearing{display:block;top:calc(4vh + 8.65rem);max-width:min(47vw,29rem);font-size:12px;line-height:1.35;pointer-events:none}
 }
 @media(prefers-reduced-motion:reduce){#battle *,#battle,.prompt{animation-duration:.01ms!important;transition-duration:.01ms!important}.float{animation-duration:.8s!important}}
 
@@ -946,6 +948,11 @@
 .enemy.charging:not(.marked){opacity:.97}
 .enemy.charging .intent{color:#dfc6ff;letter-spacing:.06em}
 #skill.warning b{color:#f1dfff}
+#skill.omenTitle.unfurl{inset:auto auto 5% 50%;width:min(92vw,44em);text-align:center;transform:translateX(-50%);background:radial-gradient(ellipse,#0c0617c9,transparent 72%)}
+@media(max-width:800px),(max-aspect-ratio:1/1){
+  #battle #skill.omenTitle.unfurl{bottom:calc(3.9em + env(safe-area-inset-bottom))}
+  #battle:has(#skill.unfurl) #skip{top:auto;bottom:calc(1vh + env(safe-area-inset-bottom))}
+}
 #battle:has(#skill.rise) :is(#hand,#leftDock,#turnEnd,#tipLine,#order,#arenaTools,#turn,#chain,#party,#adversaries){visibility:hidden}
 #skill.rise{top:3.5%;min-width:min(22em,95vw);letter-spacing:.12em}
 #skill.rise b{color:var(--tone)}

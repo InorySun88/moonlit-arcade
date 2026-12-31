@@ -11,7 +11,21 @@ export function installForge(w,arches,walls,block,locate){
   const edge=arches.find(e=>e.cell.id===755&&e.other.id===751)
   const {x,z,cell:back,other:trigger}=edge
   const cart=r.forge=edge.gate={name:'运料车',en:'Ore cart',key:'forge:cart',edge,trigger,back,x,z,
-    watch:locate(791,55,40),ladder,open:false}
+    watch:locate(791,55,40),release:w.royal,ladder,open:false}
+  // The impact tore the north-west corner of the dead stair out of its wall.
+  // The same shelf is cut out of the walk surface and the rendered slab; the
+  // crushed stair's existing block and a visible rail are its near boundary.
+  const watch=cart.watch
+  watch.ruinCuts=[[-3.36,-3.8,-.16,-.74]]
+  walls.find(e=>e.cell===watch&&e.nz===-1&&!e.other).forgeReleaseView=true
+  const curb=cart.release.trigger
+  // The working handwheel is bolted to the room-facing bevel of the Rain
+  // Curb's existing right jamb: no duplicate switch, new floor obstruction,
+  // or newly invalidated old save beside the mechanism.
+  cart.releaseMount=V(curb.x+2.14,curb.h,curb.z+3.30)
+  cart.releaseAngle=-1.10
+  const mount=cart.releaseMount,a=cart.releaseAngle
+  cart.releaseFocus=V(mount.x+.32*Math.sin(a),mount.y+1.49,mount.z+.32*Math.cos(a))
   w.devices.push(cart)
   const head=locate(827,56,33)
   cart.wheel=V(head.x+3.25,head.h+5.74,head.z+2.84)
@@ -48,8 +62,35 @@ export function seesStair(cart,camera){
   return visible(cart.wheel)&&cart.treads.filter(visible).length>=2
 }
 
-export function besideCart(c,p){
-  return !!(p&&c.seen&&!c.open&&Math.abs(p.z-c.z)<1.57&&p.x>c.x&&p.x<c.x+2.85)
+// The camera remains over the surviving floor, just behind the near rail.
+export const forgeEye=c=>V(c.watch.x-1.85,c.watch.h+1.63,c.watch.z-.10)
+export const forgeClueLines=[
+  ['The way is buried. Look left across the break.','前面塌了。往左看看断口对面。'],
+  ['There’s a mechanism by the well. Perhaps pulling it will move the ore cart.','井栏旁有个机关。扳动它，也许能把运料车移开。']
+]
+export function frameForge(c,camera,from,t){
+  camera.position.lerpVectors(from.eye,forgeEye(c),t)
+  // Hold the handle in the upper half of the 3D window, above the dialogue.
+  const focus=c.releaseFocus
+  camera.lookAt(focus.x,focus.y-.70,focus.z)
+  camera.quaternion.slerp(from.rotation,1-t)
+  camera.fov=lerp(from.fov,camera.aspect<1?31:23,t)
+  camera.updateProjectionMatrix();camera.updateMatrixWorld()
+}
+export function seesRelease(c,camera){
+  if(!camera||camera.position.distanceTo(forgeEye(c))>.15)return false
+  const q=c.releaseFocus.clone().project(camera)
+  return Math.abs(q.x)<.70&&Math.abs(q.y)<.64&&Math.abs(q.z)<1
+}
+
+// Only live switch activation rolls the cart. A Continue/checkpoint already
+// owns the parked cart, and a zero-delta scene refresh must not snap a live roll.
+export function forgeCartSlide(c,slide,dt){
+  if(!c.open)return 0
+  if(!c.rolling)return 1
+  slide=Math.min(1,(slide??0)+Math.max(0,dt)*1.34)
+  if(slide===1)c.rolling=false
+  return slide
 }
 
 function fracture(walls,r){

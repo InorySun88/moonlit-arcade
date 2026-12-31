@@ -14,9 +14,9 @@ function section(a,b){
   return src.slice(i,j)
 }
 let now=0,reads=0,seq=0,calls=0
-const queue=new Map(),observers=new Set(),dirty=new Set(),draws=[],altars=[],resizes=[],distances=[],canvas={size:'1280x720',fitted:'1280x720',stale:0}
+const queue=new Map(),observers=new Set(),dirty=new Set(),draws=[],altars=[],forges=[],forgeFrames=[],forgeReceipts=[],resizes=[],distances=[],canvas={size:'1280x720',fitted:'1280x720',stale:0}
 const reshape=()=>{canvas.size=canvas.size==='1280x720'?'1281x720':'1280x720'}
-const dialogs='preferences musicBox phoneRotation titleSave retiredSaveGate chart liftMenu awakening satchel sparring mirrorChoice'.split(' ')
+const dialogs='preferences musicBox phoneRotation titleSave retiredSaveGate chart liftMenu awakening satchel sparring mirrorChoice tempest'.split(' ')
 const nodes=new Map(),body={classList:{remove(){}}},inputs=['ev','quality','lens','cameraDistance','reflection','motion']
 class Observer{
   constructor(fn){this.fn=fn;this.targets=new Map();observers.add(this)}
@@ -42,11 +42,15 @@ const restoreReflection=baseline?'':section('  const reflectionKey=','  const di
 const restoreMotion=baseline?'':section('  const motionKey=','  let entrance=')
 const api=runInNewContext(`(()=>{
   const prefs=$('preferences'),phoneRotation=$('phoneRotation'),story=$('awakening'),titleSave=$('titleSave'),retiredDialog=$('retiredSaveGate'),
-    musicBox=$('musicBox'),chart=$('chart'),liftMenu=$('liftMenu'),distance=$('cameraDistance'),
+    musicBox=$('musicBox'),chart=$('chart'),liftMenu=$('liftMenu'),tempest=$('tempest'),distance=$('cameraDistance'),
     quality=$('quality'),reflection=$('reflection'),motion=$('motion'),reduced=false,key={shadow:{}}
   ${restoreReflection}
   ${restoreMotion}
   let view='title',ride=null,altarTurn=null,freeFov=52
+  let forgeShot=null,forgeRedraw=false
+  const camera={position:{}},hero={root:{visible:true}},player={y:8.96},yaw=0,time=0
+  const fade=(n,a,b)=>Math.min(1,Math.max(0,(n-a)/(b-a)))
+  ${!baseline&&src.includes('function showForge(')?section('  function showForge(','  function exitForge('):''}
   ${line('const atPost=')}
   ${line('let last=performance.now()')}
   ${section('  const covered=','  let tour=')}
@@ -58,12 +62,18 @@ const api=runInNewContext(`(()=>{
   ${section("  $('resume').onclick=", '  if(window.ResizeObserver)')}
   ${baseline?'':line("window.addEventListener('resize',()=>resized=true)")}
   ${section('  bindInput()\n','\n}').split('\n').slice(1).join('\n')}
-  return {open,resize,view:v=>{view=v;changed(body,'data-view')},turn:v=>altarTurn=v}
+  return {open,resize,view:v=>{view=v;changed(body,'data-view')},turn:v=>altarTurn=v,
+    forge:v=>{forgeShot=v;forgeRedraw=false},forgeState:()=>forgeShot,
+    forgeStart:()=>{forgeShot.at=performance.now();showForge()},
+    forgeDraw:()=>showForge()}
 })()`,{
   $:el,body,document,changed,storage,MutationObserver:Observer,performance:{now:()=>{reads++;return now}},
   requestAnimationFrame(fn){const k=seq++;queue.set(k,fn);assert.equal(queue.size,1,'one pending game frame');return k},
   draw(dt,elapsed=dt){draws.push([dt,elapsed]);if(canvas.size!==canvas.fitted)canvas.stale++},window:el('window'),
-  lookAtAltar:()=>altars.push(now),pipeline3d:{resize(v){resizes.push(v);const fresh=canvas.fitted!==canvas.size;canvas.fitted=canvas.size;return fresh}},setDistance:v=>distances.push(v),
+  lookAtAltar:()=>altars.push(now),frameForge:(c,cam,from,t)=>forgeFrames.push(t),
+  world:{update(){}},trip:{observeForge(){forgeReceipts.push(now);return true}},
+  pipeline3d:{resize(v){resizes.push(v);const fresh=canvas.fitted!==canvas.size;canvas.fitted=canvas.size;return fresh},
+    render(){forges.push(now);if(canvas.size!==canvas.fitted)canvas.stale++}},setDistance:v=>distances.push(v),
   regionLoading:{active:false,close(){}},music:{refresh(){},hidden(){}},audio:{pause(){}},
   release(){},persist(){},caption(){},txt:en=>en
 })
@@ -88,9 +98,9 @@ function paused(n=4,label='a dialog over a still world asks for no frames'){
   settle();windowOf(n,0,0,label)
 }
 function ticking(n=4,label='the loop keeps running without a world draw'){windowOf(n,n,0,label)}
-function notedResume(close,baselineReads=0){
+function notedResume(close,baselineReads=0,cinematicReads=0){
   const r=reads;close();flush()
-  assert.equal(reads-r,baseline?baselineReads:0,'the clock restarts with the next frame')
+  assert.equal(reads-r,baseline?baselineReads:cinematicReads,'the scheduler clock restarts with the next frame; explicit cinematic timestamps only')
   assert.equal(queue.size,1)
 }
 // Opening and closing even before the initial RAF cannot duplicate it or disturb its clock.
@@ -152,6 +162,12 @@ if(!baseline&&src.includes("$('retiredSaveGate')")){
 }
 titlePrefs();settle();api.view('free');paused();notedResume(closePrefs);active()
 for(const view of ['free','walk']){api.view(view);titlePrefs();paused();closePrefs();active()}
+if(!baseline){
+  const film=el('tempest')
+  api.open(film);paused(60,'Stormcross parks the world')
+  pre=draws.length;reshape();api.resize();assert.equal(draws.length,pre,'no world redraw behind Stormcross')
+  notedResume(()=>film.close());firstStep(12);active()
+}
 // Every menu of a walk or a waiting battle parks the loop and resumes on the next frame.
 for(const id of ['musicBox','chart','liftMenu','satchel','sparring','mirrorChoice']){
   el(id).showModal();paused(60)
@@ -199,6 +215,44 @@ if(!baseline){
   document.hidden=true;el('document').events.visibilitychange();ticking()
   document.hidden=false;el('document').events.visibilitychange();active()
   story.dataset.shot='pair';changed(story,'data-shot');paused();story.close();active()
+  story.dataset.shot='post'
+}
+if(!baseline){
+  assert(src.includes('function showForge('),'the forge scheduler contract must be present')
+  // The two forge pages keep the same data-shot; only data-forge-pan wakes
+  // the first, parked page. Exercise actual animate/park/showForge/handlers.
+  story.dataset.shot='forge';api.forge({c:{},from:{},at:null,shown:false})
+  story.showModal();api.forgeDraw()
+  let frameCount=forges.length
+  paused(20,'first forge page is a still view')
+  assert.equal(forges.length,frameCount)
+  const page=()=>{api.forgeStart();story.dataset.forgePan='true';changed(story,'data-forge-pan')}
+  // The cinematic explicitly timestamps its start and calculates its first
+  // synchronous frame. No third read is permitted from the parked scheduler.
+  notedResume(page,0,2);assert.equal(queue.size,1,'same-modal forge pan wakes exactly one RAF')
+  frameCount=forges.length;step(120);assert.equal(forges.length,frameCount+1)
+  document.hidden=true;el('document').events.visibilitychange()
+  frameCount=forges.length;step(100);step(100);assert.equal(forges.length,frameCount,'hidden forge does not draw')
+  document.hidden=false;el('document').events.visibilitychange();step(100)
+  assert.equal(forges.length,frameCount+1)
+  rotate(true);frameCount=forges.length;paused(6,'rotation parks a live forge pan')
+  reshape();api.resize();assert.equal(forges.length,frameCount,'rotate-hidden resize must not draw forge')
+  rotate(false);assert.equal(queue.size,1,'a live pan resumes on its existing single RAF')
+  step(600);assert.equal(api.forgeState().shown,true);assert.equal(forgeFrames.at(-1),1)
+  assert.equal(forgeReceipts.length,1,'the view receipt is earned once')
+  paused(20,'settled forge view parks')
+  // The settled page redraws once for a new size, then keeps its prior receipt.
+  frameCount=forges.length;reshape();api.resize();api.resize()
+  assert.equal(forges.length,frameCount+1);assert.equal(forgeReceipts.length,1);assert.equal(queue.size,0)
+  rotate(true);frameCount=forges.length;reshape();api.resize();assert.equal(forges.length,frameCount)
+  rotate(false);assert.equal(forges.length,frameCount+1,'settled shot redrawn once after rotation');assert.equal(queue.size,0)
+  document.hidden=true;el('document').events.visibilitychange()
+  frameCount=forges.length;reshape();api.resize();assert.equal(forges.length,frameCount)
+  document.hidden=false;el('document').events.visibilitychange()
+  assert.equal(forges.length,frameCount+1,'settled shot redrawn once when tab is visible');assert.equal(queue.size,0)
+  assert.equal(forgeReceipts.length,1);assert.equal(canvas.stale,0)
+  console.log('Forge: same-modal parked page woke one RAF; live pan completed once, blocked resize and settled repaint obey rotation/visibility.')
+  api.forge(null);delete story.dataset.forgePan;story.close();active()
   story.dataset.shot='post'
 }
 api.view('title');titlePrefs();settle()

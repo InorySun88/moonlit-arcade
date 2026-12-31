@@ -398,7 +398,9 @@ function screen({layout,put,m,kit,cube,box,craft}){
     if(j===19&&out===-1||j===20&&out===1){
       if(j===20){
         rail(x,h,z,r)
-        box(x,(choir+street)/2,z,bay,choir-street,.96,m.stone,slate,r,232)
+        // End the screen just below the choir paving; its foot stays at street level.
+        const cap=choir-.04
+        box(x,(cap+street)/2,z,bay,cap-street,.96,m.stone,slate,r,232)
         put(kit.ogive,m.ruby,x,street+1,z+.63,2.87,22,.19,pearl,0,0,0,210)
         put(kit.tracery,m.edge,x,street+1,z+.91,2.87,22,.44,ash,0,0,0,210)
       }

@@ -191,6 +191,14 @@ function emit({mesh,ps,sparks,count},frame,transform,cam){
   }
 }
 
+// Only the first mesh.count instances will be drawn. A culled or skipped
+// render can leave a pending range, so replace it rather than accumulating it.
+function uploadVisible(attribute,count){
+  attribute.clearUpdateRanges()
+  if(count<attribute.count)attribute.addUpdateRange(0,count*attribute.itemSize)
+  attribute.needsUpdate=true
+}
+
 function effectLayer(data,textures){
   const layer=new T.Group(),white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
   layer.name='GaleBurst'
@@ -207,6 +215,8 @@ function effectLayer(data,textures){
   for(const {capacity,systems} of groups.values()){
     const {shape,style,order}=systems[0]
     const mesh=batch(data.shapes[shape],materials[style],order,capacity)
+    // The grouping key separates animated tile UVs from fixed (1,1,0,0) UVs.
+    mesh.userData.animatedTile=!!systems[0].ps.uv
     layer.add(mesh)
     for(const s of systems){
       s.mesh=mesh
@@ -233,9 +243,10 @@ function effectLayer(data,textures){
     for(const m of layer.children){
       m.visible=m.count>0
       if(!m.visible)continue
-      m.instanceMatrix.needsUpdate=true
-      m.geometry.attributes.fxTint.needsUpdate=true
-      m.geometry.attributes.fxTile.needsUpdate=true
+      const {fxTint,fxTile}=m.geometry.attributes
+      uploadVisible(m.instanceMatrix,m.count)
+      uploadVisible(fxTint,m.count)
+      if(m.userData.animatedTile)uploadVisible(fxTile,m.count)
     }
   }
   function dispose(){

@@ -9,20 +9,20 @@ export function districtLoading(loading,txt){
   const marker=document.createComment('original loading panel')
   loading.before(marker);document.body.append(host)
   let active=null
-  function close(){
-    if(!active)return
+  function close(recovered=false){
+    if(!active||active.recovery&&!recovered)return
     const {cancelled}=active
     active=null
     host.close()
-    marker.after(loading);cancel.remove()
+    marker.after(loading);cancel.remove();cancel.hidden=false
     progress.value=100;progress.hidden=false
     retry.hidden=true;retry.onclick=null
     loading.classList.add('settled')
     cancelled?.()
   }
-  cancel.onclick=close
+  cancel.onclick=()=>close()
   host.oncancel=e=>{e.preventDefault();close()}
-  addEventListener('pagehide',close)
+  addEventListener('pagehide',event=>{if(!event.persisted||!active?.recovery)close(true)})
   function wait(promise,resume,labelText,cancelled){
     if(active)return
     const token=active={cancelled}
@@ -43,5 +43,22 @@ export function districtLoading(loading,txt){
       retry.onclick=()=>location.reload()
     })
   }
-  return {wait,close,get active(){return !!active}}
+  // A paired gate already moved the campaign and saved its new pose. Keep
+  // input locked until a cold rebuild succeeds (or the page reloads); normal
+  // module loading above remains cancellable before the gate commits.
+  function recover(rebuild,resume){
+    if(active)return
+    const token=active={recovery:true}
+    host.append(loading);loading.append(cancel);cancel.hidden=true
+    label.textContent=txt('Area drawing failed. You have crossed the gate. Retry to restore the new location.','区域绘制失败。已通过门，重试即可恢复新位置。')
+    progress.hidden=true;retry.hidden=false;retry.textContent=txt('Retry','重试')
+    retry.onclick=()=>{
+      if(active!==token)return
+      try{rebuild()}
+      catch(error){console.warn('Paired district rebuild:',error);return}
+      close(true);resume()
+    }
+    host.showModal();retry.focus({preventScroll:true})
+  }
+  return {wait,close,recover,get active(){return !!active}}
 }

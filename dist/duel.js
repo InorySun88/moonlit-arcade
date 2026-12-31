@@ -797,16 +797,23 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(clip.kind!=='rescue')return false
     const {shot,foe,failed}=rescue
     if(!failed&&!shot&&performance.now()<clip.deadline)return true
+    if(clip.lastDrawn){skip();return false}
     if(shot&&!clip.started){
       // A saved, pending card already paid for its impact. Resume on that pose.
+      // Exclude time spent waiting for the portrait or the film assets.
       clip.cursor=Math.min(shot.impacts.length-1,s().openingLesson.step-1)
       age=shot.impacts[clip.cursor-1]||0
-    }
-    let drawn=false
+    }else if(clip.started)age+=dt
+    let drawn=false,at=0
     try{
       if(shot&&guide.skin?.scene&&foe.skin.scene){
-        const contact=shot.impacts[clip.cursor]??Infinity
-        drawn=shot.draw(guide.skin,Math.min(age,contact),audible?.())
+        // Use elapsed time, not the movement simulation's capped frame step.
+        // Catch up without stepping over any sword contact, wall strike or
+        // closing image. A stalled device must never present the next card
+        // until this card's contact has been sampled.
+        const contact=shot.impacts[clip.cursor]??shot.closing[clip.closing||0]
+        at=Math.min(age,contact)
+        drawn=shot.draw(guide.skin,at,audible?.())
       }
     }catch(error){console.warn('狮誓破阵播放中断',error)}
     if(!drawn){
@@ -819,8 +826,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       return false
     }
     if(!clip.started){clip.started=true;ui.rescueView(true)}
-    if(age>=shot.impacts[clip.cursor])ui.rescueHit(++clip.cursor===shot.impacts.length)
-    age+=dt
+    if(at>=shot.impacts[clip.cursor])ui.rescueHit(++clip.cursor===shot.impacts.length)
+    else if(clip.cursor===shot.impacts.length&&at>=shot.closing[clip.closing||0]){
+      clip.closing=(clip.closing||0)+1
+      if(clip.closing===shot.closing.length)clip.lastDrawn=true
+    }
     return true
   }
   function previewBurst(preview){

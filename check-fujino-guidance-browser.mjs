@@ -36,6 +36,45 @@ async function checkPostPose(story,id){
   return box
 }
 
+// The Field Post and workshop both put Yinling on the right. Resume every
+// workshop line she speaks through the same renderer and artwork as Continue.
+// Only the saved page and completed insert are supplied; CSS determines facing.
+async function checkWorkshopPortraits(page,url){
+  // Test the dialogue surface alone, on a fresh game document; the completed
+  // post-breach cutscene in the previous test must not race this fixture.
+  await page.route('**/game.js',r=>r.fulfill({contentType:'text/javascript',body:''}))
+  await page.goto(url+'/?save=manage&lang=zh')
+  const rows=await page.evaluate(async()=>{
+    const {awakening}=await import('./awakening.js')
+    const {workshopScenes,workshopBeforeCue}=await import('./workshop-story-scenes.js')
+    const dialog=document.querySelector('#awakening'),trip={},result=[]
+    const ui=awakening(dialog,{trip,txt:(en,zh)=>zh,release(){}})
+    for(const [id,pages] of Object.entries(workshopScenes)){
+      for(const [i,[voice,text,,cue]] of pages.entries()){
+        if(voice!=='yinling')continue
+        trip.workshopPending=id
+        trip.workshopStory={pending:id,page:i,cueDone:workshopBeforeCue.has(cue)?-1:i}
+        if(!ui.workshop(id))throw Error('Workshop page did not open: '+id+':'+i)
+        const img=dialog.querySelector('.yinling')
+        await img.decode()
+        const stage=dialog.querySelector('.storyArt').getBoundingClientRect(),box=img.getBoundingClientRect()
+        result.push({id,i,text,line:dialog.querySelector('.storyText p').textContent,
+          visible:box.width>0&&box.height>0,slot:(box.x+box.width/2-stage.x)/stage.width,
+          pose:img.dataset.pose,rotate:getComputedStyle(img).rotate})
+        ui.closePortrait()
+      }
+    }
+    return result
+  })
+  assert(rows.length>0,'workshop has a hero portrait')
+  for(const {id,i,text,line,visible,slot,pose,rotate} of rows){
+    const label=id+' page '+(i+1)
+    assert.equal(line,text,label);assert.equal(pose,'yinling',label)
+    assert(visible&&slot>.5&&slot<1,label+' in the right slot')
+    assert.equal(rotate,'y 180deg',label+' faces back into the scene')
+  }
+}
+
 // This save was earned by walking a new game, then taking the gate-first
 // route back to the post. No teleport or injected campaign flag is needed.
 async function checkPostPortraits(browser,url,{mode,key,atPost}){
@@ -90,6 +129,7 @@ async function checkPostPortraits(browser,url,{mode,key,atPost}){
       await story.locator('.advance').click()
     }
     assert.equal(await story.count(),0,'the ballista follows the last spoken line')
+    await checkWorkshopPortraits(p,url)
     assert.deepEqual(errors,[]);console.log('Field Post: illustrated speakers, stage cue, Back and gate-first handoff passed.')
   }finally{await ctx.close()}
 }

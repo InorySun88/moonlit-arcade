@@ -516,7 +516,7 @@ async function boot(){
   try{const saved=storage?.getItem(motionKey);if(saved==='on'||saved==='off')motion.checked=saved==='on'}catch{}
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
-  let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false
+  let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false,showingFlourish=false
   let boom=1,stairBoom=1,stairLift=0
   const climbStairs=stairAscent()
   let lastStairHop=-1
@@ -1384,6 +1384,12 @@ async function boot(){
   }
   // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
   const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
+  function drawingFlourish(){
+    if(showingFlourish&&!duel.active&&walkSpeed>.035)duel.stopFlourish()
+    showingFlourish=duel.renderFlourish(renderer,time)
+    body.classList.toggle('flurry',showingFlourish)
+    return showingFlourish
+  }
   function draw(dt,elapsed=dt){
     if(story.open&&story.dataset.shot==='workshop'&&story.hasAttribute('data-scene-action')){
       time+=dt
@@ -1532,7 +1538,7 @@ async function boot(){
       world.update(camera.position,dt)
       // A resumed Field Post battle can reach the assist before Juzo has had a visible frame.
       if(trip.state.battle?.fieldPostAssist==='pending')gunner.rehearse(pipeline3d.rehearse)
-      pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition,arena.rift)
+      if(!drawingFlourish())pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition,arena.rift)
       duel.rehearseGarden(pipeline3d.rehearse)
       return
     }
@@ -1610,7 +1616,7 @@ async function boot(){
       nearby.intensity=.23+1.51*blessing(player,ride.t)
     }
     const focus=view==='title'||(portrait&&onFoot)?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
-    pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked,0,null,ordinaryGroundWalk)
+    if(!drawingFlourish())pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked,0,null,ordinaryGroundWalk)
   }
   function animate(now){
     if(!running)return
@@ -1626,6 +1632,7 @@ async function boot(){
   const moving=()=>!paused()||(atPost()||story.open&&(story.dataset.shot==='actor'||story.dataset.shot==='workshop'&&story.hasAttribute('data-scene-action')))&&!phoneRotation.open
   const turning=()=>!phoneRotation.open&&story.open&&(story.dataset.shot==='votive'&&altarTurn!==null||forgeShot?.at!=null&&!forgeShot.shown)
   function park(){
+    if(showingFlourish)duel.pauseFlourish()
     // This already-queued frame drew nothing: the world stands still behind a
     // dialog. Ask for no more until it moves. Inputs and resize draw synchronously.
     const watch=parked=new MutationObserver(()=>{
@@ -1765,7 +1772,7 @@ async function boot(){
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
       caption('demoFight',demo&&demo!=='akari'?txt('Practice · E','演武 · E'):txt('Daggers · E','双刀演武 · E'))
-      caption('demoFlourish',txt('Butterfly','刀镡合蝶'))
+      caption('demoFlourish',demo==='tsubaki'?txt('Thorn Flurry',tourFighter.actor.gesture):txt('Butterfly','刀镡合蝶'))
       caption('demoTempest',txt('Stormcross','岚影十字'))
       caption('demoTrueTempest',txt('True Stormcross','真·岚影十字'))
       if(bladeTour)bladeLabels()
@@ -1829,6 +1836,9 @@ async function boot(){
         console.warn('Stormcross',error)
       }
     }
+    graphics.addEventListener('pointerdown',()=>{
+      if(showingFlourish)duel.stopFlourish()
+    })
     $('demoFlourish').onclick=()=>{
       release()
       if(bladeTour){
@@ -1836,8 +1846,8 @@ async function boot(){
         graphics.focus({preventScroll:true})
         return
       }
-      closeup(true)
-      tour.actor.flourish()
+      if(demo==='tsubaki')tourFighter.actor.flourish()
+      else {closeup(true);tour.actor.flourish()}
       graphics.focus({preventScroll:true})
     }
     // Touring moves the avatar and camera only. Keep the campaign and its
@@ -2254,7 +2264,7 @@ async function boot(){
       if(held.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e)){sprint=!sprint;syncSprint()}
     })
     window.addEventListener('blur',release)
-    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!parked)last=performance.now();if(!document.hidden)repaintForge()})
+    document.addEventListener('visibilitychange',()=>{persist();release();if(document.hidden&&showingFlourish)duel.pauseFlourish();audio.pause(document.hidden);music.hidden(document.hidden);if(!parked)last=performance.now();if(!document.hidden)repaintForge()})
     const arena=$('battle')
     graphics.onwheel=arena.onwheel=e=>{
       if(ride||paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return
@@ -2317,7 +2327,7 @@ async function boot(){
     tour.actor?.show()
     $('leaveTour').hidden=false
     if(standModel)$('demoFace').hidden=lion
-    else if(demo==='tsubaki')$('guestPractice').hidden=false
+    else if(demo==='tsubaki')$('guestPractice').hidden=$('demoFlourish').hidden=false
     else { $('demoFight').hidden=false;$('demoFlourish').hidden=!tour.actor?.flourish }
     $('demoTempest').hidden=$('demoTrueTempest').hidden=demo!=='akari'
     if(bladeTour)$('demoFight').hidden=$('demoFlourish').hidden=false

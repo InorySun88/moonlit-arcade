@@ -130,7 +130,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     $('trainees').innerHTML=Object.entries(trainees).map(([id,v])=>'<button type="button" data-fighter="'+id+'" aria-pressed="'+(id===selected)+'"><strong>'+v.name+'</strong><small>'+v.weapon+(id===selected?' · 重试':'')+'</small></button>').join('')
     const actor=training.fighter.actor
     gesture.hidden=!(actor?.flourish||actor?.prepareBurst)
-    gesture.textContent=actor?.prepareBurst?'岚枪四式 · 奥义':'刀镡合蝶'
+    gesture.textContent=actor?.prepareBurst?'岚枪四式 · 奥义':actor?.gesture||'刀镡合蝶'
     $('rosterStatus').textContent=''
     chooserSession=training
     chooser.showModal();$('trainees').querySelector('[aria-pressed=true]').focus()

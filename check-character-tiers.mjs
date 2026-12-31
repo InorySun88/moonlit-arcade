@@ -815,7 +815,7 @@ let played=0,lent=0
     await opponent.start();assert(opponent.scene)
     const actor=guide.skin.scene,options=meshes.map(o=>[o.material,o.frustumCulled])
     const owner=actor.parent,serve=globalThis.fetch,load=T.TextureLoader.prototype.loadAsync
-    let target=null,viewport=new T.Vector4(0,0,960,540),seen=0,fail=false
+    let target=null,viewport=new T.Vector4(0,0,960,540),seen=0,fail=false,sample
     const renderer={
       localClippingEnabled:false,shadowMap:{needsUpdate:false},
       getSize:v=>v.set(960,540),getPixelRatio:()=>1,
@@ -825,7 +825,22 @@ let played=0,lent=0
         if(!scene.isScene)return
         if(fail)throw Error('test film draw interruption')
         scene.updateMatrixWorld(true);camera.updateMatrixWorld(true)
-        const point=actor.getObjectByName('head').getWorldPosition(new T.Vector3()).project(camera)
+        const head=actor.getObjectByName('head'),lion=scene.getObjectByName('GoldenLion')
+        const spirit=lion.children[0].material.uniforms,mark=scene.getObjectByName('Roar')
+        const point=head.getWorldPosition(new T.Vector3())
+        sample={
+          distance:point.distanceTo(camera.position),
+          camera:[camera.fov,...camera.matrixWorld.elements],
+          root:actor.matrixWorld.elements[13],grip:actor.getObjectByName('Lionheart').matrixWorld.elements[13],
+          hand:actor.getObjectByName('left_hand').getWorldPosition(new T.Vector3()),
+          foeY:opponent.scene.matrixWorld.elements[13],foeZ:opponent.scene.matrixWorld.elements[14],
+          tip:new T.Vector3(0,-1.3498,0).applyMatrix4(actor.getObjectByName('Lionheart').matrixWorld),
+          size:lion.visible?lion.scale.x:0,position:lion.position.clone(),
+          plane:scene.getObjectByName('Airwall').parent.position.z,
+          jaw:spirit.jaw.value,decay:spirit.release.value,
+          roar:mark.visible,etch:mark.children[0].material.uniforms.release.value
+        }
+        point.project(camera)
         const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
         if(Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1){
           seen++
@@ -847,12 +862,40 @@ let played=0,lent=0
     }
     try{
       shot=await lionOath(renderer,new AbortController().signal,opponent)
-      for(const frame of [0,60,90,150,300,450,570,750,845]){
-        assert(shot.draw(guide.skin,frame/60,false));restored()
+      const draw=t=>{assert(shot.draw(guide.skin,t,false));restored();return sample}
+      for(const frame of [0,60,90,150,300,450,570,750])draw(frame/60)
+      const [open,drop,turn,slam,toss,first,second,strike]=shot.impacts
+      const [,,,,wall,openJaw,bite,fadeOut,wide,raise,plant,snap,touch,fang,brow,etched,end]=shot.closing
+      for(const [up,down] of [[open,drop],[turn,slam]]){
+        assert(draw((up+down)/2).foeY>.6&&draw(down).foeY>.3&&draw(down+.12).foeY<.02)
       }
+      assert(draw(toss+.35).foeY>1.3,'cut to the charge at the top of the launch')
+      const a=draw(first),b=draw(second),wind=draw(strike-.1),hit=draw(strike)
+      for(const pose of [a,b,hit]){
+        assert(pose.foeY>.35&&Math.abs(pose.root)<.01&&pose.tip.y>pose.grip+.32,'grounded swing into an airborne target')
+      }
+      assert(a.size>0&&a.size<b.size&&a.position.z<b.position.z&&wind.position.z<hit.position.z)
+      const send=draw(strike+1/60)
+      assert(send.tip.distanceTo(hit.tip)>.4&&send.foeZ>hit.foeZ+.05&&send.foeY>hit.foeY+.05,'launch on the next frame')
+      for(let i=Math.round(strike*60);i<=Math.round(wall*60);i++){
+        const pass=draw(i/60)
+        assert(pass.distance>3&&pass.size>0&&Math.abs(pass.position.z-pass.foeZ)<1.6,'escort the target to the wall')
+      }
+      const crash=draw(wall),jaws=draw(openJaw),shut=draw(bite),ash=draw(fadeOut)
+      assert(crash.position.z===crash.plane&&crash.plane>hit.position.z+13)
+      assert(crash.jaw<.5&&jaws.jaw>1.5&&shut.jaw<-.45&&!shut.decay,'bite after the target is pinned')
+      assert(jaws.foeZ===crash.foeZ&&shut.foeZ===crash.foeZ&&ash.decay>.5&&!draw(wide).size)
+      const raised=draw(raise),planted=draw(plant),lift=draw(snap),lock=draw(touch)
+      assert(raised.tip.y>.2&&planted.tip.y<0&&planted.tip.distanceTo(lock.tip)<.002,'plant the blade before the salute')
+      assert(planted.hand.y<lift.hand.y&&!lift.roar&&lock.roar&&lift.hand.distanceTo(lock.hand)>.05)
+      const teeth=draw(fang),eyes=draw(brow),finish=draw(etched)
+      assert(lock.etch<.05&&teeth.etch>.3&&teeth.etch<eyes.etch&&finish.etch===1,'the lion is etched behind the pinned target')
+      assert.deepEqual({...lock,etch:finish.etch},finish,'hold the pose through the wall imprint')
+      assert.deepEqual(draw(end),finish,'cut on the completed imprint')
+      assert(!shot.draw(guide.skin,end+1/60,false))
       assert(seen>0)
       fail=true
-      assert.throws(()=>shot.draw(guide.skin,1,false),/test film draw interruption/)
+      assert.throws(()=>shot.draw(guide.skin,plant,false),/test film draw interruption/)
       restored()
     }finally{
       shot?.dispose();globalThis.fetch=serve;T.TextureLoader.prototype.loadAsync=load

@@ -97,12 +97,12 @@ export function barrier(parent,nodes,d){
  const flash=flares(parent,1)[0]
  const shards=shatter(root)
  return (f,cam,enabled)=>{
-  ink(f-touch,enabled)
+  ink(f>=touch?1:-1,enabled)
   root.visible=enabled&&f>=impact-15
-  flash.visible=enabled&&f>=touch-1&&f<touch+10
+  flash.visible=enabled&&f>=touch
   if(!root.visible)return
   time.value=f
-  const t=f-touch,open=fade(t,-.1,5.2),punch=fade(t,0,7)*fade(t,21,7)
+  const t=f-touch,punch=fade(t,0,7)*fade(t,21,7)
   head.visible=t>=0
   // The fracture is cut into the wall, fully behind the enemy and fixed in wall coordinates.
   head.position.set(-.07,2.17,-.016)
@@ -115,8 +115,8 @@ export function barrier(parent,nodes,d){
    flash.position.set(.070,.048,.085).applyMatrix4(nodes.head.matrixWorld)
    flash.position.lerp(cam.position,.024)
    flash.quaternion.copy(cam.quaternion);flash.rotateZ(.135)
-   flash.scale.set(.61+.37*open,.123,1)
-   flash.material.uniforms.light.value=fade(t,-1,.55)*fade(t,9.1,1.5)*1.54
+   flash.scale.set(.98,.123,1)
+   flash.material.uniforms.light.value=1.36
   }
  }
 }

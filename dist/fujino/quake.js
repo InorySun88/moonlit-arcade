@@ -107,23 +107,23 @@ export function quake(root,hits,contact){
  })
  const c=V(),toCam=V()
  const glow=new T.PointLight(0xffb836,0,5.3,1.8);root.add(glow)
- return (f,cam,foe,caught)=>{
+ return (f,cam,foe,seat,sword)=>{
   const moment=hits.at(-1),age=f-moment,large=age>=-3&&age<19
   const idx=hits.findLastIndex(t=>t<=f)
   const since=f-(hits[idx]??-300)
-  const burst=large&&age>=0&&!caught
+  const burst=large&&age>=0
   c.copy(foe);c.y=1.18
   if(idx>=0)c.fromArray(contact[idx])
   toCam.subVectors(cam.position,c).normalize()
   const hot=burst?exp(-age/4.3):exp(-since/(idx===6?.91:1.86))
-  star.visible=hot>.005&&!caught
+  star.visible=hot>.005
   if(star.visible){
    star.scale.setScalar(burst?1.84+.194*age:.84+since*.116)
    star.position.copy(c).addScaledVector(toCam,burst?1.06:.17)
    star.quaternion.copy(cam.quaternion);star.rotateZ(.41*sin(idx*3.14))
    star.material.uniforms.power.value=hot*(burst?1.67:.83)
   }
-  const imprint=large&&!caught?fade(age,-2.5,0)*fade(age,3,0):0
+  const imprint=large?fade(age,-2.5,0)*fade(age,3,0):0
   for(let i=0;i<2;i++){
    const b=burns[i]
    b.visible=imprint>0
@@ -134,15 +134,24 @@ export function quake(root,hits,contact){
    b.scale.set(1.46+imprint*.49,1.1,1.1)
    b.material.uniforms.power.value=imprint*(.53+.28*sin(age*.6+i))*(i?fade(age,-15,-5):1)
   }
-  const rtime=large?age:since
+  const rtime=large?age:since-((idx===1||idx===3)?2:0)
   const warm=large?.71*fade(age,-3,0)*fade(age,3,0):0
-  const shock=!caught&&rtime>=0?fade(rtime,large?22:14,2):0
+  const shock=idx!==5&&idx!==6&&rtime>=0?fade(rtime,large?22:14,2):0
   ramp.visible=shock+warm>.001
   if(ramp.visible){
    ramp.position.copy(c);ramp.position.y=.022
    ramp.scale.setScalar(large?3.76:2.08)
    ramp.material.uniforms.t.value=rtime<0?.42*warm:.213+.787*fade(rtime,-1,large?19:15)
    ramp.material.uniforms.power.value=warm+shock*(large?2.2:.92)
+  }
+  if(seat>=0&&seat<24){
+   const t=seat/24
+   c.setFromMatrixPosition(sword.matrixWorld);c.y=.022
+   ramp.visible=true;ramp.position.copy(c);ramp.scale.setScalar(1.23)
+   ramp.material.uniforms.t.value=.13+.87*(1-(1-t)**3)
+   ramp.material.uniforms.power.value=1.7*(1-t)**2
+   star.visible=true;star.position.copy(c);star.quaternion.copy(cam.quaternion)
+   star.scale.setScalar(.37+.04*seat);star.material.uniforms.power.value=1.48*exp(-.37*seat)
   }
   lattice.visible=burst&&age<21
   if(lattice.visible){

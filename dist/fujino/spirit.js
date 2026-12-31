@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.js'
-import {V,random,fade,tau,clamp,lerp} from '../geometry.js'
+import {V,random,fade,tau,clamp} from '../geometry.js'
 const {sin,cos,PI,max,abs,pow,sqrt}=Math
 const gate=(f,a,b,c,d)=>fade(f,a,b)*fade(f,d,c)
 const add={transparent:true,side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false,forceSinglePass:true}
@@ -70,9 +70,9 @@ export function lion(parent,texture,u,relief){
  g.setAttribute('position',new T.Float32BufferAttribute(relief.p.flat(),3))
  g.setAttribute('uv',new T.Float32BufferAttribute(relief.uv.flat(),2))
  g.setIndex(relief.f);g.computeVertexNormals()
- const m=new T.ShaderMaterial({...add,side:T.FrontSide,depthWrite:false,blending:T.NormalBlending,uniforms:{jaw:{value:0},ink:{value:0},...u,atlas:{value:texture}},
+ const m=new T.ShaderMaterial({...add,side:T.FrontSide,depthWrite:false,blending:T.NormalBlending,uniforms:{drive:{value:0},ink:{value:0},...u,atlas:{value:texture}},
   vertexShader:`
-  varying vec2 v; varying vec3 shape,N;uniform float jaw;
+  varying vec2 v; varying vec3 shape,N;uniform float jaw,drive;
   void main(){
    v=uv;shape=position;N=normalMatrix*normal;
    vec3 a=position;
@@ -80,10 +80,13 @@ export function lion(parent,texture,u,relief){
    a.y-=jaw*lower*.216;
    a.z+=jaw*(.09*lower+.036);
    a.x*=1.+jaw*.072;
-   gl_Position=projectionMatrix*modelViewMatrix*vec4(a,1.);
+   vec4 view=modelViewMatrix*vec4(a,1.);
+   // Sweep the trailing cheek behind the wielder while the jaws cross the foe.
+   view.z-=2.7*drive*smoothstep(.08,.43,-position.x);
+   gl_Position=projectionMatrix*view;
   }`,
   fragmentShader:noise+`
-  varying vec2 v;varying vec3 shape,N;uniform sampler2D atlas;uniform float moment,life,flare,release,ink;
+  varying vec2 v;varying vec3 shape,N;uniform sampler2D atlas;uniform float moment,life,flare,release,ink,jaw;
   void main(){
    vec3 tex=texture2D(atlas,v).rgb;
    float gold=dot(tex,vec3(.61,.34,.05));
@@ -101,6 +104,15 @@ export function lion(parent,texture,u,relief){
    ep.y+=sign(v.x-.5)*ep.x*.48;
    float d=length(ep);
    c+=vec3(1.7,1.53,.83)*(1.-smoothstep(.28,1.16,d))+vec3(1.,.45,.03)*exp(-d*1.44);
+   if(ink<.5&&jaw>0.){
+    // Keep the two pairs of teeth bright as the mouth opens.
+    vec2 fang=vec2(abs(v.x-.5)-.012,v.y-.313);
+    float gap=1.-smoothstep(.011,.018,abs(v.x-.5));
+    gap*=smoothstep(.310,.314,v.y)*(1.-smoothstep(.321,.326,v.y))*smoothstep(0.,.35,jaw);
+    float ivory=(1.-smoothstep(.0013,.0031,abs(fang.x)))*smoothstep(.15,.65,gold);
+    c*=1.-.74*gap;
+    c+=vec3(1.63,1.25,.67)*ivory*gap*min(1.,jaw*1.24);
+   }
    float burn=smoothstep(.02,.24,1.-outer+.54*flux-.25);
    float hair=smoothstep(.004,.119,tex.r-tex.b*.84);
    float ember=1.-smoothstep(.66,.94,r+.4*(.48-flux)+.19*(.46-fur));
@@ -203,7 +215,7 @@ function mane(parent,u){
  g.setAttribute('seed',new T.Float32BufferAttribute(seeds,3));g.setIndex(tri)
  const mat=new T.ShaderMaterial({...add,uniforms:u,vertexShader:`
   varying vec2 p;varying vec3 s;
-  attribute vec3 seed;uniform float moment,release;
+  attribute vec3 seed;uniform float moment,release,drive;
   void main(){
    p=uv;s=seed;
    vec3 a=position;
@@ -211,8 +223,9 @@ function mane(parent,u){
    float phi=(3.2+seed.x*1.4)*moment-t*9.+seed.z*11.;
    a.xy+=vec2(.13*sin(phi),.1*cos(phi*1.22))*t;
    a.z+=sin(phi*.87)*.137*t;
-   a.x-=t*(.31+2.07*t+seed.x*1.72)*release;
-   a.z-=t*t*.61*release;
+   a.x-=t*(.31+1.12*t+seed.x*.87)*(release+drive);
+   a.z-=.94*drive+t*(.61*t*release+drive*(2.43+2.8*t));
+   a.x+=.59*drive;
    a.y*=1.-.38*release*seed.y;
    a.y+=twist*sin(phi*.25)+release*t*.26;
    gl_Position=projectionMatrix*modelViewMatrix*vec4(a,1.);
@@ -236,7 +249,7 @@ function mane(parent,u){
   }`})
  put(parent,g,mat,3)
 }
-export function guardian(root,nodes,touch,relief){
+export function guardian(root,nodes,{touch,relief,impacts,contact,blasts,wall:[,,plane]}){
  const gaze=eyes(root,nodes,touch)
  const aura={value:0}
  nodes.Root.traverse(o=>{
@@ -253,48 +266,77 @@ export function guardian(root,nodes,touch,relief){
   surface.needsUpdate=true
  })
  const group=new T.Group();group.name='GoldenLion';root.add(group)
- const u={moment:{value:0},life:{value:0},flare:{value:0},release:{value:0}}
+ const u={moment:{value:0},life:{value:0},flare:{value:0},release:{value:0},jaw:{value:0},drive:{value:0}}
  const light=lion(group,nodes.Lion.material.map,u,relief)
  mane(group,u)
  const shine=new T.PointLight(0xffa52e,0,4.4,1.74)
  const rim=new T.PointLight(0xffd657,0,3.8,1.32)
  root.add(shine,rim)
- const aim=V()
- return (f,cam,hip,on)=>{
+ const [first,second,final]=impacts.slice(-3),wall=blasts.at(-1)
+ const turn=new T.Quaternion(),angles=new T.Euler()
+ const aim=V(),blade=V(),mouth=V(),target=V().fromArray(contact.at(-1))
+ return (f,cam,hip,on,foe)=>{
   gaze(f,cam,on)
   aura.value=on?gate(f,256,284,330,341)*(.64+.21*sin(f*.36)+.93*gate(f,317,325,331,336))*(1.-.63*gate(f,300,306,316,320)):0
-  group.visible=on&&f>=254&&f<338
+  const flight=fade(f,final,final+2),age=f-wall,release=fade(age,11.5,16.75)
+  const rear=fade(age,1.5,8.4),snap=fade(age,8.8,11.1)
+  group.visible=on&&f>=254&&release<1
   if(!group.visible){shine.intensity=rim.intensity=0;return}
-  const charge=fade(f,255,294),jump=fade(f,307,320),release=clamp((f-328.5)/6.7)
-  const life=gate(f,254,278,330.2,335.9)
-  const flash=gate(f,286,300,303,311)+gate(f,314,322,331,335)+.31*gate(f,327,330,331,333)
-  const yaw=1.01-.057*charge-1.90*jump
-  const radius=(.25+1.29*charge+.08*flash)*(1-.26*jump)+.94*release
-  group.position.copy(hip)
-  group.position.x-=.22+.73*charge-2.24*jump
-  group.position.z-=.22+.42*charge+.27*jump-2.02*release
-  group.position.y=1.08+.69*charge+.14*flash+.065*sin(f*.22)-.12*jump-.36*release
-  group.rotation.set(.035+.074*sin(f*.17)+.085*jump,yaw,.061*sin(f*.09),'YXZ')
-  group.scale.setScalar(radius)
-  if(f>323){
-   // The lion moves throughout the sword's impact hold. Keep its direction through the camera orbit.
-   const prep=fade(f,323,328.5),front=fade(f,328.7,331.4)
-   const depth=8.2-3.42*front
-   const h=depth*Math.tan(cam.fov*PI/360)
-   const x=-.56+1.96*release,y=.295-.20*release+.081*sin(PI*release)
-   aim.set(x*h*cam.aspect,y*h,-depth).applyMatrix4(cam.matrixWorld)
-   group.position.lerp(aim,prep)
-   const r=h*(.55+.525*release)
-   group.scale.setScalar(lerp(radius,r,prep))
-   group.scale.x*=1+.37*release
-   group.rotation.y-=.19*prep+.14*release
-   group.rotation.z-=.11*release
+  // Keep the face readable through the chain of blasts.
+  group.renderOrder=f>=final?1:0
+  const charge=fade(f,255,294),jump=fade(f,307,first-2)
+  const life=fade(f,254,278)*(1-release)
+  const flash=gate(f,286,300,303,311)+gate(f,314,first,first+1,first+5)+gate(f,second-3,second,second+1,second+5)
+  if(f<first-2){
+   group.position.copy(hip)
+   group.position.x-=.22+.73*charge-2.24*jump
+   group.position.z-=.22+.42*charge+.27*jump
+   group.position.y=1.08+.69*charge+.14*flash+.065*sin(f*.22)-.12*jump
+   group.rotation.set(.035+.074*sin(f*.17)+.085*jump,1.01-.057*charge-1.90*jump,.061*sin(f*.09),'YXZ')
+   group.scale.setScalar((.25+1.29*charge+.08*flash)*(1-.26*jump))
+   u.jaw.value=0
+  }else{
+   // Carry the spirit on the spinning body. The blade leads the head.
+   blade.set(0,-1,0).transformDirection(nodes.Lionheart.matrixWorld)
+   const grow=fade(f,first-2,second),wind=fade(f,second,final-6)
+   const leap=clamp((f-final+6)/6)**2
+   const size=1.25+.38*grow+.09*wind-.16*leap+.08*flight+.42*rear+.32*release
+   group.position.copy(hip).add(aim.set(1.24+.22*grow+.21*blade.x,
+     .94+.12*grow+.29*blade.y,-.69-.26*grow+.38*blade.z))
+   group.rotation.set(.11-.14*blade.y,-1.08+.35*blade.z,.1*blade.x,'YXZ')
+   const facing=Math.atan2(cam.position.x-foe.x,cam.position.z-foe.z)+.78
+   angles.set(.065-.14*flight-.14*rear+.41*snap,-1.06+(facing+1.06)*flight-.21*rear,
+     -.131+.15*flight-.086*rear+.15*snap,'YXZ')
+   group.quaternion.slerp(turn.setFromEuler(angles),leap)
+   group.scale.set(size*(1+.2*flight),size*(1-.09*flight),size*(1-.09*leap))
+   u.jaw.value=.12+.2*grow+1.18*fade(f,final-4.5,final)-1.58*fade(f,final,final+3)+.44*fade(f,wall-4,wall)+1.29*rear-2.25*snap
+   // The teeth reach the blade on contact. Keep the mane trailing the
+   // moving target until the head breaks against the wall.
+   mouth.set(0,-.25-.076*u.jaw.value,.405).multiply(group.scale).applyQuaternion(group.quaternion)
+   group.position.lerp(aim.copy(target).sub(mouth),leap)
+   group.position.y+=.2*sin(PI*leap)
+   group.position.x+=.28*leap
+   group.position.z-=.22*leap
+   if(flight){
+     aim.set(-1.31+.92*release,.18+.23*release,-.06).applyQuaternion(cam.quaternion).add(foe)
+     group.position.lerp(aim,flight)
+     group.position.z+=(plane-group.position.z)*fade(f,wall-1.65,wall)
+     if(age>0){
+       // Draw back above the pinned foe, then close the muzzle over its chest.
+       aim.set(-.7+.79*snap,.01-.18*snap,.18+.12*snap).applyQuaternion(cam.quaternion).add(foe)
+       group.position.lerp(aim.sub(mouth),fade(age,1,7.5))
+     }
+   }
   }
-  u.moment.value=f/30;u.life.value=life*(1.-.75*gate(f,302,305,316,321));u.flare.value=flash;u.release.value=release
-  light.value=u.life.value*(.49+.46*flash)
-  shine.position.copy(hip).add(aim.set(.04,.32,-.56))
+  u.moment.value=f/30
+  u.life.value=life
+  u.flare.value=flash+.59*fade(f,final-5,final)+.66*gate(f,wall-3,wall,wall+.5,wall+4)+1.34*gate(age,9,11,11.6,14)
+  u.release.value=release
+  u.drive.value=(.16*fade(f,first-2,second)+.57*fade(f,final-6,final))*(1-.83*rear)
+  light.value=u.life.value*(.49+.46*u.flare.value)
+  shine.position.copy(hip).add(aim.set(.04,.32,-.56)).lerp(group.position,flight)
   shine.intensity=life*(.72+.19*flash)
-  rim.position.copy(hip).add(aim.set(-.56,.51,.23))
+  rim.position.copy(hip).add(aim.set(-.56,.51,.23)).lerp(foe,flight)
   rim.intensity=life*(.31+.28*flash)
  }
 }

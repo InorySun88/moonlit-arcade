@@ -39,11 +39,11 @@ export function scatter(root,hits,points,sample){
   const p=V().fromArray(points[i])
   bloom(f,p,i===7?148:i===6?21:46,i===7?1.67:i>4?1.05:.89)
   if([0,1,3,4,6,7].includes(i)){
-   const q=p.clone();q.y=.046
+   const q=p.clone();q.y=i===6?p.y-.12:.046
    const count=i===7?61:25
    for(let j=0;j<count;j++){
     const a=rng()*tau,r=.035+rng()*.092
-    birth(0,f+.1+2.8*rng(),18+rng()*27,q,V(r*cos(a),.09+rng()*.154,r*sin(a)),.044+.081*rng(),j%2?lilac:pink,.011)
+    birth(0,f+(i===1||i===3?2:.1)+2.8*rng(),18+rng()*27,q,V(r*cos(a),.09+rng()*.154,r*sin(a)),.044+.081*rng(),j%2?lilac:pink,.011)
    }
   }
  }

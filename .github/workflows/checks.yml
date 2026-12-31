@@ -28,9 +28,8 @@ jobs:
     outputs:
       policy: ${{ steps.assets.outcome }}
     steps:
-      # Policy evaluates the complete Git trees/history by SHA. Locally it opens
-      # just its JavaScript imports and the registered final runtime model bytes.
-      # Keep wildcard paths so newly registered characters/packed parts are present.
+      # The verifier walks complete pinned trees/history. Fetch final model bytes
+      # by blob ID only for changed, registered pairs (including all their parts).
       - uses: actions/checkout@v7
         id: checkout
         with:
@@ -41,10 +40,6 @@ jobs:
             /check-runtime-assets.mjs
             /makoto-runtime-release.mjs
             /dist/character-assets.js
-            /dist/art/cast/*.glb
-            /dist/art/cast/*.glb.gz.*
-            /dist/art/yinling/*.glb
-            /dist/art/yinling/*.glb.gz.*
           persist-credentials: false
       - &verify_revision
         id: revision

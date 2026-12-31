@@ -6,14 +6,14 @@ import {checkWeaponPreviewScope} from './check-weapon-preview-scope.mjs'
 import {checkPhases} from './check-phases.mjs'
 import {checkChargeCounter} from './check-charge-counter.mjs'
 import {checkLotus} from './check-lotus.mjs'
-import {checkBook} from './check-katana-book.mjs'
+import {checkBook,checkBookPreviews} from './check-katana-book.mjs'
 import {checkSun,checkShadowSwitch} from './check-sun.mjs'
 import {checkMoon} from './check-moon.mjs'
 import {buildMap} from './dist/area.js'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
 loadTestRules(input)
 const {G,createJourney,slot}=await import('./dist/rpg.js')
-const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingCharge,pendingAnswer}=await import('./dist/combos.js')
+const {cardRule,cardNote,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingCharge,pendingAnswer}=await import('./dist/combos.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 // Keep scripted hands stable (in particular, whether 迅雷 is held).
 // The default run is required: fixed rules, then a short seeded walk checking the state after every card.
@@ -160,6 +160,7 @@ function oboro(hand,foes=1){
 }
 const hitsOf=(b,id)=>b.events.filter(e=>e.type==='damage'&&e.skillOrigin==='katana_'+id)
 checkBook({G,battle,play,index,verifyPiles,cardRule,forecast})
+checkBookPreviews({G,cardRule,cardNote,forecast,journey:(seed,mode)=>createJourney(world,map,null,seed,mode)})
 const {checkBookGuards}=await import('./check-katana-book-guards.mjs')
 checkBookGuards({G,battle,journey:seed=>createJourney(world,map,null,seed,'all-cards')})
 {

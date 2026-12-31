@@ -227,8 +227,8 @@ function squat(a,drop,lean,forward,feet,moving=0,map=null){
    foot.copy(a.root.position).addScaledVector(sideAxis,.17*side).addScaledVector(d,off)
    const base=map.floor(foot.x,foot.z,false,a.root.position.y)
    const far=map.floor(foot.x+d.x*.12,foot.z+d.z*.12,false,base),near=map.floor(foot.x-d.x*.12,foot.z-d.z*.12,false,base)
-   const grade=clamp(Math.atan2(far-near,.24),-1.14,1.14)
-   clearance=.012+.040*Math.abs(grade)/1.14+Math.max(0,span)*.065
+   const grade=clamp(Math.atan2(far-near,.24),-1.30,1.30)
+   clearance=.012+.040*Math.abs(grade)/1.30+Math.max(0,span)*.065
    foot.y=base+.105/Math.cos(grade)+clearance
    const axis=V(d.z,0,-d.x),pitch=new T.Quaternion().setFromAxisAngle(axis,-grade)
    orientation=pitch.multiply(attitudes[i])
@@ -331,15 +331,15 @@ export function createWorkshopCinematics({scene,camera,hero,tex,getMap,isFirstPe
    if(!m.clear(base.x,base.z,.29,0,base.y)||!m.clear(landing.x,landing.z,.29,0,landing.y))throw Error('Rescue start or finish is not supported')
    const near=offset(f,0,0,-.27)
    if(!m.clear(near.x,near.z,.29,0,near.y))throw Error('Fujino approach to lip blocked')
-   const brace=ground(m,base.x,base.z+.38,base.y)
-   if(brace.y>=-.95||brace.y<=base.y)throw Error('Missing inside wall bracing ledge')
-   s.rescue={bottom,base,brace,f:near,landing,observer,back:offset(f,0,0,1.05)}
+   const brace=pit.brace?mark('brace'):ground(m,base.x,base.z+.38,base.y)
+   if(brace.y>=-.95||brace.y<=base.y||Math.abs(m.floor(brace.x,brace.z,false,brace.y)-brace.y)>.04)throw Error('Missing inside wall bracing ledge')
+   s.rescue={bottom,base,brace,f:near,landing,observer,back:pit.retreat?mark('retreat'):offset(f,0,0,1.05),scramble:Math.max(.88,.92*base.distanceTo(brace))}
    a.juzo.root.position.copy(bottom);face(a.juzo.root,f)
    if(a.fujino){a.fujino.root.position.copy(near);face(a.fujino.root,bottom)}
    s.help=cue==='cooperative-rescue'?upperRoute(m,p,observer,pit.tile):[[observer.x,observer.z]]
    // Side-on high view: the drop, paired arms and boots stay in frame,
    // rather than Silverling blocking the pit from the foreground.
-   s.cameraFrom=offset(V(pit.x,0,pit.z),-3.68,3.1,.02)
+   s.cameraFrom=pit.camera?mark('camera'):offset(V(pit.x,0,pit.z),-3.68-.20*Math.max(0,pit.rx-1.45),3.1+.70*Math.max(0,pit.depth-1.85),.02)
   }
   if(cue==='distant-warning'||cue==='moonbreaker-view')s.firstEye=offset(p,0,1.68,0)
   if(cue==='show-first-impact'||cue==='diverge'||cue==='front-gate-impact'){
@@ -469,7 +469,7 @@ export function createWorkshopCinematics({scene,camera,hero,tex,getMap,isFirstPe
     // movement or save) traverses the steep wall, using its actual surface.
     const pre=s.preStart!=null||step(s,'juzo',[[r.base.x,r.base.z]],1.5,dt,draw)
     if(pre&&age>=.35&&s.preStart==null)s.preStart=t
-    const scramble=s.preStart==null?0:t-s.preStart,toGrip=fade(scramble,.12,1.0)
+    const scramble=s.preStart==null?0:(t-s.preStart)*.88/r.scramble,toGrip=fade(scramble,.12,1.0)
     if(toGrip>=1&&s.liftStart==null)s.liftStart=t
     const pulling=s.liftStart==null?0:t-s.liftStart,u=fade(pulling,.3,2.4)
     const hold=fade(scramble,.14,.82)*(1-fade(pulling,2.33,3.10))

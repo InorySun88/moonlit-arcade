@@ -15,7 +15,7 @@ import {feats} from './satchel.js'
 import {practiceRound,opponents,availableOpponents} from './practice.js'
 import {isPracticeRaid} from './rules/practice-raids.js'
 import {trainees,latestChoice} from './practice-roster.js'
-import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,chargeHeld,pendingCharge,pendingAnswer,inCombo,practiceGateHint} from './combos.js'
+import {cardRule,cardNote,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,chargeHeld,pendingCharge,pendingAnswer,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions,styleOptionsFor} from './satchel.js'
 import {clauses,setFullCardArt} from './card-view.js'
 
@@ -764,7 +764,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         ],{duration:214,easing:'ease-out'})
       }
       card.dataset.i=index
-      const m=c.move,p=handPlan(s,c,index),rule=cardRule(c,p)
+      const m=c.move,p=handPlan(s,c,index),rule=cardRule(c,p,translate),note=cardNote(b,c,p,translate)
       const cost=rule?.badge|| (c.mantle?'魂':p?.vent?'排'+m.heat:p?.payment&&m.school==='lotus'?'血'+m.heat+'%':
         m?.finish?finishTypes[m.finish].badge:c.link?(c.link.keep?'热':'冷'):m?.use?'排'+m.use:m?.counter?'反':p?'+'+p.delta:G.cardCost(s,id))
       const cue=c.mantle?'变身':c.summonOwner?'召唤技':c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate&&!p?.vent?(m.finish?p.channel&&!why?p.hits+'击':'终':'强')+' ≥'+c.gate+'%':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
@@ -783,7 +783,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       card.classList.toggle('recommended',index===pick)
       card.classList.toggle('lessonTarget',taught&&index===pick)
       card.classList.toggle('lastLink',!!m?.finish)
-      card.spoken=description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):'')
+      card.spoken=description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p,translate):'')
       badge(card,mark)
       card.setAttribute('aria-disabled',!!why)
       card.classList.toggle('locked',!!why)
@@ -798,7 +798,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       cardText(card.querySelector('.cost b'),cost)
       cardText(card.querySelector('em'),index<10?(index+1)%10:'')
       card.querySelector('small').textContent=why===heatLock?'过热中':why||(c.link?(p.heatCap===b.heatCap?'上限已满':'上限+100%')+' · '+(c.link.keep?'保留已排热量':'已排热量归零'):
-        (p?.payment?'支付'+p.payment.amount+' · ':risk?'将过热 · ':'')+(combo?(p.note?p.note+' · ':'')+benefit(combo):p?.note||clauses(c)[0].split(/。| · /)[0]))
+        (p?.payment?'支付'+p.payment.amount+' · ':risk?'将过热 · ':'')+(combo?(note?note+' · ':'')+benefit(combo):note||clauses(c)[0].split(/。| · /)[0]))
       card.classList.toggle('enhanced',!!p?.boosted&&!why)
       const target=c.link?'换武':c.targetSide==='self'?'自身':m?.scatter?'每击随机':(p?.targetMode||c.targetMode)==='all'?'全体敌人':b.enemies[b.enemyIndex]?.name
       card.querySelector('.cardLabel').dataset.aim='◇ '+target
@@ -874,8 +874,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const b=s.battle,id=b?.hand[i],box=explanation
     if(!id||!canLink())return
     const c=G.definition(s,id),reason=G.cardReason(s,i)
-    const p=handPlan(s,c,i),rule=cardRule(c,p)
-    const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id),[own,shared]=clauses(c)
+    const p=handPlan(s,c,i),rule=cardRule(c,p,translate),note=cardNote(b,c,p,translate)
+    const preview=p?forecast(b,c,p,translate):'召唤行动力 '+G.cardCost(s,id),[own,shared]=clauses(c)
     const hints=[!reason&&handDetail(b,c,p),c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
       practiceGateHint(b)].filter(Boolean)
     box.dataset.i=i
@@ -884,7 +884,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     box.classList.toggle('artsRule',!!G.arts.books[c.family]&&!!c.move)
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
     box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span>'+(reason?'<em>'+html(reason)+'</em>':'')+'<p>'+html(own)+'</p>'+
-      ruleLine(rule,!reason&&p?.bond,true)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+
+      ruleLine(rule,!reason&&p?.bond,true)+(note&&!reason?'<p class="predicted">'+(c.move?.book==='isshin'?translate('This play: ','本次　'):'本次　')+html(note)+'</p>':'')+
       (hints.length?'<p class="suggestion">'+html(hints.join(' · '))+'</p>':'')+'</div>'+(shared?'<small>'+html(shared)+'</small>':'')
     box.hidden=false;fitExplanation();box.scrollTop=0
   }

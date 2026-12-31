@@ -180,7 +180,7 @@ async function run({reduced=false,skipping=false,all=true}={}){
   assert.equal(cam.fov,57);if(cue==='gale-burst'&&!doSkip){assert.equal(marks.length,4);assert(Math.abs(t-11)<.04);info.push({tier:process.env.WORKSHOP_SOSUKE_FULL?'full':'lite',marks,particles:count})}
   if(rescue.length){
    const first=rescue[0],last=rescue.at(-1),grasp=rescue.find(q=>q.y< -1.35&&q.dist.every(d=>d<.095)),upper=rescue.find(q=>q.y>-.025&&q.dist.every(d=>d<.095))
-   assert(Math.abs(first.y+1.85)<.015,'Juzo did not start at the actual bottom')
+   assert(Math.abs(first.y-m.curtain.storyRescue.bottom.y)<.025,'Juzo did not start at the actual bottom')
    assert(grasp&&upper&&upper.t>grasp.t,'Juzo must have both wrists met before exiting and as he climbs')
    assert(Math.abs(last.y)<.015&&near(last,m.curtain.storyRescue.landing.x,m.curtain.storyRescue.landing.z),'Juzo did not reach rim safely')
    const carried=rescue.filter(q=>q.t>=grasp.t&&q.t<=upper.t),maxGap=Math.max(...carried.flatMap(v=>v.dist))

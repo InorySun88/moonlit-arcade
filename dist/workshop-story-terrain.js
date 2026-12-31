@@ -67,9 +67,14 @@ export function storyCrater(x,z,height){
 // floor. The lower terrain and visible ring share exactly one height mask.
 export function storyRescueMasonry(curtain,zones){
  const t=zones.get(752).cells.find(t=>t.u===52&&t.v===39)||zones.get(752).cells[0]
- const r={tile:t,x:-51.55,z:-389.3,rx:1.45,rz:1.60,depth:1.85,
-  bottom:{x:-51.55,y:-1.85,z:-389.3},climbBase:{x:-51.55,y:-1.85,z:-388.70},fujino:{x:-51.55,y:0,z:-387.02},reach:{x:-51.55,y:0,z:-387.65},
-  landing:{x:-51.55,y:0,z:-386.62},observer:{x:-53.6,y:0,z:-386.85}}
+ // The enlarged irregular crater (about 71% more opening area than R4)
+ // remains wholly inside this cell. Its steeper lower wall traps the actor;
+ // the near sandstone slope has a real bracing height for the pull.
+ const r={tile:t,x:-51.65,z:-389.15,rx:1.94,rz:2.04,depth:2.60,
+  bottom:{x:-51.65,y:-2.60,z:-389.15},climbBase:{x:-51.65,y:-2.60,z:-388.41},
+  brace:{x:-51.65,y:0,z:-387.665},fujino:{x:-51.65,y:0,z:-386.40},
+  landing:{x:-51.65,y:0,z:-386.22},observer:{x:-54.05,y:0,z:-386.75}}
+ r.brace.y=storyRescueFloor(r,r.brace.x,r.brace.z)
  curtain.storyRescue=t.storyRescuePit=r
 }
 const pitWobble=a=>1+.072*Math.sin(a*5+.6)+.052*Math.cos(a*7-.8)
@@ -85,8 +90,8 @@ export function storyRescueClear(r,x,z,radius,y){
  // bottom *does* support a standing rescue actor, and upper solid floor
  // is ordinary walkable terrain.
  const centre=storyRescueFloor(r,x,z)??0
- for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
-  const foot=storyRescueFloor(r,x+Math.cos(a)*radius,z+Math.sin(a)*radius)??0
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4,foot=storyRescueFloor(r,x+Math.cos(a)*radius,z+Math.sin(a)*radius)??0
   if(Math.abs(foot-centre)>.24)return false
  }
  return Math.abs(centre-y)<.26
@@ -129,8 +134,11 @@ function rescueScenery({layout,put,rock,m,cube}){
   put(i%4?rim:cube,m.stone,x,y+s*.12,z,s,.12+rnd()*.21,s*(.8+rnd()*.5),i%2?0x817b81:0x9c8b80,rnd()*3,(rnd()-.5)*.4,(rnd()-.5)*.4,85)
  }
  for(let i=0;i<12;i++){
-  const a=rnd()*6.28,k=.25+rnd()*.24,[x,y,z]=xyz(a,k),s=.07+rnd()*.15
-  put(rim,m.edge,x,y+.025,z,s,.07,s*.68,0x958b83,rnd()*3,0,0,65)
+  const a=rnd()*6.28,k=.25+rnd()*.24,[x,y,z]=xyz(a,k),s=.07+rnd()*.15,angle=rnd()*3
+  // Loose decorative chips stay scattered around the deep bottom, never
+  // overlay the actor's actual central foot plant or narrow ascent route.
+  if(Math.abs(x-r.x)<.50&&z>r.z-.36)continue
+  put(rim,m.edge,x,y+.025,z,s,.07,s*.68,0x958b83,angle,0,0,65)
  }
 }
 // Open hall before the quake; ruined interior dividers after it. Preserve

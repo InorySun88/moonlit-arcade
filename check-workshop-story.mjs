@@ -127,7 +127,9 @@ for(const {edge:e,kind}of hall){
   assert(Math.abs(m.floor(q.x,q.z,false,q.y)-q.y)<.01,'rescue anchor supported by actual height')
   assert(m.clear(q.x,q.z,.29,0,q.y),'rescue actor stands on true footing')
  }
- assert.equal(m.floor(r.bottom.x,r.bottom.z,false,0),-1.85)
+ assert.equal(m.floor(r.bottom.x,r.bottom.z,false,0),-2.60)
+ assert(r.rx>=1.9&&r.rz>=2&&r.depth>=2.6,'enlarged crater is real, not a camera effect')
+ assert(r.brace.y< -1.35&&r.brace.y> -1.65,'real inside grip support is reachable by both characters')
  const q={...r.fujino};for(let i=0;i<30;i++)m.walk(q,0,-.09,.29)
  assert(q.y>-.24,'walking cannot fall or glide down the unsupported rescue side')
  assert(m.walls.some(e=>e.storyFacade==='lower-corner'&&e.cell.fracture))

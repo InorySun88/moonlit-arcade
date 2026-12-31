@@ -352,7 +352,12 @@ export function buildMap(spec,previousForge=false){
   // A flight overhead has its rails on the landing, not in the outer wall's room below.
   const overhead=region?rise+.01:rise*.75
   function clear(x,z,r,eye=0,y,from){
-    if(chapter?.royal&&!eye&&baseAt(x,z,y)?.storyRescuePit&&!storyRescueClear(curtain.storyRescue,x,z,r,y??0))return false
+    if(chapter?.royal&&!eye&&curtain.storyRescue){
+      const tile=baseAt(x,z,y),pit=curtain.storyRescue
+      // The larger hole approaches the bay boundary. A foot centred in the
+      // neighbouring ground cell must not extend over an unsupported lip.
+      if((tile?.storyRescuePit||tile?.h===pit.tile.h&&Math.abs(y??0)<.26)&&!storyRescueClear(pit,x,z,r,y??0))return false
+    }
     if(chapter?.split&&!eye&&baseAt(x,z,y)?.id===85&&storyCrater(x,z,impactHeight))return false
     const deck=clockFrame?.at(x,z,y)
     if(deck&&!eye&&!clockFrame.at(x,z,y,r)&&(!deck.cell||Math.abs(z-deck.cell.z)>half))return false

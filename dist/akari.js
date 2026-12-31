@@ -15,6 +15,9 @@ export async function loadAkari(hero){
 
 const quat=()=>new T.Quaternion()
 const frame=(x,y)=>quat().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,V().crossVectors(x,y)))
+// Only the cuts that depart from right/left alternation. B is a simultaneous cut.
+// First-person wrists and both trails share these offsets. The duel still owns every hit.
+const contacts={weapon_daggers:'LR',arts_twilight_3:'B',arts_sleight_3:'B',arts_sleight_4:'LRR',arts_swarm_1:'RLRB',arts_twilight_8:'B'}
 
 export function akari(hero,model,gait=gaits.akari){
   const motion=wear(hero,model,gait),bones=motion.bones,hips=bones.pelvis
@@ -48,7 +51,19 @@ export function akari(hero,model,gait=gaits.akari){
   const mixer=new T.AnimationMixer(model),clip=model.animations[0]
   const flourish=mixer.clipAction(clip).setLoop(T.LoopOnce,1)
   let ready=0,gestureTime=null
-  const skin=characterModel('akari',hero.root,on=>{model.visible=!on}),stride=dress(skin,hero,gait,motion,nagiTravel)
+  // The first-person rig uses the same rigid steel and grip dimensions as the visible tier.
+  const skin=characterModel('akari',hero.root,on=>{
+    model.visible=!on
+    for(const a of arms){
+      const socket=skin.scene?.getObjectByName(a.blade.name)
+      if(socket===a.socket)continue
+      a.steel?.removeFromParent()
+      a.socket=socket
+      a.steel=socket?.getObjectByName(a.blade.name+'Steel')?.clone()
+      for(const part of a.blade.children)part.visible=!a.steel
+      if(a.steel)a.blade.add(a.steel)
+    }
+  }),stride=dress(skin,hero,gait,motion,nagiTravel)
   const rewind=skin.enablePracticeRetry()
   function attach(a,held){
     const {blade,hand,hold,bind,seat,sheathed}=a
@@ -78,9 +93,23 @@ export function akari(hero,model,gait=gaits.akari){
     pole.set(s,lerp(-.51,s<0?.19:-.18,raise),lerp(-1.1,-.38,raise))
     reachHand(a,close,pole)
   }
+  // Select this wrist's nearest contact without modifying the shared gesture.
+  function wristBeat(g,i,action){
+    const order=contacts[action?.id]
+    if(!g||!order||!skin.scene)return daggerBeat(g,i,.174)
+    let beat=-1
+    for(const {step,at} of action.hits){
+      const hand=g.single?'B':order[step]??(step%2?'L':'R')
+      if(hand==='B'||hand===(i?'L':'R')){
+        const delta=action.age-at
+        if(Math.abs(delta)<Math.abs(beat))beat=delta
+      }
+    }
+    return daggerBeat({...g,beat},0,.174)
+  }
   function strike(a,i,pose){
     const {s,clav}=a,g=pose.motionPose
-    const {lead,cut,reach,paired}=daggerBeat(g,i,.174),weight=g?.weight||0
+    const {lead,cut,reach,paired}=wristBeat(g,i,pose.castAction),weight=g?.weight||0
     const power=pose.cast||0,guard=pose.guard||0,wind=pose.wind||0
     const level=g?.move==='wheel'||g?.move==='spin'
     const arc=g?.move==='plunge'?-1:g?.move==='rise'?1:i?-1:1
@@ -95,7 +124,7 @@ export function akari(hero,model,gait=gaits.akari){
     wristAt.z+=hips.position.z+.069*guard-.049*power+.047*weight
     // Use the real target in the actor's turning frame. Keep the other knife
     // clear of the striking forearm, including on a paired cross cut.
-    offset.set(0,0,-a.blade.userData.tipCm*.01).applyQuaternion(wrist)
+    offset.set(0,0,-(a.socket||a.blade).userData.tipCm*.01).applyQuaternion(wrist)
     wristAt.lerp(offset.subVectors(aim,offset),reach)
     wristAt.y-=s*weight*.048*(paired?1:1-reach)
     wristAt.sub(offset.copy(a.hold).applyQuaternion(wrist))
@@ -174,10 +203,11 @@ export function akari(hero,model,gait=gaits.akari){
     hero.root.worldToLocal(aim.copy(point))
     pose(t,poseData,ready===1)
     for(const [i,a] of arms.entries()){
-      const edge=i?blade.second:blade,knife=a.blade
+      const edge=i?blade.second:blade,socket=a.socket||a.blade
+      const knife=poseData.eyeView?a.blade:socket
       knife.updateWorldMatrix(true,false)
-      edge.start.set(0,knife.userData.guardCm*.01,0).applyMatrix4(knife.matrixWorld)
-      edge.end.set(0,knife.userData.tipCm*.01,0).applyMatrix4(knife.matrixWorld)
+      edge.start.set(0,socket.userData.guardCm*.01,0).applyMatrix4(knife.matrixWorld)
+      edge.end.set(0,socket.userData.tipCm*.01,0).applyMatrix4(knife.matrixWorld)
     }
   }
   return {model,walk,combat,head:bones.head,family:'daggers',name:'朱里',portrait:'./art/akari.webp',reach:.91,sideStep:.36,
@@ -192,7 +222,7 @@ export function akari(hero,model,gait=gaits.akari){
     },
     cancelPreview(){if(!model.parent)skin.stop()},
     show(){
-      // The original skeleton still drives contacts and first-person hands.
+      // Keep the original first-person hand driver available during a tier change.
       model.visible=!modelTier;hero.root.add(model)
       skin.visible(true)
       if(!skin.scene)skin.start()

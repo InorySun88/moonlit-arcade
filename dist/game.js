@@ -526,7 +526,8 @@ async function boot(){
   let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave'),retiredDialog=$('retiredSaveGate')
   const retiredGate=bindRetiredSaveGate(retiredDialog,txt,()=>window.localStorage,()=>$('play').focus({preventScroll:true}))
-  const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open||retiredDialog.open
+  const tempest=$('tempest')
+  const covered=()=>tempest.open||regionLoading.active||phoneRotation.open||story.open||titleSave.open||retiredDialog.open
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
@@ -720,7 +721,7 @@ async function boot(){
     tour?.actor?.hide()
     caption('leaveTour',txt('End tour','结束参观'))
     tour=null
-    $('demoFace').hidden=$('leaveTour').hidden=$('guestPractice').hidden=$('demoFight').hidden=$('demoFlourish').hidden=true
+    $('demoFace').hidden=$('leaveTour').hidden=$('guestPractice').hidden=$('demoFight').hidden=$('demoFlourish').hidden=$('demoTempest').hidden=$('demoTrueTempest').hidden=true
   }
   function title(){
     if(demo)return location.replace(campaignURL(mode))
@@ -1741,7 +1742,7 @@ async function boot(){
     story.onclose=()=>{if(!story.open)exitForge();wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
     play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,
       fieldLocked:()=>climbStairs.active,partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
-    for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
+    for(const modal of [prefs,musicBox,chart,liftMenu,tempest,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.
       modal.onclose=()=>{wake();if(modal.id!=='practiceCharacters'&&!paused())graphics.focus({preventScroll:true})}
@@ -1765,6 +1766,8 @@ async function boot(){
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
       caption('demoFight',demo&&demo!=='akari'?txt('Practice · E','演武 · E'):txt('Daggers · E','双刀演武 · E'))
       caption('demoFlourish',txt('Butterfly','刀镡合蝶'))
+      caption('demoTempest',txt('Stormcross','岚影十字'))
+      caption('demoTrueTempest',txt('True Stormcross','真·岚影十字'))
       if(bladeTour)bladeLabels()
       caption('guestPractice',txt('Whip practice','返棘 · 试招')+(touch?'':' (E)'))
       caption('leaveTour',demo?txt('End demo','退出试演'):tour?.actor?txt('Exit demo','退出演示'):txt('End tour','结束参观'))
@@ -1806,6 +1809,25 @@ async function boot(){
     $('guestPractice').onclick=$('demoFight').onclick=()=>{
       if(bladeTour){release();closeup(true);bladeTour.attack();return}
       if(tourFighter&&tour&&!duel.active&&!paused())play.demonstrate(tourFighter)
+    }
+    $('demoTempest').onclick=$('demoTrueTempest').onclick=async e=>{
+      if(demo!=='akari'||!tour||duel.active||paused())return
+      const evolved=e.currentTarget===$('demoTrueTempest')
+      open(tempest)
+      if(!tempest.open)return
+      const controller=new AbortController(),status=tempest.querySelector('[role=status]')
+      tempest.addEventListener('close',()=>controller.abort(),{once:true})
+      caption('tempestTitle',evolved?txt('Akari · True Stormcross','朱里 · 真·岚影十字'):txt('Akari · Stormcross','朱里 · 岚影十字'))
+      tempest.querySelector('[type=submit]').textContent=txt('Close','关闭')
+      status.textContent=txt('Loading…','载入中…')
+      try{
+        const {perform}=await import('./akari-tempest.js')
+        if(!controller.signal.aborted)await perform(tempest,controller.signal,txt,evolved)
+      }catch(error){
+        if(controller.signal.aborted)return
+        status.textContent=txt('Could not load. Close to retry.','载入失败，请关闭后重试。')
+        console.warn('Stormcross',error)
+      }
     }
     $('demoFlourish').onclick=()=>{
       release()
@@ -2297,6 +2319,7 @@ async function boot(){
     if(standModel)$('demoFace').hidden=lion
     else if(demo==='tsubaki')$('guestPractice').hidden=false
     else { $('demoFight').hidden=false;$('demoFlourish').hidden=!tour.actor?.flourish }
+    $('demoTempest').hidden=$('demoTrueTempest').hidden=demo!=='akari'
     if(bladeTour)$('demoFight').hidden=$('demoFlourish').hidden=false
     player.copy(birth)
     heading=PI;yaw=-PI;pitch=-.025

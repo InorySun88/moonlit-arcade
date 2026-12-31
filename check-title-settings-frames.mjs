@@ -16,7 +16,7 @@ function section(a,b){
 let now=0,reads=0,seq=0,calls=0
 const queue=new Map(),observers=new Set(),dirty=new Set(),draws=[],altars=[],forges=[],forgeFrames=[],forgeReceipts=[],resizes=[],distances=[],canvas={size:'1280x720',fitted:'1280x720',stale:0}
 const reshape=()=>{canvas.size=canvas.size==='1280x720'?'1281x720':'1280x720'}
-const dialogs='preferences musicBox phoneRotation titleSave retiredSaveGate chart liftMenu awakening satchel sparring mirrorChoice'.split(' ')
+const dialogs='preferences musicBox phoneRotation titleSave retiredSaveGate chart liftMenu awakening satchel sparring mirrorChoice tempest'.split(' ')
 const nodes=new Map(),body={classList:{remove(){}}},inputs=['ev','quality','lens','cameraDistance','reflection','motion']
 class Observer{
   constructor(fn){this.fn=fn;this.targets=new Map();observers.add(this)}
@@ -42,7 +42,7 @@ const restoreReflection=baseline?'':section('  const reflectionKey=','  const di
 const restoreMotion=baseline?'':section('  const motionKey=','  let entrance=')
 const api=runInNewContext(`(()=>{
   const prefs=$('preferences'),phoneRotation=$('phoneRotation'),story=$('awakening'),titleSave=$('titleSave'),retiredDialog=$('retiredSaveGate'),
-    musicBox=$('musicBox'),chart=$('chart'),liftMenu=$('liftMenu'),distance=$('cameraDistance'),
+    musicBox=$('musicBox'),chart=$('chart'),liftMenu=$('liftMenu'),tempest=$('tempest'),distance=$('cameraDistance'),
     quality=$('quality'),reflection=$('reflection'),motion=$('motion'),reduced=false,key={shadow:{}}
   ${restoreReflection}
   ${restoreMotion}
@@ -162,6 +162,12 @@ if(!baseline&&src.includes("$('retiredSaveGate')")){
 }
 titlePrefs();settle();api.view('free');paused();notedResume(closePrefs);active()
 for(const view of ['free','walk']){api.view(view);titlePrefs();paused();closePrefs();active()}
+if(!baseline){
+  const film=el('tempest')
+  api.open(film);paused(60,'Stormcross parks the world')
+  pre=draws.length;reshape();api.resize();assert.equal(draws.length,pre,'no world redraw behind Stormcross')
+  notedResume(()=>film.close());firstStep(12);active()
+}
 // Every menu of a walk or a waiting battle parks the loop and resumes on the next frame.
 for(const id of ['musicBox','chart','liftMenu','satchel','sparring','mirrorChoice']){
   el(id).showModal();paused(60)

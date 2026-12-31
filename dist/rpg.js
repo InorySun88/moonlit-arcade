@@ -301,7 +301,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const from=street.zones.get(a).cells.find(t=>t.cell===c),to=street.zones.get(b).cells.find(t=>t.cell===d)
     const edge=street.arches.find(e=>e.cell===from&&e.other===to||e.cell===to&&e.other===from)
     const gate={from,to,x:(from.x+to.x)/2,z:(from.z+to.z)/2,h:from.h,width:a===56?7.6:4.51,
-      angle:from.x===to.x?0:Math.PI/2,get open(){return a===56&&s.zone===1&&s.node===48||!street.routeBlocked(from,to)}}
+      angle:from.x===to.x?0:Math.PI/2,get open(){
+        // Keep the broad ward's room-based retreat. For a narrow doorway use
+        // the occupied side of its plane, even when approaching via a side street.
+        // Tile centres stay on one side until a legal crossing; Continue can
+        // draw before the first enter(), in which case use the saved feet.
+        const p=location||place
+        const back=s.zone===1&&(a===56?s.node===b:p&&(p.x-this.x)*(to.x-from.x)+(p.z-this.z)*(to.z-from.z)>0)
+        return back?!street.routeBlocked(to,from):!street.routeBlocked(from,to)
+      }}
     if(edge)edge.routeGate=gate
     routeBars.push(gate)
   }
@@ -1802,7 +1810,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
     if(map.keep&&atWindSeal(location)){
       const already=s.roomExploration.keepWindSeal
-      const [en,text]=inspectWindSeal(s.roomExploration)
+      const [en,text]=inspectWindSeal(s.roomExploration,chapterOne(s))
       if(s.roomExploration.keepWindSeal!==already)save()
       return {ok:true,event:{en,text}}
     }
@@ -2049,7 +2057,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     get cacheSaveDeletion(){return cacheSaveDeletion},deleteCacheSave,get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get readFailed(){return storageReadFailed},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},
-    get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node)},
+    get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node,chapterOne(s))},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,observeStarBridge,canObserveForge,observeForge,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,

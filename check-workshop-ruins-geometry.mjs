@@ -1,3 +1,4 @@
+import {arcadeLip} from './dist/court-impact.js'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import{buildMap}from'./dist/area.js'
@@ -113,7 +114,8 @@ console.log('No alternate branch / released return ladder bypasses either origin
 // HUD failure was a valid uphill pose pointing back toward the lower entry.
 const {flightGuide,fallPose,fallProx,worldPoint}=await import('./dist/workshop-ruins-paths.js')
 const T=await import('./dist/vendor/three.js'),{buildCastle}=await import('./dist/castle.js'),{solidKit}=await import('./dist/geometry.js'),{lighting}=await import('./dist/light.js')
-const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dist/sculta.json',import.meta.url),'utf8'))),lights=lighting(stage,{}),castle=buildCastle(stage,m,kit,lights)
+const carving=new T.Texture() // Enable the live TEXTURED path without a WebGL upload.
+const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dist/sculta.json',import.meta.url),'utf8'))),lights=lighting(stage,{carving}),castle=buildCastle(stage,m,kit,lights)
 // The 899→922 return arm rises beneath the surviving Hall crossing. Probe
 // the actual near-LOD stone *and* its fractured trim; the 2F walkway also
 // has to remain traversable. Testing only the stair's centre misses the trim.
@@ -229,6 +231,11 @@ for(const f of m.curtain.ruins.flights)for(const [from,to]of [[f.low,f.high],[f.
 }
 console.log('All real switchbacks steer both directions from each foot, through the mid-deck and along the elbows.')
 
+const endpoint=t=>t.id+':'+(t.zone.cells.indexOf(t)+1)
+const expectedDrops=['987:1→956:1','944:2→915:3','940:4→910:6','910:3→881:3',
+  '924:1→892:2','865:1→830:3','927:1→898:2']
+if(m.curtain.ruins.clockFrame)expectedDrops.push('930:1→910:1')
+assert.deepEqual(m.curtain.ruins.drops.map(d=>endpoint(d.high)+'→'+endpoint(d.low)).sort(),expectedDrops.sort())
 for(const d of m.curtain.ruins.drops){
   const lip=fallPose(d,0),land=fallPose(d,1),q=p(d.high);
   assert(move(q,lip.x,lip.z,150),'blocked approach to drop '+d.high.id+'→'+d.low.id)
@@ -266,4 +273,161 @@ console.log('All authored single-direction ledges have a real collision-clear ru
   walk(tree.back.z-foot.z);assert.equal(m.at(foot.x,foot.z,foot.y),tree.back)
   walk(tree.trigger.z-foot.z);assert.equal(m.at(foot.x,foot.z,foot.y),tree.trigger)
   tree.open=false;tick(0)
+}
+
+// The old empty-rift fixture in check-outer-details exercises the intact plan.
+// Probe the culled batches and real walker of the current campaign here.
+{
+  const tree=W.tree
+  tree.open=false
+  castle.update(new T.Vector3(-12,12,-429),0)
+  stage.updateMatrixWorld(true)
+  const drawn=stage.children.filter(o=>o.visible&&o.isInstancedMesh&&(o.layers.mask&1))
+  for(const obj of drawn)obj.computeBoundingSphere()
+  const terrain=drawn.filter(o=>o.geometry.name.startsWith('Court · '))
+  // ORNAMENT samples UV directly. A missing attribute silently binds (0,0)
+  // in WebGL, so check the rendered batch, including its thin bevel faces.
+  const trim=terrain.find(o=>o.geometry.name==='Court · trim')
+  assert(trim?.material.defines.ORNAMENT&&trim.material.defines.TEXTURED)
+  assert.equal(trim.material.uniforms.pattern.value,carving)
+  const {position,uv}=trim.geometry.attributes
+  assert(uv?.itemSize===2&&uv.count===position.count,'Court trim needs one UV pair per vertex')
+  for(let i=0;i<position.count;i+=3){
+    const u=uv.getX(i),v=uv.getY(i)
+    const area=(uv.getX(i+1)-u)*(uv.getY(i+2)-v)-(uv.getY(i+1)-v)*(uv.getX(i+2)-u)
+    assert(Number.isFinite(area)&&Math.abs(area)>1e-8,'collapsed carving UV on face '+i/3)
+  }
+  const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0)
+  function height(x,z,meshes=terrain){
+    ray.set(new T.Vector3(x,48,z),down)
+    ray.far=88
+    return ray.intersectObjects(meshes,false)[0]?.point.y
+  }
+  const bay=m.zones.get(85).cells.find(t=>t.cell===16)
+  const bayHeight=height(bay.x,bay.z)
+  assert(Math.abs(bayHeight+2.07)<.001&&Math.abs(m.floor(bay.x,bay.z,false,bay.h)-bayHeight)<.001,'85/16 sunken paving and footing')
+  // Sweep the full strip, including both interfaces and the old slot ends.
+  for(let i=0;i<13;i++)for(let j=0;j<43;j++){
+    const x=-34.19+7.58*i/12,z=-436.99+37.98*j/42
+    assert(height(x,z)>-4.5&&!m.at(x,z,0),'foundation gap or shortcut '+[x,z])
+  }
+  for(let u=54;u<=58;u++){
+    const z=(1-u)*7.6
+    for(const x of [-33.7,-32,-30.4,-28,-26.9]){
+      assert(height(x,z)>-4.5,'open foundation at '+[x,z])
+      assert(!m.at(x,z,0),'foundation became a shortcut')
+    }
+    const q={x:-22.8,z,y:m.floor(-22.8,z,false,0)}
+    m.walk(q,-10,0)
+    assert(q.x>-26.6,'walked through west parapet')
+  }
+  // Sample the former gold coping and merlons in the actual draw list.
+  // The fallen courses still mark the collision edge, with clear gaps above.
+  let low=0,high=0
+  for(let i=0;i<76;i++){
+    const z=-436.75+i*.5,y=height(-26.71,z,drawn)
+    if(y<.69)low++
+    if(y>1)high++
+    assert(height(-27.1,z)>-.1,'missing visible rubble at '+z)
+    assert(!m.clear(-26.55,z,.29,0,0),'open plaza boundary at '+z)
+  }
+  assert(low>=24&&high>=6,'lost broken parapet silhouette')
+  const middle=height(-13,-448.4)
+  assert(middle<-8&&middle>-12)
+  for(const x of [-22,-14,-8,0,6]){
+    assert(height(x,-448.4)<-2)
+    for(const z of [-459.7,-437.1])assert(height(x,z)>-1)
+    for(const [z,dir] of [[-433.2,-1],[-463.6,1]]){
+      if(!m.at(x,z,0))continue
+      const q={x,z,y:m.floor(x,z,false,0)}
+      m.walk(q,0,dir*31,.29,journey.guardBoundary)
+      assert(dir===1?q.z<=-459.8:q.z>=-437,'walked onto closed crossing')
+    }
+  }
+  for(let x=-10;x<=10;x++)for(const sign of [-1,1]){
+    const z=sign===1?-463.6:-433.2,q={x,z,y:m.floor(x,z,false,0)}
+    m.walk(q,0,32*sign,.29,journey.guardBoundary)
+    assert(sign===1?q.z<=-459.8:q.z>=-437,'closed bank '+[x,z])
+  }
+  const lips=[]
+  for(const x of [-30,-22,-14,-8,0,5]){
+    let z=-437.1
+    while(z>-451&&height(x,z)>-1.5)z-=.25
+    assert(z>-451)
+    lips.push(z)
+  }
+  assert(Math.max(...lips)-Math.min(...lips)>1.5,'parallel scarp')
+  // The shot must now pass through the former wall, with masonry still at
+  // the sill. A broken facade in front of an intact box fails both cuts.
+  const eye=new T.Vector3(30.4,15.1,-402.8),aim=new T.Vector3(-33.81,6.05,-416.93)
+  ray.set(eye,aim.clone().sub(eye).normalize())
+  ray.far=eye.distanceTo(aim)+.7
+  assert(!ray.intersectObjects(drawn,false).some(h=>h.point.x<-33),'765/4 still intact')
+  assert(height(-35,-418,drawn)<5&&height(-40,-418,drawn)<5&&
+    height(-40.5,-418,drawn)>8,'cut back roof and surviving support')
+  ray.set(new T.Vector3(-32,1,-418),new T.Vector3(-1,0,0))
+  ray.far=2
+  assert(ray.intersectObjects(terrain,false).length,'missing sill')
+  // Sight through the missing outer courses; preserve the lower wall
+  // collision, 791's load-bearing deck and the three original room floors.
+  for(const [id,z] of [[765,-410.4],[765,-418],[773,-425.6],[776,-433.2]]){
+    ray.set(new T.Vector3(-32,5,z),new T.Vector3(-1,0,0))
+    ray.far=3
+    assert(!ray.intersectObjects(drawn,false).length,'restored wall box '+z)
+    const q={x:-38,y:0,z}
+    assert.equal(m.at(q.x,z,0).id,id)
+    assert(m.clear(q.x,z,.29,0,0))
+    m.walk(q,7.6,0)
+    assert(q.x<-34.2,'breach became a doorway '+z)
+    if(z===-410.4){
+      assert.equal(m.at(-38,z,8.96).id,791)
+      assert.equal(m.floor(-38,z,false,8.96),8.96)
+    }else{
+      assert(height(-35,z,drawn)<5,'intact eave '+z)
+      assert(Math.abs(height(-38,z,drawn))<.01,'occupied floor lost or covered '+z)
+    }
+  }
+  // Only the approaches stay at grade. The former centre line now crosses the bowl.
+  for(const t of [W.royal.back,W.outer.trigger,W.tree.back,m.at(0,-433.2,0)])
+    assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001,'moved a threshold')
+  assert(m.floor(0,-418,false,0)<-7)
+  for(let x=-2.5;x<=2.5;x+=.5){
+    const q={x,z:-433.2,y:m.floor(x,-433.2,false,0)}
+    m.walk(q,0,47,.29,journey.guardBoundary)
+    assert(q.z<-418,'straight through central fracture at '+x)
+  }
+  const paving=terrain.filter(o=>/paving|spall|plates|scour/.test(o.geometry.name))
+  // Follow both collapsed strips through every bay, excluding the existing
+  // fracture and observatory notch panels, which keep their own geometry.
+  for(const west of [true,false]){
+    let low=0,high=0,count=0
+    for(let j=0;j<(west?24:56);j++)for(let i=0;i<(west?16:7);i++){
+      const x=(west?-49.4:11.4)+.95*(i+.37),z=-437+.95*(j+.62)
+      if(west ? !m.at(x,z,0)?.courtDeck : x>=arcadeLip(58-(j>>3)))continue
+      const y=m.floor(x,z,false,0)
+      assert(Math.abs(y-height(x,z,paving))<.001,'split slab contact '+[x,z])
+      low=Math.min(low,y);high=Math.max(high,y)
+      if(Math.abs(y)>.25)count++
+    }
+    assert(count>70&&low<(west?-.95:-2.5)&&high>.45)
+  }
+  let min=0,max=0,damaged=0,deep=0
+  for(let j=0;j<56;j++)for(let i=0;i<40;i++){
+    const x=-26.6+(i+.32)*.95,z=-437+(j+.73)*.95
+    const y=m.floor(x,z,false,0)
+    min=Math.min(min,y);max=Math.max(max,y)
+    if(Math.abs(y)>=.2)damaged++
+    if(y<=-.4)deep++
+    assert(Math.abs(y-height(x,z,paving))<.001,'shoe height '+[x,z,y])
+  }
+  assert(min<-8&&max>.15)
+  assert(damaged>540&&deep>225,"court damage shrank to isolated pits")
+  tree.open=true
+  castle.update(new T.Vector3(0,2,-451),0)
+  for(const s of [-1,1])for(const z of [-456,-448.4,-440.8]){
+    assert(m.clear(s*1.069,z,.29,0,0))
+    assert(!m.clear(s*1.071,z,.29,0,0))
+  }
+  tree.open=false
+  console.log('Court floor range',min,max,'bowl',middle,'south lip',lips)
 }

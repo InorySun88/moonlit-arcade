@@ -206,7 +206,8 @@ function stonework(parts){
   }
   // Only a neighbouring floor can cap a room. The observatory's indoor
   // stairs and sight wells end under a roof unless the shell is broken.
-  const roof=t=>!t.ruinRoof&&!t.ruinBalcony&&
+  const tornBay=t=>royal(t)&&t.v===41&&(t.id===765&&t.u===56||t.id===773||t.id===776)
+  const roof=t=>!tornBay(t)&&!t.ruinRoof&&!t.ruinBalcony&&
     (!t.above||(royal(t)||observatory(t))&&t.above.h-t.h>9)&&
     (observatory(t)||!t.ruinShaft&&!t.ruinRoom)
   for(const zone of layout.zones.values()){
@@ -220,7 +221,7 @@ function stonework(parts){
       box(t.x,top+.23,t.z,8.36,.46,8.36,m.stone,slate,0,range)
     if(!decor[zone.id])continue
     for(const t of zone.cells){
-      if(t.above?.cut||t.ruinShaft||t.ruinRoof)continue
+      if(tornBay(t)||t.above?.cut||t.ruinShaft||t.ruinRoof)continue
       const cuts=t.above?.ruinCuts
       // Each diagonal reaches only as far as the first missing slab at either end.
       for(const a of sides){
@@ -329,6 +330,10 @@ function stonework(parts){
       box(x,h-drop/2-.16,z,7.61,drop,.81,m.stone,slate,r,144)
       box(x,h-.28,z,7.64,.42,1.08,m.trim,ash,r,86)
     }
+    // The stepped eastern shell includes the exposed ends of the cross walls.
+    if(tornBay(cell)&&(nx===1&&!other||nz===-1))continue
+    // Ground-floor breach below 791. Its playable upper slab stays intact.
+    if(royal(cell)&&cell.id===765&&cell.v===41&&cell.u===55&&nx===1&&!other)continue
     if(cell.zone.inside||other?.zone.inside){
       // Where a flight crosses this line overhead, wall and window end under its treads.
       const over=other&&layout.arches.find(a=>a.stair&&a.base>base&&a.base-base<9&&Math.abs(a.x-x)+Math.abs(a.z-z)<.01)
@@ -346,6 +351,8 @@ function stonework(parts){
       }
       continue
     }
+    // The shattered west parapet is in the court mesh. Keep its collision edges.
+    if(layout.curtain.ruins&&!other&&cell.id===85&&nx===-1&&cell.v===43&&cell.u>=54&&cell.u<=58)continue
     const wall=cell.id>=488,west=cell.x<0
     const p=front(put,x,h,z,r)
     p(cube,m.stone,0,.285,0,7.63,.57,.69,ash)

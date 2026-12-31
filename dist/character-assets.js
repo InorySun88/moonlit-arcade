@@ -13,7 +13,9 @@ export const characterAssets={
 }
 // Standalone portrait tours have authored facial clips, but no playable fallback rig.
 export const standingGuests={
-  sakuya:{english:'Sakuya',name:'雨宫朔夜',clips:['Idle','Expressions']},
+  fujino:{english:'Fujino',name:'藤乃',clips:['Lion Oath','Salute','Walk','Run','Draw','Guard','Cleave','Sweep','Rise','Recover','Oathbreaker']},
+  sakuya:{english:'Sakuya',name:'雨宫朔夜',clips:['Idle','Expressions','Walk','Run','katana_basic',
+    'katana_combo','katana_leap','katana_lotus_spark','katana_mirror_split','ThousandLeaves']},
   v7:{english:'Ritsu',name:'月城律',firstExpression:2,clips:['Tender','Severe','Mock','Disdain','Fury','Laugh','Shock','Grief']},
   makoto:{english:'Makoto',name:'月城真',firstExpression:5,clips:['E01','E02','E03','E04','E05','E06','E07','E08']}
 }

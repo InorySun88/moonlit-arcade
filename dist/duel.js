@@ -331,7 +331,7 @@ function readyToDefer(node,solo){
   for(const child of node.children)if(!readyToDefer(child,solo))return false
   return true
 }
-export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide,postGunner,takeCourtBoss}){
+export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide,postGunner,takeCourtBoss,renderer,audible}){
   let trip=campaign,bridge
   const resident=hero,weapons=new WeakMap(),clones=new Set()
   function weaponFor(fighter){
@@ -647,6 +647,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       for(const id of clip.lost)clones.delete(id)
       party.set([...clones])
     }
+    clip.preview?.dispose()
     if(clip.detail)ui.insert?.(false)
     if(clip.kind==='strike'){
       poise=clip.ready
@@ -767,8 +768,84 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     ui.boost(key,id,n,used,color)
     if(!used&&!sameBeat)audio.effect('boon')
   }
+  // Load only after the opening enemy has survived the player's turn, during the warning.
+  let rescue
+  async function prepareRescue(){
+    if(!renderer||!motion.checked||trip!==campaign||rescue||!active)return
+    const foe=[...actors.values()].find(a=>a.id==='court_ember'&&!a.image&&!a.gone)
+    if(!foe?.skin||!guide)return
+    const job=rescue={controller:new AbortController(),foe}
+    const {signal}=job.controller
+    try{
+      const [{lionOath}]=await Promise.all([import('./fujino/film.js'),guide.arrive(),foe.refreshSkin()])
+      if(signal.aborted)return
+      if(!guide.skin?.scene||!foe.skin.scene){job.failed=true;return}
+      job.shot=await lionOath(renderer,signal,foe.skin)
+      if(signal.aborted)job.shot.dispose()
+    }catch(error){
+      if(!signal.aborted){job.failed=true;console.warn('狮誓破阵读取失败',error)}
+    }
+  }
+  function stopRescue(){
+    if(!rescue)return
+    rescue.controller.abort()
+    rescue.shot?.dispose()
+    rescue=null
+    if(clip.kind==='rescue'&&clip.started)ui.rescueView(false)
+  }
+  function drawRescue(dt){
+    if(clip.kind!=='rescue')return false
+    const {shot,foe,failed}=rescue
+    if(!failed&&!shot&&performance.now()<clip.deadline)return true
+    if(clip.lastDrawn){skip();return false}
+    if(shot&&!clip.started){
+      // A saved, pending card already paid for its impact. Resume on that pose.
+      // Exclude time spent waiting for the portrait or the film assets.
+      clip.cursor=Math.min(shot.impacts.length-1,s().openingLesson.step-1)
+      age=shot.impacts[clip.cursor-1]||0
+    }else if(clip.started)age+=dt
+    let drawn=false,at=0
+    try{
+      if(shot&&guide.skin?.scene&&foe.skin.scene){
+        // Use elapsed time, not the movement simulation's capped frame step.
+        // Catch up without stepping over any sword contact, wall strike or
+        // closing image. A stalled device must never present the next card
+        // until this card's contact has been sampled.
+        const contact=shot.impacts[clip.cursor]??shot.closing[clip.closing||0]
+        at=Math.min(age,contact)
+        drawn=shot.draw(guide.skin,at,audible?.())
+      }
+    }catch(error){console.warn('狮誓破阵播放中断',error)}
+    if(!drawn){
+      if(clip.started)skip()
+      else{
+        const {events,action}=clip
+        stopRescue();clip=rest;locked=false
+        run(events,action)
+      }
+      return false
+    }
+    if(!clip.started){clip.started=true;ui.rescueView(true)}
+    if(at>=shot.impacts[clip.cursor])ui.rescueHit(++clip.cursor===shot.impacts.length)
+    else if(clip.cursor===shot.impacts.length&&at>=shot.closing[clip.closing||0]){
+      clip.closing=(clip.closing||0)+1
+      if(clip.closing===shot.closing.length)clip.lastDrawn=true
+    }
+    return true
+  }
+  function previewBurst(preview){
+    if(!active||locked||!trip.style||outcome)return false
+    scene.add(preview.layer)
+    clip={kind:'preview',detail:true,span:preview.span,preview}
+    locked=true;age=0;ui.insert?.(true)
+    return true
+  }
   function run(events,action){
     if(locked)return
+    if(rescue&&action.type==='assist'){
+      locked=true;age=0;clip={kind:'rescue',events,action,deadline:performance.now()+12000}
+      return
+    }
     forgetEntries()
     // A new input takes the target's actual settled facing, not a previous queue.
     for(const a of actors.values())delete a.thunderFacing
@@ -901,6 +978,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(nextOpponent){
+    stopRescue()
+    clip.preview?.dispose()
     const again=trip.style&&nextOpponent
     bridge?.release();bridge=null
     rewardFrames=0
@@ -976,6 +1055,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function skip(){
     if(!locked)return
+    if(clip.kind==='rescue'){
+      if(clip.started&&clip.cursor<rescue.shot.impacts.length)ui.rescueHit(true)
+      stopRescue()
+    }
     const resolved=skipThunderMarks()
     if(!resolved){
       if(clip.hopTo)anchor.copy(clip.hopTo)
@@ -1242,7 +1325,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(hide&&a.root.visible){a.hiddenForCut=true;a.root.visible=a.shadow.visible=false}
       if(!hide&&a.hiddenForCut){a.hiddenForCut=false;a.root.visible=a.shadow.visible=!a.gone}
     }
-    const wide=shoulder||staged||ally||cover||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
+    const wide=clip.preview||shoulder||staged||ally||cover||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
     const pov=!ending&&!cutIn&&!wide&&!landingCut&&!riseCut
     hero.firstPerson(pov)
     if(motionPose)motionPose.eyeView=pov
@@ -1580,7 +1663,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(locked||!trip.actor.previewGesture?.(clock,dt))trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
     }else blade.pose(clock,drive,fall,sheath,pivot,vine||motionPose,contactPoint,pose.trick,pose.offTrick,staged&&lashing(clip,age))
     if(staged)playStage(staged,facing)
-    trip.actor?.drawCast?.(clock,pose)
+    if(clip.preview){
+      model.rotation.y=PI+facing
+      model.position.copy(foe?.home||contactPoint).setY(0)
+      model.translateZ(-clip.preview.mark)
+    }else trip.actor?.drawCast?.(clock,pose)
     if(clones.size&&clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose,staged&&contactPoint)
     // Follow the head of a descending blow to the floor, after the body hit.
     if(clip.slam&&(blade.end.y<.41||age>clip.slam.at+.117)){
@@ -1932,6 +2019,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const bank=pov?-.034*arc.x*arc.weight:(.026*wind-.018*reach)*(clip.heavy||clip.dive?1:spin?-.81:0)
       camera.rotateZ(bank)
     }
+    if(clip.preview?.draw(age,camera,shadow,contactPoint,motion.checked)&&foe)foe.recoil=clock+.311
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     if(realRearShot&&rearFrame(rearWideFov)){
       lensAt.pos.copy(camera.position);lensAt.target.copy(target);lensAt.fov=camera.fov
@@ -1998,5 +2086,5 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }
-  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,prepareGarden,rehearseGarden,equip,begin,update,run,skip,close,pick}
+  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,prepareGarden,rehearseGarden,prepareRescue,drawRescue,equip,begin,update,run,previewBurst,skip,close,pick}
 }

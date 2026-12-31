@@ -1,3 +1,4 @@
+import {impactHeight} from './court-impact.js'
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
 import {surfaceY,unsupported} from './workshop-ruins-paths.js'
 import {region as ruinSector,ledges} from './workshop-ruins-plan.js'
@@ -241,6 +242,16 @@ export function buildMap(spec,previousForge=false){
     if(collapsed)curtain.ruins.previousForge=()=>buildMap(spec,true)
     if(collapsed&&cacheReturns)curtain.ruins.beforeCacheReturns=()=>buildMap({...spec,cacheReturns:false})
     curtain.intactPlan=()=>buildMap({...spec,ruinedWorkshops:false})
+    for(const id of [765,773,776])for(const t of zones.get(id).cells)
+      if((t.v===40||t.v===41)&&!t.fracture&&t.u>=56&&t.u<=58)t.courtDeck=true
+    // Five severed centre-to-centre links. Route the field guide around
+    // their shear faces; the actual footing still comes from impactHeight.
+    const court=zones.get(85).cells
+    for(const [a,b] of [[17,23],[18,24],[30,36],[33,39],[42,48]]){
+      const left=court[a-1],right=court[b-1]
+      ;(left.partition??=new Set()).add(right)
+      ;(right.partition??=new Set()).add(left)
+    }
   }
   // Keep the two warded pockets separate in walk and campaign-map checks.
   if(curtain)for(const [id,,,,,,,,,level] of west.rooms){
@@ -294,7 +305,10 @@ export function buildMap(spec,previousForge=false){
     return true
   }
   function walk(pos,dx,dz,r=.29,blocked){
-    const count=max(1,Math.ceil(Math.hypot(dx,dz)/.12))
+    // A tilted flag can add a 9 cm lip to a near 1:1 slope. Sample
+    // the court more finely without changing the permitted step height.
+    const pitch=curtain?.ruins&&baseAt(pos.x,pos.z,pos.y)?.id===85 ? .055 : .12
+    const count=max(1,Math.ceil(Math.hypot(dx,dz)/pitch))
     function valid(x,z){
       return at(x,z,pos.y)&&clear(x,z,r,0,pos.y,pos)&&abs(floor(x,z,false,pos.y)-pos.y)<.165&&!blocked?.(x,z,pos)
     }
@@ -319,6 +333,7 @@ export function buildMap(spec,previousForge=false){
         return lerp(step.h,base,tread&&!step.rubble&&!step.ruinRamp?Math.floor(t*step.count)/step.count:t)
       }
     }
+    if(curtain?.ruins&&(tile?.id===85||tile?.courtDeck))return impactHeight(x,z)
     return tile?.h??0
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])

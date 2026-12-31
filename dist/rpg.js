@@ -580,6 +580,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
           retainObservatoryPassage(wall,at,pose)
         }
       }
+      // Older court saves used y=0. Re-seat only that surface at the same
+      // horizontal position. Normal gate and furnishing validation still follows.
+      const foot=data.place
+      if(wall.ruins&&state.zone===0&&foot?.y===0&&
+         Number.isFinite(foot.x)&&Number.isFinite(foot.z)&&entry.at(foot.x,foot.z,0)?.id===state.node&&
+         (state.node===85||entry.at(foot.x,foot.z,0)?.courtDeck))
+        foot.y=entry.floor(foot.x,foot.z,false,0)
       if(wall.ruins&&data.forgeRevision===undefined)retainForge(data)
       for(const [at,p] of [[state.checkpoint,data.checkpoint],[state,data.place]]){
         if(valid(p,at,at===state.checkpoint))continue

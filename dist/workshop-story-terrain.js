@@ -1,3 +1,4 @@
+import * as T from './vendor/three.js'
 import {random,grid} from './geometry.js'
 
 // All phases refer to the same campaign geography. The temporary exterior
@@ -62,6 +63,76 @@ export function storyCrater(x,z,height){
   const radius=Math.hypot((x-2)/13.2,(z+420.5)/9.8)
   return radius<1.18&&height(x,z,true)<-2.15
 }
+// The first quake opens a real, steep-edged rescue pit in the 752:1
+// floor. The lower terrain and visible ring share exactly one height mask.
+export function storyRescueMasonry(curtain,zones){
+ const t=zones.get(752).cells.find(t=>t.u===52&&t.v===39)||zones.get(752).cells[0]
+ const r={tile:t,x:-51.55,z:-389.3,rx:1.45,rz:1.60,depth:1.85,
+  bottom:{x:-51.55,y:-1.85,z:-389.3},climbBase:{x:-51.55,y:-1.85,z:-388.70},fujino:{x:-51.55,y:0,z:-387.02},reach:{x:-51.55,y:0,z:-387.65},
+  landing:{x:-51.55,y:0,z:-386.62},observer:{x:-53.6,y:0,z:-386.85}}
+ curtain.storyRescue=t.storyRescuePit=r
+}
+const pitWobble=a=>1+.072*Math.sin(a*5+.6)+.052*Math.cos(a*7-.8)
+export function storyRescueFloor(r,x,z){
+ if(!r)return undefined
+ const dx=(x-r.x)/r.rx,dz=(z-r.z)/r.rz,s=Math.hypot(dx,dz)/pitWobble(Math.atan2(dz,dx))
+ if(s>=1)return undefined
+ return -r.depth*(s<=.5?1:2*(1-s))
+}
+export function storyRescueClear(r,x,z,radius,y){
+ if(!r||Math.abs(x-r.x)>r.rx*1.2+radius||Math.abs(z-r.z)>r.rz*1.2+radius)return true
+ // The steep edge cannot support a foot spanning the hole. The real flat
+ // bottom *does* support a standing rescue actor, and upper solid floor
+ // is ordinary walkable terrain.
+ const centre=storyRescueFloor(r,x,z)??0
+ for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+  const foot=storyRescueFloor(r,x+Math.cos(a)*radius,z+Math.sin(a)*radius)??0
+  if(Math.abs(foot-centre)>.24)return false
+ }
+ return Math.abs(centre-y)<.26
+}
+function rescueScenery({layout,put,rock,m,cube}){
+ const r=layout.curtain.storyRescue;if(!r)return
+ const t=r.tile,angles=Array.from({length:64},(_,i)=>i*2*Math.PI/64)
+ for(const sx of [-1,1])for(const sz of [-1,1]){
+  const a=Math.atan2((t.z+sz*3.8-r.z)/r.rz,(t.x+sx*3.8-r.x)/r.rx)
+  angles.push((a+2*Math.PI)%(2*Math.PI))
+ }angles.sort((a,b)=>a-b)
+ const xyz=(a,s)=>{const x=Math.cos(a)*r.rx,z=Math.sin(a)*r.rz
+  if(s===2){const k=Math.min(Math.abs(x)<1e-8?Infinity:x>0?(t.x+3.8-r.x)/x:(t.x-3.8-r.x)/x,Math.abs(z)<1e-8?Infinity:z>0?(t.z+3.8-r.z)/z:(t.z-3.8-r.z)/z);return [r.x+x*k,0,r.z+z*k]}
+  const k=pitWobble(a)*s,X=r.x+x*k,Z=r.z+z*k;return [X,storyRescueFloor(r,X,Z)??0,Z]
+ }
+ function surface(name,rings,material,tints){
+  const p=[],uv=[],colors=[]
+  const add=(a,tint)=>{p.push(...a);uv.push(a[0]/7.6,a[2]/7.6);colors.push(...tint)}
+  for(let i=0;i<angles.length;i++){
+   const a=angles[i],b=angles[(i+1)%angles.length]
+   for(let k=1;k<rings.length;k++){
+    const q=xyz(a,rings[k-1]),v=xyz(b,rings[k-1]),w=xyz(b,rings[k]),z=xyz(a,rings[k])
+    const tint=tints?[(i%3)*.04+.72,.72,.73]:[1,1,1]
+    for(const a of [q,v,w,q,w,z])add(a,tint)
+   }
+  }
+  const g=new T.BufferGeometry();g.name=name;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingBox();const centre=g.boundingBox.getCenter(new T.Vector3());g.translate(-centre.x,-centre.y,-centre.z)
+  put(g,material,centre.x,centre.y,centre.z,1,1,1,0xffffff,0,0,0,118)
+ }
+ // Exactly fill the old tile outside the irregular opening; no old slab
+ // floats across the hole. The inner floor is a separate lower support.
+ surface('Story rescue · broken tile rim',[1,2],m.floor)
+ surface('Story rescue · excavated stone sides',[.5,.71,.86,1],m.stone,true)
+ surface('Story rescue · lower floor',[0,.5],m.floor)
+ const rnd=random(7612),rim=rock.clone();rim.name='Story rescue · scattered broken masonry'
+ for(let i=0;i<37;i++){
+  const a=rnd()*2*Math.PI,k=.91+rnd()*.15,[x,y,z]=xyz(a,k),s=.10+rnd()*.25
+  // Keep the south pulling lip/landing clear of extra decoration.
+  if(z>r.z+1.1&&Math.abs(x-r.x)<.76)continue
+  put(i%4?rim:cube,m.stone,x,y+s*.12,z,s,.12+rnd()*.21,s*(.8+rnd()*.5),i%2?0x817b81:0x9c8b80,rnd()*3,(rnd()-.5)*.4,(rnd()-.5)*.4,85)
+ }
+ for(let i=0;i<12;i++){
+  const a=rnd()*6.28,k=.25+rnd()*.24,[x,y,z]=xyz(a,k),s=.07+rnd()*.15
+  put(rim,m.edge,x,y+.025,z,s,.07,s*.68,0x958b83,rnd()*3,0,0,65)
+ }
+}
 // Open hall before the quake; ruined interior dividers after it. Preserve
 // the same horizontal collision footprints / directed routes as #584, but
 // replace intact wall height and portal lintels with real collapsed stone.
@@ -115,7 +186,7 @@ function hallScenery({layout,put,rock,m,cube}){
 }
 export function storyFrontScenery({layout,put,rock,m,cube}){
   const gate=layout.curtain.storyEntrance
-  if(layout.curtain.story.royal)hallScenery({layout,put,rock,m,cube})
+  if(layout.curtain.story.royal){hallScenery({layout,put,rock,m,cube});rescueScenery({layout,put,rock,m,cube})}
   const rand=random(6103)
   if(layout.curtain.story.royal){
     const s=layout.arches.find(e=>e.stair?.rubble&&e.other.id===489)?.stair

@@ -21,8 +21,8 @@ if(!process.argv[2]){for(const mode of ['challenge','all-cards']){const res=spaw
 const read=n=>fs.readFileSync('./dist/'+n,'utf8')
 const {createJourney,restoreCell,saveSlot}=await import('./dist/rpg.js')
 const data=JSON.parse(read('area.json')),world=JSON.parse(read('rules/world-map.json')),kit=solidKit(JSON.parse(read('sculta.json')))
-assert.deepEqual([...workshopBeforeCue],['royal-tremor','distant-warning','diverge','front-gate-impact'])
-for(const [id,i,speaker]of [['royal-fall',0,'fujino'],['party-strike',0,'sosuke'],['party-strike',1,'fujino'],['astrology-front-strike',0,'fujino']]){
+assert.deepEqual([...workshopBeforeCue],['royal-tremor','distant-warning','diverge','front-gate-impact','cooperative-rescue'])
+for(const [id,i,speaker]of [['royal-fall',0,'fujino'],['juzo-rescue',1,'fujino'],['party-strike',0,'sosuke'],['party-strike',1,'fujino'],['astrology-front-strike',0,'fujino']]){
  const row=workshopScenes[id][i];assert.equal(row[0],speaker);assert(workshopBeforeCue.has(row[3]))
 }
 const mode=process.argv[2]||'challenge',db=new Map(),store={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v)}
@@ -32,7 +32,19 @@ function tile(id,n=1){const t=j.map.zones.get(id).cells.find(t=>t.cell===n);asse
 const mounts=new WeakSet()
 function mountMap(m){
  if(mounts.has(m))return
- const scene=new T.Scene();m.baseBlocks=m.blocks.length;buildCastle(scene,m,kit,lighting(scene,{carving:new T.Texture()}));mounts.add(m)
+ const scene=new T.Scene();m.baseBlocks=m.blocks.length;const world=buildCastle(scene,m,kit,lighting(scene,{carving:new T.Texture()}));mounts.add(m)
+ if(m.workshopPhase===1){
+  const r=m.curtain.storyRescue,c=new T.PerspectiveCamera(48,850/478,.12,2620)
+  c.position.set(r.x,4,r.z+3.8);c.lookAt(r.x,-1,r.z);c.updateProjectionMatrix();c.updateMatrixWorld()
+  world.update(c.position,0,c,0);scene.updateMatrixWorld(true)
+  for(const [p,name]of [[r.bottom,'lower floor'],[r.climbBase,'lower floor'],[r.fujino,'broken tile rim']]){
+   const ray=new T.Raycaster(new T.Vector3(p.x,3,p.z),new T.Vector3(0,-1,0))
+   const hit=ray.intersectObjects(scene.children,true)[0]
+   assert(hit?.object.geometry?.name.includes(name),'the actual visible pit cannot be covered by the former foundation')
+   assert(Math.abs(hit.point.y-p.y)<.01,'render/collision pit floor mismatch')
+   assert(Array.from(hit.object.geometry.attributes.position.array).every(Number.isFinite),'rescue mesh finite')
+  }
+ }
  scene.clear();global.gc?.()
 }
 const mount=()=>mountMap(j.map)
@@ -97,6 +109,7 @@ const early=tile(38);p=at(early.x,early.z);j.enter(p,0);j.save(p,0)
 continueAt();j.enter(p,0)
 assert.equal(j.map.workshopPhase,0)
 assert(j.map.arches.some(e=>e.openHall)&&!j.map.curtain.storyHallPieces,'before damage has a true open hall')
+assert(!j.map.curtain.storyRescue&&j.map.zones.get(843).cells.some(t=>t.v===41),'intact version retains the upper bays and solid ground')
 const fork=tile(754);assert(walkTo(fork.x,fork.z),'actual 38→754 first fork');assert.equal(j.enter(p,0).workshop,'royal-fall');finish('royal-fall')
 const hall=j.map.curtain.storyHallPieces
 assert.equal(hall.filter(e=>e.kind==='wall').length,25);assert.equal(hall.filter(e=>e.kind==='portal').length,25)
@@ -106,6 +119,22 @@ for(const {edge:e,kind}of hall){
  else assert(e.storyHallJambs.every(b=>b.top===2.75),'collapsed portal jambs should not retain an invisible full-height wall')
 }
 
+// The first quake alone produces the actual rescue hole, not an overlay.
+{
+ const m=j.map,r=m.curtain.storyRescue
+ assert.equal(r.tile.id,752);assert.equal(r.tile.cell,1)
+ for(const q of [r.bottom,r.climbBase,r.fujino,r.landing,r.observer]){
+  assert(Math.abs(m.floor(q.x,q.z,false,q.y)-q.y)<.01,'rescue anchor supported by actual height')
+  assert(m.clear(q.x,q.z,.29,0,q.y),'rescue actor stands on true footing')
+ }
+ assert.equal(m.floor(r.bottom.x,r.bottom.z,false,0),-1.85)
+ const q={...r.fujino};for(let i=0;i<30;i++)m.walk(q,0,-.09,.29)
+ assert(q.y>-.24,'walking cannot fall or glide down the unsupported rescue side')
+ assert(m.walls.some(e=>e.storyFacade==='lower-corner'&&e.cell.fracture))
+ assert(m.walls.filter(e=>e.storyFacade).length>=7)
+ assert(!m.zones.get(843).cells.some(t=>t.v===41),'outermost two crown cells are actually absent from the ruined upper deck')
+ assert(m.zones.get(843).cells.filter(t=>t.v===40).every(t=>t.fracture?.nx===1),'irregular floor fracture shared by collision and rendering')
+}
 assert.equal(approach(752).workshop,'juzo-rescue');finish('juzo-rescue')
 // #590's actual 773 switch must remain available with both story routes.
 // Only the first alternative uses the optional gallery view.
@@ -152,6 +181,26 @@ assert.equal(j.workshopStory.juzoArrived,true)
 // Follow the SAME route and exact waypoint API used by the shipping
 // arrow and minimap; no centre-to-centre walk into the crater, no teleport.
 assert.equal(j.map.at(p.x,p.z,p.y).cell,34)
+// Independent reviewer reproduced three reachable lateral deviations from the
+// canonical path. Walk into each from its actual projection; use the shipping
+// arrows through real collision, not a teleport or a re-created route.
+for(const [ax,az,bx,bz] of [[-10.29,-422.9836,-9.911295,-422.657130],[-.8584,-433.3196,-.5480485,-432.927577],[2.06,-435.63,2.370351,-435.237977]]){
+ const m=j.map,q=at(ax,az),target=m.curtain.storyEntrance.cell,tree=wallDirections(m,target)
+ const reach=(x,z)=>{
+  const d=Math.hypot(x-q.x,z-q.z),f=Math.min(1,.08/d)
+  if(d>.001)m.walk(q,(x-q.x)*f,(z-q.z)*f,.29)
+ }
+ for(let k=0;k<12&&Math.hypot(q.x-bx,q.z-bz)>.01;k++)reach(bx,bz)
+ assert(Math.hypot(q.x-bx,q.z-bz)<.026,'half-metre deviation genuinely reachable')
+ let steps=0
+ for(;steps<1500&&(m.at(q.x,q.z,q.y).id!==85||Math.hypot(q.x-m.curtain.storyEntrance.x,q.z-m.curtain.storyEntrance.z)>=4.05);steps++){
+  const t=m.at(q.x,q.z,q.y),path=tree.get(t),points=storyCourtPoints(path,q)
+  assert(points?.length,'off-centre guidance lost at '+JSON.stringify(q))
+  const aim=wallAim(q,t,path.to,path);assert.deepEqual(aim,points[0]);const old={...q};reach(aim.x,aim.z)
+  assert(Math.hypot(q.x-old.x,q.z-old.z)>.0001,'off-centre guidance hit stone at '+JSON.stringify(old))
+ }
+ assert(steps<1500,'off-centre guide must reach actual front-door vicinity')
+}
 let walked=0,reloaded=false,course=new Set(),way
 function assertRadar(m,t,tree,points){
  const strokes=[],noop=()=>{};let lines=[]

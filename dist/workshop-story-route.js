@@ -41,7 +41,10 @@ export function storyCourtDetour(map,destination){
     }
   }
   for(let i=0;i<entries.length-1;i++)entries[i].next=entries[i+1].tile
-  route={map,points,lengths,entries,byCell,blocks:map.blocks.length,last:map.blocks.at(-1),joins:new Map(),
+  // A foot approaching a diagonal bend can enter an adjoining cell that the
+  // centre-line never crosses. Give such cells the same physical route, not
+  // the ordinary room-centre arrow. No centre connector is assumed safe.
+  route={map,points,lengths,entries,byCell,blocks:map.blocks.length,last:map.blocks.at(-1),plans:new WeakMap(),
     safe(a,b){
       // Other 85 cells may guide to the known detour via an actual safe
       // centre connector. No false centre link is offered through the pit.
@@ -49,6 +52,15 @@ export function storyCourtDetour(map,destination){
       if(!edges.has(key))edges.set(key,straight(map,point(map,a.x,a.z),point(map,b.x,b.z),.29))
       return edges.get(key)
     }}
+  for(const t of map.zones.get(85).cells){
+    if(byCell.has(t))continue
+    const best=projection(route,t)
+    if(best.gap>7.6)continue
+    const e=entries.find(e=>e.end>=best.s)||entries.at(-1)
+    const alias={tile:t,start:e.start,end:e.end,index:e.index,next:e.tile}
+    route.byCell.set(t,alias)
+  }
+  route.aliases=[...byCell.values()].filter(e=>!entries.includes(e))
   cached.set(map,route)
   return route
 }
@@ -60,38 +72,60 @@ function atProgress(route,s){
   const i=segmentAt(route,s),a=route.points[i-1],b=route.points[i],u=clamp((s-route.lengths[i-1])/(route.lengths[i]-route.lengths[i-1]),0,1)
   return point(route.map,a.x+(b.x-a.x)*u,a.z+(b.z-a.z)*u)
 }
-export function storyCourtPoints(path,p){
-  const route=path?.storyDetour,e=path?.storyInterval
-  if(!route||!e||!p)return null
-  const low=Math.max(0,e.start-.15),high=Math.min(route.lengths.at(-1),e.end+.15)
+function projection(route,p){
   let best
   for(let i=1;i<route.points.length;i++){
     const a=route.points[i-1],b=route.points[i],base=route.lengths[i-1],d=route.lengths[i]-base
-    if(route.lengths[i]<low||base>high)continue
-    const u=clamp(((p.x-a.x)*(b.x-a.x)+(p.z-a.z)*(b.z-a.z))/(d*d),Math.max(0,(low-base)/d),Math.min(1,(high-base)/d))
+    const u=clamp(((p.x-a.x)*(b.x-a.x)+(p.z-a.z)*(b.z-a.z))/(d*d),0,1)
     const s=base+d*u,q=atProgress(route,s),gap=distance(p,q)
     if(!best||gap<best.gap-1e-6||Math.abs(gap-best.gap)<1e-6&&s>best.s)best={s,q,gap}
   }
-  if(!best)return []
-  const out=[]
-  if(best.gap>.10){
-    // A saved player can be off the guidance line yet in the same cell.
-    // Find a real local connector once per small location bin; if rubble
-    // blocks every candidate no arrow is drawn through it.
-    const id=e.index+':'+Math.round(p.x*8)+','+Math.round(p.z*8)
-    let join=route.joins.get(id)
-    if(join===undefined){
-      const candidates=[best.s]
-      for(let s=low;s<=high;s+=.28)candidates.push(s)
-      candidates.sort((a,b)=>distance(p,atProgress(route,a))-distance(p,atProgress(route,b)))
-      join=candidates.find(s=>straight(route.map,p,atProgress(route,s)))??false
-      // Bound memory under repeated exploration of this temporary phase.
-      if(route.joins.size>512)route.joins.clear()
-      route.joins.set(id,join)
+  return best
+}
+const gapFrom=(p,a,b)=>{
+  const d=distance(a,b),u=d?clamp(((p.x-a.x)*(b.x-a.x)+(p.z-a.z)*(b.z-a.z))/(d*d),0,1):0
+  return Math.hypot(p.x-a.x-(b.x-a.x)*u,p.z-a.z-(b.z-a.z)*u)
+}
+function remaining(route,s){return route.points.filter((q,i)=>route.lengths[i]>s+.025)}
+function connect(route,p){
+  const best=projection(route,p),end=route.lengths.at(-1),high=Math.min(end,best.s+3.2),low=Math.max(0,best.s-3.2)
+  // On the measured route, keep every actual bend rather than cut corners.
+  if(best.gap<.10){const out=remaining(route,best.s);if(!out.length||straight(route.map,p,out[0]))return out}
+  const options=[best.s,high,low,...route.lengths.filter(s=>s>=low&&s<=high)]
+  for(let s=high;s>=low;s-=.20)options.push(s)
+  const check=(from,s)=>{const q=atProgress(route,s),tail=remaining(route,s);return straight(route.map,from,q)&&(!tail.length||straight(route.map,q,tail[0]))}
+  options.sort((a,b)=>b-a)
+  for(const s of options)if(check(p,s))return [atProgress(route,s),...remaining(route,s)]
+  // A player may already be on the far side of a jutting fragment. Find a
+  // short, physically walked connector to the measured line. Search only
+  // nearby standing positions, never teleport, modify terrain or write state.
+  const pitch=.32,limit=15,queue=[{x:p.x,y:p.y,z:p.z,u:0,v:0,prev:null}],seen=new Set(['0,0'])
+  for(let i=0;i<queue.length&&i<650;i++){
+    const from=queue[i],b=projection(route,from)
+    if(i&&b.gap<1.1&&check(from,b.s)){
+      const join=[];for(let n=from;n.prev;n=n.prev)join.push(n)
+      return [...join.reverse().map(({x,y,z})=>({x,y,z})),atProgress(route,b.s),...remaining(route,b.s)]
     }
-    if(join===false)return []
-    best.s=join;out.push(atProgress(route,join))
+    for(const [du,dv] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
+      const u=from.u+du,v=from.v+dv,key=u+','+v
+      if(Math.abs(u)>limit||Math.abs(v)>limit||seen.has(key))continue
+      const q=point(route.map,p.x+u*pitch,p.z+v*pitch)
+      if(!straight(route.map,from,q))continue
+      seen.add(key);queue.push({...q,u,v,prev:from})
+    }
   }
-  for(let i=1;i<route.points.length;i++)if(route.lengths[i]>best.s+.06)out.push(route.points[i])
-  return out
+  return []
+}
+export function storyCourtPoints(path,p){
+  const route=path?.storyDetour,e=path?.storyInterval
+  if(!route||!e||!p)return null
+  let plan=route.plans.get(p)
+  // Keep a connector as the actor walks it. Recomputing nearest curve on
+  // each frame can flip across a convex turn, walking in a loop. Replan only
+  // after a real deviation, or on a new actor/map loaded from Continue.
+  if(!plan||plan.points.length&&gapFrom(p,plan.start,plan.points[0])>.32||!plan.points.length&&distance(p,plan.start)>.32){
+    plan={start:{...p},points:connect(route,p)};route.plans.set(p,plan)
+  }
+  while(plan.points.length&&distance(p,plan.points[0])<.045){plan.start=plan.points.shift()}
+  return plan.points
 }

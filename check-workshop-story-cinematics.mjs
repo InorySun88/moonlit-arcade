@@ -41,7 +41,7 @@ globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
 const network=globalThis.fetch
 globalThis.fetch=(url,options)=>String(url)==='./art/sosuke-gale.bin'?Promise.resolve(new Response(asset('sosuke-gale.bin'))):network(url,options)
 T.TextureLoader.prototype.loadAsync=async()=>new T.Texture()
-const skin=(id,host)=>characterModel(id,host,undefined,undefined,actualRead,()=>id==='sosuke'&&process.env.WORKSHOP_SOSUKE_FULL?'full':'lite')
+const skin=(id,host)=>characterModel(id,host,undefined,undefined,actualRead,()=>((id==='sosuke'&&process.env.WORKSHOP_SOSUKE_FULL)||(['juzo','fujino'].includes(id)&&process.env.WORKSHOP_RESCUE_FULL))?'full':'lite')
 const queue=Object.values(workshopScenes).flat().map(row=>row[3]).filter(Boolean)
 const info=[],impacts=['royal-tremor','show-first-impact','diverge','front-gate-impact']
 const phases=[0,1,4,5,6,7,9]
@@ -49,6 +49,30 @@ const getMap=(phase)=>{if(!phases.includes(phase))throw Error('Unexpected QA pha
 const cell=(m,n)=>{const r=m.zones.get(n).cells[0];return new T.Vector3(r.x,r.h,r.z)}
 const at=(m,x,z,h=0)=>new T.Vector3(x,m.floor(x,z,false,h),z)
 const near=(p,x,z,tol=.035)=>Math.hypot(p.x-x,p.z-z)<tol
+// Representative actual skinned vertices from each boot sole, sampled by
+// authored bind-plane height; the bone origin alone is not sphere contact.
+function soles(root){
+ const sets=[]
+ for(const side of ['rightfoot','leftfoot']){
+  let foot;root.traverse(b=>{if(b.isBone&&b.name.toLowerCase().replace(/[^a-z]/g,'')===side)foot=b})
+  const rows=[]
+  root.traverse(mesh=>{
+   if(!mesh.isSkinnedMesh)return
+   const id=mesh.skeleton.bones.indexOf(foot);if(id<0)return
+   const {position,skinIndex,skinWeight}=mesh.geometry.attributes
+   for(let i=0;i<position.count;i++){
+    let weight=0;for(let k=0;k<4;k++)if(skinIndex.getComponent(i,k)===id)weight+=skinWeight.getComponent(i,k)
+    if(weight<.965)continue
+    const v=new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.bindMatrix)
+    rows.push({v,mesh,i})
+   }
+  })
+  rows.sort((a,b)=>a.v.y-b.v.y);assert(rows.length>5)
+  const ymin=rows[0].v.y,selected=rows.filter(r=>r.v.y<ymin+.035)
+  sets.push(selected.filter((r,i)=>i%Math.ceil(selected.length/16)===0))
+ }
+ return sets
+}
 async function until(check){const start=Date.now();while(!check()){if(Date.now()-start>12000)throw Error('cast load timed out');await new Promise(r=>setTimeout(r,1))}}
 const wallEye=new T.Vector3(-24.6,32.98,-375)
 // The real trigger accepts an approach *anywhere* in a 2.2m disk. A route
@@ -65,12 +89,12 @@ function approachEdges(){
  }
  map=getMap(1);const door=cell(map,752)
  for(const x of [-3.4,-2,-1,0,1,2,3.4])for(const z of [-3.4,-2,-1,0,1,2,3.4]){
-  const p=at(map,door.x+x,door.z+z);if(!map.clear(p.x,p.z,.29,p.y+1.6,p.y))continue
+  const p=at(map,door.x+x,door.z+z);if(Math.abs(p.y)>.08||!map.clear(p.x,p.z,.29,0,p.y))continue
   let finished=0,error
   assert(cin.play('cooperative-rescue',{map,player:p,onComplete(){finished++},onError(e){error=e}}));cin.skip()
   assert.ifError(error);assert.equal(finished,1);rescues++
  }
- cin.dispose();console.log(JSON.stringify({approaches:ok,rescues}));assert(ok>=90&&rescues>=12)
+ cin.dispose();console.log(JSON.stringify({approaches:ok,rescues}));assert(ok>=90&&rescues>=9)
 }
 async function run({reduced=false,skipping=false,all=true}={}){
  let m=getMap(0),logs=[],arrivals=[],q,quenched=0,realRows=0
@@ -104,6 +128,7 @@ async function run({reduced=false,skipping=false,all=true}={}){
  async function shot(cue,options,doSkip=skipping){
   q={completed:0,error:null};let t=0,rows=0,previous,marks=[],count=[]
   const expected=[4.36666667,5.2,6.1,8.96666667]
+  const rescue=[];let bootRows;const bone=(r,key)=>{let hit;r.traverse(b=>{if(b.isBone&&b.name.toLowerCase().replace(/[^a-z]/g,'')===key)hit=b});assert(hit,key);return hit.getWorldPosition(new T.Vector3())}
   assert(cin.play(cue,args(cue,options)),'start '+cue);assert(!cin.play(cue,args(cue)))
   if(doSkip){assert(cin.skip());await Promise.resolve()}
   else{
@@ -117,6 +142,19 @@ async function run({reduced=false,skipping=false,all=true}={}){
     if(cue==='point-actual-slope'&&t>1.65&&t<1.73){
      const e=new T.Vector3(7.6,1.62,-452.8),mid=new T.Vector3(-41.53,27.96,-377.84)
      assert(cam.position.distanceTo(e)<.025);assert(cam.getWorldDirection(new T.Vector3()).angleTo(mid.sub(e))<.004)
+    }
+    if(cue==='cooperative-rescue'){
+     const f=scene.getObjectByName('Workshop story fujino'),j=scene.getObjectByName('Workshop story juzo')
+     const a=bone(f,'righthand'),b=bone(j,'lefthand'),d=bone(f,'lefthand'),e=bone(j,'righthand')
+     const dist=[a.distanceTo(b),d.distanceTo(e)]
+     const feet=[bone(f,'rightfoot'),bone(f,'leftfoot'),bone(j,'rightfoot'),bone(j,'leftfoot')].map(v=>v.y-m.floor(v.x,v.z,false,v.y))
+     if(!bootRows)bootRows=[...soles(f),...soles(j)]
+     scene.updateMatrixWorld(true)
+     const bootMin=bootRows.map(set=>Math.min(...set.map(({mesh,i})=>{
+      const v=mesh.getVertexPosition(i,new T.Vector3()).applyMatrix4(mesh.matrixWorld)
+      return v.y-m.floor(v.x,v.z,false,v.y)
+     })))
+     rescue.push({t,x:j.position.x,z:j.position.z,y:j.position.y,dist,feet,bootMin})
     }
     if(cue==='gale-burst'){
      const layer=scene.getObjectByName('GaleBurst')
@@ -140,6 +178,21 @@ async function run({reduced=false,skipping=false,all=true}={}){
   assert.ifError(q.error);assert.equal(q.completed,1,cue);assert(!cin.active)
   assert(scene.children.length===1&&hero.root.parent===scene,'leaked prop/cast');assert(camP.distanceTo(cam.position)<1e-7&&camQ.angleTo(cam.quaternion)<1e-6)
   assert.equal(cam.fov,57);if(cue==='gale-burst'&&!doSkip){assert.equal(marks.length,4);assert(Math.abs(t-11)<.04);info.push({tier:process.env.WORKSHOP_SOSUKE_FULL?'full':'lite',marks,particles:count})}
+  if(rescue.length){
+   const first=rescue[0],last=rescue.at(-1),grasp=rescue.find(q=>q.y< -1.35&&q.dist.every(d=>d<.095)),upper=rescue.find(q=>q.y>-.025&&q.dist.every(d=>d<.095))
+   assert(Math.abs(first.y+1.85)<.015,'Juzo did not start at the actual bottom')
+   assert(grasp&&upper&&upper.t>grasp.t,'Juzo must have both wrists met before exiting and as he climbs')
+   assert(Math.abs(last.y)<.015&&near(last,m.curtain.storyRescue.landing.x,m.curtain.storyRescue.landing.z),'Juzo did not reach rim safely')
+   const carried=rescue.filter(q=>q.t>=grasp.t&&q.t<=upper.t),maxGap=Math.max(...carried.flatMap(v=>v.dist))
+   assert(maxGap<.13,'lost wrist connection on uphill: '+maxGap)
+   let maxStep=0
+   for(let i=1;i<rescue.length;i++){
+    const a=rescue[i-1],b=rescue[i];maxStep=Math.max(maxStep,Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z))
+   }
+   assert(maxStep<.12,'non-continuous Juzo lift '+maxStep)
+   assert(rescue.every(r=>r.bootMin.every(y=>y>-.035&&y<.22)&&Math.min(...r.bootMin.slice(2))<.10),'floating or sunken actual sole '+JSON.stringify(rescue.filter(r=>!(r.bootMin.every(y=>y>-.035&&y<.22)&&Math.min(...r.bootMin.slice(2))<.10))))
+   console.log(JSON.stringify({rescueTier:process.env.WORKSHOP_RESCUE_FULL?'full':'lite',graspY:grasp.y,graspT:grasp.t,upperT:upper.t,maxGap,maxStep,footMin:Math.min(...rescue.flatMap(v=>v.feet)),footMax:Math.max(...rescue.flatMap(v=>v.feet)),soleMin:Math.min(...rescue.flatMap(r=>r.bootMin)),soleMax:Math.max(...rescue.flatMap(r=>r.bootMin))}))
+  }
   realRows+=rows;return t
  }
  for(const cue of queue){

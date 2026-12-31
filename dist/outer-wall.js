@@ -8,6 +8,7 @@ import {armsReserve} from './outer-arms.js'
 import {buildWineVault} from './outer-cellar.js'
 import {buildNave} from './outer-nave.js'
 import {buildApproach} from './outer-approach.js'
+import {storyBuildingScenery} from './workshop-story-building-damage.js'
 import {storyFrontScenery} from './workshop-story-terrain.js'
 import {innerGateCourts} from './outer-gate-courts.js'
 import {buildVotives} from './votive.js'
@@ -24,7 +25,7 @@ export function buildOuterWall(parts){
   const {layout}=parts
   const {winch,breach}=layout.curtain
   stonework(parts)
-  if(layout.curtain.story)storyFrontScenery(parts)
+  if(layout.curtain.story){storyFrontScenery(parts);storyBuildingScenery(parts)}
   buildWest(parts)
   buildCrown(parts)
   buildClock(parts)
@@ -277,11 +278,11 @@ function stonework(parts){
       }
     }
   }
-  for(const e of layout.arches)if(!e.openHall&&!e.storyRubble&&!e.storyHallRubble&&!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.stair?.sunStair&&e!==layout.curtain.ruins?.forge.edge&&!e.ruinDrop&&
+  for(const e of layout.arches)if(!e.storyFacade&&!e.openHall&&!e.storyRubble&&!e.storyHallRubble&&!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble&&!e.stair?.ruinRamp&&!e.stair?.sunStair&&e!==layout.curtain.ruins?.forge.edge&&!e.ruinDrop&&
     (!e.ruinBarrier||royal(e.cell)&&!e.stair))portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
-    if(e.storyHallRubble||e.starFrameMouth||e.drop||cell.log||other?.log||!other&&(cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
+    if(e.storyMissingCap||e.storyFacade||e.storyHallRubble||e.starFrameMouth||e.drop||cell.log||other?.log||!other&&(cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
     if(!other&&cell.id===5){
       // Only the south road and the eastern apron read as through streets.
       // Mark their five existing collision edges with low stone, not new blocks.

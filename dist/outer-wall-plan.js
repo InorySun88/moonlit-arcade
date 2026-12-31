@@ -311,7 +311,7 @@ export function wallDirections(layout,destination,shortcuts=true){
   if(layout.survey)return cellarDirections(destination)
   const doors=new Map(),way=new Map([[destination,{steps:0}]])
   const detour=storyCourtDetour(layout,destination)
-  if(detour)for(const e of [...detour.entries].reverse())way.set(e.tile,{
+  if(detour)for(const e of [...detour.entries].reverse().concat(detour.aliases))way.set(e.tile,{
     to:e.next,steps:detour.entries.length-1-e.index,storyDetour:detour,storyInterval:e})
   function link(a,b){
     if(!doors.has(a))doors.set(a,[])

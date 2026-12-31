@@ -3,7 +3,7 @@
 // These warning pages must be readable before any camera action can move
 // the party or apply terrain damage. The player advances from the warning
 // into the existing cue; its completion resumes the following page.
-export const workshopBeforeCue=new Set(['royal-tremor','distant-warning','diverge','front-gate-impact'])
+export const workshopBeforeCue=new Set(['royal-tremor','distant-warning','diverge','front-gate-impact','cooperative-rescue'])
 export const workshopScenes={
  'royal-fall':[
   ['fujino','小心！','Look out!','royal-tremor'],
@@ -12,9 +12,9 @@ export const workshopScenes={
  ],
  'juzo-rescue':[
   ['juzo','喂——！这儿！','Hey! Over here!','juzo-under-rubble'],
-  ['fujino','大叔！银绫，来，一起把石头挪开。','Juzo! Yinling, come on. Help me move these stones.','cooperative-rescue'],
+  ['fujino','大叔！抓住我的手，我把你拉上来。','Juzo! Grab my hand. I’ll pull you up.','cooperative-rescue'],
   ['yinling','大叔，没受伤吧？','Are you hurt?'],
-  ['juzo','还好，没伤着。就是让这些石头给压住了。','I’m all right. Just got pinned under the rubble.'],
+  ['juzo','还好，没伤着。就是地面塌了，爬不上来。','I’m all right. The floor collapsed, and I couldn’t climb out.'],
   ['fujino','刚才到底怎么回事？','What happened back there?'],
   ['juzo','我哪知道！好端端的，突然就塌了。','How should I know? It all came down out of nowhere.'],
   ['fujino','先找条路出去吧。上面说不定能看见正门。','First, let’s find a way out. We might see the main gate from above.']

@@ -1,5 +1,6 @@
 import {impactHeight} from './court-impact.js'
-import {storyCourt,storyFront,storyHall,storyTerrain,storyCrater,storyHallMasonry,storyAscentMasonry} from './workshop-story-terrain.js'
+import {storyFacadeKind,storyFacadeHeight} from './workshop-story-building-damage.js'
+import {storyCourt,storyFront,storyHall,storyTerrain,storyCrater,storyHallMasonry,storyAscentMasonry,storyRescueMasonry,storyRescueFloor,storyRescueClear} from './workshop-story-terrain.js'
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
 import {surfaceY,unsupported} from './workshop-ruins-paths.js'
 import {region as ruinSector,ledges} from './workshop-ruins-plan.js'
@@ -65,6 +66,9 @@ export function buildMap(spec,previousForge=false){
       canopy:canopies.includes(id),grotto:grottos.includes(id),guard:guards[id]})
     zones.set(id,zone)
     function addCell(u,v){
+      // The crown's easternmost two bays are completely lost in the quake.
+      // These are actual absent upper supports, not intact hidden colliders.
+      if(chapter?.royal&&id===843&&v===41&&(u===52||u===53))return
       const cell={id,u,v,x:(v-46)*span,z:(1-u)*span,h:height,zone}
       const k=key(cell.u,cell.v),overlap=tiles.get(k)
       if(overlap&&region<=1){
@@ -278,7 +282,52 @@ export function buildMap(spec,previousForge=false){
       ;(right.partition??=new Set()).add(left)
     }
   }
-  if(chapter?.royal){storyHallMasonry(curtain,walls,arches);storyAscentMasonry(curtain,arches,block)}
+  if(chapter?.royal){
+    storyHallMasonry(curtain,walls,arches);storyAscentMasonry(curtain,arches,block);storyRescueMasonry(curtain,zones)
+    // The blast cuts the actual floor profiles as well as their curtain-facing
+    // wall. Keep the intact version unchanged; the eastern gallery and crown
+    // no longer retain an unnaturally complete rectangular silhouette.
+    const profiles={
+      'lower-corner':[1.30,1.42,1.95,2.37,1.76,2.16,2.72,2.95,3.12],
+      'lower-shoulder':[3.12,2.44,2.33,1.78,1.59,1.82,2.12,2.53,2.75],
+      'lower-end':[2.75,2.38,2.09,1.82,2.39,2.82,3.26,3.50,3.80],
+      'east-crown':[3.10,2.55,2.85,1.68,1.33,1.26,1.21,1.42,2.50]
+    }
+    for(const e of [...walls,...arches]){
+      const kind=storyFacadeKind(e);if(!kind)continue
+      e.storyFacade=kind;e.cell.ruinRoof=true
+      if(profiles[kind])e.cell.fracture={nx:e.nx,nz:e.nz,rim:profiles[kind]}
+      // Match the surviving masonry footprint, including wall sections that
+      // have moved inward with the torn floor. The original barrier remains
+      // solely as a foot-edge guard; its old two-storey top cannot hide views.
+      if(e.block&&!e.seal&&storyFacadeHeight(kind,0)!==undefined){
+        e.block.top=.02
+        for(let i=0;i<8;i++){
+          const u=-3.325+i*.95,f=e.cell.fracture
+          const inset=f?.nx===e.nx&&f.nz===e.nz?(f.rim[7-i]+f.rim[8-i])*.5-3.8:0
+          const x=e.x+e.nz*u+e.nx*inset,z=e.z-e.nx*u+e.nz*inset
+          const h=Math.max(storyFacadeHeight(kind,u-.46),storyFacadeHeight(kind,u),storyFacadeHeight(kind,u+.46))
+          block(x,z,e.nx?.56:.62,e.nz?.56:.62,h).layer=e.base
+        }
+      }
+    }
+    // The adjoining surviving platforms are chipped deeply toward their
+    // real support below. The known middle of the 53:40 vista still stands.
+    for(const t of zones.get(843).cells)if(t.v===40&&t.u>=52){
+      t.fracture={nx:1,nz:0,rim:t.u===53?[1.78,1.36,.92,1.28,1.12,.88,.53,.96,1.24]:[1.24,1.16,.44,.82,1.27,.78,1.49,1.56,2.1]}
+      for(const e of walls)if(e.cell===t&&!e.other)e.storyMissingCap=true
+    }
+    for(const t of zones.get(843).cells)if(t.u===53&&t.v<40){
+      t.fracture={nx:0,nz:-1,rim:t.v===38?[3.8,2.72,1.92,1.02,1.36,.86,1.72,2.04,1.36]:[1.36,.71,1.12,.64,1.82,1.11,2.12,2.71,3.0]}
+      for(const e of walls)if(e.cell===t&&!e.other&&e.nx)e.storyMissingCap=true
+    }
+    zones.get(840).cells.find(t=>t.u===51&&t.v===39).ruinRoof=true
+    zones.get(799).cells.find(t=>t.u===54&&t.v===40).ruinRoof=true
+    // Broken cornice pieces with height occupy two small wall-foot volumes,
+    // not a fake all-room collision box; the central gallery aisle survives.
+    block(-37.72,-414.93,.78,.58,1.18).layer=0
+    block(-36.47,-414.45,.65,.52,.82).layer=0
+  }
   // Keep the two warded pockets separate in walk and campaign-map checks.
   if(curtain)for(const [id,,,,,,,,,level] of west.rooms){
     if(level<0)zones.get(id).tideWing='depth'
@@ -303,6 +352,7 @@ export function buildMap(spec,previousForge=false){
   // A flight overhead has its rails on the landing, not in the outer wall's room below.
   const overhead=region?rise+.01:rise*.75
   function clear(x,z,r,eye=0,y,from){
+    if(chapter?.royal&&!eye&&baseAt(x,z,y)?.storyRescuePit&&!storyRescueClear(curtain.storyRescue,x,z,r,y??0))return false
     if(chapter?.split&&!eye&&baseAt(x,z,y)?.id===85&&storyCrater(x,z,impactHeight))return false
     const deck=clockFrame?.at(x,z,y)
     if(deck&&!eye&&!clockFrame.at(x,z,y,r)&&(!deck.cell||Math.abs(z-deck.cell.z)>half))return false
@@ -351,6 +401,7 @@ export function buildMap(spec,previousForge=false){
     const frameDeck=clockFrame?.at(x,z,y)
     if(frameDeck)return frameDeck.h
     const tile=baseAt(x,z,y)
+    if(tile?.storyRescuePit){const pit=storyRescueFloor(tile.storyRescuePit,x,z);if(pit!==undefined)return pit}
     if(tile?.ruinFlights||tile?.ruinCrest){const h=surfaceY(tile,x,z,y);if(h!==undefined)return h}
     if(tile?.steps)for(const step of tile.steps){
       const {x:sx,z:sz,dx,dz,length,base}=step

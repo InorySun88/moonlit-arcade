@@ -122,7 +122,7 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
   const old=[...names.filter(n=>n!=='sky'&&n!=='wing'),'pearl'],settled=()=>new Promise(setImmediate)
   async function title({awakening=true,demo=null,search='',model=true,rate=200,stairLock=false}={}){
     const on=[],panel={active:false,wait(p,go){this.active=true;p.then(go,()=>{})}},opened=[]
-    const all={titleMaps:['sky'],worldMaps:names,portraitMaps:['pearl'],demo,params:new URLSearchParams(search),mode:'all-cards',saveSlot:()=>0,createJourney:()=>({awakening,suspend(){}}),
+    const all={titleMaps:['sky'],worldMaps:names,portraitMaps:['pearl'],demo,params:new URLSearchParams(search),mode:'all-cards',saveSlot:()=>0,createJourney:(_rules,origin)=>({awakening,suspend(){},area:id=>{assert.equal(id,0);return origin}}),
       readYinling:async()=>model?{scene:{traverse(){}}}:null,json:async()=>({}),solidKit:()=>({}),lighting:()=>({surfaces:{}}),buildMap:()=>({area:{id:1},blocks:[],lift:{stops:[]}}),buildCastle:()=>({}),
       atmosphere(){},T:{Texture:class{},Group:class{traverse(){}clear(){}}},scene:{add(){}},camera:{updateProjectionMatrix(){}},body:{dataset:{},classList:{remove(){}}},window:{},crypto:{getRandomValues:x=>x},addEventListener(){},console:{warn(){}},
       loadTextures:async(files,turn)=>Object.fromEntries(await Promise.all(files.map(async n=>{

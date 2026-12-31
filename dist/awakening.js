@@ -1,5 +1,5 @@
 import {workshopGuide} from './workshop-story-state.js'
-import {workshopScenes} from './workshop-story-scenes.js'
+import {workshopScenes,workshopBeforeCue} from './workshop-story-scenes.js'
 import {storyActions} from './story-actions.js'
 import {partyRouteGuide} from './chapter-two-route.js'
 import {catalog,flowBlade} from './rpg.js'
@@ -343,27 +343,40 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
           if(trip.workshopPending)workshop(trip.workshopPending)
         }else if(trip.workshopPage(id,i,i+1))page()
       }
-      portrait({voice,shot:'workshop',title:titles[id],line:txt(en,zh),count:number(i+1)+'  /  '+number(rows.length),advance:nextPage,
+      const before=workshopBeforeCue.has(cue)
+      function startCue(){
+        if(workshopCue||trip.workshopPending!==id||trip.workshopStory.page!==i)return false
+        const signal=workshopCue=new AbortController()
+        release();dialog.dataset.sceneAction='';next.disabled=true
+        skip.hidden=false;skip.querySelector('span').textContent=txt('Skip action','跳过动作')
+        const ended=()=>{
+          if(workshopCue!==signal||signal.signal.aborted)return
+          if(!trip.workshopCueDone(id,i))return failed()
+          workshopCue=null
+          delete dialog.dataset.sceneAction;skip.hidden=true;next.disabled=false
+          // The warning has already been read. Do not present it for the
+          // first time AFTER the earthquake, dodge or projectile lands.
+          if(before)nextPage();else next.focus({preventScroll:true})
+        }
+        const failed=()=>{
+          if(workshopCue!==signal||signal.signal.aborted)return
+          workshopCue=null
+          delete dialog.dataset.sceneAction;skip.hidden=true;next.disabled=false
+          next.querySelector('span').textContent=txt('Retry action','重试演出')
+          card.advance=startCue
+        }
+        if(!playWorkshopCue(id,cue,ended,failed,signal.signal))failed()
+        return true
+      }
+      portrait({voice,shot:'workshop',title:titles[id],line:txt(en,zh),count:number(i+1)+'  /  '+number(rows.length),advance:before&&st.cueDone!==i?startCue:nextPage,
         nextLabel:last?txt('Continue','继续'):txt('Next','下一页')})
-      if(!cue||st.cueDone===i)return
-      const signal=workshopCue=new AbortController()
-      release();dialog.dataset.sceneAction='';next.disabled=true
-      skip.hidden=false;skip.querySelector('span').textContent=txt('Skip action','跳过动作')
-      const ended=()=>{
-        if(workshopCue!==signal||signal.signal.aborted)return
-        trip.workshopCueDone(id,i)
-        workshopCue=null
-        delete dialog.dataset.sceneAction;skip.hidden=true;next.disabled=false
-        next.focus({preventScroll:true})
-      }
-      const failed=()=>{
-        if(workshopCue!==signal||signal.signal.aborted)return
-        workshopCue=null
-        delete dialog.dataset.sceneAction;skip.hidden=true;next.disabled=false
-        next.querySelector('span').textContent=txt('Retry action','重试演出')
-        card.advance=page
-      }
-      if(!playWorkshopCue(id,cue,ended,failed,signal.signal))failed()
+      if(!cue)return
+      if(st.cueDone===i){if(before)nextPage();return}
+      // Continue after a committed impact: the warning has already been
+      // read, so finish the original cue without recreating the warning or
+      // terrain. A fresh warning remains visible until the user's advance.
+      if(before&&!st.applied)return
+      startCue()
     }
     page()
     return true

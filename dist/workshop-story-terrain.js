@@ -78,6 +78,18 @@ export function storyHallMasonry(curtain,walls,arches){
   pieces.push({edge:e,kind:'portal'})
  }
 }
+// After the first collapse, the ascent is choked by a genuine fallen
+// lintel. The third blast exposes the already sloping wreckage, without
+// giving early 773 explorers a route past the required story sequence.
+export function storyAscentMasonry(curtain,arches,block){
+ if(curtain.story.astrology)return
+ const edge=arches.find(e=>e.stair?.rubble&&e.other.id===489)
+ if(!edge)throw Error('Missing royal story ascent')
+ const s=edge.stair,x=s.x-s.dx*(s.length-.65),z=s.z-s.dz*(s.length-.65)
+ const b=block(x,z,s.dx?.67:2.03,s.dx?2.03:.67,3.08);b.layer=s.base
+ edge.ruinBarrier={kind:'fallen lintel before third blast',edge}
+ curtain.storyAscentDebris={edge,x,z,h:s.base+(s.h-s.base)*.65/s.length}
+}
 function hallScenery({layout,put,rock,m,cube}){
  const fragments=rock.clone();fragments.name='Royal story · collapsed hall masonry'
  for(const {edge:e,kind}of layout.curtain.storyHallPieces||[]){
@@ -125,6 +137,15 @@ export function storyFrontScenery({layout,put,rock,m,cube}){
       put(flankRock,m.stone,x+.11*(rand()-.5),y-.62-rand()*.62,-376.84-rand()*.91,
         .31+rand()*.68,.49+rand()*.63,.42+rand()*.49,i%3?0x897e76:0xada08e,rand()*4,(rand()-.5)*.5,(rand()-.5)*.55,170)
     }
+  }
+  if(layout.curtain.storyAscentDebris){
+    const {edge,x,z,h}=layout.curtain.storyAscentDebris,cut=rock.clone();cut.name='Royal story · temporary fallen lintel'
+    for(let i=0;i<5;i++){
+      const v=(i-2)*.83,X=x+edge.nz*v,Z=z+edge.nx*v
+      put(cut,m.stone,X,h+.63+rand()*.27,Z,.68+rand()*.36,.79+rand()*.43,.60+rand()*.29,0x817986,rand()*3,(rand()-.5)*.4,(rand()-.5)*.6,138)
+      put(cut,m.stone,X+(rand()-.5)*.29,h+1.37+rand()*.37,Z,.60+rand()*.37,.65+rand()*.59,.63+rand()*.29,0x8d8580,rand()*3,(rand()-.5)*.37,(rand()-.5)*.5,138)
+    }
+    put(cube,m.trim,x+.16,h+1.88,z,3.91,.51,.67,0x8c8382,Math.PI/2,.21,-.26,145)
   }
   const royal=layout.curtain.storyRoyalBlock
   if(royal){

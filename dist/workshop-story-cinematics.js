@@ -172,10 +172,13 @@ export function createWorkshopCinematics({scene,camera,hero,tex,getMap,isFirstPe
   const at=(id,x,z,h=0)=>{if(a[id])a[id].root.position.copy(ground(m,x,z,h))}
   if(a.moonbreaker||a.sosuke){
    const court=m.zones.get(26),middle=court.center||court.cells[4]
-   at('moonbreaker',middle.x-3.35,middle.z-2.84,middle.h)
-   at('sosuke',middle.x+1.8,middle.z+.9,middle.h)
+   // Keep both fighters on the real western half of the court. The
+   // standing oak stays between the forecourt and the duel without
+   // covering Sosuke or Moonbreaker's face from the wall lookout.
+   at('moonbreaker',middle.x-4.9,middle.z-2.8,middle.h)
+   at('sosuke',middle.x-4.15,middle.z+2.65,middle.h)
    if(a.moonbreaker&&a.sosuke){face(a.moonbreaker.root,a.sosuke.root.position);face(a.sosuke.root,a.moonbreaker.root.position)}
-   s.target=V(middle.x-.62,middle.h+2.15,middle.z-1.12)
+   s.target=V(middle.x-4.55,middle.h+2.15,middle.z-.55)
   }
   if(cue==='royal-tremor'){at('fujino',p.x+.86,p.z-.74,p.y);face(a.fujino.root,p)}
   if(cue==='juzo-under-rubble'||cue==='cooperative-rescue'){
@@ -343,7 +346,7 @@ export function createWorkshopCinematics({scene,camera,hero,tex,getMap,isFirstPe
    }
    // The oak remains in the wide establishing view. A later, real field
    // camera over the south lip reads their opposing silhouettes more clearly.
-   eye(cue==='moonbreaker-view'?s.firstEye:V(3.8,3.7,-455.6),s.target,cue==='moonbreaker-view'?23:41)
+   eye(cue==='moonbreaker-view'?s.firstEye:V(-9.8,3.65,-461.8),s.target,cue==='moonbreaker-view'?23:51)
   }else if(cue==='show-first-impact'||cue==='front-gate-impact'){
    const third=cue==='front-gate-impact',mark=third?1.72:1.55
    if(!c.impactApplied){
@@ -399,7 +402,7 @@ export function createWorkshopCinematics({scene,camera,hero,tex,getMap,isFirstPe
    const eye0=offset(p,0,1.62,0).lerp(fixed,s.reduced?1:fade(t,.25,.97))
    const [foot,mid,crest]=s.slope
    const at=s.reduced?mid:offset(a.fujino.root.position,0,1.54,0).lerp(foot,fade(t,.26,1.05)).lerp(mid,fade(t,1.05,1.55)).lerp(crest,fade(t,1.85,2.62))
-   eye(eye0,at,50)
+   eye(eye0,at,s.reduced?28:50-22*fade(t,.55,1.60))
   }else if(watchCues.has(cue)){
    eye(s.eye,s.target,18)
    if(draw){

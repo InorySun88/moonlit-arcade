@@ -8,7 +8,7 @@ import {drive} from './check-workshop-ruins.mjs'
 import {clearChartCart} from './check-wall.mjs'
 import {sightForge} from './test-royal-forge.mjs'
 import {fujinoAdvice} from './dist/awakening.js'
-import {workshopScenes} from './dist/workshop-story-scenes.js'
+import {workshopScenes,workshopBeforeCue} from './dist/workshop-story-scenes.js'
 import {dodge} from './dist/workshop-story-terrain.js'
 import * as T from './dist/vendor/three.js'
 import {solidKit} from './dist/geometry.js'
@@ -18,6 +18,10 @@ if(!process.argv[2]){for(const mode of ['challenge','all-cards']){const res=spaw
 const read=n=>fs.readFileSync('./dist/'+n,'utf8')
 const {createJourney,restoreCell,saveSlot}=await import('./dist/rpg.js')
 const data=JSON.parse(read('area.json')),world=JSON.parse(read('rules/world-map.json')),kit=solidKit(JSON.parse(read('sculta.json')))
+assert.deepEqual([...workshopBeforeCue],['royal-tremor','distant-warning','diverge','front-gate-impact'])
+for(const [id,i,speaker]of [['royal-fall',0,'fujino'],['party-strike',0,'sosuke'],['party-strike',1,'fujino'],['astrology-front-strike',0,'fujino']]){
+ const row=workshopScenes[id][i];assert.equal(row[0],speaker);assert(workshopBeforeCue.has(row[3]))
+}
 const mode=process.argv[2]||'challenge',db=new Map(),store={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v)}
 const boot=()=>createJourney(world,buildMap(data),store,321,mode,undefined,undefined,p=>buildMap({...data,workshopPhase:p}))
 let j=boot(),p,phase=0
@@ -117,6 +121,22 @@ function releaseForge(withGallery){
 }
 releaseForge(true);db.set(saveSlot(mode),afterRescue);j=boot();mount();assert(j.checkArrival(mountMap));p=j.begin();j.enter(p,0)
 releaseForge(false)
+// Early 773 exploration is legal. The actual south-to-north climb reaches
+// 840 without declaring its guard, and the real fallen beam stops the
+// ascent. No pending/won receipt, no remote fight and no fake clear flag.
+let premature=drive(j,p),preMap=j.map;premature.reach(tile(840));assert.equal(premature.at().id,840)
+assert(!j.guardPost&&!j.state.battle&&!j.state.worldState.receipts.wall_guard_840)
+assert.equal(j.prompt(),'');assert(!j.interact().ok);j.fieldContact(p,0,100)
+assert(!j.state.battle&&!j.state.worldState.receipts.wall_guard_840)
+assert(!tile(840).zone.champion&&preMap.curtain.storyAscentDebris)
+const ascent=preMap.curtain.storyAscentDebris.edge
+premature.reach(ascent.cell);assert(!wallDirections(preMap,ascent.other).has(ascent.cell))
+const v={...p};preMap.walk(v,ascent.other.x-v.x,ascent.other.z-v.z,.29,j.guardBoundary)
+assert.notEqual(preMap.at(v.x,v.z,v.y),ascent.other,'visible fallen beam must actually stop early ascent')
+assert(j.save(p,0));continueAt();assert.equal(j.workshopStory.phase,2)
+assert(!j.state.worldState.receipts.wall_guard_840&&j.map.curtain.storyAscentDebris)
+premature=drive(j,p);premature.reach(j.map.curtain.royal.doorway)
+assert.equal(j.workshopStory.phase,2)
 const w=j.map.curtain
 p=at(w.royal.edge.x-1.8,w.royal.edge.z+1.6);j.enter(p,0);if(!j.workshopPending)j.enter(p,0)
 assert.equal(j.workshopPending,'royal-exit');finish('royal-exit')
@@ -130,7 +150,7 @@ const e=j.map.curtain.storyEntrance
 p=at(e.x-3.6,e.z);j.enter(p,0);if(!j.workshopPending)j.enter(p,0);assert.equal(j.workshopPending,'astrology-front-strike')
 finish('astrology-front-strike')
 assert.equal(j.map.workshopPhase,7)
-assert.equal(j.workshopStory.phase,7)
+assert.equal(j.workshopStory.phase,7);assert(!j.map.curtain.storyAscentDebris);assert(tile(840).zone.champion)
 assert(!wallDirections(j.map,tile(92)).has(j.map.curtain.storyEntrance.cell))
 assert(!j.map.curtain.clock.open&&!j.state.roomExploration.wallDoors['92-26'])
 assert.equal(j.map.curtain.clock.trigger.cell,3);assert.equal(j.map.curtain.clock.back.cell,7)

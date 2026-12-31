@@ -290,7 +290,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   // The compass reverse tree uses the same directed gates as collision.
   map.avenue.routeBlocked=(from,to)=>!!chapterTwo.walkReason(s,cellKey(1,from),cellKey(1,to))
   map.avenue.routeRevision=()=>chapterTwo.revision(s)
-  map.avenue.routeTarget=at=>chapterTwo.avenueTarget(s,area(1),at)
+  // The atlas has no avatar argument; use the occupied Avenue tile, never a tile from another district.
+  map.avenue.routeTarget=(at=map.area.id===1?location:null)=>chapterTwo.avenueTarget(s,area(1),at)
   // Six visual bays: the whole broad 56→48 threshold and the three new
   // shared-wall apertures. Route policy remains the collision authority, so
   // the rear of the first ward permits a legitimate retreat.
@@ -1120,6 +1121,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     save(pos,yaw)
     return true
   }
+  const waitingWorkshopGuard=t=>map===entry&&t?.id===840&&t.cell===1&&storyState()&&storyState().phase<phases.frontLost
   function workshopArrival(tile,pos,yaw,walk){
     const st=storyState()
     if(!st||map!==entry||receipt||s.battle||s.gameOver||!s.worldState?.flags?.field_post_juzo_departed)return null
@@ -1241,6 +1243,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     p.position=tile.cell;p.visited[tile.cell]=true
     p.furthest=Math.max(p.furthest,p.position)
     p.worldVisit=++W.data(s).visit
+    // Early exploration of 840 is allowed, but its authored fixed guard
+    // cannot declare, arm or earn even a pending receipt before the third
+    // blast. Do not mark the cell's encounter quiet/done either: entry
+    // after the real phase-7 dialogue must still run the original event.
+    if(waitingWorkshopGuard(tile)){save(pos,yaw);return {ok:true,workshopRouteWait:true}}
     const start=s.items.length
     G.arsenal.regionGift(s)
     const world=W.data(s)
@@ -1649,6 +1656,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return true
   }
   function prompt(){
+    if(waitingWorkshopGuard(location))return ''
     if(storyState()?.phase===phases.wallWon&&!storyState().watch&&map===entry&&location?.id===491&&location.cell===2)return '观察战况'
     const r=current(),p=record()
     if(location?.tower||s.battle||receipt||s.gameOver)return ''

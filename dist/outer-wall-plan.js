@@ -263,7 +263,7 @@ export function postGuards(map,nodes,court){
   for(const [id,n,champion] of [[4],[8],[5,2,'court_bull'],[840,1,'court_gear'],[37,2,'court_moth']]){
     const z=map.zones.get(id),cell=n??z.guard
     const monsters=champion?[{id:champion,rewardKind:'elite'}]:[{id:court.patrolId(0,id,cell)}]
-    if(champion){
+    if(champion&&(id!==840||!map.curtain.story||map.curtain.story.astrology)){
       z.champion=monsters[0]
       z.bossTile=z.cells.find(t=>t.cell===cell)
       map.bossSites.push(z.bossTile)
@@ -398,6 +398,7 @@ function observatoryGuide(w,id,p,txt,seen){
   }
 }
 export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,starBridgeSeen=false){
+  if(w.story?.royal&&!w.story.astrology&&(id===840||id===22))return txt('The fallen lintel blocks the wall ascent. Return to the forecourt first.','残梁堵着登墙坡道。先返回王家工坊前院。')
   const cell=typeof p==='object'&&p&&'x' in p?(w.observatoryMap?.at(p.x,p.z,p.y??p.h)||p):p
   if(w.observatoryMap&&(id>=870&&id<990||id>=89&&id<=91||id===495||id===493&&w.ruins))return observatoryGuide(w,id,p,txt,starBridgeSeen)
   // A locked or adjacent return ladder is not the mandatory path. Its exact

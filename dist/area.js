@@ -1,5 +1,5 @@
 import {impactHeight} from './court-impact.js'
-import {storyCourt,storyFront,storyHall,storyTerrain,storyCrater,storyHallMasonry} from './workshop-story-terrain.js'
+import {storyCourt,storyFront,storyHall,storyTerrain,storyCrater,storyHallMasonry,storyAscentMasonry} from './workshop-story-terrain.js'
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
 import {surfaceY,unsupported} from './workshop-ruins-paths.js'
 import {region as ruinSector,ledges} from './workshop-ruins-plan.js'
@@ -278,7 +278,7 @@ export function buildMap(spec,previousForge=false){
       ;(right.partition??=new Set()).add(left)
     }
   }
-  if(chapter?.royal)storyHallMasonry(curtain,walls,arches)
+  if(chapter?.royal){storyHallMasonry(curtain,walls,arches);storyAscentMasonry(curtain,arches,block)}
   // Keep the two warded pockets separate in walk and campaign-map checks.
   if(curtain)for(const [id,,,,,,,,,level] of west.rooms){
     if(level<0)zones.get(id).tideWing='depth'

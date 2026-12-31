@@ -1,5 +1,9 @@
 // Draft wording, confined to the plot approved 2026-12-31.
 // The cues are nonverbal runtime instructions, never display as character lines.
+// These warning pages must be readable before any camera action can move
+// the party or apply terrain damage. The player advances from the warning
+// into the existing cue; its completion resumes the following page.
+export const workshopBeforeCue=new Set(['royal-tremor','distant-warning','diverge','front-gate-impact'])
 export const workshopScenes={
  'royal-fall':[
   ['fujino','小心！','Look out!','royal-tremor'],

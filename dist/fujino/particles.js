@@ -15,10 +15,22 @@ export async function readOath(signal,useStone=true){
   signal.throwIfAborted()
   // The tutorial borrows its live opponent. Only the standalone show needs the
   // stone target's texture, mesh and its eighteen bone matrices on every frame.
-  const [{data,bytes},stone]=await Promise.all([
-    packet(new URL('../art/fujino-oath.bin',import.meta.url),signal),
-    useStone&&packet(new URL('../art/fujino-oath-stone.bin',import.meta.url),signal)
-  ])
+  const group=new AbortController()
+  const cancel=()=>group.abort(signal.reason)
+  signal.addEventListener('abort',cancel,{once:true})
+  let packets
+  try{
+    packets=await Promise.all([
+      packet(new URL('../art/fujino-oath.bin',import.meta.url),group.signal),
+      useStone&&packet(new URL('../art/fujino-oath-stone.bin',import.meta.url),group.signal)
+    ])
+  }catch(error){
+    // A failed packet must not leave its sibling downloading when the tour
+    // unlocks the retry button. Preserve the first error for the caller.
+    group.abort(error)
+    throw error
+  }finally{signal.removeEventListener('abort',cancel)}
+  const [{data,bytes},stone]=packets
   const [geometry,texture,bones]=data.rock
   if(stone){
     const extra=stone.data

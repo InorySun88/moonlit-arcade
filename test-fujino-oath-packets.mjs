@@ -73,6 +73,57 @@ function uploads(data,every){
   assert(actual<whole)
   return [whole,actual]
 }
+// Exercise sibling failure both before headers and during gzip streaming.
+async function groupFailure(failed,streaming){
+  const goodFetch=globalThis.fetch,outer=new AbortController(),calls=[]
+  const late=streaming?Promise.withResolvers():null
+  let active=0
+  globalThis.fetch=async(url,{signal})=>{
+    const name=basename(url.pathname);calls.push([name,signal]);signal.throwIfAborted()
+    if(name===failed){
+      if(late)await late.promise
+      else await Promise.resolve()
+      return new Response('unavailable',{status:503})
+    }
+    active++
+    if(!streaming)return new Promise((resolve,reject)=>{
+      signal.addEventListener('abort',()=>{active--;reject(signal.reason)},{once:true})
+    })
+    return new Response(new ReadableStream({
+      start(controller){
+        signal.addEventListener('abort',()=>{active--;controller.error(signal.reason)},{once:true})
+        // Headers arrived and only the beginning of gzip body is available.
+        controller.enqueue((name===core?coreFile:stoneFile).subarray(0,256))
+        late.resolve()
+      }
+    }))
+  }
+  try{
+    await assert.rejects(readOath(outer.signal,true),/狮誓破阵 503/)
+    assert.equal(calls.length,2)
+    assert(calls.every(([,signal])=>signal.aborted))
+    assert.equal(active,0);assert.equal(outer.signal.aborted,false)
+    // Retry with the original outer controller, as a caller may do.
+    globalThis.fetch=goodFetch
+    const retry=await readOath(outer.signal,true)
+    retry.maps.forEach(t=>t.dispose());retry.shapes.forEach(g=>g.dispose())
+    assert.deepEqual(requests.splice(0),[core,extra])
+  }finally{globalThis.fetch=goodFetch}
+}
+async function groupCancel(useStone){
+  const goodFetch=globalThis.fetch,outer=new AbortController(),calls=[]
+  globalThis.fetch=(url,{signal})=>new Promise((resolve,reject)=>{
+    calls.push([basename(url.pathname),signal]);signal.throwIfAborted()
+    signal.addEventListener('abort',()=>reject(signal.reason),{once:true})
+  })
+  try{
+    const pending=readOath(outer.signal,useStone),reason=new DOMException('exit','AbortError')
+    outer.abort(reason)
+    await assert.rejects(pending,error=>error===reason)
+    assert.deepEqual(calls.map(([name])=>name),useStone?[core,extra]:[core])
+    assert(calls.every(([,signal])=>signal.aborted))
+  }finally{globalThis.fetch=goodFetch}
+}
 const sig=new AbortController().signal
 try{
   await assert.rejects(readOath(AbortSignal.abort(),false),{name:'AbortError'});assert.deepEqual(requests,[])
@@ -85,6 +136,9 @@ try{
   assert(live.maps.every((t,i)=>i===image||t.userData.bytes===demo.maps[i].userData.bytes))
   assert(Buffer.from(live.rows.buffer).equals(Buffer.from(demo.rows.buffer)))
   for(const d of [live,demo]){d.maps.forEach(t=>t.dispose());d.shapes.forEach(g=>g.dispose())}
+  for(const failed of [core,extra])for(const streaming of [false,true])await groupFailure(failed,streaming)
+  await groupCancel(true);await groupCancel(false)
+  console.log('PASS sibling request cancellation in both failure directions, stalled headers/body, retry and caller exit')
   wrongTarget=true
   await assert.rejects(readOath(sig,true),/石靶数据不完整/)
   console.log('PASS tutorial never requests the stone sidecar; original 846 frames, texture/particle bytes and active uploads verified')

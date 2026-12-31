@@ -303,6 +303,9 @@ console.log('All authored single-direction ledges have a real collision-clear ru
     ray.far=88
     return ray.intersectObjects(meshes,false)[0]?.point.y
   }
+  const bay=m.zones.get(85).cells.find(t=>t.cell===16)
+  const bayHeight=height(bay.x,bay.z)
+  assert(Math.abs(bayHeight+2.07)<.001&&Math.abs(m.floor(bay.x,bay.z,false,bay.h)-bayHeight)<.001,'85/16 sunken paving and footing')
   // Sweep the full strip, including both interfaces and the old slot ends.
   for(let i=0;i<13;i++)for(let j=0;j<43;j++){
     const x=-34.19+7.58*i/12,z=-436.99+37.98*j/42

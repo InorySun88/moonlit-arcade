@@ -1,5 +1,5 @@
 // PR policy via Git tree metadata. Only final, registered game model outputs
-// are read locally to verify their bytes; no source/design/media downloads.
+// needed by the model check are fetched by Git blob ID; no source/media downloads.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
@@ -93,7 +93,9 @@ function htmlReason(entry,bytes){
   const encoding=bytes[0]===255&&bytes[1]===254?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8'
   return embeddedImage.test(new TextDecoder(encoding).decode(bytes))?'non-runtime HTML contains embedded image data; keep the offline page local':null
 }
-function checkModelPair(pair,next,prior,{sizeOf=null,readBlob=null}={}){
+// Return a diagnostic or a byte check. History needs only the metadata result;
+// the final tree uses the same byte check for local Git and for GitHub.
+function modelCheck(pair,next,prior,sizeOf){
   const source=next.get(pair.source),plain=pair.raw||(!pair.packed?pair.outputs[0]:null)
   if(pair.pin){
     if(!regular(next.get(makotoReleaseManifest)))return 'approved runtime release is missing its independent hash manifest'
@@ -122,7 +124,7 @@ function checkModelPair(pair,next,prior,{sizeOf=null,readBlob=null}={}){
     const oldReference=old.get(pair.source)||(!old.has(pair.source)&&pair.optionalSource?old.get(plain):null)
     return !!oldReference&&!same(oldReference,reference)&&pair.outputs.every(path=>same(old.get(path),next.get(path)))
   }))return 'changed export has no corresponding updated shipped gzip payload'
-  if(readBlob){
+  return {paths:pair.raw?[pair.raw,...pair.outputs]:pair.outputs,verify(readBlob){
     try{
       const read=path=>{
         const entry=next.get(path),bytes=readBlob(path,entry)
@@ -135,8 +137,8 @@ function checkModelPair(pair,next,prior,{sizeOf=null,readBlob=null}={}){
       if(hashBlob(bytes)!==reference.sha)return 'shipped runtime bytes differ from the approved reduced export'
       if(pair.pin)assertMakotoReleaseBytes(pair.pin,bytes)
     }catch(error){return 'cannot verify shipped runtime model: '+error.message}
-  }
-  return null
+    return null
+  }}
 }
 function policyReason(path,entry,next,prior){
   const design=/^design\//i.test(path),runtime=/^dist\//i.test(path),characterDesign=/^design\/characters\//i.test(path)
@@ -161,7 +163,7 @@ function policyReason(path,entry,next,prior){
   }
   return null
 }
-function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null,queueHtml=null}={}){
+function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null,queueHtml=null,queueModels=null}={}){
   const failures=[],touched=new Map()
   for(const [path,value] of next){
     // On a merge commit, anything inherited unchanged from any parent is
@@ -194,7 +196,9 @@ function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null,que
     if(!touched.has(pair))touched.set(pair,pair.outputs[0])
   }
   for(const [pair,path] of touched){
-    const why=checkModelPair(pair,next,prior,{sizeOf,readBlob})
+    const check=modelCheck(pair,next,prior,sizeOf)
+    if(queueModels){queueModels.push({label,path,check});continue}
+    const why=typeof check==='string'?check:readBlob?check.verify(readBlob):null
     if(why)failures.push({label,path,why})
   }
   return failures
@@ -250,15 +254,34 @@ function apiClient(env,request=fetch){
   if(env.GITHUB_API_URL&&env.GITHUB_API_URL!=='https://api.github.com')throw Error('Unexpected GitHub API host')
   if(!env.GITHUB_TOKEN)throw Error('Missing read-only GitHub token for exact Git tree metadata')
   const prefix='https://api.github.com/repos/'+env.GITHUB_REPOSITORY+'/'
-  return async route=>{
+  return async (route,rawSize=null)=>{
+    if(rawSize!==null&&(!/^git\/blobs\/[a-f0-9]{40}$/.test(route)||!Number.isSafeInteger(rawSize)||rawSize<1||rawSize>25*MiB))
+      throw Error('Invalid pinned model blob request')
     const url=new URL(route,prefix)
     if(url.origin!=='https://api.github.com'||!url.href.startsWith(prefix))throw Error('Unexpected metadata endpoint')
-    const response=await request(url,{headers:{Authorization:'Bearer '+env.GITHUB_TOKEN,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},redirect:'error',signal:AbortSignal.timeout(45000)})
+    const response=await request(url,{headers:{Authorization:'Bearer '+env.GITHUB_TOKEN,Accept:rawSize===null?'application/vnd.github+json':'application/vnd.github.raw+json','X-GitHub-Api-Version':'2022-11-28'},redirect:'error',signal:AbortSignal.timeout(45000)})
     if(!response.ok)throw Error('GitHub metadata request failed ('+response.status+') for '+route)
-    return response.json()
+    if(rawSize===null)return response.json()
+    // The Git tree size is checked before opening a response. Bound even a
+    // chunked response and never follow a redirect or write working-tree paths.
+    const bytes=Buffer.allocUnsafe(rawSize)
+    let offset=0
+    for await(const chunk of response.body){
+      if(chunk.length>rawSize-offset)throw Error('Model response exceeds pinned Git blob size')
+      bytes.set(chunk,offset);offset+=chunk.length
+    }
+    if(offset!==rawSize)throw Error('Incomplete pinned Git model blob')
+    return bytes
   }
 }
-async function githubComparison(pins,api,localTree,readBlob=(path)=>readFileSync(path)){
+function githubModelBlob(api,path,entry){
+  const pair=modelPaths.get(path)
+  if(!pair||!(pair.outputs.includes(path)||pair.raw===path)||entry?.path!==path||!regular(entry)||
+    !Number.isSafeInteger(entry.size)||entry.size<1||entry.size>25*MiB)
+    throw Error('Unregistered or invalid final model output')
+  return api('git/blobs/'+validSha(entry.sha,'model blob'),entry.size)
+}
+async function githubComparison(pins,api,localTree,readBlob=(path,entry)=>githubModelBlob(api,path,entry)){
   const treeCache=new Map(),commitCache=new Map(),childrenCache=new Map()
   async function treeManifest(sha){
     validSha(sha,'tree')
@@ -301,7 +324,21 @@ async function githubComparison(pins,api,localTree,readBlob=(path)=>readFileSync
   }
   if(await commitTree(pins.head)!==localTree)throw Error('GitHub preview tree does not match the checked-out HEAD tree')
   const base=await treeManifest(await commitTree(pins.base)),head=await treeManifest(localTree)
-  const queueHtml=[],issues=diffPolicy([base],head,{label:'merged result',readBlob,queueHtml})
+  const queueHtml=[],queueModels=[],issues=diffPolicy([base],head,{label:'merged result',queueHtml,queueModels})
+  // Validate one pair at a time, in the same order as the local policy. Never
+  // turn a PR-provided path/URL into a checkout command or download a design
+  // input. Every required raw/gzip part is still hashed and verified together.
+  for(const {label,path,check} of queueModels){
+    let why=check
+    if(typeof check!=='string'){
+      try{
+        const parts=new Map()
+        for(const p of check.paths)parts.set(p,await readBlob(p,head.get(p)))
+        why=check.verify(p=>parts.get(p))
+      }catch(error){why='cannot verify shipped runtime model: '+error.message}
+    }
+    if(why)issues.push({label,path,why})
+  }
   // Also reject transient prohibited files committed and later deleted on
   // this branch. A normal merge would carry their blobs into main history.
   // Pin the API's current PR commit list to the exact event head and count;
@@ -539,6 +576,45 @@ async function selfTest(){
   assert.deepEqual(reads.sort(),[...files.keys()].sort())
   const badReader=path=>path===frPath+'.gz.1'?Buffer.from('wrong local bytes'):reader(path)
   assert((await githubComparison(comparisonPins({env,event,head:H,parents:[A,C]}),api,T,badReader)).some(i=>i.why.includes('pinned Git tree')))
+
+  // Exercise the real GitHub reader/transport, not a working-tree fallback.
+  // Only the three registered final outputs use the raw media type. Neither
+  // history nor a no-model PR may download any model, and failures must close.
+  const rawBySha=new Map([...files.values()].map(bytes=>[hashBlob(bytes),bytes]))
+  const readViaGitHub=[],fixtureToken='inert-read-only-fixture'
+  let transport='ok'
+  const mockRequest=async (url,options)=>{
+    assert.equal(url.origin,'https://api.github.com')
+    assert.equal(options.redirect,'error')
+    assert.equal(options.headers.Authorization,'Bearer '+fixtureToken)
+    const route=url.pathname.slice('/repos/owner/repo/'.length)+url.search
+    if(options.headers.Accept!=='application/vnd.github.raw+json')return Response.json(await api(route))
+    assert.match(route,/^git\/blobs\/[a-f0-9]{40}$/)
+    const blob=rawBySha.get(route.slice('git/blobs/'.length));assert(blob,'unexpected model blob')
+    readViaGitHub.push(route)
+    if(transport==='denied')return new Response(null,{status:403})
+    return new Response(transport==='short'?blob.subarray(1):transport==='large'?Buffer.concat([blob,blob]):
+      transport==='wrong'?Buffer.alloc(blob.length):blob)
+  }
+  const fixtureClient=apiClient({...env,GITHUB_TOKEN:fixtureToken},mockRequest)
+  const exact=()=>githubComparison(comparisonPins({env,event,head:H,parents:[A,C]}),fixtureClient,T)
+  assert.deepEqual(await exact(),[])
+  assert.deepEqual(readViaGitHub.sort(),[...files.values()].map(b=>'git/blobs/'+hashBlob(b)).sort())
+  for(const [mode,reason] of [['denied','403'],['short','Incomplete'],['large','exceeds'],['wrong','pinned Git tree']]){
+    transport=mode
+    assert((await exact()).some(i=>i.why.includes(reason)),mode)
+  }
+  transport='ok'
+  const HRows=response['git/trees/'+T+'?recursive=1']
+  response['git/trees/'+T+'?recursive=1']=tree(T,[oldMother])
+  readViaGitHub.length=0
+  assert.deepEqual(await exact(),[])
+  assert.equal(readViaGitHub.length,0)
+  response['git/trees/'+T+'?recursive=1']=HRows
+  assert.throws(()=>githubModelBlob(fixtureClient,fsPath,row(fsPath,data)),/Unregistered/)
+  assert.throws(()=>githubModelBlob(fixtureClient,frPath,{...row(frPath,data),type:'commit'}),/invalid/)
+  await assert.rejects(()=>fixtureClient('git/trees/'+T,1),/Invalid pinned/)
+  await assert.rejects(()=>fixtureClient('git/blobs/'+T,25*MiB+1),/Invalid pinned/)
 
   // Tiny inert pages only. One version exists solely in PR history; checkout
   // bytes cannot be used for it. The same final blob is fetched only once.

@@ -37,7 +37,7 @@ import {rise} from './tower.js'
 import {regions} from './regions.js'
 import {liftCar} from './lift.js'
 import {atlas,floorAt,floorLabel,minimap} from './atlas.js'
-import {buildCastle,worldMaps} from './castle.js'
+import {buildCastle,worldMaps,workshopFittingHandoff} from './castle.js'
 import {readPainter,preloadSavedPainters} from './district-painters.js'
 import {districtLoading} from './district-loading.js'
 import {lighting,pipeline,atmosphere} from './light.js'
@@ -124,8 +124,8 @@ async function boot(){
   const world={},layer=new T.Group()
   const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
   scene.add(layer)
-  const fieldAirMaterials={}
-  let map,lift,ride=null,customDistance=false
+  const fieldAirMaterials={},beginFittings=workshopFittingHandoff()
+  let map,lift,failedWorkshopMount,ride=null,customDistance=false
   function releaseParkedPracticeFrame(){
     // Exit-to-deck pauses the field renderer. Its last battle drawing can
     // otherwise keep a disposed opponent alive until the deck is closed.
@@ -141,7 +141,7 @@ async function boot(){
     }
   }
   // Discard only area-owned GPU resources. Character, atlas textures and lighting stay resident.
-  function disposeArea(group){
+  function disposeArea(group,held){
     const garbage=new Set()
     group.traverse(o=>{
       if(o.isInstancedMesh)garbage.add(o)
@@ -149,7 +149,7 @@ async function boot(){
       if(o.material)garbage.add(o.material)
     })
     group.clear()
-    for(const resource of garbage)if(!shared.has(resource))resource.dispose()
+    for(const resource of garbage)if(!shared.has(resource)&&!held?.has(resource))resource.dispose()
     return garbage
   }
   // Used only for a rejected save inside one of the two new cache openings.
@@ -161,33 +161,50 @@ async function boot(){
       return restoreCell(prior,p)?.id===id
     }finally{disposeArea(group)}
   }
-  function mount(area){
-    if(map===area)return
-    const garbage=disposeArea(layer)
-    if(map){
-      // The scene has finished its frame. Drop the departing district before
-      // building its replacement, without flushing the post-process scene.
-      garbage.clear()
-      const lastDraw=renderer.renderLists.get(scene,0)
-      lastDraw.init()
-      lastDraw.finish()
+  function mount(area){return mountArea(area,false)}
+  function mountArea(area,impact){
+    if(map===area&&failedWorkshopMount!==area)return
+    const fittings=beginFittings(area,impact)
+    let complete=false
+    try{
+      const garbage=disposeArea(layer,fittings?.held)
+      if(map){
+        // The scene has finished its frame. Drop the departing district before
+        // building its replacement, without flushing the post-process scene.
+        garbage.clear()
+        const lastDraw=renderer.renderLists.get(scene,0)
+        lastDraw.init()
+        lastDraw.finish()
+      }
+      if(map&&!customDistance)setDistance((area.area.id<=1||area.survey)?5.4:1.62,false)
+      map=area
+      if(area.curtain){origin=area;bindPost(area.curtain.breach)}
+      body.dataset.region=area.area.id
+      camera.near=(area.area.id<=1||area.survey)?.12:.035
+      camera.far=!area.area.id?2620:area.area.id===1||area.survey?1960:180
+      camera.updateProjectionMatrix()
+      map.baseBlocks??=map.blocks.length
+      map.blocks.length=map.baseBlocks
+      // Both callbacks close over the departing district's placement graph.
+      world.renderMasonrySun=null
+      world.update=()=>{}
+      Object.assign(world,buildCastle(layer,map,kit,lights,fittings))
+      atmosphere(layer,map,world,U,fieldAirMaterials)
+      for(const m of Object.values(fieldAirMaterials))shared.add(m)
+      lift=map.lift.stops.length&&liftCar(layer,map,kit)
+      complete=true;failedWorkshopMount=null
+    }finally{
+      if(!complete&&fittings){
+        // A partial build may contain both transferred and new geometry.
+        // Release the new resources here; the handoff owns its held set.
+        disposeArea(layer,fittings.held)
+        // The overlay offers Retry even if the story receipt was already
+        // saved. Keep valid map coordinates but rebuild this failed scene.
+        map=failedWorkshopMount=area;lift=null
+        world.renderMasonrySun=null;world.update=()=>{}
+      }
+      fittings?.finish(complete)
     }
-    if(map&&!customDistance)setDistance((area.area.id<=1||area.survey)?5.4:1.62,false)
-    map=area
-    if(area.curtain){origin=area;bindPost(area.curtain.breach)}
-    body.dataset.region=area.area.id
-    camera.near=(area.area.id<=1||area.survey)?.12:.035
-    camera.far=!area.area.id?2620:area.area.id===1||area.survey?1960:180
-    camera.updateProjectionMatrix()
-    map.baseBlocks??=map.blocks.length
-    map.blocks.length=map.baseBlocks
-    // Both callbacks close over the departing district's placement graph.
-    world.renderMasonrySun=null
-    world.update=()=>{}
-    Object.assign(world,buildCastle(layer,map,kit,lights))
-    atmosphere(layer,map,world,U,fieldAirMaterials)
-    for(const m of Object.values(fieldAirMaterials))shared.add(m)
-    lift=map.lift.stops.length&&liftCar(layer,map,kit)
   }
   let storage
   // The guest tour has no campaign storage, even when opened from a challenge title.
@@ -364,11 +381,12 @@ async function boot(){
         workshopCinematic??=createWorkshopCinematics({scene,camera,hero,guide:guideNPC,tex,getMap:()=>map})
         workshopLoading=null
         const st=trip.workshopStory
+        if(st.applied&&failedWorkshopMount===trip.map){mount(trip.map);currentRoom=-1;stamp()}
         const ok=workshopCinematic.play(cue,{map,player,motion:motion.checked&&!matchMedia('(prefers-reduced-motion: reduce)').matches,signal,
           impactApplied:!!st.applied,juzoArrived:!!st.juzoArrived,
           onImpact(){
             if(!trip.workshopImpact(id,player,yaw))throw Error('剧情地形未能切换')
-            mount(trip.map);currentRoom=-1;stamp()
+            mountArea(trip.map,true);currentRoom=-1;stamp()
             return map
           },
           onJuzoArrived(pos){if(!trip.workshopStory.juzoArrived&&!trip.workshopJuzoArrival(pos,yaw))throw Error('重藏尚未穿过实际入口')},

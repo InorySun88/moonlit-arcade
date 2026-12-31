@@ -165,7 +165,8 @@ function stonework(parts){
   const observatory=t=>layout.curtain.ruins&&layout.curtain.ruins.astrology!==false&&t.id>=870&&t.id<990
   const height=t=>t.h+(royal(t)?8.42:observatory(t)?8.44:
     t.id===43?14.5:t.h<0||t.id>=600&&t.id<990||t.id>=86&&t.id<=91?8.04:9.6)
-  const fitting=wallFittings(parts,true),used=new Map()
+  const bake=wallFittings(parts,true),used=new Map()
+  const fitting=parts.workshopFittings?.bind(bake,parts.proxies)??bake
   const spandrel=new T.Shape().moveTo(-3.81,0).lineTo(-2.28,0)
     .quadraticCurveTo(-2.28,1.56,0,2.66).quadraticCurveTo(2.28,1.56,2.28,0)
     .lineTo(3.81,0).lineTo(3.81,2.86).lineTo(-3.81,2.86).closePath()

@@ -68,6 +68,12 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.mirrorFaceName?'留影 · '+c.mirrorFaceName:c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
+// A refunded vent still has to be payable before the card can resolve.
+function ventCue(b,move,p,translate){
+  if(move.school!=='clock'||!p?.art?.refund||p.price?.mode!=='vent')return '排热 '+move.use+'%'
+  const fee=p.price.amount+'%',net=(p.heatUsed-b.heatUsed)+'%'
+  return translate('Vent '+fee+' · Overclock refund · net '+net,'排热 '+fee+' · 超频返还，净排热 '+net)
+}
 // A HUD repaint replaces the reflection buttons. Keep the player's place, then
 // move only the two target lanes if the selected row no longer fits. Never scroll the page.
 export function restoreImageTarget(list,previousTop){
@@ -689,7 +695,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       foe.violet?(chargeHeld(b)&&!foe.answer?'下回合内破盾':chargeHeld(b)?'破盾取消抢攻':'本回合破盾')+' · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':
       overheated(b)?'过热 · 可用 '+available(b)+'%':p?.overheat?p.returns?'过热后回手':'此招将过热':
       next?.link?'上限 '+p.heatCap+'% · '+(next.link.keep?'保留已排热量':'已排热量归零'):
-      p?.bond?(p.bond.n===2?'极意 · ':'连携 · ')+p.bond.name+' '+benefit(p.bond):b.morph?p?.aspect?.link?p.aspect.link+' · '+p.aspect.info:G.forms.byBoss[b.morph.owner].rule:next?.move?.use?'排热 '+next.move.use+'%':next?.move?.finish?finishTypes[next.move.finish].name+(p.channel?' · '+p.hits+'击':' +100%'):
+      p?.bond?(p.bond.n===2?'极意 · ':'连携 · ')+p.bond.name+' '+benefit(p.bond):b.morph?p?.aspect?.link?p.aspect.link+' · '+p.aspect.info:G.forms.byBoss[b.morph.owner].rule:
+      next?.move?.use?ventCue(b,next.move,p,translate):next?.move?.finish?finishTypes[next.move.finish].name+(p.channel?' · '+p.hits+'击':' +100%'):
       b.riposte?'反击增伤 '+b.riposte+'%':
       b.heat>=50?'高热增伤 20%':b.strikes?'连段补正 '+b.scale+'%':'50% 热量起增伤'
     line.className=[p?.overheat||overheated(b)?'risk':'',next?.move?.finish?'finale':''].join(' ')

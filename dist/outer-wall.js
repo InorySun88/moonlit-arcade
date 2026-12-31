@@ -99,7 +99,7 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
       bands.push(kit.grilleSpike.clone().scale(.79,.82,.79).translate(i*.344,4.61,0))
     }
     for(const h of [.34,1.72,3.74,4.69])bands.push(bar(0,h,4.51,.17,.23))
-    if(g!==layout.curtain?.winch){
+    if(g!==layout.curtain?.winch&&!(g===layout.curtain?.royal&&layout.curtain?.ruins?.forge)){
       const mount=low===edge.cell||low===edge.other?edge:layout.arches.find(e=>!e.stair&&(e.cell===low||e.other===low))
       const p=front(put,mount.x,low.h,mount.z,mount.angle+(mount.cell===low?0:PI))
       // Seat the open-air lock on the forecourt-facing bevel of the tall jamb. A wide plate
@@ -302,7 +302,7 @@ function stonework(parts){
       }
       continue
     }
-    if(e.ruinWindow||e.starArcade||e.starScar)continue // The ruins supply the masonry and guards.
+    if(e.ruinWindow||e.starArcade||e.starScar||e.forgeReleaseView)continue // The ruins supply the masonry and guards.
     if(e.seal&&e.seal===layout.curtain.mailReturn){
       const g=e.seal,top=Math.min(height(cell),height(other)),y=base+g.clearance
       for(const [l,r] of g.piers){

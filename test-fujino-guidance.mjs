@@ -490,6 +490,16 @@ function checkRavenWarlord(mode,key,raw){
   // encounters. Use the party assist earned on the way when its gauge is full.
   assert(j.dispatch({type:'assistConfig',id:'fujino'}).ok,'choose the earned legacy assist for the Raven-Banner regression')
   for(let n=0;j.state.battle&&n<180;n++){
+    const s=j.state,b=s.battle
+    // A charged violet shield can punish a whole turn before auto's low-HP
+    // potion threshold is reached. Heal before that danger with an earned
+    // potion, just as a player can; neither the hand nor the RNG is changed.
+    if(s.potions&&!b.potionUsed&&s.hp<s.maxhp&&b.enemies.some(e=>e.hp>0&&e.violet>0)){
+      const {hp,potions,rng}=s,turn=b.turn,hand=[...b.hand]
+      assert(j.dispatch({type:'potion'}).ok)
+      assert.equal(s.potions,potions-1);assert(s.hp>hp)
+      assert.equal(s.rng,rng);assert.equal(b.turn,turn);assert.deepEqual([...b.hand],hand)
+    }
     const role=G.partyAssists.active(j.state)?.id
     const a=role&&!G.partyAssists.reason(j.state,role)?{type:'partyAssist',id:role}:{type:'auto'}
     assert(j.dispatch(a).ok)
@@ -822,16 +832,30 @@ export async function runFujinoGuidance(){
       const index=b.hand.findIndex(k=>G.katana.origin(j.state,k)===id)
       assert(index>=0,id);assert.equal(G.cardReason(j.state,index),'')
       if(last&&family==='whip')assert(b.enemies[1].states.some(s=>s.id==='荆棘'&&s.stacks===2))
-      if(last&&family==='spear')assert.deepEqual(Array.from(b.enemies,e=>[e.hp,e.spearMarks||0]),[[30,2],[0,0],[31,2]])
+      // The first relay finisher now kills only its selected enemy (no marks
+      // yet on this wave). The subsequent thrust plants marks on both living
+      // enemies; the healthy bystander has not taken stray finisher damage.
+      if(last&&family==='spear')assert.deepEqual(Array.from(b.enemies,e=>[e.hp,e.spearMarks||0]),[[83,2],[0,0],[31,2]])
       const wave=b.wave,from=b.events.length
+      const locked=family==='spear'&&id==='arts_relay_9'&&!last?[b.enemies[target].instanceId,b.enemies[0].hp]:null
+      const marked=family==='spear'&&last?[b.enemies[0].instanceId,b.enemies[2].instanceId]:null
       assert(j.dispatch({type:'play',index}).ok)
+      if(locked){
+        assert.equal(b.wave,wave)
+        assert.equal(b.enemies[0].hp,locked[1])
+        assert.deepEqual(Array.from(b.events.slice(from).filter(e=>e.type==='damage'),e=>e.target),[locked[0]])
+      }
       if(last){
         assert.equal(b.turn,1);assert.equal(b.wave,wave+1);assert.equal(j.state.metrics.kills,firstKills)
         const events=b.events.slice(from),arrival=events.findIndex(e=>e.type==='breach-wave')
         assert(arrival>0&&events.slice(0,arrival).some(e=>e.type==='damage'&&e.follow))
         assert(!events.slice(arrival+1).some(e=>e.type==='damage'),'no leftover thorn harvest or bound spears hit the next wave')
         assert(b.enemies.every(e=>e.hp===e.maxhp&&!e.spearMarks&&!e.states.length))
-        if(family==='spear')assert(b.pulled,'the real detonation still counts as a weapon switch')
+        if(family==='spear'){
+          assert.deepEqual(Array.from(events.slice(0,arrival).filter(e=>e.type==='damage'),e=>[e.target,e.hp,!!e.follow]),
+            [[marked[0],83,false],[marked[1],31,true]],'main thrust and bound detonation independently clear the old formation')
+          assert(b.pulled,'the real detonation still counts as a weapon switch')
+        }
         const next=resume().state.battle
         assert.deepEqual([next.wave,next.heat,next.comboHits,...next.hand],[b.wave,b.heat,b.comboHits,...b.hand])
       }

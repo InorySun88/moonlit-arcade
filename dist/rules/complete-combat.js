@@ -236,9 +236,11 @@ function damageTargets(s,e,ctx){const b=s.battle,selected=enemy(s);
   // Finish this impact against its original targets. Only *remaining* impacts
   // may hit reinforcements, never the same area attack or its overkill.
   if(b.waves?.length||b.wave>1){
-   const swapped=advanceWave(s);
+   const swapped=visible.length>0&&advanceWave(s);
    if(!actorHP(s))break;
-   if(hit<(e.hits||1)&&(swapped||!fixed.some(t=>t.hp>0))){
+   // Losing a locked target is not a wave change. Explicit chases choose
+   // between strikes themselves; their own targeting rules remain in charge.
+   if(hit<(e.hits||1)&&(swapped||(mode!=='single'&&!fixed.some(t=>t.hp>0)))){
     if(!b.enemies[b.enemyIndex]?.hp){const next=b.enemies.findIndex(t=>t.hp>0);if(next>=0)G.selectEnemy(s,next);}
     if(mode!=='random_each')fixed=choose();
    }

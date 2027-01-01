@@ -506,6 +506,12 @@ export function checkWall(newRun,walk){
     // The approved new interior bays give these surviving gates different
     // real detours, but the still-closed opening itself remains impassable.
     const revised={'840-843':3,'886-897':9,'925-924':5,'987-981':5}
+    if(g===w.lensReturn){
+      // The porch has not been visited on foot, the cache is unpaid, and no
+      // generic room-centre operation can release the wall.
+      assert(detour?.steps>1);enter(g.trigger);assert(!g.open&&!j.prompt().includes(g.name))
+      assert(!j.state.roomExploration.wallDoors?.[g.key]);continue
+    }
     if(w.ruins&&Object.hasOwn(revised,g.key))assert.equal(detour?.steps,revised[g.key],g.name)
     else assert(!detour||detour.steps>=7,g.name)
     if(g.ruinBlocked){
@@ -566,7 +572,7 @@ export function checkWall(newRun,walk){
   const resumed=newRun(16,storage)
   resumed.enter(resumed.begin(),0)
   assert(resumed.map.curtain.ladders.every(g=>g.open))
-  assert(resumed.map.curtain.seals.every(g=>g.open===(!g.ruinBlocked&&g!==resumed.map.curtain.mailReturn)))
+  assert(resumed.map.curtain.seals.every(g=>g.open===(!g.ruinBlocked&&g!==resumed.map.curtain.mailReturn&&g!==resumed.map.curtain.lensReturn)))
   assert.equal(resumed.interact().ladder.id,502)
   // The atlas keeps the gold road between openings, but never past a gate change.
   assert.deepEqual([...mainRoad(m)],[...mainRoad(resumed.map)])

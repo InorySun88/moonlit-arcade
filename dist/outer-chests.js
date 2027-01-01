@@ -11,7 +11,7 @@ function fixtures(map){
     faces.get(tile).push([nx,nz])
   }
   for(const {cell,other,nx,nz,port,exit,seal} of map.walls){
-    if(port||exit||seal&&seal!==map.curtain?.mailReturn)continue
+    if(port||exit||seal&&!seal.piers)continue
     add(cell,nx,nz);add(other,-nx,-nz)
   }
   wallFaces.set(map,faces)

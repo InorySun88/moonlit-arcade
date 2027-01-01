@@ -215,9 +215,9 @@ function ember(scene,{impacts,blasts,final,wall:[,,plane]},skin){
   const carrier=new T.Group(),wall=blasts.at(-1)
   scene.add(carrier)
   let actor,parent
-  const suits=[]
+  const suits=[],unlitFlash=new T.Color(0xff8036)
   function clear(){
-    for(const {m} of suits)m.dispose()
+    for(const {materials} of suits)for(const m of materials)m.dispose()
     suits.length=0
   }
   function pose(frame){
@@ -230,10 +230,13 @@ function ember(scene,{impacts,blasts,final,wall:[,,plane]},skin){
       actor=skin.scene
       actor.traverse(o=>{
         if(!o.isMesh)return
-        const original=o.material,m=original.clone()
-        display(m)
-        m.emissive.setHex(0xff8036)
-        suits.push({o,original,m})
+        const original=o.material,originals=[].concat(original),materials=originals.map(src=>{
+          const m=src.clone()
+          display(m)
+          m.emissive?.setHex(0xff8036)
+          return m
+        })
+        suits.push({o,original,originals,materials,paint:Array.isArray(original)?materials:materials[0]})
       })
     }
     parent=actor.parent
@@ -256,7 +259,14 @@ function ember(scene,{impacts,blasts,final,wall:[,,plane]},skin){
     carrier.scale.setScalar(1.1)
     skin.sample('Idle',Math.min(f,wall)/30)
     if(kick||toss||skid)skin.reel(.41*kick-.55*crash+.19*toss-.71*skid,.13*kick-.19*skid,(hit===165?.36:-.16)*kick+.35*skid)
-    for(const {o,m} of suits){m.emissiveIntensity=frame[9];o.material=m}
+    for(const {o,originals,materials,paint} of suits){
+      for(let i=0;i<materials.length;i++){
+        const m=materials[i]
+        if(m.emissive)m.emissiveIntensity=frame[9]
+        else m.color.copy(originals[i].color).lerp(unlitFlash,Math.min(1,frame[9]))
+      }
+      o.material=paint
+    }
     return carrier.position
   }
   pose.restore=()=>{

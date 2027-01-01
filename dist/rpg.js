@@ -419,6 +419,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function fresh(){
     runGeneration++ // A new character, not a Continue or a checkpoint rollback.
     const start=G.newGame(seed,mode)
+    start.assistChoice='partner_tsubaki'
+    if(start.checkpoint)start.checkpoint.assistChoice='partner_tsubaki'
     // The HUD and satchel already hold the state if the mounted scene rejects a save.
     if(s){
       for(const key of Object.keys(s))delete s[key]
@@ -720,6 +722,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       }
       if(state.roomExploration)delete state.roomExploration.patterns
       s=G.migrate(state)
+      // Pre-partner saves implicitly selected their first earned legacy ally.
+      // Preserve that effective loadout on Continue and checkpoint rollback.
+      for(const at of [s,s.checkpoint])if(at&&!at.assistChoice)
+        at.assistChoice=G.partyAssists.roster(at)[0]?.id||'partner_tsubaki'
       if(workshopFactory)selectWorkshop(s)
       for(const at of [s,s.checkpoint])chapterTwo.install(at,true)
       chapterTwo.registerBattleSite(s,()=>location)
@@ -2036,6 +2042,18 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const deckKey=a.type==='weaponDeck'&&(storage||a.persist)&&(a.family||G.arsenal.equipped(s))
     const oldList=deckKey&&s.loadouts[deckKey],oldDeck=s.deck
     const editingAssist=a.type==='assistConfig'&&(storage||a.persist),oldChoice=s.assistChoice,oldBuilds=s.assistBuilds
+    // Ultimate dispatch and persistence are one transaction. Only snapshot
+    // mutable data: casting cannot rewrite the battle's large template tables.
+    let rollback
+    if(storage&&a.type==='partyAssist'&&a.permit&&b){
+      const {monsterData,cardData,equipmentData,rulesData,itemData,...mutable}=b
+      const data=structuredClone({...s,battle:mutable}),oldReceipt=receipt
+      Object.assign(data.battle,{monsterData,cardData,equipmentData,rulesData,itemData})
+      rollback=()=>{
+        for(const k of Object.keys(s))delete s[k]
+        Object.assign(s,data);receipt=oldReceipt;restoreGates(s)
+      }
+    }
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     // Rules restore the character. Keep the 3D position and door state in
@@ -2068,7 +2086,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       settleBattle(prev,b)
     }else if(!b&&(s.cardRewards?.length||a.type==='salvage'))settle()
     if(b&&a.type==='potion'&&s.hp>prev.hp)events.push({type:'heal',target:'player',amount:s.hp-prev.hp,source:'player'})
-    if(!save()&&(deckKey||editingAssist)){
+    if(!save()&&(deckKey||editingAssist||rollback)){
+      if(rollback){rollback();return {ok:false,reason:storageError?.[1]||'伙伴技未写入存档，本次未发动。'}}
       if(editingAssist){
         if(oldChoice===undefined)delete s.assistChoice;else s.assistChoice=oldChoice
         if(oldBuilds===undefined)delete s.assistBuilds;else s.assistBuilds=oldBuilds

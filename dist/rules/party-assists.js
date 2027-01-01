@@ -1,6 +1,7 @@
 import {G,cards} from './katana-schools.js'
 import './incarnations.js'
 import {covenants} from '../friendships.js'
+import {partners,partnerUse} from './partner-ultimates.js'
 
 // The assist is not a weapon deck. Only authored slots (in this order), with
 // their own actor's art, can be equipped. Currency and hero inventory never
@@ -49,7 +50,8 @@ const progress=(s,p)=>({rank:s.friendships?.[p.id]?.rank||0,
   victories:s.bestiary?.[G.forms.byBoss[p.id]?.encounter||p.id]?.kills||0,copies:s.bossCopies?.['boss_'+p.id]||0,
   learned:id=>(s.souls?.red?.[id]||0)>0})
 const roster=s=>Object.values(profiles).filter(p=>p.unlock(s))
-const active=s=>{if(trial(s))return juzo;const list=roster(s);return list.find(p=>p.id===s.assistChoice)||list[0]}
+const available=s=>[...Object.values(partners).filter(p=>p.unlock(s)),...roster(s)]
+const active=s=>trial(s)?juzo:available(s).find(p=>p.id===s.assistChoice)||partners.partner_tsubaki
 const openSlots=(s,p)=>p.slots.filter(x=>!x.when||x.when(progress(s,p)))
 const choices=(s,p)=>openSlots(s,p).map(x=>[x.core,
   ...x.options.filter(v=>!v.gate||v.gate(progress(s,p))).map(v=>v.id)])
@@ -62,10 +64,10 @@ function valid(s,p,ids){
 const build=(s,p)=>{const ids=s.assistBuilds?.[p.id];return valid(s,p,ids)?ids:choices(s,p).map(row=>row[0])}
 function configure(s,id,ids){
   if(trial(s))return {ok:false,reason:'本场重藏仅临时助战'}
-  const p=Object.hasOwn(profiles,id)&&profiles[id]
+  const p=Object.hasOwn(partners,id)?partners[id]:Object.hasOwn(profiles,id)&&profiles[id]
   if(!p||!p.unlock(s)||s.gameOver||s.battle?.resolving||s.battle?.summon)return {ok:false,reason:'此助战尚未解锁或当前不能配置'}
   if(ids!==undefined){
-    if(!valid(s,p,ids))return {ok:false,reason:'不能移除核心招式、改变顺序或装备未解锁的招式'}
+    if(p.film||!valid(s,p,ids))return {ok:false,reason:'不能移除核心招式、改变顺序或装备未解锁的招式'}
     s.assistBuilds={...s.assistBuilds,[id]:[...ids]}
   }
   s.assistChoice=id
@@ -83,7 +85,7 @@ function reason(s,id){
 }
 function charge(s,d,source,events,from){
   const b=s.battle
-  if(trial(s)||source!=='player'||!b?.arm||b.summon||b.morph||b.sparring||b.freePractice||value(b)===MAX||!d.move||d.link||!active(s))return
+  if(trial(s)||s.openingLesson&&b?.worldEventId==='encounter_early_flow_guard'||source!=='player'||!b?.arm||b.summon||b.morph||b.sparring||b.freePractice||value(b)===MAX||!d.move||d.link||!active(s))return
   for(let i=from;i<events.length;i++){
     const e=events[i]
     if(e.type==='damage'&&e.source==='player'&&e.final>0){b.assistCharge=Math.min(MAX,value(b)+perAttack);break}
@@ -93,9 +95,10 @@ function charge(s,d,source,events,from){
 // Use the real card's choreography / owner / hits, never its player-hand,
 // heat, draw or end-turn effects. Three distinct beats, with a capped budget
 // per beat so a multi-hit finisher cannot multiply its total contribution.
-function use(s,id){
+function use(s,id,permit){
   const why=reason(s,id)
   if(why)return {ok:false,reason:why}
+  if(Object.hasOwn(partners,id))return partnerUse(G,s,partners[id],permit)
   if(id==='juzo'&&pending(s)){
     const b=s.battle,target=b.enemies[b.enemyIndex],source='assist:juzo'
     // The demonstration uses the existing core support budget; never lend
@@ -135,4 +138,4 @@ function use(s,id){
   G.log(s,p.name+'助战结束。')
   return {ok:true}
 }
-export const partyAssists=G.partyAssists={MAX,perAttack,profiles,trial,pending,prompt,beginPost,face,progress,roster,active,choices,valid,build,configure,value,reason,charge,use}
+export const partyAssists=G.partyAssists={MAX,perAttack,profiles,trial,pending,prompt,beginPost,face,progress,roster,available,active,choices,valid,build,configure,value,reason,charge,use}

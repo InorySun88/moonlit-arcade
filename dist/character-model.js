@@ -595,7 +595,11 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     stop(district=false){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear(district===true)},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
     get pending(){return request?.done},
-    enablePracticeRetry,refresh,sample,reel,play,stride,filmSampler,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
+    enablePracticeRetry,refresh,sample,reel,play,stride,filmSampler,
+    partnerReactions(stage){
+      const wing=stage>=2&&clips?.has('WingIdle')
+      return {idle:clips?.get(wing?'WingIdle':idle),hurt:clips?.get(wing?'WingHurt':'Hurt')||clips?.get('Hit')||clips?.get('Stagger')}
+    },get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }
 export const gaitClip=speed=>speed>2.6?'Run':speed>.08?'Walk':'Idle'

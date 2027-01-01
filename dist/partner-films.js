@@ -109,7 +109,7 @@ export async function loadPartnerFilm(id,level,renderer,skin,signal,foe){
     enemy.scene.traverse(o=>{
       if(!o.isMesh)return
       hasMesh=true
-      if(lion&&!o.material?.emissive?.isColor)throw new TypeError('Unsupported opponent material')
+      if(lion&&!(foe?.combatBody?[].concat(o.material).every(m=>m?.emissive?.isColor||m?.isMeshBasicMaterial&&m.color?.isColor):o.material?.emissive?.isColor))throw new TypeError('Unsupported opponent material')
     })
     if(!hasMesh)throw new TypeError('Missing opponent mesh')
     if(enemy.scene.getObjectById(skin.scene.id)||skin.scene.getObjectById(enemy.scene.id))
@@ -123,7 +123,7 @@ export async function loadPartnerFilm(id,level,renderer,skin,signal,foe){
   if(rival&&!lion){
     const height=foe.height??new Box3().setFromObject(rival.actor,true).getSize(new Vector3()).y
     if(!Number.isFinite(height)||height<=0)throw new TypeError('Invalid target height')
-    target={root:rival.actor,height,reaction:rival.skin}
+    target={root:rival.actor,height,reaction:rival.skin,combatBody:foe?.combatBody===true}
   }
   const film=lion
     ?await (await import('./fujino/film.js')).lionOath(renderer,signal,rival?.skin,{withLion:level===3,flightCut:level===1?shortFlight:null})

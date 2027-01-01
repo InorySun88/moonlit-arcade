@@ -62,7 +62,7 @@ const go=(id,cell,run=j)=>run.enter(tile(id,cell),0)
 const act=(type,index=0,run=j)=>run.dispatch({type,index})
 
 const {cues,createDuel}=await import('./dist/duel.js')
-const {face,illustration,likeness}=await import('./dist/satchel.js')
+const {face,illustration,likeness,artbookUrl}=await import('./dist/satchel.js')
 assert.equal(scripts.length,13)
 assert.equal(box.EclipseDemoContent.changeLog.length,0,'editor history is private')
 const forks={
@@ -651,10 +651,12 @@ const {opponents,availableOpponents,practice,disciplines}=await import('./dist/p
   assert(loaded.interact().ok&&!state.battle.enemies[0].stage)
   const fresh=newRun(73,null).state,hidden=practice(fresh)
   assert(!availableOpponents(fresh,8).includes(id))
+  assert.equal(artbookUrl(fresh),'./artbook/index.html')
   hidden.match(id,'repeat',3)
   assert.notEqual(hidden.state.battle.enemies[0].monsterId,id)
   assert(!fresh.bestiary[id])
   assert(availableOpponents(encountered,8).includes(id))
+  assert.equal(artbookUrl(encountered),'./artbook/index.html?duel')
   const spar=practice(encountered)
   spar.match(id,'repeat',3)
   const events=spar.dispatch({type:'endTurn'}).events

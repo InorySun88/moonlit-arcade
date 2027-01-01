@@ -16,7 +16,7 @@ a{color:#e8c48b;text-underline-offset:.25em}
 a:hover,a:focus-visible{color:white}
 nav{display:grid;grid-template-columns:auto 1fr;gap:.4rem 1rem;align-items:baseline}
 nav b{color:#c3b4c0;font-size:.9rem}
-nav a{display:inline-block;text-decoration:none;margin-right:1.25rem;padding:.2rem 0}
+nav a:not([hidden]){display:inline-block;text-decoration:none;margin-right:1.25rem;padding:.2rem 0}
 figure{margin:0;padding:2rem 0;border-bottom:1px solid #ffffff21}
 figcaption{display:flex;align-items:baseline;justify-content:space-between;gap:.7rem;margin-bottom:.9rem}
 h2{font-size:clamp(1.35rem,2.5vw,1.9rem);letter-spacing:.06em;margin:0}
@@ -29,7 +29,7 @@ figure:target h2{color:#eec486}
   <small lang="en">ECLIPSE SAGA</small>
   <h1>角色设定图鉴</h1>
   <nav aria-label="角色目录">
-    <b>剧情人物</b><div><a href="#yinling">银绫</a> <a href="#fujino">藤乃</a> <a href="#juzo">重藏</a> <a href="#sakuya">雨宫朔夜</a> <a href="#ritsu">月城律</a> <a href="#makoto">月城真</a></div>
+    <b>剧情人物</b><div><a href="#yinling">银绫</a> <a href="#fujino">藤乃</a> <a href="#juzo">重藏</a> <a href="#sakuya">雨宫朔夜</a> <a href="#ritsu">月城律</a> <a href="#makoto" hidden>月城真</a></div>
     <b>武器角色</b><div><a href="#archer">美东</a> <a href="#akari">朱里</a> <a href="#tsubaki">椿</a> <a href="#yae">八重</a> <a href="#yayoi">弥生</a> <a href="#sosuke">宗介</a></div>
     <b>区域领主</b><div><a href="#frostcrown">无声主教·霜冠</a> <a href="#ziwei">禁典司书·紫微</a> <a href="#huansha">断弦舞后·幻纱</a> <a href="#hailongji">沉钟海龙姬</a> <a href="#qiangwei">失翼园丁·蔷薇</a> <a href="#jinri">逆时钟匠·烬日</a></div>
     <b>首领形态</b><div><a href="#hizuki">绯月</a> <a href="#moonbreaker">裂城兽</a> <a href="#bellwarden">熔钟铁巨人</a> <a href="#rimepyre">霜烬双首龙</a> <a href="#tidemaw">沉渊巨妖</a> <a href="#vesperlich">葬星巫皇</a></div>
@@ -57,7 +57,7 @@ figure:target h2{color:#eec486}
     <figcaption><div><h2>月城律</h2><p>白色长衣、绑带与八种表情（造型参考）</p></div><a href="#top">目录 ↑</a></figcaption>
     <a href="ritsu.webp"><img loading="lazy" src="ritsu.webp" width="3696" height="2192" alt="月城律设定图，白色长衣、绑带与八种表情（造型参考）"></a>
   </figure>
-  <figure id="makoto">
+  <figure id="makoto" hidden>
     <figcaption><div><h2>月城真</h2><p>常态与左肩黑翼、刀具和四幅战斗立绘，另配原设八种表情</p></div><a href="#top">目录 ↑</a></figcaption>
     <a href="makoto.webp"><img loading="lazy" src="makoto.webp" width="3112" height="2245" alt="月城真设定图，常态与左肩黑翼、刀具和四幅战斗立绘，另配原设八种表情"></a>
   </figure>
@@ -135,4 +135,10 @@ figure:target h2{color:#eec486}
     <a href="vesperlich.webp"><img loading="lazy" src="vesperlich.webp" width="3440" height="1254" alt="葬星巫皇设定图，星冠、指骨、动作分解与七种战斗状态"></a>
   </figure>
 </main>
+<script>
+if(location.search==='?duel'){
+  document.querySelector('a[href="#makoto"]').hidden=false
+  document.getElementById('makoto').hidden=false
+}
+</script>
 </html>

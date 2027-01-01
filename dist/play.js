@@ -495,7 +495,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   function assistPanel(b){
     const A=G.partyAssists,p=A.active(s)
-    if(!p||trip.style||b.summon||s.openingLesson&&b.worldEventId==='encounter_early_flow_guard')return ''
+    if(!p||trip.style||b.summon||b.worldEventId==='encounter_early_flow_guard')return ''
     const charge=A.value(b),{note,reason,ready}=assistStatus(b,p),roster=A.available(s)
     const select=(value,options)=>options.map(([id,name])=>'<option value="'+html(id)+'"'+(id===value?' selected':'')+'>'+html(name)+'</option>').join('')
     const meter='<span class="assistMeter" role="meter" aria-label="'+translate('Assist charge','助战槽')+'" aria-valuemin="0" aria-valuemax="'+A.MAX+'" aria-valuenow="'+charge+'" style="--charge:'+(charge/A.MAX*100)+'%">'+translate('Assist','助战')+' '+charge+'/'+A.MAX+'</span>'
@@ -504,7 +504,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       button('partyAssist',meter+'<span class="assistAvailability" aria-live="polite">'+html(note)+'</span>',ready?'assistFull':'',reason)+'</div>'
     const ids=p.film?[]:A.build(s,p),rows=p.film?[]:A.choices(s,p)
     const kit='<details class="assistKit"><summary>'+html(p.name)+' · '+translate('Loadout','配置')+'</summary><div>'+
-      '<small>'+translate('Hit with a weapon card: +','武器牌命中 +')+A.perAttack+translate('. Full: tap to call.','；槽满后点助战。')+'</small>'+
+      '<small>'+translate('Hit with a weapon card: +','武器牌命中 +')+A.perAttack+translate('. Full: tap to call. Unused charge carries across battles.','；槽满后点助战。未使用的助战槽可保留至下场战斗。')+'</small>'+
       (roster.length>1?'<label>'+translate('Ally','助战者')+' <select data-assist-owner>'+select(p.id,roster.map(x=>[x.id,x.name]))+'</select></label>':'')+
       (p.film?'<span>'+html(p.name)+' · Lv3</span>':'')+ids.map((id,i)=>rows[i].length>1?'<label>'+String(i+1)+' <select data-assist-slot="'+i+'">'+select(id,rows[i].map(k=>[k,A.face(k).name]))+'</select></label>':'<span>'+String(i+1)+' · '+html(A.face(id).name)+'</span>').join('')+'</div></details>'
     return '<div class="assistDock" data-owner="'+html(p.id)+'">'+button('partyAssist',meter+'<span class="assistAvailability" aria-live="polite">'+html(note)+'</span>',ready?'assistFull':'',reason)+kit+'</div>'

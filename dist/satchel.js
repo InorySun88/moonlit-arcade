@@ -324,8 +324,9 @@ export function createSatchel(trip,refresh,train,tr=(en,zh)=>zh){
     return '<section class="scroll locker fieldAssistKit"><h3>'+tr('Partner skills · Assist','伙伴技 · 助战')+'</h3>'+
       '<label>'+tr('Equipped assist','当前装备')+' <select data-field-assist-owner>'+
       roster.map(a=>option(a.id,a.name+(a.film?' · Lv3':' · '+a.style),p.id)).join('')+'</select></label>'+locked+slots+
-      '<p>'+tr('Equip one assist at a time. Switching saves immediately and costs no charge. In battle, call the equipped assist when the gauge is full.',
-        '同一时间只能装备一项助战。更换会立即保存，不消耗助战槽；战斗中蓄满后即可发动。')+'</p></section>'
+      '<p>'+tr('Stored assist charge: ','已储存助战槽：')+A.reserve(s)+' / '+A.MAX+'</p>'+
+      '<p>'+tr('Equip one assist at a time. Switching saves immediately and costs no charge. Each effective weapon card adds 5; unused charge carries across battles. Call the assist when the gauge is full.',
+        '同一时间只能装备一项助战。更换会立即保存，不消耗助战槽；每张有效武器攻击牌充能5点，未使用的助战槽跨战斗保留，蓄满后即可发动。')+'</p></section>'
   }
   function journal(){
     const history=s.logs.slice(0,32).map(v=>'<li>'+html(v.text||v)+'</li>').join('')

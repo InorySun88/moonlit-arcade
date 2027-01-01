@@ -7,7 +7,7 @@ import {partners,partnerUse} from './partner-ultimates.js'
 // their own actor's art, can be equipped. Currency and hero inventory never
 // get spent here. A missing or outdated custom build falls back to the legal
 // default; entitlement is always checked against the active save.
-const MAX=100,perAttack=20
+const MAX=100,perAttack=5
 const budget={core:.75,link:.95,finish:1.55}
 const slot=(role,core,...options)=>({role,core,power:budget[role],options})
 const option=(id,gate)=>({id,gate})
@@ -73,11 +73,39 @@ function configure(s,id,ids){
   s.assistChoice=id
   return {ok:true}
 }
-const value=b=>Math.max(0,Math.min(MAX,Number.isFinite(b?.assistCharge)?b.assistCharge:0))
+const clamp=n=>Math.max(0,Math.min(MAX,Number.isFinite(n)?n:0))
+const value=b=>clamp(b?.assistCharge)
+// One balance, with an explicit ownership boundary: exploration owns the
+// saved reserve, a regular battle owns the live meter and returns the unused
+// balance on victory. No duplicate balance can be cashed by a second battle.
+// The opening lesson, practice and Juzo's scripted meter never own it.
+const campaignBattle=b=>!!b&&!b.sparring&&!b.freePractice&&!b.encounterContext?.practiceFamily&&
+  !b.encounterContext?.fieldPostAmbush&&b.worldEventId!=='encounter_early_flow_guard'
+const reserve=s=>campaignBattle(s.battle)?value(s.battle):clamp(s.assistReserve)
+function beginBattle(s){
+  const b=s.battle
+  b.assistCharge=campaignBattle(b)?clamp(s.assistReserve):0
+  if(campaignBattle(b))s.assistReserve=0
+}
+function bankVictory(s){
+  if(campaignBattle(s.battle))s.assistReserve=value(s.battle)
+}
+function migrateReserve(s){
+  if(!s)return
+  s.assistReserve=clamp(s.assistReserve)
+  const b=s.battle
+  if(!b)return
+  // Old active regular saves already contain their earned meter. Do not
+  // re-rate historical charge; neither an old victory nor the trial's free
+  // full gauge creates a reserve. A checkpoint uses its own saved balance.
+  if(campaignBattle(b)){b.assistCharge=value(b);s.assistReserve=0}
+  else if(trial(s))b.assistCharge=pending(s)?MAX:0
+  else b.assistCharge=0
+}
 function reason(s,id){
   const b=s.battle,p=active(s)
   if(!b?.arm||s.gameOver||!p||p.id!==id||!p.trial&&!p.unlock(s))return '没有可用的助战'
-  if(b.resolving||b.summon||b.morph||b.sparring||b.freePractice||s.openingLesson&&b.worldEventId==='encounter_early_flow_guard')return '当前不能发动助战'
+  if(b.resolving||b.summon||b.morph||b.sparring||b.freePractice||b.encounterContext?.practiceFamily||b.worldEventId==='encounter_early_flow_guard')return '当前不能发动助战'
   if(trial(s)&&!pending(s))return '重藏的临时助战已使用'
   if(value(b)<MAX)return '助战槽未满'
   if(!b.enemies?.some(e=>e.hp>0))return '没有目标'
@@ -85,7 +113,7 @@ function reason(s,id){
 }
 function charge(s,d,source,events,from){
   const b=s.battle
-  if(trial(s)||s.openingLesson&&b?.worldEventId==='encounter_early_flow_guard'||source!=='player'||!b?.arm||b.summon||b.morph||b.sparring||b.freePractice||value(b)===MAX||!d.move||d.link||!active(s))return
+  if(!campaignBattle(b)||source!=='player'||!b.arm||b.summon||b.morph||value(b)===MAX||!d.move||d.link||!active(s))return
   for(let i=from;i<events.length;i++){
     const e=events[i]
     if(e.type==='damage'&&e.source==='player'&&e.final>0){b.assistCharge=Math.min(MAX,value(b)+perAttack);break}
@@ -138,4 +166,4 @@ function use(s,id,permit){
   G.log(s,p.name+'助战结束。')
   return {ok:true}
 }
-export const partyAssists=G.partyAssists={MAX,perAttack,profiles,trial,pending,prompt,beginPost,face,progress,roster,available,active,choices,valid,build,configure,value,reason,charge,use}
+export const partyAssists=G.partyAssists={MAX,perAttack,profiles,trial,pending,prompt,beginPost,face,progress,roster,available,active,choices,valid,build,configure,value,reserve,beginBattle,bankVictory,migrateReserve,reason,charge,use}

@@ -2048,10 +2048,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const deckKey=a.type==='weaponDeck'&&(storage||a.persist)&&(a.family||G.arsenal.equipped(s))
     const oldList=deckKey&&s.loadouts[deckKey],oldDeck=s.deck
     const editingAssist=a.type==='assistConfig'&&(storage||a.persist),oldChoice=s.assistChoice,oldBuilds=s.assistBuilds
-    // Ultimate dispatch and persistence are one transaction. Only snapshot
+    // Assist dispatch (including the temporary and older skills) and persistence
+    // are one transaction. Only snapshot
     // mutable data: casting cannot rewrite the battle's large template tables.
     let rollback
-    if(storage&&a.type==='partyAssist'&&a.permit&&b){
+    if(storage&&a.type==='partyAssist'&&b&&!G.partyAssists.reason(s,a.id)){
       const {monsterData,cardData,equipmentData,rulesData,itemData,...mutable}=b
       const data=structuredClone({...s,battle:mutable}),oldReceipt=receipt
       Object.assign(data.battle,{monsterData,cardData,equipmentData,rulesData,itemData})

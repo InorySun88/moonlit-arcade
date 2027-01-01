@@ -6,7 +6,7 @@ import {emblems} from './rules/resonance.js'
 import {createFoe} from './foes.js'
 import {reflection,mirrorParty} from './mirror-actors.js'
 import {contact,regalia,magic} from './magic.js'
-import {score,arcAt,footwork,formName,choreography,closing,drawLength,gesture} from './strikes.js'
+import {score,arcAt,formName,choreography,closing,drawLength,gesture} from './strikes.js'
 import {compose,steps} from './kata.js'
 import {direct} from './routines.js'
 import {lens,tempo,tracing,lashing} from './staging.js'
@@ -1043,7 +1043,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       else if(c.kind==='strike'&&!c.magic){
         if(!c.through){
           const arc=c.form===5?null:arcAt(c,c.span)
-          const feet=(c.track?steps:footwork)(c,c.span,arc?gesture(c,c.span):null)
+          const feet=steps(c,c.span,arc?gesture(c,c.span):null)
           anchor.lerpVectors(start,landing,feet.forward)
         }
       }
@@ -1268,7 +1268,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const thrust=clip.form===4,finish=clip.form===5,impactX=thrust?0:-.043
     const arc=strike&&!finish?arcAt(clip,age):null
     const motionPose=arc?gesture(clip,age):null
-    const feet=strike||staged?(clip.track?steps:footwork)(clip,age,motionPose,trip.actor?null:hero):null
+    const feet=strike||staged?steps(clip,age,motionPose,trip.actor?null:hero):null
     if(arc)arc.aim=clamp(((foe?.height||1.84)*(foe?.root.scale.x||1)*.609+(foe?.hoverY||0)-1.125-feet.lift)*.83,-.89,foe?.airborne ? .55 : .21)
     if(motionPose)Object.assign(motionPose,{aim:arc.aim,x:arc.x,y:arc.y,reach:arc.reach})
     const t0=age-firstAt,t1=age-lastAt
@@ -1325,7 +1325,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const riseCut=rising&&source.post&&motion.checked&&!ally
     const landingCut=clip.rupture&&motion.checked&&!ally&&source
     const cutIn=portrait&&motion.checked
-    const detail=finish&&motion.checked&&age>=closing.turn&&age<closing.wide
+    // The equipped fifth form draws before the three cuts and closes after them.
+    const drawTimes=feet?.strikeDraw
+    const detail=finish&&motion.checked&&age>=closing.turn&&age<(drawTimes?.[1]??closing.wide)
     if(finish&&!!clip.detail!==detail){clip.detail=detail;ui.insert?.(detail)}
     const solo=detail||cutIn&&isMe
     for(const a of actors.values()){
@@ -1686,8 +1688,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       shake=.037
       clip.slam=null
     }
-    if(finish&&age>.382&&!clip.drawing){clip.drawing=true;audio.effect('slide')}
-    if(finish&&age>=closing.click&&!clip.closed){
+    if(finish&&age>(drawTimes?.[0]??.382)&&!clip.drawing){clip.drawing=true;audio.effect('slide')}
+    if(finish&&age>=(drawTimes?.[3]??closing.click)&&!clip.closed){
       clip.closed=true
       audio.effect('sheathe')
       fx.bang(blade.start,0xbbeaff,false,'click')
@@ -1887,7 +1889,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(realRearShot){rearWidePos.copy(pos);rearWideTarget.copy(target)}
     if(detail){
       const macro=age>=closing.detail
-      focus.lerpVectors(blade.start,blade.joint,.5)
+      focus.lerpVectors(blade.start,blade.joint,drawTimes?.16:.5)
       if(!macro){
         hero.head.getWorldPosition(point)
         const push=fade(age,closing.turn,closing.detail)

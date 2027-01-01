@@ -16,7 +16,7 @@ const lifecycle=new Function('trip','map','player','climbStairs','yaw','window',
  const failedWorkshopMount=false,workshopLoading=false,workshopCinematic=null
  const reset=p=>{climbStairs.cancel();player.copy(p)},stairAllowed=()=>true
  const play={fieldUI(){},settleDeck(){},begin(){throw Error('unexpected battle')}},conversation={altar(){}}
- let heading=0,lastStairHop=-1
+ let heading=0
  ${part('  const persist=','  const reset=')}${part('  function resumeWalk(','  const active=k=>')}
  return resumeWalk
 `)
@@ -59,6 +59,22 @@ export async function checkStairContinue(controls){
    }
    return {ctrl,j,m,p,tick,gate,hide(){win.dispatchEvent(new Event('pagehide'));return memory.get(key)}}
   }
+  // Genuine pre-change v1 coordinates and marker times, sampled on each
+  // shipped map after 35 ticks at 60Hz. A prior Continue may never move the
+  // character onto another stair or require the player to delete the slot.
+  const v1=zone?{p:[-15.2,-2.8800000000000043,-81.12285714285714],room:200,u:12,v:44,run:'-15.2:-77.6:0:1:5.48:-4.48:0:28:3.62:0.28',from:-4.305714285714288,time:.2952062158564}:
+    {p:[-98.8,10.560000000000008,-430.33714285714285],room:805,u:58,v:33,run:'-98.8:-426.12:0:1:6.56:8.96:13.440000000000001:28:3.62:0.28',from:-5.15428571428572,time:.29342859334254545}
+  const {p:oldFeet,...oldRun}=v1,sv=JSON.parse(start)
+  Object.assign(sv.place,{x:oldFeet[0],y:oldFeet[1],z:oldFeet[2]})
+  sv.stairAscent={version:1,area:zone,planted:true,sequence:1,heading:0,turning:0,lane:0,side:0,...oldRun}
+  const old=cold(JSON.stringify(sv))
+  assert(old.ctrl.active&&old.p.distanceTo(new Vector3(...oldFeet))<1e-7,'v1 saved mid-flight must recover in place')
+  old.tick(1/60,reverse);assert(old.p.y>oldFeet[1],'legacy ascent was reversed by the held input')
+  const upgraded=JSON.parse(old.hide()).stairAscent;assert(upgraded.version===2&&upgraded.dir===1);old.j.suspend()
+  for(const change of [{time:-1},{time:3},{turning:.1},{sequence:-1},{from:-1e5},{planted:'yes'},{side:.4}]){
+    const bad=cold(JSON.stringify({...sv,stairAscent:{...sv.stairAscent,...change}}))
+    assert(!bad.ctrl.active&&bad.p.distanceTo(new Vector3(...oldFeet))<1e-7,'invalid v1 marker moved/constrained the player');bad.j.suspend()
+  }
   const same=(a,b,msg)=>assert(a.distanceTo(b)<1e-7,msg)
   const safe=Math.max(0,Math.min(flight.width*.22,flight.width/2-.5))
   const lateral=p=>(p.x-flight.x)*flight.dz-(p.z-flight.z)*flight.dx
@@ -75,7 +91,7 @@ export async function checkStairContinue(controls){
    // elapsed on the same flight; swap them, retaining the actual saved feet.
    const a=[record,offsetRecord],crossed=a.map((rec,i)=>({...rec,stairAscent:a[1-i].stairAscent}))
    assert(Math.abs(record.stairAscent.lane-offsetRecord.stairAscent.lane)>.5)
-   assert(Math.abs(record.stairAscent.from-offsetRecord.stairAscent.from)<1e-7&&record.stairAscent.time===offsetRecord.stairAscent.time)
+   assert(Math.abs(record.stairAscent.at-offsetRecord.stairAscent.at)<1e-7&&record.stairAscent.dir===offsetRecord.stairAscent.dir)
    for(const rec of [...crossed,{...record,stairAscent:{...record.stairAscent,lane:offsetRecord.stairAscent.lane}},
      {...record,stairAscent:{...record.stairAscent,side:offsetRecord.stairAscent.side}}]){
     const r=cold(JSON.stringify(rec)),original=new Vector3(rec.place.x,rec.place.y,rec.place.z)
@@ -85,7 +101,7 @@ export async function checkStairContinue(controls){
     same(r.p,original,'inconsistent lane led to autonomous drift')
     assert(!JSON.parse(r.hide()).stairAscent)
     for(let i=0;i<.3*hz;i++)r.tick(dt,reverse)
-    assert(!r.ctrl.active&&r.p.y<original.y-.03,'invalid marker prevented ordinary downhill walking')
+    assert(r.p.y<original.y-.03,'invalid marker prevented an intentionally started downhill run')
     r.j.suspend()
    }
   }
@@ -98,7 +114,7 @@ export async function checkStairContinue(controls){
      const mark=r.ctrl.snapshot(r.m,r.p),copy=stairAscent(),q=r.p.clone()
      assert(Math.abs(mark.lane-lane)<1e-7,'actual lane changed')
      assert(copy.restore(r.m,q,mark),'valid off-centre or clamped-edge pose rejected')
-     assert.deepEqual(copy.pose,r.ctrl.pose)
+     assert.deepEqual(copy.snapshot(r.m,q),mark)
     }
     if(i===recordAt){
      assert(r.ctrl.active);const saved=r.hide();record=JSON.parse(saved)
@@ -106,7 +122,7 @@ export async function checkStairContinue(controls){
      assert(restored.ctrl.active);same(restored.p,r.p,'offset cold position changed')
      for(let f=i+1;r.ctrl.active&&f<4*hz;f++){
       r.tick(dt,keys);restored.tick(dt,[reverse,left,right][f%3]);same(r.p,restored.p,'offset input lock diverged')
-      assert.deepEqual(r.ctrl.pose,restored.ctrl.pose)
+      assert.deepEqual(r.ctrl.snapshot(r.m,r.p),restored.ctrl.snapshot(restored.m,restored.p))
      }
      assert(!r.ctrl.active&&!restored.ctrl.active&&Math.abs(r.p.y-flight.h)<.001)
      restored.j.suspend();break
@@ -130,17 +146,31 @@ export async function checkStairContinue(controls){
    }
    const risk=JSON.stringify(initial.j.state.roomExploration.fieldRisk),rng=initial.j.state.rng
    const trace=[]
-   for(let i=0;initial.ctrl.active&&i<4*hz;i++){initial.tick(dt,keys);trace.push({feet:initial.p.clone(),pose:initial.ctrl.pose})}
+   for(let i=0;initial.ctrl.active&&i<4*hz;i++){initial.tick(dt,keys);trace.push({feet:initial.p.clone(),marker:initial.ctrl.snapshot(initial.m,initial.p)})}
    assert(!initial.ctrl.active&&Math.abs(initial.p.y-flight.h)<.001&&trace.length>4)
    assert(!JSON.parse(initial.hide()).stairAscent,'landing must clear previous lock')
-   assert(!cold(memory.get(key)).ctrl.active,'cold landing must be ordinary walking')
+   const topSave=memory.get(key),descending=cold(topSave)
+   assert(!descending.ctrl.active,'cold landing must be ordinary walking')
+   for(let f=0;f<.60*hz;f++)descending.tick(dt,reverse)
+   assert(descending.ctrl.active&&descending.ctrl.snapshot(descending.m,descending.p).dir===-1,'deliberate downhill entry did not lock')
+   const downSave=descending.hide(),again=cold(downSave)
+   const beforeRisk=JSON.stringify(descending.j.state.roomExploration.fieldRisk),beforeRng=descending.j.state.rng
+   same(again.p,descending.p,'downward cold start changed legal feet');assert(again.ctrl.active)
+   for(let f=0;descending.ctrl.active&&f<4*hz;f++){
+     descending.tick(dt,keys);again.tick(dt,[forward,right,left][f%3])
+     same(again.p,descending.p,'opposite steering changed a resumed downward flight')
+     assert.equal(again.ctrl.active,descending.ctrl.active)
+   }
+   assert(!again.ctrl.active&&Math.abs(again.p.y-flight.base)<.001,'failed to reach the true bottom platform')
+   assert(!JSON.parse(again.hide()).stairAscent);assert.equal(JSON.stringify(again.j.state.roomExploration.fieldRisk),beforeRisk);assert.equal(again.j.state.rng,beforeRng)
+   again.j.suspend();descending.j.suspend()
    for(const pattern of ['reverse','rapid','none']){
     const r=cold(active);assert(r.ctrl.active)
-    assert.deepEqual(r.ctrl.snapshot(r.m,r.p),st,'resume without resetting hop, lane or turn')
+    assert.deepEqual(r.ctrl.snapshot(r.m,r.p),st,'resume without changing direction, lane or turn')
     for(let i=0;i<trace.length;i++){
      r.tick(dt,pattern==='reverse'?reverse:pattern==='rapid'?[left,right,reverse][i%3]:keys)
      same(trace[i].feet,r.p,pattern+' diverged before the real landing')
-     assert.deepEqual(r.ctrl.pose,trace[i].pose,'resumed gait/foot contacts changed')
+     assert.deepEqual(r.ctrl.snapshot(r.m,r.p),trace[i].marker,'resumed direction/landing changed')
      assert.equal(r.ctrl.active,i!==trace.length-1)
     }
     assert.equal(JSON.stringify(r.j.state.roomExploration.fieldRisk),risk);assert.equal(r.j.state.rng,rng)
@@ -152,8 +182,8 @@ export async function checkStairContinue(controls){
    const unmarked=JSON.stringify({...record,stairAscent:undefined}),legacy=cold(unmarked)
    assert(!legacy.ctrl.active);const standing=legacy.p.clone()
    legacy.tick(dt,keys);same(standing,legacy.p,'old mid-stair save should remain ordinary')
-   const bad=[undefined,null,{...st,side:undefined},{...st,side:Infinity},{...st,area:9},{...st,run:st.run+'!'},{...st,room:-1},{...st,from:1e3},
-     {...st,time:9e3},{...st,lane:80},{...st,heading:st.heading+1},{...st,turning:1},{...st,sequence:-2},{...st,turning:.1,time:0,planted:false},{...st,time:0,from:st.from-.8}]
+   const bad=[undefined,null,{...st,side:undefined},{...st,side:Infinity},{...st,area:9},{...st,run:st.run+'!'},{...st,room:-1},
+     {...st,at:1e3},{...st,at:st.at-.8},{...st,at:null},{...st,dir:0},{...st,dir:-st.dir},{...st,lane:80},{...st,heading:st.heading+1},{...st,turning:1},{...st,turning:.1}]
    for(const marker of bad){
     assert(!legacy.ctrl.restore(legacy.m,legacy.p,marker),'invalid marker started motion')
     same(legacy.p,standing,'invalid marker moved the player')
@@ -162,8 +192,8 @@ export async function checkStairContinue(controls){
    unsupported.floor=(x,z,t,y)=>legacy.m.floor(x,z,t,y)+(Math.hypot(x-landingX,z-landingZ)<.01?1:0)
    assert(!legacy.ctrl.restore(unsupported,legacy.p,st),'lost upper landing still acquired a lock')
    for(let i=0;i<Math.ceil(.3*hz);i++)legacy.tick(dt,reverse)
-   assert(!legacy.ctrl.active&&legacy.p.y<standing.y-.03,'ordinary old position should still allow downhill input');legacy.j.suspend()
-   const malformed=cold(JSON.stringify({...record,stairAscent:{...st,time:-1}}));assert(!malformed.ctrl.active)
+   assert(legacy.p.y<standing.y-.03,'old position must only start running when the player asks to descend');legacy.j.suspend()
+   const malformed=cold(JSON.stringify({...record,stairAscent:{...st,dir:null}}));assert(!malformed.ctrl.active)
    assert(!JSON.parse(malformed.hide()).stairAscent);malformed.j.suspend()
    const r=cold(active);r.gate.deny=true;const here=r.p.clone()
    // The guard is consulted by the production controller. A support dwell
@@ -183,7 +213,7 @@ export async function checkStairContinue(controls){
    assert.equal(memory.get(other),'untouched other mode');assert.equal(memory.get(key+'.backup'),'untouched backup')
    initial.j.suspend()
   }
-  console.log(mode,'chapter',zone+1,'cold Continue: reverse/alternating/released input, failed write, invalid/legacy saves, closed guard, authentic crossed lanes, valid offset and edge lanes, both ride policies')
+  console.log(mode,'chapter',zone+1,'cold Continue: locked uphill/downhill, countersteering, failed write, invalid/old saves, closed guard, crossed/offset lanes, ladder and drop exclusions')
  }
 }
 
@@ -192,13 +222,14 @@ export async function checkStairContinue(controls){
 // Reconstruct using a separately built map, including during the turn dwell.
 function checkElbow(){
  const src=buildMap(data),dst=buildMap(data)
- const run=[...src.zones.values()].flatMap(z=>z.cells).flatMap(climbableFlights).find(s=>s.ruinMetal&&s.next)
- assert(run)
- for(const hz of [30,60,100])for(const side of [0,.38,-.38]){
-  const ctrl=stairAscent(),old=foot(run,.08),up=new Vector3(run.dx,0,run.dz)
+ const first=[...src.zones.values()].flatMap(z=>z.cells).flatMap(climbableFlights).find(s=>s.ruinMetal&&s.next)
+ assert(first)
+ for(const dir of [1,-1])for(const hz of [30,60,100])for(const side of [0,.38,-.38]){
+  let run=first;if(dir===-1)while(run.next)run=run.next
+  const ctrl=stairAscent(),old=foot(run,dir===1?.08:.92),up=new Vector3(dir*run.dx,0,dir*run.dz)
   old.x+=side*run.dz;old.z-=side*run.dx;old.y=src.floor(old.x,old.z,false,old.y)
   const p=old.clone()
-  src.walk(p,.035*run.dx,.035*run.dz,.29);assert(ctrl.begin(src,p,old,up))
+  src.walk(p,.035*up.x,.035*up.z,.29);assert(ctrl.begin(src,p,old,up))
   const turns=new Set();let flat=false,n=0
   for(;ctrl.active&&n<800;n++){
    const rec=ctrl.snapshot(src,p),copy=stairAscent(),q=p.clone()
@@ -207,11 +238,11 @@ function checkElbow(){
    assert(copy.restore(dst,q,rec),'lost the authored stair elbow')
    assert(!stairAscent().restore(dst,p,{...rec,lane:.2}),'metal stair cannot target an invented lane')
    assert(!stairAscent().restore(dst,p,{...rec,side:rec.side+.12}),'metal elbow lateral binding lost')
-   assert.deepEqual(copy.pose,ctrl.pose,'instant of capture, including the first takeoff')
+   assert.deepEqual(copy.snapshot(dst,q),rec,'instant of capture, including the crossover')
    ctrl.advance(1/hz,src,p);copy.advance(1/hz,dst,q)
-   assert(p.distanceTo(q)<1e-7);assert.deepEqual(ctrl.pose,copy.pose);assert.equal(copy.active,ctrl.active)
+   assert(p.distanceTo(q)<1e-7);assert.deepEqual(ctrl.snapshot(src,p),copy.snapshot(dst,q));assert.equal(copy.active,ctrl.active)
   }
-  assert(!ctrl.active&&n<800&&turns.size===2&&flat,'traversed both turns and the full level elbow')
+  assert(!ctrl.active&&n<800&&turns.size===2&&flat,'traversed both turns and full level elbow '+[dir,hz,side])
  }
 }
 

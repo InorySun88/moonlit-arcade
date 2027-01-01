@@ -107,8 +107,8 @@ export function quake(root,hits,contact){
  })
  const c=V(),toCam=V()
  const glow=new T.PointLight(0xffb836,0,5.3,1.8);root.add(glow)
- return (f,cam,foe,seat,sword)=>{
-  const moment=hits.at(-1),age=f-moment,large=age>=-3&&age<19
+ return (f,cam,foe,seat,sword,withBurst=true)=>{
+  const moment=hits.at(-1),age=f-moment,large=withBurst&&age>=-3&&age<19
   const idx=hits.findLastIndex(t=>t<=f)
   const since=f-(hits[idx]??-300)
   const burst=large&&age>=0

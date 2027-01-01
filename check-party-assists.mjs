@@ -112,6 +112,7 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
   let j=resume(mode,mem),s=j.state
   assert.deepEqual(list(s),['fujino'],'earned the token by reading chapter 02')
   assert(!shouldWarmGuide(s,true),'no live battle to prewarm')
+  assert(j.dispatch({type:'assistConfig',id:'fujino'}).ok,'select the original, earned three-beat assist');
   if(mode==='all-cards'){
     const before=copy(s),round=practice(s)
     const check=()=>{

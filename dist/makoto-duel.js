@@ -95,7 +95,7 @@ export function makotoDuel(root,read,coat,pulse,ash,temper){
       const head=skin.scene?.getObjectByName('Head')
       return head?head.localToWorld(point.set(0,.025,.075)):root.localToWorld(point.set(0,1.91,.104))
     },
-    style:{key:'makoto_duel',heavy:false,ranged:false},refreshSkin:skin.refresh,
+    style:{key:'makoto_duel',heavy:false,ranged:false},get filmSkin(){return skin},refreshSkin:skin.refresh,
     release(){
       skin.stop()
       proxy.geometry.dispose();proxy.material.dispose()

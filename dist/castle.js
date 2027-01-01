@@ -654,7 +654,7 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
-  const parts={scene,layout,proxies,workshopFittings,gateSun:lights.gateSun,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames,beamSites}
+  const parts={scene,layout,proxies,workshopFittings,gateSun:lights.gateSun,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,actorFeet:U.hero,candles,roses,chandelier,flame,flames,beamSites}
   const paint=districtPainter(region),heart=layout.keep&&paint.heart(parts)
   const throughDoor=layout.vintage&&paint.sight(layout)
   const openViews=new Set()

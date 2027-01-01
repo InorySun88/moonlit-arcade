@@ -229,7 +229,7 @@ export function rimepyre(root,read,coat,pulse,ash,temper){
   return {root,pose,score,height:4.91,lordScale:1.22,shade:1.57,energy:0x79deff,
     windup:'Charge',setback:2.85,surface:2.33,
     eyes:point=>root.localToWorld(point.set(0,3.21,1.84)),
-    style:{key:'rimepyre',heavy:true,ranged:false},refreshSkin:skin.refresh,
+    style:{key:'rimepyre',heavy:true,ranged:false},get filmSkin(){return skin},refreshSkin:skin.refresh,
     release(){
       skin.stop();fx.release()
       for(const {shadow} of soles){shadow.geometry.dispose();shadow.material.dispose()}

@@ -1,3 +1,4 @@
+import {earnedLensReturn,nearShutter,lensPorchThroat,lensPorchSetback} from './return-shutters.js'
 import {extendWorkshopWorld,workshopMapPhase} from './workshop-story-layout.js'
 import {nearPlazaMeet,retiredWorkshopStory,workshopBeastLocked,beastWait,newWorkshopStory,readWorkshopStory,workshopPhase,phases,beginWorkshopBeat,completeWorkshopBeat,applyWorkshopImpact,advanceWorkshopPage,juzoEnteredWorkshop} from './workshop-story-state.js'
 import {workshopScenes} from './workshop-story-scenes.js'
@@ -418,6 +419,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function fresh(){
     runGeneration++ // A new character, not a Continue or a checkpoint rollback.
     const start=G.newGame(seed,mode)
+    start.assistChoice='partner_tsubaki'
+    if(start.checkpoint)start.checkpoint.assistChoice='partner_tsubaki'
     // The HUD and satchel already hold the state if the mounted scene rejects a save.
     if(s){
       for(const key of Object.keys(s))delete s[key]
@@ -451,13 +454,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const log=state.roomExploration,room=log?.rooms?.['0:641'],reward=room?.events?.[w.mailReturn.trigger.cell]
     return !!(log?.wallDoors?.breach&&!log.fieldPostPhase&&room?.rewardClaimed&&reward?.kind==='room-treasure'&&reward.status==='done')
   }
-  const nearMailReturn=p=>!!p&&Math.hypot(p.x-wall.mailReturn.edge.x,p.z-wall.mailReturn.edge.z)<1.55
   function restoreWallGates(w,state){
     w.revision++
     const curtain=state.roomExploration?.outerWall||0
     for(const g of [...w.devices,...w.mirrors])
       g.open=g.ruinBlocked?false:g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
     w.mailReturn.open=w.mailReturn.open&&earnedMailReturn(state,w)
+    if(w.lensReturn)w.lensReturn.open=w.lensReturn.open&&earnedLensReturn(state)
     // Existing journeys that already crossed the threshold keep their route.
     if(w.ruins?.astrology!==false&&w.ruins&&state.visited?.['0:967'])w.ruins.cart.open=true
     const cart=w.ruins?.forge
@@ -526,7 +529,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const target=targetOverride||(at.zone===0&&workshopFactory?workshopMapFor(at):area(at.zone))
     if(target===entry||at.zone!==0)restoreGates(at)
     else restoreWallGates(target.curtain,at)
-    const tile=restoreCell(target,p)
+    const tile=restoreCell(target,p),lens=target.curtain?.lensReturn
+    // R1 could leave a valid foot but the whole visible body inside the closed
+    // reverse leaf. Retreat on the same visited porch by the smallest straight
+    // displacement; do not change receipts, inventory or a checkpoint.
+    if(!rollback&&lens&&tile===lens.back&&tile.id===at.node&&lensPorchThroat(lens,p)&&
+      !(lens.open&&p.lensPass===true)){
+      const corrected={...p,z:lens.edge.z-lensPorchSetback-.01}
+      if(restoreCell(target,corrected)!==tile)return false
+      delete corrected.lensPass;delete p.lensPass
+      Object.assign(p,corrected)
+    }
     return tile?.id===at.node&&(!rollback||at.safe&&safeSpot(target,tile,room(at.node,at.zone)))
   }
   // Only require deletion if these new openings actually invalidated a
@@ -709,6 +722,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       }
       if(state.roomExploration)delete state.roomExploration.patterns
       s=G.migrate(state)
+      // Pre-partner saves implicitly selected their first earned legacy ally.
+      // Preserve that effective loadout on Continue and checkpoint rollback.
+      for(const at of [s,s.checkpoint])if(at&&!at.assistChoice)
+        at.assistChoice=G.partyAssists.roster(at)[0]?.id||'partner_tsubaki'
       if(workshopFactory)selectWorkshop(s)
       for(const at of [s,s.checkpoint])chapterTwo.install(at,true)
       chapterTwo.registerBattleSite(s,()=>location)
@@ -784,7 +801,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     minimapRevision=++revision
     if(pos){
       const y=pos.y??pos.h,tile=map.at(pos.x,pos.z,y)
-      if(tile?.tower||tile?.id===s.node)place={x:pos.x,y,z:pos.z,yaw}
+      if(tile?.tower||tile?.id===s.node){
+        place={x:pos.x,y,z:pos.z,yaw}
+        const lens=map.curtain?.lensReturn
+        // This protected throat is now reachable only on the permitted
+        // outward walk. Keep a Continue during that walk exactly in place.
+        if(lens?.open&&tile===lens.back&&lensPorchThroat(lens,place))place.lensPass=true
+      }
     }
     // Coalesce rapid movements across empty tiles. Interactions, room changes,
     // checkpoints and pagehide always flush the current position immediately.
@@ -1214,10 +1237,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const scene=workshopArrival(tile,pos,yaw,!transferred&&!!location)
     if(scene)return scene
     if(location===tile){
-      if(tile===wall.mailReturn.trigger){
-        const near=nearMailReturn(lastFeet)
+      const slot=tile.returnShutter
+      if(slot&&tile===slot.trigger){
+        const near=nearShutter(slot,lastFeet)
         lastFeet.x=pos.x;lastFeet.z=pos.z
-        if(near!==nearMailReturn(lastFeet)){save(pos,yaw,true);return {ok:true}}
+        if(near!==nearShutter(slot,lastFeet)){save(pos,yaw,true);return {ok:true}}
       }
       if(tile.ruinDrop||tile===wall.ruins?.cart.trigger){
         const before=!!dropAction()
@@ -1245,7 +1269,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const needleStep=map.foundry&&!transferred&&walkNeedleMark(s.roomExploration,location,tile)
     const sameRoom=location?.zone===tile.zone
     const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
-    location=tile;lastFeet=tile.ruinDrop||tile===wall.mailReturn.trigger||tile===wall.ruins?.cart.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
+    location=tile;lastFeet=tile.ruinDrop||tile===tile.returnShutter?.trigger||tile===wall.ruins?.cart.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id),key=s.zone+':'+tile.id
     const freshWorkshop=tile.zone.workshopPace&&!s.visited[key]
@@ -1590,7 +1614,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
     if(map.survey)return map.survey.devices.find(g=>!g.open&&g.trigger===location)
     if(map.curtain)return wall.devices.find(g=>!g.open&&!g.ruinBlocked&&g!==wall.breach&&!g.outward&&g.trigger===location&&
-      (g!==wall.mailReturn||earnedMailReturn(s)&&nearMailReturn(lastFeet))&&
+      (g!==wall.mailReturn||earnedMailReturn(s)&&nearShutter(g,lastFeet))&&
+      (g!==wall.lensReturn||earnedLensReturn(s)&&nearShutter(g,lastFeet))&&
       (g!==wall.ruins?.cart||nearCart(lastFeet))&&g!==wall.ruins?.forge)
     if(map.outerGate&&!wall.gate.open&&location===map.ports[0].cell)return wall.gate
     if(map.avenuePlan)return avenue.devices.find(g=>!g.open&&g.trigger===location)
@@ -1729,6 +1754,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(map.keep&&atWindSeal(location))return '调查听风楼铜纹'
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
+      if(g&&g===wall.lensReturn)return '推开镜匣回程小门'
       if(g===wall.mailReturn)return '抽开邮袋侧闸的内闩'
       if(g===wall.winch||g===wall.royal)return '扳动机关'
       if(g&&g===wall.ruins?.cart)return '移开星图车'
@@ -2016,6 +2042,18 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const deckKey=a.type==='weaponDeck'&&(storage||a.persist)&&(a.family||G.arsenal.equipped(s))
     const oldList=deckKey&&s.loadouts[deckKey],oldDeck=s.deck
     const editingAssist=a.type==='assistConfig'&&(storage||a.persist),oldChoice=s.assistChoice,oldBuilds=s.assistBuilds
+    // Ultimate dispatch and persistence are one transaction. Only snapshot
+    // mutable data: casting cannot rewrite the battle's large template tables.
+    let rollback
+    if(storage&&a.type==='partyAssist'&&a.permit&&b){
+      const {monsterData,cardData,equipmentData,rulesData,itemData,...mutable}=b
+      const data=structuredClone({...s,battle:mutable}),oldReceipt=receipt
+      Object.assign(data.battle,{monsterData,cardData,equipmentData,rulesData,itemData})
+      rollback=()=>{
+        for(const k of Object.keys(s))delete s[k]
+        Object.assign(s,data);receipt=oldReceipt;restoreGates(s)
+      }
+    }
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     // Rules restore the character. Keep the 3D position and door state in
@@ -2048,7 +2086,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       settleBattle(prev,b)
     }else if(!b&&(s.cardRewards?.length||a.type==='salvage'))settle()
     if(b&&a.type==='potion'&&s.hp>prev.hp)events.push({type:'heal',target:'player',amount:s.hp-prev.hp,source:'player'})
-    if(!save()&&(deckKey||editingAssist)){
+    if(!save()&&(deckKey||editingAssist||rollback)){
+      if(rollback){rollback();return {ok:false,reason:storageError?.[1]||'伙伴技未写入存档，本次未发动。'}}
       if(editingAssist){
         if(oldChoice===undefined)delete s.assistChoice;else s.assistChoice=oldChoice
         if(oldBuilds===undefined)delete s.assistBuilds;else s.assistBuilds=oldBuilds

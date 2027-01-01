@@ -6,7 +6,8 @@ import {readFileSync} from 'node:fs'
 import * as T from './dist/vendor/three.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
-import {createYinling} from './dist/yinling.js'
+import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
+import {playableYinling} from './dist/yinling-model.js'
 const read=name=>readFileSync(new URL('./dist/'+name,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,createJourney}=await import('./dist/rpg.js'),{createDuel,cues}=await import('./dist/duel.js')
@@ -14,9 +15,14 @@ const noop=()=>{},report=process.argv.includes('--report')
 globalThis.document??={querySelector:()=>null}
 const world=JSON.parse(read('rules/world-map.json')),area=JSON.parse(read('area.json'))
 
+// Only the shipped rig applies the attack's root track on top of the card's staging.
+globalThis.self??=globalThis
+globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
+const glb=readFileSync(new URL('./dist/art/yinling/Yinling-Field.glb',import.meta.url))
+const field=await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'')
 // One stage for every play, as in the game. A new one each time would fill the memory.
 const motion={checked:true},theatre=(()=>{
-  const scene=new T.Scene(),tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),hero=createYinling(null)
+  const scene=new T.Scene(),tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),hero=playableYinling(field)
   scene.add(hero.root)
   const camera=new T.PerspectiveCamera(46,1.62,.035,180)
   return {scene,hero,camera,duel:createDuel({scene,hero,tex,motion,camera,
@@ -139,6 +145,25 @@ function play(family,school,card,air,as,opts={}){
   }
   return {start,low,early,end,hit,floats,observed,lowDuring,beforeContact,ids,pushed,lifted,tilted,aftermath}
 }
+
+// Sample after duel.update because the HUD reports damage before the frame's final pose.
+for(const air of [true,false]){
+  const hits=[],heights=[],times=air?[440,740,1000,1300,1680]:[440,820]
+  const r=play('katana','oboro','katana_combo',air,null,{
+    monsters:['court_thread'],probe:{id:'katana_combo',last:times.length},
+    seen(h){if(h.type==='damage')hits.push({frame:heights.length,at:Math.round(h.at*1000)})},
+    each(){heights.push(theatre.hero.root.position.y)}
+  })
+  assert.deepEqual(hits.map(h=>h.at),times,'漩涡 hit clock')
+  assert.equal(r.start[0]>1,air,'漩涡 target starts at the requested height')
+  if(air)assert(r.lowDuring[0]>1,'漩涡 target stays airborne')
+  const valid=y=>air?y>.75&&y<.9:Math.abs(y)<.01
+  for(const {frame,at} of hits)assert(valid(heights[frame]),'漩涡 at '+at+' ms: root y='+heights[frame])
+  assert(heights.slice(hits[0].frame,hits.at(-1).frame+1).every(valid),'漩涡 keeps its height between blows')
+  assert(Math.abs(heights.at(-1))<.01,'漩涡 ends on the ground')
+  if(report)console.log('漩涡',air?'air':'ground',hits.map(h=>heights[h.frame].toFixed(3)))
+}
+
 // Molten Gold paints the ground at every target even if all four fit in one rules beat.
 // Observe the first visible frame: a three-slot ring would overwrite an earlier target before drawing.
 for(const motion of [true,false]){

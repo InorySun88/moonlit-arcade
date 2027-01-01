@@ -428,7 +428,7 @@ export function lighting(scene,tex){
   dryShader(sky.material)
   sky.frustumCulled=false;sky.renderOrder=-10
   scene.add(sky)
-  return {U,surfaces,sky}
+  return {U,surfaces,sky,gateSun:{}}
 }
 
 // Dust motion is shader-only and bounded to <0.88 units. Keep points in
@@ -792,7 +792,18 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   const drawSun=()=>renderer.render(scene,sun)
   const lastLight=V()
   // Three replaces renderer.properties on context restore: the old depth texture contents are gone.
-  let sunContext=null
+  let sunContext=null,gateDirty=false
+  const sunFrustum=new T.Frustum()
+  const touchesSun=o=>o.visible&&o.layers.test(sun.layers)&&sunFrustum.intersectsObject(o)
+  // The gate notifies before and after changing its instance bounds. Either
+  // footprint can affect the cached depth; hidden or remote casters cannot.
+  lights.gateSun.changed=group=>{
+    if(gateDirty||!sunContext||sunContext!==renderer.properties)return
+    for(let p=group;p;p=p.parent){
+      if(!p.visible)return
+      if(p===scene){if(group.children.some(touchesSun))gateDirty=true;return}
+    }
+  }
   const direction=V(),target=V(),res=new T.Vector2()
   // Lit programs are compiled for an exact point light count. Walking has two, and a guard, a chest
   // or battle adds a third. Hold that slot with a black light so nothing relinks mid-play.
@@ -920,17 +931,21 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     camera.updateMatrixWorld()
     camera.getWorldDirection(direction)
     target.copy(camera.position).addScaledVector(direction,4)
-    if(sunContext!==renderer.properties||target.distanceTo(lastLight)>1.25){
-      sun.position.copy(target).addScaledVector(U.moon.value,33)
-      sun.lookAt(target);sun.updateMatrixWorld()
-      U.lightMatrix.value.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
+    const recenter=sunContext!==renderer.properties||target.distanceTo(lastLight)>1.25
+    if(recenter||gateDirty){
+      if(recenter){
+        sun.position.copy(target).addScaledVector(U.moon.value,33)
+        sun.lookAt(target);sun.updateMatrixWorld()
+        U.lightMatrix.value.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
+        sunFrustum.setFromProjectionMatrix(U.lightMatrix.value)
+      }
       scene.overrideMaterial=depth
       try{
         renderer.setRenderTarget(shadow)
         if(renderMasonrySun)renderMasonrySun(sun,drawSun);else drawSun()
       }finally{scene.overrideMaterial=null}
-      lastLight.copy(target)
-      sunContext=renderer.properties
+      if(recenter)lastLight.copy(target)
+      sunContext=renderer.properties;gateDirty=false
     }
     U.depthMap.value=shadow.depthTexture
     if(U.wet.value&&camera.position.y>plane+.05&&!emptyGround(scene,camera,plane,ordinaryWalk)){

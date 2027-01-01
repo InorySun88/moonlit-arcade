@@ -2,6 +2,7 @@
 // Drive the real pipeline with that lifetime model; no WebGL context is needed for this check.
 import assert from 'node:assert/strict'
 import './check-ground-reflection.mjs'
+import {checkGateSun} from './check-gate-sun.mjs'
 import * as T from './dist/vendor/three.js'
 import {lighting,pipeline} from './dist/light.js'
 import {createFoe} from './dist/foes.js'
@@ -9,6 +10,7 @@ import {createFoe} from './dist/foes.js'
 const was=Object.getOwnPropertyDescriptor(globalThis,'devicePixelRatio')
 try{
   Object.defineProperty(globalThis,'devicePixelRatio',{value:1,configurable:true})
+  checkGateSun()
   for(const halfFloat of [true,false]){
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(),canvas={clientWidth:320,clientHeight:180}
     let color,allocated,disposals=0,ratio=0,clears=0

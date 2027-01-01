@@ -8,6 +8,7 @@ import {bindTitleSave,bindRetiredSaveGate} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {trackFoeSheets} from './foe-sheets.js'
 import {fujino} from './fujino.js'
+import {plazaMeet,waitingJuzo} from './workshop-story-state.js'
 import {juzo} from './juzo.js'
 import {volleyCaption} from './field-post-story.js'
 import {awakening} from './awakening.js'
@@ -368,12 +369,12 @@ async function boot(){
   let fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex),foeLabel=$('openingFoe'),foePoint=V()
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
-  const gunner=juzo(layer,origin.curtain.breach)
+  const gunner=juzo(layer,origin.curtain.breach),courtyardMarks=new WeakMap()
   bindPost=next=>gunner.bindWall(next)
   let workshopCinematic=null,workshopLoading=null
   function playWorkshopCue(id,cue,done,failed,signal){
     const request=workshopLoading={skip:false}
-    leaveLookout();climbStairs.cancel()
+    leaveLookout();climbStairs.cancel();gunner.hideForInsert()
     const cues=async()=>{
       try{
         const {createWorkshopCinematics}=await import('./workshop-story-cinematics.js')
@@ -1540,8 +1541,14 @@ async function boot(){
     }
     audio.water(water)
     const barracks=!demo&&!tour?.actor&&map===origin&&view!=='title'&&!duel.active&&!vista
+    const courtWait=barracks&&!tour&&!duel.active&&!atPost()&&waitingJuzo(trip.workshopStory)
+    let meeting=courtWait?courtyardMarks.get(map):null
+    if(courtWait&&!meeting){
+      meeting={x:plazaMeet.x,y:map.floor(plazaMeet.x,plazaMeet.z,false,0),z:plazaMeet.z}
+      courtyardMarks.set(map,meeting)
+    }
     gunner.update(barracks,player,dt,volley,postParty,postParty&&story.hasAttribute('data-post-scan'),motion.checked,
-      !!trip.state.worldState?.flags?.field_post_juzo_departed,atPost()&&story.dataset.postCue==='depart')
+      !!trip.state.worldState?.flags?.field_post_juzo_departed,atPost()&&story.dataset.postCue==='depart',meeting)
     const post=staged&&(postParty||trip.state.roomExploration.gateTalk)?map.curtain.breach.trigger:
       barracks&&!ride?fujinoPost(map,trip.state):null
     guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt,

@@ -1,5 +1,5 @@
 import {extendWorkshopWorld,workshopMapPhase} from './workshop-story-layout.js'
-import {newWorkshopStory,readWorkshopStory,workshopPhase,phases,beginWorkshopBeat,completeWorkshopBeat,applyWorkshopImpact,advanceWorkshopPage,juzoEnteredWorkshop} from './workshop-story-state.js'
+import {nearPlazaMeet,workshopBeastLocked,beastWait,newWorkshopStory,readWorkshopStory,workshopPhase,phases,beginWorkshopBeat,completeWorkshopBeat,applyWorkshopImpact,advanceWorkshopPage,juzoEnteredWorkshop} from './workshop-story-state.js'
 import {workshopScenes} from './workshop-story-scenes.js'
 import {saveSlot,hasLegacySave} from './save-slots.js'
 import {openingEnemy,startLesson,nextLesson,lessonAllows,lessonAfterCard} from './first-battle.js'
@@ -903,6 +903,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function bossReason(){
     const r=current()
     if(!isLord(r)||atTree())return ''
+    if(s.zone===0&&r.id===26&&workshopBeastLocked(s))return beastWait[1]
     if(s.zone===1&&r.id===44&&!chapterTwo.readyFor44(s))return '请先完成大道沿途的守关战，再挑战本区领主。'
     if(r.gateRelic&&!s.relics.includes(r.gateRelic))return '需要'+r.gateRelic+' · 击败裂城兽'
     const reason=W.legacyGate(s,s.zone,r,zones[s.zone].bossId)
@@ -1139,12 +1140,16 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const p=st.phase,near=(x,z,r)=>Math.hypot(pos.x-x,pos.z-z)<r
     let id,approach,victory
     if(p===phases.intact&&tile.id===754&&tile.cell===1)id='royal-fall'
-    if(p===phases.royalFall&&tile.id===752&&tile.cell===1)id='juzo-rescue'
-    if(p===phases.rescued&&tile.id===750&&near(wall.royal.edge.x,wall.royal.edge.z,3.0)){
+    if(p===phases.royalFall&&tile.id===750&&near(wall.royal.edge.x,wall.royal.edge.z,3.0)){
       id='royal-exit';approach='royal-gate'
     }
-    if(p===phases.royalExit&&tile.id===85&&tile.cell===14)id='plaza-sighting'
-    if(p===phases.roadLost&&tile.id===85&&near(2,-420.5,2.2)){id='party-strike';approach='party-crater'}
+    if((p===phases.royalFall||p===phases.royalExit)&&nearPlazaMeet(tile.id,pos)){
+      id='plaza-sighting';approach='juzo-plaza'
+    }
+    // A saved completed sighting can sit between the two scene writes.
+    if(p===phases.plazaSeen&&tile.id===85&&stageStoryBeat('direct-road-strike',pos,yaw,{scene:true}))
+      return {ok:true,workshop:'direct-road-strike'}
+    if(p===phases.roadLost&&nearPlazaMeet(tile.id,pos)){id='party-strike';approach='party-crater'}
     if(p===phases.separated&&tile.id===85&&near(wall.storyEntrance.x,wall.storyEntrance.z,4.05)){
       if(!st.juzoArrived)return {ok:false,reason:'等重藏先过去。',workshopWait:true}
       id='astrology-front-strike';approach='astrology-front'
@@ -1166,6 +1171,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     // The far-road shot follows the completed sighting. The second shot
     // remains a separate real approach trigger at the central forecourt.
     if(id==='plaza-sighting')stageStoryBeat('direct-road-strike',pos,yaw,{scene:true})
+    // New meetings take place at the second shot. Old in-flight scenes may
+    // still be at the outer gate: let the player approach on foot there.
+    if(id==='direct-road-strike'&&nearPlazaMeet(map.at(pos.x,pos.z,pos.y)?.id,pos))
+      stageStoryBeat('party-strike',pos,yaw,{walk:true,approach:'party-crater'})
     return true
   }
   function workshopPage(id,from,to){
@@ -1666,7 +1675,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   }
   function prompt(){
     if(waitingWorkshopGuard(location))return ''
-    if(storyState()?.phase===phases.wallWon&&!storyState().watch&&map===entry&&location?.id===491&&location.cell===2)return '观察战况'
+    if(storyState()?.phase===phases.wallWon&&!storyState().watch&&!s.bosses?.['0:26']&&map===entry&&location?.id===491&&location.cell===2)return '观察战况'
     const r=current(),p=record()
     if(location?.tower||s.battle||receipt||s.gameOver)return ''
     if(W.presentation(s)?.capacityBlocked)return '装备已满 · 请分解装备'
@@ -1683,6 +1692,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       if(location!==location.zone.bossTile)return ''
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
     }
+    if(isLord(r)&&s.zone===0&&r.id===26&&workshopBeastLocked(s))return beastWait[1]
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
     if(location?.ruinDrop&&dropAction())return (location.ruinDrop.clockFrame?'':'沿斜面抵达断口 · ')+location.ruinDrop.name+'（单向）'
     // The clockframe belongs to its host room for discovery and saving, not
@@ -1744,7 +1754,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   }
   function interact(){
     const st=storyState()
-    if(st?.phase===phases.wallWon&&!st.watch&&map===entry&&location?.id===491&&location.cell===2){
+    if(st?.phase===phases.wallWon&&!st.watch&&!s.bosses?.['0:26']&&map===entry&&location?.id===491&&location.cell===2){
       if(stageStoryBeat('wall-duel',place,place.yaw,{walk:false}))return {ok:true,workshop:'wall-duel'}
     }
     const r=current()

@@ -55,9 +55,25 @@ export function juzo(layer,wall){
     const done=exitDone;exitDone=exitProgress=null;done?.(played)
   }
   function clearBlast(){blast?.dispose();blast=null}
-  function update(here,player,dt,shot,party=false,scan=false,motion=true,gone=false,departing=false){
+  function update(here,player,dt,shot,party=false,scan=false,motion=true,gone=false,departing=false,meeting=null){
     // On a saved departure, never respawn him just to replay a cut. When his
     // real rig was in the previous shot, send him through the actual opening.
+    // The post and the courtyard are mutually exclusive marks of one actor.
+    // Keep the ordinary proximity/tier lifetime: no second resident and no
+    // loading Juzo merely because the distant story flag changed.
+    if(gone&&here&&meeting){
+      clearBlast()
+      const d=Math.hypot(player.x-meeting.x,player.z-meeting.z),level=Math.abs(player.y-meeting.y)
+      if(d<43&&level<4)prepare();else if(d>53||level>=rise)loader.retire()
+      stand.position.set(meeting.x,meeting.y,meeting.z)
+      shown=stand.visible=d<43&&level<4&&!!mixer&&stand.children.length>0
+      if(shown){
+        cold=false
+        if(active!==clips[2]){active?.stop();active=clips[2].reset().play()}
+        mixer.update(dt);stand.rotation.y=Math.atan2(player.x-meeting.x,player.z-meeting.z)
+      }
+      return
+    }
     if(gone){
       clearBlast()
       if(!here||!shown||!departing||!mixer||!motion||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
@@ -176,5 +192,5 @@ export function juzo(layer,wall){
     blast=breachBlast(layer,wall,motion)
     return shot
   }
-  return {bindWall(next){wall=next},blocks,update,frame,volley,afterDeparture,assist,rehearse,prepare,parkForPractice:loader.parkForPractice,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'}}
+  return {hideForInsert(){shown=stand.visible=false},bindWall(next){wall=next},blocks,update,frame,volley,afterDeparture,assist,rehearse,prepare,parkForPractice:loader.parkForPractice,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'}}
 }

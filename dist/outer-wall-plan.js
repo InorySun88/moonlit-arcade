@@ -1,3 +1,4 @@
+import {plazaMeet,workshopBeastLocked} from './workshop-story-state.js'
 import {storyCourtDetour,storyCourtPoints} from './workshop-story-route.js'
 import {forgeClueLines} from './royal-breach.js'
 import {makeObservatoryShutters} from './observatory-walk.js'
@@ -86,7 +87,7 @@ export function wallTarget(map,state,tile){
     if(entrance)return entrance
   }
   const past=state.campaignMode!=='challenge'&&(tile===throne.cells[1]||tile?.id===56)
-  if(state.bosses['0:26']||past)return w.gate.trigger
+  if(state.bosses['0:26']||past&&!workshopBeastLocked(state))return w.gate.trigger
   // Before the grille opens, leave the solution to exploration. Do not pin
   // the hidden mechanism or give its exact distance away on the compass.
   if(!w.winch.open)return state.roomExploration.rooms['0:637']?.visited[w.breach.trigger.cell]?null:w.breach.trigger
@@ -96,13 +97,12 @@ export function wallTarget(map,state,tile){
   if(story&&state.worldState?.flags?.field_post_juzo_departed&&story.phase<9){
     const at=(id,n=1)=>map.zones.get(id)?.cells.find(t=>t.cell===n)
     if(story.phase===0)return at(754)
-    if(story.phase===1)return at(752)
-    if(story.phase===2||story.phase===3){
+    if(story.phase===1||story.phase===3){
       const cart=w.ruins?.forge
       if(cart&&!cart.open)return forgeTarget(cart)
-      return story.phase===2?w.royal.doorway:w.storyEntrance?at(85,14):undefined
+      return story.phase===1&&tile?.zone?.workshopPace?w.royal.doorway:at(plazaMeet.room,plazaMeet.cell)
     }
-    if(story.phase===4)return at(85,14)
+    if(story.phase===4)return at(plazaMeet.room,plazaMeet.cell)
     if(story.phase===5)return at(85,36)
     if(story.phase===6)return w.storyEntrance.cell
     if(story.phase<=8&&state.worldState?.receipts?.wall_guard_840?.status!=='done')return at(840)

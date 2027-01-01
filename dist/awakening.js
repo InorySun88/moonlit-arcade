@@ -318,9 +318,8 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     const rows=workshopScenes[id]
     const titles={
       'royal-fall':txt('Royal Workshop · Collapse','王家工坊 · 坍塌'),
-      'juzo-rescue':txt('Royal Workshop · Rescue','王家工坊 · 救援'),
       'royal-exit':txt('Royal Workshop · Fallen Gate','王家工坊 · 门前废墟'),
-      'plaza-sighting':txt('The Barbican · Distant Duel','瓮城 · 远处的战斗'),
+      'plaza-sighting':txt('The Barbican · Reunion','瓮城 · 广场会合'),
       'direct-road-strike':txt('The Barbican · Severed Road','瓮城 · 断路'),
       'party-strike':txt('The Barbican · Separation','瓮城 · 分离'),
       'astrology-front-strike':txt('Observatory · Ruined Entrance','占星工坊 · 毁坏的入口'),

@@ -87,6 +87,16 @@ export function installRuins(zones,arches,w,block,walls,old=false,cacheReturns=t
       const gate=offsetShutter(walls,block,locate(878,52,60),locate(877,53,60),
         {key:'lensBoxReturn',name:'镜匣回程小门',offset:-2.2,half:.76,oneWay:true})
       w.lensReturn=gate;w.devices.push(gate);w.seals.push(gate)
+      // Keep an old, already-open valve doorway for its saved occupants. A new
+      // pull relieves the dining hatch, not the dead-end shortcut next to 917.
+      const oldValve=w.seals.find(g=>g.key==='913-907')
+      const valve=w.diningValve={key:'diningValve',name:'回流阀',trigger:oldValve.trigger,open:false}
+      const hatch=w.diningReturn=offsetShutter(walls,block,locate(910,54,55),locate(907,54,56),
+        {key:'diningReturn',name:'凝珠堂检修闸',offset:2.52,half:.75})
+      w.oldDiningValve=oldValve
+      w.devices.push(valve,hatch);w.seals.push(hatch)
+      hatch.flight=flights.find(f=>f.low.id===906&&f.high.id===936)
+      hatch.drop=drops.find(d=>d.from.id===940&&d.to===hatch.trigger)
     }
     const frame=starFrame(locate(930,51,52),locate(910,54,52),walls,block)
     w.ruins.clockFrame=frame;drops.push(frame.drop)

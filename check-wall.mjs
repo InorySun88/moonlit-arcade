@@ -506,6 +506,17 @@ export function checkWall(newRun,walk){
     // The approved new interior bays give these surviving gates different
     // real detours, but the still-closed opening itself remains impassable.
     const revised={'840-843':3,'886-897':9,'925-924':5,'987-981':5}
+    if(g===w.oldDiningValve){
+      // Today's 913 handle only depressurises the dining shutter. It can no
+      // longer open the old local door; old open doors survive on Continue.
+      enter(g.trigger);assert.equal(j.prompt(),'转动回流阀 · 餐室检修闸卸压')
+      assert(j.interact().cut&&w.diningValve.open&&!w.diningReturn.open&&!g.open)
+      assert(!j.state.roomExploration.wallDoors?.[g.key]);continue
+    }
+    if(g===w.diningReturn){
+      enter(g.trigger);assert(!g.open&&j.state.roomExploration.diningRoute!==3)
+      assert.notEqual(j.prompt(),'从餐室内侧抽开检修闸');continue
+    }
     if(g===w.lensReturn){
       // The porch has not been visited on foot, the cache is unpaid, and no
       // generic room-centre operation can release the wall.
@@ -572,7 +583,10 @@ export function checkWall(newRun,walk){
   const resumed=newRun(16,storage)
   resumed.enter(resumed.begin(),0)
   assert(resumed.map.curtain.ladders.every(g=>g.open))
-  assert(resumed.map.curtain.seals.every(g=>g.open===(!g.ruinBlocked&&g!==resumed.map.curtain.mailReturn&&g!==resumed.map.curtain.lensReturn)))
+  const resumedWall=resumed.map.curtain
+  const stillLocked=[resumedWall.mailReturn,resumedWall.lensReturn,resumedWall.diningReturn,resumedWall.oldDiningValve]
+  assert(resumedWall.seals.every(g=>g.open===(!g.ruinBlocked&&!stillLocked.includes(g))))
+  if(resumedWall.diningValve)assert(resumedWall.diningValve.open)
   assert.equal(resumed.interact().ladder.id,502)
   // The atlas keeps the gold road between openings, but never past a gate change.
   assert.deepEqual([...mainRoad(m)],[...mainRoad(resumed.map)])

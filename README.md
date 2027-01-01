@@ -19,7 +19,9 @@
 <details>
 <summary>Character art · 角色设定图鉴</summary>
 
-游戏内打开角色设定图，点击「图鉴」可浏览角色大图。月城真的战斗形态在相遇后解锁。以下链接含全部设定。
+游戏内打开角色设定图，点击「图鉴」可浏览缩略图，点图查看高清版。月城真的战斗形态在相遇后解锁。以下链接可直接打开全部 24 张图。
+
+月城真保留左肩黑翼、右肩披风和单独的太刀图，省去旧持刀姿势（#596）。椿保留服饰与配件，直剑待定稿（#627）。
 
 **剧情人物**　[银绫](dist/artbook/yinling.webp) · [藤乃](dist/artbook/fujino.webp) · [重藏](dist/artbook/juzo.webp) · [雨宫朔夜](dist/artbook/sakuya.webp) · [月城律](dist/artbook/ritsu.webp) · [月城真](dist/artbook/makoto.webp)
 

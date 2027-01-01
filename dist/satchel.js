@@ -4,15 +4,18 @@ export {html,illustration,face,description,crest,ruleLine}
 import {createDeckEditor} from './deck-editor.js'
 import {relicArtUrl,watchRelicImages} from './relic-art.js'
 import {regions} from './regions.js'
+import {availableOpponents} from './practice.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
 import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate,pendingCharge} from './combos.js'
 const bossRole=id=>id==='secret_0_3'||id==='secret_9_0'||id==='secret_8_3'?'隐藏首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
 const foeImage=id=>id==='lord_0'?'moonbreaker':id
 export const likeness=(id,contract=false)=>'./portraits/'+encodeURIComponent(contract?id:foeImage(id))+'.webp'
-export function showDesign(id){
+export const artbookUrl=player=>'./artbook/index.html'+(availableOpponents(player,8).includes('secret_8_3')?'?duel':'')
+export function showDesign(id,player){
   const dialog=document.getElementById('concept'),name=catalog.monsters[id].name
   const pane=dialog.querySelector('div'),pic=pane.querySelector('img'),zoom=dialog.querySelector('.designLink')
   dialog.querySelector('h2').textContent=name
+  dialog.querySelector('a').href=artbookUrl(player)
   pic.alt=name+' · 角色设定图'
   pic.removeAttribute('src')
   const url='./designs/'+encodeURIComponent(foeImage(id))+'.webp'
@@ -229,7 +232,7 @@ export function createSatchel(trip,refresh,train){
       (d.bossRules?move('追击',{name:follow.name,description:'每回合首次追击加热 '+follow.heat+'%，造成 '+Math.round(follow.power*100)+'% 攻击力的伤害。'}):'')+
       (d.thresholds||[]).map(m=>move(Math.round(m.hp*100)+'% 转阶',{name:m.title+'　·　'+m.name,description:m.bonus+'。'+m.description})).join('')+
       move('爆发',d.burstSkill)+(d.winged?d.winged.randomSkills.map(m=>move('展翼',m)).join('')+move('展翼爆发',d.winged.burstSkill):'')+'</article>'
-    if(d.bossRules)data.querySelector('.designLink').onclick=()=>showDesign(id)
+    if(d.bossRules)data.querySelector('.designLink').onclick=()=>showDesign(id,s)
     sheet.showModal()
     data.scrollTop=sheet.scrollTop=0
   }

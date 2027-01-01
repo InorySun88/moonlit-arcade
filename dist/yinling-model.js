@@ -185,8 +185,8 @@ function modelView(asset,driver){
     sample('Run',phase*takes.get('Run').duration,move*run*(1-.4*stairs),true)
     if(glimpse)expression()
   }
-  // Authored strikes already contain their own turns and airtime. Replace just
-  // the staging offsets. The approach, hit clock, camera and effects stay on the card.
+  // Use the authored strike for staging offsets. The approach, hit clock,
+  // camera and effects stay on the card.
   function strikeSteps(c,t,feet){
     const id=c.effect||c.id
     const marks=c.form===5&&c.hits?[...new Set(c.hits.filter(h=>!h.follow).map(h=>h.at))]:c.track?.beats
@@ -204,7 +204,11 @@ function modelView(asset,driver){
     if(marks.length!==beats.length||Math.abs(span-c.span)>.001||beats.some((h,i)=>Math.abs(h-marks[i])>.001))return feet
     if(warp)t=at(warp,t)
     const [x,y,z]=take.travel.evaluate(t)
-    feet.ahead=z;feet.side=-x;feet.lift=y;feet.air=feet.vault=clamp(y/.8,0,1)
+    feet.ahead=z;feet.side=-x
+    // Keep the pursuit arc across all five hits. The clip only jumps on the last cut.
+    if(key!=='katana_combo#air'){
+      feet.lift=y;feet.air=feet.vault=clamp(y/.8,0,1)
+    }
     feet.turn=feet.flip=feet.roll=0
     if(c.form===5){
       feet.pivot=smooth(t,beats.at(-1),take.duration)

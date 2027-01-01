@@ -154,7 +154,7 @@ export const goals=b=>(b.challengeTargets||[]).map(c=>{
     (rule?rule+(c.min!=null?' ≥ '+c.min:' ≤ '+c.max)+'，现在 '+n:n?'本场用过药剂':'本场不用药剂')+'　·　碎片 × '+c.fragments+'</p>'
 }).join('')
 
-export function createSatchel(trip,refresh,train){
+export function createSatchel(trip,refresh,train,tr=(en,zh)=>zh){
   const menu=document.getElementById('satchel')
   const s=trip.state
   menu.addEventListener('error',e=>{if(e.target.matches?.('.indexCard img[data-card-art]'))retryCardArt(e)},true)
@@ -311,6 +311,22 @@ export function createSatchel(trip,refresh,train){
     const skills=s.permanent.stealUnlocked?action('upgradeSkill steal','偷盗 Lv. '+s.skillGrowth.steal.level+' · 强化'):''
     return '<div class="scroll locker">'+items+'<p>'+html(resources.join(' · '))+'</p><h3>额外牌组 '+s.extraDeck.length+' / 10</h3>'+(bosses||'<p>击败领主后，可在这里编入获得的契约。</p>')+'<div class="strip">'+skills+'</div>'+exchange+bonus.join('')+'</div>'
   }
+  function assistLoadout(){
+    const A=G.partyAssists,roster=A.available(s),p=A.active(s)
+    const option=(id,label,current)=>'<option value="'+html(id)+'"'+(id===current?' selected':'')+'>'+html(label)+'</option>'
+    const rows=p.film?[]:A.choices(s,p),ids=p.film?[]:A.build(s,p)
+    const slots=rows.map((pool,i)=>{
+      const label=tr('Move ','招式 ')+(i+1)
+      return pool.length===1?'<p>'+label+' · '+html(A.face(ids[i]).name)+'</p>':
+        '<label>'+label+' <select data-field-assist-slot="'+i+'">'+pool.map(id=>option(id,A.face(id).name,ids[i])).join('')+'</select></label>'
+    }).join('')
+    const locked=roster.some(a=>a.id==='partner_fujino')?'':'<p>'+tr('Locked: Fujino’s Lv3 partner skill unlocks when Juzo breaks through the wall.','未解锁：重藏破墙后，可装备藤乃的 Lv3 伙伴技。')+'</p>'
+    return '<section class="scroll locker fieldAssistKit"><h3>'+tr('Partner skills · Assist','伙伴技 · 助战')+'</h3>'+
+      '<label>'+tr('Equipped assist','当前装备')+' <select data-field-assist-owner>'+
+      roster.map(a=>option(a.id,a.name+(a.film?' · Lv3':' · '+a.style),p.id)).join('')+'</select></label>'+locked+slots+
+      '<p>'+tr('Equip one assist at a time. Switching saves immediately and costs no charge. In battle, call the equipped assist when the gauge is full.',
+        '同一时间只能装备一项助战。更换会立即保存，不消耗助战槽；战斗中蓄满后即可发动。')+'</p></section>'
+  }
   function journal(){
     const history=s.logs.slice(0,32).map(v=>'<li>'+html(v.text||v)+'</li>').join('')
     const all=Object.values(catalog.monsters).filter(d=>d.bossRules)
@@ -364,15 +380,15 @@ export function createSatchel(trip,refresh,train){
     rack.scrollTop=y
     if(restartTab){menu.focus({preventScroll:true});menu.blur()}
   }
-  function render(message=''){
+  function render(message='',resetScroll=false){
     forgetRows()
-    const list={gear:'装备',deck:'牌组',bag:'道具与契约',journal:'记录'}
+    const list={gear:'装备',deck:'牌组',assist:tr('Assists','伙伴技'),bag:'道具与契约',journal:'记录'}
     const editing=tab==='deck'&&!s.battle
     menu.classList.toggle('editing',editing)
-    const old=menu.querySelector('.scroll'),y=old?.scrollTop||0
+    const old=menu.querySelector('.scroll'),y=resetScroll?0:old?.scrollTop||0
     const tabs=s.battle?'':Object.entries(list).map(([k,v])=>action('tab '+k,v+(k==='deck'&&!editing&&editDeck.hasNew()?' <small>新</small>':''),k===tab?'picked':'')).join('')
     menu.innerHTML='<div class="strip tabs"><span>'+(s.battle?'牌库':'银绫')+'</span>'+tabs+action('close','关闭 ×','exit')+'</div>'+
-      (editing?'<div id="deckEditor"></div>':(s.battle?reserve():wallet()+(tab==='bag'?locker():tab==='journal'?journal():gear()))+'<div role="status" id="feedback"></div>')
+      (editing?'<div id="deckEditor"></div>':(s.battle?reserve():wallet()+(tab==='assist'?assistLoadout():tab==='bag'?locker():tab==='journal'?journal():gear()))+'<div role="status" id="feedback"></div>')
     if(editing)return editDeck(menu.querySelector('#deckEditor'))
     menu.querySelector('#feedback').textContent=message
     const sc=menu.querySelector('.scroll')
@@ -405,6 +421,19 @@ export function createSatchel(trip,refresh,train){
     if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return
     e.stopImmediatePropagation();quit() // before the game closes the menu
   }
+  // The campaign owns unlocks, saves and rollback. Repaint from its actual
+  // selection even on failure; a native select already displays the attempted value.
+  menu.addEventListener('change',e=>{
+    const el=e.target
+    if(s.battle||tab!=='assist'||!el.matches('select[data-field-assist-owner],select[data-field-assist-slot]'))return
+    const A=G.partyAssists,p=A.active(s),slot=el.dataset.fieldAssistSlot
+    const edit=slot===undefined?{type:'assistConfig',id:el.value}:{type:'assistConfig',id:p.id,cards:A.build(s,p).slice()}
+    if(slot!==undefined)edit.cards[Number(slot)]=el.value
+    const result=trip.dispatch(edit)
+    if(result.ok)refresh()
+    render(result.ok?tr('Assist saved.','助战配置已保存。'):result.reason)
+    menu.querySelector(slot===undefined?'[data-field-assist-owner]':'[data-field-assist-slot="'+slot+'"]')?.focus({preventScroll:true})
+  })
   function command(button){
     const code=button?.dataset.do
     if(!code)return
@@ -457,7 +486,7 @@ export function createSatchel(trip,refresh,train){
         refresh()
       }
     }
-    render(msg)
+    render(msg,type==='tab'&&tab==='assist')
     if(type==='tab')showFresh()
   }
   const fresh=()=>s.items.findLast(g=>g.fresh&&s.equipment[g.slot]!==g.uid)

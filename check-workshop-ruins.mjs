@@ -220,7 +220,7 @@ function verifyStairRisk(mode,bytes){
      else{
        const dir=up?1:-1;m.walk(point,dir*s.dx*1.69/60,dir*s.dz*1.69/60,.29,j.guardBoundary)
        travelled=Math.hypot(point.x-before.x,point.z-before.z)
-       if(up)c.begin(m,point,before,V(s.dx,0,s.dz))
+       c.begin(m,point,before,V(dir*s.dx,0,dir*s.dz))
      }
      const protectedStep=was||onStair(m,point)||c.active
      j.enter(point,yaw);if(!j.state.battle)j.walkRisk(point,yaw,protectedStep?0:travelled)

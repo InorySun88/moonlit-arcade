@@ -235,8 +235,9 @@ async function boot(){
     }
   }
   const saveKey=saveSlot(mode)
+  const climbStairs=stairAscent()
   const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice,checkPriorCachePose,
-    demo?undefined:phase=>buildMap({...data,workshopPhase:phase}))
+    demo?undefined:phase=>buildMap({...data,workshopPhase:phase}),climbStairs.snapshot)
   origin=trip.area(0)
   addEventListener('storage',e=>{
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
@@ -546,8 +547,6 @@ async function boot(){
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
   let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false,showingFlourish=false
   let boom=1,stairBoom=1,stairLift=0
-  const climbStairs=stairAscent()
-  let lastStairHop=-1
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,renderer,audible:()=>sound,guide:guideNPC,postGunner:gunner,takeCourtBoss:events.takeCourtBoss})
@@ -678,6 +677,9 @@ async function boot(){
       if(trip.workshopPending)conversation.workshop(trip.workshopPending)
       else conversation.altar()
       play.settleDeck() // practice can end at the title instead of the editor
+      if(!newGame&&trip.stairAscent&&stairAllowed()&&climbStairs.restore(map,player,trip.stairAscent)){
+        heading=climbStairs.heading
+      }
     }
   }
   const active=k=>held.has(k)?1:0
@@ -1248,7 +1250,7 @@ async function boot(){
     if(standModel&&view==='walk'&&(!bladeTour||bladeTour.busy))return
     const run=view==='walk'?sprint:touchSprint||held.has('ShiftLeft')||held.has('ShiftRight')
     const v=active('KeyW')-active('KeyS')-stick.z, h=active('KeyD')-active('KeyA')+stick.x
-    // Translation and facing belong to the current flight until its true upper
+    // Translation and facing belong to the current flight until its true exit
     // landing. The camera still consumes all of its normal independent input.
     if(climbStairs.active){
       if(!stairContext()||!climbStairs.matches(map,player))climbStairs.cancel()
@@ -1256,12 +1258,12 @@ async function boot(){
       else{
         let prayerExit=false
         const mark=()=>{prayerExit=true}
-        const jumped=climbStairs.advance(dt,map,player,(x,z,p)=>blocksStep(x,z,p,trip.waitingPrayer?mark:undefined))
-        if(jumped){
-          heading=jumped.heading;turn=0;velocity.setScalar(0)
-          walkSpeed=intent=jumped.speed
+        const stair=climbStairs.advance(dt,map,player,(x,z,p)=>blocksStep(x,z,p,trip.waitingPrayer?mark:undefined))
+        if(stair){
+          heading=stair.heading;turn=0;velocity.setScalar(0)
+          walkSpeed=intent=stair.speed
           if(prayerExit)stopAtPrayerExit()
-          return jumped.metres
+          return stair.metres
         }
       }
     }
@@ -1323,7 +1325,7 @@ async function boot(){
       heading+=pivot
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
       if(!blocked&&stairAllowed()&&climbStairs.begin(map,player,a,travel)){
-        heading=Math.atan2(climbStairs.flight.dx,climbStairs.flight.dz)
+        heading=climbStairs.heading
         velocity.setScalar(0);turn=0
       }
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
@@ -1586,14 +1588,7 @@ async function boot(){
     // The title and normal play use Field, including every combat view. The
     // close-up camera can request Portrait without delaying input or battle.
     hero.detail?.(!!portrait&&onFoot&&hero.root.visible&&hero.rig.visible,false)
-    if(!climbStairs.pose)lastStairHop=-1
-    if(climbStairs.pose&&stairContext()){
-      const hop=climbStairs.pose
-      hero.root.position.y+=hop.lift
-      hero.pose(time,dt,0,0,look,0,null,0)
-      hero.leap(hop)
-      if(hop.sequence!==lastStairHop){audio.step();lastStairHop=hop.sequence}
-    }else if(standModel){
+    if(standModel){
       if(combatPreview&&tour?.standing){
         poseFace();combatPreview.draw(time,motion.checked)
         const label=combatPreview.label(txt)
@@ -1913,7 +1908,7 @@ async function boot(){
       return true
     }
     function go(area,pos,facing,name,method='atlas'){
-      if(climbStairs.active){hint(txt('Finish this stair first.','先上完这段楼梯。'));return}
+      if(climbStairs.active){hint(txt('Finish this stair first.','先走完这段楼梯。'));return}
       const visit=chart.open&&preview()
       const walking=chart.open&&(map.chapel||area.chapel?'礼拜堂':map.vintage||area.vintage?'北窖':'')
       // A tour launched from a campaign may not jump behind its tide seal. The

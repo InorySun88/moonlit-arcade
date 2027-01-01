@@ -2,7 +2,7 @@
 // earned save is opened through Continue, never replaced with a synthetic win.
 import assert from 'node:assert/strict'
 import {wallDirections} from './dist/outer-wall-plan.js'
-import {earnedLensReturn} from './dist/return-shutters.js'
+import {earnedLensReturn,lensPorchSetback,lensPorchHalf} from './dist/return-shutters.js'
 
 export function checkLensReturn(mode,raw,resume){
   const title='推开镜匣回程小门'
@@ -13,15 +13,16 @@ export function checkLensReturn(mode,raw,resume){
   const cache=s=>tile(s,878,2)
   function near(s,back=false){
     const gate=g(s),{x,z}=gate.edge,t=back?gate.back:gate.trigger
-    s.d.reach(t);s.d.move(x,z+(back?-1:1)*1.18)
+    s.d.reach(t);s.d.move(x,z+(back?-1.55:1.18))
   }
   function blocked(s,forward,blocked){
     const gate=g(s),{x,z}=gate.edge,dy=forward?1:-1
     for(const [u,pass] of [[x-.32,!blocked],[x,!blocked],[x+.32,!blocked],[x+1.1,false],[x-1.1,false],[gate.trigger.x,false]]){
-      const p={x:u,y:gate.edge.base,z:z+dy*1.12}
+      const p={x:u,y:gate.edge.base,z:z+dy*(forward?1.12:1.55)}
       s.m.walk(p,0,-2.24*dy,.29,s.j.guardBoundary)
       assert.equal(dy*(p.z-z)<-.5,pass,'physical passage '+[forward,blocked,u,p.z])
       assert.equal(p.y,gate.edge.base)
+      if(!forward&&Math.abs(u-x)<lensPorchHalf)assert(p.z<=z-lensPorchSetback+.001,'reverse body envelope stayed clear of the closed leaf')
     }
   }
   function measure(s,target){
@@ -79,7 +80,57 @@ export function checkLensReturn(mode,raw,resume){
   const aperture=snap(s),pose={...s.p};s.j.suspend();s=resume(aperture)
   assert(g(s).open&&old(s).open&&!s.j.unopened(cache(s)))
   assert(Math.hypot(s.p.x-pose.x,s.p.y-pose.y,s.p.z-pose.z)<.001,'exact Continue in gate throat')
-  s.d.move(x,z-1.24);s.d.reach(g(s).back);assert.equal(s.d.at(),tile(s,877,1));blocked(s,false,true)
+  // Genuine forward passage can be saved in the negative half without
+  // re-seating, even though a reverse approach at that exact point is illegal.
+  s.d.move(x,z-.18);assert.equal(s.d.at(),tile(s,877,1))
+  const departing=snap(s),through={...s.p},oldOverlap=JSON.parse(departing)
+  assert.equal(oldOverlap.place.lensPass,true)
+  // R1 had no evidence the avatar was actually still passing through. Its
+  // former reverse collision would allow this exact stored porch-side pose.
+  delete oldOverlap.place.lensPass
+  s.j.suspend();s=resume(departing)
+  assert(Math.hypot(s.p.x-through.x,s.p.y-through.y,s.p.z-through.z)<.001,'positive passage Continue moved the avatar')
+  const away={...s.p},reverse={...s.p}
+  s.m.walk(reverse,0,.5,.29,s.j.guardBoundary);assert(reverse.z<=through.z+.001)
+  s.m.walk(away,0,-1.5,.29,s.j.guardBoundary);assert(away.z<z-lensPorchSetback)
+  s.j.suspend();s=resume(JSON.stringify(oldOverlap))
+  assert.equal(s.d.at(),tile(s,877,1));assert.equal(s.p.x,through.x);assert.equal(s.p.y,through.y)
+  assert(Math.abs(s.p.z-(z-lensPorchSetback-.01))<.001,'R1 reverse overlap must be corrected in the same porch')
+  assert(g(s).open&&old(s).open&&!s.j.unopened(cache(s))&&earnedLensReturn(s.j.state))
+  const held={x,y:g(s).edge.base,z:z-2}
+  s.m.walk(held,0,4,.29,s.j.guardBoundary);assert(held.z<=z-lensPorchSetback+.001)
+  const corner={x:x+lensPorchHalf+.1,y:held.y,z:z-.94}
+  s.m.walk(corner,-1.4,0,.29,s.j.guardBoundary)
+  assert(corner.x>=x+lensPorchHalf-.001,'side approach must not sneak into the protected setback')
+  // Beyond the central setback the real uncut piers still keep a running
+  // body clear of the grille's closest bar (porch edge is -.07 m).
+  let sidePasses=0
+  for(let u=x-2.4;u<=x+2.401;u+=.06){
+    const foot={x:u,y:held.y,z:z-2.8}
+    if(s.m.at(foot.x,foot.z,foot.y)!==g(s).back||!s.m.clear(foot.x,foot.z,.29,0,foot.y))continue
+    s.m.walk(foot,0,4,.29,s.j.guardBoundary)
+    if(s.m.at(foot.x,foot.z,foot.y)!==g(s).back)continue
+    assert(Math.hypot(Math.max(0,Math.abs(foot.x-x)-g(s).edge.block.rx),Math.max(0,z-foot.z-.07))>=.94,
+      'the outer piers must protect the side of the shut leaf')
+    sidePasses++
+  }
+  assert(sidePasses>40)
+  // Any R1 static-valid pose in the new porch envelope must have the
+  // small same-X retreat available even after all authored furniture mounts.
+  let oldSafe=0
+  for(const opened of [true,false]){
+    g(s).open=opened
+    for(let u=x-lensPorchHalf+.04;u<x+lensPorchHalf;u+=.08)
+      for(let v=z-lensPorchSetback+.025;v<z;v+=.08){
+        if(s.m.at(u,v,held.y)!==g(s).back||!s.m.clear(u,v,.29,0,held.y))continue
+        const v2=z-lensPorchSetback-.01
+        assert(s.m.at(u,v2,held.y)===g(s).back&&s.m.clear(u,v2,.29,0,held.y),
+          'compatible old pose has no furnished retreat '+[opened,u,v])
+        oldSafe++
+      }
+  }
+  g(s).open=true;assert(oldSafe>200)
+  s.d.reach(g(s).back);assert.equal(s.d.at(),tile(s,877,1));blocked(s,false,true)
   s.d.reach(cache(s));const ready=snap(s);s.j.suspend()
   for(const [id,n] of goals){s=resume(ready);after.push(measure(s,tile(s,id,n)));s.j.suspend()}
   for(let i=0;i<goals.length;i++)assert(before[i]-after[i]>25,'materially shorter real route '+goals[i]+' '+before[i]+' -> '+after[i])

@@ -1,7 +1,7 @@
 import {plazaMeet,workshopBeastLocked} from './workshop-story-state.js'
 import {storyCourtDetour,storyCourtPoints} from './workshop-story-route.js'
 import {forgeClueLines} from './royal-breach.js'
-import {offsetShutter} from './return-shutters.js'
+import {offsetShutter,lensPorchSetback} from './return-shutters.js'
 import {makeObservatoryShutters} from './observatory-walk.js'
 import {cellarDirections} from './cellar-floor.js'
 import {towers,wallBays} from './outer-belfries.js'
@@ -183,7 +183,7 @@ export function wallAim(p,t,to,path){
   const slot=t.returnShutter
   if(slot?.oneWay&&slot.open){
     const {x,z}=slot.edge
-    if(t===slot.back&&p.z>z-1.24&&Math.abs(p.x-x)<.76)return {x,z:z-1.24}
+    if(t===slot.back&&p.z>z-lensPorchSetback&&Math.abs(p.x-x)<.76)return {x,z:z-lensPorchSetback}
     if(to===slot.back)return {x,z:z+(Math.abs(p.x-x)>.20?1:-1)*1.24}
   }
   if(slot?.open&&(!slot.oneWay||t===slot.trigger)&&(t===slot.trigger?slot.back:slot.trigger)===to)

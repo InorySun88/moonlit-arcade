@@ -11,6 +11,24 @@ export function offsetShutter(walls,block,trigger,back,{offset,half,key,name,one
   Object.assign(slab,{x,rx:half,top:clearance,gate:g})
   return g
 }
+// Reserve enough room in front of the actual closed leaf for the campaign
+// body's boots, sleeves and turn/run poses, not only its point-foot collider.
+// The chest-to-porch passage stays raised while the avatar is in this throat.
+export const lensPorchSetback=1.24
+export const lensPorchHalf=1.48
+function inLensPorch(g,x,z,y){
+  return !!g?.oneWay&&z<=g.edge.z&&z>g.edge.z-lensPorchSetback&&
+    Math.abs(x-g.edge.x)<lensPorchHalf&&Math.abs(y-g.edge.base)<.54
+}
+export function lensPorchThroat(g,p){
+  return !!p&&inLensPorch(g,p.x,p.z,p.y)
+}
+export function lensReverseBlocked(g,x,z,y,from){
+  if(!g?.oneWay||!from||from.z>g.edge.z)return false
+  // Never enter this shoulder from the porch, including from either side.
+  // A body already travelling through it may continue or step out, never reverse.
+  return inLensPorch(g,x,z,y)&&(!lensPorchThroat(g,from)||z>from.z)
+}
 export const nearShutter=(g,p)=>!!p&&Math.hypot(p.x-g.edge.x,p.z-g.edge.z)<1.55
 
 // A generic map/room visit is not proof of any of the three conditions.

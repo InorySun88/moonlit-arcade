@@ -1,4 +1,4 @@
-import {earnedLensReturn,nearShutter} from './return-shutters.js'
+import {earnedLensReturn,nearShutter,lensPorchThroat,lensPorchSetback} from './return-shutters.js'
 import {extendWorkshopWorld,workshopMapPhase} from './workshop-story-layout.js'
 import {nearPlazaMeet,retiredWorkshopStory,workshopBeastLocked,beastWait,newWorkshopStory,readWorkshopStory,workshopPhase,phases,beginWorkshopBeat,completeWorkshopBeat,applyWorkshopImpact,advanceWorkshopPage,juzoEnteredWorkshop} from './workshop-story-state.js'
 import {workshopScenes} from './workshop-story-scenes.js'
@@ -527,7 +527,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const target=targetOverride||(at.zone===0&&workshopFactory?workshopMapFor(at):area(at.zone))
     if(target===entry||at.zone!==0)restoreGates(at)
     else restoreWallGates(target.curtain,at)
-    const tile=restoreCell(target,p)
+    const tile=restoreCell(target,p),lens=target.curtain?.lensReturn
+    // R1 could leave a valid foot but the whole visible body inside the closed
+    // reverse leaf. Retreat on the same visited porch by the smallest straight
+    // displacement; do not change receipts, inventory or a checkpoint.
+    if(!rollback&&lens&&tile===lens.back&&tile.id===at.node&&lensPorchThroat(lens,p)&&
+      !(lens.open&&p.lensPass===true)){
+      const corrected={...p,z:lens.edge.z-lensPorchSetback-.01}
+      if(restoreCell(target,corrected)!==tile)return false
+      delete corrected.lensPass;delete p.lensPass
+      Object.assign(p,corrected)
+    }
     return tile?.id===at.node&&(!rollback||at.safe&&safeSpot(target,tile,room(at.node,at.zone)))
   }
   // Only require deletion if these new openings actually invalidated a
@@ -785,7 +795,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     minimapRevision=++revision
     if(pos){
       const y=pos.y??pos.h,tile=map.at(pos.x,pos.z,y)
-      if(tile?.tower||tile?.id===s.node)place={x:pos.x,y,z:pos.z,yaw}
+      if(tile?.tower||tile?.id===s.node){
+        place={x:pos.x,y,z:pos.z,yaw}
+        const lens=map.curtain?.lensReturn
+        // This protected throat is now reachable only on the permitted
+        // outward walk. Keep a Continue during that walk exactly in place.
+        if(lens?.open&&tile===lens.back&&lensPorchThroat(lens,place))place.lensPass=true
+      }
     }
     // Coalesce rapid movements across empty tiles. Interactions, room changes,
     // checkpoints and pagehide always flush the current position immediately.

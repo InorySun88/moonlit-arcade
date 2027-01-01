@@ -51,7 +51,7 @@ export function lens(renderer,scene,camera,blur){
  const pass=defines=>new T.Mesh(screen,new T.ShaderMaterial({defines,uniforms,vertexShader,fragmentShader:frag,depthTest:false,depthWrite:false}))
  const down=pass({LOW:1}),grade=pass({})
  const dims=new T.Vector2(),old=new T.Vector4()
- function expose(f,focus,full){
+ function expose(f,focus,full,motion=true){
   const {x:w,y:h}=renderer.getSize(dims),width=Math.min(w,h*camera.aspect),height=width/camera.aspect
   const density=Math.min(renderer.getPixelRatio(),(full?1920:1280)/width)
   const x=Math.max(1,Math.round(width*density)),y=Math.max(1,Math.round(height*density))
@@ -64,7 +64,7 @@ export function lens(renderer,scene,camera,blur){
   uniforms.focus.value=focus
   let rush=0
   for(const [a,b,k]of blur)if(f>=a&&f<b)rush=Math.max(rush,k*Math.sin((f-a)*Math.PI/(b-a)))
-  uniforms.rush.value=rush
+  uniforms.rush.value=motion?rush:0
   uniforms.cut.value=.84*fade(f,448,456)
   const target=renderer.getRenderTarget()
   renderer.getViewport(old)

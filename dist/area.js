@@ -1,3 +1,4 @@
+import {lensReverseBlocked} from './return-shutters.js'
 import {impactHeight} from './court-impact.js'
 import {storyFacadeKind,storyFacadeHeight} from './workshop-story-building-damage.js'
 import {storyCourt,storyFront,storyHall,storyTerrain,storyCrater,storyHallMasonry,storyAscentMasonry,storyRescueMasonry,storyRescueFloor,storyRescueClear} from './workshop-story-terrain.js'
@@ -359,6 +360,7 @@ export function buildMap(spec,previousForge=false){
       if((tile?.storyRescuePit||tile?.h===pit.tile.h&&Math.abs(y??0)<.26)&&!storyRescueClear(pit,x,z,r,y??0))return false
     }
     if(chapter?.split&&!eye&&baseAt(x,z,y)?.id===85&&storyCrater(x,z,impactHeight))return false
+    if(!eye&&lensReverseBlocked(curtain?.lensReturn,x,z,y,from))return false
     const deck=clockFrame?.at(x,z,y)
     if(deck&&!eye&&!clockFrame.at(x,z,y,r)&&(!deck.cell||Math.abs(z-deck.cell.z)>half))return false
     if(!deck&&curtain?.ruins&&eye<.001&&unsupported(baseAt(x,z,y),x,z,y)&&!(from&&unsupported(baseAt(from.x,from.z,from.y),from.x,from.z,from.y)))return false
@@ -379,7 +381,7 @@ export function buildMap(spec,previousForge=false){
         // An unlatched push gate opens toward the porch. Block a reverse
         // crossing at its actual plane; a saved pose on either side can always
         // step away. Neither the wall nor the floors above/below are one-way.
-        if(!eye&&b.gate.oneWay&&from&&from.z<b.z&&z>=b.z&&abs(x-b.x)<b.rx+r)return false
+        if(!eye&&b.gate.oneWay&&from&&from.z<=b.z&&z>from.z&&z>=b.z&&abs(x-b.x)<b.rx+r)return false
         continue
       }
       if(blockDistanceSq(b,x,z)<r*r){

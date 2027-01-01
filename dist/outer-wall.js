@@ -1,3 +1,4 @@
+import {lensPorchSetback,lensPorchHalf} from './return-shutters.js'
 import * as T from './vendor/three.js'
 import {PI,V,join,fade,clamp} from './geometry.js'
 import {outerGate,front} from './outer-gate.js'
@@ -51,18 +52,19 @@ export function hardware({scene,kit,m,cube,layout,stage,actorFeet,put},g,edge=g.
     // This heavier sliding bolt is only visible/reachable on the chest side.
     ironwork.push(bar(w*.30,1.18,.12,.58,.13,.13),bar(w*.16,1.09,.19,.09,.21,.10))
     const grille=moving(scene,join(ironwork),m.bronze,iron,g.name)
-    const transform=new T.Matrix4();let t,pushing=false
+    const transform=new T.Matrix4();let t
     return (dt,p)=>{
       const near=!stage.value&&Math.hypot(p.x-x,p.y-base,p.z-z)<70
       // The chest-side push opens the black-box grille; it falls shut behind
       // the avatar. Looking at it from the porch never opens it from outside.
-      if(g.oneWay){
-        const foot=actorFeet.value,dz=foot.z-z
-        if(!g.open||!near||Math.abs(foot.y-base)>1.2||Math.abs(foot.x-x)>1.48||dz<-.42||dz>2.85)pushing=false
-        else if(dz>=0||t==null&&dz>-.38)pushing=true
-      }
-      const raised=g.open&&(!g.oneWay||pushing)
-      const next=t==null||!dt||!near?+raised:clamp(t+(raised?dt:-dt)/.28)
+      const foot=actorFeet?.value,dz=foot?foot.z-z:Infinity
+      const raised=g.open&&(!g.oneWay||near&&foot&&Math.abs(foot.y-base)<.54&&
+        Math.abs(foot.x-x)<lensPorchHalf&&dz> -lensPorchSetback&&dz<2.85)
+      // A cold Continue can already be inside either half of the legitimate
+      // passage. Do not run the lifting animation through that loaded body.
+      // A fast chest-side approach also gets a clear opening before contact.
+      const aboard=raised&&g.oneWay&&Math.abs(dz)<lensPorchSetback
+      const next=t==null||!dt||!near||aboard?+raised:clamp(t+(raised?dt:-dt)/.28)
       grille.visible=near&&next<1
       if(t!==next){t=next;place(grille,transform.makeTranslation(x,base+(h+.02)*fade(t,0,1),z))}
     }

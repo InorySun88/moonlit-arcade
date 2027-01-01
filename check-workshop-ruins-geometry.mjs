@@ -137,8 +137,18 @@ const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dis
     assert(hit(1.08,1.35,sign)&&hit(0,2.65,sign),'old masonry pier and lintel must remain')
   }
   set(true,-.28);assert(!bars.visible,'finish passing before closing')
-  set(true,-1);assert(bars.visible)
-  set(true,-.42);assert(bars.visible,'porch approach cannot raise grille')
+  set(true,-.42);assert(!bars.visible,'do not lower the grille across the departing body')
+  // Cold Continue has no preceding opening animation. At the very first
+  // nonzero dt the permitted body is already inside the shutter throat.
+  for(const dz of [.08,-.28]){
+    set(false,1.5);g.open=true;feet.set(x,base,z+dz)
+    castle.update(view,1/60);stage.updateMatrixWorld(true)
+    assert(!bars.visible,'cold passage must not animate bars through the body '+dz)
+  }
+  set(false,1.5);g.open=true;feet.set(x,base,z+1.5)
+  castle.update(view,1/60);assert(bars.visible,'retain the normal raising animation on a safe approach')
+  set(true,-1.17);assert(!bars.visible,'body still passing until it clears the porch setback')
+  set(true,-1.3);assert(bars.visible,'porch approach stops before the leaf can rise')
   set(true,.9);assert(!bars.visible)
   set(true,.9,8.96);assert(bars.visible,'other floor cannot raise grille')
   g.open=old;feet.copy(previousFeet);castle.update(view)

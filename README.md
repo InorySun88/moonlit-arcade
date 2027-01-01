@@ -16,6 +16,19 @@
 
 > **Runtime-only checkout / 游戏运行资产归档：** [历史设计素材、恢复索引和构建输入说明](design/ASSET-ARCHIVE.md)。
 
+<details>
+<summary>Character art · 角色设定图鉴</summary>
+
+游戏内打开角色设定图，点击「图鉴」可浏览全部图页。以下链接可直接查看大图。
+
+**剧情人物**　[银绫](dist/artbook/yinling.webp) · [藤乃](dist/artbook/fujino.webp) · [重藏](dist/artbook/juzo.webp) · [雨宫朔夜](dist/artbook/sakuya.webp) · [月城律](dist/artbook/ritsu.webp) · [月城真](dist/artbook/makoto.webp)
+
+**武器角色**　[美东](dist/artbook/archer.webp) · [朱里](dist/artbook/akari.webp) · [椿](dist/artbook/tsubaki.webp) · [八重](dist/artbook/yae.webp) · [弥生](dist/artbook/yayoi.webp) · [宗介](dist/artbook/sosuke.webp)
+
+**区域领主**　[无声主教·霜冠](dist/artbook/frostcrown.webp) · [禁典司书·紫微](dist/artbook/ziwei.webp) · [断弦舞后·幻纱](dist/artbook/huansha.webp) · [沉钟海龙姬](dist/artbook/hailongji.webp) · [失翼园丁·蔷薇](dist/artbook/qiangwei.webp) · [逆时钟匠·烬日](dist/artbook/jinri.webp)
+
+</details>
+
 ## The game
 
 Eclipse Saga is a combo-driven card game with 3D labyrinth exploration, currently in early development and playable directly in a web browser. Its core is expressive, fast-flowing combos: build up heat, unleash chained attacks, switch weapons mid-turn and turn defense into a counterattack. You awaken as Yinling (银绫), rescued by Fujino (藤乃), beneath a ruined castle. From its outer barracks to its royal towers, you discover new routes, open shortcuts, confront guardians, collect relics and develop your own combat style.

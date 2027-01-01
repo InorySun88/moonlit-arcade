@@ -1,10 +1,10 @@
-# JRPG 弓手 · Blender 设定与动作
+# 美东 · 弓手的 Blender 设定与动作
 
 > 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
 [全身母版](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/Archer.blend) · [去发头颈肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/Head.blend) · [离线造型对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/viewer.html) · [离线走跑](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/model/field.html) · [引弓视频](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Draw.mp4) · [左行走、右奔跑](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Gait.mp4) · [银绫与弓手同帧走跑](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Yinling.mp4)
 
-弓手是新设计的成年角色，尚未命名。造型从已确认的新稿开始，走跑直接复用银绫在游戏中的动画。为方便独立审阅，全部文件放在 `mifuyu/jrpg/`，与上级目录的角色资产、试玩和游戏运行时分开。
+[美东](../../../../dist/artbook/archer.webp)是身着红白衣装的弓手。造型从已确认的新稿开始，走跑直接复用银绫在游戏中的动画。为方便独立审阅，全部文件放在 `mifuyu/jrpg/`，与上级目录的角色资产、试玩和游戏运行时分开。
 
 [正面设定、同尺度模型和右前视角（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Alignment.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/mifuyu/jrpg/review/Alignment.jpg)
 

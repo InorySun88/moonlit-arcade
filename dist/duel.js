@@ -584,6 +584,18 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(!incoming)dress(b.morph?.owner||contractId(b.summon?.id))
   }
   let thunderRest=null
+  function resetFooting(){
+    thunderRest=null
+    hero.root.position.copy(basePoint);anchor.copy(basePoint)
+    retreat=stance=0;bowHold=false;poise=null
+    lensAt.live=false;lensAt.clip=null
+  }
+  // A real trial/redeal replaces the practice battle without closing its stage.
+  // Never call this on a new card, enemy turn, target selection or breach wave.
+  function equipNewPractice(style){
+    if(thunderRest&&active&&trip.style)resetFooting()
+    equip(style)
+  }
   function approach(c){
     const victim=actors.get(c.hits[0]?.target)||actors.get(c.target)
     retreat=0
@@ -986,11 +998,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     basePoint.copy(heroPoint);basePoint.x+=home
     if(hero.weapon)basePoint.z+=Math.max(0,hero.weapon.reach-3)
     if(trip.current().type==='主Boss'||arena)basePoint.x-=1.41
-    thunderRest=null
-    hero.root.position.copy(basePoint);anchor.copy(basePoint)
-    retreat=stance=0;bowHold=false;poise=null
+    resetFooting()
     shadow.scale.set(1.81,.935,1)
-    fx.clear();stagefx.clear();stagefx.prime();lensAt.live=false;placeEnemies(null,prepared)
+    fx.clear();stagefx.clear();stagefx.prime();placeEnemies(null,prepared)
     const b=s().battle
     lights.waveLanterns=!!b?.encounterContext?.fieldPostAmbush
     const lead=b?.enemies[b.enemyIndex]
@@ -1126,19 +1136,55 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   const lensAt={live:false,clip:null,since:-9,pos:V(),target:V(),from:V(),to:V(),fov:42,wide:42}
   const rearWidePos=V(),rearWideTarget=V(),rearHead=V(),rearScreen=V(),rearLocal=V()
-  function rearFrame(wideFov){
+  // A wider lens cannot see through the foe. After a through-cut, frame the pair
+  // from the player's current flank. Use stage space (not a turned or airborne
+  // model's local axes); no extra rays against the animated meshes per frame.
+  const flankPos=V(),flankAim=V()
+  function flankView(foe,through,phase,pulse=0){
+    if(!foe||(!thunderRest&&!through))return 0
+    const mark=foe.root.position,h=hero.root.position
+    const dx=h.x-mark.x,dz=h.z-mark.z,d=Math.hypot(dx,dz)
+    if(d<.3)return 0
+    const nx=dx/d,nz=dz/d,bx=basePoint.x-mark.x,bz=basePoint.z-mark.z
+    const weight=fade((bx*nx+bz*nz)/Math.max(.01,Math.hypot(bx,bz)),.64,.08)*
+      (!thunderRest&&through?fade(phase,through.first+.035,through.first+.31):1)
+    if(!weight)return 0
+    const size=foe.height*foe.root.scale.x,big=!!foe.lordScale
+    flankAim.set(lerp(mark.x,h.x,.51),max(.86+.34*h.y,mark.y*.65+size*.32),lerp(mark.z,h.z,.51))
+    // Prefer the same lateral screen direction as the opening wide view. The
+    // ordinary gallery ends at the pillars; the crescent court has more room.
+    const side=(home+2.6-flankAim.x)*-nz+(5.3-flankAim.z)*nx>=0?1:-1
+    const open=home===world.stages[2],back=(big?9.9:4.85)*(1-.05*pulse),extent=open?9.1:3.45
+    flankPos.set(clamp(flankAim.x+back*(.68*nx-.73*nz*side),home-extent,home+extent),
+      flankAim.y+(big?1.02:.79),clamp(flankAim.z+back*(.68*nz+.73*nx*side),open?-6.15:-4.12,open?8.45:6.2))
+    const distance=flankPos.distanceTo(flankAim)
+    const halfHeight=max(.87,h.y+1.65-flankAim.y,mark.y+size-flankAim.y,flankAim.y-min(h.y,mark.y)-.28)+.24
+    const halfWidth=d*.53+min(2.3,foe.shade*foe.root.scale.x)*.68+.21
+    const fov=Math.atan(max(.42,halfHeight/max(1,distance-min(1.65,size*.22))/.82,halfWidth/(camera.aspect*distance)*1.12))*360/PI
+    pos.lerp(flankPos,weight);target.lerp(flankAim,weight);camera.fov=lerp(camera.fov,fov,weight)
+    return weight
+  }
+  function rearFrame(wideFov,flankWeight){
     // A through-cut's new mark can put an authored close camera on the wrong
     // side of the heroine. Keep its original position/roll if a wider lens
     // fits; only fall toward the existing wide shot if that lens is too tight.
     hero.head.getWorldPosition(rearHead)
+    const margin=flankWeight?.88:.82
     const measure=()=>{
       rearLocal.copy(rearHead).applyMatrix4(camera.matrixWorldInverse)
       if(rearLocal.z>=-camera.near)return 180
       rearScreen.copy(rearHead).project(camera)
-      return Math.atan(Math.tan(camera.fov*PI/360)*max(1,abs(rearScreen.x)/.82,abs(rearScreen.y)/.82))*360/PI
+      return Math.atan(Math.tan(camera.fov*PI/360)*max(1,abs(rearScreen.x)/margin,abs(rearScreen.y)/margin))*360/PI
     }
     let need=measure()
     if(need<=camera.fov+1e-6)return false
+    // The flank fits the two roots, but a subsequent leap or a multi-target
+    // strike can carry the actual head outside that envelope, especially while
+    // the flank is blending with an authored shot. Keep its direction and roll.
+    if(flankWeight&&need<=115){
+      camera.fov=need;camera.updateProjectionMatrix()
+      return true
+    }
     if(need>80){
       const blend=fade(need,80,103)
       pos.lerp(rearWidePos,blend);target.lerp(rearWideTarget,blend)
@@ -2043,6 +2089,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const w=shot.w;focus.add(to);focus.y-=back*.085*(1-.6*held)
       pos.lerp(from.add(to),w);target.lerp(focus,w);camera.fov=lerp(camera.fov,lerp(shot.fov,max(shot.fov,wide),held)+max(0,1.42/r-1)*9,w)
     }
+    // Keep this side through normal follow-ups and enemy turns. Their original
+    // hero-front camera may land inside the opponent when played from behind.
+    // Dedicated story/raid shots, first person and close-up inserts keep their lens.
+    const flankWeight=!pov&&!detail&&!cutIn&&!landingCut&&!riseCut&&!ending&&!ally&&!cover&&
+      !bridge&&!foe?.frameArena&&!foe?.frameGiant&&!clip.preview&&!hero.guest?
+      flankView(foe,clip.through,age,shot?.w||0):0
     // A cut between two cards is never a jump: the lens keeps moving from where it was.
     if(lensAt.live&&clip.kind!=='portrait'){
       if(lensAt.clip!==clip){lensAt.from.copy(lensAt.pos);lensAt.to.copy(lensAt.target);lensAt.wide=lensAt.fov;lensAt.since=clock;lensAt.clip=clip}
@@ -2067,7 +2119,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(clip.preview?.draw(age,camera,shadow,contactPoint,motion.checked)&&foe)foe.recoil=clock+.311
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
-    if(realRearShot&&rearFrame(rearWideFov)){
+    if(realRearShot&&rearFrame(rearWideFov,flankWeight)){
       lensAt.pos.copy(camera.position);lensAt.target.copy(target);lensAt.fov=camera.fov
     }
     // Sample the same clock as the pose, including hit stop, pause and battle speed.
@@ -2132,5 +2184,5 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }
-  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,partnersFilm,drawPartner,prepareGarden,rehearseGarden,prepareRescue,drawRescue,equip,begin,renderFlourish,pauseFlourish:()=>hero.pauseFlourish?.(),stopFlourish:()=>hero.stopFlourish?.(),update,run,previewBurst,skip,close,pick}
+  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,partnersFilm,drawPartner,prepareGarden,rehearseGarden,prepareRescue,drawRescue,equip,equipNewPractice,begin,renderFlourish,pauseFlourish:()=>hero.pauseFlourish?.(),stopFlourish:()=>hero.stopFlourish?.(),update,run,previewBurst,skip,close,pick}
 }

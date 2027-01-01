@@ -388,6 +388,6 @@ for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false
 }
 
 // Reuse this stage rather than load a second copy of the cast in CI.
-checkThunderFooting({G,createJourney,world,map:buildMap(area),...theatre})
+checkThunderFooting({G,createJourney,world,map:buildMap(area),...theatre,practice:(await import('./dist/practice.js')).practice})
 
 checkThunderBowContinuation({G,createJourney,world,map:buildMap(area),...theatre,motion})

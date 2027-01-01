@@ -11,6 +11,7 @@ import {castellans as designs} from './dist/rules/castellans.js'
 import {createYinling} from './dist/yinling.js'
 import {solidKit,fade} from './dist/geometry.js'
 import {checkCastle,enterCity} from './check-castle.mjs'
+import {checkThunderCrossFrame} from './check-thunder-footing.mjs'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
 const {box,scripts}=loadTestRules(input)
 const {G,X,W,catalog,createJourney,slot,hasSave,eraseSave}=await import('./dist/rpg.js')
@@ -1275,14 +1276,15 @@ duel.begin({beat(c){
 duel.skip()
 for(const [style,d] of Object.entries(disciplines)){
   drill.choose(style)
-  duel.equip(style)
+  // choose() replaces the battle, as in the actual style picker.
+  duel.equipNewPractice(style)
   if(style==='lotus')assert.match(G.cardReason(drill.state,d.cards.indexOf('katana_lotus_veil')),/需排热15%/)
   for(const [index,id] of d.cards.entries()){
     assert(fs.existsSync('dist/'+face(G.definition(drill.state,id))),id)
     if(['oboro','lotus'].includes(style)){
       // An earlier chase can exile the next demo card. Start each animation
       // with its own real hand; check-katana-book covers multi-card sequences.
-      drill.choose(style)
+      drill.choose(style);duel.equipNewPractice(style)
       const b=drill.state.battle,d=G.definition(drill.state,id),fee=d.move.use||0
       b.heat=Math.min(b.heatCap,Math.max(b.heat,d.gate||0,b.heatUsed+fee))
       if(b.heat-b.heatUsed<fee)b.heatUsed=0
@@ -1302,7 +1304,7 @@ for(const [style,d] of Object.entries(disciplines)){
     // Isolate each greatsword animation, as for the other schools with real
     // heat rules in practice. Actual eligibility is covered by check-greatsword.
     if(['oath','zenith','lastlight'].includes(style)){
-      drill.choose(style)
+      drill.choose(style);duel.equipNewPractice(style)
       drill.state.battle.heat=style==='lastlight'&&catalog.cards[id].move.trueRelease?200:75
       if(catalog.cards[id].move.airOnly){
         const b=drill.state.battle
@@ -1311,21 +1313,21 @@ for(const [style,d] of Object.entries(disciplines)){
       }
     }
     if(style==='mirror'){
-      drill.choose(style)
+      drill.choose(style);duel.equipNewPractice(style)
       const b=drill.state.battle
       b.heat=50
       if(index<3)G.mirror.summon(drill.state)
     }
     if(style==='swarm'){
-      drill.choose(style)
+      drill.choose(style);duel.equipNewPractice(style)
       if(catalog.cards[id].move.chase)drill.state.battle.lastHits={[drill.state.battle.enemies[0].instanceId]:3}
     }
     if(style==='sleight'){
-      drill.choose(style)
+      drill.choose(style);duel.equipNewPractice(style)
       Object.assign(drill.state.battle,{heat:50,moon:85})
     }
     if(style==='twilight'){
-      drill.choose(style)
+      drill.choose(style);duel.equipNewPractice(style)
       const m=catalog.cards[id].move
       Object.assign(drill.state.battle,{heat:50,sun:m.sea?100:75,sunTurn:m.sea?drill.state.battle.turn:null,block:m.fence?50:0})
     }
@@ -1374,7 +1376,7 @@ assert(G.combos.sunlit(sunBattle))
 assert(drill.dispatch({type:'endTurn'}).ok)
 assert(!G.combos.sunlit(sunBattle)&&sunBattle.sun===100)
 assert.deepEqual([...sunBattle.hand],[...sunHand])
-drill.choose('oboro')
+drill.choose('oboro');duel.equipNewPractice(drill.style)
 drill.state.battle.heat=65
 const grounded=pick(drill,'katana_swallow'),flat=drill.dispatch(grounded)
 assert(flat.ok,flat.reason)
@@ -1386,6 +1388,7 @@ for(const id of skills)if(catalog.cards[id].move.finish)assert(portraits.has(id)
 assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,218)
 assert.equal(JSON.stringify(field.state),savedBefore)
 console.log('All 218 skills and 24 finisher portraits rendered without changing the campaign.')
+checkThunderCrossFrame({G,createJourney,world,map,hero,duel,camera,motion})
 
 // Reduced motion still frames only the two real stationary giant wind-ups.
 // The idle view, ordinary cards, guarding and the first frenzy turn keep

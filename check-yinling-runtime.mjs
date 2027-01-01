@@ -25,13 +25,19 @@ const verified=async(file,sha)=>{
   assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),sha)
   return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
 }
-const fieldID='71b379ef7602605db785e4832ee374616e1949ad',nearID='f0aff48d4112740e2799f21bb98cd5e77a1c0f24'
+const fieldID='bbfd73517f9a8d71659b268dee21eda59f4644fc',nearID='f0aff48d4112740e2799f21bb98cd5e77a1c0f24'
 const field=await verified('Yinling-Field.glb',fieldID)
 const near=await verified('Yinling.glb',nearID)
 assert.equal(textures,16)
 assert.equal(bladeImages,1)
 const attackNames=['katana_basic','katana_combo','katana_leap','katana_lotus_spark','katana_mirror_split',
-  'weapon_daggers','arts_sleight_5','arts_twilight_3','arts_sleight_3','arts_sleight_1','arts_sleight_4','arts_swarm_1','arts_twilight_8']
+  'weapon_daggers','arts_sleight_5','arts_twilight_3','arts_sleight_3','arts_sleight_1','arts_sleight_4','arts_swarm_1','arts_twilight_8',
+  'katana_thunder','katana_lotus_rain','katana_lotus_rain#multi','katana_lotus_blaze','katana_swallow',
+  'katana_basic#2','katana_basic#3','katana_basic#4','katana_basic#5','katana_combo#air',
+  'katana_lotus_graft','katana_lotus_pluck','katana_lotus_crown','katana_mirror_reflect','katana_mirror_thousand','arts_prism_1',
+  'arts_sleight_1#single','arts_sleight_3#extra','arts_sleight_4#extra','arts_twilight_4','arts_twilight_6','arts_twilight_9',
+  'arts_swarm_2','arts_swarm_4','arts_swarm_5','arts_swarm_6','arts_swarm_8','arts_swarm_10',
+  'arts_sleight_2','arts_sleight_6','arts_sleight_8','arts_sleight_8#air','arts_sleight_9','arts_prism_5']
 assert.deepEqual(Object.keys(field.scene.userData.attacks),attackNames)
 assert(field.scene.getObjectByName('CrimsonKatana').material.map)
 
@@ -86,12 +92,15 @@ const before=hero.modelRevision;hero.detail(false);assert.equal(hero.modelRevisi
 const blades=regalia(hero.grip,hero.offhand,scene),ghosts=mirrorParty(scene,hero,blades)
 const katana=blades.root.getObjectByName('CrimsonKatana')
 assert(katana?.visible)
-for(const id of attackNames){
-  const {beats}=field.scene.userData.attacks[id],span=field.animations.find(a=>a.name===id).duration
-  const c={id,family:id.startsWith('katana_')?'katana':'daggers',span,track:{beats}}
-  assert.equal(hero.strikeSteps(c,beats[0],{}).strikeClip,id)
-  for(const variant of [{form:2},{family:'spear'},{span:span+.2},{track:{beats:beats.slice(1)}}])
-    assert.deepEqual(hero.strikeSteps({...c,...variant},0,{}),{},id+' variant retains its card motion')
+for(const name of attackNames){
+  const [id,suffix]=name.split('#'),form=Number(suffix)||0
+  const {beats}=field.scene.userData.attacks[name],span=field.animations.find(a=>a.name===name).duration
+  const family=id.startsWith('katana_')||id==='arts_prism_1'?'katana':'daggers'
+  const c={id,family,form,air:suffix==='air',span,track:{beats}}
+  assert.equal(hero.strikeSteps(c,beats[0],{}).strikeClip,name)
+  assert.equal(hero.strikeSteps({...c,id:'copy',effect:id},beats[0],{}).strikeClip,name)
+  for(const variant of [{form:form===2?1:2},{family:'spear'},{span:span+.2},{track:{beats:beats.slice(1)}},{magic:true}])
+    assert.deepEqual(hero.strikeSteps({...c,...variant},0,{}),{},name+' variant retains its card motion')
 }
 const readPos=bone=>bone.getWorldPosition(new T.Vector3())
 for(const family of ['katana','daggers','greatsword','hammer','spear','bow','whip','special']){

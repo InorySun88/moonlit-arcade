@@ -87,6 +87,27 @@ for(const [school,d] of Object.entries(disciplines)){
   }
 }
 assert(only||clips.length>150,'the practice schools still cover her cards')
+// The opening practice hand misses later forms, airborne finishers and most gauge counts.
+// Pass those events through the same scoring and staging as an actual play.
+if(runtime){
+  const add=(name,count)=>{
+    const [id,suffix]=name.split('#'),air=suffix==='air'
+    const events=[{type:'card-start',id,name:id,targets:['mark'],form:Number(suffix)||0,air,slam:air&&id==='arts_sleight_8'},
+      ...Array.from({length:count},(_,i)=>({type:'damage',source:'player',target:'mark',hit:i+1,final:100}))]
+    const c=cues(events,{type:'play'},false).find(c=>c.kind==='strike')
+    assert.equal(steps(c,c.impact,null,hero).strikeClip,name,name+' × '+count)
+    clips.push([count+' hits',c])
+  }
+  for(let form=2;form<=5;form++)add('katana_basic#'+form,form===5?3:1)
+  add('katana_combo#air',5);add('arts_sleight_8#air',1)
+  const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i)
+  for(const [name,counts] of Object.entries({
+    'katana_lotus_rain#multi':[2,4],katana_mirror_thousand:range(2,6),
+    'arts_sleight_3#extra':range(2,50),'arts_sleight_4#extra':range(4,11),
+    arts_twilight_4:[10],arts_twilight_6:[6],arts_twilight_9:[...range(2,10),12,14,16,18],
+    arts_sleight_6:[6],arts_sleight_9:range(2,9)
+  }))for(const n of counts)add(name,n)
+}
 const reaches={katana:1.6,daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398}
 const grips={spear:[-20,162],hammer:[-20,84],greatsword:[-20,145]}
 const worst={},note=(family,key,value,name)=>{
@@ -160,10 +181,10 @@ for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [r
       if(family==='daggers')note(family,'tipInFloor',-point(family,hero.offhand).y,name+' off @'+age.toFixed(2))
     }
   }
-  if(blade[family]&&c.form!==5)for(const [i,t] of c.track.beats.entries()){
-    const {wind,hit}=c.track.list[i]
+  if(blade[family]&&(c.form!==5||runtime))for(const [i,t] of (c.track?.beats??c.hits.map(h=>h.at)).entries()){
+    const {wind,hit}=c.track?.list[i]??{}
     // A cut that shows late, while she stands still, has no edge to measure.
-    if(!wind||['ax','ay','az'].every(k=>Math.abs(wind[K[k]]-hit[K[k]])<1))continue
+    if(c.form!==5&&(!wind||['ax','ay','az'].every(k=>Math.abs(wind[K[k]]-hit[K[k]])<1)))continue
     const {p}=frame(t,true),far=hero.root.position.z>0?-1:1
     // A thrown blade reaches as far as it has flown.
     const main=far*(point(family).z+(p.trick?.z||0))
@@ -181,7 +202,7 @@ const limits={sunk:.004,floating:.01,tipInFloor:0,short:0,beside:.56,handSpeed:2
 for(const [family,w] of Object.entries(worst))for(const [key,[value,name]] of Object.entries(w))
   assert(value<=limits[key],`${family} ${key} ${value} > ${limits[key]} in ${name}`)
 if(only){console.log('PASS '+only+': '+clips.filter(([,c])=>c.family===only).length+' clips');process.exit(0)}
-if(runtime)assert.equal(played.size,13,'all equipped strikes reached in practice')
+if(runtime)assert.equal(played.size,47,'all equipped strikes reached in practice')
 assert.deepEqual(Object.keys(worst).sort(),[...families].sort(),'every weapon was played')
 console.log(`Yinling's ${runtime?'Blender body':'procedural body'} motion: ${clips.length} clips, ${frames} frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.`)
 

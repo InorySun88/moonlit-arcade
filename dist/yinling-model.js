@@ -2,6 +2,7 @@ import * as T from './vendor/three.js'
 import {wear,gaits} from './locomotion.js'
 import {createYinling,weaponArms} from './yinling.js'
 import {loadFieldModel} from './character-assets.js'
+import {at} from './staging.js'
 
 // The playable build serves only dist/. Load field once, and near only on explicit close-ups.
 const urls={field:new URL('./art/yinling/Yinling-Field.glb',import.meta.url),
@@ -98,7 +99,7 @@ function modelView(asset,driver){
       tracks.push({to,sampler:track.createInterpolant(),
         shared:/^(Hips|Spine|Chest|Neck|Head|(Left|Right)(UpLeg|Leg|Foot))$/.test(nodeName)})
     }
-    takes.set(clip.name,{tracks,duration:clip.duration,attack,travel})
+    takes.set(clip.name,{id:clip.name.split('#')[0],tracks,duration:clip.duration,attack,travel})
   }
   for(const name of fieldClips)if(!takes.has(name))throw Error('Missing Yinling clip '+name)
   function reset(){
@@ -187,26 +188,40 @@ function modelView(asset,driver){
   // Authored strikes already contain their own turns and airtime. Replace just
   // the staging offsets. The approach, hit clock, camera and effects stay on the card.
   function strikeSteps(c,t,feet){
-    const take=takes.get(c.id)
-    if(!take?.travel||c.form>1||c.family!==(c.id.startsWith('katana_')?'katana':'daggers'))return feet
-    const {beats}=take.attack,marks=c.track?.beats
-    // Alternate forms, follow-ups and shortened chains keep their existing choreography.
-    if(marks?.length!==beats.length||Math.abs(take.duration-c.span)>.001||beats.some((h,i)=>Math.abs(h-marks[i])>.001))return feet
+    const id=c.effect||c.id
+    const marks=c.form===5&&c.hits?[...new Set(c.hits.filter(h=>!h.follow).map(h=>h.at))]:c.track?.beats
+    if(c.magic||!marks?.length)return feet
+    let key=id
+    if(c.form>1)key+='#'+c.form
+    else if(c.air&&(id==='katana_combo'||id==='arts_sleight_8'))key+='#air'
+    else if(id==='katana_lotus_rain'&&marks.length>1)key+='#multi'
+    else if(id==='arts_sleight_1'&&marks.length===1)key+='#single'
+    else if(id==='arts_sleight_3'&&marks.length>1||id==='arts_sleight_4'&&marks.length>3)key+='#extra'
+    const take=takes.get(key)
+    if(!take?.travel||c.family!==(take.attack.family??(id.startsWith('katana_')?'katana':'daggers')))return feet
+    // Extra hits can share one sweep. Retime only the rig and its travel, never the card.
+    const {beats,span=take.duration,warp}=take.attack.variants?.[marks.length]??take.attack
+    if(marks.length!==beats.length||Math.abs(span-c.span)>.001||beats.some((h,i)=>Math.abs(h-marks[i])>.001))return feet
+    if(warp)t=at(warp,t)
     const [x,y,z]=take.travel.evaluate(t)
     feet.ahead=z;feet.side=-x;feet.lift=y;feet.air=feet.vault=clamp(y/.8,0,1)
     feet.turn=feet.flip=feet.roll=0
-    feet.strikeClip=c.id
+    if(c.form===5){
+      feet.pivot=smooth(t,beats.at(-1),take.duration)
+      feet.strikeDraw=take.attack.draw
+    }
+    feet.strikeClip=key;feet.strikeTime=t
     return feet
   }
   function combat(pose){
     reset()
     const {family='katana',feet,kata}=pose
     const key=feet?.strikeClip,take=takes.get(key)
-    if(take&&kata?.clip?.id===key){
-      const t=kata.age
+    if(take&&(kata?.clip?.effect||kata?.clip?.id)===take.id){
+      const t=feet.strikeTime
       sample(key,t)
       const draw=take.attack.draw
-      const cover=draw?1-smooth(t,draw[0],draw[1])+smooth(t,draw[2],take.duration):0
+      const cover=draw?1-smooth(t,draw[0],draw[1])+smooth(t,draw[2],draw[3]??take.duration):0
       // The wrist keys include both the grip change and the edge angle.
       pose.trick=family==='katana'?{cover}:null
       pose.offTrick=null

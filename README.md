@@ -27,6 +27,8 @@
 
 **区域领主**　[无声主教·霜冠](dist/artbook/frostcrown.webp) · [禁典司书·紫微](dist/artbook/ziwei.webp) · [断弦舞后·幻纱](dist/artbook/huansha.webp) · [沉钟海龙姬](dist/artbook/hailongji.webp) · [失翼园丁·蔷薇](dist/artbook/qiangwei.webp) · [逆时钟匠·烬日](dist/artbook/jinri.webp)
 
+**首领形态**　[绯月](dist/artbook/hizuki.webp) · [裂城兽](dist/artbook/moonbreaker.webp) · [熔钟铁巨人](dist/artbook/bellwarden.webp) · [霜烬双首龙](dist/artbook/rimepyre.webp) · [沉渊巨妖](dist/artbook/tidemaw.webp) · [葬星巫皇](dist/artbook/vesperlich.webp)
+
 </details>
 
 ## The game

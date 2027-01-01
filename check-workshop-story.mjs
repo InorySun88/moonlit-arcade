@@ -13,6 +13,7 @@ import {sightForge} from './test-royal-forge.mjs'
 import {fujinoAdvice} from './dist/awakening.js'
 import {storyCourtPoints} from './dist/workshop-story-route.js'
 import {workshopScenes,workshopBeforeCue} from './dist/workshop-story-scenes.js'
+import {workshopBeastLocked,readWorkshopStory,plazaMeet,nearPlazaMeet} from './dist/workshop-story-state.js'
 import {dodge} from './dist/workshop-story-terrain.js'
 import * as T from './dist/vendor/three.js'
 import {solidKit} from './dist/geometry.js'
@@ -22,8 +23,8 @@ if(!process.argv[2]){for(const mode of ['challenge','all-cards']){const res=spaw
 const read=n=>fs.readFileSync('./dist/'+n,'utf8')
 const {createJourney,restoreCell,saveSlot}=await import('./dist/rpg.js')
 const data=JSON.parse(read('area.json')),world=JSON.parse(read('rules/world-map.json')),kit=solidKit(JSON.parse(read('sculta.json')))
-assert.deepEqual([...workshopBeforeCue],['royal-tremor','distant-warning','diverge','front-gate-impact','cooperative-rescue'])
-for(const [id,i,speaker]of [['royal-fall',0,'fujino'],['juzo-rescue',1,'fujino'],['party-strike',0,'sosuke'],['party-strike',1,'fujino'],['astrology-front-strike',0,'fujino']]){
+assert.deepEqual([...workshopBeforeCue],['royal-tremor','distant-warning','diverge','front-gate-impact'])
+for(const [id,i,speaker]of [['royal-fall',0,'fujino'],['party-strike',0,'sosuke'],['party-strike',1,'fujino'],['astrology-front-strike',0,'fujino']]){
  const row=workshopScenes[id][i];assert.equal(row[0],speaker);assert(workshopBeforeCue.has(row[3]))
 }
 const mode=process.argv[2]||'challenge',db=new Map(),store={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v)}
@@ -138,10 +139,14 @@ for(const {edge:e,kind}of hall){
  assert(!m.zones.get(843).cells.some(t=>t.v===41),'outermost two crown cells are actually absent from the ruined upper deck')
  assert(m.zones.get(843).cells.filter(t=>t.v===40).every(t=>t.fracture?.nx===1),'irregular floor fracture shared by collision and rendering')
 }
-assert.equal(approach(752).workshop,'juzo-rescue');finish('juzo-rescue')
+assert(!approach(752)?.workshop&&!j.workshopPending,'the old pit is terrain only')
+assert.equal(j.workshopStory.phase,1)
+assert(!Object.hasOwn(workshopScenes,'juzo-rescue'))
+assert.match(fujinoAdvice((_,zh)=>zh,j)[1],/广场和重藏会合/)
+assert.equal(wallTarget(j.map,j.state,tile(752)),j.map.curtain.ruins.forge.watch)
 // #590's actual 773 switch must remain available with both story routes.
 // Only the first alternative uses the optional gallery view.
-assert(j.save(p,0));const afterRescue=db.get(saveSlot(mode))
+assert(j.save(p,0));const afterQuake=db.get(saveSlot(mode))
 function releaseForge(withGallery){
  const d=drive(j,p),c=j.map.curtain.ruins.forge
  assert(!c.open&&!c.release.open&&!c.seen)
@@ -152,9 +157,9 @@ function releaseForge(withGallery){
  assert.equal(c.seen,withGallery);assert(j.map.clear(c.x,c.z,.29,0,0))
  assert.notEqual(j.prompt(),'扳动机关');assert(j.save(p,0));continueAt()
  const ret=j.map.curtain.ruins.forge;assert(ret.open&&ret.release.open&&ret.seen===withGallery&&!ret.rolling)
- assert.equal(j.workshopStory.phase,2)
+ assert.equal(j.workshopStory.phase,1)
 }
-releaseForge(true);db.set(saveSlot(mode),afterRescue);j=boot();mount();assert(j.checkArrival(mountMap));p=j.begin();j.enter(p,0)
+releaseForge(true);db.set(saveSlot(mode),afterQuake);j=boot();mount();assert(j.checkArrival(mountMap));p=j.begin();j.enter(p,0)
 releaseForge(false)
 // Early 773 exploration is legal. The actual south-to-north climb reaches
 // 840 without declaring its guard, and the real fallen beam stops the
@@ -168,18 +173,30 @@ const ascent=preMap.curtain.storyAscentDebris.edge
 premature.reach(ascent.cell);assert(!wallDirections(preMap,ascent.other).has(ascent.cell))
 const v={...p};preMap.walk(v,ascent.other.x-v.x,ascent.other.z-v.z,.29,j.guardBoundary)
 assert.notEqual(preMap.at(v.x,v.z,v.y),ascent.other,'visible fallen beam must actually stop early ascent')
-assert(j.save(p,0));continueAt();assert.equal(j.workshopStory.phase,2)
+assert(j.save(p,0));continueAt();assert.equal(j.workshopStory.phase,1)
 assert(!j.state.worldState.receipts.wall_guard_840&&j.map.curtain.storyAscentDebris)
 premature=drive(j,p);premature.reach(j.map.curtain.royal.doorway)
-assert.equal(j.workshopStory.phase,2)
+assert.equal(j.workshopStory.phase,1)
 const w=j.map.curtain
 p=at(w.royal.edge.x-1.8,w.royal.edge.z+1.6);j.enter(p,0);if(!j.workshopPending)j.enter(p,0)
 assert.equal(j.workshopPending,'royal-exit');finish('royal-exit')
-approach(85,14);if(!j.workshopPending)j.enter(p,0)
-assert.equal(j.workshopPending,'plaza-sighting');finish('plaza-sighting')
-finish('direct-road-strike')
-assert.equal(j.map.workshopPhase,5)
-p=at(...dodge.centre);j.enter(p,0);if(!j.workshopPending)j.enter(p,0);assert.equal(j.workshopPending,'party-strike');finish('party-strike')
+approach(85,14);j.enter(p,0)
+assert(!j.workshopPending,'stepping outside does not trigger the sighting at a distance')
+assert.equal(wallTarget(j.map,j.state,tile(85,14)),tile(85,plazaMeet.cell))
+const beforeMeeting=db.get(saveSlot(mode))
+// The unfinished forecourt is still freely explorable. Even from its far
+// side, E and the common battle entry must not start a premature lord fight.
+approach(26,5);j.enter(p,0)
+assert.match(j.prompt(),/屋顶/);assert.match(j.bossReason(),/屋顶/)
+assert(!j.interact().ok&&!j.state.battle&&!j.state.bosses['0:26']&&!j.state.relics.includes('月影钥匙'))
+assert(j.save(p,0));continueAt();j.enter(p,0);assert(!j.interact().ok&&!j.state.battle)
+db.set(saveSlot(mode),beforeMeeting);j=boot();mount();p=j.begin();j.enter(p,0)
+approach(85,plazaMeet.cell);assert(!j.workshopPending)
+assert(walkTo(plazaMeet.approachX,plazaMeet.approachZ));j.enter(p,0)
+assert(nearPlazaMeet(j.map.at(p.x,p.z,p.y).id,p))
+assert.equal(j.workshopPending,'plaza-sighting');continueAt();finish('plaza-sighting')
+finish('direct-road-strike');assert.equal(j.map.workshopPhase,5)
+assert.equal(j.workshopPending,'party-strike');finish('party-strike')
 assert.equal(j.workshopStory.juzoArrived,true)
 // Follow the SAME route and exact waypoint API used by the shipping
 // arrow and minimap; no centre-to-centre walk into the crater, no teleport.
@@ -278,6 +295,19 @@ for(let t=j.map.at(p.x,p.z,p.y);t!==look;t=j.map.at(p.x,p.z,p.y)){
 }
 assert.equal(j.workshopStory.phase,9)
 assert.equal(j.prompt(),'观察战况')
+assert(!workshopBeastLocked(j.state),'the rooftop victory, not watching this optional insert, opens the battle')
+const untilGuard=db.get(saveSlot(mode))
+approach(26,5);j.enter(p,0);assert.equal(j.bossReason(),'');assert(j.interact().ok&&j.state.battle)
+j.state.hp=j.state.maxhp=10000
+for(const e of j.state.battle.enemies){e.hp=1;e.shield=0}
+for(let i=0;i<120&&j.state.battle;i++)assert(j.dispatch({type:'auto'}).ok)
+assert.equal(j.receipt?.outcome,'win');j.leave()
+assert(j.state.bosses['0:26']);assert.equal(j.state.relics.filter(r=>r==='月影钥匙').length,1)
+approach(491,2);j.enter(p,0);assert.notEqual(j.prompt(),'观察战况')
+assert.notEqual(j.interact()?.workshop,'wall-duel');assert(!j.workshopStory.watch)
+assert(j.save(p,0));continueAt();j.enter(p,0);assert.notEqual(j.prompt(),'观察战况')
+db.set(saveSlot(mode),untilGuard);j=boot();mount();p=j.begin();j.enter(p,0)
+assert.equal(j.prompt(),'观察战况')
 const before=JSON.stringify({bosses:j.state.bosses,items:j.state.items,souls:j.state.souls,hp:j.state.hp,xp:j.state.xp,rng:j.state.rng})
 assert.equal(j.interact()?.workshop,'wall-duel');finish('wall-duel')
 assert.equal(j.workshopStory.watch,true)
@@ -300,4 +330,28 @@ assert(!w2.tree.open&&w2.storyEntrance.storyRubble)
 d.reach(w2.clock.back);assert.equal(d.at().id,26);assert.equal(d.at().cell,7)
 assert(j.save(p,0));continueAt();w2=j.map.curtain;assert(w2.clock.open&&w2.storyEntrance.storyRubble&&!w2.tree.open)
 assert.equal(j.map.at(p.x,p.z,p.y).id,26)
-console.log(mode,'actual first fork, normal/early 773 switch, staged impacts and Continue, Juzo arrival, original fixed guard, wall drop, optional lookout, chart cart and rear gate to 26:7 passed')
+console.log(mode,'actual first fork, no rescue, central reunion, first boss and optional sighting, normal/early 773 switch, staged impacts and Continue, Juzo arrival, original fixed guard, wall drop, optional lookout, chart cart and rear gate to 26:7 passed')
+
+// Migration must not infer a reunion, undo a projectile, discard real loot,
+// or replay the wall guard. These are actual serialized v1 cursor shapes.
+for(const [old,phase,pending]of [
+ [{phase:1,pending:'juzo-rescue',page:1,cueDone:1},1,undefined],
+ [{phase:2},1,undefined],[{phase:2,pending:'royal-exit',page:1},1,'royal-exit'],
+ [{phase:0,pending:'royal-fall',page:0,applied:true},0,'royal-fall'],
+ [{phase:3,pending:'plaza-sighting',page:0,cueDone:0},3,undefined],
+ [{phase:3,pending:'plaza-sighting',page:1},3,undefined],
+ [{phase:4,pending:'direct-road-strike',page:0,applied:true},4,'direct-road-strike'],
+ [{phase:6,juzoArrived:true},6,undefined],[{phase:8,juzoArrived:true},8,undefined],
+ [{phase:9,juzoArrived:true,watch:true},9,undefined]
+]){
+ const s=readWorkshopStory({outerWorkshopStory:{version:1,...old}})
+ assert.equal(s.version,2);assert.equal(s.phase,phase);assert.equal(s.pending,pending)
+ if(old.applied)assert(s.applied);if(old.watch)assert(s.watch)
+ if(old.juzoArrived)assert(s.juzoArrived)
+}
+assert(!workshopBeastLocked({roomExploration:{}}),'legacy no-story saves must keep their route')
+assert(!workshopBeastLocked({roomExploration:{outerWorkshopStory:{phase:1}},bosses:{'0:26':true}}),'no prior earned win is clawed back')
+assert.throws(()=>readWorkshopStory({outerWorkshopStory:{version:1,phase:1,pending:'juzo-rescue',page:7}}))
+
+const {checkWorkshopLegacyBoss}=await import('./test-workshop-legacy-boss.mjs')
+checkWorkshopLegacyBoss(mode,mountMap)

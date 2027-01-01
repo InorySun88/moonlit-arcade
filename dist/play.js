@@ -1,4 +1,4 @@
-import {workshopGuide} from './workshop-story-state.js'
+import {workshopGuide,beastWait} from './workshop-story-state.js'
 import {handDetail} from './spear-mark-preview.js'
 import {avenueGuide,sealTextEn,discoveryHint} from './chapter-two-route.js'
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
@@ -274,7 +274,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   window.addEventListener('blur',()=>fieldPresses.clear())
   function fieldUI(fromWalk=false){
     if(!trip.active)return
-    const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的裂城兽'?translate('Defeat Moonbreaker to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
+    const tip=trip.prompt(),prompt=tip===beastWait[1]?translate(...beastWait):tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的裂城兽'?translate('Defeat Moonbreaker to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
       tip==='移开星图车'?translate('Move the chart cart',tip):
       tip==='抽开邮袋侧闸的内闩'?translate('Unbolt the dispatch shutter',tip):
       tip==='扳动机关'?translate('Operate the mechanism',tip):tip==='查看工坊正门'?translate('Inspect the workshop gate',tip):
@@ -299,7 +299,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     // A fallen lord's countdown follows the way on instead of hiding it.
     const reason=lord?trip.bossReason():'',wait=reason.match(/^重生还需 (\d+) 秒$/)?.[1]
-    const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?translate('Follow the golden line north past the Candle Altar.','沿金线向北，穿过烛火祭坛'):wait?'':reason
+    const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?translate('Follow the golden line north past the Candle Altar.','沿金线向北，穿过烛火祭坛'):wait?'':reason===beastWait[1]?translate(...beastWait):reason
     const note=trip.record().rewardClaimed&&trip.record().last?.kind!=='inscription'&&inscription(s)
     const [west,east]=trip.map.avenuePlan?.seals||[]
     const flank=west?.open&&east?.open?'两侧门已开':west?.open?'西出还甲门':east?.open?'东出止乐门':''

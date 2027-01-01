@@ -2,14 +2,14 @@ import * as T from './vendor/three.js'
 import {V,clamp,fade} from './geometry.js'
 import {characterModel} from './character-model.js'
 import {flatRun,gaits} from './locomotion.js'
+import {plazaMeet} from './workshop-story-state.js'
 
 // Field inserts only. Dialogue, save/load, changing phase, encounters and the
 // choice to watch the duel all belong to the chapter, *not* to this renderer.
 const cues={
  'royal-tremor':[2.8,'fujino'],
- 'juzo-under-rubble':[2,'juzo'], 'cooperative-rescue':[4.2,'juzo','fujino'],
  'show-collapsed-gate':[1.9], 'show-rubble-exit':[2.05],
- 'plaza-view':[2.45], 'moonbreaker-view':[2.4,'moonbreaker','sosuke'],
+ 'plaza-view':[2.45,'juzo'], 'moonbreaker-view':[2.4,'moonbreaker','sosuke'],
  'show-first-impact':[3.2,'moonbreaker','sosuke'], 'distant-duel':[2.45,'moonbreaker','sosuke'],
  'distant-warning':[1.45,'sosuke','moonbreaker'],
  'diverge':[3.9,'moonbreaker','juzo','fujino'], 'crater-separation':[2,'juzo','fujino'],
@@ -52,45 +52,6 @@ function groundPath(map,position,route,speed,dt,index){
  }
  if(index<route.length&&gap(position,route[index])<.017)index++
  return {index,metres,direction,done:index===route.length}
-}
-// The original 752 trigger covers an entire room: choose a walkable route
-// around its new hole from whichever doorway was used. No movement in QA is
-// straight-line through the pit or a decorative collider.
-function upperRoute(m,start,end,tile){
- const walk=(a,b)=>{
-  const p=a.clone(),distance=p.distanceTo(b);let i=0
-  while(i++<Math.ceil(distance/.09)+6){
-   const d=b.clone().sub(p);d.y=0;const l=d.length()
-   if(l<.025)return true
-   d.multiplyScalar(Math.min(.09,l)/l);const prev=p.clone();m.walk(p,d.x,d.z,.29)
-   if(p.y<-.10||p.distanceToSquared(prev)<1e-10)return false
-  }
-  return false
- }
- if(walk(start,end))return [[end.x,end.z]]
- const n=24,side=.30,points=[],edges=new Map()
- for(let x=0;x<=n;x++)for(let z=0;z<=n;z++){
-  const p=V(tile.x+(x-n*.5)*side,0,tile.z+(z-n*.5)*side)
-  if(Math.abs(m.floor(p.x,p.z,false,0))>.08||!m.clear(p.x,p.z,.31,0,0))continue
-  const item={x,z,p};points.push(item);edges.set(x+','+z,item)
- }
- const near=points.filter(v=>v.p.distanceTo(start)<.66&&walk(start,v.p))
- const queue=near.slice(),parents=new Map(near.map(v=>[v,null]))
- for(let i=0;i<queue.length;i++){
-  const v=queue[i]
-  if(v.p.distanceTo(end)<.72&&walk(v.p,end)){
-   const route=[end];for(let k=v;k;k=parents.get(k))route.unshift(k.p)
-   // Eliminate redundant corners only when the real walking solver agrees.
-   const clean=[];let at=start
-   for(let k=0;k<route.length;){let j=route.length-1;while(j>k&&!walk(at,route[j]))j--;at=route[j];clean.push([at.x,at.z]);k=j+1}
-   return clean
-  }
-  for(const [dx,dz]of [[1,0],[0,1],[-1,0],[0,-1]]){
-   const e=edges.get((v.x+dx)+','+(v.z+dz))
-   if(e&&!parents.has(e)&&walk(v.p,e.p)){parents.set(e,v);queue.push(e)}
-  }
- }
- throw Error('No safe upper route to the rescue observer')
 }
 function projectile(stage){
  const shapes=[new T.SphereGeometry(1,10,7),new T.IcosahedronGeometry(1,0)]
@@ -150,119 +111,6 @@ function bend(a,key,x,y,z){
  keep(a,b);b.rotateX(x);b.rotateY(y);b.rotateZ(z)
 }
 function unbend(a){for(const [b,q,p]of a.joints){b.quaternion.copy(q);b.position.copy(p)}a.joints.length=0}
-const loc=b=>b.getWorldPosition(V())
-function translate(a,b,delta){
- keep(a,b);b.position.copy(b.parent.worldToLocal(loc(b).add(delta)));b.updateWorldMatrix(false,true)
-}
-function worldTurn(a,b,from,to){
- if(from.lengthSq()<1e-8||to.lengthSq()<1e-8)return
- keep(a,b);const q=b.getWorldQuaternion(new T.Quaternion())
- const r=new T.Quaternion().setFromUnitVectors(from.normalize(),to.normalize()).multiply(q)
- b.quaternion.copy(b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(r));b.updateWorldMatrix(false,true)
-}
-// Solve in world axes with the actual authored bone lengths and the knee/elbow
-// in a stable plane. Neither the mesh nor the limb lengths are resized.
-function chain(a,side,leg){
- const names=leg?['thigh','shin','foot']:['arm','elbow','hand']
- const bones=names.map(k=>joint(a,side+k))
- if(bones.some(b=>!b))throw Error('Workshop rescue joint missing '+a.id+'/'+side+names[bones.findIndex(b=>!b)])
- return bones
-}
-function reachLength(bl){return loc(bl[0]).distanceTo(loc(bl[1]))+loc(bl[1]).distanceTo(loc(bl[2]))}
-function reachLimb(a,bones,goal,bias,weight=1){
- const [arm,elbow,hand]=bones,A=loc(arm),B=loc(elbow),C=loc(hand),u=B.distanceTo(A),v=C.distanceTo(B)
- const D=C.clone().lerp(goal,weight),vec=D.clone().sub(A),len=clamp(vec.length(),Math.abs(u-v)+.001,u+v-.001)
- vec.normalize()
- const c=(len*len+u*u-v*v)/(2*len),op=bias.clone().addScaledVector(vec,-bias.dot(vec))
- if(op.lengthSq()<1e-6)op.set(1,0,0).addScaledVector(vec,-vec.x)
- let E=A.clone().addScaledVector(vec,c).addScaledVector(op.normalize(),Math.sqrt(Math.max(0,u*u-c*c)))
- worldTurn(a,arm,B.sub(A),E.clone().sub(A))
- worldTurn(a,elbow,loc(hand).sub(loc(elbow)),D.sub(loc(elbow)))
-}
-// Cache a small representative patch of the actual exported sole mesh.
-// (Skin weights and bind plane are identical to the runtime body.) No new
-// meshes or per-frame vertex scan: only these few vertices are sampled.
-function sole(a,foot){
- if(a.soleScene!==a.skin.scene){a.soleScene=a.skin.scene;a.soles=new Map()}
- if(a.soles.has(foot))return a.soles.get(foot)
- const rows=[]
- a.skin.scene.traverse(mesh=>{
-  if(!mesh.isSkinnedMesh)return
-  const id=mesh.skeleton.bones.indexOf(foot);if(id<0)return
-  const {position,skinIndex,skinWeight}=mesh.geometry.attributes
-  for(let i=0;i<position.count;i++){
-   let weight=0;for(let k=0;k<4;k++)if(skinIndex.getComponent(i,k)===id)weight+=skinWeight.getComponent(i,k)
-   if(weight<.965)continue
-   const v=V().fromBufferAttribute(position,i).applyMatrix4(mesh.bindMatrix)
-   rows.push({v,mesh,i})
-  }
- })
- rows.sort((a,b)=>a.v.y-b.v.y)
- if(!rows.length)throw Error('No rescue boot contact vertices')
- const floor=rows[0].v.y,low=rows.filter(r=>r.v.y<floor+.035),sample=low.filter((r,i)=>[16,44].some(n=>i%Math.ceil(low.length/n)===0))
- a.soles.set(foot,sample);return sample
-}
-function soleMin(a,foot,map){
- a.root.updateWorldMatrix(true,false);a.root.updateMatrixWorld(true)
- return Math.min(...sole(a,foot).map(({mesh,i})=>{
-  const p=mesh.getVertexPosition(i,V()).applyMatrix4(mesh.matrixWorld)
-  return p.y-map.floor(p.x,p.z,false,p.y)
- }))
-}
-function squat(a,drop,lean,forward,feet,moving=0,map=null){
- const legs=['right','left'].map(side=>chain(a,side,true))
- const ends=legs.map(bl=>loc(bl[2])),attitudes=legs.map(bl=>bl[2].getWorldQuaternion(new T.Quaternion()))
- const d=V(Math.sin(a.root.rotation.y),0,Math.cos(a.root.rotation.y))
- const pelvis=joint(a,'pelvis')
- if(!pelvis)throw Error('Workshop rescue pelvis unavailable')
- translate(a,pelvis,d.clone().multiplyScalar(forward).add(V(0,-drop,0)))
- bend(a,'spine',lean*.65,0,0);bend(a,'ribs',lean*.35,0,0)
- a.root.updateWorldMatrix(true,true)
- for(let i=0;i<2;i++){
-  const foot=ends[i],ankle=legs[i][2],normal=d.clone().add(V(i?.07:-.07,.1,0))
-  let clearance=0,orientation=attitudes[i]
-  if(feet){
-   const span=Math.sin(moving+i*Math.PI),off=span*.10
-   const side=i?1:-1,sideAxis=V(Math.cos(a.root.rotation.y),0,-Math.sin(a.root.rotation.y))
-   foot.copy(a.root.position).addScaledVector(sideAxis,.17*side).addScaledVector(d,off)
-   const base=map.floor(foot.x,foot.z,false,a.root.position.y)
-   const far=map.floor(foot.x+d.x*.12,foot.z+d.z*.12,false,base),near=map.floor(foot.x-d.x*.12,foot.z-d.z*.12,false,base)
-   const grade=clamp(Math.atan2(far-near,.24),-1.30,1.30)
-   clearance=.012+.040*Math.abs(grade)/1.30+Math.max(0,span)*.065
-   foot.y=base+.105/Math.cos(grade)+clearance
-   const axis=V(d.z,0,-d.x),pitch=new T.Quaternion().setFromAxisAngle(axis,-grade)
-   orientation=pitch.multiply(attitudes[i])
-  }
-  function plant(){
-   reachLimb(a,legs[i],foot,normal)
-   keep(a,ankle);ankle.quaternion.copy(ankle.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(orientation));ankle.updateWorldMatrix(false,true)
-  }
-  plant()
-  if(map){
-   // The pit profile has abrupt rubble ridges beneath individual toes.
-   // Project the real sole to the actual slope, not merely its ankle.
-   for(let pass=0;pass<5;pass++){
-    const miss=clearance-soleMin(a,ankle,map)
-    if(Math.abs(miss)<.009)break
-    foot.y+=clamp(miss,-.24,.24);plant()
-   }
-  }
- }
-}
-function grips(f,j,weight){
- // The partners share a contact point; on opposite facing rigs anatomical
- // right joins left. Leave the wrists 7cm apart (the length of the palms).
- for(const [i,side]of ['right','left'].entries()){
-  const fa=chain(f,side,false),ja=chain(j,i?'right':'left',false),F=loc(fa[0]),J=loc(ja[0])
-  const rf=reachLength(fa)-.025,rj=reachLength(ja)-.025,distance=F.distanceTo(J)
-  const dir=J.clone().sub(F).normalize(),h=F.clone().lerp(J,rf/(rf+rj))
-  const offset=Math.min(.085,Math.sqrt(Math.max(0,(rf+rj)**2-distance**2))*.12)
-  h.y+=offset
-  const fw=h.clone().addScaledVector(dir,-.035),jw=h.clone().addScaledVector(dir,.035)
-  reachLimb(f,fa,fw,V(i?-.8:.8,-.65,.25),weight)
-  reachLimb(j,ja,jw,V(i?-.8:.8,.25,-.2),weight)
- }
-}
 function pose(a,clip,age,progress){
  unbend(a)
  if(!a.skin.has(clip))throw Error('Missing story clip '+a.id+'/'+clip)
@@ -322,32 +170,14 @@ export function createWorkshopCinematics({scene,camera,hero,tex,getMap,isFirstPe
    s.target=V(middle.x-4.55,middle.h+2.15,middle.z-.55)
   }
   if(cue==='royal-tremor'){at('fujino',p.x+.86,p.z-.74,p.y);face(a.fujino.root,p)}
-  if(cue==='juzo-under-rubble'||cue==='cooperative-rescue'){
-   const pit=w.storyRescue
-   if(!pit)throw Error('Actual Royal Works rescue pit unavailable')
-   const mark=k=>{const q=pit[k];if(!q)throw Error('Missing rescue anchor '+k);return V(q.x,q.y,q.z)}
-   const bottom=mark('bottom'),f=mark('fujino'),landing=mark('landing'),observer=mark('observer')
-   const base=pit.climbBase?mark('climbBase'):ground(m,bottom.x,bottom.z+.6,bottom.y)
-   if(!m.clear(base.x,base.z,.29,0,base.y)||!m.clear(landing.x,landing.z,.29,0,landing.y))throw Error('Rescue start or finish is not supported')
-   const near=offset(f,0,0,-.27)
-   if(!m.clear(near.x,near.z,.29,0,near.y))throw Error('Fujino approach to lip blocked')
-   const brace=pit.brace?mark('brace'):ground(m,base.x,base.z+.38,base.y)
-   if(brace.y>=-.95||brace.y<=base.y||Math.abs(m.floor(brace.x,brace.z,false,brace.y)-brace.y)>.04)throw Error('Missing inside wall bracing ledge')
-   s.rescue={bottom,base,brace,f:near,landing,observer,back:pit.retreat?mark('retreat'):offset(f,0,0,1.05),scramble:Math.max(.88,.92*base.distanceTo(brace))}
-   a.juzo.root.position.copy(bottom);face(a.juzo.root,f)
-   if(a.fujino){a.fujino.root.position.copy(near);face(a.fujino.root,bottom)}
-   s.help=cue==='cooperative-rescue'?upperRoute(m,p,observer,pit.tile):[[observer.x,observer.z]]
-   // Side-on high view: the drop, paired arms and boots stay in frame,
-   // rather than Silverling blocking the pit from the foreground.
-   s.cameraFrom=pit.camera?mark('camera'):offset(V(pit.x,0,pit.z),-3.68-.20*Math.max(0,pit.rx-1.45),3.1+.70*Math.max(0,pit.depth-1.85),.02)
-  }
+  if(cue==='plaza-view'){at('juzo',plazaMeet.x,plazaMeet.z);face(a.juzo.root,p)}
   if(cue==='distant-warning'||cue==='moonbreaker-view')s.firstEye=offset(p,0,1.68,0)
   if(cue==='show-first-impact'||cue==='diverge'||cue==='front-gate-impact'){
    const door=w.storyEntrance,road=w.tree.edge
    s.strike=cue==='show-first-impact'?ground(m,road.x,road.z+.80):cue==='front-gate-impact'?ground(m,door.x,door.z):ground(m,2,-420.5)
    s.strike.y+=cue==='front-gate-impact'?2:.24;s.fire=projectile(s);face(a.moonbreaker.root,s.strike)
   }
-  if(cue==='diverge'&&!c.impactApplied){at('fujino',p.x+.52,p.z+.43,p.y);at('juzo',p.x+.78,p.z-.7,p.y)}
+  if(cue==='diverge'&&!c.impactApplied){at('fujino',p.x+.52,p.z+.43,p.y);at('juzo',plazaMeet.x,plazaMeet.z)}
   if(cue==='crater-separation'||cue==='diverge'&&c.impactApplied){at('juzo',11,-419);at('fujino',-12,-419)}
   if(cue==='eastward-departure'){const pos=c.juzoArrived?eastWay.at(-1):[11,-419];at('juzo',...pos);s.arrived=!!c.juzoArrived}
   if(cue==='point-actual-slope'){s.slope=slope(m);at('fujino',p.x-.75,p.z+.35,p.y);face(a.fujino.root,s.slope[1])}
@@ -366,9 +196,9 @@ export function createWorkshopCinematics({scene,camera,hero,tex,getMap,isFirstPe
   for(const fn of s.disposers)fn()
   for(const g of s.garbage)g.dispose()
   s.prop.removeFromParent()
-  // Changing the world at impact is final; cancellation *before* that point
-  // rolls back uncommitted staging. Never return the player to an open pit.
-  if(!success&&!s.applied&&!s.ctx.impactApplied&&(s.cue==='diverge'||s.cue==='cooperative-rescue'))s.ctx.player.copy(s.start)
+  // Changing the world at impact is final; cancellation before that point
+  // rolls back the uncommitted escape staging.
+  if(!success&&!s.applied&&!s.ctx.impactApplied&&s.cue==='diverge')s.ctx.player.copy(s.start)
   hero.root.visible=s.heroVisible;hero.root.position.copy(s.ctx.player);hero.root.quaternion.copy(s.heroFacing)
   hero.firstPerson?.(s.first)
   hero.pose?.(0,0,0)
@@ -463,61 +293,15 @@ export function createWorkshopCinematics({scene,camera,hero,tex,getMap,isFirstPe
    eye(eye0,offset(a.fujino.root.position,0,1.37,-.48),57)
    if(draw){pose(a.fujino,'Guard',t,clamp(t/.9));cam.rotateZ(spring*.046*Math.sin(t*20))}
    if(t>=.82)fireImpact(s)
-  }else if(cue==='juzo-under-rubble'||cue==='cooperative-rescue'){
-   const work=cue==='cooperative-rescue',r=s.rescue,j=a.juzo,f=a.fujino
-   if(work){
-    const done=step(s,'hero',s.help,3.45,dt,draw)
-    if(done&&s.helpReadyAt==null)s.helpReadyAt=t
-    const age=s.helpReadyAt==null?0:t-s.helpReadyAt
-    // Step to the flat inner bank. Only the character insert (not player
-    // movement or save) traverses the steep wall, using its actual surface.
-    const pre=s.preStart!=null||step(s,'juzo',[[r.base.x,r.base.z]],1.5,dt,draw)
-    if(pre&&age>=.35&&s.preStart==null)s.preStart=t
-    const scramble=s.preStart==null?0:(t-s.preStart)*.88/r.scramble,toGrip=fade(scramble,.12,1.0)
-    if(toGrip>=1&&s.liftStart==null)s.liftStart=t
-    const pulling=s.liftStart==null?0:t-s.liftStart,u=fade(pulling,.3,2.4)
-    const hold=fade(scramble,.14,.82)*(1-fade(pulling,2.33,3.10))
-    if(s.preStart!=null){
-     // He braces against the steep lower section under his own weight, still
-     // >1m below the rim; the joined hands pull him the rest of the way up.
-     const z=r.base.z+(r.brace.z-r.base.z)*toGrip+(r.landing.z-r.brace.z)*u
-     j.root.position.copy(ground(m,r.base.x,z,r.base.y))
-    }
-    const retreat=fade(pulling,.55,2.4),target=r.f.clone().lerp(r.back,retreat)
-    const moved=groundPath(m,f.root.position,[[target.x,target.z]],1.8,dt,0)
-    if(gap(f.root.position,[target.x,target.z])>.11)throw Error('Fujino retreat from rescue ledge blocked')
-    end=done&&pulling>=3.45
-    if(draw){
-     hero.root.visible=true;hero.root.position.copy(p);face(hero.root,j.root.position)
-     if(done)hero.pose?.(t,dt,0)
-     face(j.root,f.root.position);face(f.root,j.root.position)
-     pose(j,'Unarmed',t);pose(f,'Unarmed',t)
-     const vertical=clamp((j.root.position.y-r.brace.y)/(r.landing.y-r.brace.y)),crouch=hold*(1-.75*vertical)
-     squat(f,.61*crouch,1.04*crouch,.29*crouch,false,0,m)
-     squat(j,.10*hold,.78*hold*(1-vertical),.23*hold*(1-vertical),true,(4*toGrip+12*u)*(1-fade(pulling,2.20,2.40)),m)
-     grips(f,j,fade(scramble,.34,.94)*(1-fade(pulling,2.24,2.90)))
-    }
-    if(end){
-     if(j.root.position.distanceTo(r.landing)>.04||!m.clear(j.root.position.x,j.root.position.z,.29,0,j.root.position.y))throw Error('Juzo not on safe solid ground')
-    }
-   }else if(draw){
-    hero.root.visible=true;hero.root.position.copy(p);face(hero.root,j.root.position);hero.pose?.(t,dt,0)
-    const aim=offset(j.root.position,0,1.84,.22)
-    pose(j,'Unarmed',t)
-    for(const side of ['right','left']){
-     const arm=chain(j,side,false)
-     reachLimb(j,arm,offset(aim,side==='right'?-.25:.25,0,0),V(side==='right'?-1:1,.3,-.5),.45+.23*Math.sin(t*3.3))
-    }
-   }
-   const target=offset(j.root.position,0,.94,.20)
-   eye(s.cameraFrom,target.lerp(offset(r.f,0,.87,-.22),.44),51)
   }else if(cue==='show-collapsed-gate'||cue==='show-rubble-exit'){
    const exit=cue==='show-rubble-exit',to=stonePassage(m,exit)
    // Two reads of the same royal gate: the collapsed centre, then the
    // person-sized gap in its south panel. Keep both in the same eyeline.
    eye(offset(p,0,1.63,exit?.46:.12),offset(to,0,exit?.79:1.44,0),exit?38:50)
   }else if(cue==='plaza-view'){
-   eye(offset(p,0,1.74,0),V(1.4,.47,-418.5),57)
+   const j=a.juzo.root.position
+   if(draw){pose(a.juzo,'Unarmed',t);face(a.juzo.root,p)}
+   eye(offset(j,-2.52,1.84,3.2),offset(j,0,1.30,0),53)
   }else if(cue==='moonbreaker-view'||cue==='distant-duel'||cue==='distant-warning'){
    if(draw){
     pose(a.moonbreaker,cue==='distant-duel'?'Swipe':'Idle',t,cue==='distant-duel'?clamp(t/1.067):null)

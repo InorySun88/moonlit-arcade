@@ -1,5 +1,5 @@
 import {extendWorkshopWorld,workshopMapPhase} from './workshop-story-layout.js'
-import {newWorkshopStory,readWorkshopStory,workshopPhase,phases,beginWorkshopBeat,completeWorkshopBeat,applyWorkshopImpact,advanceWorkshopPage,juzoEnteredWorkshop} from './workshop-story-state.js'
+import {nearPlazaMeet,retiredWorkshopStory,workshopBeastLocked,beastWait,newWorkshopStory,readWorkshopStory,workshopPhase,phases,beginWorkshopBeat,completeWorkshopBeat,applyWorkshopImpact,advanceWorkshopPage,juzoEnteredWorkshop} from './workshop-story-state.js'
 import {workshopScenes} from './workshop-story-scenes.js'
 import {saveSlot,hasLegacySave} from './save-slots.js'
 import {openingEnemy,startLesson,nextLesson,lessonAllows,lessonAfterCard} from './first-battle.js'
@@ -24,7 +24,7 @@ import {fallPose,unsupported} from './workshop-ruins-paths.js'
 import {seesRelease} from './royal-breach.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
-import {birth,postGuards,operateWall,wallDirections,observatoryTarget,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
+import {birth,postGuards,operateWall,wallDirections,wallTarget,observatoryTarget,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {regions,upperGalleries,avenueGuardId} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
@@ -332,13 +332,16 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   const lessonPost=()=>ready&&map===entry&&s.openingLesson?.phase==='approach'&&
     s.worldState?.receipts?.[openingEnemy]?.status!=='done'?entry.zones.get(1).cells.find(t=>t.cell===openingEvent.cell):null
   const storyState=(state=s)=>workshopFactory&&readWorkshopStory(state?.roomExploration)
+  // The raw story still owns the exact old geometry and validates live and
+  // checkpoint saves; only its unfinished presentation/advance is retired.
+  const activeStoryState=()=>{const st=storyState();return retiredWorkshopStory(s)?null:st}
   const layoutPhase=state=>workshopMapPhase(workshopPhase(storyState(state)))
   function workshopMapFor(state){
     const phase=layoutPhase(state)
     if(entry.workshopPhase===phase)return entry
     const a=areaMap(zones,0,phase===undefined?legacyEntry:workshopFactory(phase),cellarMap,chapel)
     postGuards(a,zones[0].nodes,G.court);cacheSites(a)
-    if(a.curtain.story?.split&&!a.curtain.story.astrology)a.routeTarget=()=>a.curtain.storyEntrance.cell
+    if(a.curtain.story?.split&&!a.curtain.story.astrology)a.routeTarget=()=>retiredWorkshopStory(s)?wallTarget(a,s):a.curtain.storyEntrance.cell
     return a
   }
   function selectWorkshop(state,position){
@@ -903,6 +906,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   function bossReason(){
     const r=current()
     if(!isLord(r)||atTree())return ''
+    if(s.zone===0&&r.id===26&&workshopBeastLocked(s))return beastWait[1]
     if(s.zone===1&&r.id===44&&!chapterTwo.readyFor44(s))return '请先完成大道沿途的守关战，再挑战本区领主。'
     if(r.gateRelic&&!s.relics.includes(r.gateRelic))return '需要'+r.gateRelic+' · 击败裂城兽'
     const reason=W.legacyGate(s,s.zone,r,zones[s.zone].bossId)
@@ -1113,7 +1117,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return true
   }
   function stageStoryBeat(id,pos,yaw,context={}){
-    const story=storyState()
+    const story=activeStoryState()
     if(!story||!ready||s.battle||s.gameOver||W.presentation(s)||s.roomExploration.fieldPostPhase)return false
     const t=pos&&map.at(pos.x,pos.z,pos.y)
     if(!t||t.tower||s.zone!==0)return false
@@ -1130,21 +1134,29 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     save(pos,yaw)
     return true
   }
-  const waitingWorkshopGuard=t=>map===entry&&t?.id===840&&t.cell===1&&storyState()&&storyState().phase<phases.frontLost
-  function workshopArrival(tile,pos,yaw,walk){
+  const waitingWorkshopGuard=t=>{
+    if(map!==entry||t?.id!==840||t.cell!==1)return false
     const st=storyState()
+    return !!st&&(retiredWorkshopStory(s)?workshopPhase(st):st.phase)<phases.frontLost
+  }
+  function workshopArrival(tile,pos,yaw,walk){
+    const st=activeStoryState()
     if(!st||map!==entry||receipt||s.battle||s.gameOver||!s.worldState?.flags?.field_post_juzo_departed)return null
     if(st.pending)return {ok:true,workshop:st.pending}
     if(!walk)return null
     const p=st.phase,near=(x,z,r)=>Math.hypot(pos.x-x,pos.z-z)<r
     let id,approach,victory
     if(p===phases.intact&&tile.id===754&&tile.cell===1)id='royal-fall'
-    if(p===phases.royalFall&&tile.id===752&&tile.cell===1)id='juzo-rescue'
-    if(p===phases.rescued&&tile.id===750&&near(wall.royal.edge.x,wall.royal.edge.z,3.0)){
+    if(p===phases.royalFall&&tile.id===750&&near(wall.royal.edge.x,wall.royal.edge.z,3.0)){
       id='royal-exit';approach='royal-gate'
     }
-    if(p===phases.royalExit&&tile.id===85&&tile.cell===14)id='plaza-sighting'
-    if(p===phases.roadLost&&tile.id===85&&near(2,-420.5,2.2)){id='party-strike';approach='party-crater'}
+    if((p===phases.royalFall||p===phases.royalExit)&&nearPlazaMeet(tile.id,pos)){
+      id='plaza-sighting';approach='juzo-plaza'
+    }
+    // A saved completed sighting can sit between the two scene writes.
+    if(p===phases.plazaSeen&&tile.id===85&&stageStoryBeat('direct-road-strike',pos,yaw,{scene:true}))
+      return {ok:true,workshop:'direct-road-strike'}
+    if(p===phases.roadLost&&nearPlazaMeet(tile.id,pos)){id='party-strike';approach='party-crater'}
     if(p===phases.separated&&tile.id===85&&near(wall.storyEntrance.x,wall.storyEntrance.z,4.05)){
       if(!st.juzoArrived)return {ok:false,reason:'等重藏先过去。',workshopWait:true}
       id='astrology-front-strike';approach='astrology-front'
@@ -1157,7 +1169,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return null
   }
   function workshopContinue(id,pos,yaw){
-    const st=storyState(),rows=workshopScenes[id]
+    const st=activeStoryState(),rows=workshopScenes[id]
     if(!st||st.pending!==id||!rows||st.page!==rows.length-1||rows[st.page][3]&&st.cueDone!==st.page||id==='party-strike'&&!st.juzoArrived)return false
     if(['royal-fall','direct-road-strike','party-strike','astrology-front-strike'].includes(id)&&!st.applied)return false
     if(!completeWorkshopBeat(st,id))return false
@@ -1166,15 +1178,19 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     // The far-road shot follows the completed sighting. The second shot
     // remains a separate real approach trigger at the central forecourt.
     if(id==='plaza-sighting')stageStoryBeat('direct-road-strike',pos,yaw,{scene:true})
+    // New meetings take place at the second shot. Old in-flight scenes may
+    // still be at the outer gate: let the player approach on foot there.
+    if(id==='direct-road-strike'&&nearPlazaMeet(map.at(pos.x,pos.z,pos.y)?.id,pos))
+      stageStoryBeat('party-strike',pos,yaw,{walk:true,approach:'party-crater'})
     return true
   }
   function workshopPage(id,from,to){
-    const st=storyState(),rows=workshopScenes[id]
+    const st=activeStoryState(),rows=workshopScenes[id]
     if(!rows||to>=rows.length||rows[from]?.[3]&&st?.cueDone!==from||!advanceWorkshopPage(st,id,from,to))return false
     save();return true
   }
   function workshopImpact(id,pos,yaw){
-    const st=storyState()
+    const st=activeStoryState()
     if(!st||st.pending!==id)return false
     if(st.applied)return true
     if(!applyWorkshopImpact(st,id))return false
@@ -1183,12 +1199,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return true
   }
   function workshopCueDone(id,page){
-    const st=storyState()
+    const st=activeStoryState()
     if(!st||st.pending!==id||st.page!==page)return false
     st.cueDone=page;save();return true
   }
   function workshopJuzoArrival(pos,yaw){
-    const st=storyState(),t=map===entry&&map.at(pos.x,pos.z,pos.y)
+    const st=activeStoryState(),t=map===entry&&map.at(pos.x,pos.z,pos.y)
     if(!t||t.id!==92||!restoreCell(map,pos)||!juzoEnteredWorkshop(st,{zone:0,node:t.id,cell:t.cell,walk:true}))return false
     save(undefined,yaw);return true
   }
@@ -1448,7 +1464,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return pool
   }
   function fieldEligible(){
-    if(storyState()?.pending)return false
+    if(activeStoryState()?.pending)return false
     if(!ready||!location||location.tower||location.step||location.bridge||location.landing||
       s.battle||receipt||s.gameOver||armed||W.actionLockReason(s))return false
     // Keep the steps and winch clear. The hall stays in play until Fujino
@@ -1666,7 +1682,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   }
   function prompt(){
     if(waitingWorkshopGuard(location))return ''
-    if(storyState()?.phase===phases.wallWon&&!storyState().watch&&map===entry&&location?.id===491&&location.cell===2)return '观察战况'
+    if(storyState()?.phase===phases.wallWon&&!storyState().watch&&!s.bosses?.['0:26']&&map===entry&&location?.id===491&&location.cell===2)return '观察战况'
     const r=current(),p=record()
     if(location?.tower||s.battle||receipt||s.gameOver)return ''
     if(W.presentation(s)?.capacityBlocked)return '装备已满 · 请分解装备'
@@ -1683,6 +1699,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       if(location!==location.zone.bossTile)return ''
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
     }
+    if(isLord(r)&&s.zone===0&&r.id===26&&workshopBeastLocked(s))return beastWait[1]
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
     if(location?.ruinDrop&&dropAction())return (location.ruinDrop.clockFrame?'':'沿斜面抵达断口 · ')+location.ruinDrop.name+'（单向）'
     // The clockframe belongs to its host room for discovery and saving, not
@@ -1744,7 +1761,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   }
   function interact(){
     const st=storyState()
-    if(st?.phase===phases.wallWon&&!st.watch&&map===entry&&location?.id===491&&location.cell===2){
+    if(st?.phase===phases.wallWon&&!st.watch&&!s.bosses?.['0:26']&&map===entry&&location?.id===491&&location.cell===2){
       if(stageStoryBeat('wall-duel',place,place.yaw,{walk:false}))return {ok:true,workshop:'wall-duel'}
     }
     const r=current()
@@ -2061,7 +2078,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,observeStarBridge,canObserveForge,observeForge,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,
-    get workshopPending(){return storyState()?.pending},get workshopStory(){return storyState()},
+    get workshopPending(){return activeStoryState()?.pending},get workshopStory(){return storyState()},
     workshopPage,workshopImpact,workshopContinue,workshopCueDone,workshopJuzoArrival,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
     atTree,get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,refreshLegacyNotice,checkArrival,prompt,bossReason,interact,offer,dispatch,setback,leave}

@@ -1,3 +1,4 @@
+import {plazaMeet,workshopBeastLocked} from './workshop-story-state.js'
 import {storyCourtDetour,storyCourtPoints} from './workshop-story-route.js'
 import {forgeClueLines} from './royal-breach.js'
 import {makeObservatoryShutters} from './observatory-walk.js'
@@ -79,6 +80,38 @@ export function observatoryTarget(w,seen){
 export function forgeTarget(c){
   return c.seen||c.release.open?c.release.trigger:c.watch
 }
+// A prior real win does not rebuild a road which was already destroyed. In
+// that older save, show a reachable ordinary door/latch rather than sending
+// the player to a dead end or replaying a projectile. Cache the route checks
+// as the normal guide does; a latch open changes the curtain revision.
+const paidRoutes=new WeakMap()
+function paidWorkshopExit(map,state,tile){
+  const w=map.curtain,story=state.roomExploration.outerWorkshopStory
+  if(!story||story.phase>=9||!w.story?.road)return w.gate.trigger
+  const here=tile||map.zones.get(state.node)?.cells.find(t=>t.cell===state.roomExploration.rooms['0:'+state.node]?.position)
+  let cache=paidRoutes.get(map)
+  if(!cache||cache.revision!==w.revision){
+    cache={revision:w.revision,paths:new Map()};paidRoutes.set(map,cache)
+  }
+  const reachable=t=>{
+    if(!t||!here)return false
+    if(!cache.paths.has(t))cache.paths.set(t,wallDirections(map,t))
+    return cache.paths.get(t).has(here)
+  }
+  if(reachable(w.gate.trigger))return w.gate.trigger
+  // The split forecourt needs the measured curved approach, not ordinary
+  // centre-to-centre directions aimed through the crater.
+  if(!w.clock.open&&w.story.split&&!w.story.astrology&&here!==w.storyEntrance.cell&&here?.id!==92&&reachable(w.storyEntrance.cell))return w.storyEntrance.cell
+  if(!w.clock.open&&reachable(w.clock.trigger))return w.clock.trigger
+  if(w.story.astrology){
+    const forge=w.ruins?.forge
+    if(forge&&!forge.open&&!state.visited['0:495'])return forgeTarget(forge)
+    const guard=map.zones.get(840)?.cells[0]
+    if(state.worldState?.receipts?.wall_guard_840?.status!=='done'&&reachable(guard))return guard
+    return state.visited['0:495']?observatoryTarget(w,state.roomExploration.starBridgeSeen):w.jump.to
+  }
+  return w.clock.open?w.gate.trigger:w.clock.trigger
+}
 export function wallTarget(map,state,tile){
   const w=map.curtain,throne=map.zones.get(43),seen=state.visited
   if(state.roomExploration.outerWall&crossed){
@@ -86,7 +119,8 @@ export function wallTarget(map,state,tile){
     if(entrance)return entrance
   }
   const past=state.campaignMode!=='challenge'&&(tile===throne.cells[1]||tile?.id===56)
-  if(state.bosses['0:26']||past)return w.gate.trigger
+  if(state.bosses['0:26'])return paidWorkshopExit(map,state,tile)
+  if(past&&!workshopBeastLocked(state))return w.gate.trigger
   // Before the grille opens, leave the solution to exploration. Do not pin
   // the hidden mechanism or give its exact distance away on the compass.
   if(!w.winch.open)return state.roomExploration.rooms['0:637']?.visited[w.breach.trigger.cell]?null:w.breach.trigger
@@ -96,13 +130,12 @@ export function wallTarget(map,state,tile){
   if(story&&state.worldState?.flags?.field_post_juzo_departed&&story.phase<9){
     const at=(id,n=1)=>map.zones.get(id)?.cells.find(t=>t.cell===n)
     if(story.phase===0)return at(754)
-    if(story.phase===1)return at(752)
-    if(story.phase===2||story.phase===3){
+    if(story.phase===1||story.phase===3){
       const cart=w.ruins?.forge
       if(cart&&!cart.open)return forgeTarget(cart)
-      return story.phase===2?w.royal.doorway:w.storyEntrance?at(85,14):undefined
+      return story.phase===1&&tile?.zone?.workshopPace?w.royal.doorway:at(plazaMeet.room,plazaMeet.cell)
     }
-    if(story.phase===4)return at(85,14)
+    if(story.phase===4)return at(plazaMeet.room,plazaMeet.cell)
     if(story.phase===5)return at(85,36)
     if(story.phase===6)return w.storyEntrance.cell
     if(story.phase<=8&&state.worldState?.receipts?.wall_guard_840?.status!=='done')return at(840)

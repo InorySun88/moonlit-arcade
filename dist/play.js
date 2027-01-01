@@ -222,7 +222,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   $('rivals').onchange=showBreakPoint
   district.onchange=rivals
-  $('rivalDesign').onclick=()=>{const id=match.elements.foe.value;if(availableOpponents(campaign.state,district.value).includes(id))showDesign(id)}
+  $('rivalDesign').onclick=()=>{const id=match.elements.foe.value;if(availableOpponents(campaign.state,district.value).includes(id))showDesign(id,campaign.state)}
   function opponentsMenu(){
     release();command('cancel')
     const b=s.battle

@@ -527,6 +527,28 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       return
     }
   }
+  // Validate the former ground cell before moving an old Continue. The two
+  // logical shrine cells are unchanged; moving feet cannot award its cache,
+  // open the release crank, or fabricate a visit. The old doorway's lip can
+  // also contain a legitimate saved centre on the still-standing curb side.
+  function retainShrine(at,p,rollback){
+    if(rollback||at.zone!==0||![773,776].includes(at.node)||!at.visited?.['0:'+at.node]||
+      ![p?.x,p?.y,p?.z,p?.yaw].every(Number.isFinite))return
+    const u=1-Math.round(p.z/7.6),v=46+Math.round(p.x/7.6)
+    const inOldShrine=at.node===776&&u===58&&(v===40||v===41)
+    const inOldMouth=at.node===773&&u===57&&v===40&&Math.abs(p.z+429.4)<1.0
+    if(!inOldShrine&&!inOldMouth)return
+    const next=workshopFactory?workshopMapFor(at):entry,oldFactory=next.curtain?.ruins?.beforeShrine
+    if(!oldFactory||restoreCell(next,p)?.id===at.node)return
+    const old=areaMap(zones,0,oldFactory(),cellarMap,chapel)
+    restoreWallGates(old.curtain,at)
+    const former=restoreCell(old,p),record=at.roomExploration.rooms['0:'+at.node]
+    if(former?.id!==at.node||former.cell!==record?.position||checkPriorCachePose&&!checkPriorCachePose(old,p,at.node))return
+    const t=next.zones.get(at.node).cells.find(t=>t.cell===former.cell)
+    if(!t)return
+    const dest={x:t.x,y:next.floor(t.x,t.z,false,t.h),z:t.z}
+    if(restoreCell(next,dest)===t)Object.assign(p,dest)
+  }
   function valid(p,at,rollback=false,targetOverride){
     if(!Number.isInteger(at.zone)||!Number.isInteger(at.node)||!room(at.node,at.zone)||!Number.isFinite(p?.yaw))return false
     const target=targetOverride||(at.zone===0&&workshopFactory?workshopMapFor(at):area(at.zone))
@@ -650,6 +672,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       // indexing rooms, restoring gates or decoding a battle.
       if(data?.wallRevision!==wallRevision||data.avenueRevision!==1||data.chapelRevision!==1||
         data.forgeRevision!==undefined&&data.forgeRevision!==1||
+        data.shrineRevision!==undefined&&data.shrineRevision!==1||
         data.observatoryRevision!==undefined&&![1,2].includes(data.observatoryRevision)||
         copies.some(at=>at?.storySaveVersion!==storyVersion||at.worldState?.flags?.awakening_read!==true||
           at.roomExploration?.cellarRevision!==cellarRevision||!at.roomExploration.rooms||!Array.isArray(at.items))){
@@ -688,6 +711,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         foot.y=entry.floor(foot.x,foot.z,false,0)
       if(!chapterSave&&wall.ruins&&data.forgeRevision===undefined)retainForge(data)
       for(const [at,p] of [[state.checkpoint,data.checkpoint],[state,data.place]]){
+        if(data.shrineRevision===undefined)retainShrine(at,p,at===state.checkpoint)
         if(valid(p,at,at===state.checkpoint))continue
         cacheSaveDeletion=lostCacheFloor(p,at)
         throw Error('存档地点无效')
@@ -847,7 +871,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         return
       }
       if(already&&raw===null){storageError=saveProblems.deleted;suspend();return}
-      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(s),place,checkpoint,receipt,stairAscent:stairsByPose.get(place)}))
+      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,shrineRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(s),place,checkpoint,receipt,stairAscent:stairsByPose.get(place)}))
       original=undefined
       already=true;storageError=null
       return true

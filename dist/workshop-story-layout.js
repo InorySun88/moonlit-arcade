@@ -28,12 +28,12 @@ export function extendWorkshopWorld(world,canonical,variants){
         for(const c of r.cells||[])max=Math.max(max,c.id)
         if(isCanonical)for(const [i,t]of z.cells.entries()){
           const c=r.width!==z.w||r.height!==z.d?r.cells?.[i]:r.cells?.find(c=>c.x===t.u-z.u&&c.y===t.v-z.v)
-          if(c)matched.set(key(t.u,t.v),c.id)
+          if(c)matched.set(t.workshopCellKey||key(t.u,t.v),c.id)
         }
         entry={r,matched,max};roomMap.set(z.id,entry)
       }
       for(const t of z.cells){
-        const k=key(t.u,t.v)
+        const k=t.workshopCellKey||key(t.u,t.v)
         if(!entry.matched.has(k))entry.matched.set(k,++entry.max)
       }
     }

@@ -25,6 +25,8 @@ loadTestRules(read)
 const {G,createJourney,saveSlot,restoreCell}=await import('./dist/rpg.js')
 const world=JSON.parse(read('rules/world-map.json')),data=JSON.parse(read('area.json'))
 const pos=t=>({x:t.x,y:t.h,z:t.z}),mem=new Map(),store={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)}
+// Keep the original unphased seal/legacy-save journey. The phased new-game
+// reunion, guard and boss lock are covered by check-workshop-story.mjs.
 const make=()=>createJourney(world,buildMap(data),store,782347,mode)
 let j=make(),s=j.state,m=j.map,w=m.curtain,g=w.depthSeal
 let p={...j.begin({newGame:true,teach:mode==='challenge'})},clock=0,steps=0,encounters=0
@@ -64,6 +66,14 @@ function fight(){
   assert.equal(j.receipt?.outcome,'win',mode+' '+s.zone+':'+s.node+' '+name+' Lv'+s.lv+' '+s.atk+'/'+s.def)
   j.leave();j.enter(p,0);equip()
 }
+// A tile's layer height still selects the intended floor. The blasted plaza
+// surface varies within that layer; do not compare its feet to the nominal 0m.
+function reached(t,q,foot){
+  const centre=q.x===t.x&&q.z===t.z&&q.y===t.h
+  const y=centre&&m.curtain&&t.id===85?m.floor(q.x,q.z,false,t.h):q.y
+  return Math.hypot(q.x-foot.x,q.z-foot.z,y-foot.y)<.055&&
+    (!centre||m.at(foot.x,foot.z,foot.y)===t)&&m.clear(foot.x,foot.z,.29,0,foot.y)
+}
 function step(t,q=pos(t)){
   for(let n=0;n<800;n++){
     let dx=q.x-p.x,dz=q.z-p.z,dist=Math.hypot(dx,dz);if(dist<.02)break
@@ -75,7 +85,7 @@ function step(t,q=pos(t)){
     if(!s.battle)j.fieldContact(p,0,clock)
     fight()
   }
-  assert(Math.hypot(q.x-p.x,q.z-p.z,q.y-p.y)<.055,'blocked '+j.state.zone+':'+t.id+' from '+JSON.stringify(p)+' target '+JSON.stringify(q));steps++
+  assert(reached(t,q,p),'blocked '+j.state.zone+':'+t.id+' from '+JSON.stringify(p)+' target '+JSON.stringify(q));steps++
 }
 function reach(target,foot){
   const tree=m.survey?cellarDirections(target,false):wallDirections(m,target),here=()=>m.at(p.x,p.z,p.y)
@@ -161,6 +171,10 @@ const early=()=>{
   for(const z of [...depth,...reserve])assert.equal(j.depthReason(0,z.cells[0]),depthLock)
   for(const check of models)check()
 }
+// The target is a real walkable plaza cell; a floating actor must still fail.
+const plaza=at(85,16),centre=pos(plaza),ground=m.floor(centre.x,centre.z,false,plaza.h)
+assert(reached(plaza,centre,{...centre,y:ground}))
+assert(!reached(plaza,centre,{...centre,y:ground+.056}),'a 5.6cm height error exceeds the original 5.5cm limit')
 assert.equal(campCount(),16)
 early();equip();j.enter(p,0);reach(at(1,1))
 // Finish the actual altar teaching, including its walk back and prayer.
@@ -180,9 +194,12 @@ for(const gate of gates){
     const q=pos(a);q.x+=offset*n.z;q.z+=offset*n.x
     for(let i=0;i<Math.ceil(12/speed*30);i++)m.walk(q,-n.x*speed/30,-n.z*speed/30)
     assert.equal(m.at(q.x,q.z,q.y),a)
+    assert(!reached(b,pos(b),q),'walking into a sealed arch must not count as reaching the far tile')
   }
   const out=pos(b);m.walk(out,a.x-b.x,a.z-b.z);assert.equal(m.at(out.x,out.z,out.y),a)
   assert.equal(m.clear(e.x,e.z,.29,0,e.h),false)
+  const face={x:e.x,y:e.h,z:e.z}
+  assert(!reached(a,face,face),'even exact coordinates inside the closed grate are not a valid arrival')
   for(const [t,sign] of [[a,1],[b,-1]]){
     const place={x:e.x+sign*.10*n.x,y:t.h,z:e.z+sign*.10*n.z,yaw:.72}
     assert.equal(restoreCell(m,place),t)

@@ -1,4 +1,4 @@
-import {earnedLensReturn,nearShutter,lensPorchThroat,lensPorchSetback} from './return-shutters.js'
+import {earnedLensReturn,nearShutter,lensPorchThroat,lensPorchSetback,retainDiningFeet} from './return-shutters.js'
 import {extendWorkshopWorld,workshopMapPhase} from './workshop-story-layout.js'
 import {nearPlazaMeet,retiredWorkshopStory,workshopBeastLocked,beastWait,newWorkshopStory,readWorkshopStory,workshopPhase,phases,beginWorkshopBeat,completeWorkshopBeat,applyWorkshopImpact,advanceWorkshopPage,juzoEnteredWorkshop} from './workshop-story-state.js'
 import {workshopScenes} from './workshop-story-scenes.js'
@@ -21,7 +21,7 @@ import {atWindSeal,walkWindMark,windGuide,inspectWindSeal} from './keep-plan.js'
 import {areaMap} from './area.js'
 import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
-import {fallPose,unsupported} from './workshop-ruins-paths.js'
+import {fallPose,fallProx,surfaceY,unsupported} from './workshop-ruins-paths.js'
 import {seesRelease} from './royal-breach.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
@@ -236,6 +236,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
   }
   let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError=null,already=false,location=null,foreignSave=false,lastFeet=null
+  // A map jump, a Continue, or visiting the restaurant from the ground floor
+  // is not the original one-way drop. Its armed interaction lasts only until
+  // the next real landing. Continue retains route progress, not an airborne E.
+  let diningDrop=null
   let blocked=false,storageReadFailed=false,runGeneration=0,cacheSaveDeletion=false
   function area(id){
     if(!maps[id]){
@@ -461,6 +465,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       g.open=g.ruinBlocked?false:g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
     w.mailReturn.open=w.mailReturn.open&&earnedMailReturn(state,w)
     if(w.lensReturn)w.lensReturn.open=w.lensReturn.open&&earnedLensReturn(state)
+    if(w.diningReturn){
+      // Old 913-907 means the player really DID turn that valve; it does not
+      // mean they have taken the upper circuit, landed, or opened this door.
+      w.diningValve.open||=w.oldDiningValve.open
+      if(w.diningReturn.open&&(!w.diningValve.open||state.roomExploration?.diningRoute!==3)){
+        w.diningReturn.open=false
+        // Never leave an orphan door bit ready to spring open on a later
+        // reload after a genuine descent but before the player pulls the bolt.
+        delete state.roomExploration.wallDoors.diningReturn
+      }
+    }
     // Existing journeys that already crossed the threshold keep their route.
     if(w.ruins?.astrology!==false&&w.ruins&&state.visited?.['0:967'])w.ruins.cart.open=true
     const cart=w.ruins?.forge
@@ -540,6 +555,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       delete corrected.lensPass;delete p.lensPass
       Object.assign(p,corrected)
     }
+    if(!rollback&&tile?.id===at.node&&!retainDiningFeet(target,tile,p))return false
     return tile?.id===at.node&&(!rollback||at.safe&&safeSpot(target,tile,room(at.node,at.zone)))
   }
   // Only require deletion if these new openings actually invalidated a
@@ -874,7 +890,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
     // Resume an old pre-card briefing without redealing or enrolling a free turn.
     if(s.openingLesson?.phase==='briefing'&&s.battle?.worldEventId===openingEnemy)s.openingLesson=startLesson()
-    ready=true
+    ready=true;diningDrop=null
     location=armed=null;alertAt=null;closing=false
     save()
     return place
@@ -1231,16 +1247,47 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(!t||t.id!==92||!restoreCell(map,pos)||!juzoEnteredWorkshop(st,{zone:0,node:t.id,cell:t.cell,walk:true}))return false
     save(undefined,yaw);return true
   }
+  function diningArrival(tile,pos,transferred){
+    const hatch=map.curtain?.diningReturn
+    if(!hatch||!map.curtain.diningValve.open||hatch.open){diningDrop=null;return}
+    const log=s.roomExploration,f=hatch.flight,stage=log.diningRoute||0
+    if(transferred){
+      diningDrop=null
+      if(stage===1){delete log.diningRoute;return true}
+      return
+    }
+    if(diningDrop&&tile!==location){
+      const d=diningDrop,q=fallPose(d,1)
+      diningDrop=null
+      if(stage===2&&location===d.from&&tile===d.to&&Math.hypot(pos.x-q.x,pos.y-q.y,pos.z-q.z)<.16){
+        log.diningRoute=3;return true
+      }
+    }
+    if(stage>=2)return
+    if(stage===1&&tile!==f.low&&tile!==f.high){delete log.diningRoute;return true}
+    // The room flips halfway up the real sloping beam. Record the crossing
+    // there, then require both feet to get to its high exit (not just room 936).
+    if(stage===0&&location===f.low&&tile===f.high&&
+      Math.abs(pos.y-(f.low.h+f.high.h)/2)<.65&&surfaceY(tile,pos.x,pos.z,pos.y)!=null){
+      log.diningRoute=1;return true
+    }
+    if(stage===1&&tile===f.low&&pos.y<f.low.h+.21){delete log.diningRoute;return true}
+    if(stage===1&&tile===f.high&&pos.y>=f.high.h-.16&&surfaceY(tile,pos.x,pos.z,pos.y)!=null){
+      log.diningRoute=2;return true
+    }
+  }
   function enter(pos,yaw,transferred=false){
     const tile=map.at(pos.x,pos.z,pos.y??pos.h)
     if(!ready||!tile||s.battle||receipt||s.gameOver)return
     const scene=workshopArrival(tile,pos,yaw,!transferred&&!!location)
     if(scene)return scene
+    const diningChanged=diningArrival(tile,pos,transferred)
     if(location===tile){
+      if(diningChanged)save(pos,yaw)
       const slot=tile.returnShutter
       if(slot&&tile===slot.trigger){
         const near=nearShutter(slot,lastFeet)
-        lastFeet.x=pos.x;lastFeet.z=pos.z
+        if(lastFeet){lastFeet.x=pos.x;lastFeet.z=pos.z}else lastFeet={x:pos.x,z:pos.z}
         if(near!==nearShutter(slot,lastFeet)){save(pos,yaw,true);return {ok:true}}
       }
       if(tile.ruinDrop||tile===wall.ruins?.cart.trigger){
@@ -1613,7 +1660,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       if(ladder&&!ladder.open&&ladder.trigger===location)return ladder
     }
     if(map.survey)return map.survey.devices.find(g=>!g.open&&g.trigger===location)
-    if(map.curtain)return wall.devices.find(g=>!g.open&&!g.ruinBlocked&&g!==wall.breach&&!g.outward&&g.trigger===location&&
+    if(map.curtain)return wall.devices.find(g=>!g.open&&!g.ruinBlocked&&g!==wall.breach&&g!==wall.oldDiningValve&&!g.outward&&g.trigger===location&&
+      (g!==wall.diningReturn||wall.diningValve.open&&s.roomExploration.diningRoute===3&&nearShutter(g,lastFeet))&&
       (g!==wall.mailReturn||earnedMailReturn(s)&&nearShutter(g,lastFeet))&&
       (g!==wall.lensReturn||earnedLensReturn(s)&&nearShutter(g,lastFeet))&&
       (g!==wall.ruins?.cart||nearCart(lastFeet))&&g!==wall.ruins?.forge)
@@ -1754,6 +1802,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(map.keep&&atWindSeal(location))return '调查听风楼铜纹'
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
+      if(g&&g===wall.diningValve)return '转动回流阀 · 餐室检修闸卸压'
+      if(g&&g===wall.diningReturn)return '从餐室内侧抽开检修闸'
       if(g&&g===wall.lensReturn)return '推开镜匣回程小门'
       if(g===wall.mailReturn)return '抽开邮袋侧闸的内闩'
       if(g===wall.winch||g===wall.royal)return '扳动机关'
@@ -1796,7 +1846,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const talk=barracksTalk()
     if(talk)return {ok:true,talk}
     if(isLord(r)&&!atTree()||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight()
-    if(dropAction())return {ok:true,drop:dropAction()}
+    const landing=dropAction()
+    if(landing){
+      const d=map.curtain?.diningReturn?.drop
+      if(d&&location===d.from&&landing===d.to&&s.roomExploration.diningRoute===2&&lastFeet&&fallProx(d,lastFeet.x,lastFeet.z))diningDrop=d
+      return {ok:true,drop:landing}
+    }
     const route=chapterDoor()
     if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep)){
       if(route.decision!=='deny-seals')return {ok:false,reason:chapterTwo.discoveryHint[1]}

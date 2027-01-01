@@ -1,4 +1,4 @@
-import {lensPorchSetback,lensPorchHalf} from './return-shutters.js'
+import {lensPorchSetback,lensPorchHalf,diningSetback} from './return-shutters.js'
 import * as T from './vendor/three.js'
 import {PI,V,join,fade,clamp} from './geometry.js'
 import {outerGate,front} from './outer-gate.js'
@@ -45,12 +45,18 @@ export function hardware({scene,kit,m,cube,layout,stage,actorFeet,put},g,edge=g.
   // A person-sized return shutter, not the full-width garrison portcullis.
   // Ironwork fits the passage at rest and disappears inside its own lintel.
   if(g.piers&&g.clearance){
-    const {x,z,base,block}=edge,h=g.clearance,w=block.rx*2
+    const {x,z,base}=edge,h=g.clearance,w=g.half*2,dining=g===layout.curtain?.diningReturn
     const bar=(u,y,v,a,b,c)=>cube.clone().scale(a,b,c).translate(u,y,v)
     const ironwork=Array.from({length:6},(_,i)=>bar((i/5-.5)*(w-.1),h/2,0,.07,h,.10))
     for(const v of [.19,1.18,h-.15])ironwork.push(bar(0,v,0,w,.10,.14))
     // This heavier sliding bolt is only visible/reachable on the chest side.
     ironwork.push(bar(w*.30,1.18,.12,.58,.13,.13),bar(w*.16,1.09,.19,.09,.21,.10))
+    // A patched maintenance leaf, not another bright full-height gate. The
+    // opaque lower plates and recessed bolt face the dining room (west).
+    if(dining){
+      ironwork.push(bar(-w*.245,h*.49,0,w*.50,h*.93,.09),bar(w*.248,h*.5,-.014,w*.49,h*.92,.09))
+      ironwork.push(bar(0,.64,.102,w*.91,.08,.058))
+    }
     const grille=moving(scene,join(ironwork),m.bronze,iron,g.name)
     const transform=new T.Matrix4();let t
     return (dt,p)=>{
@@ -63,10 +69,11 @@ export function hardware({scene,kit,m,cube,layout,stage,actorFeet,put},g,edge=g.
       // A cold Continue can already be inside either half of the legitimate
       // passage. Do not run the lifting animation through that loaded body.
       // A fast chest-side approach also gets a clear opening before contact.
-      const aboard=raised&&g.oneWay&&Math.abs(dz)<lensPorchSetback
+      const aboard=raised&&(g.oneWay&&Math.abs(dz)<lensPorchSetback||
+        dining&&foot&&Math.abs(foot.y-base)<.54&&Math.abs(foot.x-x)<diningSetback&&Math.abs(dz)<g.half+1)
       const next=t==null||!dt||!near||aboard?+raised:clamp(t+(raised?dt:-dt)/.28)
       grille.visible=near&&next<1
-      if(t!==next){t=next;place(grille,transform.makeTranslation(x,base+(h+.02)*fade(t,0,1),z))}
+      if(t!==next){t=next;place(grille,transform.makeRotationY(dining?-PI/2:0).setPosition(x,base+(h+.02)*fade(t,0,1),z))}
     }
   }
   const ladder=g.foot,low=ladder||g.trigger,travel=ladder?g.trigger.h-low.h:5.8
@@ -320,17 +327,27 @@ function stonework(parts){
     if(e.seal?.clearance&&e.seal.piers){
       const g=e.seal,top=Math.min(height(cell),height(other)),y=base+g.clearance
       for(const [l,r] of g.piers){
-        box((l+r)/2,(base+top)/2,z,r-l,top-base,.78,m.stone,ash,e.angle,130)
-        box((l+r)/2,base+.19,z,r-l,.4,.94,m.trim,slate,e.angle,69)
+        const mid=(l+r)/2,cx=nx?x:mid,cz=nx?mid:z
+        box(cx,(base+top)/2,cz,r-l,top-base,.78,m.stone,ash,e.angle,130)
+        box(cx,base+.19,cz,r-l,.4,.94,m.trim,slate,e.angle,69)
       }
-      const slot=g.edge,w=slot.block.rx*2
-      box(slot.x,(y+top)/2,z,w,top-y,.78,m.stone,ash,e.angle,130)
-      box(slot.x,y+.11,z,w+.12,.22,.91,m.trim,silver,e.angle,69)
+      const slot=g.edge,w=g.half*2
+      box(slot.x,(y+top)/2,slot.z,w,top-y,.78,m.stone,ash,e.angle,130)
+      box(slot.x,y+.11,slot.z,w+.12,.22,.91,m.trim,silver,e.angle,69)
       box(x,top-.26,z,7.62,.4,.94,m.trim,slate,e.angle,69)
       // Retain the central shelf/rubbing on both sides, their collision and
       // the original furnishing order; the door is offset rather than centred.
       // A full-width stone/glass overlay would still cut through the
       // opening despite clear collision. Keep its centre, narrow just this bay.
+      if(g===layout.curtain.diningReturn){
+        // Weathered, mismatched jamb stones sit OUTSIDE the 1.50 m opening.
+        const lintel=front(put,slot.x,base,slot.z,r)
+        for(const side of sides)for(let i=0;i<5;i++)
+          lintel(cube,i%3?m.stone:m.trim,side*(g.half+.15),.24+i*.46,0,
+            .27+(i%2)*.045,.438,.87+(i%3)*.036,i%2?slate:ash,0,0,side*.025*(i%3),69)
+        lintel(cube,m.edge,-.12,g.clearance+.27,0,1.71,.19,.98,ash,0,0,-.028,69)
+        lintel(k.escutcheon,m.bronze,-.03,g.clearance+.53,.495,.19,.30,.082,gold,0,0,0,35)
+      }
       const bay=g.oneWay ? .52 : .61
       dress(cell,nx,nz,r,1,false,bay);dress(other,-nx,-nz,r+PI,1,false,bay)
       continue

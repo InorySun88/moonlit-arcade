@@ -68,7 +68,10 @@ function footprints(area,left,bottom,size,color,opacity=1,pathFor=roomPath,show=
 function wallSurvey(area,here,txt,road){
   const tones=['#a8bed9','#d6a6a4','#8cc9d6','#b9addd']
   const dividers=area.walls.filter(e=>e.cell.partition?.has(e.other))
-  const passages=area.arches.concat(area.curtain.seals.map(g=>({...g.edge,gate:g})))
+  // The retired 913–907 grate is masonry for new journeys. Only show the
+  // old passage in the atlas of a player who really opened it before.
+  const live=area.curtain.seals.filter(g=>g!==area.curtain.oldDiningValve||g.open)
+  const passages=area.arches.concat(live.map(g=>({...g.edge,gate:g})))
   const groups=wallSections.map(([en,zh,id],i)=>{
     const x=12+296*(i%4),y=12+239*Math.floor(i/4),w=288,h=231
     const tone=tones[Math.floor(i/4)],zones=Array.from(area.zones.values()).filter(z=>sectionOf(z)===i)

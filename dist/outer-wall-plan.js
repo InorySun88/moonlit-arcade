@@ -187,7 +187,8 @@ export function wallAim(p,t,to,path){
     if(to===slot.back)return {x,z:z+(Math.abs(p.x-x)>.20?1:-1)*1.24}
   }
   if(slot?.open&&(!slot.oneWay||t===slot.trigger)&&(t===slot.trigger?slot.back:slot.trigger)===to)
-    return {x:slot.edge.x,z:Math.abs(p.x-slot.edge.x)>.28?t.z:to.z}
+    return slot.edge.nx?{x:Math.abs(p.z-slot.edge.z)>.28?t.x:to.x,z:slot.edge.z}:
+      {x:slot.edge.x,z:Math.abs(p.x-slot.edge.x)>.28?t.z:to.z}
   return Math.abs(t.x===to.x?p.x-t.x:p.z-t.z)>.65?t:to
 }
 
@@ -315,6 +316,8 @@ export function operateWall(wall,g,inside=false){
   g.open=true
   wall.revision++
   if(g===wall.ruins?.cart)return {ok:true,cut:true}
+  if(g===wall.diningValve)return {ok:true,cut:true,event:{text:'铜管里的汞流声停了。熔炼师餐室那边的检修闸卸了压，内闩还得从餐室一侧抽。',en:'The mercury stops rushing. The dining-room hatch is depressurised; its bolt is on the dining side.'}}
+  if(g===wall.diningReturn)return {ok:true,cut:true,event:{text:'内闩抽开了。绕过仪柜，就能在餐室与汞海凝珠堂之间来回通行。',en:'The bolt slides free. The passage beside the cabinet now connects the Smelters’ Refectory and the Quicksilver Condenser in both directions.'}}
   if(g===wall.lensReturn)return {ok:true,cut:true,event:{text:'黑匣侧闩已松开。可以从这边推门回铅线门廊，门会在身后合上。',en:'The lens-room latch is free. Push through to the Plumb Line Porch; the gate closes behind you.'}}
   if(g===wall.mailReturn)return {ok:true,cut:true,event:{text:'邮袋侧闸已开，可以直接走回旧军邮站。',en:'The dispatch shutter is open. You can walk straight back to the old field post.'}}
   if(forge&&g===wall.royal&&!forge.open){

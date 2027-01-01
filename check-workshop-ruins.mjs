@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {buildMap} from './dist/area.js'
 import {checkLensReturn} from './test-lens-return.mjs'
+import {checkDiningReturn} from './test-dining-return.mjs'
 import {sightForge} from './test-royal-forge.mjs'
 import {wallDirections,wallTarget} from './dist/outer-wall-plan.js'
 import {mainRoad} from './dist/avenue-map.js'
@@ -37,10 +38,10 @@ function mount(m){
  m.baseBlocks=base
  scene.clear()
 }
-export function lensReturnFixture(mode,raw){
+export function lensReturnFixture(mode,raw,m=buildMap(data)){
  const key=saveSlot(mode),memory=new Map([[key,raw]])
  const store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
- const m=buildMap(data),j=createJourney(world,m,store,221,mode)
+ const j=createJourney(world,m,store,221,mode)
  mount(m);assert(j.saved&&j.checkArrival(mount))
  const p=j.begin(),d=drive(j,p);return {m,j,p,d,bytes:()=>memory.get(key)}
 }
@@ -137,6 +138,7 @@ export function drive(j,p,sample){
      }else if(t.returnShutter?.open&&(t.returnShutter.trigger===t?t.returnShutter.back:t.returnShutter.trigger)===next){
        const g=t.returnShutter,{x,z}=g.edge
        if(g.oneWay){assert.equal(t,g.trigger);move(x,z+1.24);move(x,z-1.24)}
+       else if(g.edge.nx){move(t.x,z);move(next.x,z)}
        else{move(x,t.z);move(x,next.z)}
        move(next.x,next.z)
      }else move(next.x,next.z)
@@ -576,7 +578,17 @@ export function testMode(mode,earned,onSave=()=>{}){
 }
 if(direct){
  const storyCases=(await import('./test-fujino-guidance.mjs')).makeFujinoAssistCases()
- for(const c of storyCases){testSaveNamespaces(c.mode,c.assistReady);testMode(c.mode,c.assistReady)}
+ for(const c of storyCases){
+   let beforeDining,fixtureMap
+   testSaveNamespaces(c.mode,c.assistReady)
+   testMode(c.mode,c.assistReady,(name,raw)=>{if(name==='chart-cart')beforeDining=raw})
+   // Release the long chapter tour before the extra save permutations. Keep
+   // fitted collision for sequential resumes; also test true cold door loads.
+   checkDiningReturn(c.mode,beforeDining,(bytes,cold=false)=>{
+     if(!fixtureMap||cold)fixtureMap=buildMap(data)
+     return lensReturnFixture(c.mode,bytes,fixtureMap)
+   })
+ }
 }
 
 

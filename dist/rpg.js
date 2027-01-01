@@ -189,7 +189,9 @@ export const flowBlade='solo_katana_01'
 export function restoreCell(map,p){
   if(!p||![p.x,p.y,p.z].every(Number.isFinite))return
   const tile=map.at(p.x,p.z,p.y)
-  if(!tile||tile.log&&!tile.log.open)return
+  // clear() distinguishes solid south-bank stone from the locked tree span;
+  // validating the whole tile as the bridge would reject a legitimate save.
+  if(!tile||tile.log&&!tile.log.open&&!map.curtain?.story?.road)return
   // A late obstacle's escape allowance is for someone already moving.
   // Never accept a saved foot position in a hole or across a railing.
   const strict=map.curtain?.ruins&&tile.id>=750&&tile.id<990

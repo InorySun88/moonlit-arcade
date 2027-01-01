@@ -39,6 +39,47 @@ function sample([heights,start,lifted],x,z){
     nw*(1-b)+heights[j+1][i]*(b-a)+se*a))*.01
 }
 
+// The oak cells span the *whole* rift, but some of the first cell is the
+// surviving south shore. Keep only the cap triangles attached to the paving
+// seam. Derive both feet and their free edges from the shipped vertices: no
+// invisible rectangle, no guessed height, and no extra walkable cliff face.
+let bank
+function southBank(){
+  const [xyz,index]=courses.cap,faces=[],edges=new Map()
+  const point=i=>({x:xyz[i*3]*.01,y:xyz[i*3+1]*.01,z:xyz[i*3+2]*.01-420})
+  for(let i=0;i<index.length;i+=3){
+    const ids=index.slice(i,i+3),[a,b,c]=ids.map(point)
+    // One bay on either side of the old tree lane covers the player's disk.
+    if(Math.max(a.z,b.z,c.z)!==z0||Math.min(a.z,b.z,c.z)>=z0||
+      Math.min(a.x,b.x,c.x)>7.6||Math.max(a.x,b.x,c.x)<-7.6)continue
+    const bx=b.x-a.x,bz=b.z-a.z,cx=c.x-a.x,cz=c.z-a.z,D=bx*cz-bz*cx
+    if(D>=-1e-6)continue // top faces only
+    faces.push({a,bx,bz,cx,cz,by:b.y-a.y,cy:c.y-a.y,D})
+    for(let j=0;j<3;j++){
+      const u=ids[j],v=ids[(j+1)%3],key=Math.min(u,v)+':'+Math.max(u,v)
+      if(edges.has(key))edges.delete(key)
+      else edges.set(key,[point(u),point(v)])
+    }
+  }
+  // The south seam has continuous paving on its other side. All other
+  // outside edges are cliffs: the complete foot disk must stay behind them.
+  return {faces,edges:[...edges.values()].filter(([a,b])=>a.z!==z0||b.z!==z0)}
+}
+export function southBankHeight(x,z,r=0){
+  if(z>z0||z<z0-7.6||Math.abs(x)>7.6)return
+  bank??=southBank()
+  for(const {a,bx,bz,cx,cz,by,cy,D} of bank.faces){
+    const dx=x-a.x,dz=z-a.z,u=(dx*cz-dz*cx)/D,v=(bx*dz-bz*dx)/D
+    if(u< -1e-8||v< -1e-8||u+v>1+1e-8)continue
+    if(r)for(const [p,q] of bank.edges){
+      const ex=q.x-p.x,ez=q.z-p.z,px=x-p.x,pz=z-p.z
+      const t=clamp((px*ex+pz*ez)/(ex*ex+ez*ez))
+      if((px-ex*t)**2+(pz-ez*t)**2<r*r)return
+    }
+    return a.y+by*u+cy*v
+  }
+}
+
 // Project the repeating carving onto each face's broadest plane. Keep
 // vertical mouldings upright and use one repeat per 1.65 m ashlar length.
 // Flat, unshared vertices let the bevels turn without collapsing their UVs.

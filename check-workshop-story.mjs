@@ -352,3 +352,6 @@ for(const [old,phase,pending]of [
 assert(!workshopBeastLocked({roomExploration:{}}),'legacy no-story saves must keep their route')
 assert(!workshopBeastLocked({roomExploration:{outerWorkshopStory:{phase:1}},bosses:{'0:26':true}}),'no prior earned win is clawed back')
 assert.throws(()=>readWorkshopStory({outerWorkshopStory:{version:1,phase:1,pending:'juzo-rescue',page:7}}))
+
+const {checkWorkshopLegacyBoss}=await import('./test-workshop-legacy-boss.mjs')
+checkWorkshopLegacyBoss(mode,mountMap)

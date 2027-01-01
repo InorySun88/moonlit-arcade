@@ -22,7 +22,15 @@ const optional='wall-duel'
 // approach radius and first cinematic use the same map-space coordinates.
 export const plazaMeet=Object.freeze({room:85,cell:36,x:2.78,z:-421.20,approachX:2,approachZ:-420.5,radius:2.2})
 export const nearPlazaMeet=(node,pos)=>node===plazaMeet.room&&Math.hypot(pos.x-plazaMeet.approachX,pos.z-plazaMeet.approachZ)<plazaMeet.radius
-export const waitingJuzo=s=>s&&s.phase>=phases.royalFall&&workshopPhase(s)<phases.separated
+// A real earlier lord victory can only predate this sequence in an already
+// existing save. Retire its unfinished live-beast presentation, not its
+// historical cursor/terrain, loot, or guard receipts. An applied third shot
+// may still be on its last page; it already owns the exposed ascent terrain.
+export const retiredWorkshopStory=state=>{
+ const s=state?.roomExploration?.outerWorkshopStory
+ return !!s&&!!state.bosses?.['0:26']&&(s.phase<phases.frontLost||s.pending===optional)
+}
+export const waitingJuzo=(s,state)=>s&&!retiredWorkshopStory(state)&&s.phase>=phases.royalFall&&workshopPhase(s)<phases.separated
 export const workshopBeastLocked=state=>{
  const s=state?.roomExploration?.outerWorkshopStory
  return !!s&&s.phase<phases.wallWon&&!state.bosses?.['0:26']
@@ -135,7 +143,7 @@ export function nextWorkshopBeat(story){
 
 export function workshopGuide(state,t=(_,zh)=>zh){
   const s=state?.roomExploration?.outerWorkshopStory
-  if(!s||!state.worldState?.flags?.field_post_juzo_departed||state.zone!==0)return null
+  if(!s||retiredWorkshopStory(state)||!state.worldState?.flags?.field_post_juzo_departed||state.zone!==0)return null
   const guide=[
     ['Follow Juzo through the Royal Workshop.','跟着重藏进入王家工坊。'],
     ['Get through the Royal Workshop and meet Juzo in the courtyard.','穿过王家工坊，到瓮城广场和重藏会合。'],

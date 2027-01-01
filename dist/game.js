@@ -1541,7 +1541,7 @@ async function boot(){
     }
     audio.water(water)
     const barracks=!demo&&!tour?.actor&&map===origin&&view!=='title'&&!duel.active&&!vista
-    const courtWait=barracks&&!tour&&!duel.active&&!atPost()&&waitingJuzo(trip.workshopStory)
+    const courtWait=barracks&&!tour&&!duel.active&&!atPost()&&waitingJuzo(trip.workshopStory,trip.state)
     let meeting=courtWait?courtyardMarks.get(map):null
     if(courtWait&&!meeting){
       meeting={x:plazaMeet.x,y:map.floor(plazaMeet.x,plazaMeet.z,false,0),z:plazaMeet.z}

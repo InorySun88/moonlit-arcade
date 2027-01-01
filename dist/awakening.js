@@ -77,6 +77,12 @@ export function fujinoAdvice(t,trip){
   if(target===w.jump.to)return [t('Cross the wall','登上外城墙'),
     t('Climb to the Royal Workshop roof. Take the rubble slope east onto the wall. At the gap, jump down to the astrologers’ roof.',
       '从王家工坊上天台，沿东边的碎石坡登上城墙。一直往东走，到断口再跳，底下就是占星工坊的天台。')]
+  if(state.bosses['0:26']&&w.storyEntrance&&target===w.storyEntrance.cell)return [t('Reach the Observatory','前往占星工坊门厅'),
+    t('Follow the winding rubble path into the intact Observatory entrance, then open the court-side gate.','沿曲折的废墟小路绕进尚未坍塌的占星工坊入口，再开中庭侧门。')]
+  if(state.bosses['0:26']&&target===w.clock.trigger)return [t('Open the court-side gate','打开占星工坊中庭侧门'),
+    t('The road is cut off. Open the Observatory court-side gate, then continue to the inner gate.','石路已经断了。打开占星工坊的中庭侧门，再往内城门走。')]
+  if(state.bosses['0:26']&&target?.id===840)return [t('The rooftop guard','屋顶守卫'),
+    t('Get past the guard and continue along the outer wall.','先击退守卫，再沿外城墙绕行。')]
   if(target===w.clock.trigger&&w.story)return [t('Open the court-side gate','打开占星工坊中庭侧门'),
     t('Go down from the Observatory roof. Turn west on the ground floor, then north to the vestibule. The court-side gate is still standing. Lift its bar to reach the beast in Crescent Court.',
       '从占星工坊的天台下到一楼，往西转、再向北进门厅。通往月弧中庭的侧门还没塌，把它的横闩卸下来就能去找那头巨兽。')]

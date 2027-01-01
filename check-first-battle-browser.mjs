@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 // Optional real-renderer regression (requires Playwright + Chromium):
 // CHROMIUM_EXECUTABLE=/path/to/chromium node check-first-battle-browser.mjs [--touch] [--resume] [--at-contact | --from-turn-2 | --chapter-only] [--solo] [--lesson-only]
 // Optional FIRST_BATTLE_CAPTURES=/existing/directory. No player pose, cards or damage are injected.
@@ -57,7 +58,7 @@ try{
       j.finishOpeningLesson();assert(j.receipt.altarPromise)
     }
     }
-    await context.addInitScript(([key,value])=>{if(location.protocol==='http:'&&!localStorage.getItem(key))localStorage.setItem(key,value)},[slot,store.get(slot)])
+    await context.addInitScript(([key,value])=>{if(location.protocol==='http:'&&!localStorage.getItem(key))localStorage.setItem(key,value)},[slot,!atContact&&!chapterOnly&&j.state.battle?legacyBattleFixture(store.get(slot),j.state):store.get(slot)])
   }
   let p;const errors=[]
   async function newPage(){
@@ -105,18 +106,20 @@ try{
   await context.route('**/game.js',async route=>{
     const res=await route.fetch(),js=await res.text(),line="pipeline3d.render(time,at.y,0,2**Number($('ev').value),reflection.checked)"
     assert(js.includes(line))
-    const tick='function animate(now){',game=js.replace(tick,tick+`if(typeof window.lessonObserve==='function')window.lessonObserve({view,hidden:document.hidden,paused:paused(),player:[player.x,player.y,player.z],yaw,held:[...held],stick:[stick.x,stick.z],sprint,ui:document.querySelector('dialog[open]')?.id||null,duel:duel.active,locked:duel.locked,step:trip.state?.openingLesson?.step,phase:trip.state?.openingLesson?.phase,hp:trip.state?.battle?.enemies?.[0]?.hp});`)
+    const tick='function animate(now){',game=js.replace(tick,'window.readFirstBattle=()=>({state:trip.state,receipt:trip.receipt});'+tick+`if(typeof window.lessonObserve==='function')window.lessonObserve({view,hidden:document.hidden,paused:paused(),player:[player.x,player.y,player.z],yaw,held:[...held],stick:[stick.x,stick.z],sprint,ui:document.querySelector('dialog[open]')?.id||null,duel:duel.active,locked:duel.locked,step:trip.state?.openingLesson?.step,phase:trip.state?.openingLesson?.phase,hp:trip.state?.battle?.enemies?.[0]?.hp});`)
     await route.fulfill({response:res,body:game.replace(line,line+";(window.altarFrames??=[]).push({q:camera.quaternion.toArray(),target:V(at.x,at.y+1.9,at.z).project(camera).toArray(),settled:altarTurn===null})")})
   })
   const click=async css=>touch?p.locator(css).tap():p.locator(css).click()
   const at=async css=>p.locator(css).waitFor({state:'visible',timeout:180000})
   const raw=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),slot)
+  const live=()=>p.evaluate(()=>JSON.parse(JSON.stringify(window.readFirstBattle())))
   const capture=async k=>{if(process.env.FIRST_BATTLE_CAPTURES&&(!lessonOnly||!['approach','before-fight-chat','farewell'].includes(k)))await p.screenshot({path:resolve(process.env.FIRST_BATTLE_CAPTURES,k+'-'+mode+'.png')})}
   const fujinoName=touch?'藤乃':'Fujino'
   const checkFujino=async()=>assert.equal((await p.locator('#awakening .who').innerText()).trim(),fujinoName)
   const boot=async()=>{await p.goto(url,{waitUntil:'domcontentloaded'});await at('body.ready #play')}
   const reopen=async()=>{await p.close();await newPage();await boot();await click('#play')}
   await boot();await click('#configBtn');await p.locator('#quality').selectOption('0');await click('#resume');await click('#play')
+  if(atContact)await click('#journey [data-act=interact]')
   if(!fromTurn2&&!chapterOnly){
     if(!atContact){
     for(let i=1;i<=13;i++){
@@ -165,33 +168,39 @@ try{
     assert((await raw()).place.z<start.place.z-13)
     }
     await at('body.fighting #battleLesson[data-step=hp]')
-    const save=await raw(),b=save.state.battle
+    const save=await live(),b=save.state.battle
     assert.equal(b.worldEventId,'encounter_early_flow_guard')
     assert.equal(b.turn,1);assert.equal(b.enemies[0].hp,touch?186:930);assert.equal(b.arm,'katana')
     assert(!await p.locator('#awakening[open]').count(),'fight stays visible instead of a portrait modal')
     assert.equal(await p.locator('[data-hp].lessonTarget').count(),2)
     await capture('battle-hp')
     await p.keyboard.press('1');await p.keyboard.press('Space')
-    assert.equal((await raw()).state.battle.cardsPlayed||0,0)
+    assert.equal((await live()).state.battle.cardsPlayed||0,0)
     // The combat camera can still be completing the opening pan.
     await click('#battleLesson [data-act=guideNext]')
     await at('#battleLesson[data-step=card]');const expect=mode==='challenge'?3:4
+    let checkedRestart=false
     for(let i=0;i<expect;i++){
-      const l=(await raw()).state.openingLesson,card='#hand [data-id="'+l.uid+'"]';let gone
+      const l=(await live()).state.openingLesson,card='#hand [data-id="'+l.uid+'"]';let gone
       await at(card+'.lessonTarget');assert(await p.locator('.heatGauge.lessonTarget').count())
       // Only the taught card glows; the ordinary recommendation must not point elsewhere.
       const face=await p.locator(card).getAttribute('data-name'),mark=()=>p.locator('#hand .recommended .linkMark').allInnerTexts()
       assert.deepEqual(await mark(),[touch?'出这张':'Play this'])
       const other=await p.locator('#hand .card:not([data-name="'+face+'"])').first().getAttribute('data-i')
-      await p.keyboard.press(String(+other+1));assert.equal((await raw()).state.battle.cardsPlayed||0,i)
+      await p.keyboard.press(String(+other+1));assert.equal((await live()).state.battle.cardsPlayed||0,i)
       const [said,step]=await Promise.all(['#combatMessage','#battleLesson'].map(css=>p.locator(css).boundingBox()))
       assert(said.y+said.height<=step.y,'the refusal covers the step')
       if(i===1&&touch){
         await p.setViewportSize({width:350,height:740});await at('#phoneRotation[open]')
-        assert.equal((await raw()).state.openingLesson.uid,l.uid)
+        assert.equal((await live()).state.openingLesson.uid,l.uid)
         await p.setViewportSize({width:740,height:350});await p.locator('#phoneRotation').waitFor({state:'hidden'})
       }
-      if(i===1&&resume){await reopen();await at('#battleLesson[data-step=card]');assert.deepEqual((await raw()).state.openingLesson,l)}
+      if(i===1&&resume&&!checkedRestart){
+        checkedRestart=true;const checkpoint=await raw();assert(checkpoint.encounterStart&&!checkpoint.state.battle);await reopen()
+        await at('#journey [data-act=interact]');assert.deepEqual(await raw(),checkpoint);await click('#journey [data-act=interact]')
+        await at('#battleLesson[data-step=hp]');const opening=(await live()).state.battle;assert.deepEqual(opening.hand,b.hand);assert.equal(opening.cardsPlayed||0,0)
+        await click('#battleLesson [data-act=guideNext]');await at('#battleLesson[data-step=card]');i=-1;continue
+      }
       // A touch player may tap any identical copy; it says to tap once more.
       const last=p.locator('#hand [data-name="'+face+'"]').last(),used=touch?await last.getAttribute('data-id'):l.uid
       // Exactly one card carries the frame, the badge and the spoken hint: the one the player picked.
@@ -207,24 +216,24 @@ try{
       if(l.discard){
         await at('#mirrorChoice[open]')
         // Every copy of the named card in the real hand can be discarded, and nothing else can.
-        const b=(await raw()).state.battle,rest=b.hand.filter(id=>id!==used),same=id=>['origin','name'].every(k=>b.cardData[id][k]===b.cardData[l.discard][k])
+        const b=(await live()).state.battle,rest=b.hand.filter(id=>id!==used),same=id=>['origin','name'].every(k=>b.cardData[id][k]===b.cardData[l.discard][k])
         const open=await p.locator('#mirrorOptions [data-choice]').evaluateAll(all=>all.map(el=>!el.disabled))
         assert.deepEqual(open,rest.map(same));if(severalDiscards)assert.equal(open.filter(Boolean).length,3)
         gone=rest.findLast(same);await click('#mirrorOptions [data-choice="'+rest.indexOf(gone)+'"]')
       }
       await p.waitForFunction(n=>{const box=document.querySelector('#battleLesson'),el=document.querySelector('#battle');return !el.classList.contains('busy')&&!box.hidden&&(+box.dataset.played||0)===n},i+1)
-      const after=(await raw()).state.battle;assert.equal(after.cardsPlayed,i+1)
+      const after=(await live()).state.battle;assert.equal(after.cardsPlayed,i+1)
       if(gone)assert(after.discard.includes(gone)&&!after.hand.includes(gone),'the option tapped is the one discarded')
     }
     await at('#battleLesson[data-step=ward]');await capture('live-purple')
-    let st=(await raw()).state;const ward=st.battle.enemies[0].violet
+    let st=(await live()).state;const ward=st.battle.enemies[0].violet
     assert(ward>0);assert.equal(await p.locator('.violetGauge.lessonTarget').getAttribute('aria-valuenow'),String(ward))
-    await click('#battleLesson [data-act=guideNext]');assert.equal((await raw()).state.openingLesson.phase,'player')
+    await click('#battleLesson [data-act=guideNext]');assert.equal((await live()).state.openingLesson.phase,'player')
     assert(!await p.locator('#battleLesson').isVisible())
     if(solo){
       assert.equal(mode,'challenge')
       for(let i=0;i<32;i++){
-        st=(await raw()).state;if(!st.battle)break
+        st=(await live()).state;if(!st.battle)break
         const b=st.battle,available=await p.locator('#hand .card:not(.locked)').evaluateAll(nodes=>nodes.map(el=>el.dataset.id))
         const book=id=>b.cardData[id]?.move?.book
         const id=(b.bookGauge>=100&&available.find(id=>book(id)==='step'))||available.find(id=>book(id)==='basic')||available.find(id=>book(id)==='step')||available.find(id=>book(id)==='vortex')
@@ -236,14 +245,14 @@ try{
         }
         await p.waitForFunction(()=>!document.querySelector('#battle').classList.contains('busy'))
       }
-      await at('#resolution');const victory=await raw();assert.equal(victory.receipt.turns,1);assert.equal(victory.state.metrics.kills,1)
+      await at('#resolution');const victory=await live();assert.equal(victory.receipt.turns,1);assert.equal(victory.state.metrics.kills,1)
       assert(!victory.state.openingLesson&&!await p.locator('#allyTurn').isVisible());await capture('solo-turn-one')
     }else{
       await click('#turnEnd')
     }
   }
   if(!chapterOnly&&!solo){
-  await at('#awakening[open]');assert.equal((await raw()).state.openingLesson.phase,'assist')
+  await at('#awakening[open]');assert.equal((await live()).state.openingLesson.phase,'assist')
   await checkFujino()
   await click('#awakening .advance')
   let sawWard=false
@@ -252,11 +261,9 @@ try{
     assert(!await p.locator('#allyTurn').isVisible()&&!await p.locator('#battle').isVisible())
     assert.equal(await p.evaluate(()=>window.rescueFrames[0].time),0)
     await capture('combo')
-    if(resume&&(await raw()).state.openingLesson.phase==='assist'){
+    if(resume&&(await live()).state.openingLesson.phase==='assist'){
       sawWard=await p.evaluate(()=>window.sawWard)
-      await reopen()
-      await p.waitForFunction(()=>window.rescueFrames?.length)
-      assert(await p.evaluate(()=>window.rescueFrames[0].time>2))
+      const disk=await raw();assert(disk.encounterStart&&!disk.state.battle||fromTurn2&&disk.state.battle,'a playing film never replaces the encounter checkpoint or original legacy snapshot')
     }
   }else{
     await at('#allyTurn')
@@ -273,7 +280,7 @@ try{
     assert(cut.every(f=>f.gap<.013),'off hand stays on Lionheart')
     assert(Math.max(...cut.map(f=>f.height))-Math.min(...cut.map(f=>f.height))>.15,'step into the rising cut')
     await p.locator('#allyTurn .allyCard').evaluate(el=>el.decode());await capture('combo')
-    if(resume){await reopen();await at('#allyTurn')}
+    if(resume){const disk=await raw();assert(disk.encounterStart&&!disk.state.battle||fromTurn2&&disk.state.battle)}
   }
   await at('#awakening[open]');assert.match(await p.locator('#awakening .storyText p').innerText(),/covers the basics|基本操作就到这里/)
   if(touch){

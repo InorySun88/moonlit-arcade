@@ -70,7 +70,8 @@ for(const mode of ['all-cards','challenge']){
  assert.equal(b.events.filter(e=>e.type==='field-initiative').length,1)
  assert.equal(decisions(b),1);assert(s.hp<before)
  assert(!resumed.fieldContact(g,0,1));G.fieldOpening(s,'enemy');assert.equal(decisions(b),1)
- const saved=make(mem,mode).state;assert.equal(saved.hp,s.hp);assert.equal(saved.battle.fieldInitiative,'enemy')
+ const retry=make(mem,mode);retry.begin();assert(retry.encounterReady&&!retry.state.battle);assert.equal(retry.state.hp,before)
+ assert(retry.interact().ok);const saved=retry.state;assert.equal(saved.hp,s.hp);assert.equal(saved.battle.fieldInitiative,'enemy')
  assert.equal(decisions(saved.battle),1)
  const i=b.hand.findIndex((_,i)=>!G.cardReason(s,i));assert(i>=0)
  assert(resumed.dispatch({type:'play',index:i}).ok);assert.equal(decisions(b),1)
@@ -187,7 +188,7 @@ for(const reload of [false,true]){
  const run=reload?make(mem):j
  if(reload){
   assert.deepEqual(run.begin(),contact,'a mid-fight reload preserves the encounter point and camera yaw')
-  assert.equal(run.state.battle.fieldInitiative,'enemy')
+  assert(run.encounterReady&&!run.state.battle);assert(run.interact().ok);assert.equal(run.state.battle.fieldInitiative,'enemy')
  }
  assert.deepEqual(settleVictory(run),contact)
  assert.deepEqual(JSON.parse(mem[slot]).place,contact)
@@ -383,9 +384,11 @@ for(const [roll,cells] of [[0,12],[.99999,21]]){
   assert(!b.worldEventId&&!b.fieldInitiative&&!b.explorationPoint&&!b.waves.length)
   assert(G.court.roster.includes(b.enemies[0].monsterId));assert(!run.state.roomExploration.fieldRisk)
   const encounter={...loc,yaw};assert.deepEqual(run.place,encounter)
-  const reload=make(mem);assert.deepEqual(reload.begin(),encounter);const fight=reload.state.battle
+  const reload=make(mem);assert.deepEqual(reload.begin(),encounter);assert(reload.encounterReady&&!reload.state.battle)
+  assert.equal(JSON.parse(mem[slot]).encounterStart.kind,'roaming');assert(reload.interact().ok);const fight=reload.state.battle
+  assert.deepEqual(JSON.parse(JSON.stringify(fight)),JSON.parse(JSON.stringify(b)),'identical rolled team, hand, ids and RNG-dependent start')
   reload.enter(encounter,0);reload.walkRisk(encounter,0,11);assert.equal(reload.state.battle,fight)
-  const lost=make({...mem});lost.begin();lost.state.hp=1
+  const lost=make({...mem});lost.begin();assert(lost.encounterReady&&lost.interact().ok);lost.state.hp=1
   for(let i=0;lost.state.battle&&i<30;i++){
     lost.state.battle.heat=100;assert(lost.dispatch({type:'endTurn'}).ok)
   }
@@ -441,6 +444,7 @@ for(const mode of ['all-cards','challenge'])for(const cut of [false,true]){
   assert.deepEqual(Array.from(battle.enemies,e=>e.monsterId),cut?['mob_2_8']:['mob_2_8','mob_2_1'])
   const resumed=make(mem,mode),place=resumed.begin()
   assert.deepEqual(place,{...player,yaw})
+  assert(resumed.encounterReady&&!resumed.state.battle);assert(resumed.interact().ok)
   assert.deepEqual(JSON.parse(JSON.stringify(resumed.state.battle)),JSON.parse(JSON.stringify(battle)))
   assert.equal(resumed.state.worldState.receipts.wing_2_50.status,'pending')
 }

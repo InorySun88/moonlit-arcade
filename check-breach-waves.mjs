@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
@@ -257,7 +258,10 @@ function checkWaveLock(mode){
   assert.deepEqual([b.enemies.length,b.enemies[0].hp,b.enemies[1].hp],[2,0,b.enemies[1].maxhp])
   assert.deepEqual([b.waves.length,b.turn,b.heatUsed,s.metrics.kills],[1,1,75,0])
   assert.deepEqual(Array.from(ev.filter(e=>e.type==='book-link'),e=>[e.returned,e.vent]),[[5,75]])
-  assert(active.save());const resumed=trip(memory);assert(resumed.saved);resumed.begin()
+  const [slot,pre]=[...slots][0];assert(active.save());assert.equal(slots.get(slot),pre)
+  assert(!JSON.parse(pre).state.battle)
+  // Previously released v8 saves may contain this exact post-wave roster.
+  slots.set(slot,legacyBattleFixture(pre,s));const resumed=trip(memory);assert(resumed.saved);resumed.begin();assert(resumed.legacyBattle)
   const next=resumed.state.battle
   assert.deepEqual([next.wave,next.enemyIndex,next.heatUsed,...next.hand],[b.wave,b.enemyIndex,b.heatUsed,...b.hand])
   assert.equal(next.enemies[1].instanceId,b.enemies[1].instanceId)

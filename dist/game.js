@@ -242,7 +242,11 @@ async function boot(){
   addEventListener('storage',e=>{
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
   })
-  addEventListener('pageshow',e=>{if(e.persisted&&storage&&trip.saved!==(storage.getItem(saveKey)!=null))location.reload()})
+  addEventListener('pageshow',e=>{
+    // Back-forward cache can otherwise resurrect an abandoned live arena without
+    // reading the checkpoint. Never clear the slot or the previous result.
+    if(e.persisted&&storage&&(trip.state.battle||trip.saved!==(storage.getItem(saveKey)!=null)))location.reload()
+  })
   mount(origin)
   const [sheets,fieldModel]=await scenery
   for(const [name,sheet] of Object.entries(sheets)){
@@ -558,7 +562,7 @@ async function boot(){
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
-  const persist=()=>{if(!failedWorkshopMount&&!workshopLoading&&!workshopCinematic?.active&&!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
+  const persist=()=>{if(trip.pendingSettlement)return trip.retrySettlement();if(!failedWorkshopMount&&!workshopLoading&&!workshopCinematic?.active&&!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=(saved,area=trip.map,boundary=false)=>{
     climbStairs.cancel()
@@ -673,7 +677,7 @@ async function boot(){
     if(map!==trip.map||yaw!==saved.yaw||!player.equals(saved))reset(saved)
     play.fieldUI()
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
-    else{
+    else if(!trip.encounterReady){
       if(trip.workshopPending)conversation.workshop(trip.workshopPending)
       else conversation.altar()
       play.settleDeck() // practice can end at the title instead of the editor
@@ -739,6 +743,8 @@ async function boot(){
     caption('campaignModeDetail',trip.blocked&&!trip.readFailed?txt(...trip.saveNotice):
       needRetired?txt('Check and remove incompatible old saves before entering.','进入前须检查并删除不兼容旧档。'):
       trip.readFailed?txt('Local save could not be read. Check storage access and retry.','无法读取本机存档，请检查存储权限后重试。'):
+      trip.legacyBattle?txt('Older in-battle save: this fight resumes from its original snapshot until victory or defeat. Later fights restart before combat.','旧版战斗档：本场暂从原快照继续，胜负结算后转用战前存档。'):
+      trip.encounterReady?txt('Continue before the encounter, with your original resources and opponent.','继续将回到战前，保留原资源和同一场遭遇。'):
       trip.cacheSaveDeletion?txt('Workshop floor changed. You must delete this mode’s incompatible save before starting a new game. Other saves and backups are kept.','工坊地形已更新。须删除本模式不兼容的旧主档才能开始新游戏；其他存档及备份会保留。'):
       trip.replacing?txt('Incompatible save. In a new game, taking the blade or skipping replaces it.','存档不兼容。开始新游戏后，接刀或跳过开场将覆盖此档。'):
       trip.incompatible?
@@ -756,6 +762,8 @@ async function boot(){
   }
   function title(){
     if(demo)return location.replace(campaignURL(mode))
+    if(trip.pendingSettlement&&!trip.retrySettlement()){hint(trip.error);return}
+    if(trip.active&&trip.state.battle)return location.reload() // do not Continue a parked in-memory turn
     persist()
     if(duel.active)play.end()
     leaveTour()
@@ -1247,6 +1255,7 @@ async function boot(){
     const turnKey=active('ArrowRight')-active('ArrowLeft')
     yaw+=turnKey*dt*1.58
     pitch=clamp(pitch+(active('ArrowUp')-active('ArrowDown'))*dt*1.1,-1.384,upperPitch())
+    if(view==='walk'&&!tour&&trip.encounterReady)return 0 // look freely; progression resumes only at the reserved encounter
     if(standModel&&view==='walk'&&(!bladeTour||bladeTour.busy))return
     const run=view==='walk'?sprint:touchSprint||held.has('ShiftLeft')||held.has('ShiftRight')
     const v=active('KeyW')-active('KeyS')-stick.z, h=active('KeyD')-active('KeyA')+stick.x
@@ -1493,7 +1502,7 @@ async function boot(){
       }
       if(!ride&&!atPost()){
         stamp()
-        if(view==='walk'&&!tour&&trip.active){
+        if(view==='walk'&&!tour&&trip.active&&!trip.encounterReady){
           // Random risk only: entering a room, quest gates and visible scripted
           // enemies keep the normal route. Do not clear stored/accumulated risk.
           play.walk(player,yaw,!stairFrame&&!vista&&!paused()?footDistance:0)

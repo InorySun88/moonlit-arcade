@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 // Real story flags, battle, title-Continue serialization and legal combat cards.
 // No support ids, gauge, charge-awarding hits or party rewards fabricated.
 import assert from 'node:assert/strict'
@@ -95,7 +96,7 @@ function heatCheck(mode,mem){
     assert(r.ok,r.reason)
   }
   assert(s.battle===b&&G.combos.overheated(b)&&A.value(b)===A.MAX,mode+' did not reach legal overheat')
-  const before=owner(s),saved=bank[key]
+  const before=owner(s),saved=legacyBattleFixture(bank[key],s)
   assert.equal(A.reason(s,'fujino'),'')
   // Ordinary non-venting cards and items still obey heat; neither may spend the assist.
   const at=locked()
@@ -146,14 +147,18 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
   assert(shouldWarmGuide(s,true),'ordinary earned assist still prewarms from cold')
   assert(!shouldWarmGuide(s,false))
   fill(j);let b=s.battle,body=owner(s),charge=b.assistCharge
-  j=resume(mode,mem);s=j.state;assert.equal(A.value(s.battle),charge);assert.equal(owner(s),body)
-  const heated=heatCheck(mode,mem)
+  const disk=mem[key],restart=resume(mode,mem);assert(restart.encounterReady&&!restart.state.battle);assert(restart.interact().ok)
+  assert.equal(A.value(restart.state.battle),carried);fill(restart);assert.equal(A.value(restart.state.battle),charge);assert.equal(owner(restart.state),body);restart.suspend()
+  const legacy=stash();legacy[key]=legacyBattleFixture(disk,s)
+  const heated=heatCheck(mode,legacy)
   if(process.argv.includes('--fixture')){
     const f=process.argv[process.argv.indexOf('--fixture')+1]
-    writeFileSync(f,process.argv.includes('--hot')?heated:mem[key]);console.log(mode,'saved genuine full gauge, title Continue fixture');continue
+    writeFileSync(f,process.argv.includes('--hot')?heated:legacy[key]);console.log(mode,'saved genuine full gauge, title Continue fixture');continue
   }
   assert.equal(cast(j,p.id),3)
-  const after=owner(s);j=resume(mode,mem);assert.equal(A.value(j.state.battle),0);assert.equal(owner(j.state),after)
+  const after=owner(s);assert.equal(A.value(j.state.battle),0);assert.equal(owner(j.state),after);assert.equal(mem[key],disk)
+  const spent=stash();spent[key]=legacyBattleFixture(disk,s);const old=resume(mode,spent)
+  assert(old.legacyBattle);assert.equal(A.value(old.state.battle),0);assert.equal(owner(old.state),after);old.suspend()
   // Auto may earn charge, but never spends the meter or opts into an ally.
   const auto=j.dispatch({type:'auto'});assert(auto.ok)
   assert(!auto.events.some(e=>e.assist||e.type==='transform'))
@@ -181,11 +186,13 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
     const writer=mem.setItem,mounted=mem[key]
     mem.setItem=()=>{throw new DOMException('test-only write refusal','QuotaExceededError')}
     try{
-      assert.equal(j.dispatch({type:'assistConfig',id:'fujino',cards:chosen}).ok,false)
-      assert.equal(s.assistChoice,'lord_0');assert.equal(s.assistBuilds?.fujino,undefined);assert.equal(mem[key],mounted)
+      // In-battle configuration changes are live only. Restore the selection
+      // for the following fox proof; disk remains the unedited prebattle state.
+      assert(j.dispatch({type:'assistConfig',id:'fujino',cards:chosen}).ok)
+      assert.equal(s.assistChoice,'fujino');assert(j.dispatch({type:'assistConfig',id:'lord_0'}).ok);assert.equal(mem[key],mounted)
     }finally{mem.setItem=writer}
     fill(j);const sealed=s.souls.red.soul_lord_0
-    if(process.env.ASSIST_FOX_FIXTURE)writeFileSync(process.env.ASSIST_FOX_FIXTURE,mem[key])
+    if(process.env.ASSIST_FOX_FIXTURE)writeFileSync(process.env.ASSIST_FOX_FIXTURE,legacyBattleFixture(mem[key],s))
     // Branch the genuinely earned fox/full-gauge trial. Find a legal final
     // cast by replaying ordinary attacks (not by reducing an enemy's HP).
     // A final-action spend must bank zero and never reappear next battle.

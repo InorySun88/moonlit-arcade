@@ -52,6 +52,20 @@ async function fillStorage(page,{retained,key,approach,pad,spare}){
   },{retained,key,approach,pad,spare})
 }
 
+// Same-tab Settings → title → Continue is a different code path from reload.
+// Verify a fresh deal, rather than accidentally resuming a parked turn.
+export async function checkCheckpointMenu(page,key,pre,enter){
+  const hp=page.locator('body.fighting #battleLesson[data-step=hp]')
+  await hp.waitFor();await page.locator('#battleLesson [data-act=guideNext]').click()
+  await page.locator('#battleLesson[data-step=card]').waitFor()
+  const durable=()=>page.evaluate(k=>localStorage.getItem(k),key)
+  assert.equal(await durable(),pre)
+  await page.locator('#arenaTools [data-act=settings]').click();await page.locator('#restart').click()
+  await page.locator('body.ready[data-view=title] #play').waitFor()
+  await enter();const restart=page.locator('#journey [data-act=interact]')
+  await restart.waitFor();assert(!await page.locator('body.fighting').count());assert.equal(await durable(),pre)
+  await restart.click();await hp.waitFor();assert.equal(await durable(),pre)
+}
 export const quotaFixturePath='/quota-fixture'
 export async function checkBattleSaveNotice(browser,url,run,saveSlot,{serverRoutes=false,quotaShard='both'}={}){
   assert(['both','challenge','all-cards'].includes(quotaShard),'Unknown quota shard')
@@ -96,12 +110,12 @@ export async function checkBattleSaveNotice(browser,url,run,saveSlot,{serverRout
       page.setDefaultTimeout(120000)
       // Delegate to the native storage method. Observe only this campaign slot, never invent an exception.
       await page.addInitScript(key=>{
-        window.qaSave={last:null,errors:[]}
+        window.qaSave={last:null,errors:[],startFail:0}
         const write=Storage.prototype.setItem
         Storage.prototype.setItem=function(k,v){
           const watched=k===key&&this===localStorage
           try{const result=write.call(this,k,v);if(watched)qaSave.last=v;return result}
-          catch(e){if(watched)qaSave.errors.push(e.name);throw e}
+          catch(e){if(watched){qaSave.errors.push(e.name);if(JSON.parse(v).encounterStart)qaSave.startFail++}throw e}
         }
       },key)
       if(!serverRoutes)await page.route('**'+quotaFixturePath,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Fresh save-test origin</title>'}))
@@ -111,42 +125,50 @@ export async function checkBattleSaveNotice(browser,url,run,saveSlot,{serverRout
       const zh=mode==='challenge',warning=page.locator('#saveWarning'),keyState=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)).state,key)
       const preserved=async()=>assert(await page.evaluate(archive=>Object.entries(archive).every(([k,v])=>localStorage.getItem(k)===v),retained))
       const enter=async()=>{await page.locator('body.ready #play').click();await page.waitForFunction(()=>document.body.dataset.view==='walk')}
-      const fight=async()=>{
+      const refused=async()=>{
+        // Leave enough room to boot normally; exhaust only our own synthetic
+        // pad on the field, so a genuinely larger prebattle write is refused.
+        await page.evaluate(k=>{
+          const base=localStorage.getItem(k);let lo=0,hi=131072
+          while(lo<hi){const n=Math.ceil((lo+hi)/2);try{localStorage.setItem(k,base+'x'.repeat(n));lo=n}catch(e){if(e.name!=='QuotaExceededError')throw e;hi=n-1}}
+          localStorage.setItem(k,base+'x'.repeat(lo))
+        },pad)
         await page.keyboard.down('w')
-        try{await page.locator('body.fighting #battleLesson[data-step=hp]').waitFor()}finally{await page.keyboard.up('w')}
+        try{await page.waitForFunction(()=>qaSave.startFail>0)}finally{await page.keyboard.up('w')}
         await warning.waitFor()
         assert.match(await warning.innerText(),zh?/空间不足.*原档已保留/:/Storage is full.*previous save is unchanged/)
-        assert.equal(await page.locator('#journey').isVisible(),false)
+        assert(!await page.locator('body.fighting').count(),'entering a fight without a durable checkpoint')
         assert.equal(await warning.evaluate(e=>getComputedStyle(e).pointerEvents),'none')
-        assert.equal(await warning.getAttribute('role'),'status')
-        assert.equal(await warning.getAttribute('aria-atomic'),'true')
-        assert(await page.evaluate(k=>qaSave.errors.includes('QuotaExceededError')&&qaSave.last===localStorage.getItem(k),key))
+        assert.equal(await warning.getAttribute('role'),'status');assert.equal(await warning.getAttribute('aria-atomic'),'true')
+        assert(await page.evaluate(k=>qaSave.errors.includes('QuotaExceededError')&&!!localStorage.getItem(k)&&!JSON.parse(localStorage.getItem(k)).encounterStart,key))
         assert(!(await keyState()).battle);await preserved()
       }
       await page.goto(url+'/?mode='+mode+'&lang='+(zh?'zh':'en'),{waitUntil:'domcontentloaded'})
-      await enter();assert.equal(await warning.textContent(),'');await fight()
-      await clearLayout(page,mode,'#turn,#turn span,#turn b,#duelist,.enemy,.hp,#hand .card,#turnEnd,#arenaTools button,#remedies button,#battleLesson,#battleLesson button')
-      // Returning to title without a successful write must not erase the warning.
-      await page.locator('#arenaTools [data-act=settings]').click()
-      await page.locator('#restart').click()
-      await page.waitForFunction(()=>document.body.dataset.view==='title')
+      await enter();await refused()
+      await clearLayout(page,mode,'#top .place,#top nav button,#journey .file,#journey .fieldMenu button,#journey .guide,#minimap,#wallGuide,#touch #stick,#touch button,#quick button,#journey .prompt')
+      await page.locator('#configBtn').click();await page.locator('#restart').click()
+      await page.locator('body.ready[data-view=title] #play').waitFor()
       assert(await warning.isVisible())
       await clearLayout(page,mode,'#top .brand,#top nav button,#title h1,#campaignModes,#campaignModeDetail,#play,#fly,#language')
-      // Continue recovers the previous exploration, not the unsaved fight.
-      await page.reload({waitUntil:'domcontentloaded'});await enter()
-      assert(!await page.locator('body.fighting').count());assert(!(await keyState()).battle)
-      assert.equal(await warning.textContent(),'');await fight()
-      // Free ONLY synthetic pad bytes. That alone isn't a successful save.
-      await page.evaluate(k=>localStorage.removeItem(k),pad);assert(await warning.isVisible())
-      await page.locator('#battleLesson [data-act=guideNext]').click()
-      await page.locator('#battleLesson[data-step=card]').waitFor()
+      // A second cold refusal must not create a midbattle save or override
+      // any unaffected slot. Free only our padding and retry the real entry.
+      await page.evaluate(k=>localStorage.setItem(k,localStorage.getItem(k).slice(0,-65536)),pad)
+      await page.reload({waitUntil:'domcontentloaded'});await enter();await refused()
+      await page.evaluate(k=>localStorage.removeItem(k),pad)
+      await page.keyboard.down('w')
+      try{await page.locator('body.fighting #battleLesson[data-step=hp]').waitFor()}finally{await page.keyboard.up('w')}
+      const pre=await page.evaluate(k=>localStorage.getItem(k),key)
+      assert(JSON.parse(pre).encounterStart?.kind==='fixed'&&!JSON.parse(pre).state.battle)
       await page.waitForFunction(()=>!document.querySelector('#saveWarning').textContent&&document.body.style.getPropertyValue('--save-warning-space')==='0px')
-      assert.equal((await keyState()).battle.turn,1);await preserved()
+      await page.locator('#battleLesson [data-act=guideNext]').click();await page.locator('#battleLesson[data-step=card]').waitFor()
+      assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),pre);await preserved()
       await page.reload({waitUntil:'domcontentloaded'});await enter()
-      await page.locator('body.fighting #battleLesson[data-step=card]').waitFor()
-      assert.equal((await keyState()).battle.turn,1);assert.equal(await warning.textContent(),'');await preserved()
+      assert(!await page.locator('body.fighting').count())
+      await page.locator('#journey [data-act=interact]').click();await page.locator('body.fighting #battleLesson[data-step=hp]').waitFor()
+      assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),pre);await preserved()
+      await checkCheckpointMenu(page,key,pre,enter);await preserved()
       assert.deepEqual(errors,[])
-      console.log(mode+': native quota warning visible in tutorial battle, last good Continue and successful retry verified.')
+      console.log(mode+': real native quota blocks entry, previous save survives, retry stores only the prebattle checkpoint; actual cold Continue restarts the untouched tutorial.')
     }finally{await ctx.close()}
     completed.push(mode) // the browser assertions and cleanup both succeeded
   }

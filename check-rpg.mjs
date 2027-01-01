@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 import {K,sample} from './dist/kata.js'
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -150,7 +151,7 @@ for(const current of [updated.state,updated.state.checkpoint]){
   for(const id of addedArts)assert.equal(current.souls.red[id],3,id)
   assert.equal(current.souls.red.arts_twilight_6,7)
 }
-const legacy=JSON.parse(storage[slot])
+const legacy=JSON.parse(legacyBattleFixture(storage[slot],s))
 for(const prev of [legacy.state,legacy.state.checkpoint]){
   delete prev.arcadeCollection
   delete prev.loadouts
@@ -175,7 +176,8 @@ const persisted=newRun(99,memory)
 collection(persisted.state)
 persisted.state.souls.red.monster_mob_0_0_c=1
 persisted.begin()
-assert.equal(newRun(99,memory).state.souls.red.monster_mob_0_0_c,1,'no second grant after spending')
+assert.deepEqual(newRun(99,memory).state.battle.hand,persisted.state.battle.hand,'original historical battle retained without writes');
+assert.equal(newRun(99,{...memory,[slot]:legacyBattleFixture(memory[slot],persisted.state)}).state.souls.red.monster_mob_0_0_c,1,'no second grant when loading a previously spent legacy collection')
 assert(G.loadCheckpoint(persisted.state).ok)
 collection(persisted.state)
 console.log('Collection migration, saved decks and one-time grant passed.')
@@ -190,8 +192,8 @@ assert.deepEqual([s.hp,s.atk,s.def,s.battle.hp,s.battle.energy,s.battle.hand.len
 const normal=act('play',G.combos.hint(s))
 assert(normal.ok&&normal.events.some(e=>e.type==='damage'))
 assert(s.battle.heat>0&&s.battle.hp<186*5)
-assert.equal(newRun().state.battle.hp,s.battle.hp)
-assert.equal(newRun().state.battle.roomBossId,null)
+const beforeTurn=newRun();beforeTurn.begin();assert(beforeTurn.encounterReady&&!beforeTurn.state.battle);assert(beforeTurn.interact().ok)
+assert.equal(beforeTurn.state.battle.hp,186*5);assert.equal(beforeTurn.state.battle.roomBossId,null)
 for(let i=0;s.battle&&i<18;i++)assert(act('auto').ok)
 assert(j.receipt.xp>0&&j.receipt.gold>0&&j.receipt.items.every(g=>g.name&&g.templateId!=='solo_katana_01'))
 assert.equal(s.items.filter(g=>g.templateId==='solo_katana_01').length,1)
@@ -220,6 +222,7 @@ assert(!s.battle)
   assert(b.enemies[0].airborne&&b.comboHits>=4)
   const snapshot=record(b)
   assert(!('chainLeft' in b))
+  assert.equal(newRun(77,memory).state.battle,null,'new slot is a checkpoint, not a saved combo');memory[slot]=legacyBattleFixture(memory[slot],s)
   assert.deepEqual(record(newRun(77,memory).state.battle),snapshot)
   const oldTimer=JSON.parse(memory[slot])
   oldTimer.state.battle.chainLeft=.001
@@ -233,7 +236,7 @@ assert(!s.battle)
   assert.equal(loaded.turn,1)
   assert(loaded.comboHits>b.comboHits)
   // The previous heat rules saved each card's old effect inside the battle.
-  const prev=JSON.parse(memory[slot]),v=prev.state.battle
+  const prev=JSON.parse(legacyBattleFixture(memory[slot],resumed.state)),v=prev.state.battle
   const combo=Object.values(v.cardData).find(d=>d.origin==='katana_combo')
   combo.name='流水'
   combo.move={heat:14,power:36,hits:2}
@@ -262,7 +265,7 @@ assert(!s.battle)
   const run=newRun(36,memory)
   run.begin()
   go(26,1,run);assert(run.interact().ok)
-  const {state:old,...meta}=JSON.parse(memory[slot]),b=old.battle
+  const {state:old,...meta}=JSON.parse(legacyBattleFixture(memory[slot],run.state)),b=old.battle
   delete old.loadouts;delete old.checkpoint.loadouts;delete b.arm
   old.deck=G.arsenal.presets.focus.slice(0,20)
   b.hp=b.enemies[0].hp=373
@@ -393,7 +396,7 @@ assert.equal(map.at(fallen.place.x,fallen.place.z,fallen.place.y).id,18)
 {
   const old={getItem:storage.getItem,setItem:storage.setItem},test=newRun(2,old)
   test.begin();go(4,1,test)
-  const data=JSON.parse(old[slot]),b=data.state.battle
+  const data=JSON.parse(legacyBattleFixture(old[slot],test.state)),b=data.state.battle
   const [fallen,target]=b.enemies
   delete b.phaseVersion
   Object.assign(fallen,{monsterId:'mob_0_0',kind:'normal',hp:0,deathResolved:true})
@@ -444,7 +447,7 @@ G.selectEnemy(party.state,0)
 G.damageEnemy(party.state,20,'physical',{guaranteedHit:true})
 assert(charging.violet>0&&charging.violet<G.court.shieldSize(charging))
 party.save()
-const resumedPair=newRun(2,partySave).state.battle
+assert(!newRun(2,partySave).state.battle);const resumedPair=newRun(2,{...partySave,[slot]:legacyBattleFixture(partySave[slot],party.state)}).state.battle
 assert.equal(resumedPair.enemies[0].violet,charging.violet)
 assert(resumedPair.enemies[1].shattered&&resumedPair.shieldTurn===multi.turn)
 const carry=act('endTurn',0,party)
@@ -628,6 +631,7 @@ const {opponents,availableOpponents,practice,disciplines}=await import('./dist/p
   assert.equal(clips.filter(c=>c.move==='Ascend').length,1)
   assert.equal(G.answerSkill(s,e).id,'makoto_wing_cut')
   run.save()
+  assert(!newRun(7,mem).state.battle);mem[slot]=legacyBattleFixture(mem[slot],s) // historical phase-2 continuity, not a new midbattle write
   const loaded=newRun(7,mem),state=loaded.state,foe=state.battle.enemies[0]
   loaded.begin()
   assert.equal(foe.stage.id,'phase_2')

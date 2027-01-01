@@ -72,6 +72,8 @@ try{
     if((u.protocol==='blob:'||u.protocol==='data:')&&r.request().resourceType()==='image')return r.continue()
     return u.origin===new URL(url).origin&&!['media'].includes(r.request().resourceType())&&!banned.test(u.pathname)?r.continue():r.abort()})
   const errors=[]
+  // Probe live rules only in the disposable browser; the campaign slot never tracks a running turn.
+  await ctx.route('**/game.js',async r=>{const res=await r.fetch(),src=await res.text(),point='  function animate(now){';assert(src.includes(point));await r.fulfill({response:res,body:src.replace(point,'  window.readPartnerState=()=>trip.state;\n'+point)})})
   let failed=0
   if(fault)await ctx.route(id==='partner_tsubaki'?'**/art/thorns/Flurry.bin':'**/art/fujino-oath.bin',r=>{
     if(!failed++){return r.fulfill({status:503,body:'intentional isolated asset failure'})}
@@ -95,7 +97,7 @@ try{
   const enter=async()=>{await p.goto(url,{waitUntil:'domcontentloaded'});await p.locator('body.ready #play').waitFor()
     await p.locator('#configBtn').click();await p.selectOption('#quality',full?'2':'0');await p.locator('#resume').click();await p.locator('#play').click()
     await p.locator('#battle:not([hidden]) .assistDock').waitFor();console.log('real battle HUD visible');await alive()}
-  const state=()=>p.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k)).state,b=s.battle
+  const state=()=>p.evaluate(k=>{const s=window.readPartnerState(),b=s.battle
     return {rng:s.rng,kills:s.metrics.kills,hp:s.hp,atk:s.atk,buff:b?.sunAttack?.until>=b?.turn?b.sunAttack.percent:0,obsidian:b?.obsidian||0,lotus:b?.lotusAttack||0,choice:s.assistChoice,wave:b?.wave,g:b?.assistCharge,bank:s.assistReserve,sel:b?.enemies[b.enemyIndex].instanceId,target:b?.enemies[b.enemyIndex].monsterId,
       units:b?.enemies.map(e=>[e.instanceId,e.hp,e.violet||0,e.maxhp,e.monsterId]),pack:JSON.stringify([b?.turn,b?.energy,b?.heat,b?.heatUsed,b?.hand,b?.draw,b?.discard])}},slot)
   const btn=p.locator('[data-act=partyAssist]');await enter();const before=await state();console.log('entered',mode,id,full?'full':'lite',before.target,before.g)
@@ -165,7 +167,8 @@ try{
   }
   if(!quick||exitEarly){
     // Reload while the film is still on screen, or Continue after a full/skip.
-    await enter();assert.deepEqual(await state(),committed);assert.equal(await btn.getAttribute('aria-disabled'),'true');assert.equal(await p.locator('.assistDock .assistMeter').getAttribute('aria-valuenow'),'0')
+    assert.equal(await p.evaluate(k=>localStorage.getItem(k),slot),saved,'the original legacy snapshot stays byte-identical through combat')
+    await enter();assert.deepEqual(await state(),before);assert.equal(await p.locator('.assistDock .assistMeter').getAttribute('aria-valuenow'),'100')
   }
   if(fault)assert.equal(failed,2)
   assert.deepEqual(errors,[]);console.log('PASS actual combat button and selected target',JSON.stringify({rows,enemy:proof.source,chosen:id,mode,full,finish:end,exitEarly,continued:!quick||exitEarly}))

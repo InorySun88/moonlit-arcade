@@ -274,6 +274,13 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   window.addEventListener('blur',()=>fieldPresses.clear())
   function fieldUI(fromWalk=false){
     if(!trip.active)return
+    // Reuse the ordinary field action. Do not expose an atlas, deck, item,
+    // ladder or shortcut action between the saved encounter and its first deal.
+    if(trip.encounterReady){
+      field.innerHTML=button('interact',hintKey('E',translate('Restart this encounter','重新开始这场战斗')),'prompt')
+      field.title=translate('Restored to just before this encounter.','已回到本场战斗开始之前。')
+      return
+    }
     const tip=trip.prompt(),prompt=tip===beastWait[1]?translate(...beastWait):tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的裂城兽'?translate('Defeat Moonbreaker to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
       tip==='移开星图车'?translate('Move the chart cart',tip):
       tip==='推开镜匣回程小门'?translate('Unbolt the lens-room return gate',tip):
@@ -422,7 +429,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const res=trip.interact()
     // On short screens the gate's missing seals and return route only appear here.
     if(!res.ok)return hint(res.reason===discoveryHint[1]?translate(...discoveryHint):res.reason,trip.map.vintage?.tide.id===s.node?4700:undefined)
-    if(s.battle)return begin()
+    if(s.battle||trip.receipt||s.gameOver)return begin()
     if(res.workshop)return coach.workshop(res.workshop)
     if(res.talk)return coach.barracks(res.talk)
     if(res.prayer){
@@ -446,6 +453,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     fieldUI()
   }
   function fieldAction(name){
+    if(trip.encounterReady)return name==='interact'?interact():undefined
     if(duel.active||fieldLocked()&&name!=='gear'&&name!=='deck')return
     release()
     if(name==='party')return trip===campaign&&trip.canPartyTalk&&partyTalk()
@@ -1451,6 +1459,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   function depart(){
     if(!trip.receipt||duel.locked||teaching())return
+    if(trip.retrySettlement&&!trip.retrySettlement())return notice(trip.error)
     const saved=trip.leave()
     end();reset(saved);fieldUI();coach.altar()
   }

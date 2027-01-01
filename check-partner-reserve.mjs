@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 // Shared reserve contracts. The charge filter vectors are deliberately unit
 // tests; the title, story, wins, traversal, and reload checks below use real
 // earned saves and dispatches, not a seeded full gauge or weaker enemies.
@@ -154,9 +155,8 @@ for(const c of makeFujinoAssistCases()){
   assert.equal(A.reserve(j.state),bank);assert.equal(j.state.assistReserve,0)
   const owner=()=>json([j.state.rng,j.state.hp,j.state.battle.hp,j.state.battle.events,A.reserve(j.state),j.state.assistReserve])
   const before=owner(),disk=mem.get(key)
-  fault=true;assert(!j.dispatch({type:'partyAssist',id:'fujino'}).ok);fault=false
-  assert.equal(owner(),before);assert.equal(mem.get(key),disk)
-  assert(j.dispatch({type:'partyAssist',id:'fujino'}).ok)
+  fault=true;assert(j.dispatch({type:'partyAssist',id:'fujino'}).ok);fault=false
+  assert.notEqual(owner(),before);assert.equal(mem.get(key),disk)
   assert.equal(A.reserve(j.state),0);assert(!j.dispatch({type:'partyAssist',id:'fujino'}).ok)
   let valid=0
   for(let n=0;n<120&&valid<6;n++){
@@ -167,9 +167,10 @@ for(const c of makeFujinoAssistCases()){
     assert.equal(A.reserve(j.state),Math.min(100,v+(effective?5:0)))
   }
   assert.equal(valid,6);assert.equal(A.reserve(j.state),30)
-  const live=mem.get(key)
-  j.suspend();j=load();assert.equal(A.reserve(j.state),30)
-  const old=JSON.parse(live);delete old.state.assistReserve;delete old.state.checkpoint.assistReserve
+  const live=mem.get(key),old=JSON.parse(legacyBattleFixture(live,j.state))
+  j.suspend();j=load();assert(j.encounterReady&&!j.state.battle);assert.equal(A.reserve(j.state),bank)
+  assert(j.interact().ok);assert.equal(A.value(j.state.battle),bank)
+  delete old.state.assistReserve;delete old.state.checkpoint.assistReserve
   j.suspend();mem.set(key,json(old));j=load();assert.equal(A.reserve(j.state),30,'historical active battle retains its balance')
   j.suspend();j=load();assert.equal(A.reserve(j.state),30,'idempotent old save migration')
   assert(!j.dispatch({type:'flee'}).ok);assert(!j.travel(1,point(j.area(1).ports[0].cell),0).ok)
@@ -226,7 +227,11 @@ for(const c of makeFujinoAssistCases()){
   }
   assert.equal(A.reserve(j.state),100)
   assert(j.dispatch({type:'partyAssist',id:'fujino'}).ok);assert.equal(A.reserve(j.state),0)
-  j.suspend();j=load();assert.equal(A.reserve(j.state),0)
+  // Legacy compatibility is separate from a new checkpoint, which returns
+  // to the earned reserve and lets the player re-spend only in a fresh fight.
+  const originalRetreat=mem.get(key),legacySpent=legacyBattleFixture(originalRetreat,j.state)
+  j.suspend();j=load();assert(j.encounterReady&&!j.state.battle);assert.equal(A.reserve(j.state),earned)
+  mem.set(key,legacySpent);j.suspend();j=load();assert(j.legacyBattle);assert.equal(A.reserve(j.state),0)
   const savedCheckpoint=j.state.checkpoint.assistReserve
   // Real defeat/rewind or voluntary checkpoint rollback restore the whole
   // checkpoint, not currency earned in abandoned combat.

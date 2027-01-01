@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 import assert from 'node:assert/strict'
 
 // Render the shipped battle details for the selected enemy without loading its images.
@@ -36,7 +37,7 @@ export function checkChargeCounter(G,createJourney,world,map,slot,pendingCharge,
     if(target!==s.battle.enemyIndex)assert(G.dispatch(s,{type:'selectEnemy',index:target}).ok)
     assert.equal(G.cardReason(s,index),'');assert(G.dispatch(s,{type:'play',index}).ok)
   }
-  j.save();const raw=st.getItem(slot)
+  j.save();const disk=st.getItem(slot),raw=legacyBattleFixture(disk,s);assert(!JSON.parse(disk).state.battle)
   const shields=b=>Array.from(b.enemies,e=>e.violet||0)
   const act=(j,id)=>{
     const s=j.state,b=s.battle,n=b.events.length
@@ -84,7 +85,7 @@ export function checkChargeCounter(G,createJourney,world,map,slot,pendingCharge,
     sg.dodge=sg.block=0
     if(!early){act(guarded);bg.states=[]}
     guarded.save()
-    const [resumed]=start(gs.getItem(slot)),sr=resumed.state,br=sr.battle
+    assert.equal(gs.getItem(slot),raw);const [resumed]=start(legacyBattleFixture(raw,sg)),sr=resumed.state,br=sr.battle
     const [a,z]=br.enemies,hp=sr.hp,prior=br.turn,held=shields(br),combat=act(resumed,card)
     // 早出接住抢攻，晚出接住蓄力。两种都抢回回合，第二位来不及出手。
     if(early){assert.deepEqual(answers(combat),[a.instanceId]);assert(!combat.some(e=>e.charged))}
@@ -107,7 +108,7 @@ export function checkChargeCounter(G,createJourney,world,map,slot,pendingCharge,
     assert(G.dispatch(t,{type:'weaponDeck',family:'greatsword',cards:list}).ok)
     assert(G.startBattle(t,ctx).ok)
     for(const index of [3,2,1,2,0,1,4,3,2,0,3,0,1,4])assert(G.dispatch(t,{type:'play',index}).ok)
-    q.save();const [r]=start(qs.getItem(slot)),b=r.state.battle
+    q.save();const clean=qs.getItem(slot);assert(!JSON.parse(clean).state.battle);const [r]=start(legacyBattleFixture(clean,t)),b=r.state.battle
     // 直接到蓄力到期的那个回合，再用同一张反击牌接。
     assert.deepEqual(shields(b),[330,0]);delete b.shieldCarry;delete b.enemies[0].answer
     const startTurn=b.turn,ev=act(r,'arts_oath_6'),reclaimed=ev.findIndex(e=>e.type==='counter-turn')

@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 import assert from 'node:assert/strict'
 import {daggerTools} from './dagger-check-tools.mjs'
 export function checkSun(ctx){
@@ -120,8 +121,9 @@ export function checkShadowSwitch({G,fresh,slot,verifyPiles}){
     const r=j.dispatch({type:'play',index:i,choice});assert(r.ok,r.reason);return r.events
   }
   function reload(expect){
-    const raw=store.getItem(slot)
-    assert(raw);assert.deepEqual(tuple(JSON.parse(raw).state.battle),expect)
+    const durable=store.getItem(slot);assert(j.save());assert.equal(store.getItem(slot),durable,'new combat actions never write')
+    const raw=legacyBattleFixture(durable,j.state);store.setItem(slot,raw) // exercise the historical v8 reader at this legally reached hand
+    assert.deepEqual(tuple(JSON.parse(raw).state.battle),expect)
     const prev=battle();j.suspend()
     j=fresh(store,2)
     assert(j.saved&&!j.incompatible&&battle()!==prev)
@@ -144,7 +146,7 @@ export function checkShadowSwitch({G,fresh,slot,verifyPiles}){
   // exact historical input to verify a migrated save; new 留影 never marks it.
   for(const uid of battle().hand)if(G.katana.origin(j.state,uid)===keep)(battle().kept??={})[uid]=true
   for(const id of [daggers,edge,dawn,stone,tooth,gate,dawn,dawn])play(id)
-  const preWheel=store.getItem(slot)
+  const preWheel=legacyBattleFixture(store.getItem(slot),j.state)
   play(wheel)
   assert.deepEqual(tuple(battle()),['daggers',100,100,1,1,true])
   const held=draw(tooth);assert(held)

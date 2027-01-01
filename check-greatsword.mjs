@@ -1,3 +1,5 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
+import {saveSlot} from './dist/save-slots.js'
 import assert from 'node:assert/strict'
 
 // Focused mechanics fixtures. Natural decks/rooms/stats are checked separately
@@ -216,13 +218,14 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     assert.deepEqual([b.heat,b.heatUsed,b.greatCharges,b.heatCap],[0,0,1,200])
   }
   {
-    // Real serialized Continue, including earned temporary cap, physical card
+    // Historical serialized Continue, including earned temporary cap, physical card
     // zones and monster state. Reopening can't re-cast a reaction or stack.
     const memory={getItem(k){return this[k]??null},setItem(k,v){this[k]=v}}
     const j=journey(11,memory),s=j.state;j.begin()
     ok(j.dispatch({type:'armWeapon',family:'greatsword'}));ok(j.dispatch({type:'katanaPreset',family:'greatsword',key:'lastlight'}));throne(j)
     s.battle.heat=110;playDrawn(j,'arts_lastlight_2');j.save()
     const pick=b=>[b.heat,b.heatUsed,b.heatCap,b.greatCharges,b.hand,b.draw,b.discard,b.excluded,b.enemies.map(e=>[e.instanceId,e.hp,e.airborne]),b.events.filter(e=>e.type==='great-charge').length]
+    const slot=saveSlot('all-cards');assert(!JSON.parse(memory[slot]).state.battle);memory[slot]=legacyBattleFixture(memory[slot],s)
     const j2=journey(11,memory);j2.begin();assert.deepEqual(structuredClone(pick(j2.state.battle)),structuredClone(pick(s.battle)))
     ok(j2.dispatch({type:'endTurn'}));assert.equal(j2.state.battle.heatCap,100);assert.equal(j2.state.battle.greatCharges,0)
   }
@@ -342,7 +345,8 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     delete b.cardData.weapon_greatsword.move.sword
     const sig=s=>JSON.stringify([s.rng,s.battle.hand,s.battle.draw,s.battle.discard,s.battle.excluded,s.loadouts.greatsword,s.battle.enemies.map(e=>[e.instanceId,e.hp,!!e.airborne])])
     const expected=sig(s);j.save()
-    const stored={...memory}
+    const slot=saveSlot('all-cards');assert(!JSON.parse(memory[slot]).state.battle)
+    const stored={...memory,[slot]:legacyBattleFixture(memory[slot],s)}
     function reopen(saved){const run=journey(1,{...saved});run.begin();return run}
     const a=reopen(stored),control=reopen(stored),id=t.instanceId
     const enemy=run=>run.state.battle.enemies.find(e=>e.instanceId===id)

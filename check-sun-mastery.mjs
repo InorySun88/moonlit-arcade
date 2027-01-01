@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
@@ -215,7 +216,8 @@ repose(j,home)
 act(j,{type:'weaponDeck',family:'daggers',cards:custom})
 roam(j)
 j.save()
-const battleOld=JSON.parse(mem.get(key))
+assert.equal(JSON.parse(mem.get(key)).state.battle,null)
+const battleOld=JSON.parse(legacyBattleFixture(mem.get(key),j.state))
 const b=battleOld.state.battle
 assert(b)
 for(const state of [battleOld.state,battleOld.state.checkpoint]){

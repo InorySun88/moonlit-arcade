@@ -80,19 +80,25 @@ const playSource=read('play.js')
 // Only record toast/translation output; run the real interaction with the
 // actual paired south door and production campaign response in each locale.
 const interactionBody=playSource.slice(playSource.indexOf('  function interact(){'),playSource.indexOf('  function fieldAction('))
-const pressLocked=new Function('trip','s','hint','translate','discoveryHint',interactionBody+';interact()')
+const pressLocked=new Function('trip','s','hint','translate','discoveryHint','fieldPose',interactionBody+';interact()')
 for(const [z,ends] of [[10,route.doors.keep],[11,route.doors.clock]]){
  const p=m.ports.find(p=>p.to===z),post=m.avenuePlan.mirrors.find(g=>g.area===z)
  assert.equal('1:'+p.cell.id+':'+p.cell.cell,ends[0]);assert.equal(p.dest,0)
  assert(!post.returnCell,'closed south door wired up its destination tower')
- j.enter(point(p.cell),0)
+ // Supply the same live feet and facing as the actual createPlay binding.
+ const player=point(p.cell),yaw=.73
+ j.enter(player,yaw)
  const before=JSON.stringify(r)
  for(let i=0;i<2;i++){
    assert.equal(j.prompt(),'请先沿大道调查礼拜堂北扉。')
    assert.equal(j.passage(),undefined)
    assert.deepEqual(j.interact(),{ok:false,reason:'请先沿大道调查礼拜堂北扉。'})
-   let toast
-   pressLocked(j,s,v=>toast=v,(...a)=>a[i],route.discoveryHint)
+   let toast,poseCalls=0
+   pressLocked(j,s,v=>toast=v,(...a)=>a[i],route.discoveryHint,()=>{
+     poseCalls++
+     return {pos:player,yaw}
+   })
+   assert.equal(poseCalls,1)
    assert.equal(toast,['Follow the Avenue and inspect the chapel entrance first.','请先沿大道调查礼拜堂北扉。'][i])
  }
  assert.equal(JSON.stringify(r),before);assert(!post.returnCell,'closed south door wired up its destination tower')

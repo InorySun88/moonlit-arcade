@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 // Exercise production dispatch and save slots: gear UIDs choose a starting family;
 // the battle family, not a retained physical card or style, owns a weapon meter.
 import assert from 'node:assert/strict'
@@ -88,18 +89,20 @@ for(const mode of modes){
     assert.deepEqual([b.arm,...meters(b)],[from,0,0,false])
     pairs++
   }
-  // The real campaign serializer/hydrator must preserve an active partial bar,
+  // The one-time historical battle reader must preserve a legacy partial bar,
   // discard an old inactive balance and retain an already-earned turn stamp.
   const s=j.state,b=start(s,'daggers')
   Object.assign(b,{heat:55,heatUsed:10,sun:75,moon:100,moonTurn:b.turn,shadowDouble:true})
   b.draw.push(...b.hand.splice(0));const link=give(s,'link_weapon_greatsword')
   j.save()
-  const key=saveSlot(mode),raw=storage.getItem(key)
+  const key=saveSlot(mode),pre=storage.getItem(key);assert(!JSON.parse(pre).state.battle)
+  const raw=legacyBattleFixture(pre,s);storage.setItem(key,raw)
   fixtures.push({mode,key,raw})
   const loaded=journey(mode,storage);assert(loaded.saved&&!loaded.blocked);loaded.begin()
   const r=loaded.state,lb=r.battle
   assert.deepEqual(meters(lb),[75,100,true]);assert(lb.hand.includes(link))
   ok(cast(r,link));loaded.save()
+  assert.equal(storage.getItem(key),raw,'legacy original remains untouched during play');storage.setItem(key,legacyBattleFixture(pre,r))
   const swapped=journey(mode,storage);assert(swapped.saved&&!swapped.blocked);swapped.begin()
   assert.deepEqual([swapped.state.battle.arm,...meters(swapped.state.battle),...buffs(swapped.state.battle)],['greatsword',0,0,false,false,true])
   const legacy=JSON.parse(storage.getItem(key))
@@ -124,13 +127,13 @@ for(const mode of modes){
   assert(!A.swap(s,{link:{family:'katana'}},{}).ok)
   assert.equal(JSON.stringify(b),before)
   const uid=give(s,'link_style_oath')
-  j.save()
+  j.save();const pre=storage.getItem(saveSlot(mode));assert(!JSON.parse(pre).state.battle);storage.setItem(saveSlot(mode),legacyBattleFixture(pre,s))
   const loaded=journey(mode,storage);assert(loaded.saved&&!loaded.blocked);loaded.begin()
   assert.deepEqual(snapshot(loaded.state.battle),active)
   ok(cast(loaded.state,uid))
   assert.deepEqual(snapshot(loaded.state.battle),['greatsword',0,0,100,active[4],active[5],active[6]+100])
   loaded.save()
-  const key=saveSlot(mode),old=JSON.parse(storage.getItem(key))
+  const key=saveSlot(mode),old=JSON.parse(legacyBattleFixture(pre,loaded.state))
   old.state.battle.bookRank=3;old.state.battle.bookGauge=100
   storage.setItem(key,JSON.stringify(old))
   const restored=journey(mode,storage);assert(restored.saved&&!restored.blocked)
@@ -267,14 +270,13 @@ if(process.argv[2]==='--browser'){
       await bars.first().waitFor();assert.deepEqual(await bars.evaluateAll(a=>a.map(e=>e.getAttribute('aria-valuenow'))),['75','100'])
       const card=page.locator('#hand [data-i="0"]');assert.equal(await card.getAttribute('data-name'),'冷切·大剑')
       await card.tap();await card.tap()
-      await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).state.battle.arm==='greatsword',f.key)
       await bars.first().waitFor({state:'detached'})
       assert.equal(await page.locator('#resources [role=meter][aria-label="武器热量"]').getAttribute('aria-valuenow'),'55')
       await page.reload({waitUntil:'domcontentloaded'});await begin();await page.locator('#hand [data-i]').first().waitFor()
-      assert.equal(await bars.count(),0)
-      assert.deepEqual(await page.evaluate(key=>{const b=JSON.parse(localStorage.getItem(key)).state.battle;return [b.arm,b.sun,b.moon,b.moonTurn===b.turn]},f.key),['greatsword',0,0,true])
+      await bars.first().waitFor();assert.deepEqual(await bars.evaluateAll(a=>a.map(e=>e.getAttribute('aria-valuenow'))),['75','100'])
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),f.key),f.raw)
       assert.deepEqual(errors,[])
-      console.log(f.mode+': landscape touch, 75/100 → no shadow bars; saved greatsword/heat and earned 月华 survived reload.')
+      console.log(f.mode+': landscape touch, 75/100 → no shadow bars; active switch reached greatsword; reload restored original legacy daggers, heat and gauges.')
       await page.close()
     }
   }finally{await browser.close()}

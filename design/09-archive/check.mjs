@@ -329,7 +329,8 @@ if(!preview){
       assert.equal(j.state.battle.encounterContext.worldEventId,'wing_3_42')
       assert.equal(j.state.battle.monsterId,'mob_3_1')
     }
-    assert.equal(run(copy).state.battle?.node,z.id,z.name+' saved battle')
+    const replay=run(copy);replay.begin();assert(!replay.state.battle&&replay.encounterReady,z.name+' saved entrance');assert(replay.interact().ok)
+    assert.deepEqual([replay.state.battle.node,replay.state.battle.monsterId,replay.state.battle.hp],[z.id,j.state.battle.monsterId,j.state.battle.hp],z.name+' same restarted battle')
     battles++
     if(z.id===plan.guard.room){
       assert.equal(j.state.battle.enemies.length,1)

@@ -231,14 +231,13 @@ for(const c of makeFujinoAssistCases()){
   const tile=j.map.zones.get(26).bossTile;j.enter(tile,0);assert(j.interact().ok)
   while(A.value(j.state.battle)<100){const i=G.combos.hint(j.state,true);assert(j.dispatch(i>=0?{type:'play',index:i}:{type:'endTurn'}).ok)}
   const before=mem.get(c.key),state=j.state,raw=s=>JSON.stringify([s.rng,s.hp,s.battle.hp,s.battle.assistCharge,s.metrics.kills,s.battle.hand,s.battle.heatUsed,s.battle.events])
-  const initial=raw(state);fault=true
-  assert(!j.dispatch({type:'partyAssist',id:'partner_fujino',permit:permit(state,'partner_fujino')}).ok)
-  assert.equal(mem.get(c.key),before);assert.equal(raw(j.state),initial)
-  fault=false;const w=writes,token=permit(j.state,'partner_fujino')
+  const initial=raw(state),w=writes,token=permit(state,'partner_fujino');fault=true
   assert(j.dispatch({type:'partyAssist',id:'partner_fujino',permit:token}).ok)
-  assert.equal(writes,w+1);const settled=raw(j.state),post=mem.get(c.key)
-  assert(!j.dispatch({type:'partyAssist',id:'partner_fujino',permit:token}).ok);assert.equal(mem.get(c.key),post)
-  j.suspend();j=load();j.begin()
-  assert.equal(raw(j.state),settled);assert.equal(A.active(j.state).id,'partner_fujino');j.suspend()
+  assert.equal(writes,w);assert.equal(mem.get(c.key),before);assert.notEqual(raw(j.state),initial)
+  assert(!j.dispatch({type:'partyAssist',id:'partner_fujino',permit:token}).ok);fault=false
+  j.suspend();j=load();j.begin();assert(j.encounterReady&&!j.state.battle)
+  assert.equal(A.active(j.state).id,'partner_fujino');assert(j.interact().ok)
+  assert.equal(A.value(j.state.battle),JSON.parse(before).state.assistReserve)
+  assert.equal(j.state.battle.turn,1);assert(!j.state.battle.events.some(e=>e.type==='partner-start'));j.suspend()
 }
 console.log('PASS: two modes, both Lv3s, locked selected instance/wave, real cue clock, five shared windows, no min-1, guarded/costless preflight, old/new Continue and transactional save.')

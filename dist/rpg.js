@@ -154,30 +154,6 @@ function saveProgress(state,live,patterns=[],lookup=new Map()){
   if(live)return {...state,roomExploration:{...log,cellarRevision,rooms}}
   return {...state,roomExploration:{...log,cellarRevision,rooms,patterns},checkpoint:saveProgress(state.checkpoint,saved,patterns,lookup)}
 }
-// Keep native JSON field order and omissions while substituting exactly one
-// known subtree. No marker strings are reserved in legacy or user-authored data.
-function withJsonField(object,key,raw){
-  let group=Object.create(null),out=''
-  const append=text=>{if(text)out+=(out?',':'')+text}
-  const flush=()=>append(JSON.stringify(group).slice(1,-1))
-  for(const k of Object.keys(object)){
-    if(k===key){flush();group=Object.create(null);append(JSON.stringify(k)+':'+raw)}
-    else group[k]=object[k]
-  }
-  flush()
-  return '{'+out+'}'
-}
-function saveText(data){
-  const s=data.state,b=s?.battle,m=b?.monsterData
-  // A subtree-level toJSON receives its actual parent key (and may return a
-  // scalar or omit itself). Only the native full-document walk can honor it.
-  if(!m||s.campaignMode==='challenge'||typeof s.toJSON==='function'||
-    typeof b.toJSON==='function'||typeof m.toJSON==='function'||typeof data.toJSON==='function')return JSON.stringify(data)
-  const raw=G._hooks.stringifyColdMonsters?.(m)
-  if(raw===undefined)return JSON.stringify(data)
-  const battle=withJsonField(b,'monsterData',raw)
-  return withJsonField(data,'state',withJsonField(s,'battle',battle))
-}
 export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
 export const enemyId=r=>r.type==='主Boss'?'lord_'+r.region:'secret_'+r.region+'_'+r.secretIndex
@@ -239,6 +215,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   // An ascent belongs to these exact saved feet, not to the character, the
   // checkpoint or a region. Replacing the pose automatically drops the marker.
   const stairsByPose=new WeakMap()
+  // A checkpoint identifies the next action, not an in-progress enemy/hand.
+  // Random posts are re-selected from the saved RNG *before* the pool roll.
+  let restart=null,legacyBattle=false,terminalDirty=false,shownTerminalBeat=null,deniedStartTile=null
+  const restarted='重新开始这场战斗'
+  const lockedEncounter={ok:false,reason:'请先从战前检查点开始这场战斗。'}
   let blocked=false,storageReadFailed=false,runGeneration=0,cacheSaveDeletion=false
   function area(id){
     if(!maps[id]){
@@ -420,6 +401,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return cards
   }
   function fresh(){
+    restart=null;legacyBattle=false;terminalDirty=false;shownTerminalBeat=null;deniedStartTile=null
     runGeneration++ // A new character, not a Continue or a checkpoint rollback.
     const start=G.newGame(seed,mode)
     start.assistChoice='partner_tsubaki'
@@ -724,7 +706,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         for(const n in p.events)if(p.events[n]===0)p.events[n]={kind:'quiet',status:'done',position:+n}
       }
       if(state.roomExploration)delete state.roomExploration.patterns
-      s=G.migrate(state)
+      const next=G.migrate(state)
+      const marker=data.encounterStart
+      if(marker!=null&&(!['post','roaming','fixed'].includes(marker.kind)||
+        marker.zone!==next.zone||marker.node!==next.node||!Number.isInteger(marker.cell)||
+        marker.cell!==area(next.zone).at(data.place.x,data.place.z,data.place.y)?.cell||
+        ![undefined,'enemy','player'].includes(marker.initiative)||next.battle||next.gameOver||data.receipt))
+        throw Error('战前检查点无效')
+      s=next
+      restart=marker??null
+      legacyBattle=!!s.battle&&!restart
+      terminalDirty=false;shownTerminalBeat=null;deniedStartTile=null
       // Pre-partner saves implicitly selected their first earned legacy ally.
       // Preserve that effective loadout on Continue and checkpoint rollback.
       for(const at of [s,s.checkpoint])if(at&&!at.assistChoice)
@@ -737,7 +729,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       W.reconcile(s)
       place=data.place;checkpoint=data.checkpoint;receipt=G.cleanRewardReceipt(data.receipt)
       if(data.stairAscent)stairsByPose.set(place,data.stairAscent)
-      if(!s.battle&&!s.gameOver&&!win(s))settle()
+      if(!restart&&!s.battle&&!s.gameOver&&!win(s))settle()
       already=true
       return true
     }catch(e){
@@ -800,10 +792,21 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     suspend()
     return false
   }
-  function save(pos,yaw,walking=false){
+  // A nearly-full store may accept a smaller ordinary field snapshot even
+  // though it rejected this encounter. An idle flush must not overwrite the
+  // last good save or falsely dismiss the warning while still at that trigger.
+  const failedHere=()=>deniedStartTile&&(location??map.at(place.x,place.z,place.y))===deniedStartTile
+  function save(pos,yaw,walking=false,checkpointStart){
     if(!ready)return
     minimapRevision=++revision
-    if(pos){
+    // All saves, including a coalesced walk timer and pagehide, share this gate.
+    // Never capture a moving combat foot or mutate the pending durable checkpoint.
+    if(s.battle||restart&&!checkpointStart&&!terminalDirty){
+      clearTimeout(pendingSave);pendingSave=null
+      return true
+    }
+    if(!checkpointStart&&!terminalDirty&&failedHere()){clearTimeout(pendingSave);pendingSave=null;return false}
+    if(pos&&!terminalDirty){
       const y=pos.y??pos.h,tile=map.at(pos.x,pos.z,y)
       if(tile?.tower||tile?.id===s.node){
         place={x:pos.x,y,z:pos.z,yaw}
@@ -827,11 +830,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       },500)
       return
     }
-    return writeSave()
+    return writeSave(checkpointStart)
   }
-  function writeSave(){
+  function writeSave(checkpointStart){
     clearTimeout(pendingSave)
     pendingSave=null
+    if(s.battle||restart&&!checkpointStart&&!terminalDirty)return true
+    if(!checkpointStart&&!terminalDirty&&failedHere())return false
     lastSave=Date.now()
     const before=storageError
     let raw
@@ -847,14 +852,19 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         return
       }
       if(already&&raw===null){storageError=saveProblems.deleted;suspend();return}
-      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(s),place,checkpoint,receipt,stairAscent:stairsByPose.get(place)}))
+      // Presentation acknowledgement is committed by *any* successful terminal
+      // write (including pagehide), never by advancing/replaying the battle.
+      const farewell=terminalDirty&&shownTerminalBeat!==null&&s.openingLesson?.phase==='lastHit'&&s.openingLesson.pending?.step===shownTerminalBeat?{phase:'farewell'}:null
+      storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(farewell?{...s,openingLesson:farewell}:s),place,checkpoint,receipt,...(checkpointStart?{encounterStart:checkpointStart}:{}),stairAscent:stairsByPose.get(place)}))
       original=undefined
       already=true;storageError=null
+      if(farewell)s.openingLesson=farewell
+      if(terminalDirty){terminalDirty=false;legacyBattle=false;restart=null;shownTerminalBeat=null}
       return true
     }catch(error){
       const quota=error?.name==='QuotaExceededError'||error?.name==='NS_ERROR_DOM_QUOTA_REACHED'
       storageError=quota?(raw!=null?saveProblems.quotaKept:saveProblems.quota):(raw!=null?saveProblems.writeKept:saveProblems.write)
-      if(original!=null){blocked=true;suspend()}
+      if(original!=null&&!terminalDirty){blocked=true;suspend()}
     }finally{
       // Includes coalesced saves while drawing is parked. Repeated failures
       // neither redraw the HUD nor announce the same warning over and over.
@@ -881,8 +891,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     // Resume an old pre-card briefing without redealing or enrolling a free turn.
     if(s.openingLesson?.phase==='briefing'&&s.battle?.worldEventId===openingEnemy)s.openingLesson=startLesson()
     ready=true
-    location=armed=null;alertAt=null;closing=false
-    save()
+    location=restart?map.at(place.x,place.z,place.y):null;armed=null;alertAt=null;closing=false
+    if(!restart&&!s.battle)save()
     return place
   }
   function forgetLesson(){
@@ -914,6 +924,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     forgetLesson();save()
   }
   function finishOpeningLesson(){
+    if(terminalDirty&&!retrySettlement())return
     if(s.openingLesson?.phase!=='farewell'||receipt?.outcome!=='win')return
     forgetLesson();save()
   }
@@ -994,6 +1005,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return fight('enemy',player,cameraYaw)
   }
   function guardBoundary(x,z,from,onPrayerExit){
+    if(restart)return true
     // Only the player's walking resolver calls this. Stop at the last legal
     // point IN this post for one frame, never launch in the next room/deck.
     // The North Court unlock is saved immediately. Keep feet clear of this
@@ -1071,6 +1083,24 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       depth:r.depth,secretIndex:r.secretIndex,
       encounterIndex:r.encounterIndex??zones[zone].nodes.slice(0,node).filter(n=>n&&['战斗','精英'].includes(n.type)).length}
   }
+  function battleBoundary(kind,initiative,pos,yaw,open){
+    if(!ready||blocked||s.battle||s.gameOver||receipt||terminalDirty||!location)
+      return {ok:false,reason:storageError?.[1]||'当前无法开战。'}
+    const marker={kind,zone:s.zone,node:s.node,cell:location.cell,...(initiative?{initiative}:{})}
+    if(restart&&(kind!==restart.kind||marker.cell!==restart.cell||marker.initiative!==restart.initiative))return lockedEncounter
+    // All persisted campaigns need a successful write before any combat RNG,
+    // stat mutation, hand deal, initiative, HUD or stock consumption.
+    if(!restart&&storage&&!save(pos,yaw,false,marker)){
+      if(!blocked)deniedStartTile=location
+      return {ok:false,reason:storageError?.[1]||'无法保存战前检查点，未开始战斗。'}
+    }
+    deniedStartTile=null
+    const result=open()
+    restart=null
+    if(!result.ok){if(storage)save();return result} // no encounter was started
+    if(!s.battle&&s.gameOver){terminalDirty=!!storage;save()} // lethal opening initiative
+    return result
+  }
   function fight(initiative,position,cameraYaw){
     const r=current(),p=X.pending(s,r)
     const replay=!p&&location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location)
@@ -1080,8 +1110,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const ctx=postContext(map,location,p)
     // Replays give ordinary battle loot without reopening the first-clear receipt.
     if(replay)Object.assign(ctx,{type:'战斗',roaming:true,waves:[],monsters:[location.zone.champion]})
-    const result=G.startBattle(s,ctx)
-    if(result.ok){
+    return battleBoundary('fixed',initiative,position,cameraYaw,()=>{
+      const result=G.startBattle(s,ctx)
+      if(!result.ok)return result
       if(p?.worldEventId===openingEnemy&&location===lessonPost()&&s.battle)
         s.openingLesson=startLesson()
       armed=null;receipt=null
@@ -1090,11 +1121,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         G.fieldOpening(s,initiative)
         if(!s.battle&&s.gameOver)receipt=fallen(foes)
       }
-      // Normal field combat returns to the contact point, not the previous cell save.
-      // Keep defeat on the separate checkpoint, and do not write anything on a miss.
-      save(position,cameraYaw)
-    }
-    return result
+      return result
+    })
   }
   // The ordinary path to the drum crosses the same tile as the gate. Seeing
   // the gate means approaching its actual closed aperture, not entering room 18.
@@ -1238,6 +1266,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     save(undefined,yaw);return true
   }
   function enter(pos,yaw,transferred=false){
+    if(restart)return
     const tile=map.at(pos.x,pos.z,pos.y??pos.h)
     if(!ready||!tile||s.battle||receipt||s.gameOver)return
     const scene=workshopArrival(tile,pos,yaw,!transferred&&!!location)
@@ -1275,6 +1304,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const needleStep=map.foundry&&!transferred&&walkNeedleMark(s.roomExploration,location,tile)
     const sameRoom=location?.zone===tile.zone
     const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
+    if(deniedStartTile!==tile)deniedStartTile=null // walking away permits normal exploration saves
     location=tile;lastFeet=tile.ruinDrop||tile===tile.returnShutter?.trigger||tile===wall.ruins?.cart.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id),key=s.zone+':'+tile.id
@@ -1325,7 +1355,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const grilleHint=!pending&&grilleDiscovery(tile,pos)
     save(pos,yaw,!routeStep&&!windStep&&!needleStep&&quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
     if(pending){
-      if(!wakePost(r,pending))return fight()
+      if(!wakePost(r,pending))return fight(null,pos,yaw)
       return {ok:true,fieldPost:tile,items:s.items.slice(start)}
     }
     return {ok:true,items:s.items.slice(start),mutter,grilleHint}
@@ -1377,6 +1407,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return !id&&wing&&!wall.depthSeal.open&&(s.zone!==0||entry.zones.get(s.node)?.tideWing!==wing)?depthLock:''
   }
   function travelReason(id,pos,method='atlas'){
+    if(restart)return lockedEncounter.reason
     if(!zones[id])return '当前无法移动'
     const p=passage(),next=area(id),target=next.at(pos.x,pos.z,pos.y??pos.h)
     if(!target)return '落点不可达'
@@ -1507,11 +1538,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       !location.rear&&!location.mirror&&!location.ladder&&!(map.vintage&&location.zone.outpost)&&!location.bolt&&!location.returnMirror&&!fixedDefault(map,r)&&!r.events.some(scripted)&&!map.ports.some(p=>p.cell===location)
   }
   function walkRisk(pos,yaw,metres){
-    if(!metres||!fieldEligible()||map.at(pos.x,pos.z,pos.y)!==location)return
+    if(restart||!metres||!fieldEligible()||map.at(pos.x,pos.z,pos.y)!==location)return
     const log=s.roomExploration,before=riskBand(log.fieldRisk)
     if(advanceRisk(log,location.workshopPace?workshopRiskMetres(s,location,metres):metres,()=>G.rng(s))){
-      const pool=roamingPool(map)
-      if(!pool.length)return
+      return openRoaming(pos,yaw)
+    }
+    if(before!==riskBand(log.fieldRisk))return {ok:true}
+  }
+  function openRoaming(pos,yaw){
+    const pool=roamingPool(map)
+    if(!pool.length)return {ok:false,reason:'没有可进入的遭遇。'}
+    return battleBoundary('roaming',null,pos,yaw,()=>{
       const priorRng=s.rng,roll=G.rng(s)*pool.length,index=Math.floor(roll),post=pool[index]
       const {monsters}=G.court.encounter(s,{...post,waves:[]})
       // The sampled team brings its escorts/XP/drop rules, never its room
@@ -1520,13 +1557,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         encounterIndex:post.encounterIndex,monsters,
         ...(s.zone===0?{fieldLevel:fieldFoeLevel(location,{roamingRoll:roll-index})}:{})}
       const result=G.startBattle(s,ctx)
-      if(result.ok){
-        delete log.fieldRisk
-        save(pos,yaw)
-      }else s.rng=priorRng // a rejected opening must not reroll the opponent
+      if(result.ok)delete s.roomExploration.fieldRisk
+      else s.rng=priorRng
       return result
-    }
-    if(before!==riskBand(log.fieldRisk))return {ok:true}
+    })
   }
   // Each car can only be called for the first time from its upper dock.
   function raisedLift(){
@@ -1571,7 +1605,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return {to:g.area,end:g.trigger,name:g.bolt,en:regions[g.area].en,yaw:0}
   }
   function passage(){
-    if(!location||location.tower||s.battle||receipt||s.gameOver||X.pending(s,current())||W.presentation(s))return
+    if(restart||!location||location.tower||s.battle||receipt||s.gameOver||X.pending(s,current())||W.presentation(s))return
     const door=chapterDoor()
     if(denial(door))return
     if(door?.decision==='south')return {...door.p,end:door.end,name:door.end.zone.name,en:door.end.zone.en||regions[door.p.to].en}
@@ -1664,7 +1698,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(cue==='grant')flags.fujino_assist_token=true
     log.fieldPostPage=to;save();return true
   }
-  function finishBarracks(scene){
+  function finishBarracks(scene,pos=place,yaw=place?.yaw){
     if(scene==='listen'){
       const here=barracksTalk(),flags=W.data(s).flags
       const key=flags.fujino_companion?'met_juzo_with_fujino':'heard_juzo_at_post'
@@ -1692,11 +1726,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       // encounter; an old cleared wall must never ambush a returning player.
       const groups=[['mob_0_0','mob_0_1'],['mob_0_2','mob_0_0','mob_0_1'],
         ['mob_0_0','mob_0_1','mob_0_2','mob_0_0']].map(ids=>ids.map(id=>({id,kind:'normal'})))
-      const opened=G.startBattle(s,{zone:s.zone,node:s.node,fieldCell:location.cell,
+      return battleBoundary('post',null,pos,yaw,()=>{
+        const opened=G.startBattle(s,{zone:s.zone,node:s.node,fieldCell:location.cell,
         type:'战斗',roaming:true,fieldPostAmbush:true,monsters:groups[0],waves:groups.slice(1)})
-      if(!opened.ok)return false // leave the saved handoff available to retry
-      G.partyAssists.beginPost(s) // the only encounter that offers Juzo's trial
-      delete log.fieldPostPhase;delete log.fieldPostPage;armed=null;receipt=null;save();return true
+        if(opened.ok){
+          G.partyAssists.beginPost(s) // the only encounter that offers Juzo's trial
+          delete log.fieldPostPhase;delete log.fieldPostPage;armed=null;receipt=null
+        }
+        return opened
+      }).ok
     }
     const latch=scene==='gate'&&here==='gate',impact=scene==='breach'&&(here==='volley'||here==='breach')
     if(!latch&&!impact)return false
@@ -1712,6 +1750,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return true
   }
   function prompt(){
+    if(restart)return restarted
     if(waitingWorkshopGuard(location))return ''
     if(storyState()?.phase===phases.wallWon&&!storyState().watch&&!s.bosses?.['0:26']&&map===entry&&location?.id===491&&location.cell===2)return '观察战况'
     const r=current(),p=record()
@@ -1791,7 +1830,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     save()
     return {ok:true,cut:true,event:{text}}
   }
-  function interact(){
+  function interact(pos,yaw){
+    if(restart){
+      if(restart.kind==='fixed')return fight(restart.initiative,place,place.yaw)
+      if(restart.kind==='roaming')return openRoaming(place,place.yaw)
+      return finishBarracks('after')?{ok:true}:{ok:false,reason:storageError?.[1]||'请重试这场伏击。'}
+    }
     const st=storyState()
     if(st?.phase===phases.wallWon&&!st.watch&&!s.bosses?.['0:26']&&map===entry&&location?.id===491&&location.cell===2){
       if(stageStoryBeat('wall-duel',place,place.yaw,{walk:false}))return {ok:true,workshop:'wall-duel'}
@@ -1801,7 +1845,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(W.presentation(s)?.capacityBlocked)return {ok:false,reason:prompt()}
     const talk=barracksTalk()
     if(talk)return {ok:true,talk}
-    if(isLord(r)&&!atTree()||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight()
+    if(isLord(r)&&!atTree()||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight(null,pos,yaw)
     if(dropAction())return {ok:true,drop:dropAction()}
     const route=chapterDoor()
     if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep)){
@@ -1931,7 +1975,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const seals=collectSeals(s)
     if(seals.length)loot.seals=seals
     if(X.pending(s,r)){
-      if(!wakePost(r,X.pending(s,r)))return fight()
+      if(!wakePost(r,X.pending(s,r)))return fight(null,pos,yaw)
       save();return {ok:true,fieldPost:location}
     }
     save()
@@ -1953,6 +1997,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return res
   }
   function settleBattle(prev,battle){
+    terminalDirty=!!storage
     if(win(s)){
       if(!wall.depthSeal.open&&depthUnlocked(s)){
         for(const ward of wall.tideSeals)ward.open=true
@@ -2004,8 +2049,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(foe?.monsterId!=='court_ember'||foe.hp<=0||b.enemies.some(e=>e!==foe&&e.reflectionOf!==foe.instanceId))return
     if(b.enemies[b.enemyIndex]!==foe)G.selectEnemy(s,b.enemies.indexOf(foe))
     const prev=before(),n=b.events.length,move=fujinoCard(G,s,foe,l)
-    // Persist the move and its presentation atomically. Reloading displays it,
-    // never pays for it, deals its damage, or settles the altar a second time.
+    // In-flight moves are memory-only. The finishing receipt may carry a
+    // presentation cursor, never a second payment, damage or altar settlement.
     const events=b.events.slice(n).filter(e=>e.type==='card-start'||e.type==='damage'&&e.source==='fujino'||
       ['enemy-death','boss-phase','shield-break','down'].includes(e.type))
     const pending={...move,events}
@@ -2020,6 +2065,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return pending
   }
   function finishBeat(step){
+    if(terminalDirty&&!retrySettlement())return
     const l=s.openingLesson
     if(!l?.pending||l.pending.step!==step)return
     if(l.phase==='lastHit'&&receipt?.outcome==='win')s.openingLesson={phase:'farewell'}
@@ -2036,6 +2082,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     settle()
   }
   function dispatch(a){
+    if(restart)return lockedEncounter
+    if(terminalDirty&&!retrySettlement())return {ok:false,reason:storageError?.[1]||'请重试保存结算。'}
     if(!ready||blocked)return {ok:false,reason:storageError?.[1]||'请先进入游戏'}
     if(G.partyAssists.pending(s)&&!['partyAssist','selectEnemy','loadCheckpoint'].includes(a.type))return {ok:false,reason:G.partyAssists.prompt}
     const b=s.battle,n=b?.events?.length||0,prev=before()
@@ -2048,19 +2096,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const deckKey=a.type==='weaponDeck'&&(storage||a.persist)&&(a.family||G.arsenal.equipped(s))
     const oldList=deckKey&&s.loadouts[deckKey],oldDeck=s.deck
     const editingAssist=a.type==='assistConfig'&&(storage||a.persist),oldChoice=s.assistChoice,oldBuilds=s.assistBuilds
-    // Assist dispatch (including the temporary and older skills) and persistence
-    // are one transaction. Only snapshot
-    // mutable data: casting cannot rewrite the battle's large template tables.
-    let rollback
-    if(storage&&a.type==='partyAssist'&&b&&!G.partyAssists.reason(s,a.id)){
-      const {monsterData,cardData,equipmentData,rulesData,itemData,...mutable}=b
-      const data=structuredClone({...s,battle:mutable}),oldReceipt=receipt
-      Object.assign(data.battle,{monsterData,cardData,equipmentData,rulesData,itemData})
-      rollback=()=>{
-        for(const k of Object.keys(s))delete s[k]
-        Object.assign(s,data);receipt=oldReceipt;restoreGates(s)
-      }
-    }
+    // Combat actions spend against the live encounter. Only its complete
+    // outcome is committed; an unsuccessful terminal write must not re-cast.
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     // Rules restore the character. Keep the 3D position and door state in
@@ -2093,8 +2130,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       settleBattle(prev,b)
     }else if(!b&&(s.cardRewards?.length||a.type==='salvage'))settle()
     if(b&&a.type==='potion'&&s.hp>prev.hp)events.push({type:'heal',target:'player',amount:s.hp-prev.hp,source:'player'})
-    if(!save()&&(deckKey||editingAssist||rollback)){
-      if(rollback){rollback();return {ok:false,reason:storageError?.[1]||'伙伴技未写入存档，本次未发动。'}}
+    if(!save()&&(deckKey||editingAssist)){
       if(editingAssist){
         if(oldChoice===undefined)delete s.assistChoice;else s.assistChoice=oldChoice
         if(oldBuilds===undefined)delete s.assistBuilds;else s.assistBuilds=oldBuilds
@@ -2106,7 +2142,16 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
     return {ok:true,events}
   }
+  function acknowledgeTerminalPresentation(step){
+    const l=s.openingLesson
+    if(terminalDirty&&Number.isInteger(step)&&l?.phase==='lastHit'&&l.pending?.step===step&&receipt?.outcome==='win')shownTerminalBeat=step
+  }
+  function retrySettlement(finishedBeat){
+    acknowledgeTerminalPresentation(finishedBeat)
+    return !terminalDirty||save()===true
+  }
   function leave(){
+    if(!retrySettlement())return place
     if(!ready||blocked||['lastHit','farewell'].includes(s.openingLesson?.phase))return place
     if(s.gameOver){
       requireOK(G.loadCheckpoint(s))
@@ -2116,7 +2161,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     receipt=null;location=null;save()
     return place
   }
-  return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
+  return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get encounterReady(){return !!restart},get legacyBattle(){return legacyBattle},get pendingSettlement(){return terminalDirty},acknowledgeTerminalPresentation,retrySettlement,get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
     get cacheSaveDeletion(){return cacheSaveDeletion},deleteCacheSave,get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get readFailed(){return storageReadFailed},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get stairAscent(){return stairsByPose.get(place)},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},

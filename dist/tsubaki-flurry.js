@@ -172,8 +172,9 @@ export async function thornFlurry(lite,practice,signal,withSound=true){
       }
       const {mixer,action,gear}=poses.get(actor)
       action.play();action.paused=true;action.time=f/30;mixer.update(0)
-      for(const o of gear)o.visible=false
-      return ()=>{action.stop();for(const o of gear)o.visible=true}
+      const hidden=gear.filter(o=>o.visible)
+      for(const o of hidden)o.visible=false
+      return ()=>{action.stop();for(const o of hidden)o.visible=true}
     }
     function borrow(o){
       if(!o.material||o.material.isShaderMaterial||Array.isArray(o.material))return

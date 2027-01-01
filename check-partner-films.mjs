@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
+import {DataUtils} from './dist/vendor/three.js'
 import {partnerFilm} from './dist/partner-films.js'
 
 function header(file){
   const bytes=gunzipSync(readFileSync('dist/art/'+file))
-  return JSON.parse(bytes.toString('utf8',4,4+bytes.readUInt32LE()))
+  const start=4+bytes.readUInt32LE()
+  return {...JSON.parse(bytes.toString('utf8',4,start)),body:bytes.subarray(start)}
 }
 const thorn=header('thorns/Flurry.bin'),lion=header('fujino-oath.bin')
 // Match the two cuts made by lionOath before its first draw.
@@ -14,9 +16,31 @@ const apex=at(lion.impacts[4]+11)
 rows.splice(apex,rows.findIndex((row,i)=>i>apex&&!row[7])-apex)
 const final=at(lion.final)
 rows.splice(final+1,rows.findIndex(row=>row[3]>lion.final)-final-1)
+// Independent reference from the two six-shot reaction sequences. The
+// only remaining source marker is the same finisher reaching the ground.
+const waves=[285,292,296,300,303,310,317,322,326,329,332,337]
+// Check the packed camera-relative translations against the sentinel's
+// torso, including two near misses before the first reaction.
+const {body,track:[offset,size]}=thorn
+const track=new Float32Array(body.buffer,body.byteOffset+offset,size/4)
+for(const frame of [277,281,...waves]){
+  const at=14*frame
+  let nearest=Infinity,inside=0
+  for(const [,count,start] of thorn.frames[frame])for(let k=0;k<count;k++){
+    const delta=i=>DataUtils.fromHalfFloat(body.readUInt16LE(2*(start+16*k+12+i)))+track[at+i]-track[at+7+i]
+    const d=Math.hypot(delta(0),delta(1)-2.35*.53,delta(2))
+    nearest=Math.min(nearest,d)
+    if(d<1.3)inside++
+  }
+  assert(frame<285?nearest>2&&inside===0:nearest<.4&&inside>=14,'sword wave '+frame)
+}
+const sword=[188,204,...waves,363,373,381,389,403,422,431,443,460,533]
+assert.deepEqual(thorn.hits,[...sword,637])
+assert.deepEqual(lion.impacts.map(at),[139,195,241,285,366,531,548,572])
+const counts={tsubaki:[3,12,24],fujino:[6,8,8]}
 const source={
   fujino:[at(lion.blasts.at(-1))+230,lion.impacts.map(at)],
-  tsubaki:[thorn.frames.length,thorn.hits.filter(i=>i<277||i>=347&&i<=533)]
+  tsubaki:[thorn.frames.length,sword]
 }
 for(const [id,[length,hits]] of Object.entries(source)){
   const full=partnerFilm(id,3)
@@ -25,12 +49,19 @@ for(const [id,[length,hits]] of Object.entries(source)){
   let prior=0
   for(const level of [1,2,3]){
     const {frameAt,duration,cues,segments,fps}=partnerFilm(id,level)
+    assert.equal(cues.length,counts[id][level-1])
+    assert.deepEqual(cues.filter(c=>c.move==='swordWave').map(c=>c.at),
+      id==='tsubaki'&&level===3?waves.map(f=>f/30):[])
+    if(id==='fujino'&&level<3){
+      assert.deepEqual(cues.map(c=>c.frame),level===1?[139,195,241,285,366,572]:[139,195,241,285,366,531,548,572])
+      assert.deepEqual(segments.map(s=>[s.first,s.last]),level===1?[[0,388],[564,579],[580,715]]:[[0,715]])
+    }
     assert(duration>prior)
     prior=duration
-    assert(Math.abs(duration/full.duration-level/3)<.05)
+    if(level===1)assert(Math.abs(duration/full.duration-1/3)<.05)
     assert.equal(frameAt(-.01),null)
     assert.equal(frameAt(duration),null)
-    assert.equal(frameAt(duration-1e-6),length-1)
+    assert.equal(frameAt(duration-1e-6),id==='fujino'&&level<3?715:length-1)
     const kept=[]
     for(const s of segments){
       assert.equal(frameAt(s.start),s.first)

@@ -105,13 +105,13 @@ export function oath(scene,nodes,data){
  const emblem=halo(root)
  const shine=new T.PointLight(0xffbb53,0,3.1,1.65);root.add(shine)
  const a=V()
- return (f,cam,hip,foe,enabled,clock,seat)=>{
+ return (f,cam,hip,foe,enabled,clock,seat,withLion=true)=>{
   root.visible=enabled
-  spirit(clock,cam,hip,enabled,foe)
+  spirit(clock,cam,hip,enabled&&withLion,foe)
   if(!enabled)return
   sweep(f,cam)
   impact(f,cam,foe,seat,nodes.Lionheart)
-  const charge=show(f,255,282,305,318)
+  const charge=withLion?show(f,255,282,305,318):0
   nodes.Lion_pauldron.getWorldPosition(a)
   a.lerp(cam.position,.093)
   emblem(a,cam,.51,.56*charge)

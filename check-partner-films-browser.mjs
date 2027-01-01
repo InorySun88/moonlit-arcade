@@ -1,0 +1,163 @@
+// Optional WebGL test. Use the same Playwright installation as the other browser checks.
+import {createRequire} from 'node:module'
+import {resolve,sep} from 'node:path'
+const {chromium}=createRequire(import.meta.url)('playwright')
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader','--mute-audio']})
+try{
+  for(const tier of ['lite','full'])for(const id of ['fujino','tsubaki']){
+    const page=await browser.newPage()
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+    const root=resolve('dist')
+    await page.route('**/*',r=>{
+      const url=new URL(r.request().url()),path=resolve(root,'.'+url.pathname)
+      if(url.origin!=='http://localhost'||/\.(mp3|m4a)$/.test(path))throw Error('Unexpected request '+url)
+      if(url.pathname==='/')return r.fulfill({contentType:'text/html',body:'<canvas></canvas>'})
+      if(!path.startsWith(root+sep))throw Error(path)
+      return r.fulfill({path})
+    })
+    await page.goto('http://localhost/')
+    const result=await page.evaluate(async({id,tier})=>{
+      const T=await import('/vendor/three.js')
+      const {characterModel,setModelQuality}=await import('/character-model.js')
+      const {createFoe}=await import('/foes.js')
+      const {loadPartnerFilm}=await import('/partner-films.js')
+      const check=(ok,why)=>{if(!ok)throw Error(id+' '+tier+' '+why)}
+      const r=new T.WebGLRenderer({canvas:document.querySelector('canvas'),preserveDrawingBuffer:true})
+      r.setSize(320,180)
+      setModelQuality(tier==='full'?2:1,r)
+      const world=new T.Scene(),mount=new T.Group(),lion=id==='fujino'
+      const skin=characterModel(id,mount),textures={}
+      for(const key of ['hide','wing','brocade','pearl','carving','wall'])textures[key]=new T.Texture()
+      const foe=createFoe('court_ember',textures)
+      world.add(mount,foe.root,new T.HemisphereLight(0xffffff,0x666666,2))
+      await Promise.all([skin.start(),foe.skin.start()])
+      check(skin.tier===tier&&foe.skin.tier===tier,'wrong quality')
+      skin.sample(lion?'Guard':'Idle',.2)
+      foe.skin.sample('Idle',.32)
+      foe.skin.reel(.1,.06,.08)
+      foe.root.position.x=.85;mount.position.x=-.85
+      const gear=skin.scene.children.find(o=>o.name.startsWith('Kaeritoge_'))
+      if(!lion){check(gear,'weapon');gear.visible=false}
+      mount.add(new T.Group())
+      const actor=skin.scene,enemy=foe.skin.scene
+      function state(){
+        const rows=[]
+        world.traverse(o=>rows.push([o.id,o.parent?.id,o.visible,o.frustumCulled,o.material?.id,
+          ...o.position,...o.quaternion,...o.scale,...(o.morphTargetInfluences||[])]))
+        return JSON.stringify(rows)
+      }
+      const rt=new T.WebGLRenderTarget(320,180),viewport=new T.Vector4(4,6,306,163)
+      const render=r.render.bind(r)
+      function views(){
+        r.setRenderTarget(null);r.setViewport(0,0,320,180)
+        const camera=new T.PerspectiveCamera(42,16/9,.02,100)
+        const shots=[]
+        for(const x of [-.85,2.1]){
+          camera.position.set(x,1.55,x<0?1.8:4.2);camera.lookAt(x<0?.85:0,1,0)
+          render(world,camera);shots.push(r.domElement.toDataURL())
+        }
+        r.setRenderTarget(rt);r.setViewport(viewport)
+        return shots
+      }
+      const before=views(),original=state()
+      function restored(label){
+        check(state()===original,label+' local pose, order, materials or visibility')
+        check(r.getRenderTarget()===rt&&r.getViewport(new T.Vector4()).equals(viewport),label+' output')
+      }
+      let fault,seen,rush,kick,spirit,mark,wall
+      const error=Error('injected render failure')
+      r.render=(object,camera)=>{
+        if(object.isScene&&object.getObjectById(actor.id)){
+          seen=!!object.getObjectById(enemy.id)&&enemy.visible
+          if(lion){
+            spirit=object.getObjectByName('GoldenLion').visible
+            wall=object.getObjectByName('Airwall').parent.visible
+            mark=wall&&object.getObjectByName('Roar').visible
+          }
+          kick=camera.quaternion.toArray().join(',')
+          if(fault==='abort')controller.abort()
+          if(fault==='throw')throw error
+        }
+        if(object.material?.uniforms?.rush)rush=object.material.uniforms.rush.value
+        return render(object,camera)
+      }
+      let controller=new AbortController(),draws=0
+      const load=(level,target)=>loadPartnerFilm(id,level,r,skin,controller.signal,target)
+      for(const bad of [{root:enemy,height:1.91},{scene:enemy},skin,{skin:foe.skin,height:0}]){
+        await load(1,bad).then(()=>check(false,'accepted invalid target'),e=>check(e instanceof TypeError,'invalid error'))
+        restored('invalid')
+      }
+      controller.abort()
+      await load(1,foe).then(()=>check(false,'aborted load'),e=>check(e.name==='AbortError','abort'))
+      restored('pre-abort')
+      const originalFetch=window.fetch
+      for(const abort of [true,false]){
+        controller=new AbortController()
+        window.fetch=async()=>{
+          if(abort){controller.abort();controller.signal.throwIfAborted()}
+          return new Response(null,{status:503})
+        }
+        try{
+          await load(1,foe).then(()=>check(false,'failed load succeeded'),
+            e=>check(abort?e.name==='AbortError':e.message.includes(lion?'503':'Missing'),'load error'))
+        }finally{window.fetch=originalFetch}
+        restored('failed load')
+      }
+      for(const level of [1,2,3]){
+        controller=new AbortController()
+        const film=await load(level,level===2?foe:foe.skin)
+        for(const motion of [true,false]){
+          const times=[0,...film.cues.map(c=>c.at),...film.segments.flatMap(s=>[s.start,s.end-.00001])]
+          if(lion){
+            for(const f of [480,572,626,645,699,715,840]){
+              const s=film.segments.find(s=>s.first<=f&&f<=s.last)
+              if(s)times.push(s.start+(f-s.first)/(60*s.speed))
+            }
+          }
+          for(const time of times){
+            seen=false
+            check(film.draw(time,motion),'draw')
+            draws++
+            if(film.cues.some(c=>c.at===time))check(seen,'missing real opponent at '+time)
+            if(lion){
+              const f=film.frameAt(time)
+              if(level<3)check(!spirit&&!mark&&f<716,'exclusive lion / portrait at '+f)
+              if(f===480||f===572)check(spirit===(level===3),'lion at '+f)
+              if(f===645||f===715)check(seen&&wall,'missing wall impact at '+f)
+              if(f===840)check(mark,'missing engraving')
+            }
+            if(!motion)check(rush===0,'rush')
+            restored('draw '+time)
+          }
+          check(!film.draw(film.duration,motion)&&!film.draw(-1,motion),'bounds')
+          restored('end')
+        }
+        if(lion&&level===3){
+          film.draw(579/60);check(rush>.11,'normal blur')
+          film.draw(579/60,false);check(rush===0,'reduced blur')
+          film.draw(699/60);const normal=kick
+          film.draw(699/60,false);check(normal!==kick,'plant shake')
+          film.draw(531/60);restored('Guard')
+        }
+        fault='throw'
+        try{film.draw(film.cues[0].at);check(false,'missing exception')}catch(e){if(e!==error)throw e}
+        restored('exception')
+        fault=level===2?'abort':null
+        film.draw(film.cues.at(-1).at)
+        fault=null
+        if(level===2)check(!film.draw(0),'abort during render')
+        film.dispose();film.dispose()
+        check(!film.draw(0),'disposed')
+        restored('skip')
+        check(views().every((v,i)=>v===before[i]),'first/third person return')
+      }
+      rt.dispose();skin.stop();foe.release();r.dispose()
+      return draws
+    },{id,tier})
+    if(errors.length)throw Error(errors.join('\n').slice(0,800))
+    console.log(id,tier,result,'normal/reduced samples, real opponent, two return views')
+    await page.close()
+  }
+}finally{await browser.close()}

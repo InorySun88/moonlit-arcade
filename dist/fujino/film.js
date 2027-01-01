@@ -318,7 +318,7 @@ export async function lionOath(renderer,signal,opponent){
     snap,touch,touch+6,touch+13,etched,end-1].map(i=>i/60)
   const nextPosition=V(),nextRotation=new T.Quaternion()
   const saved=new T.Quaternion(),parentTurn=new T.Quaternion(),tilt=new T.Quaternion()
-  function draw(skin,seconds,audible=false){
+  function draw(skin,seconds,audible=false,motion=true,withLion=true){
     const i=Math.floor(seconds*60+1e-6)
     if(i<0||i>=end)return false
     rise??=pursuit(data,skin)
@@ -371,7 +371,7 @@ export async function lionOath(renderer,signal,opponent){
         camera.rotateY(.061*track)
         camera.rotateX(-.045*track)
       }else if(i>=wide&&i<portrait){
-        const track=fade(i,wide,plant+4),kick=seat<0?0:.051*Math.cos(seat*1.4)*Math.exp(-seat*.49)
+        const track=fade(i,wide,plant+4),kick=!motion||seat<0?0:.051*Math.cos(seat*1.4)*Math.exp(-seat*.49)
         camera.position.set(-2.83+.26*track,1.14-.58*track,23.8+.34*track)
         camera.lookAt(-1.34,.94-.09*track+kick,27.48)
       }else if(!Number.isInteger(source)){
@@ -387,13 +387,13 @@ export async function lionOath(renderer,signal,opponent){
       const focus=target(frame)
       if(focus){other.copy(focus);other.y+=1}
       sparks(frame)
-      trace(f,camera,hip,other,true,i<wide?clock:Math.max(frames[wide-1][4],clock),seat)
+      trace(f,camera,hip,other,true,i<wide?clock:Math.max(frames[wide-1][4],clock),seat,withLion)
       // Hold her pose on the rim while the fracture keeps travelling.
       const glass=i<wide?clock:Math.max(frames[wide-1][4],Math.min(clock,data.touch-1))
       wall(i<touch?glass:frames[rim+Math.min(i,etched)-touch][4],camera,true)
       renderer.localClippingEnabled=true
       renderer.shadowMap.needsUpdate=true
-      view.expose(f,i>=portrait?4.5:head.distanceTo(camera.position),skin.tier==='full')
+      view.expose(f,i>=portrait?4.5:head.distanceTo(camera.position),skin.tier==='full',motion)
     }finally{
       renderer.localClippingEnabled=clip;renderer.shadowMap.needsUpdate=refresh
       target.restore?.()

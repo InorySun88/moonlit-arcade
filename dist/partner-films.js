@@ -1,3 +1,6 @@
+import {practicePose} from './character-model.js'
+import {Vector3,Vector4,Box3} from './vendor/three.js'
+
 // Inclusive display frames in the shipped, retargeted films. Keep the source
 // clocks intact (including hit stops). Cuts enter an existing camera change.
 const films={
@@ -8,10 +11,11 @@ const films={
       [[78,225,1],[347,691,1.1]],
       [[0,691,1]]
     ],
-    // The two volleys, alternate views of the same cut and crater are not
-    // additional physical contacts. Strength describes the image only.
+    // Each projectile starts a new hit reaction. The replay angles and
+    // crater continue the same final cut. Strength describes the image only.
     contacts:[
       [188,'slash','light'],[204,'kick','heavy'],
+      ...[285,292,296,300,303,310,317,322,326,329,332,337].map(f=>[f,'swordWave','light']),
       [363,'slash','light'],[373,'slash','light'],[381,'slash','light'],[389,'slash','heavy'],
       [403,'slash','heavy'],[422,'slash','light'],[431,'slash','light'],[443,'slash','light'],
       [460,'thrust','heavy'],[533,'cleave','heavy']
@@ -20,8 +24,11 @@ const films={
   fujino:{
     fps:60,
     takes:[
-      [[389,530,1.6],[531,579,1],[580,855,1.65]],
-      [[0,162,1],[389,855,1.12]],
+      // Lv1 cuts from the fifth contact's follow-through to the launch.
+      // Lv2 retains the full charge and all three swings. Both stop on
+      // the planted sword, before the portrait cut and wall engraving.
+      [[0,388,1.75],[564,579,1],[580,715,1.65]],
+      [[0,715,1]],
       [[0,855,1]]
     ],
     contacts:[
@@ -53,18 +60,99 @@ export function partnerFilm(id,level){
   return {fps,segments,cues,duration,frameAt}
 }
 
-// Presentation only. The caller owns both actors, playback time and settlement.
-// No audio on these takes. The existing full-length entry points stay unchanged.
+// Both films accept the same loaded character skin, or a battle actor
+// containing that skin. A bare root cannot supply Idle and recoil.
+function checkSkin(skin){
+  if(!skin?.scene?.isObject3D||!skin.scene.parent||typeof skin.sample!=='function'||typeof skin.reel!=='function')
+    throw new TypeError('Expected a mounted character skin with scene, sample and reel')
+}
+function borrow(skin,clip){
+  const actor=skin.scene
+  const sampler=clip&&skin.filmSampler?.(clip)
+  return {skin:sampler||skin,actor,draw(render){
+    checkSkin(skin)
+    if(skin.scene!==actor)throw new Error('Partner film actor changed')
+    const parent=actor.parent,index=parent.children.indexOf(actor),visible=actor.visible
+    const restore=practicePose(actor)
+    try{
+      actor.visible=true
+      return render()
+    }finally{
+      sampler?.reset()
+      restore()
+      actor.visible=visible
+      if(actor.parent!==parent)parent.add(actor)
+      const current=parent.children.indexOf(actor)
+      if(current!==index){
+        parent.children.splice(current,1)
+        parent.children.splice(index,0,actor)
+      }
+      actor.updateWorldMatrix(true,true)
+    }
+  }}
+}
+
+// Presentation only. The caller owns playback time and settlement. All loans
+// end synchronously on each draw, even if the caller skips or aborts mid-shot.
 export async function loadPartnerFilm(id,level,renderer,skin,signal,foe){
   const take=partnerFilm(id,level),lion=id==='fujino'
+  signal.throwIfAborted()
+  checkSkin(skin)
+  if(skin.scene.userData.cast?.id!==id)throw new TypeError('Wrong partner skin')
+  const enemy=foe?.skin??foe
+  if(enemy!=null){
+    checkSkin(enemy)
+    let hasMesh=false
+    enemy.scene.traverse(o=>{
+      if(!o.isMesh)return
+      hasMesh=true
+      if(lion&&!o.material?.emissive?.isColor)throw new TypeError('Unsupported opponent material')
+    })
+    if(!hasMesh)throw new TypeError('Missing opponent mesh')
+    if(enemy.scene.getObjectById(skin.scene.id)||skin.scene.getObjectById(enemy.scene.id))
+      throw new TypeError('Partner and target must be separate actors')
+  }
+  if(foe?.height!==undefined&&(!Number.isFinite(foe.height)||foe.height<=0))
+    throw new TypeError('Invalid target height')
+  const hero=borrow(skin,lion?'Oathbreaker':null)
+  const rival=enemy==null?null:borrow(enemy,lion?'Idle':null)
+  let target
+  if(rival&&!lion){
+    const height=foe.height??new Box3().setFromObject(rival.actor,true).getSize(new Vector3()).y
+    if(!Number.isFinite(height)||height<=0)throw new TypeError('Invalid target height')
+    target={root:rival.actor,height}
+  }
   const film=lion
-    ?await (await import('./fujino/film.js')).lionOath(renderer,signal,foe)
-    :await (await import('./tsubaki-flurry.js')).thornFlurry(skin.tier==='lite',!!foe,signal,false)
-  return {...take,dispose:film.dispose,draw(seconds,motion=true){
+    ?await (await import('./fujino/film.js')).lionOath(renderer,signal,rival?.skin)
+    :await (await import('./tsubaki-flurry.js')).thornFlurry(skin.tier==='lite',!!target,signal,false)
+  let closed=false,drawing=false
+  function dispose(){
+    if(closed)return
+    closed=true
+    signal.removeEventListener('abort',dispose)
+    if(!drawing)film.dispose()
+  }
+  if(signal.aborted){dispose();signal.throwIfAborted()}
+  signal.addEventListener('abort',dispose,{once:true})
+  const viewport=new Vector4()
+  return {...take,dispose,draw(seconds,motion=true){
     const frame=take.frameAt(seconds)
-    if(frame===null)return false
-    if(lion)return film.draw(skin,frame/take.fps,false)
-    film.render(renderer,skin.scene,foe,frame,motion)
-    return true
+    if(closed||drawing||frame===null)return false
+    const output=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel()
+    renderer.getViewport(viewport)
+    function render(){
+      if(lion)return film.draw(hero.skin,frame/take.fps,false,motion,level===3)
+      film.render(renderer,hero.actor,target,frame,motion)
+      return true
+    }
+    drawing=true
+    try{
+      return hero.draw(()=>rival?rival.draw(render):render())
+    }finally{
+      drawing=false
+      renderer.setRenderTarget(output,face,mip)
+      renderer.setViewport(viewport)
+      if(closed)film.dispose()
+    }
   }}
 }

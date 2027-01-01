@@ -15,6 +15,7 @@ import {storyCourtPoints} from './dist/workshop-story-route.js'
 import {workshopScenes,workshopBeforeCue} from './dist/workshop-story-scenes.js'
 import {workshopBeastLocked,readWorkshopStory,plazaMeet,nearPlazaMeet} from './dist/workshop-story-state.js'
 import {dodge} from './dist/workshop-story-terrain.js'
+import {approachBank,endBankX,checkClosedBank,checkOpenTree} from './test-court-rift-bank.mjs'
 import * as T from './dist/vendor/three.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
@@ -191,6 +192,13 @@ assert.match(j.prompt(),/屋顶/);assert.match(j.bossReason(),/屋顶/)
 assert(!j.interact().ok&&!j.state.battle&&!j.state.bosses['0:26']&&!j.state.relics.includes('月影钥匙'))
 assert(j.save(p,0));continueAt();j.enter(p,0);assert(!j.interact().ok&&!j.state.battle)
 db.set(saveSlot(mode),beforeMeeting);j=boot();mount();p=j.begin();j.enter(p,0)
+// The old undamaged road can be traversed before the first shot, but doing so
+// never opens the permanent oak or permits an early Moonbreaker challenge.
+{
+ const q=at(approachBank.x,approachBank.z)
+ j.map.walk(q,-5.85,0,.29,j.guardBoundary);assert(Math.abs(q.x-endBankX)<.01)
+ assert(!j.map.curtain.tree.open&&!j.state.bosses['0:26'])
+}
 approach(85,plazaMeet.cell);assert(!j.workshopPending)
 assert(walkTo(plazaMeet.approachX,plazaMeet.approachZ));j.enter(p,0)
 assert(nearPlazaMeet(j.map.at(p.x,p.z,p.y).id,p))
@@ -234,11 +242,32 @@ function assertRadar(m,t,tree,points){
  for(const q of points){const dx=(q.x-p.x)*scale,dz=(q.z-p.z)*scale;expected.push([dx,dz]);if(Math.hypot(dx,dz)>90)break}
  assert.deepEqual(strokes,expected,'actual minimap must draw the same remaining bent path, not grid centres')
 }
-let radarAfterSave=false
+let radarAfterSave=false,steppedOntoBank=false
 for(let k=0;k<1000&&!j.workshopPending;k++){
  const m=j.map,t=m.at(p.x,p.z,p.y),target=wallTarget(m,j.state,t)
  assert.equal(target.cell,56,'must guide to real outer entrance')
  if(!way||way.storyMap!==m){way=wallDirections(m,target);way.storyMap=m;assert.equal(m.routeTarget(),target);assert.deepEqual([...mainRoad(m)],[85])}
+ if(t.cell===54&&!steppedOntoBank){
+   steppedOntoBank=true
+   const centreline={...p},doors=structuredClone(j.state.roomExploration.wallDoors)
+   assert(walkTo(approachBank.x,approachBank.z));j.enter(p,0)
+   checkClosedBank(m,j.guardBoundary)
+   assert(walkTo(endBankX,approachBank.z));j.enter(p,0)
+   assert.equal(m.at(p.x,p.z,p.y).cell,51)
+   // A manually steered step onto the rock is a legal save, not blanket
+   // permission to warp to the centre of the tree tile or the opposite shore.
+   assert(restoreCell(m,p));assert(!restoreCell(m,{x:0,y:0,z:-448.4}))
+   assert.match(j.travelReason(0,{x:0,y:0,z:-440.8}),/放倒老树/)
+   assert(j.save(p,0));continueAt()
+   assert.equal(j.map.at(p.x,p.z,p.y).cell,51)
+   assert.equal(j.workshopStory.phase,6);assert(!j.workshopPending&&!j.state.battle)
+   assert.deepEqual({...j.state.roomExploration.wallDoors},doors)
+   const pass=wallDirections(j.map,j.map.curtain.storyEntrance.cell).get(j.map.at(p.x,p.z,p.y))
+   assert(storyCourtPoints(pass,p)?.length,'standing on the stone must retain physical minimap guidance')
+   assert(walkTo(approachBank.x,approachBank.z));j.enter(p,0)
+   assert(walkTo(centreline.x,centreline.z));j.enter(p,0)
+   continue
+ }
  const path=way.get(t),points=storyCourtPoints(path,p)
  assert(points?.length,'guide cannot drop from the real supported path '+t.cell)
  const aim=wallAim(p,t,path.to,path);assert.deepEqual(aim,points[0])
@@ -252,7 +281,7 @@ for(let k=0;k<1000&&!j.workshopPending;k++){
   assert(j.save(p,0));continueAt();assert.equal(j.workshopStory.phase,6);assert(j.workshopStory.juzoArrived);reloaded=true
  }
 }
-assert(reloaded&&radarAfterSave&&walked>38&&walked<55,'curved guided route must be physically meaningful '+walked)
+assert(steppedOntoBank&&reloaded&&radarAfterSave&&walked>38&&walked<55,'curved guided route must be physically meaningful '+walked)
 assert(course.size>=6,'the displayed route must bend around real cells')
 assert.equal(j.workshopPending,'astrology-front-strike');console.log(mode,'real arrow + minimap path from 85:34 to 85:56:',walked.toFixed(3),'m via',Array.from(course).join('→'),', Continue passed')
 finish('astrology-front-strike')
@@ -330,6 +359,8 @@ assert(!w2.tree.open&&w2.storyEntrance.storyRubble)
 d.reach(w2.clock.back);assert.equal(d.at().id,26);assert.equal(d.at().cell,7)
 assert(j.save(p,0));continueAt();w2=j.map.curtain;assert(w2.clock.open&&w2.storyEntrance.storyRubble&&!w2.tree.open)
 assert.equal(j.map.at(p.x,p.z,p.y).id,26)
+d=drive(j,p);d.reach(w2.tree.trigger);assert(j.interact().ok&&w2.tree.open)
+checkOpenTree(j.map,j.guardBoundary)
 console.log(mode,'actual first fork, no rescue, central reunion, first boss and optional sighting, normal/early 773 switch, staged impacts and Continue, Juzo arrival, original fixed guard, wall drop, optional lookout, chart cart and rear gate to 26:7 passed')
 
 // Migration must not infer a reunion, undo a projectile, discard real loot,

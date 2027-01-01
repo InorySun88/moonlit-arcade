@@ -14,6 +14,7 @@ import {storyCourtPoints} from './dist/workshop-story-route.js'
 import {fujinoAdvice} from './dist/awakening.js'
 import {drive} from './check-workshop-ruins.mjs'
 import {clearChartCart} from './check-wall.mjs'
+import {approachBank,endBankX} from './test-court-rift-bank.mjs'
 import {readPainter} from './dist/district-painters.js'
 await readPainter(1)
 const {G,createJourney,saveSlot}=await import('./dist/rpg.js')
@@ -188,17 +189,26 @@ export function checkWorkshopLegacyBoss(mode,mountMap){
   noReplay();continueHere();noReceipts(state,phase)
   let w=j.map.curtain
   if(phase===6){
-   const entrance=w.storyEntrance.cell
+   let entrance=w.storyEntrance.cell
    if(kind==='paid-second-shot-applied'){
     assert.equal(wallTarget(j.map,j.state,j.map.at(p.x,p.z,p.y)),entrance)
-    const tree=wallDirections(j.map,entrance)
+    let tree=wallDirections(j.map,entrance),bank=false
     let steps=0
     while(j.map.at(p.x,p.z,p.y)!==entrance&&steps++<900){
-     const tile=j.map.at(p.x,p.z,p.y),path=tree.get(tile),points=storyCourtPoints(path,p)
+     const tile=j.map.at(p.x,p.z,p.y)
+     if(!bank&&tile.cell===54){
+      bank=true;const onRoute={...p}
+      segment(approachBank.x,approachBank.z);segment(endBankX,approachBank.z)
+      assert.equal(j.map.at(p.x,p.z,p.y).cell,51);continueHere()
+      noReceipts(state,phase);w=j.map.curtain;entrance=w.storyEntrance.cell;tree=wallDirections(j.map,entrance)
+      assert(!w.tree.open);segment(approachBank.x,approachBank.z);segment(onRoute.x,onRoute.z)
+      continue
+     }
+     const path=tree.get(tile),points=storyCourtPoints(path,p)
      assert(points?.length,'legacy split needs real detour')
      const q=wallAim(p,tile,path.to,path);assert(q);step(q.x,q.z)
     }
-    assert(steps>300&&steps<900,'legacy split did not take the actual winding route')
+    assert(bank&&steps>300&&steps<900,'legacy split did not take the actual winding route')
    }
    const c=w.clock;plan(c.trigger.x,c.trigger.z);assert(j.interact().ok&&c.open)
   }else{

@@ -1,4 +1,4 @@
-import {impactHeight} from './court-impact.js'
+import {impactHeight,southBankHeight} from './court-impact.js'
 import {storyFacadeKind,storyFacadeHeight} from './workshop-story-building-damage.js'
 import {storyCourt,storyFront,storyHall,storyTerrain,storyCrater,storyHallMasonry,storyAscentMasonry,storyRescueMasonry,storyRescueFloor,storyRescueClear} from './workshop-story-terrain.js'
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
@@ -362,7 +362,8 @@ export function buildMap(spec,previousForge=false){
     const deck=clockFrame?.at(x,z,y)
     if(deck&&!eye&&!clockFrame.at(x,z,y,r)&&(!deck.cell||Math.abs(z-deck.cell.z)>half))return false
     if(!deck&&curtain?.ruins&&eye<.001&&unsupported(baseAt(x,z,y),x,z,y)&&!(from&&unsupported(baseAt(from.x,from.z,from.y),from.x,from.z,from.y)))return false
-    if(curtain&&baseAt(x,z,y)?.log&&(!curtain.tree.open||abs(x)+r>1.36))return false
+    if(curtain&&baseAt(x,z,y)?.log&&(!curtain.tree.open||abs(x)+r>1.36)&&
+      (!chapter?.road||southBankHeight(x,z,r)===undefined))return false
     if(deckHeight(x,z,y)!==undefined){
       for(const [a,b] of dirs){
         const u=x+a*r,v=z+b*r
@@ -416,7 +417,16 @@ export function buildMap(spec,previousForge=false){
         return lerp(step.h,base,tread&&!step.rubble&&!step.ruinRamp?Math.floor(t*step.count)/step.count:t)
       }
     }
-    if(curtain?.ruins&&(tile?.id===85||tile?.courtDeck))return impactHeight(x,z,chapter?.split!==false)
+    if(curtain?.ruins&&(tile?.id===85||tile?.courtDeck)){
+      if(chapter?.road&&tile.log&&!(tile.log.open&&abs(x)<=1.36)){
+        const bank=southBankHeight(x,z)
+        // The felled oak has a flat walk strip and a tapered shoulder.
+        // Join its old foot plane only over real stone beneath the bark;
+        // this must not extend the 1.36 m half-width out over empty air.
+        if(bank!==undefined)return tile.log.open?bank*clamp((abs(x)-1.36)/(2.17-1.36)):bank
+      }
+      return impactHeight(x,z,chapter?.split!==false)
+    }
     return tile?.h??0
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])

@@ -10,7 +10,7 @@ import {saveSlot} from './dist/save-slots.js'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const mode=process.argv.includes('all-cards')?'all-cards':'challenge',slot=saveSlot(mode)
 const full=process.argv.includes('--full'),id=process.argv.includes('--fujino')?'partner_fujino':'partner_tsubaki',end=process.argv.includes('--finish'),fault=process.argv.includes('--fail'),target=process.argv.find(x=>x.startsWith('--target='))?.slice(9),out=process.env.PARTNER_EVIDENCE
-const exitEarly=process.argv.includes('--exit'),quick=process.argv.includes('--quick')
+const exitEarly=process.argv.includes('--exit'),quick=process.argv.includes('--quick'),buff=process.argv.includes('--buff')
 const tmp=mkdtempSync(join(tmpdir(),'moonlit-assist-test-')),file=join(tmp,'continue.json')
 const dir=fileURLToPath(new URL('.',import.meta.url)),root=join(dir,'dist')
 const run=spawnSync(process.execPath,[join(dir,'check-party-assists.mjs'),mode,'--fixture',file],{cwd:dir,stdio:'inherit',env:process.env})
@@ -42,6 +42,14 @@ if(target){
   j.begin();assert.equal(j.state.battle?.enemies[0]?.monsterId,target,'stage did not Continue')
   assert.equal(j.state.battle.assistCharge,100);j.suspend()
 }
+// The genuine journey fixture earns its meter. This optional, staged stress
+// variant supplies an existing legal active 蓄阳 state (not a claim that this
+// early route unlocks 双刀) to exercise actual Continue + buffed damage.
+if(buff){
+  const snap=JSON.parse(saved),b=snap.state.battle
+  b.sunAttack={percent:100,until:b.turn}
+  saved=JSON.stringify(snap)
+}
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp'}
 const banned=/(^|\/)(music|audio|bgm|soundtracks?)(\/|$)|\.(mp[234]|m4[av]|wav|aac|flac|ogg|opus|webm|midi?)$/i
 const server=createServer((req,res)=>{
@@ -72,8 +80,11 @@ try{
   await ctx.route('**/duel.js',async r=>{const res=await r.fetch(),src=await res.text(),m='const k=clip.kind,span=clip.span,q=clamp(age/span)';assert(src.includes(m));await r.fulfill({response:res,body:src.replace(m,m+';window.combatInput=active&&!locked')})})
   await ctx.route('**/partner-combat-film.js',async r=>{const res=await r.fetch();let src=await res.text()
     const probe=(a,b)=>{assert(src.includes(a),a);src=src.replace(a,b)}
-    probe('j.foe=opponent(foe,mark.e,mark.p.film)','j.foe=opponent(foe,mark.e,mark.p.film);window.movieProof={source:foe.id,key:foe.key,unit:mark.e.instanceId,actor:mark.p.film,tier:j.tier,attached:j.foe.source===foe.root||!!foe.root.getObjectById(j.foe.source.id),size:j.foe.dimensions.toArray(),frames:[]}')
-    probe('j.next++;hit(next)','j.next++;hit(next);window.movieProof.frames.push([next.partnerAt,next.target,next.hp||0]);if(window.captureRealContact&&!window.contactPNG)window.contactPNG=renderer.domElement.toDataURL()')
+    probe('j.foe=opponent(foe,mark.e,mark.p.film)','j.foe=opponent(foe,mark.e,mark.p.film);window.movieProof={source:foe.id,key:foe.key,unit:mark.e.instanceId,actor:mark.p.film,tier:j.tier,attached:j.foe.source===foe.root||!!foe.root.getObjectById(j.foe.source.id),size:j.foe.dimensions.toArray(),frames:[],finishers:[]}')
+    probe('j.next++;hit(next)',`const terminal=j.mark.p.film==='tsubaki'&&[637,660].find(f=>Math.abs(next.partnerAt-f/30)<1e-9),meter=terminal&&[...document.querySelectorAll('[data-hp]')].find(n=>n.dataset.hp===next.target)?.querySelector('b'),oldHp=meter?Number(meter.textContent):null;
+    j.next++;hit(next);window.movieProof.frames.push([next.partnerAt,next.target,next.hp||0]);
+    if(terminal){const label=document.querySelector('#numbers')?.lastElementChild;window.movieProof.finishers.push({frame:terminal,raw:next.raw,damage:next.hp||0,oldHp,newHp:meter?Number(meter.textContent):null,number:label?.lastChild?.textContent,visible:!!label&&label.getBoundingClientRect().width>0});if(window.captureRealContact)(window.finisherPNG??={})[terminal]=renderer.domElement.toDataURL()}
+    if(window.captureRealContact&&!window.contactPNG)window.contactPNG=renderer.domElement.toDataURL()`)
     await r.fulfill({response:res,body:src})
   })
   await ctx.addInitScript(([k,v])=>{if(location.protocol==='http:'&&!localStorage.getItem(k))localStorage.setItem(k,v)},[slot,saved])
@@ -85,10 +96,10 @@ try{
     await p.locator('#configBtn').click();await p.selectOption('#quality',full?'2':'0');await p.locator('#resume').click();await p.locator('#play').click()
     await p.locator('#battle:not([hidden]) .assistDock').waitFor();console.log('real battle HUD visible');await alive()}
   const state=()=>p.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k)).state,b=s.battle
-    return {rng:s.rng,kills:s.metrics.kills,hp:s.hp,choice:s.assistChoice,wave:b?.wave,g:b?.assistCharge,sel:b?.enemies[b.enemyIndex].instanceId,target:b?.enemies[b.enemyIndex].monsterId,
+    return {rng:s.rng,kills:s.metrics.kills,hp:s.hp,atk:s.atk,buff:b?.sunAttack?.until>=b?.turn?b.sunAttack.percent:0,obsidian:b?.obsidian||0,lotus:b?.lotusAttack||0,choice:s.assistChoice,wave:b?.wave,g:b?.assistCharge,bank:s.assistReserve,sel:b?.enemies[b.enemyIndex].instanceId,target:b?.enemies[b.enemyIndex].monsterId,
       units:b?.enemies.map(e=>[e.instanceId,e.hp,e.violet||0,e.maxhp,e.monsterId]),pack:JSON.stringify([b?.turn,b?.energy,b?.heat,b?.heatUsed,b?.hand,b?.draw,b?.discard])}},slot)
   const btn=p.locator('[data-act=partyAssist]');await enter();const before=await state();console.log('entered',mode,id,full?'full':'lite',before.target,before.g)
-  assert.equal(before.g,100);await p.locator('.assistKit summary').click()
+  assert.equal(before.g,100);assert.equal(before.bank,0);assert.equal(await p.locator('.assistDock .assistMeter').getAttribute('aria-valuenow'),'100');if(buff)assert.equal(before.buff,100);await p.locator('.assistKit summary').click()
   await p.locator('[data-assist-owner]').selectOption(id)
   if(await p.locator('.assistKit').getAttribute('open')!==null)await p.locator('.assistKit summary').click()
   await p.waitForFunction(id=>document.querySelector('.assistDock')?.dataset.owner===id,id)
@@ -108,7 +119,7 @@ try{
   await btn.click()
   await p.locator('#battle.partnerFilm').waitFor({timeout:150000})
   const committed=await state(),proof=await p.evaluate(()=>window.movieProof)
-  assert.equal(committed.g,0);assert.equal(committed.pack,before.pack);assert.equal(proof.key,before.sel);assert.equal(proof.unit,before.sel);assert.equal(proof.attached,true);assert.equal(proof.tier,full?'full':'lite');assert.equal(proof.source,before.target)
+  assert.equal(committed.g,0);assert.equal(committed.bank,0);assert.equal(committed.pack,before.pack);assert.equal(proof.key,before.sel);assert.equal(proof.unit,before.sel);assert.equal(proof.attached,true);assert.equal(proof.tier,full?'full':'lite');assert.equal(proof.source,before.target)
   if(process.argv.includes('--kill')){
     assert.equal(committed.wave,before.wave+1);assert.notEqual(committed.sel,before.sel)
     assert.equal(committed.units.length,1);assert(committed.units[0][3]>0);assert.equal(committed.units[0][1],committed.units[0][3],'fresh wave must keep full HP')
@@ -123,10 +134,38 @@ try{
   }
   const rows=await p.evaluate(()=>window.movieProof.frames);assert(rows.every(q=>q[1]===before.sel))
   if(process.argv.includes('--kill'))assert.equal(rows.length,1)
-  if(end&&!process.argv.includes('--kill'))assert.equal(rows.length,id==='partner_tsubaki'?24:8)
+  if(end&&!process.argv.includes('--kill')){
+    assert.equal(rows.length,id==='partner_tsubaki'?26:8)
+    const finishers=await p.evaluate(()=>window.movieProof.finishers)
+    if(id==='partner_tsubaki'){
+      assert.deepEqual(finishers.map(e=>e.frame),[637,660])
+      const initial=before.units.find(u=>u[0]===before.sel)[1]
+      const settled=committed.units.find(u=>u[0]===before.sel)[1]
+      assert.equal(settled,initial-rows.reduce((sum,q)=>sum+q[2],0))
+      for(const e of finishers){
+        // The genuinely earned fixture is a surviving ordinary boss:
+        // both tail hits must be positive. Explicit stress targets may
+        // legally absorb hits or have a phase HP floor.
+        if(!target)assert(e.damage>0)
+        assert(e.visible)
+        if(e.damage>0)assert.equal(Number(e.number),e.damage,'real damage float matches the rule settlement')
+        if(e.raw!=null){
+          const attack=Math.round(before.atk*(1+(before.buff+before.obsidian+before.lotus)/100))
+          assert(Math.abs(e.raw-attack*(e.frame===637?3:4.8))<1e-8,'terminal hit takes effective ATK once')
+        }
+        assert.equal(e.oldHp-e.newHp,e.damage,'real HP HUD settles this hit')
+        assert.equal(e.newHp,initial-rows.filter(q=>q[0]<=e.frame/30).reduce((sum,q)=>sum+q[2],0))
+      }
+      if(out)for(const [frame,png] of Object.entries(await p.evaluate(()=>window.finisherPNG))){
+        assert(png?.startsWith('data:image/png;base64,'))
+        writeFileSync(out+'/'+mode+'-'+proof.actor+'-'+proof.tier+'-'+proof.source+'-F'+frame+'.png',Buffer.from(png.split(',')[1],'base64'))
+      }
+      console.log('Actual final contact HUD',JSON.stringify(finishers))
+    }else assert.deepEqual(finishers,[])
+  }
   if(!quick||exitEarly){
     // Reload while the film is still on screen, or Continue after a full/skip.
-    await enter();assert.deepEqual(await state(),committed);assert.equal(await btn.getAttribute('aria-disabled'),'true')
+    await enter();assert.deepEqual(await state(),committed);assert.equal(await btn.getAttribute('aria-disabled'),'true');assert.equal(await p.locator('.assistDock .assistMeter').getAttribute('aria-valuenow'),'0')
   }
   if(fault)assert.equal(failed,2)
   assert.deepEqual(errors,[]);console.log('PASS actual combat button and selected target',JSON.stringify({rows,enemy:proof.source,chosen:id,mode,full,finish:end,exitEarly,continued:!quick||exitEarly}))

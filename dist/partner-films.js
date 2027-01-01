@@ -14,8 +14,9 @@ const films={
       [[78,225,1],[347,691,1.1]],
       [[0,691,1]]
     ],
-    // Each projectile starts a new hit reaction. The replay angles and
-    // crater continue the same final cut. Strength describes the image only.
+    // Each projectile starts a new hit reaction. Keep the approved gallery
+    // contact markers intact; combat Lv3 also settles landing and the final
+    // blast as separate hits during this same film.
     contacts:[
       [188,'slash','light'],[204,'kick','heavy'],
       ...[285,292,296,300,303,310,317,322,326,329,332,337].map(f=>[f,'swordWave','light']),
@@ -42,15 +43,17 @@ const films={
   }
 }
 
-export function partnerFilm(id,level){
+export function partnerFilm(id,level,combat=false){
   if(!Object.hasOwn(films,id)||!Number.isInteger(level)||level<1||level>3)
     throw new RangeError('Unknown partner film')
   const {fps,takes,contacts}=films[id]
+  const activeContacts=combat&&id==='tsubaki'&&level===3
+    ?[...contacts,[637,'groundImpact','heavy'],[660,'finishBlast','heavy']]:contacts
   const cues=[]
   let duration=0
   const segments=takes[level-1].map(([first,last,speed])=>{
     const start=duration,rate=fps*speed
-    for(const [frame,move,strength] of contacts)if(frame>=first&&frame<=last)
+    for(const [frame,move,strength] of activeContacts)if(frame>=first&&frame<=last)
       cues.push({frame,move,strength,at:start+(frame-first)/rate})
     duration+=(last-first+1)/rate
     return {first,last,speed,start,end:duration}
@@ -97,8 +100,8 @@ function borrow(skin,clip){
 
 // Presentation only. The caller owns playback time and settlement. All loans
 // end synchronously on each draw, even if the caller skips or aborts mid-shot.
-export async function loadPartnerFilm(id,level,renderer,skin,signal,foe){
-  const take=partnerFilm(id,level),lion=id==='fujino'
+export async function loadPartnerFilm(id,level,renderer,skin,signal,foe,combat=false){
+  const take=partnerFilm(id,level,combat),lion=id==='fujino'
   signal.throwIfAborted()
   checkSkin(skin)
   if(skin.scene.userData.cast?.id!==id)throw new TypeError('Wrong partner skin')

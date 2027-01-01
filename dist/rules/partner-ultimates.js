@@ -6,11 +6,11 @@ export const partners={
       [[188,20],[204,32]],
       [[285,8],...[292,296,300,303,310,317,322,326,329,332].map(f=>[f,6]),[337,12]],
       [[363,17],[373,17],[381,17],[389,32],[403,32]],
-      [[422,17],[431,17],[443,17],[460,39]],[[533,83]]
+      [[422,17],[431,17],[443,17],[460,39]],[[533,83],[637,300],[660,480]]
     ]},
   partner_fujino:{id:'partner_fujino',name:'藤乃 · 狮誓破阵',film:'fujino',
     unlock:s=>s.roomExploration?.wallDoors?.breach===true,
-    groups:[[[139,45],[195,55]],[[241,30],[285,62]],[[366,50]],[[531,32],[548,34]],[[572,112]]]}
+    groups:[[[139,129],[195,157]],[[241,86],[285,177]],[[366,143]],[[531,91],[548,97]],[[572,320]]]}
 }
 const permits=new WeakMap()
 export function partnerMark(s,id){
@@ -36,7 +36,11 @@ export function partnerUse(G,s,p,permit){
   if(!prepared||prepared.mark.p!==p||!prepared.mark.live(s))return {ok:false,reason:'当前目标或伙伴演出尚未就绪'}
   permits.delete(permit)
   const {mark:{e},cues}=prepared,b=s.battle,lockedWave=b.wave
-  const source='assist:'+p.id,card={id:p.id,name:p.name},budget={sum:0,paid:0}
+  // Snapshot the player's effective ATK at commitment, not at asynchronous
+  // film preflight. Equipment ATK is already in this stat; the separate
+  // manually played card-damage affix does not apply to assists.
+  const attack=G.actorAtk(s),total=p.groups.flat().reduce((sum,[,weight])=>sum+weight,0)
+  const source='assist:'+p.id,card={id:p.id,name:p.name},budget={sum:0,paid:0,total}
   let i=0
   b.assistCharge=0
   b.events.push({type:'partner-start',id:p.id,target:e.instanceId,wave:lockedWave,turn:b.turn})
@@ -46,7 +50,7 @@ export function partnerUse(G,s,p,permit){
     for(const [,weight] of rows){
       if(b.enemies[b.enemyIndex]!==e||b.wave!==lockedWave||e.hp<=0||b.hp<=0)break
       const n=b.events.length
-      G.damageEnemy(s,s.atk*weight/100,'physical',{source,assist:true,card,
+      G.damageEnemy(s,attack*weight/100,'physical',{source,assist:true,card,
         hit:i+1,hits:cues.length,partner:{window,budget,weight}})
       for(let j=n;j<b.events.length;j++)if(b.events[j].target===e.instanceId&&['damage','evade'].includes(b.events[j].type))
         Object.assign(b.events[j],{source,partnerAt:cues[i],partnerGroup:group+1,hit:i+1})

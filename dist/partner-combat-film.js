@@ -36,7 +36,7 @@ export function partnerStage({renderer,state,actor,eligible,changed,motion,
       if(skin&&!skin.scene&&valid(j))await (skin.pending||foe.refreshSkin?.())
       if(!ready||j.hero.tier!==j.tier||!valid(j))throw Error('演员未就绪或目标已更换')
       j.foe=opponent(foe,mark.e,mark.p.film)
-      const take=await film(mark.p.film,3,renderer,j.hero,j.controller.signal,j.foe)
+      const take=await film(mark.p.film,3,renderer,j.hero,j.controller.signal,j.foe,true)
       if(!valid(j)){take.dispose();throw Error('目标已更换')}
       j.take=take
       // Fail closed before touching the meter, rewards, RNG or save.

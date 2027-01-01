@@ -637,7 +637,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         trip.choose(e.target.value);s=trip.state
         $('tipLine').textContent=practiceTip()
         selection=-1;queued=null;demo=false
-        duel.equip(trip.style)
+        duel.equipNewPractice(trip.style)
         $('explain').hidden=true
         chain()
         status()
@@ -1470,7 +1470,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(free)trip.choose(trip.style)
     else trip.deal(custom)
     s=trip.state
-    duel.equip(trip.style)
+    duel.equipNewPractice(trip.style)
     hud.classList.toggle('training',free)
     hud.classList.toggle('trial',!free)
     $('tipLine').textContent=practiceTip()

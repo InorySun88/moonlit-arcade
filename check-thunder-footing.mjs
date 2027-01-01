@@ -1,6 +1,7 @@
 // Same dispatch -> cues -> live Three.js scene as the game. A coloured afterimage is not a battle mark.
 import assert from 'node:assert/strict'
-export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel}){
+import {Raycaster,Vector3} from './dist/vendor/three.js'
+export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,camera,practice}){
   const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
   let time=0
   function run(mode,{air=false,crowd=false,wave=false,skip=false,compact=false}={}){
@@ -51,6 +52,24 @@ export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel})
    const end=x.position.clone(),rear=(end.x-mark.x)*Math.sin(yaw)+(end.z-mark.z)*Math.cos(yaw)
    assert(rear<-.20,'stays behind the original facing instead of retracting ('+rear+')')
    assert(d(old,end)>1.0,'position really changed')
+   assert(Math.abs(end.y-old.y)<.005,'the planted combat foot does not inherit an airborne height')
+   if(crowd&&!compact){
+     // The old static gallery camera still contained both origins on screen,
+     // yet looked through the actual enemy mesh to reach the player's torso.
+     scene.updateMatrixWorld(true)
+     const head=hero.head.getWorldPosition(new Vector3()),chest=head.clone().lerp(end,.43)
+     const dir=chest.clone().sub(camera.position),length=dir.length()
+     const ray=new Raycaster(camera.position,dir.normalize(),0,length-.06)
+     const covers=ray.intersectObject(enemy,true).some(({object})=>{
+       for(let o=object;o;o=o.parent)if(!o.visible)return false
+       return true
+     })
+     assert(!covers,'a planted rear mark must be visible past the enemy mesh')
+     const foeChest=mark.clone().add(new Vector3(0,1.02,0))
+     for(const point of [head,chest,foeChest]){
+       point.project(camera);assert(Math.abs(point.x)<.95&&Math.abs(point.y)<.95&&point.z<1,'both combatants stay on camera')
+     }
+   }
    assert(d(finish,end)<.25||skip,'no return on handoff to idle')
    const dy=Math.atan2(mark.x-end.x,mark.z-end.z)-x.rotation.y
    if(!wave)assert(Math.cos(dy)>.975,'the body turned to face its target')
@@ -95,10 +114,41 @@ export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel})
    }
    if(compact)duel.switchView()
    duel.close()
+   if(crowd&&!compact){
+     // Begin a separate boss encounter in the SAME theatre. The old gallery
+     // mark and its camera must not survive the encounter boundary.
+     const j2=createJourney(world,map,null,222,mode);j2.begin();j2.state.node=26
+     assert(G.startBattle(j2.state,{zone:0,node:26,type:'主Boss',roomBossId:'lord_0',monsters:['lord_0']}).ok)
+     duel.begin(hud,j2);duel.skip();settle()
+     assert(Math.abs(x.position.x-end.x)>50&&x.position.y===0&&x.position.z>0,'fresh arena and normal front mark')
+     assert(Math.abs(camera.position.x-x.position.x)<15,'camera has left the previous arena')
+     duel.close()
+   }
    return rear
   }
   const rows=[run('all-cards',{air:true,crowd:true}),run('challenge',{compact:true}),run('all-cards',{wave:true}),run('challenge',{skip:true})]
   console.log('迅雷: live rear & turn, follow-up, airborne pursuits, wave/skip, both rules modes:',rows.map(x=>x.toFixed(3)).join(', '),'m')
+  // Practice reuses this theatre: a new combat object is not another turn.
+  // Use its actual fixed hand and its real fresh trial, including free redeal.
+  const owner=G.newGame(369,'all-cards'),drill=practice(owner,'katana')
+  drill.choose('oboro')
+  const quiet=new Proxy({},{get:()=>()=>{}}),step=()=>duel.update(time+=1/90,1/90)
+  duel.begin(quiet,drill);duel.skip();for(let n=0;n<60;n++)step()
+  const front=hero.root.position.clone()
+  for(const again of [()=>drill.deal(),()=>drill.choose('oboro')]){
+    // Return to the fixed hand as a player would, then move behind the dummy.
+    if(!drill.state.battle.freePractice){drill.choose('oboro');duel.equipNewPractice(drill.style)}
+    const b=drill.state.battle,i=b.hand.findIndex(c=>G.katana.origin(drill.state,c)==='katana_thunder')
+    assert(i>=0);const act={type:'play',index:i},r=drill.dispatch(act);assert(r.ok,r.reason)
+    duel.run(r.events,act);for(let n=0;duel.locked&&n<1200;n++)step()
+    assert(front.distanceTo(hero.root.position)>2,'through-cut planted a different mark')
+    again();assert.notEqual(drill.state.battle,b)
+    const fresh=JSON.stringify(drill.state)
+    duel.equipNewPractice(drill.style);for(let n=0;n<80;n++)step()
+    assert(hero.root.position.distanceTo(front)<.04,'new trial/fixed hand starts on front mark')
+    assert.equal(JSON.stringify(drill.state),fresh,'resetting the theatre cannot redeal or alter the new trial')
+  }
+  duel.close()
   checkThunderSkip({G,createJourney,world,map,scene,hero,duel})
 }
 

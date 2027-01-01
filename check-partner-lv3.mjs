@@ -120,7 +120,28 @@ for(const issue of ['asset','stale','first','context','release','success']){
 }
 const {makeFujinoAssistCases}=await import('./test-fujino-guidance.mjs')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
+// Drive the same satchel tab/change handler as the player; the small dialog
+// records its DOM output. The campaign, unlocks, storage and battles are real.
+const {createSatchel}=await import('./dist/satchel.js')
+function fieldKit(j){
+  const previous=globalThis.document,feedback={},listeners=new Map()
+  const menu={open:false,classList:{toggle(){}},replaceChildren(){},showModal(){this.open=true},
+    addEventListener:(k,cb)=>listeners.set(k,cb),querySelector:q=>q==='#feedback'?feedback:null}
+  try{
+    globalThis.document={getElementById:()=>menu}
+    createSatchel(j,()=>{})('gear')
+    assert.match(menu.innerHTML,/data-do="tab assist"/)
+    menu.onclick({target:{closest:()=>({dataset:{do:'tab assist'}})}})
+  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous}
+  return {menu,feedback,equip:id=>listeners.get('change')({target:{matches:()=>true,dataset:{},value:id}}),
+    selected:()=>menu.innerHTML.match(/<select data-field-assist-owner>[\s\S]*?<option value="([^"]+)" selected>/)?.[1]}
+}
 for(const c of makeFujinoAssistCases()){
+  const first=createJourney(world,buildMap(layout),null,221,c.mode);first.begin({newGame:true})
+  const newKit=fieldKit(first)
+  assert.equal(newKit.selected(),'partner_tsubaki');assert.match(newKit.menu.innerHTML,/重藏破墙后/)
+  assert(!newKit.menu.innerHTML.includes('value="partner_fujino"'))
+  assert.equal(first.state.battle,null);first.suspend()
   for(const [stage,breach,token] of [['beforeImpact',false,false],['afterImpact',true,false],['trial',true,false],['spentTrial',true,false],['victory',true,false],['departure',true,false],['assistReady',true,true]]){
     const mem=new Map([[c.key,c[stage]]]),store={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)}
     const j=createJourney(world,buildMap(layout),store,221,c.mode);j.begin()
@@ -128,6 +149,12 @@ for(const c of makeFujinoAssistCases()){
     assert.equal(!!s.worldState.flags.fujino_assist_token,token)
     assert.equal(A.available(s).some(p=>p.id==='partner_fujino'),breach)
     assert.equal(A.active(s).id,['trial','spentTrial'].includes(stage)?'juzo':'partner_tsubaki')
+    if(['beforeImpact','afterImpact','assistReady'].includes(stage)){
+      const panel=fieldKit(j)
+      assert.equal(panel.menu.innerHTML.includes('value="partner_fujino"'),breach)
+      assert.equal(panel.menu.innerHTML.includes('value="fujino"'),token)
+      assert(!panel.menu.innerHTML.includes('value="juzo"'))
+    }
     if(stage==='trial'||stage==='spentTrial')assert.equal(A.value(s.battle),stage==='trial'?100:0)
     j.suspend()
   }
@@ -139,7 +166,16 @@ for(const c of makeFujinoAssistCases()){
   const store={getItem:k=>mem.get(k)??null,setItem(k,v){if(fault)throw Object.assign(Error('full'),{name:'QuotaExceededError'});mem.set(k,v);writes++}}
   const load=()=>createJourney(world,buildMap(layout),store,221,c.mode)
   let j=load();j.begin();assert.equal(A.active(j.state).id,'fujino')
-  assert(j.dispatch({type:'assistConfig',id:'partner_fujino'}).ok)
+  const panel=fieldKit(j),unchanged=()=>js([j.state.rng,j.state.souls,j.state.gold,j.state.items,j.state.deck,j.state.assistBuilds,j.state.cardRewards])
+  const inventory=unchanged(),disk=mem.get(c.key)
+  assert.equal(panel.selected(),'fujino')
+  fault=true;panel.equip('partner_fujino');fault=false
+  assert.equal(panel.selected(),'fujino');assert.equal(mem.get(c.key),disk);assert.notEqual(panel.feedback.textContent,'助战配置已保存。')
+  const startWrites=writes;panel.equip('partner_fujino')
+  assert.equal(writes,startWrites+1);assert.equal(panel.selected(),'partner_fujino')
+  assert.equal(panel.feedback.textContent,'助战配置已保存。');assert.equal(unchanged(),inventory)
+  assert.equal(JSON.parse(mem.get(c.key)).state.assistChoice,'partner_fujino')
+  j.suspend();j=load();j.begin();assert.equal(fieldKit(j).selected(),'partner_fujino')
   const tile=j.map.zones.get(26).bossTile;j.enter(tile,0);assert(j.interact().ok)
   while(A.value(j.state.battle)<100){const i=G.combos.hint(j.state,true);assert(j.dispatch(i>=0?{type:'play',index:i}:{type:'endTurn'}).ok)}
   const before=mem.get(c.key),state=j.state,raw=s=>JSON.stringify([s.rng,s.hp,s.battle.hp,s.battle.assistCharge,s.metrics.kills,s.battle.hand,s.battle.heatUsed,s.battle.events])

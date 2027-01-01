@@ -1164,19 +1164,27 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     pos.lerp(flankPos,weight);target.lerp(flankAim,weight);camera.fov=lerp(camera.fov,fov,weight)
     return weight
   }
-  function rearFrame(wideFov){
+  function rearFrame(wideFov,flankWeight){
     // A through-cut's new mark can put an authored close camera on the wrong
     // side of the heroine. Keep its original position/roll if a wider lens
     // fits; only fall toward the existing wide shot if that lens is too tight.
     hero.head.getWorldPosition(rearHead)
+    const margin=flankWeight?.88:.82
     const measure=()=>{
       rearLocal.copy(rearHead).applyMatrix4(camera.matrixWorldInverse)
       if(rearLocal.z>=-camera.near)return 180
       rearScreen.copy(rearHead).project(camera)
-      return Math.atan(Math.tan(camera.fov*PI/360)*max(1,abs(rearScreen.x)/.82,abs(rearScreen.y)/.82))*360/PI
+      return Math.atan(Math.tan(camera.fov*PI/360)*max(1,abs(rearScreen.x)/margin,abs(rearScreen.y)/margin))*360/PI
     }
     let need=measure()
     if(need<=camera.fov+1e-6)return false
+    // The flank fits the two roots, but a subsequent leap or a multi-target
+    // strike can carry the actual head outside that envelope, especially while
+    // the flank is blending with an authored shot. Keep its direction and roll.
+    if(flankWeight&&need<=115){
+      camera.fov=need;camera.updateProjectionMatrix()
+      return true
+    }
     if(need>80){
       const blend=fade(need,80,103)
       pos.lerp(rearWidePos,blend);target.lerp(rearWideTarget,blend)
@@ -2111,7 +2119,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(clip.preview?.draw(age,camera,shadow,contactPoint,motion.checked)&&foe)foe.recoil=clock+.311
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
-    if(realRearShot&&!flankWeight&&rearFrame(rearWideFov)){
+    if(realRearShot&&rearFrame(rearWideFov,flankWeight)){
       lensAt.pos.copy(camera.position);lensAt.target.copy(target);lensAt.fov=camera.fov
     }
     // Sample the same clock as the pose, including hit stop, pause and battle speed.

@@ -340,3 +340,72 @@ export function checkThunderBowContinuation({G,createJourney,world,map,scene,her
   if(duel.shoulder!==priorView)duel.switchView()
   motion.checked=priorMotion
 }
+
+// Unlike style selection, these are one real battle and legal switches. The
+// planted rear mark must persist, even when its blended camera has to fit a
+// different weapon's actual airborne pose (including the narrow phone lens).
+export function checkThunderCrossFrame({G,createJourney,world,map,hero,duel,camera,motion}){
+  const previous={aspect:camera.aspect,motion:motion.checked,shoulder:duel.shoulder}
+  if(!duel.shoulder)duel.switchView()
+  motion.checked=true
+  for(const [aspect,launch] of [[1.6,false],[.46,true]]){
+    camera.aspect=aspect
+    const j=createJourney(world,map,null,221,'all-cards');j.begin()
+    const s=j.state;G.awardXP(s,1e7)
+    assert(G.dispatch(s,{type:'armWeapon',family:'katana'}).ok)
+    for(const [family,style] of [['katana','oboro'],['daggers','swarm']]){
+      const deck=G.arsenal.presets[style].slice()
+      assert.equal(G.arsenal.legal(s,deck,family),'')
+      s.loadouts[family]=deck
+    }
+    assert(G.startBattle(s,{zone:0,node:4,type:'战斗',monsters:['court_thread','court_tide']}).ok)
+    const b=s.battle
+    for(const e of b.enemies)e.hp=e.maxhp=1e7
+    G.loadEnemy(s,0);Object.assign(b,{heat:70,heatCap:300});s.crit=0
+    let clip,samples=0,peak=0,following=false,t=0
+    const head=new Vector3(),step=()=>duel.update(t+=1/60,1/60)
+    duel.begin(new Proxy({beat:c=>clip=c,artFrame(){
+      if(!following||clip?.kind!=='strike'||clip.magic)return
+      hero.head.getWorldPosition(head).project(camera)
+      const edge=Math.max(Math.abs(head.x),Math.abs(head.y))
+      assert(edge<.9&&head.z<1,clip.id+' outside frame after real Thunder ('+aspect+'): '+edge)
+      samples++;peak=Math.max(peak,edge)
+    }},{get:(o,k)=>o[k]??(()=>{})}),j);duel.skip()
+    const settle=()=>{for(let n=0;n<80;n++)step()}
+    const cast=id=>{
+      let uid
+      for(const pile of [b.hand,b.draw,b.discard]){
+        const i=pile.findIndex(k=>G.katana.origin(s,k)===id)
+        if(i>=0){uid=pile.splice(i,1)[0];break}
+      }
+      assert(uid,'real card '+id);b.hand.unshift(uid)
+      const action={type:'play',index:0},result=j.dispatch(action);assert(result.ok,id+' '+result.reason)
+      assert.equal(s.battle,b,'not a fresh trial')
+      const state=JSON.stringify(s),from=hero.root.position.clone()
+      duel.run(result.events,action)
+      assert(hero.root.position.distanceTo(from)<.001,'same-battle cue starts at its held foot')
+      for(let i=0;duel.locked&&i<1800;i++)step()
+      assert(!duel.locked,id);assert.equal(JSON.stringify(s),state)
+      settle()
+    }
+    settle()
+    const initial=hero.root.position.clone()
+    cast('katana_thunder');following=true
+    const rear=hero.root.position.clone()
+    assert(rear.z<initial.z-3&&rear.y===initial.y)
+    if(launch){cast('katana_leap');assert(b.enemies[0].airborne)}
+    G.selectEnemy(s,1)
+    const beforeSwap=hero.root.position.clone()
+    cast('link_weapon_daggers')
+    assert.equal(b.arm,'daggers');assert(hero.root.position.distanceTo(beforeSwap)<.04)
+    // Give the demonstration's actual double-gauge prerequisites; settlement
+    // and its random target routing still go through the real card rules.
+    Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
+    cast('arts_swarm_2')
+    assert(samples>100,'actual sampled follow-up frames')
+    console.log('Same-battle Thunder / '+(launch?'lift / ':'')+'retarget / daggers at '+aspect+': '+samples+' frames, peak head edge '+peak.toFixed(3))
+    duel.close()
+  }
+  camera.aspect=previous.aspect;motion.checked=previous.motion
+  if(duel.shoulder!==previous.shoulder)duel.switchView()
+}

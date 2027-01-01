@@ -111,7 +111,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   let opening=false,tabbed=null
   let auto=false,speed=1,autoTimer,hoverTimer,noticeTimer,selection=-1,queued=null,drag=null
   const tip=$('tipLine').textContent
-  const open=createSatchel(trip,fieldUI,train)
+  const open=createSatchel(trip,fieldUI,train,translate)
   let training=null
   const chooser=$('practiceCharacters'),choice=latestChoice(roster.load,roster.discard)
   const rosterTrigger='button[data-act="roster"]'
@@ -389,7 +389,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const markup=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
       hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'<small class="fieldRisk" data-risk="'+risk+'">'+
       translate('Roaming: ','随机遇敌：')+riskLabel+'</small></span>','file')+
-      '<div class="fieldControls"><div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+
+      '<div class="fieldControls"><div class="fieldMenu">'+button('gear',hintKey('B',translate('Gear / Assists','装备·伙伴技')))+button('deck',hintKey('J',translate('Deck','牌组')))+
       (trip===campaign&&trip.canPartyTalk?button('party',translate('Party','队伍')):'')+'<span>'+s.gold+' G</span></div>'+
       '<div class="guide'+(bearing&&line===bearing?' starBearing':'')+'">'+html(line)+(wait?'<span class="respawn">'+(line&&translate(' ','　·　'))+translate('Rematch in ','重生还需 ')+'<i>'+wait+'</i>'+translate(' s.',' 秒')+'</span>':'')+'</div></div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+

@@ -235,8 +235,9 @@ async function boot(){
     }
   }
   const saveKey=saveSlot(mode)
+  const climbStairs=stairAscent()
   const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode,showSaveNotice,checkPriorCachePose,
-    demo?undefined:phase=>buildMap({...data,workshopPhase:phase}))
+    demo?undefined:phase=>buildMap({...data,workshopPhase:phase}),climbStairs.snapshot)
   origin=trip.area(0)
   addEventListener('storage',e=>{
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
@@ -546,7 +547,6 @@ async function boot(){
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
   let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false,showingFlourish=false
   let boom=1,stairBoom=1,stairLift=0
-  const climbStairs=stairAscent()
   let lastStairHop=-1
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
@@ -678,6 +678,10 @@ async function boot(){
       if(trip.workshopPending)conversation.workshop(trip.workshopPending)
       else conversation.altar()
       play.settleDeck() // practice can end at the title instead of the editor
+      if(!newGame&&trip.stairAscent&&stairAllowed()&&climbStairs.restore(map,player,trip.stairAscent)){
+        heading=trip.stairAscent.heading
+        lastStairHop=climbStairs.pose?.sequence??-1
+      }
     }
   }
   const active=k=>held.has(k)?1:0

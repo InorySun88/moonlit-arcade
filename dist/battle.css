@@ -372,6 +372,8 @@ body.flurry #touch{opacity:0}
 #satchel .counter{gap:.38em;margin-left:auto;flex-wrap:nowrap}
 #satchel .counter button{padding:.23em .56em;min-height:2em}
 .locker{padding:.17em 1em .31em .18em}
+.fieldAssistKit label{display:flex;align-items:center;flex-wrap:wrap;gap:.6em;margin:.7em 0}
+.fieldAssistKit select{max-width:100%}
 .locker h3{border-bottom:1px solid var(--rule);padding:.36em 0}
 .locker li{padding:.3em .55em}
 .locker details{margin:1em 0}

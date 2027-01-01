@@ -345,3 +345,6 @@ async function longFlight(s,hz,irregular=false,offset=0,f=.07){
 }
 for(const s of long){await longFlight(s,30);await longFlight(s,60);await longFlight(s,30,true,s.count===336?2.6:-2.6,.37)}
 console.log('Wine-cellar extreme flights: real boot contact on every multi-tread bound, slow-frame support, unchanged ordinary stair behavior.')
+
+// Exercise v8 pagehide/Continue through the same production movement driver.
+await (await import('./test-stair-continue.mjs')).checkStairContinue(controls)

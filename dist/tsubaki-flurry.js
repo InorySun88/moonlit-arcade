@@ -117,16 +117,17 @@ async function particles(scene,signal,textures,practice){
 function display(shader){
   shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>','gl_FragColor=sRGBTransferOETF(gl_FragColor);')
 }
-export async function thornFlurry(lite,practice,signal){
+export async function thornFlurry(lite,practice,signal,withSound=true){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,16/9,.018,480)
   camera.layers.enable(2)
-  const stage=lens(scene,camera,lite),textures=[],variants=new Map(),monster=new T.Group()
+  const stage=lens(scene,camera,lite),textures=[],variants=new Map(),wounds=new Map(),monster=new T.Group()
   const load=async file=>new GLTFLoader().parseAsync(await (await get(file,signal)).arrayBuffer(),'')
   let cue
   function dispose(){
     cue?.stop()
     stage.dispose()
     for(const m of variants.values())m.dispose()
+    for(const m of wounds.values())m.dispose()
     for(const t of textures)t.dispose()
     scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
     discard({scene})
@@ -134,7 +135,7 @@ export async function thornFlurry(lite,practice,signal){
   try{
     const [fx,hall,rival,sound]=await Promise.all([
       particles(scene,signal,textures,practice),load('cast/ThornGallery.glb'),practice?null:load('cast/ThornSentinel.glb'),
-      get('thorns/Flurry.m4a',signal).then(r=>r.arrayBuffer()).catch(()=>null)
+      withSound?get('thorns/Flurry.m4a',signal).then(r=>r.arrayBuffer()).catch(()=>null):null
     ])
     signal.throwIfAborted()
     const light=gallery(scene,hall.scene,fx.pit,fx.hits.at(-1))
@@ -172,18 +173,25 @@ export async function thornFlurry(lite,practice,signal){
       }
       const {mixer,action,gear}=poses.get(actor)
       action.play();action.paused=true;action.time=f/30;mixer.update(0)
-      for(const o of gear)o.visible=false
-      return ()=>{action.stop();for(const o of gear)o.visible=true}
+      const hidden=gear.filter(o=>o.visible)
+      for(const o of hidden)o.visible=false
+      return ()=>{action.stop();for(const o of hidden)o.visible=true}
     }
-    function borrow(o){
+    function flash(m,punch){
+      m.emissive.set(0xff302e)
+      m.emissiveIntensity=punch*.125+.009
+    }
+    function borrow(o,punch){
       if(!o.material||o.material.isShaderMaterial||Array.isArray(o.material))return
-      const src=o.material
-      if(!variants.has(src)){
+      // Keep the target's pulse off any shared hero or live material.
+      const src=o.material,pool=punch===undefined?variants:wounds
+      if(!pool.has(src)){
         const copy=src.clone()
         copy.onBeforeCompile=display
-        variants.set(src,copy)
+        pool.set(src,copy)
       }
-      swapped.push([o,src]);o.material=variants.get(src)
+      swapped.push([o,src]);o.material=pool.get(src)
+      if(punch!==undefined&&o.material.emissive)flash(o.material,punch)
     }
     function render(renderer,actor,foe,f,motion,audio){
       const {track,hits,shakes}=fx,at=f*14
@@ -199,7 +207,7 @@ export async function thornFlurry(lite,practice,signal){
       if(mixer){
         idle.time=(f/30)%idle.getClip().duration;idle.weight=1-knock
         hit.time=clamp((f>=hits.at(-2)?Math.min(f-hits.at(-2),11):age)/30,0,hit.getClip().duration*.9);hit.weight=knock;mixer.update(0)
-        for(const m of mats){m.emissive.set(0xff302e);m.emissiveIntensity=punch*.125+.009}
+        for(const m of mats)flash(m,punch)
       }
       let rush=0
       if(motion){
@@ -221,7 +229,13 @@ export async function thornFlurry(lite,practice,signal){
           position.copy(enemy.position);rotation.copy(enemy.quaternion);scale.copy(enemy.scale)
           monster.add(enemy)
           enemy.position.set(0,0,0);enemy.quaternion.identity();enemy.scale.setScalar(2.35/foe.height)
-          enemy.traverse(borrow)
+          if(foe.reaction){
+            // The partner player lends its isolated Idle sampler. Drive the
+            // existing hit reaction with the sentinel's exact recovery clock.
+            foe.reaction.sample('Idle',f/30)
+            if(knock)foe.reaction.reel(.41*knock,.13*knock,-.16*knock)
+            enemy.traverse(o=>borrow(o,punch))
+          }else enemy.traverse(borrow)
         }
         actor.getObjectByName('Pelvis').getWorldPosition(hips)
         actor.getObjectByName('Head').getWorldPosition(head)

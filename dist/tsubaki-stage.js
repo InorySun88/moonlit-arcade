@@ -383,9 +383,11 @@ export function lens(scene,camera,lite){
    uniforms.depth.value.y=camera.far
    uniforms.focus.value=camera.position.distanceTo(focus)
    uniforms.rush.value=blur
-   renderer.setRenderTarget(rt);renderer.render(scene,camera)
-   renderer.setRenderTarget(glow);renderer.render(down,ortho)
-   renderer.setRenderTarget(null)
+   const target=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
+   try{
+     renderer.setRenderTarget(rt);renderer.render(scene,camera)
+     renderer.setRenderTarget(glow);renderer.render(down,ortho)
+   }finally{renderer.setRenderTarget(target,face,level)}
    renderer.getViewport(viewport)
    const dpr=renderer.getPixelRatio(),alpha=renderer.getClearAlpha()
    renderer.getClearColor(clear)

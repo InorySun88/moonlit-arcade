@@ -117,7 +117,7 @@ async function particles(scene,signal,textures,practice){
 function display(shader){
   shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>','gl_FragColor=sRGBTransferOETF(gl_FragColor);')
 }
-export async function thornFlurry(lite,practice,signal){
+export async function thornFlurry(lite,practice,signal,withSound=true){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,16/9,.018,480)
   camera.layers.enable(2)
   const stage=lens(scene,camera,lite),textures=[],variants=new Map(),monster=new T.Group()
@@ -134,7 +134,7 @@ export async function thornFlurry(lite,practice,signal){
   try{
     const [fx,hall,rival,sound]=await Promise.all([
       particles(scene,signal,textures,practice),load('cast/ThornGallery.glb'),practice?null:load('cast/ThornSentinel.glb'),
-      get('thorns/Flurry.m4a',signal).then(r=>r.arrayBuffer()).catch(()=>null)
+      withSound?get('thorns/Flurry.m4a',signal).then(r=>r.arrayBuffer()).catch(()=>null):null
     ])
     signal.throwIfAborted()
     const light=gallery(scene,hall.scene,fx.pit,fx.hits.at(-1))

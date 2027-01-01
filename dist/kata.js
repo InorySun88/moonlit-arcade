@@ -408,11 +408,9 @@ function advance(c,t){
 }
 // Same fields as footwork() in strikes.js, so the duel's camera and root keep one contract.
 export function steps(c,t,g,actor){
-  if(c.stage){
-    const feet=travel(c,t)
-    return actor?.strikeSteps?.(c,t,feet)??feet
-  }
-  const base=footwork(c,t,g)
+  // Oboro V has its own closing clock instead of a staged blade track.
+  const base=c.stage?travel(c,t):footwork(c,t,g)
+  if(c.stage||c.form===5)return actor?.strikeSteps?.(c,t,base)??base
   if(!c.track)return base
   const {list,beats}=c.track
   let lift=0,turn=0,flip=0,vault=0

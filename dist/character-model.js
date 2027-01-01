@@ -243,7 +243,7 @@ function bootPoints(scene,foot){
 }
 // Save the installed model's original local pose, not a second scene or a loader/parser.
 // The battle mixer removes root tracks and the shared gait writes bones outside the mixer.
-function practicePose(scene,clips){
+export function practicePose(scene,clips=[]){
   const nodes=[],tracks=clips.map(c=>c.tracks)
   let count=0
   scene.traverse(o=>{nodes.push(o);count+=10+(o.morphTargetInfluences?.length||0)})
@@ -295,6 +295,26 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
       mixer.update(0)
       layer.stop();action.weight=1
     }else mixer.update(0)
+  }
+  // A temporary mixer must not cancel an active gait, overwrite the last
+  // gameplay sample, or leave recoil queued for the next gameplay frame.
+  function filmSampler(name){
+    const root=view.scene,film=new T.AnimationMixer(root)
+    const clip=clips.get(name)||clips.get(idle)||view.animations[0]
+    const pose=film.clipAction(clip)
+    return {
+      scene:root,tier,
+      sample(_,time){
+        pose.play();pose.paused=true;pose.time=time%clip.duration
+        film.update(0)
+      },
+      reel(...args){
+        const live=reeled,parts=joints
+        reeled=[]
+        try{reel(...args)}finally{reeled=live;joints=parts}
+      },
+      reset(){pose.stop()}
+    }
   }
   // A blow travels up the body: hips and knees give, the back bends, the head comes last. Call it
   // after sample(), every frame it lasts. back, side and twist are radians for the whole trunk, in
@@ -575,7 +595,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     stop(district=false){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear(district===true)},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
     get pending(){return request?.done},
-    enablePracticeRetry,refresh,sample,reel,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
+    enablePracticeRetry,refresh,sample,reel,play,stride,filmSampler,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }
 export const gaitClip=speed=>speed>2.6?'Run':speed>.08?'Walk':'Idle'

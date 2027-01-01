@@ -60,7 +60,7 @@ function gateFlank(parts,p,s,h){
 
 // Bake each finish of a moving leaf once. Only the leaf transform changes
 // during travel. Instance matrices are in world space in the castle shaders.
-function carriage(scene,x,y,z,yaw){
+function carriage(scene,x,y,z,yaw,gateSun){
   const finishes=new Map(),root=new T.Group(),matrix=new T.Matrix4()
   const emit=(g,mat,u,v,k,w,h,d,c,r=0,rx=0,rz=0)=>{
     const id=mat.id+'/'+(c.isColor?c.r+'/'+c.g+'/'+c.b:c)
@@ -77,30 +77,37 @@ function carriage(scene,x,y,z,yaw){
     }
     finishes.clear()
     scene.add(root)
+    let lastU,lastV
     return (u,v)=>{
+      if(lastU===u&&lastV===v)return
+      if(lastU!==undefined&&root.visible)gateSun?.changed?.(root)
+      lastU=u;lastV=v
       matrix.makeRotationY(yaw).setPosition(x+u*cos(yaw),y+v,z-u*sin(yaw))
       for(const obj of root.children){
         obj.setMatrixAt(0,matrix)
         obj.instanceMatrix.needsUpdate=true
         obj.computeBoundingSphere()
       }
+      if(root.visible)gateSun?.changed?.(root)
     }
   }
-  return {emit,bake,root}
+  function display(show){
+    if(root.visible===show)return
+    if(!show)gateSun?.changed?.(root)
+    root.visible=show
+    for(const mesh of root.children)mesh.visible=show
+    if(show)gateSun?.changed?.(root)
+  }
+  return {emit,bake,root,display}
 }
 
-function display(group,show){
-  if(group.visible===show)return
-  group.visible=show
-  for(const mesh of group.children)mesh.visible=show
-}
 function slide(cart,control,side,range,travel){
   const place=cart.bake(),point=control.trigger
   cart.root.name='Outer Wall · '+control.en
   let t
   return (dt,pos,arena)=>{
     const visible=!arena&&(!pos||(pos.x-point.x)**2+(pos.y-point.h)**2+(pos.z-point.z)**2<range**2)
-    display(cart.root,visible)
+    cart.display(visible)
     const target=+control.open
     const q=t==null||!dt||!visible?target:clamp(t+(target?1:-1)*dt/(side?1.83:1.03))
     if(q===t)return
@@ -111,7 +118,7 @@ function slide(cart,control,side,range,travel){
   }
 }
 
-export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,cap,lanterns,stage}){
+export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,cap,lanterns,stage,gateSun}){
   const {gate}=layout.curtain
   const brasswork=m.bronze,limestone=m.edge
   const animate=[]
@@ -180,7 +187,7 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
     }
   }
   function leaf(s){
-    const cart=carriage(scene,0,0,threshold,0),trim=carriage(scene,0,0,threshold,0),p=trim.emit
+    const cart=carriage(scene,0,0,threshold,0,gateSun),trim=carriage(scene,0,0,threshold,0,gateSun),p=trim.emit
     const w=11.48,h=31.8
     relief(cart.emit,s,kit.moonLeaf,brasswork,0,0,0,w,h,.722,0x413648)
     // The lower blind arcade is at hand height. Its slender recessed stiles
@@ -235,7 +242,7 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
   gripStop.gate=gate
 
   // A garnet suspended between the leaves rises clear of the closing seam.
-  const pendant=carriage(scene,0,0,threshold,0)
+  const pendant=carriage(scene,0,0,threshold,0,gateSun)
   pendant.emit(cube,brasswork,0,21.15,1.024,.221,12.49,.42,brass)
   for(const [y,r] of [[25.27,.703],[22.43,.446],[19.42,1.43],[17.93,.514]]){
     pendant.emit(kit.star,brasswork,0,y,1.43,r,r*1.72,1.57,gold)
@@ -326,7 +333,7 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
 
 // North side of the shared threshold, seen from the Avenue. The Avenue
 // supplies its street-side posts, pointed archivolts and floor medallion.
-export function innerGate({scene,layout,kit,m,put,cube,plane,disc,drum,cap,stage}){
+export function innerGate({scene,layout,kit,m,put,cube,plane,disc,drum,cap,stage,gateSun}){
   const entry=layout.outerGate
   if(!entry)return ()=>{}
   const z=threshold+wallOffset,house=carriage(scene,0,0,z,PI),back=house.emit
@@ -357,10 +364,10 @@ export function innerGate({scene,layout,kit,m,put,cube,plane,disc,drum,cap,stage
     }
   }
   const metal=m.bronze,jade=0x305657,steel=0x232e3d
-  const lift=carriage(scene,0,0,z,PI),arms=[]
+  const lift=carriage(scene,0,0,z,PI,gateSun),arms=[]
   for(const s of sides){
     // A deep slot at either side of the aperture holds an entire half-leaf.
-    const leaf=carriage(scene,0,0,z,PI),p=leaf.emit
+    const leaf=carriage(scene,0,0,z,PI,gateSun),p=leaf.emit
     relief(p,s,kit.moonLeaf,metal,0,0,-.338,2.517,7.433,.359,steel)
     for(let j=0;j<3;j++){
       const x=s*(.484+.733*j),h=5.94-j*.779
@@ -387,7 +394,7 @@ export function innerGate({scene,layout,kit,m,put,cube,plane,disc,drum,cap,stage
       p(disc,m.glow,s*1.481*x,5.828-y*1.462,-.183,k*1.48,k*1.48,1,amber)
     }
     // A bronze guide stays on the plate while a short black bolt retracts.
-    const bolt=carriage(scene,0,0,z,PI)
+    const bolt=carriage(scene,0,0,z,PI,gateSun)
     for(const x of [.394,1.101,1.887]){
       p(cube,metal,s*x,1.463,-.036,.21,.692,.247,brass)
       p(cube,metal,s*x,1.471,.195,.171,.435,.109,gold)
@@ -397,7 +404,7 @@ export function innerGate({scene,layout,kit,m,put,cube,plane,disc,drum,cap,stage
     for(const y of [1.351,1.562])bolt.emit(cube,metal,s*.542,y,.117,1.082,.041,.064,brass)
     for(const x of [.148,.891])bolt.emit(cube,metal,s*x,1.457,.147,.147,.302,.059,gold)
     for(const x of [.439,.641])bolt.emit(kit.star,metal,s*x,1.458,.17,.077,.093,.546,gold)
-    arms.push({s,plate:leaf.bake(),bolt:bolt.bake(),groups:[leaf.root,bolt.root]})
+    arms.push({s,plate:leaf.bake(),bolt:bolt.bake(),groups:[leaf,bolt]})
     back(cube,m.stone,s*3.661,4.226,.007,2.712,8.454,.491,slate)
     back(cube,m.stone,s*3.661,4.215,-1.039,2.712,8.437,.593,flint)
     back(cube,m.stone,s*5.102,4.196,-.512,.285,8.443,1.672,ash)
@@ -435,8 +442,8 @@ export function innerGate({scene,layout,kit,m,put,cube,plane,disc,drum,cap,stage
   pin(kit.escutcheon,metal,0,1.663,.278,.326,.483,.098,brass)
   pin(kit.garnet,metal,0,1.712,.314,.144,.371,.083,gold)
   pin(kit.garnet,m.glow,0,1.751,.364,.096,.271,.061,ruby)
-  const raise=lift.bake(),groups=[lift.root,...arms.flatMap(a=>a.groups)]
-  for(const group of groups)group.name='Outer Wall · inner latch'
+  const raise=lift.bake(),groups=[lift,...arms.flatMap(a=>a.groups)]
+  for(const group of groups)group.root.name='Outer Wall · inner latch'
 
   // The gate rises above the first lift bridge. The high haunches step
   // outward only above 8.4 m, leaving its far side and all five stops clear.
@@ -525,9 +532,9 @@ export function innerGate({scene,layout,kit,m,put,cube,plane,disc,drum,cap,stage
       else view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     }
     const show=active&&(!camera||view.intersectsBox(face))
-    display(house.root,active&&(!camera||view.intersectsBox(wall)))
-    display(road.root,active&&(show||!pos||pos.z>=z))
-    for(const group of groups)display(group,show)
+    house.display(active&&(!camera||view.intersectsBox(wall)))
+    road.display(active&&(show||!pos||pos.z>=z))
+    for(const group of groups)group.display(show)
     const target=+entry.open
     const t=progress==null||!dt||!near?target:clamp(progress+(target?1:-1)*dt/1.83)
     if(t===progress)return

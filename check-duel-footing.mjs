@@ -1,6 +1,6 @@
 // Real rule dispatch, the shipped GLB/scene and createDuel. No renderer, fake hits or audio.
 import assert from 'node:assert/strict'
-import {traversal,bodyMargin,travelPath,returnPath,groundSample} from './dist/battle-footing.js'
+import {traversal,bodyMargin,travelPath,returnPath,turnExitPath,groundSample} from './dist/battle-footing.js'
 import {V} from './dist/geometry.js'
 import {thunderFooting,thunderStep} from './dist/thunder-footing.js'
 import {covenants} from './dist/friendships.js'
@@ -14,11 +14,11 @@ export function checkDuelTravel({G,createJourney,world,map,hero,duel,motion},whi
   ['spear','gale','tech_spear','cross'],['bow','falcon','arts_falcon_1','advance'],
   ['whip','storm','arts_storm_7','cross'],['special','prism','arts_prism_8','left'],
   ['katana','oboro','katana_retreat','back'],
-  ['daggers','swarm','arts_swarm_5','cross'],['daggers','swarm','arts_swarm_10','cross'],['daggers','sleight','arts_sleight_8','cross'],
+  ['daggers','swarm','arts_swarm_5','cross'],['daggers','swarm','arts_swarm_10','cross'],['daggers','sleight','arts_sleight_8','cross'],['daggers','sleight','arts_sleight_2','back'],
   ['hammer','geode','arts_geode_5','advance'],['spear','relay','arts_relay_9','cross'],
   ['greatsword','oath','arts_oath_3',null],['hammer','forge','tech_hammer',null],
   ['spear','relay','arts_relay_8',null],['bow','falcon','arts_falcon_3',null],
-  ['bow','focus','arts_focus_3',null],['special','clock','tech_special',null]
+  ['bow','focus','arts_focus_3',null],['special','clock','tech_special',null],['katana','oboro','katana_basic',null]
  ]
  let t=0
  const step=()=>duel.update(t+=1/72,1/72),settle=()=>{for(let i=0;i<24;i++)step()}
@@ -46,6 +46,7 @@ export function checkDuelTravel({G,createJourney,world,map,hero,duel,motion},whi
   b.heat=86;b.heatCap=300;s.crit=0
   G.loadEnemy(s,0)
   if(id==='arts_swarm_10'||id==='arts_swarm_5')Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
+  if(id==='arts_sleight_2')b.moon=85
   const choose=id=>{
    for(const pile of [b.hand,b.draw,b.discard]){const i=pile.findIndex(v=>G.katana.origin(s,v)===id)
     if(i>=0){b.hand.unshift(pile.splice(i,1)[0]);return}
@@ -87,10 +88,10 @@ export function checkDuelTravel({G,createJourney,world,map,hero,duel,motion},whi
   const samples=[]
   for(let i=0;duel.locked&&i<1400;i++){step();if(beats.at(-1)?.kind==='turn-home')samples.push(hero.root.position.clone())}
   settle();assert(flat(hero.root.position,home)<.04,key+' returns before next hand')
-  if(kind)assert(samples.length>5,key+' visible return after real transfer')
+  if(kind){assert(samples.length>5,key+' visible return after real transfer');assert(Math.max(...samples.map(p=>p.y))>.22,key+' diagonal jump instead of a walk');assert(!beats.findLast(c=>c.kind==='turn-home').name,'no skill title for movement')}
   else if(flat(home,end)<.019)assert.equal(samples.length,0,key+' no empty return at the opening mark')
   // An ordinary staged combo may still be standing at its usual contact
-  // mark. It owes a normal turn-end walk if that mark has not withdrawn yet.
+  // mark. It owes a normal turn-end hop if that mark has not withdrawn yet.
   duel.close()
   console.log(key,kind||'no persistent transfer (ordinary staged position)','landed',flat(home,end).toFixed(3),'m; return',samples.length,'samples; damage events',observed.length)
  }
@@ -102,9 +103,9 @@ export function checkGroundRoutes(){
  for(const home of [172,268,460])for(const count of [1,2,3]){
   const actors=new Map([['a',foe(home,-1.35)],['b',foe(home+1.4,-1.72)],['c',foe(home-1.4,-1.7)]].slice(0,count))
   for(const start of [V(home,0,2.13),V(home-2.9,0,-3.2),V(home+2.9,0,4.8)])for(const kind of ['cross','left','advance','back']){
-    const path=travelPath(kind,start,actors.get('a'),home,actors,1.55),back=returnPath(path.end,home,V(home,0,2.13),actors)
-    assert(back,home+'/'+kind)
-    for(const route of [path,back]){
+    const path=travelPath(kind,start,actors.get('a'),home,actors,1.55),back=returnPath(path.end,home,V(home,0,2.13),actors),exit=turnExitPath(path.end,home,V(home,0,2.13),actors,'a')
+    assert(back&&exit,home+'/'+count+'/'+kind)
+    for(const route of [path,back,exit]){
       const pos=V()
       for(let i=0;i<=128;i++){
         groundSample(route,i/128,pos)
@@ -113,6 +114,19 @@ export function checkGroundRoutes(){
     }
   }
  }
+ // Exact Full R5 observed near-body exit: the controlled side jump must
+ // deliberately clear the target, not use the former 8mm collision tolerance.
+ const target=foe(172,-1.35);target.shade=.62;target.key='a'
+ const outboard=V(170.5190965595286,0,-3.95),opening=V(172,0,2.13),roster=new Map([['a',target]])
+ const exit=turnExitPath(outboard,172,opening,roster,'a')
+ assert(exit&&flat(exit.end,opening)<1e-6)
+ let least=Infinity
+ for(let i=0;i<=240;i++){
+   const point=groundSample(exit,i/240,V()),d=flat(point,target.home)
+   least=Math.min(least,d-bodyMargin(target));if(i<=36)assert(d>=flat(outboard,target.home)-.003,'launch must not run toward the target')
+ }
+ assert(least>.48,'visual clearance from the enemy, not a minimal tangent '+least)
+ assert(turnExitPath(opening,172,opening,roster,'a').length===0,'no movement cue already on the opening mark')
  for(const id of ['weapon_bow','arts_prism_9','arts_coil_6','arts_swarm_2','arts_falcon_9','arts_relay_8','arts_oath_3','tech_hammer','arts_falcon_3','arts_focus_3','tech_special'])
   assert.equal(traversal({kind:'strike',source:'player',id}),undefined,id+' is not persistent travel')
  const borrowed={kind:'strike',source:'player',id:'katana_mirror_keep',effect:'katana_swallow'}
@@ -277,8 +291,9 @@ export function checkBowTransfer({G,createJourney,world,map,hero,duel,motion},ke
 // the right. Inspect the whole actual GLB model root (not merely the planned
 // endpoint) using the actual mounted actor roster and the ordinary rule/UI
 // cue stream. A third party may never be crossed by the approach or the flash.
-export function checkThunderRetargetClearance({G,createJourney,world,map,scene,hero,duel,motion},key){
-  const [mode,scenario]=key.split('/'),count=Number(scenario.at(-1)),viewBefore=duel.shoulder,motionBefore=motion.checked
+export function checkThunderRetargetClearance({G,createJourney,world,map,scene,hero,duel,motion,camera},key){
+  const [mode,scenario,screen,view]=key.split('/'),count=Number(scenario.at(-1)),viewBefore=duel.shoulder,motionBefore=motion.checked,aspectBefore=camera.aspect
+  if(screen==='narrow'){camera.aspect=.46;camera.updateProjectionMatrix()}
   assert(count===2||count===3)
   const data=new Map(),disk={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
   let j=createJourney(world,map,disk,881,mode);j.begin();let s=j.state
@@ -309,7 +324,7 @@ export function checkThunderRetargetClearance({G,createJourney,world,map,scene,h
   duel.begin(hud,j);duel.skip();settle()
   const roots=scene.children.filter(o=>!pre.has(o)&&o.isGroup&&o.getObjectByProperty('isMesh',true))
   assert.equal(roots.length,count,'actual actors installed')
-  if(!duel.shoulder)duel.switchView();motion.checked=true
+  if(duel.shoulder!==(view!=='first'))duel.switchView();motion.checked=true
   const original=hero.root.position.clone()
   const play=(act,record)=>{
     beats=[];seen=[]
@@ -358,16 +373,32 @@ export function checkThunderRetargetClearance({G,createJourney,world,map,scene,h
   assert(j.save());assert.deepEqual([...data.values()],checkpoint,'no live checkpoint write')
   assert(checkpoint.every(v=>!JSON.parse(v).state.battle&&!JSON.parse(v).battleView))
   assert(flat(hero.root.position,follow.end)<.055,'live follow-up retains the mark')
-  let returnSamples=0,returnView,handedOff=false
+  let returnSamples=0,returnView,handedOff=false,maxY=0,minReturnGap=Infinity,edge=0
+  const fromReturn=hero.root.position.clone(),earlyDistances=[]
   const back=play({type:'endTurn'},c=>{
     if(c?.kind==='turn-home'){
       returnView??=roster
       check(hero.root.position,null,returnView);returnSamples++
+      assert(!c.name,'turn transfer never publishes a skill banner')
+      maxY=Math.max(maxY,hero.root.position.y)
+      const selectedMark=returnView.find(row=>row.id===target).mark
+      earlyDistances.push(flat(hero.root.position,selectedMark)-flat(fromReturn,selectedMark))
+      for(let i=0;i<roots.length;i++){
+        const gap=flat(hero.root.position,roots[i].position)-returnView[i].radius
+        minReturnGap=Math.min(minReturnGap,gap);assert(gap>=-.00001,'actual moving actor avoided during jump')
+      }
+      if(view!=='first'){
+        const p=hero.head.getWorldPosition(V()).project(camera)
+        edge=Math.max(edge,Math.abs(p.x),Math.abs(p.y));assert(edge<.9,'return jump should remain framed')
+      }
     }else if(!handedOff&&(c?.kind==='enemy'||c?.kind==='cooling')){handedOff=true;assert(flat(hero.root.position,original)<.09,'an enemy cue starts only from home')}
   })
   assert(returnSamples>10&&flat(back.end,original)<.04,'actual natural turn return')
-  console.log(key,'120Hz actual approach+flash',samples,'samples, min gap',travelGap.toFixed(6)+'m; returned',returnSamples,'samples')
+  assert(maxY>.25&&Math.min(...earlyDistances.slice(0,Math.max(4,Math.floor(returnSamples*.15))))>=-.004,'jump laterally away rather than run toward the target')
+  assert(minReturnGap>.12,'adequate visual clearance, not a tangent '+minReturnGap)
+  console.log(key,'120Hz actual approach+flash',samples,'samples, min gap',travelGap.toFixed(6)+'m; returned',returnSamples,'samples; hop height',maxY.toFixed(3),'m, minimum actual return gap',minReturnGap.toFixed(3),'m, head edge',edge.toFixed(3))
   duel.close();if(duel.shoulder!==viewBefore)duel.switchView();motion.checked=motionBefore
+  camera.aspect=aspectBefore;camera.updateProjectionMatrix()
 }
 
 

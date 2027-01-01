@@ -36,12 +36,13 @@ function clear(a,b,obstacles){
 }
 // Visibility graph is built only on a real transfer, and only when the straight route
 // is blocked. Circumscribed edges stay *outside* the actor footprints between vertices.
-function route(a,b,box,obstacles){
+function route(a,b,box,obstacles,depart=null,extras=[]){
   const start=a.clone(),end=b.clone()
   start.y=end.y=0
   if(!within(end,box)||!obstacles.every(o=>gap(end,o.p)>=o.r-.00001))return null
   const points=[start,end]
-  if(clear(start,end,obstacles))return path(points)
+  if((!depart||depart(end))&&clear(start,end,obstacles))return path(points)
+  for(const q of extras)if(within(q,box)&&obstacles.every(o=>gap(q,o.p)>=o.r))points.push(q)
   const n=16
   for(const {p,r} of obstacles)for(let i=0;i<n;i++){
     const angle=2*Math.PI*i/n,l=r/Math.cos(Math.PI/n)+.018,q=V(p.x+l*Math.sin(angle),0,p.z+l*Math.cos(angle))
@@ -63,7 +64,7 @@ function route(a,b,box,obstacles){
     for(let k=1;k<points.length;k++){
       if(visited.has(k))continue
       const len=D[j]+gap(points[j],points[k])
-      if(len+.000001<D[k]&&clear(points[j],points[k],obstacles)){D[k]=len;prev[k]=j}
+      if(len+.000001<D[k]&&(j!==0||!depart||depart(points[k]))&&clear(points[j],points[k],obstacles)){D[k]=len;prev[k]=j}
     }
   }
   return null
@@ -82,6 +83,104 @@ export function groundSample(p,u,out){
   return out.lerpVectors(p.points[i-1],p.points[i],(d-p.at[i-1])/(p.at[i]-p.at[i-1]||1))
 }
 export const returnPath=(start,home,center,actors,padding=.21,includeImages=false)=>route(start,center,bd(home),bodies(actors,padding,includeImages))
+// Turn exit is *not* an attack approach. It has its own generous visual
+// clearance, and starts laterally/outward when it must cross an enemy flank.
+// Quadratic paths keep the airborne direction continuous rather than running
+// along a collision-circle edge. Both endpoints and every chord are checked.
+export function turnExitPath(start,home,end,actors,selected){
+  const box=bd(home),live=[...actors.values()].filter(a=>!a.gone&&!a.image),
+    hard=live.flatMap(a=>[{p:a.home,r:bodyMargin(a),a},...(a.root.position&&gap(a.root.position,a.home)>.12?[{p:a.root.position,r:bodyMargin(a),a}]:[])])
+  if(gap(start,end)<.019)return path([start.clone(),end.clone()])
+  const direct=path([start.clone(),end.clone()])
+  const comfort=(pad)=>hard.map(({p,r,a})=>({p,a,r:Math.max(r,Math.min(bodyMargin(a,pad),gap(start,p),gap(end,p)))}))
+  const preferred=comfort(.86)
+  const crossing=o=>{
+    const sx=start.x-o.p.x,sz=start.z-o.p.z,ex=end.x-o.p.x,ez=end.z-o.p.z
+    return sx*ex+sz*ez<0||!clear(start,end,[o])
+  }
+  const relevant=preferred.filter(crossing).sort((a,b)=>(b.a.key===selected)-(a.a.key===selected)||gap(start,a.p)-gap(start,b.p))
+  if(!relevant.length&&clear(start,end,preferred)&&within(end,box))return direct
+  // Bias the launch away from the selected crossing target, then avoid every
+  // other live body. A safe straight leg on the same side need not detour.
+  const primary=relevant[0]||preferred.slice().sort((a,b)=>gap(start,a.p)-gap(start,b.p))[0]
+  if(!primary)return route(start,end,box,hard)
+  const outward=q=>(q.x-start.x)*(start.x-primary.p.x)+(q.z-start.z)*(start.z-primary.p.z)>=-.00001
+  const initial=gap(start,primary.p)
+  const canLaunch=p=>{
+    if(!p||p.length<.019)return false
+    for(let i=1;i<=6;i++)if(gap(groundSample(p,.025*i,V()),primary.p)<initial-.002)return false
+    return true
+  }
+  const extras=[]
+  for(let ix=0;ix<=12;ix++)for(let iz=0;iz<=16;iz++){
+    const q=V(box[0]+(box[1]-box[0])*ix/12,0,box[2]+(box[3]-box[2])*iz/16)
+    if(outward(q))extras.push(q)
+  }
+  // Broad margins normally suffice. A cramped stage can reduce the extra
+  // buffer, never the physical footprint. No blocked straight-line fallback.
+  for(const pad of [.86,.66,.46,.30,.21]){
+    const obs=comfort(pad)
+    if(!obs.every(o=>gap(end,o.p)>=o.r-.00001)||!within(end,box))continue
+    if(!relevant.length&&clear(start,end,obs))return direct
+    let best=null
+    for(const ctrl of extras){
+      const list=[start.clone()];let safe=true
+      for(let i=1;i<=40;i++){
+        const t=i/40,u=1-t,q=V(u*u*start.x+2*u*t*ctrl.x+t*t*end.x,0,u*u*start.z+2*u*t*ctrl.z+t*t*end.z)
+        if(!clear(list.at(-1),q,obs)){safe=false;break}
+        list.push(q)
+      }
+      if(!safe)continue
+      const plan=path(list)
+      if(canLaunch(plan)&&(!best||plan.length<best.length))best=plan
+    }
+    if(best)return best
+    // Close to the side wall, one quadratic can be too short to open its
+    // tangent before bending toward the landing. A cubic keeps the side lane
+    // for a little longer; it is still a single jump, never a step then turn.
+    for(const x of box.slice(0,2))for(const z of [0,-.35,.35,-.75,.75,-1.15,1.15]){
+      const a=V(x,0,Math.max(box[2],Math.min(box[3],start.z+z)))
+      if(!outward(a))continue
+      for(let j=0;j<=12;j++){
+        const b=V(x,0,Math.max(box[2],Math.min(box[3],start.z+(end.z-start.z)*j/12)))
+        const list=[start.clone()];let safe=true
+        for(let i=1;i<=48;i++){
+          const t=i/48,u=1-t,q=V(u*u*u*start.x+3*u*u*t*a.x+3*u*t*t*b.x+t*t*t*end.x,0,
+            u*u*u*start.z+3*u*u*t*a.z+3*u*t*t*b.z+t*t*t*end.z)
+          if(!clear(list.at(-1),q,obs)){safe=false;break}
+          list.push(q)
+        }
+        if(!safe)continue
+        const plan=path(list)
+        if(canLaunch(plan)&&(!best||plan.length<best.length))best=plan
+      }
+    }
+    if(best)return best
+    // A packed court may require a bend around several bodies. Round each
+    // visibility-graph corner only when the resulting chords remain safe.
+    const plan=route(start,end,box,obs,outward,extras)
+    if(canLaunch(plan)){
+      for(const inset of [.28,.18,.08,.035]){
+        const list=[plan.points[0]]
+        for(let i=1;i<plan.points.length-1;i++){
+          const prev=plan.points[i-1],at=plan.points[i],next=plan.points[i+1]
+          const a=at.clone().lerp(prev,inset),b=at.clone().lerp(next,inset)
+          for(let j=0;j<=10;j++){
+            const t=j/10,u=1-t
+            list.push(V(u*u*a.x+2*u*t*at.x+t*t*b.x,0,u*u*a.z+2*u*t*at.z+t*t*b.z))
+          }
+        }
+        list.push(plan.end)
+        const round=path(list)
+        if(canLaunch(round)&&list.every((q,i)=>!i||clear(list[i-1],q,obs)))return round
+      }
+      return plan
+    }
+  }
+  // At an already-overlapping spawn, a broad arc may be impossible: still
+  // use only a proven nonpenetrating route. Never teleport or cross a body.
+  return route(start,end,box,hard,outward,extras)
+}
 export function travelPath(kind,start,foe,home,actors,reach){
   const box=bd(home),obs=bodies(actors),p=foe.home
   const d=gap(start,p),angle=d>.001?Math.atan2(start.x-p.x,start.z-p.z):0,body=bodyMargin(foe)

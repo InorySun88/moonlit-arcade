@@ -415,6 +415,7 @@ checkBorrowedFooting(footingOpts,'challenge/mirror-swallow')
 checkBorrowedFooting(footingOpts,'all-cards/mirror-fizzle')
 
 checkThunderRetargetClearance(footingOpts,'all-cards/retarget-clear-3')
+checkThunderRetargetClearance(footingOpts,'challenge/retarget-clear-2/narrow')
 
 checkLiveSettlementFooting(footingOpts,'all-cards/settlement-win')
 checkLiveSettlementFooting(footingOpts,'challenge/settlement-loss')

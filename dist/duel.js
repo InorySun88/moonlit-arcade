@@ -15,7 +15,7 @@ import {motifs} from './motifs.js'
 import {foxPace,foxFlight} from './fox-motion.js'
 import {rimepyreId} from './rules/rimepyre.js'
 import {thunderFooting,thunderStep,thunderFacing} from './thunder-footing.js'
-import {traversal,travelPath,bodyMargin,returnPath,groundSample} from './battle-footing.js'
+import {traversal,travelPath,bodyMargin,returnPath,turnExitPath,groundSample} from './battle-footing.js'
 import {rimepyreBridge} from './rimepyre-bridge.js'
 import {partnerStage} from './partner-combat-film.js'
 import {partners} from './rules/partner-ultimates.js'
@@ -694,9 +694,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function beginReturn(c){
     retreat=0
-    c.path=returnPath(anchor,home,basePoint,actors)
+    const b=s().battle,target=b?.enemies[b.enemyIndex]?.instanceId
+    c.path=turnExitPath(anchor,home,basePoint,actors,target)
     if(!c.path||c.path.length<.019)return false
-    c.span=clamp(.22+c.path.length/8.2,.28,1.12);c.name='回位'
+    c.span=clamp(.22+c.path.length/8.2,.28,1.12)
+    c.jumpHeight=clamp(.24+c.path.length*.066,.28,.73)
     return true
   }
   function finishReturn(){
@@ -1408,7 +1410,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     const bowStep=clip.hopTo?clamp((q-.08)/.72):0
     const bowAir=bowStep>0&&bowStep<1?4*bowStep*(1-bowStep):0
-    const hop=max(feet?.air||0,bowAir),pivot=feet?.pivot||max(retained,gather,stanceCast?flourish(q,0,.41,.66,1):0)
+    const exitStep=k==='turn-home'?clamp((q-.04)/.88):0
+    const exitAir=exitStep>0&&exitStep<1?4*exitStep*(1-exitStep):0
+    const hop=max(feet?.air||0,bowAir,exitAir),pivot=feet?.pivot||max(retained,gather,stanceCast?flourish(q,0,.41,.66,1):0)
     if(clip.hopTo){
       anchor.lerpVectors(clip.hopFrom,clip.hopTo,fade(bowStep,0,1))
       // Already at maximum range: still make a visible retreat and absorb it on landing;
@@ -1417,7 +1421,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       anchor.addScaledVector(dir.subVectors(clip.hopPeak,clip.hopTo),recoil)
       stance=0
     }else if(k==='turn-home'){
-      groundSample(clip.path,fade(q,0,1),anchor);stance=0
+      groundSample(clip.path,fade(exitStep,0,1),anchor);stance=0
     }else if(clip.ground){
       const u=clip.contactAt==null?fade(age,...clip.groundAt):age<clip.contactAt?
         clip.ground.entry*fade(age,clip.groundAt[0],clip.contactAt):clip.ground.entry+(1-clip.ground.entry)*fade(age,clip.contactAt,clip.groundAt[1])
@@ -1486,7 +1490,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     // the authored local horizontal root again, beside a nearby second foe.
     // Bone/weapon poses and the full vertical motion/impact clock are intact.
     if(clip.through){model.position.x=anchor.x;model.position.z=anchor.z}
-    model.position.y=(feet?.lift||0)+.091*dodge+.116*spring+.36*bowAir
+    model.position.y=(feet?.lift||0)+.091*dodge+.116*spring+.36*bowAir+(clip.jumpHeight||0)*exitAir
     model.rotation.y=lerp(PI+facing+(pov?0:.194*(1-charge)),.438,finish||retained?pivot:0)+(feet?.turn||0)
     if(cutIn&&isMe)model.rotation.y=.905
     if(ending)model.rotation.y=.604-.166*retained
@@ -1799,17 +1803,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(!hero.guest&&!trip.actor)pose.kata={clip:strike||staged?clip:null,age,key:clip,distance:start.distanceTo(landing),crouch:stanceCast&&/isshin/.test(clip.id)}
     if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose,staged&&contactPoint)
     if(trip.actor)pose.castAction=attack&&clip.source==='player'?{id:clip.artId||clip.id,move:clip.move,magic,age,span,hits:clip.hits,lands:clip.lands}:null
-    if(k==='turn-home'&&hero.pose){
-      // Use the shipped field gait, not a tweened mannequin sliding home.
-      const speed=clip.path.length*(6*q*(1-q))/clip.span
-      groundSample(clip.path,Math.min(1,fade(q,0,1)+.015),point)
-      if(Math.hypot(anchor.x-point.x,anchor.z-point.z)>.001)clip.gaitFacing=Math.atan2(point.x-anchor.x,point.z-anchor.z)
-      if(clip.gaitFacing!=null){
-        const blend=fade(q,0,.13)*(1-fade(q,.77,1)),yaw=model.rotation.y
-        model.rotation.y=yaw+Math.atan2(sin(clip.gaitFacing-yaw),cos(clip.gaitFacing-yaw))*blend
-      }
-      hero.pose(clock,dt,speed,0,0,0,null,speed?1:0)
-    }else hero.combat(clock,pose)
+    // Reuse the same authored combat hop pose as a weapon backstep, not the
+    // field running gait. The route supplies the continuous diagonal footing.
+    hero.combat(clock,pose)
     if(trip.actor?.combat){
       if(locked||!trip.actor.previewGesture?.(clock,dt))trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
     }else blade.pose(clock,drive,fall,sheath,pivot,vine||motionPose,contactPoint,pose.trick,pose.offTrick,staged&&lashing(clip,age))
@@ -1928,6 +1924,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       // when camera motion is off. Keep every pre-existing (non-transfer) hop term intact.
       const cameraHop=drift?hop:(feet?.air||0)
       pos.y=1.477+.011*sin(clock*2.72)*drift+.042*cameraHop-.083*wind-.096*dodge+.033*recoil+.046*intro
+      if(k==='turn-home')pos.y+=min(.36,clip.jumpHeight)*exitAir*drift
       target.set(home+shift,.781+.208*narrow+.108*intro+((actor?.height||1.76)*.655-.624)*punch,
         heading?.z??-1.35)
       if(bowHold&&!enemy&&heading){
@@ -2036,7 +2033,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const ordinaryStageLens=!planted&&!!staged&&!!drift&&safeActionLens&&
       !ally&&!cover&&!bridge&&!foe?.frameArena&&!foe?.frameGiant&&!clip.preview&&!hero.guest
     const rearWideFov=camera.fov
-    if(realRearShot||firstGroundShot||ordinaryStageLens){rearWidePos.copy(pos);rearWideTarget.copy(target)}
+    const exitLens=k==='turn-home'&&!pov&&!ally&&!bridge&&!giant&&!hero.guest
+    if(realRearShot||firstGroundShot||ordinaryStageLens||exitLens){rearWidePos.copy(pos);rearWideTarget.copy(target)}
     if(detail){
       const macro=age>=closing.detail
       focus.lerpVectors(blade.start,blade.joint,drawTimes?.16:.5)
@@ -2200,7 +2198,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(clip.preview?.draw(age,camera,shadow,contactPoint,motion.checked)&&foe)foe.recoil=clock+.311
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     const earlyFrame=firstGroundShot||ordinaryStageLens&&!!shot
-    if((realRearShot||earlyFrame)&&rearFrame(rearWideFov,flankWeight,earlyFrame?.875:undefined)){
+    if((realRearShot||earlyFrame||exitLens)&&rearFrame(rearWideFov,flankWeight,(earlyFrame||exitLens) ? .875 : undefined)){
       lensAt.pos.copy(camera.position);lensAt.target.copy(target);lensAt.fov=camera.fov
     }
     // Sample the same clock as the pose, including hit stop, pause and battle speed.

@@ -390,6 +390,13 @@ export const ruinedCrown={rooms:survivors,halls:survivors.map(r=>r[0]),decor,
   landings:[[750,763,-6],[763,765,-6],[765,773,-6],[757,761,-13],[841,840,52],[841,843,-8],[827,830,-14]],
   shortcuts:shortcuts.filter(([a])=>a===762||a===840)}
 
+// The rear shrine was sheared off with the first impact. The surviving side
+// niche bends off the west side of the rain curb, away from the shear;
+// keep both historic room-cell identities, particularly the one chest at :2.
+export const shrineFallCrown={...ruinedCrown,
+  rooms:survivors.map(r=>r[0]===776?[...r.slice(0,2),57,39,2,1,null,...r.slice(7)]:r),
+  landings:[...ruinedCrown.landings,[773,776,57]]}
+
 const sides=[-1,1],quarter=PI/2
 const brass=0xba7850,gold=0xffd080,steel=0xb8c9e3,iron=0x393243,ivory=0xe7d9cb,obsidian=0x25263b
 const ember=new T.Color(4.6,.74,.11),lilac=new T.Color(1.29,.63,2.57)

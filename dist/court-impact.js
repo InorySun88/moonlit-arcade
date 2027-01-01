@@ -78,11 +78,16 @@ export function impactCourt({put,m,layout}){
   // each edge, avoiding a second copy of their coordinates in the asset.
   const positions=[],paving=[],broken=[],plates=[],edges=[],core=[]
   const corners=[[0,0],[0,1],[1,1],[1,0]]
+  // Six outer-west bays share this displaced paving with the workshop.
+  // Omit the lost shrine bays rather than rendering a ghost deck under the
+  // rubble. The curb keeps its own level crank floor beside the new door.
+  const westBays=layout?.curtain?.ruins?.shrineFall&&Array.from({length:3},(_,j)=>
+    [0,1].map(i=>Boolean(layout.at(-45.6+i*7.6,-433.2+j*7.6,0)?.courtDeck)))
   for(const [heights,start,lifted] of field){
     const width=heights[0].length-1
     const adjacent=[-1,width,1,-width]
     for(let j=0;j<heights.length-1;j++)for(let i=0;i<width;i++){
-      if(heights===west ? i<8&&j>=8&&j<16 : i>=limit[j>>3])continue
+      if(heights===west ? (westBays?!westBays[j>>3][i>>3]:i<8&&j>=8&&j<16) : i>=limit[j>>3])continue
       const tile=j*width+i,lift=lifted[tile]??0
       const a=positions.length/3
       for(const [dx,dz] of corners){

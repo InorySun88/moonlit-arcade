@@ -41,6 +41,27 @@ export function installForge(w,arches,walls,block,locate){
   for(const side of [-1,1])block(x,z+side*2.56,.65,1.24,8.42).layer=0
   for(const e of arches)if(e.stair&&[e.cell,e.other].some(t=>[86,88,793,812].includes(t.id)))e.stair.ruinRamp='forge'
   fracture(walls,r)
+  if(locate(776,57,39)){
+    const lips=walls.filter(e=>e.cell.id===773&&!e.other&&e.nz===-1).sort((a,b)=>a.x-b.x)
+    if(lips.length!==2)throw Error('Missing fallen water-shrine frontage')
+    const mid=(lips[0].x+lips[1].x)/2,z=lips[0].z
+    // The jagged low break is visible across both former doorway bays.
+    // Top+thickness mainly occupy lost ground behind it, not the switch.
+    const profile=[[-7.60,2.12,1.26],[-6.78,1.64,.87],[-5.86,2.24,1.45],[-5.12,3.14,1.73],
+      [-3.97,2.61,1.32],[-2.84,1.72,1.03],[-1.23,1.12,1.84],[-.38,.76,1.31],
+      [.73,1.03,1.65],[1.53,.68,1.12],[3.18,1.32,1.78],[3.97,2.08,1.23],
+      [5.18,1.83,1.65],[6.32,2.93,1.02],[7.60,2.66,1.76]]
+    r.shrineFall={x:mid,z,profile}
+    for(const e of lips){e.shrineFall=true;e.block.top=.16;e.cell.ruinRoof=true}
+    for(let i=1;i<profile.length;i++){
+      const [u,h,d]=profile[i-1],[v,j,k]=profile[i],rear=(d+k)*.5
+      // Recess the tall obstruction onto the slumped stone; low-sill
+      // contact is at the toe, so the camera may see over the broken middle.
+      block(mid+(u+v)*.5,z-rear,(v-u)*.5,.38,Math.min(h,j)).layer=0
+    }
+    // Neither wall panels nor a flat roof may rebuild the original shrine.
+    for(const t of [locate(776,57,39),locate(776,58,39)])t.ruinRoof=true
+  }
 }
 
 export function stairEdge(s,t,h=.21){

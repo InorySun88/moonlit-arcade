@@ -15,7 +15,7 @@ import {regions,roomLabel,floorOf} from './regions.js'
 import {vaultPlan} from './outer-vault-plan.js'
 import {belfries,innerShift} from './outer-belfries.js'
 import {plan as west} from './ward-west.js'
-import {plan as crown,ruinedCrown,forgeLanding,royalBay,newRoyalDoor,markRoyalAscent} from './ward-crown.js'
+import {plan as crown,ruinedCrown,shrineFallCrown,forgeLanding,royalBay,newRoyalDoor,markRoyalAscent} from './ward-crown.js'
 import {plan as clock} from './ward-clock.js'
 import {installCurtain,registerRoyalGuide} from './outer-wall-plan.js'
 
@@ -28,7 +28,8 @@ export function buildMap(spec,previousForge=false){
   const damaged=chapter?chapter.royal:ruinedWorkshops,starDamaged=chapter?chapter.astrology:ruinedWorkshops
   let {rooms,doors,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[]}=spec
   const collapsed=!region&&damaged&&!previousForge
-  const additions=[belfries,west,collapsed?ruinedCrown:crown,clock]
+  const shrineFell=collapsed&&!spec.formerShrine
+  const additions=[belfries,west,shrineFell?shrineFallCrown:collapsed?ruinedCrown:crown,clock]
   if(!region){
     if(collapsed)rooms=rooms.map(forgeLanding)
     rooms=rooms.concat(vaultPlan.rooms,...additions.map(a=>a.rooms))
@@ -71,6 +72,9 @@ export function buildMap(spec,previousForge=false){
       // These are actual absent upper supports, not intact hidden colliders.
       if(chapter?.royal&&id===843&&v===41&&(u===52||u===53))return
       const cell={id,u,v,x:(v-46)*span,z:(1-u)*span,h:height,zone}
+      // This two-tile cache moved; its campaign coordinates did not. Do not
+      // append a second event or renumber intact saves when the terrain flips.
+      if(shrineFell&&id===776)cell.workshopCellKey=key(58,u===57?40:41)
       const k=key(cell.u,cell.v),overlap=tiles.get(k)
       if(overlap&&region<=1){
         const stack=[cell]
@@ -269,11 +273,14 @@ export function buildMap(spec,previousForge=false){
     installRuins(zones,arches,curtain,block,walls,previousForge,cacheReturns,starDamaged)
     clockFrame=curtain.ruins.clockFrame
     // Only a pre-collapse save inside this wing needs a second collision map.
+    if(shrineFell)curtain.ruins.beforeShrine=()=>buildMap({...spec,formerShrine:true})
     if(collapsed)curtain.ruins.previousForge=()=>buildMap({...spec,workshopPhase:undefined},true)
     if(collapsed&&cacheReturns)curtain.ruins.beforeCacheReturns=()=>buildMap({...spec,workshopPhase:undefined,cacheReturns:false})
     curtain.intactPlan=()=>buildMap({...spec,workshopPhase:undefined,ruinedWorkshops:false})
     for(const id of [765,773,776])for(const t of zones.get(id).cells)
-      if((t.v===40||t.v===41)&&!t.fracture&&t.u>=56&&t.u<=58)t.courtDeck=true
+      if((t.v===40||t.v===41)&&!t.fracture&&t.u>=56&&t.u<=58&&
+        // Opening the alcove removes the west fracture, not the level crank floor.
+        !(shrineFell&&t.id===773&&t.v===40))t.courtDeck=true
     // Five severed centre-to-centre links. Route the field guide around
     // their shear faces; the actual footing still comes from impactHeight.
     const court=zones.get(85).cells
@@ -469,7 +476,7 @@ export function areaMap(compiled,id,entry,north,chapel){
     }
     if(id===1)[zone.name,zone.en]=roomLabel(id,r)
     for(const [index,tile] of zone.cells.entries()){
-      const storyId=id===0&&r.storyCells?.[tile.u+','+tile.v]
+      const storyId=id===0&&r.storyCells?.[tile.workshopCellKey||tile.u+','+tile.v]
       const pos=storyId?{id:storyId}:id===1||!id&&(r.width!==zone.w||r.height!==zone.d)?r.cells[index]:r.cells.find(c=>c.x===tile.u-zone.u&&c.y===tile.v-zone.v)
       if(!pos)throw Error('地图版本不符 '+id+'/'+tile.id)
       tile.cell=pos.id

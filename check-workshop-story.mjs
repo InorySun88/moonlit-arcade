@@ -1,4 +1,5 @@
 import './check-workshop-fitting-handoff.mjs'
+import {checkWaterShrine} from './check-water-shrine.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
@@ -29,6 +30,7 @@ for(const [id,i,speaker]of [['royal-fall',0,'fujino'],['party-strike',0,'sosuke'
 }
 const mode=process.argv[2]||'challenge',db=new Map(),store={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v)}
 const boot=()=>createJourney(world,buildMap(data),store,321,mode,undefined,undefined,p=>buildMap({...data,workshopPhase:p}))
+checkWaterShrine({createJourney,saveSlot,world,data,mode})
 let j=boot(),p,phase=0
 function tile(id,n=1){const t=j.map.zones.get(id).cells.find(t=>t.cell===n);assert(t);return t}
 const mounts=new WeakSet()
@@ -114,7 +116,8 @@ assert(j.map.arches.some(e=>e.openHall)&&!j.map.curtain.storyHallPieces,'before 
 assert(!j.map.curtain.storyRescue&&j.map.zones.get(843).cells.some(t=>t.v===41),'intact version retains the upper bays and solid ground')
 const fork=tile(754);assert(walkTo(fork.x,fork.z),'actual 38→754 first fork');assert.equal(j.enter(p,0).workshop,'royal-fall');finish('royal-fall')
 const hall=j.map.curtain.storyHallPieces
-assert.equal(hall.filter(e=>e.kind==='wall').length,25);assert.equal(hall.filter(e=>e.kind==='portal').length,25)
+// The former shrine parted from the second rain-curb bay; one internal divider fell with it.
+assert.equal(hall.filter(e=>e.kind==='wall').length,24);assert.equal(hall.filter(e=>e.kind==='portal').length,25)
 for(const {edge:e,kind}of hall){
  assert(e.storyHallRubble&&!e.seal)
  if(kind==='wall'){assert(e.block.top===3.25);assert(!j.map.clear(e.x,e.z,.29,0,e.base),'collapsed divider must really block feet')}

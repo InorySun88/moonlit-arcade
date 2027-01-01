@@ -293,7 +293,7 @@ function stonework(parts){
     (!e.ruinBarrier||royal(e.cell)&&!e.stair))portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
-    if(e.storyMissingCap||e.storyFacade||e.storyHallRubble||e.starFrameMouth||e.drop||cell.log||other?.log||!other&&(cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
+    if(e.shrineFall||e.storyMissingCap||e.storyFacade||e.storyHallRubble||e.starFrameMouth||e.drop||cell.log||other?.log||!other&&(cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
     if(!other&&cell.id===5){
       // Only the south road and the eastern apron read as through streets.
       // Mark their five existing collision edges with low stone, not new blocks.

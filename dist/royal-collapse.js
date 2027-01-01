@@ -218,7 +218,7 @@ export function royalCollapse(parts,rocks){
   const deck=join(plates)
   deck.name='Royal fractured decks'
   put(deck,m.floor,x,0,z,1,1,1,0xbecee1,0,0,0,221)
-  for(const e of ruins.exterior)if(e.forgeEdge&&!e.storyMissingCap){
+  for(const e of ruins.exterior)if(e.forgeEdge&&!e.storyMissingCap&&!e.shrineFall){
     const {cell:t,nx,nz}=e
     if(t.fracture?.nx===nx&&t.fracture.nz===nz)continue
     const view=t===c.watch||t.ruinGlimpse||t.ruinBalcony
@@ -235,8 +235,49 @@ export function royalCollapse(parts,rocks){
       put(course,m.fracture,px,t.h+5.86,pz,.92,.5,.93,ash,e.angle,0,a*.18,115)
     }
   }
+  if(ruins.shrineFall)fallenWaterShrine(parts,rocks,ruins.shrineFall,beam)
   wreckage(parts,rocks,beam,rand)
   return oreCart(parts,c,wheel)
+}
+
+// Only the chipped crest survives at the rain curb. A snapped spring arch
+// and roof slabs sit *below* the old tile level, leaning into a broken pier.
+// The seam shared with the aisle is the physical low sill, not an invisible
+// full-height panel. Small angular slides spill out from the two big falls.
+function fallenWaterShrine({put,m,kit},{spall,bond,course,timber},fall,beam){
+  const {x,z,profile}=fall,rnd=random(776643),pts=[],uv=[],color=[]
+  const bands=[[-.11,-.84],[.04,.02],[.28,.42],[1,1],[2.3,.44],[4.10,-.42]]
+  function point(i,j){
+    const [u,h,d]=profile[i],[depth,height]=bands[j]
+    return [x+u,height<=0?height:h*height,z-depth*d]
+  }
+  const tri=(a,b,c,s)=>{
+    for(const p of [a,b,c]){pts.push(...p);uv.push(p[0]*.28,p[1]*.31+p[2]*.13);color.push(s,s*.94,s*.87)}
+  }
+  for(let i=0;i+1<profile.length;i++)for(let j=0;j+1<bands.length;j++){
+    const a=point(i,j),b=point(i+1,j),c=point(i,j+1),d=point(i+1,j+1)
+    tri(a,b,c,.71+rnd()*.30);tri(b,d,c,.71+rnd()*.30)
+  }
+  const shell=new T.BufferGeometry()
+  for(const [key,data,n]of [['position',pts,3],['uv',uv,2],['color',color,3]])shell.setAttribute(key,new T.Float32BufferAttribute(data,n))
+  shell.computeVertexNormals();shell.translate(-x,0,-z);shell.name='Rain curb · exposed broken water-shrine wall'
+  put(shell,m.fracture,x,0,z,1,1,1,0x99897a,0,0,0,145)
+  const rock=(g,u,y,v,w,h,d,c,ry,rx,rz,far=110)=>put(g,m.fracture,x+u,y,z+v,w,h,d,c,ry,rx,rz,far)
+  for(const [u,y,v,w,h,d,r] of [
+    [-5.2,.54,-3.2,4.62,1.74,2.95,-.32],[-4.5,1.60,-3.0,3.25,1.98,2.58,.31],
+    [-6.52,1.04,-4.52,2.38,3.26,1.92,-.38],[-1.68,.14,-2.73,4.16,1.66,1.97,-.46],
+    [2.52,-.26,-3.67,3.73,1.80,2.98,.63],[5.13,.79,-2.91,3.61,2.58,1.98,.37],
+    [6.65,2.08,-3.48,1.95,3.77,1.74,-.49],[.51,-.49,-5.36,3.32,1.49,2.83,.15]
+  ])rock(course,u,y,v,w,h,d,0x928476,.25+rnd(),r*.58,r)
+  beam(timber,m.fracture,V(x-7.24,2.34,z-3.14),V(x-1.48,-.58,z-5.53),.49,.64,0x513f39)
+  beam(timber,m.fracture,V(x+3.75,-.41,z-4.67),V(x+6.88,2.97,z-3.30),.35,.43,0x665145)
+  const tones=[0x756b67,0xa3988b,0x847972,0xb6a794,0x615c5a]
+  for(let i=0;i<36;i++){
+    const anchor=i%3===0?5.5:-4.5,spread=i%3===0?3.4:4.4,u=Math.max(-7.35,Math.min(7.35,anchor+(rnd()-rnd())*spread))
+    const v=-.20-rnd()**1.6*5.57,s=.22+rnd()**1.46*1.03,near=Math.abs(v)<1.2
+    rock(i%4?spall:bond,u,(near?.06:-.25)+s*.29,v,s*(1.13+rnd()),s*(.48+rnd()*.56),s*(.84+rnd()*.51),tones[i%5],rnd()*3.14,rnd()*.66-.33,rnd()*.88-.44,74)
+  }
+  put(kit.clusteredPier,m.edge,x-6.87,-.87,z-5.29,.43,3.69,.43,0x858078,.36,.55,.25,105)
 }
 
 // Coordinates follow the smiths' aisle. D increases into the hollow.

@@ -442,8 +442,8 @@ console.log('All authored single-direction ledges have a real collision-clear ru
   ray.far=2
   assert(ray.intersectObjects(terrain,false).length,'missing sill')
   // Sight through the missing outer courses; preserve the lower wall
-  // collision, 791's load-bearing deck and the three original room floors.
-  for(const [id,z] of [[765,-410.4],[765,-418],[773,-425.6],[776,-433.2]]){
+  // collision, 791's load-bearing deck and the two surviving room floors.
+  for(const [id,z] of [[765,-410.4],[765,-418],[773,-425.6]]){
     ray.set(new T.Vector3(-32,5,z),new T.Vector3(-1,0,0))
     ray.far=3
     assert(!ray.intersectObjects(drawn,false).length,'restored wall box '+z)
@@ -460,6 +460,7 @@ console.log('All authored single-direction ledges have a real collision-clear ru
       assert(Math.abs(height(-38,z,drawn))<.01,'occupied floor lost or covered '+z)
     }
   }
+  for(const x of [-45.6,-38])assert.notEqual(m.at(x,-433.2,0)?.id,776,'lost ground cannot stay beneath its replacement rubble')
   // Only the approaches stay at grade. The former centre line now crosses the bowl.
   for(const t of [W.royal.back,W.outer.trigger,W.tree.back,m.at(0,-433.2,0)])
     assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001,'moved a threshold')
@@ -470,6 +471,7 @@ console.log('All authored single-direction ledges have a real collision-clear ru
     assert(q.z<-418,'straight through central fracture at '+x)
   }
   const paving=terrain.filter(o=>/paving|spall|plates|scour/.test(o.geometry.name))
+  for(const x of [-45.6,-38])assert.equal(height(x,-433.2,paving),undefined,'no phantom paving over the two lost bays')
   // Follow both collapsed strips through every bay, excluding the existing
   // fracture and observatory notch panels, which keep their own geometry.
   for(const west of [true,false]){

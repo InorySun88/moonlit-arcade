@@ -235,6 +235,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       if(id&&r.type==='战斗'&&r.defaultEvents!==false)r.patrol=patrol++
     }
   }
+  let viewMark,viewOwner,viewSource
   let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError=null,already=false,location=null,foreignSave=false,lastFeet=null
   // An ascent belongs to these exact saved feet, not to the character, the
   // checkpoint or a region. Replacing the pose automatically drops the marker.
@@ -736,6 +737,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       map=area(s.zone)
       W.reconcile(s)
       place=data.place;checkpoint=data.checkpoint;receipt=G.cleanRewardReceipt(data.receipt)
+      // Independent optional presentation cursors: stair marker belongs to the
+      // saved exploration pose, while battleView belongs to this saved battle.
+      viewOwner=s.battle;viewMark=data.battleView
       if(data.stairAscent)stairsByPose.set(place,data.stairAscent)
       if(!s.battle&&!s.gameOver&&!win(s))settle()
       already=true
@@ -829,6 +833,20 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
     return writeSave()
   }
+  // Optional presentation cursor lives beside the rules state, never in it. The
+  // normal successful action already writes this envelope once; no second write.
+  function readBattleView(){
+    // A missing or unavailable visual must never prevent game progress from saving.
+    if(viewSource&&s.battle)try{
+      const mark=viewSource(s.battle)
+      if(mark!==undefined){viewOwner=s.battle;viewMark=mark||undefined}
+    }catch{}
+    return viewOwner===s.battle&&s.battle?viewMark:undefined
+  }
+  function bindBattleView(source){
+    if(!source)readBattleView()
+    viewSource=source
+  }
   function writeSave(){
     clearTimeout(pendingSave)
     pendingSave=null
@@ -847,7 +865,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         return
       }
       if(already&&raw===null){storageError=saveProblems.deleted;suspend();return}
-      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(s),place,checkpoint,receipt,stairAscent:stairsByPose.get(place)}))
+      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(s),place,checkpoint,receipt,stairAscent:stairsByPose.get(place),battleView:readBattleView()}))
       original=undefined
       already=true;storageError=null
       return true
@@ -2115,7 +2133,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     receipt=null;location=null;save()
     return place
   }
-  return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
+  return {get battleView(){return viewOwner===s.battle?viewMark:undefined},bindBattleView,get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
     get cacheSaveDeletion(){return cacheSaveDeletion},deleteCacheSave,get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get readFailed(){return storageReadFailed},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get stairAscent(){return stairsByPose.get(place)},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},

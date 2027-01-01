@@ -5,7 +5,8 @@ export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,c
   const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
   let time=0
   function run(mode,{air=false,crowd=false,wave=false,skip=false,compact=false}={}){
-   const j=createJourney(world,map,null,221,mode);j.begin()
+   const mem=new Map(),disk={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)}
+   const j=createJourney(world,map,wave?disk:null,221,mode);j.begin()
    const s=j.state
    G.awardXP(s,1e7)
    // Give this fixture the actual book; the challenge runtime does not normally
@@ -101,8 +102,15 @@ export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,c
      const beforeTurn=x.position.clone()
      const turn=j.dispatch({type:'endTurn'});assert(turn.ok)
      const resolved=JSON.stringify(s);duel.run(turn.events,{type:'endTurn'})
-     for(let n=0;duel.locked&&n<1800;n++)step()
-     settle();assert(d(beforeTurn,x.position)<.27,'cooling/enemy turn does not send her to the old spawn')
+     const walk=[],enemyStart=[]
+     for(let n=0;duel.locked&&n<1800;n++){
+       step()
+       if(clip?.kind==='turn-home')walk.push(x.position.clone())
+       if(!enemyStart.length&&clip?.kind==='enemy')enemyStart.push(x.position.clone())
+     }
+     settle();assert(d(old,x.position)<.04,'genuine turn boundary returns to original opening mark')
+     assert(d(beforeTurn,old)>1&&walk.length>10&&walk.some(p=>d(p,old)>.4&&d(p,beforeTurn)>.4),'traverses the gap before enemy actions')
+     if(enemyStart.length)assert(d(enemyStart[0],old)<.04,'enemy phase starts only after return')
      assert.equal(JSON.stringify(s),resolved)
      if(crowd){
        G.selectEnemy(s,1);card(['katana_basic']);const id=b.enemies[1].instanceId
@@ -111,6 +119,15 @@ export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,c
        for(let f=0;duel.locked&&f<900;f++)step()
        assert(actual.some(h=>h[1]===id),'retargeted blow goes to the other live enemy')
      }
+   }
+   if(wave){
+     const snapshot=JSON.stringify(j.state),count=actual.length
+     duel.close()
+     const resumed=createJourney(world,map,disk,221,mode);resumed.begin()
+     assert(resumed.state.battle?.wave===2,'actually reloaded the saved reinforcements')
+     duel.begin(hud,resumed);duel.skip();settle()
+     assert(d(end,x.position)<.055,'cold after lethal travel against the departed wave: '+d(end,x.position))
+     assert.equal(actual.length,count);assert.equal(JSON.stringify(j.state),snapshot)
    }
    if(compact)duel.switchView()
    duel.close()
@@ -223,9 +240,12 @@ export function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
       assert(r.events.filter(e=>e.type==='card-start'&&e.id==='katana_thunder'&&e.bookTrigger==='迅雷追击'&&e.targets.includes(target)).length>=(kind==='air-chain'?2:1))
     }
     const end=take(),afterAction=JSON.stringify(s)
+    // Cold-remount the same committed battle, not a fresh rules hand.
+    duel.close();duel.begin(hud,j);duel.skip();settle()
+    assert(end.position.distanceTo(hero.root.position)<.055,'cold '+mode+'/'+kind+': '+end.position.distanceTo(hero.root.position)+' m')
     act(turn)
     const afterTurn=take()
-    assert(end.position.distanceTo(afterTurn.position)<.04,'retarget handoff cannot backslide: '+end.position.distanceTo(afterTurn.position))
+    assert(origin.distanceTo(afterTurn.position)<.04,'retargeted chain returns only on the actual turn boundary')
     hand('katana_basic')
     const nextOrigin=take(),next=j.dispatch(play);assert(next.ok)
     duel.run(next.events,play)
@@ -283,7 +303,7 @@ export function checkThunderBowContinuation({G,createJourney,world,map,scene,her
     let t=0;const step=()=>duel.update(t+=1/60,1/60)
     const settle=()=>{for(let i=0;i<55;i++)step()}
     settle()
-    const targets=scene.children.filter(o=>!pre.has(o)&&o.isGroup&&o.getObjectByProperty('isMesh',true)),foe=targets[0]
+    const spawn=hero.root.position.clone(),targets=scene.children.filter(o=>!pre.has(o)&&o.isGroup&&o.getObjectByProperty('isMesh',true)),foe=targets[0]
     assert(targets.length===2)
     const cast=(id,skipAt)=>{
       let action={type:'endTurn'}
@@ -325,15 +345,15 @@ export function checkThunderBowContinuation({G,createJourney,world,map,scene,her
     const arrow=cast('arts_falcon_2')
     assert(arrow.real.events.some(e=>e.type==='damage'&&e.target===key)&&flat(arrow.end,hop.hopTo)<.04)
     const cool=cast()
-    assert(flat(cool.end,hop.hopTo)<.04)
+    assert(flat(cool.end,spawn)<.04,'only the real turn end clears ranged mark')
     const away=cast('link_weapon_spear',skip?4:undefined)
-    assert.equal(b.arm,'spear');assert(flat(away.from,hop.hopTo)<.04)
-    assert(flat(away.end,hop.hopTo)<.04,'leaving bow must not return to former Thunder mark')
+    assert.equal(b.arm,'spear');assert(flat(away.from,spawn)<.04)
+    assert(flat(away.end,spawn)<.04,'leaving bow must not return to former Thunder mark')
     const next=cast('weapon_spear')
     assert(flat(next.from,away.end)<.04)
     assert(next.real.events.some(e=>e.type==='damage'&&e.target===key))
     const nextCool=cast()
-    assert(flat(nextCool.end,next.end)<.04,'new melee mark, not stale Thunder or bow anchor')
+    assert(flat(nextCool.end,spawn)<.04,'melee and bow both return to the actual opening mark')
     duel.close()
     console.log(mode,skip?'skip':'normal','Thunder → bow backhop → arrow → spear → cooldown, actual mark held',flat(hop.hopFrom,hop.hopTo).toFixed(3)+' m')
   }

@@ -15,6 +15,7 @@ import {motifs} from './motifs.js'
 import {foxPace,foxFlight} from './fox-motion.js'
 import {rimepyreId} from './rules/rimepyre.js'
 import {thunderFooting,thunderStep,thunderFacing} from './thunder-footing.js'
+import {traversal,pendingTravel,travelPath,bodyMargin,returnPath,groundSample} from './battle-footing.js'
 import {rimepyreBridge} from './rimepyre-bridge.js'
 import {partnerStage} from './partner-combat-film.js'
 import {partners} from './rules/partner-ultimates.js'
@@ -583,9 +584,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     selected=b.enemyIndex
     if(!incoming)dress(b.morph?.owner||contractId(b.summon?.id))
   }
-  let thunderRest=null
+  let planted=null,presentationTurn=null,presentationBattle=null,playedEvents=0
   function resetFooting(){
-    thunderRest=null
+    planted=null;presentationTurn=s().battle?.turn??null
     hero.root.position.copy(basePoint);anchor.copy(basePoint)
     retreat=stance=0;bowHold=false;poise=null
     lensAt.live=false;lensAt.clip=null
@@ -593,24 +594,24 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   // A real trial/redeal replaces the practice battle without closing its stage.
   // Never call this on a new card, enemy turn, target selection or breach wave.
   function equipNewPractice(style){
-    if(thunderRest&&active&&trip.style)resetFooting()
+    if(active&&trip.style)resetFooting()
     equip(style)
   }
-  function approach(c){
-    const victim=actors.get(c.hits[0]?.target)||actors.get(c.target)
+  function approach(c,roster=actors){
+    const victim=roster.get(c.hits[0]?.target)||roster.get(c.target)
     retreat=0
     start.copy(anchor)
     if(!victim){landing.copy(start);return}
     const mark=victim.home
     c.near=start.distanceTo(mark)<(victim.lordScale?3.25:2.3)
     // Keep the lines of sight between the two fighters clear from the fixed camera.
-    const side=actors.size===2?(mark.x>home?-.55:.636):
-      actors.size===3&&mark.x!==home?(mark.x>home?-.164:.218):-.57
+    const side=roster.size===2?(mark.x>home?-.55:.636):
+      roster.size===3&&mark.x!==home?(mark.x>home?-.164:.218):-.57
     if(c.ranged){
       if(c.all){
         const ids=new Set(c.hits.filter(h=>h.type==='damage').map(h=>h.target))
         c.marks=[]
-        for(const a of actors.values())if(ids.has(a.key))c.marks.push(a.root.position.clone().add(V(0,a.height*a.root.scale.x*.618,0)))
+        for(const a of roster.values())if(ids.has(a.key))c.marks.push(a.root.position.clone().add(V(0,a.height*a.root.scale.x*.618,0)))
       }
       // close: this shot opens hand to hand, so she has to get all the way there first.
       if(!c.stage?.routine.close){landing.copy(start);return}
@@ -618,11 +619,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const reach=c.ranged?c.stage.routine.close:hero.weapon?.reach||trip.actor?.reach||({daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398})[c.family]
     const radius=(victim.surface??(victim.id==='lord_0'?2.45:victim.lordScale?(victim.sealed?1.81:.94):lord?.154:0))+(reach||(c.form===4||c.form===5?1.29:c.form===2?1.54:c.form===3?1.748:1.607))
     landing.set(mark.x+side*radius,0,mark.z+Math.sqrt(1-side*side)*radius)
-    if(c.id==='katana_thunder'&&c.source==='player'&&c.family==='katana'&&!aspect()){
+    if((c.effect||c.id)==='katana_thunder'&&c.source==='player'&&c.family==='katana'&&!aspect()&&!trip.actor){
       const first=c.stage?.marks[0].at??c.impact
-      c.through=thunderFooting(victim,actors,home,start,radius,first,victim.thunderFacing)
+      c.through=thunderFooting(victim,roster,home,start,radius,first,victim.thunderFacing)
       landing.copy(c.through.end)
-    }else if(thunderRest){
+    }else if(planted){
       // Carry the planted side into the next real melee action, including a
       // retarget. Its attack must not start by running through the victim.
       const dx=start.x-mark.x,dz=start.z-mark.z,n=Math.hypot(dx,dz)
@@ -630,17 +631,21 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(n>radius)landing.lerp(mark,1-radius/n)
     }
     if(c.form===5&&c.near)landing.copy(start)
+    if(planted&&!c.through&&start.distanceToSquared(landing)>.0001){
+      c.approachPath=returnPath(start,home,landing,roster)
+      if(!c.approachPath)landing.copy(start)
+    }
   }
   // A swap already owns its own beat. Land during it, before the next card draws, without adding
   // a rule event, a shot or time to the combo. Keep that footing until another actual transfer.
   let bowHold=false
-  function stageBowSwap(c){
+  function stageBowSwap(c,targetOverride,roster=actors){
     bowHold=false
     if(c.switchTo!=='bow')return
-    const units=s().battle?.enemies
+    const units=roster===actors?s().battle?.enemies:null
     const live=a=>a&&!a.gone&&(!units||units.some(u=>u.instanceId===a.key&&u.hp>0))
-    const picked=actors.get(units?.[s().battle?.enemyIndex]?.instanceId)
-    const foe=live(picked)?picked:[...actors.values()].find(live)
+    const picked=roster.get(targetOverride)||roster.get(units?.[s().battle?.enemyIndex]?.instanceId)
+    const foe=live(picked)?picked:[...roster.values()].find(live)
     if(!foe)return
     retreat=0;bowHold=true
     const mark=foe.entryQ!=null?foe.home:foe.root.position,dx=anchor.x-mark.x,dz=anchor.z-mark.z,d=Math.hypot(dx,dz)
@@ -659,7 +664,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const sx=x-anchor.x,sz=z-anchor.z,len=sx*sx+sz*sz
       if(!len||dx*sx+dz*sz<-.0001)continue
       let clear=true
-      for(const a of actors.values())if(a!==foe&&live(a)){
+      for(const a of roster.values())if(a!==foe&&live(a)){
         const at=a.root.position,rx=at.x-anchor.x,rz=at.z-anchor.z
         const u=clamp((rx*sx+rz*sz)/len),block=(a.surface??.49*a.root.scale.x)+.22
         if(Math.hypot(rx-u*sx,rz-u*sz)<min(block,Math.hypot(rx,rz))-.0001){clear=false;break}
@@ -670,8 +675,37 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     c.hopTo=anchor.clone().lerp(c.hopPeak,keep)
     c.hopMark=foe.key
   }
+  function prepareStrike(c,roster=actors,targetOverride){
+    if(!c.magic)approach(c,roster)
+    const kind=traversal(c)
+    // At the comfortable bow mark an authored range-adjustment hop can still
+    // play; the next shot never repeatedly backs off through the rear wall.
+    if(!kind||c.through||aspect()||trip.actor||bowHold&&c.family==='bow'&&kind==='back')return
+    const b=s().battle,foe=roster.get(c.hits?.find(h=>roster.has(h.target))?.target)||
+      roster.get(c.target)||roster.get(targetOverride)||roster.get(b?.enemies?.[b.enemyIndex]?.instanceId)||[...roster.values()].find(a=>!a.gone)
+    if(!foe)return
+    start.copy(anchor);retreat=0
+    const distance=bodyMargin(foe)+({daggers:.43,bow:1.16,spear:1.14,hammer:.79,greatsword:.94,whip:1.04,special:.91}[c.family]??.74)
+    c.ground=travelPath(kind,start,foe,home,roster,distance)
+    const first=c.impact??.4,last=c.last??first
+    c.groundAt=[Math.max(0,Math.min(first,c.span*.5)*.18),Math.max(.14,Math.min(c.span*.9,last+.075))]
+    if(c.ground.entry!=null&&last>first+.1)c.contactAt=Math.max(c.groundAt[0]+.005,first-.018)
+    c.groundTarget=foe.key
+  }
+  function beginReturn(c){
+    retreat=0
+    c.path=returnPath(anchor,home,basePoint,actors)
+    if(!c.path||c.path.length<.019)return false
+    c.span=clamp(.22+c.path.length/8.2,.28,1.12);c.name='回位'
+    return true
+  }
+  function finishReturn(){
+    // The opening mark is only restored after travelling the full visible path.
+    anchor.copy(basePoint);planted=null;bowHold=false;retreat=stance=0
+    latched=false;poise=null
+  }
   function withdraw(){
-    if(retreat||anchor.distanceToSquared(thunderRest||basePoint)<.0001)return
+    if(retreat||anchor.distanceToSquared(planted||basePoint)<.0001)return
     start.copy(anchor)
     retreat=.379
   }
@@ -691,6 +725,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(arrivals.size&&(!queue.length||queue[0].kind==='end'))
       queue.unshift({kind:'arrival',target:arrivals.keys().next().value,span:.001})
     if(!queue.length){
+      playedEvents=s().battle?.events?.length||0
       waveHandoff=false;locked=false;clip=rest;age=0
       outcome=trip.receipt?.outcome||''
       placeEnemies()
@@ -700,6 +735,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       return
     }
     clip=queue.shift();age=0;clip.cursor=0;clip.spent=false
+    if(clip.kind==='turn-home'&&!beginReturn(clip)){if(clip.path)finishReturn();first();return}
     showArrival(clip.hits?.[0]?.target||clip.target)
     if(clip.kind==='enemy')showArrival(clip.source)
     if(clip.kind==='strike'&&clip.family){
@@ -715,9 +751,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       for(const e of clip.images)placeImage(e.target,e.parent,n++)
     }
     if(clip.switchTo)stageBowSwap(clip)
-    if(clip.kind==='strike'&&!clip.magic)approach(clip)
+    if(clip.kind==='strike')prepareStrike(clip)
     if(['enemy','turn','warning','rise','cooling'].includes(clip.kind)){
-      if(!bowHold)withdraw()
+      if(!planted&&!bowHold)withdraw()
       // A same-turn shield is a cue, not a landing. Keep each staged actor's
       // own launch/slam state; later hits in this batch may still change it.
       if(!clip.continuesTurn)for(const a of actors.values())a.airborne=false
@@ -918,8 +954,18 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         c?.gains.push({key,id,n:gain})
       }
     }
+    // One real hand-off, not one per card, target, wave or same-turn shield.
+    // Auto can put several player strikes before this enemy phase in one batch.
+    const enemyCue=c=>c.kind==='enemy'||c.kind==='cooling'||c.kind==='turn'||
+      c.kind==='portrait'&&actors.has(c.source)||c.kind==='warning'&&!c.continuesTurn||c.kind==='rise'&&!c.continuesTurn
+    const turnChanged=b&&presentationTurn!=null&&b.turn!==presentationTurn
+    if(action.type==='endTurn'||turnChanged||!b&&queue.some(c=>c.kind==='enemy')){
+      const index=queue.findIndex(enemyCue)
+      queue.splice(index<0?queue.length:index,0,{kind:'turn-home'})
+    }
+    if(b)presentationTurn=b.turn
     if(trip.receipt&&action.type!=='assist')queue.push({kind:'end',outcome:trip.receipt.outcome,span:trip.receipt.outcome==='lose'?1.56:1.07})
-    if(!queue.length&&!arrivals.size){placeEnemies();ui.complete();return}
+    if(!queue.length&&!arrivals.size){playedEvents=b?.events?.length||0;placeEnemies();ui.complete();return}
     locked=true;first()
   }
   function pick(x,y){
@@ -1002,6 +1048,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     shadow.scale.set(1.81,.935,1)
     fx.clear();stagefx.clear();stagefx.prime();placeEnemies(null,prepared)
     const b=s().battle
+    presentationBattle=b
+    if(b&&!trip.style)resumeFooting(b)
+    playedEvents=b?.events?.length||0
+    trip.bindBattleView?.(captureFooting)
     lights.waveLanterns=!!b?.encounterContext?.fieldPostAmbush
     const lead=b?.enemies[b.enemyIndex]
     if(shouldWarmGuide(s(),trip===campaign))warmGuide()
@@ -1016,6 +1066,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(nextOpponent){
+    trip.bindBattleView?.(null)
     partnersFilm.drop()
     if(clip.kind==='partner')ui.partnerView(false)
     hero.stopFlourish?.()
@@ -1037,9 +1088,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     fx.effects.visible=shadow.visible=selector.visible=false
   }
   function finishMark(c){
-    if(c.through){anchor.copy(c.through.end);(thunderRest??=V()).copy(anchor)}
-    else if(thunderRest&&(c.hopTo||c.kind==='strike'&&!c.magic))thunderRest.copy(anchor)
-    if(c.kind==='strike'&&!c.magic&&queue.some(next=>next.id==='katana_thunder'&&next.family==='katana')){
+    if(c.kind==='turn-home'){if(c.path)finishReturn();return}
+    if(c.ground||c.through||c.hopTo){
+      anchor.copy(c.ground?.end||c.through?.end||c.hopTo);(planted??=V()).copy(anchor)
+    }else if(planted&&c.kind==='strike'&&!c.magic)planted.copy(anchor)
+    if(c.kind==='strike'&&!c.magic&&queue.some(next=>(next.effect||next.id)==='katana_thunder'&&next.source==='player'&&next.family==='katana'&&!next.magic)){
       // A following through-cut uses the physical mark of the finished strike.
       // Recoil, pose lag and a skipped frame cannot rotate its chosen destination.
       // New wave actors have no prior mark and retain their authored arrival facing.
@@ -1049,6 +1102,75 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           a.lordScale ? .374*angle+.23:angle+(lord?-.087:0)
       }
     }
+  }
+  // A cold Continue gets the committed events, including the last card if the
+  // tab was closed mid-animation. Project *only* those in this player turn:
+  // no rule redispatch, save write, resource use, damage or UI playback.
+  function captureFooting(b){
+    if(!active||locked||!b||b!==presentationBattle||trip.style)return
+    const pending=b.events||[]
+    if(!planted&&!bowHold&&!pendingTravel(pending,playedEvents))return null
+    const rows=[]
+    for(const a of actors.values())if(!a.gone&&!a.image){
+      rows.push([a.key,a.id,a.home.x-home,a.home.z,a.root.rotation.y,a.root.scale.x,a.shade,a.surface??null,
+        a.lordScale||0,!!a.sealed,a.root.position.x-home,a.root.position.z,!!(a.approach||a.windup)])
+    }
+    return {v:1,home,turn:presentationTurn,n:playedEvents,p:[anchor.x-home,anchor.z],planted:!!planted,bow:bowHold,
+      target:[...actors.keys()][selected],rows}
+  }
+  function resumeFooting(b){
+    const events=b.events,view=trip.battleView
+    if(!events?.length)return
+    let from=events.length,roster=actors,target,fresh
+    const valid=view?.v===1&&view.home===home&&view.turn===b.turn&&Number.isInteger(view.n)&&view.n>=0&&view.n<=events.length&&
+      Array.isArray(view.p)&&view.p.length===2&&view.p.every(Number.isFinite)&&Math.abs(view.p[0])<=4.39&&view.p[1]>=-10.001&&view.p[1]<=5.851&&
+      Array.isArray(view.rows)&&view.rows.length<=12&&view.rows.every(r=>Array.isArray(r)&&r.length===13&&
+        typeof r[0]==='string'&&typeof r[1]==='string'&&r.slice(2,7).every(Number.isFinite)&&r[5]>0&&r[5]<=12&&(r[7]===null||Number.isFinite(r[7]))&&
+        Number.isFinite(r[8])&&Number.isFinite(r[10])&&Number.isFinite(r[11])&&Math.abs(r[2])<18&&Math.abs(r[3])<20&&Math.abs(r[10])<18&&Math.abs(r[11])<20)
+    if(valid){
+      anchor.set(home+view.p[0],0,view.p[1]);planted=view.planted?anchor.clone():null;bowHold=!!view.bow
+      target=view.target;from=view.n
+      if(from===events.length){hero.root.position.copy(anchor);return}
+      roster=new Map(view.rows.map(([key,id,x,z,face,scale,shade,surface,lordScale,sealed,rx,rz,facing])=>[key,{
+        key,id,home:V(home+x,0,z),root:{rotation:{y:face},scale:{x:scale},position:V(home+rx,0,rz)},shade,surface:surface??undefined,lordScale,sealed,approach:facing
+      }]))
+    }else while(from>0&&(events[from-1].turn==null||events[from-1].turn===b.turn))from--
+    if(from===events.length)return
+    const tail=events.slice(from)
+    if(!planted&&!bowHold&&!pendingTravel(tail))return
+    const history=cues(tail,{type:'play'},lord,actors,null,shoulder&&!b.morph&&!b.summon)
+    const arrived=new Set(tail.filter(e=>e.type==='breach-wave').flatMap(e=>e.units.map(u=>u.instanceId)))
+    fresh=valid?new Set():new Set(arrived)
+    let keepFacing=valid
+    for(const c of history){
+      const mark=c.hits?.find(h=>h.target&&h.target!=='player')?.target||c.target
+      if(roster!==actors&&mark&&arrived.has(mark)&&actors.has(mark)){
+        roster=actors;fresh=new Set(arrived);keepFacing=false
+      }
+      if(c.switchTo)stageBowSwap(c,target,roster)
+      if(c.hopTo){anchor.copy(c.hopTo);finishMark(c);continue}
+      if(c.kind!=='strike'||c.source!=='player'||c.aspect)continue
+      const key=c.hits.find(h=>roster.has(h.target))?.target||c.target
+      if(key&&roster.has(key))target=key
+      if(key&&key!=='player'&&!roster.has(key))continue
+      for(const a of roster.values()){
+        const face=Math.atan2(anchor.x-a.home.x,anchor.z-a.home.z)
+        a.thunderFacing=keepFacing?a.root.rotation.y:fresh.has(a.key)?0:
+          a.id==='lord_0'||a.id==='raid_tidemaw'||a.id==='secret_8_3'||a.approach||a.windup?face:
+          a.lordScale ? .374*face+.23:face+(lord?-.087:0)
+      }
+      prepareStrike(c,roster,target)
+      if(key&&roster.has(key)){fresh.clear();keepFacing=false}
+      if(!c.through&&!c.ground&&!c.magic){
+        const arc=c.form===5?null:arcAt(c,c.span)
+        const feet=steps(c,c.span,arc?gesture(c,c.span):null)
+        if(c.approachPath)groundSample(c.approachPath,feet.forward,anchor)
+        else anchor.lerpVectors(start,landing,feet.forward)
+      }
+      finishMark(c)
+    }
+    for(const a of actors.values())delete a.thunderFacing
+    hero.root.position.copy(anchor)
   }
   function skipArrival(target){
     const wave=arrivals.get(target)
@@ -1061,7 +1183,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     placeEnemies(wave.units)
   }
   function skipThunderMarks(){
-    if(!(thunderRest||clip.through||queue.some(c=>c.id==='katana_thunder'&&c.family==='katana')))return false
+    if(!(planted||clip.ground||clip.through||clip.hopTo||clip.kind==='turn-home'||queue.some(c=>traversal(c)||c.switchTo==='bow'||c.kind==='turn-home'||(c.effect||c.id)==='katana_thunder'&&c.family==='katana')))return false
     function settle(c,started){
       if(!started){
         skipArrival(c.hits?.[0]?.target||c.target)
@@ -1070,14 +1192,17 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           poise=c.ready;blade.equip(c.family,c.tint)
         }
         if(c.switchTo)stageBowSwap(c)
-        if(c.kind==='strike'&&!c.magic)approach(c)
+        if(c.kind==='strike')prepareStrike(c)
       }
-      if(c.hopTo)anchor.copy(c.hopTo)
+      if(c.kind==='turn-home'){if(!started)beginReturn(c);if(c.path)finishReturn();return}
+      if(c.ground)anchor.copy(c.ground.end)
+      else if(c.hopTo)anchor.copy(c.hopTo)
       else if(c.kind==='strike'&&!c.magic){
         if(!c.through){
           const arc=c.form===5?null:arcAt(c,c.span)
           const feet=steps(c,c.span,arc?gesture(c,c.span):null)
-          anchor.lerpVectors(start,landing,feet.forward)
+          if(c.approachPath)groundSample(c.approachPath,feet.forward,anchor)
+          else anchor.lerpVectors(start,landing,feet.forward)
         }
       }
       // A single cue can finish the old roster and hit the next one too.
@@ -1085,7 +1210,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       // final facing, just as normal playback does before it finishes the cue.
       for(const h of (c.impacts||c.hits||[]).slice(started?c.cursor||0:0))
         skipArrival(h.target)
-      if(c.hopTo||c.kind==='strike'&&!c.magic){
+      if(c.ground||c.hopTo||c.kind==='strike'&&!c.magic){
         finishMark(c)
         stance=c.hopTo?0:.32*min(1,anchor.distanceTo(basePoint)*1.5)
       }
@@ -1141,13 +1266,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   // model's local axes); no extra rays against the animated meshes per frame.
   const flankPos=V(),flankAim=V()
   function flankView(foe,through,phase,pulse=0){
-    if(!foe||(!thunderRest&&!through))return 0
+    if(!foe||(!planted&&!through))return 0
     const mark=foe.root.position,h=hero.root.position
     const dx=h.x-mark.x,dz=h.z-mark.z,d=Math.hypot(dx,dz)
     if(d<.3)return 0
     const nx=dx/d,nz=dz/d,bx=basePoint.x-mark.x,bz=basePoint.z-mark.z
     const weight=fade((bx*nx+bz*nz)/Math.max(.01,Math.hypot(bx,bz)),.64,.08)*
-      (!thunderRest&&through?fade(phase,through.first+.035,through.first+.31):1)
+      (!planted&&through?fade(phase,through.first+.035,through.first+.31):1)
     if(!weight)return 0
     const size=foe.height*foe.root.scale.x,big=!!foe.lordScale
     flankAim.set(lerp(mark.x,h.x,.51),max(.86+.34*h.y,mark.y*.65+size*.32),lerp(mark.z,h.z,.51))
@@ -1329,7 +1454,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const intro=k==='intro'?1-fade(q,.18,1):0
     // The guest switches off a selected mirror even on her untargeted opener.
     if((!locked||clip.ally)&&s().battle)selected=s().battle.enemyIndex
-    const targetId=clip.hits?.[0]?.target||clip.hopMark||clip.target
+    const targetId=clip.groundTarget||clip.hits?.[0]?.target||clip.hopMark||clip.target
     const foe=actors.get(targetId)||actors.get(s().battle?.enemies?.[selected]?.instanceId)||actors.values().next().value
     const cover=clip.assistant==='juzo'&&foe,ally=clip.ally&&foe&&guide?.ready
     const source=actors.get(clip.source)
@@ -1367,13 +1492,21 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const recoil=16*bowStep*bowStep*(1-bowStep)*(1-bowStep)
       anchor.addScaledVector(dir.subVectors(clip.hopPeak,clip.hopTo),recoil)
       stance=0
+    }else if(k==='turn-home'){
+      groundSample(clip.path,fade(q,0,1),anchor);stance=0
+    }else if(clip.ground){
+      const u=clip.contactAt==null?fade(age,...clip.groundAt):age<clip.contactAt?
+        clip.ground.entry*fade(age,clip.groundAt[0],clip.contactAt):clip.ground.entry+(1-clip.ground.entry)*fade(age,clip.contactAt,clip.groundAt[1])
+      groundSample(clip.ground,u,anchor)
+      stance=.32*min(1,anchor.distanceTo(basePoint)*1.5)
     }else if(retreat){
       retreat=max(0,retreat-delta)
       const u=1-retreat/.379
-      anchor.lerpVectors(start,thunderRest||basePoint,fade(u,0,1))
+      anchor.lerpVectors(start,planted||basePoint,fade(u,0,1))
       stance=.32*(1-fade(u,0,1))
     }else if(strike){
       if(clip.through)thunderStep(anchor,start,clip.through,age,feet.forward)
+      else if(clip.approachPath)groundSample(clip.approachPath,feet.forward,anchor)
       else anchor.lerpVectors(start,landing,feet.forward)
       stance=.32*min(1,anchor.distanceTo(basePoint)*1.5)
     }
@@ -1416,10 +1549,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const reach=feet?.brace||0
     const load=staged?0:(thrust?.84:clip.pierce?.48:drawCut?.414:clip.heavy?.237:clip.near?.107:.177)*wind+
       .38*dodge+(feet?.slip||0)-(clip.pierce?.149:clip.heavy?.077:.043)*reach
-    const sidestep=(feet?.side||0)*(hero.sideStep??trip.actor?.sideStep??1)
+    const sidestep=(clip.ground?0:feet?.side||0)*(hero.sideStep??trip.actor?.sideStep??1)
     model.position.copy(anchor)
     // A caster keeps an arm's length from the mark, wherever the last card left her.
-    const ahead=staged&&clip.ranged&&mark?min(feet?.ahead||0,max(0,abs(mark.z-model.position.z)-1.15)):feet?.ahead||0
+    const ahead=clip.ground?0:staged&&clip.ranged&&mark?min(feet?.ahead||0,max(0,abs(mark.z-model.position.z)-1.15)):feet?.ahead||0
     model.position.x+=sin(facing)*(load-ahead)-(finish||retained?.154*pivot:0)+cos(facing)*sidestep
     model.position.z+=cos(facing)*(load-ahead)-sin(facing)*sidestep
     // Both fighters shiver while a heavy contact is held.
@@ -1738,7 +1871,17 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(!hero.guest&&!trip.actor)pose.kata={clip:strike||staged?clip:null,age,key:clip,distance:start.distanceTo(landing),crouch:stanceCast&&/isshin/.test(clip.id)}
     if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose,staged&&contactPoint)
     if(trip.actor)pose.castAction=attack&&clip.source==='player'?{id:clip.artId||clip.id,move:clip.move,magic,age,span,hits:clip.hits,lands:clip.lands}:null
-    hero.combat(clock,pose)
+    if(k==='turn-home'&&hero.pose){
+      // Use the shipped field gait, not a tweened mannequin sliding home.
+      const speed=clip.path.length*(6*q*(1-q))/clip.span
+      groundSample(clip.path,Math.min(1,fade(q,0,1)+.015),point)
+      if(Math.hypot(anchor.x-point.x,anchor.z-point.z)>.001)clip.gaitFacing=Math.atan2(point.x-anchor.x,point.z-anchor.z)
+      if(clip.gaitFacing!=null){
+        const blend=fade(q,0,.13)*(1-fade(q,.77,1)),yaw=model.rotation.y
+        model.rotation.y=yaw+Math.atan2(sin(clip.gaitFacing-yaw),cos(clip.gaitFacing-yaw))*blend
+      }
+      hero.pose(clock,dt,speed,0,0,0,null,speed?1:0)
+    }else hero.combat(clock,pose)
     if(trip.actor?.combat){
       if(locked||!trip.actor.previewGesture?.(clock,dt))trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
     }else blade.pose(clock,drive,fall,sheath,pivot,vine||motionPose,contactPoint,pose.trick,pose.offTrick,staged&&lashing(clip,age))
@@ -1954,7 +2097,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
     }
     if(!ally)target.y+=pov?(actor?.hoverY||0)*.87:highestLift*.52
-    const realRearShot=!!thunderRest&&strike&&!pov&&!detail&&!cutIn&&!landingCut&&!riseCut&&!ending
+    const realRearShot=!!planted&&strike&&!pov&&!detail&&!cutIn&&!landingCut&&!riseCut&&!ending
     const rearWideFov=camera.fov
     if(realRearShot){rearWidePos.copy(pos);rearWideTarget.copy(target)}
     if(detail){

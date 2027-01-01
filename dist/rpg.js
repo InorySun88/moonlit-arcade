@@ -209,7 +209,7 @@ const saveProblems={
   changed:['The save changed. Reload before continuing.','存档已变更，请刷新后继续'],
   deleted:['The save was deleted. Reload before continuing.','存档已删除，请刷新后继续']
 }
-export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNotice,checkPriorCachePose,workshopFactory){
+export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNotice,checkPriorCachePose,workshopFactory,activeStair){
   const legacyEntry=entry
   const key=saveSlot(mode),backup=key+'.backup'
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
@@ -236,6 +236,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
   }
   let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError=null,already=false,location=null,foreignSave=false,lastFeet=null
+  // An ascent belongs to these exact saved feet, not to the character, the
+  // checkpoint or a region. Replacing the pose automatically drops the marker.
+  const stairsByPose=new WeakMap()
   let blocked=false,storageReadFailed=false,runGeneration=0,cacheSaveDeletion=false
   function area(id){
     if(!maps[id]){
@@ -733,6 +736,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       map=area(s.zone)
       W.reconcile(s)
       place=data.place;checkpoint=data.checkpoint;receipt=G.cleanRewardReceipt(data.receipt)
+      if(data.stairAscent)stairsByPose.set(place,data.stairAscent)
       if(!s.battle&&!s.gameOver&&!win(s))settle()
       already=true
       return true
@@ -807,6 +811,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         // This protected throat is now reachable only on the permitted
         // outward walk. Keep a Continue during that walk exactly in place.
         if(lens?.open&&tile===lens.back&&lensPorchThroat(lens,place))place.lensPass=true
+        const stair=activeStair?.(map,pos)
+        if(stair)stairsByPose.set(place,stair)
       }
     }
     // Coalesce rapid movements across empty tiles. Interactions, room changes,
@@ -841,7 +847,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         return
       }
       if(already&&raw===null){storageError=saveProblems.deleted;suspend();return}
-      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(s),place,checkpoint,receipt}))
+      storage.setItem(key,saveText({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(s),place,checkpoint,receipt,stairAscent:stairsByPose.get(place)}))
       original=undefined
       already=true;storageError=null
       return true
@@ -2111,7 +2117,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   }
   return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
     get cacheSaveDeletion(){return cacheSaveDeletion},deleteCacheSave,get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get readFailed(){return storageReadFailed},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
-    get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
+    get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get stairAscent(){return stairsByPose.get(place)},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},
     get windGuide(){return map.keep&&windGuide(s.roomExploration,s.node,chapterOne(s))},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,observeStarBridge,canObserveForge,observeForge,

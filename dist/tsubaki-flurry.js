@@ -181,17 +181,28 @@ export async function thornFlurry(lite,practice,signal,withSound=true){
       m.emissive.set(0xff302e)
       m.emissiveIntensity=punch*.125+.009
     }
-    function borrow(o,punch){
-      if(!o.material||o.material.isShaderMaterial||Array.isArray(o.material))return
-      // Keep the target's pulse off any shared hero or live material.
-      const src=o.material,pool=punch===undefined?variants:wounds
-      if(!pool.has(src)){
-        const copy=src.clone()
-        copy.onBeforeCompile=display
-        pool.set(src,copy)
+    const unlitRed=new T.Color(0xff302e)
+    function borrow(o,punch,combatBody=false){
+      // Preserve the six approved preview cuts, including their original
+      // array-material and unlit handling. Only detached combat victims adapt.
+      if(!o.material||o.material.isShaderMaterial||Array.isArray(o.material)&&!combatBody)return
+      const original=o.material,pool=punch===undefined?variants:wounds
+      function variant(src){
+        if(src.isShaderMaterial)return src
+        if(!pool.has(src)){
+          const copy=src.clone()
+          copy.onBeforeCompile=display
+          pool.set(src,copy)
+        }
+        const m=pool.get(src)
+        if(punch!==undefined){
+          if(m.emissive)flash(m,punch)
+          else if(combatBody&&m.color)m.color.copy(src.color).lerp(unlitRed,Math.min(1,punch*.125+.009))
+        }
+        return m
       }
-      swapped.push([o,src]);o.material=pool.get(src)
-      if(punch!==undefined&&o.material.emissive)flash(o.material,punch)
+      swapped.push([o,original])
+      o.material=Array.isArray(original)?original.map(variant):variant(original)
     }
     function render(renderer,actor,foe,f,motion,audio){
       const {track,hits,shakes}=fx,at=f*14
@@ -234,7 +245,7 @@ export async function thornFlurry(lite,practice,signal,withSound=true){
             // existing hit reaction with the sentinel's exact recovery clock.
             foe.reaction.sample('Idle',f/30)
             if(knock)foe.reaction.reel(.41*knock,.13*knock,-.16*knock)
-            enemy.traverse(o=>borrow(o,punch))
+            enemy.traverse(o=>borrow(o,punch,foe.combatBody))
           }else enemy.traverse(borrow)
         }
         actor.getObjectByName('Pelvis').getWorldPosition(hips)

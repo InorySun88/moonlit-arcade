@@ -124,6 +124,8 @@ for(const seed of [14,221,4027]){
     }else if(g===wall.royal){
       // passForge physically operated this same Rain Curb release; it is not a second loot event.
       assert(g.open);assert(run.enter(g.trigger,0)?.ok);assert.notEqual(run.prompt(),'扳动机关')
+    }else if(g===wall.lensReturn){
+      assert(run.enter(g.trigger,0)?.ok);assert(!run.prompt().includes(g.name)&&!g.open)
     }else if(g===wall.mailReturn){
       assert(run.enter(g.trigger,0)?.ok);assert.notEqual(run.prompt(),'抽开邮袋侧闸的内闩')
       assert(!g.open) // room-centre inspection is not an operation from the bolt

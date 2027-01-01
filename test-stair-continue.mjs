@@ -60,12 +60,74 @@ export async function checkStairContinue(controls){
    return {ctrl,j,m,p,tick,gate,hide(){win.dispatchEvent(new Event('pagehide'));return memory.get(key)}}
   }
   const same=(a,b,msg)=>assert(a.distanceTo(b)<1e-7,msg)
+  const safe=Math.max(0,Math.min(flight.width*.22,flight.width/2-.5))
+  const lateral=p=>(p.x-flight.x)*flight.dz-(p.z-flight.z)*flight.dx
+  function offsetStart(side){
+   const r=cold(start)
+   r.m.walk(r.p,flight.dz*side,-flight.dx*side,.29)
+   assert(Math.abs(lateral(r.p)-side)<1e-7,'fixture offset must be walkable')
+   assert(r.j.enter(r.p,yaw).ok&&!r.j.state.battle)
+   const bytes=r.hide();r.j.suspend();return bytes
+  }
+  const offset=offsetStart(.6),edge=offsetStart(flight.width/2-.4),otherEdge=offsetStart(-flight.width/2+.4)
+  function compareLaneSaves(dt,hz,record,offsetRecord){
+   // Both markers were captured using the real pagehide after the same input
+   // elapsed on the same flight; swap them, retaining the actual saved feet.
+   const a=[record,offsetRecord],crossed=a.map((rec,i)=>({...rec,stairAscent:a[1-i].stairAscent}))
+   assert(Math.abs(record.stairAscent.lane-offsetRecord.stairAscent.lane)>.5)
+   assert(Math.abs(record.stairAscent.from-offsetRecord.stairAscent.from)<1e-7&&record.stairAscent.time===offsetRecord.stairAscent.time)
+   for(const rec of [...crossed,{...record,stairAscent:{...record.stairAscent,lane:offsetRecord.stairAscent.lane}},
+     {...record,stairAscent:{...record.stairAscent,side:offsetRecord.stairAscent.side}}]){
+    const r=cold(JSON.stringify(rec)),original=new Vector3(rec.place.x,rec.place.y,rec.place.z)
+    assert(!r.ctrl.active,'inconsistent lateral stair record locked ordinary feet')
+    same(r.p,original,'invalid marker changed original saved coordinate')
+    for(let i=0;i<.3*hz;i++)r.tick(dt,keys)
+    same(r.p,original,'inconsistent lane led to autonomous drift')
+    assert(!JSON.parse(r.hide()).stairAscent)
+    for(let i=0;i<.3*hz;i++)r.tick(dt,reverse)
+    assert(!r.ctrl.active&&r.p.y<original.y-.03,'invalid marker prevented ordinary downhill walking')
+    r.j.suspend()
+   }
+  }
+  function legalLaneSave(bytes,dt,hz,side,recordAt){
+   const r=cold(bytes),lane=Math.max(-safe,Math.min(safe,side))
+   let record
+   for(let i=0;i<4*hz;i++){
+    r.tick(dt,i<.6*hz?forward:keys)
+    if(r.ctrl.active){
+     const mark=r.ctrl.snapshot(r.m,r.p),copy=stairAscent(),q=r.p.clone()
+     assert(Math.abs(mark.lane-lane)<1e-7,'actual lane changed')
+     assert(copy.restore(r.m,q,mark),'valid off-centre or clamped-edge pose rejected')
+     assert.deepEqual(copy.pose,r.ctrl.pose)
+    }
+    if(i===recordAt){
+     assert(r.ctrl.active);const saved=r.hide();record=JSON.parse(saved)
+     const restored=cold(saved)
+     assert(restored.ctrl.active);same(restored.p,r.p,'offset cold position changed')
+     for(let f=i+1;r.ctrl.active&&f<4*hz;f++){
+      r.tick(dt,keys);restored.tick(dt,[reverse,left,right][f%3]);same(r.p,restored.p,'offset input lock diverged')
+      assert.deepEqual(r.ctrl.pose,restored.ctrl.pose)
+     }
+     assert(!r.ctrl.active&&!restored.ctrl.active&&Math.abs(r.p.y-flight.h)<.001)
+     restored.j.suspend();break
+    }
+   }
+   r.j.suspend();return record
+  }
   for(const hz of [30,60]){
    const dt=1/hz,initial=cold(start)
    for(let i=0;i<.6*hz;i++)initial.tick(dt,forward)
    assert(initial.ctrl.active&&onStair(initial.m,initial.p))
    const active=initial.hide(),record=JSON.parse(active),st=record.stairAscent
    assert(st&&record.state.zone===zone&&st.area===zone)
+   const offsetRecord=legalLaneSave(offset,dt,hz,.6,.6*hz-1)
+   compareLaneSaves(dt,hz,record,offsetRecord)
+   // Include the genuine first-frame lateral convergence, which may still
+   // be outside the clamped target lane rather than lined up on it.
+   for(const [bytes,side] of [[edge,flight.width/2-.4],[otherEdge,-flight.width/2+.4]]){
+    const clipped=legalLaneSave(bytes,dt,hz,side,0).stairAscent
+    assert(Math.abs(clipped.side-clipped.lane)>.03,'expected genuine unsettled edge lane')
+   }
    const risk=JSON.stringify(initial.j.state.roomExploration.fieldRisk),rng=initial.j.state.rng
    const trace=[]
    for(let i=0;initial.ctrl.active&&i<4*hz;i++){initial.tick(dt,keys);trace.push({feet:initial.p.clone(),pose:initial.ctrl.pose})}
@@ -90,7 +152,7 @@ export async function checkStairContinue(controls){
    const unmarked=JSON.stringify({...record,stairAscent:undefined}),legacy=cold(unmarked)
    assert(!legacy.ctrl.active);const standing=legacy.p.clone()
    legacy.tick(dt,keys);same(standing,legacy.p,'old mid-stair save should remain ordinary')
-   const bad=[undefined,null,{...st,area:9},{...st,run:st.run+'!'},{...st,room:-1},{...st,from:1e3},
+   const bad=[undefined,null,{...st,side:undefined},{...st,side:Infinity},{...st,area:9},{...st,run:st.run+'!'},{...st,room:-1},{...st,from:1e3},
      {...st,time:9e3},{...st,lane:80},{...st,heading:st.heading+1},{...st,turning:1},{...st,sequence:-2},{...st,turning:.1,time:0,planted:false},{...st,time:0,from:st.from-.8}]
    for(const marker of bad){
     assert(!legacy.ctrl.restore(legacy.m,legacy.p,marker),'invalid marker started motion')
@@ -121,7 +183,7 @@ export async function checkStairContinue(controls){
    assert.equal(memory.get(other),'untouched other mode');assert.equal(memory.get(key+'.backup'),'untouched backup')
    initial.j.suspend()
   }
-  console.log(mode,'chapter',zone+1,'cold Continue: reverse/alternating/released input, failed write, invalid/legacy saves, closed guard and both ride policies')
+  console.log(mode,'chapter',zone+1,'cold Continue: reverse/alternating/released input, failed write, invalid/legacy saves, closed guard, authentic crossed lanes, valid offset and edge lanes, both ride policies')
  }
 }
 
@@ -132,8 +194,10 @@ function checkElbow(){
  const src=buildMap(data),dst=buildMap(data)
  const run=[...src.zones.values()].flatMap(z=>z.cells).flatMap(climbableFlights).find(s=>s.ruinMetal&&s.next)
  assert(run)
- for(const hz of [30,60,100]){
-  const ctrl=stairAscent(),old=foot(run,.08),p=old.clone(),up=new Vector3(run.dx,0,run.dz)
+ for(const hz of [30,60,100])for(const side of [0,.38,-.38]){
+  const ctrl=stairAscent(),old=foot(run,.08),up=new Vector3(run.dx,0,run.dz)
+  old.x+=side*run.dz;old.z-=side*run.dx;old.y=src.floor(old.x,old.z,false,old.y)
+  const p=old.clone()
   src.walk(p,.035*run.dx,.035*run.dz,.29);assert(ctrl.begin(src,p,old,up))
   const turns=new Set();let flat=false,n=0
   for(;ctrl.active&&n<800;n++){
@@ -141,6 +205,8 @@ function checkElbow(){
    if(rec.turning)turns.add(rec.run)
    if(ctrl.flight.flat)flat=true
    assert(copy.restore(dst,q,rec),'lost the authored stair elbow')
+   assert(!stairAscent().restore(dst,p,{...rec,lane:.2}),'metal stair cannot target an invented lane')
+   assert(!stairAscent().restore(dst,p,{...rec,side:rec.side+.12}),'metal elbow lateral binding lost')
    assert.deepEqual(copy.pose,ctrl.pose,'instant of capture, including the first takeoff')
    ctrl.advance(1/hz,src,p);copy.advance(1/hz,dst,q)
    assert(p.distanceTo(q)<1e-7);assert.deepEqual(ctrl.pose,copy.pose);assert.equal(copy.active,ctrl.active)

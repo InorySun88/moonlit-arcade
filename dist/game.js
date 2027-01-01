@@ -1433,7 +1433,7 @@ async function boot(){
       pipeline3d.render(time,player.y,0,2**Number($('ev').value),reflection.checked)
       return
     }
-    if(bladeTour?.film(dt)||duel.drawRescue(elapsed))return
+    if(bladeTour?.film(dt)||duel.drawPartner(elapsed)||duel.drawRescue(elapsed))return
     if(climbStairs.active&&(!stairContext()||!climbStairs.matches(map,player)))climbStairs.cancel()
     if(actorShot&&story.open){
       const shot=actorShot,finished=shot.clip.tick(elapsed,shot.progress)

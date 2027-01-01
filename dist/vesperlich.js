@@ -124,7 +124,7 @@ export function vesperlich(root,read,coat,pulse,ash,temper,scene){
   }
   return {root,pose,score,illustrate,chant:'Chant',height:6.61,lift:0,shade:1.23,lordScale:1.048,energy:0xca8afa,
     eyes(point){return bones.Eye?bones.Eye.getWorldPosition(point):root.localToWorld(point.set(0,5.17,.39))},
-    style:{key:'vesperlich',heavy:true,ranged:true},refreshSkin:skin.refresh,
+    style:{key:'vesperlich',heavy:true,ranged:true},get filmSkin(){return skin},refreshSkin:skin.refresh,
     release(){
       released=true;hall?.release();skin.stop()
       proxy.traverse(o=>{o.geometry.dispose();o.material.dispose()})

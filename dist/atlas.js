@@ -39,6 +39,7 @@ function roomIndex(map){
     // Use its physical gate; after the strike that gate is the oak seal again.
     const g=gate||(edge===map.curtain?.tree?.edge?edge.block.gate:seal)
     // Tide wards block entry, not escape from the inside. Ordinary doors block both ways.
+    if(g?.oneWay){link(g.trigger,g.back,g);return}
     const barrier=from=>g?.outward&&from===g.back?null:g
     link(a,b,barrier(a));link(b,a,barrier(b))
   }

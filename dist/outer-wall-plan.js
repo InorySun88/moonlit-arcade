@@ -1,6 +1,7 @@
 import {plazaMeet,workshopBeastLocked} from './workshop-story-state.js'
 import {storyCourtDetour,storyCourtPoints} from './workshop-story-route.js'
 import {forgeClueLines} from './royal-breach.js'
+import {offsetShutter,lensPorchSetback} from './return-shutters.js'
 import {makeObservatoryShutters} from './observatory-walk.js'
 import {cellarDirections} from './cellar-floor.js'
 import {towers,wallBays} from './outer-belfries.js'
@@ -179,8 +180,13 @@ export function wallFloor(z){
 export function wallAim(p,t,to,path){
   const story=storyCourtPoints(path,p)
   if(story!==null)return story[0]||null
-  const slot=t.mailReturn
-  if(slot?.open&&(t===slot.trigger?slot.back:slot.trigger)===to)
+  const slot=t.returnShutter
+  if(slot?.oneWay&&slot.open){
+    const {x,z}=slot.edge
+    if(t===slot.back&&p.z>z-lensPorchSetback&&Math.abs(p.x-x)<.76)return {x,z:z-lensPorchSetback}
+    if(to===slot.back)return {x,z:z+(Math.abs(p.x-x)>.20?1:-1)*1.24}
+  }
+  if(slot?.open&&(!slot.oneWay||t===slot.trigger)&&(t===slot.trigger?slot.back:slot.trigger)===to)
     return {x:slot.edge.x,z:Math.abs(p.x-slot.edge.x)>.28?t.z:to.z}
   return Math.abs(t.x===to.x?p.x-t.x:p.z-t.z)>.65?t:to
 }
@@ -213,16 +219,7 @@ export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
   // The dispatch shutter cuts only the western side of ONE bay. Both rooms
   // also meet at a second, uninterrupted wall; their central fittings stay put.
   const from=zones.get(641).cells.at(-1),to=zones.get(637).cells.at(-1)
-  const face=walls.find(e=>e.cell===from&&e.other===to)
-  const slab=face.block,half=.75,x=face.x-2.5,clearance=2.4
-  const edge={...face,x}
-  const mailReturn={key:'deadLetterReturn',name:'邮袋侧闸',trigger:from,back:to,edge,clearance,
-    piers:[[face.x-slab.rx,x-half],[x+half,face.x+slab.rx]]}
-  face.seal=edge.seal=from.mailReturn=to.mailReturn=mailReturn
-  // No solid footprint outside the old wall. Keep the grate, each pier and
-  // the minimap aperture tied to the same interval, including on Continue.
-  for(const [l,r] of mailReturn.piers)block((l+r)/2,face.z,(r-l)/2,slab.rz,slab.top).layer=face.base
-  Object.assign(slab,{x,rx:half,top:clearance,gate:mailReturn})
+  const mailReturn=offsetShutter(walls,block,from,to,{key:'deadLetterReturn',name:'邮袋侧闸',offset:-2.5,half:.75})
   seals.push(mailReturn)
   const [outer,royal,clock,tree,cooper]=seals
   const court=zones.get(26)
@@ -318,6 +315,7 @@ export function operateWall(wall,g,inside=false){
   g.open=true
   wall.revision++
   if(g===wall.ruins?.cart)return {ok:true,cut:true}
+  if(g===wall.lensReturn)return {ok:true,cut:true,event:{text:'黑匣侧闩已松开。可以从这边推门回铅线门廊，门会在身后合上。',en:'The lens-room latch is free. Push through to the Plumb Line Porch; the gate closes behind you.'}}
   if(g===wall.mailReturn)return {ok:true,cut:true,event:{text:'邮袋侧闸已开，可以直接走回旧军邮站。',en:'The dispatch shutter is open. You can walk straight back to the old field post.'}}
   if(forge&&g===wall.royal&&!forge.open){
     forge.open=forge.rolling=true
@@ -351,9 +349,10 @@ export function wallDirections(layout,destination,shortcuts=true){
     doors.get(a).push(b)
   }
   const seals=layout.curtain?.seals||[]
-  for(const {cell:a,other:b,gate,ruinDrop,ruinBarrier} of [...layout.arches,...seals.filter(s=>shortcuts?s.open||s===layout.curtain.tree&&layout.curtain.story&&!layout.curtain.story.road:s===layout.curtain.clock).map(s=>s.edge)]){
+  for(const {cell:a,other:b,gate,seal,ruinDrop,ruinBarrier} of [...layout.arches,...seals.filter(s=>shortcuts?s.open||s===layout.curtain.tree&&layout.curtain.story&&!layout.curtain.story.road:s===layout.curtain.clock).map(s=>s.edge)]){
     if(ruinBarrier||gate&&!gate.open&&(gate===layout.curtain?.ruins?.forge||gate===layout.curtain?.ruins?.cart))continue
     if(ruinDrop){link(ruinDrop.to,ruinDrop.from);continue}
+    if(seal?.oneWay){link(seal.back,seal.trigger);continue} // backwards search: chest to porch only
     // Live routes always honour the shutters and the wall, including when
     // inspecting a landmark.
     if(gate&&!gate.ruinSheared&&(gate.observatory?(!shortcuts?!layout.curtain?.ruins:!gate.open):!gate.open&&(shortcuts||!layout.curtain))){

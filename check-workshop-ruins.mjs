@@ -6,6 +6,7 @@ import {clearChartCart} from './check-wall.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {buildMap} from './dist/area.js'
+import {checkLensReturn} from './test-lens-return.mjs'
 import {sightForge} from './test-royal-forge.mjs'
 import {wallDirections,wallTarget} from './dist/outer-wall-plan.js'
 import {mainRoad} from './dist/avenue-map.js'
@@ -35,6 +36,13 @@ function mount(m){
  // As in game.mount, the checkpoint and live poses use the same furnished map.
  m.baseBlocks=base
  scene.clear()
+}
+export function lensReturnFixture(mode,raw){
+ const key=saveSlot(mode),memory=new Map([[key,raw]])
+ const store={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
+ const m=buildMap(data),j=createJourney(world,m,store,221,mode)
+ mount(m);assert(j.saved&&j.checkArrival(mount))
+ const p=j.begin(),d=drive(j,p);return {m,j,p,d,bytes:()=>memory.get(key)}
 }
 const plain=m=>id=>m.zones.get(id).cells[0]
 const dirs=(m,a,b)=>wallDirections(m,b).get(a)?.steps
@@ -126,9 +134,11 @@ export function drive(j,p,sample){
        const l=m.curtain.ruins.lifts.find(l=>l.open&&[l.high,l.low].includes(t)&&[l.high,l.low].includes(next));assert(l)
        const res=j.interact();assert.equal(res.ladder,next,'only the earned ladder links these stacked cells')
        Object.assign(p,pos(next));j.enter(p,0);settle()
-     }else if(t.mailReturn?.open&&(t.mailReturn.trigger===t?t.mailReturn.back:t.mailReturn.trigger)===next){
-       const x=t.mailReturn.edge.x
-       move(x,t.z);move(x,next.z);move(next.x,next.z)
+     }else if(t.returnShutter?.open&&(t.returnShutter.trigger===t?t.returnShutter.back:t.returnShutter.trigger)===next){
+       const g=t.returnShutter,{x,z}=g.edge
+       if(g.oneWay){assert.equal(t,g.trigger);move(x,z+1.24);move(x,z-1.24)}
+       else{move(x,t.z);move(x,next.z)}
+       move(next.x,next.z)
      }else move(next.x,next.z)
      assert.equal(at(),next,'unexpected physical endpoint')
    }
@@ -491,6 +501,7 @@ export function testMode(mode,earned,onSave=()=>{}){
    reach(landing);assert(d.walked-distance<17,'actual return should use the middle shelf, not the old circuit');
    assert.deepEqual({...j.state.roomExploration.wallDoors},gatesBefore,'return opened an unrelated gate');
    reload(n?'float-chest-return':'prayer-gallery-return');
+   if(n&&direct)checkLensReturn(mode,memory.get(key),bytes=>lensReturnFixture(mode,bytes))
    assert.equal(d.at().id,oldHall);assert(!j.unopened(m.zones.get(cacheHall).caches[0]));
    reach(n?w.ruins.shafts[1].cells[0]:w.ruins.shafts[0].cells.at(-1));reload(n?'armillary':'hoist');
    if(n===1){

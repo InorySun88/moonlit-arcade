@@ -136,7 +136,7 @@ for(const g of returns){
 const edges=area.arches.concat(area.curtain.seals.map(g=>g.edge))
 const courtBreaks=[]
 let routes=0,ruinedDirections=0,flights=0
-let mailDirections=0
+let mailDirections=0,lensDirections=0
 const walkedDrops=[],cellKey=t=>`${t.id}:${t.zone.cells.indexOf(t)+1}`
 const point=t=>({x:t.x,y:area.floor(t.x,t.z,false,t.h),z:t.z})
 function reach(p,q){
@@ -193,12 +193,12 @@ while(queue.length){
     }
     const exit=area.walls.find(w=>w.cell===c&&w.exit&&dx===span*w.nx&&dz===span*w.nz)
     if(exit){assert(area.at(p.x,p.z,p.y)?.tower);continue}
-    if(door===area.curtain.mailReturn.edge){
-      // Only the offset dispatch opening is a route, not the retained centre wall.
-      const gate=area.curtain.mailReturn,a=point(c),b=point(next)
+    if(door?.seal?.clearance){
+      // Narrow offset shutters never remove the original centre masonry.
+      const gate=door.seal,a=point(c),b=point(next)
       const from={...a,x:door.x},to={...b,x:door.x}
       assert(gate.open&&allowed)
-      assert.equal(area.at(p.x,p.z,p.y),c,'open mail shutter must not remove the centre wall')
+      assert.equal(area.at(p.x,p.z,p.y),c,'open shutter must not remove the centre wall')
       reach(a,from)
       gate.open=false
       try{
@@ -208,13 +208,18 @@ while(queue.length){
             area.walk(blocked,dx/100,dz/100)
             assert(Math.abs(y-blocked.y)<.075,'discontinuous step')
           }
-          assert.equal(area.at(blocked.x,blocked.z,blocked.y),c,'closed mail shutter crossed')
+          assert.equal(area.at(blocked.x,blocked.z,blocked.y),c,'closed shutter crossed')
         }
-        assert(!area.clear(door.x,door.z,.29,0,door.base),'closed mail shutter has no blocking footprint')
+        assert(!area.clear(door.x,door.z,.29,0,door.base),'closed shutter has no blocking footprint')
       }finally{gate.open=true}
-      reach(a,to);reach(a,b)
-      assert.equal(area.at(a.x,a.z,a.y),next,'open mail shutter must be a physical route')
-      mailDirections++
+      if(gate.oneWay&&c===gate.back){
+        area.walk(a,to.x-a.x,to.z-a.z)
+        assert.equal(area.at(a.x,a.z,a.y),c,'outside cannot walk backwards into black box')
+      }else{
+        reach(a,to);reach(a,b)
+        assert.equal(area.at(a.x,a.z,a.y),next,'released shutter must be a physical route')
+      }
+      if(gate.oneWay)lensDirections++;else mailDirections++
     }else if(ruined){
       // The remaining stair may climb onto its broken landing, but may not
       // cross the debris into the opposite room's actual centre.
@@ -229,6 +234,7 @@ while(queue.length){
 }
 assert.equal(visited.size,area.tiles.size-area.curtain.ladders.filter(g=>!g.ruin).length)
 assert.equal(routes,2*edges.length)
+assert.equal(lensDirections,2,'both physical directions tested: only chest to porch passes')
 assert.equal(mailDirections,2,'both dispatch shutter directions must be exercised')
 assert.equal(ruinedDirections,2*edges.filter(e=>e.ruinBarrier).length)
 assert.equal(flights,6)

@@ -97,14 +97,14 @@ function strayKeys(){
     stray({timeStamp:at}){if(at>=until)return false;until=Math.min(last,Math.max(until,at+400));return true}
   }
 }
-export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,partyTalk,preferences,sound,effect,translate,fieldLocked=()=>false}){
+export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,partyTalk,preferences,sound,effect,translate,fieldLocked=()=>false,fieldPose=()=>({})}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const tutor=battleLesson(hud,translate,G)
   const guided=()=>trip===campaign&&s.openingLesson?.phase==='guide'
   const launchRects=new Map()
-  let launchRect,preparedHand=null,playingBeat=null
+  let launchRect,preparedHand=null,playingBeat=null,waitingSettlement=null
   const touch=matchMedia('(any-pointer:coarse)').matches
   if(touch)$('tipLine').textContent='点敌人锁定 · 轻触看牌 · 再点或上滑出牌'
   const keys=strayKeys()
@@ -426,7 +426,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     else if(change?.grilleHint)coach.grilleHint(change.grilleHint)
   }
   function interact(){
-    const res=trip.interact()
+    const {pos,yaw}=fieldPose(),res=trip.interact(pos,yaw)
     // On short screens the gate's missing seals and return route only appear here.
     if(!res.ok)return hint(res.reason===discoveryHint[1]?translate(...discoveryHint):res.reason,trip.map.vintage?.tide.id===s.node?4700:undefined)
     if(s.battle||trip.receipt||s.gameOver)return begin()
@@ -1339,10 +1339,37 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // stage actor. Present the saved finishing card without hitting a phantom.
     duel.run(resuming&&trip.receipt?move.events.filter(e=>e.type==='card-start'):move.events,{type:'assist'})
   }
+  function holdSettlement(beat){
+    waitingSettlement={beat};trip.acknowledgeTerminalPresentation(beat)
+    toggleAuto(false);queued=null;demo=false
+    $('allyTurn').hidden=true;hud.classList.remove('allyTurn')
+    hud.inert=false;hud.classList.add('resolved')
+    const panel=$('resolution')
+    panel.innerHTML='<h2>'+translate('Result not saved','战果尚未保存')+'</h2><p role="status">'+
+      translate('Keep this tab open. Free up storage, then retry. The battle will not replay.','请保留本页面，释放存储空间后重试。不会重打，也不会重复结算。')+'</p>'+
+      button('retrySettlement',translate('Retry save','重试保存'),'primary')
+    panel.hidden=false;panel.querySelector('button').focus({preventScroll:true})
+  }
+  function retryEnding(){
+    if(!waitingSettlement)return
+    const {beat}=waitingSettlement
+    if(!trip.retrySettlement(beat)){
+      $('resolution').querySelector('[role=status]').textContent=translate('Still unable to save. Keep this tab open and retry after freeing space.','仍无法保存。请勿关闭页面，释放存储空间后再点重试。')
+      return
+    }
+    waitingSettlement=null
+    // A lifecycle write may already have committed the result. Acknowledge
+    // only the already-shown beat, never replay an animation or grant loot.
+    if(beat!==null)trip.finishBeat(beat)
+    hud.classList.remove('resolved');$('resolution').hidden=true
+    complete()
+  }
   function complete(){
+    if(waitingSettlement)return
     $('adversaries').inert=false
     opening=false;keys.settle()
-    if(playingBeat!==null){trip.finishBeat(playingBeat);playingBeat=null}
+    const beat=playingBeat;playingBeat=null
+    if(beat!==null&&!trip.pendingSettlement)trip.finishBeat(beat)
     const reuseHand=!!preparedHand&&preparedHand===s.battle
     preparedHand=null
     recoveryBeat()
@@ -1351,6 +1378,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     skill.className=''
     cast.hidden=true
     chain()
+    if(trip===campaign&&trip.pendingSettlement){holdSettlement(beat??(s.openingLesson?.phase==='lastHit'?s.openingLesson.pending?.step:null)??null);return}
     hud.inert=!!teaching()
     if(trip===campaign&&['assist','lastHit'].includes(s.openingLesson?.phase)){runAssist();return}
     $('allyTurn').hidden=true;hud.classList.remove('allyTurn')
@@ -1437,7 +1465,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function end(switching=false,retryActor=null){
     let kept=false
     tutor.clear()
-    preparedHand=null;playingBeat=null;hud.inert=false;$('allyTurn').hidden=true
+    preparedHand=null;playingBeat=null;waitingSettlement=null;hud.inert=false;$('allyTurn').hidden=true
     cancelDrag();toggleAuto(false);duel.close();recoveryBeat()
     if(trip.style){
       // The round still ends. Only an explicit retry of the very same live actor may
@@ -1492,6 +1520,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
   }
   function command(code){
+    if(waitingSettlement)return code==='retrySettlement'?retryEnding():undefined
     if(!code||teaching())return
     const [type,value]=code.split(' ')
     if(guided()){
@@ -1681,6 +1710,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const name={KeyB:'gear',KeyJ:'deck',KeyE:'interact',KeyG:'pass'}[k]
       if(name)fieldAction(name)
       return !!name
+    }
+    if(waitingSettlement){
+      // Let the focused Retry use native Enter/Space, including screen readers.
+      if(k==='Tab'||e.target?.closest?.('[data-act=retrySettlement]')&&['Enter','Space'].includes(k))return false
+      return true
     }
     if(teaching())return true
     if(trip.receipt?.raid){

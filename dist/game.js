@@ -1774,7 +1774,7 @@ async function boot(){
       if(scene==='gate')trip.finishBarracks('gate')
       if(scene==='recovery'&&trip.finishBarracks(scene))return conversation.barracks('token')
       if(scene==='token')trip.finishBarracks(scene)
-      if(scene==='after'&&trip.finishBarracks('after')&&trip.state.battle)return play.begin()
+      if(scene==='after'&&trip.finishBarracks('after',player,yaw)&&trip.state.battle)return play.begin()
       if(!ride&&(scene==='breach'&&trip.finishBarracks('volley')||scene==='volley'&&trip.barracksTalk==='volley')){
         leaveLookout()
         portrait=false;entrance=null
@@ -1791,7 +1791,7 @@ async function boot(){
     }
     story.onclose=()=>{if(!story.open)exitForge();wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
     play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,
-      fieldLocked:()=>climbStairs.active,partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+      fieldPose:()=>({pos:player,yaw}),fieldLocked:()=>climbStairs.active,partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,tempest,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.

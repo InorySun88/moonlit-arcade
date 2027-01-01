@@ -173,9 +173,17 @@ function settleVictory(j){
   actors.update('walk',3,pos(p),0)
   assert(!scene.children.some(o=>o.visible))
   assert.match(run.prompt(),/^再次挑战/)
-  assert(run.interact().ok)
+  // Stay inside this same cleared Boss trigger, walk a little and turn before
+  // pressing the real field action. Its entrance-centre save is NOT the feet.
+  const liveFeet=pos(p),entered={...run.place},yaw=.84271
+  map.walk(liveFeet,.17,-.12,.29);assert.equal(map.at(liveFeet.x,liveFeet.z,liveFeet.y),p)
+  assert(Math.hypot(entered.x-liveFeet.x,entered.z-liveFeet.z)>.05)
+  run.enter(liveFeet,yaw);assert(run.interact(liveFeet,yaw).ok)
+  assert.deepEqual(JSON.parse(mem[slot]).place,{...liveFeet,yaw})
   assert.equal(run.state.battle.enemies[0].monsterId,enemy)
   assert(!run.state.battle.fieldInitiative)
+  const exact=make(mem);assert.deepEqual(exact.begin(),{...liveFeet,yaw});assert(exact.encounterReady&&exact.interact().ok)
+  assert.equal(exact.state.battle.enemies[0].monsterId,enemy);assert.deepEqual(exact.state.battle.hand,run.state.battle.hand)
  }
  for(const id of [5,840,37])checkClearedBoss(id)
 }

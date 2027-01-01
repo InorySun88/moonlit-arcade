@@ -217,7 +217,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   const stairsByPose=new WeakMap()
   // A checkpoint identifies the next action, not an in-progress enemy/hand.
   // Random posts are re-selected from the saved RNG *before* the pool roll.
-  let restart=null,legacyBattle=false,terminalDirty=false
+  let restart=null,legacyBattle=false,terminalDirty=false,shownTerminalBeat=null,deniedStartTile=null
   const restarted='重新开始这场战斗'
   const lockedEncounter={ok:false,reason:'请先从战前检查点开始这场战斗。'}
   let blocked=false,storageReadFailed=false,runGeneration=0,cacheSaveDeletion=false
@@ -401,7 +401,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     return cards
   }
   function fresh(){
-    restart=null;legacyBattle=false;terminalDirty=false
+    restart=null;legacyBattle=false;terminalDirty=false;shownTerminalBeat=null;deniedStartTile=null
     runGeneration++ // A new character, not a Continue or a checkpoint rollback.
     const start=G.newGame(seed,mode)
     start.assistChoice='partner_tsubaki'
@@ -716,7 +716,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       s=next
       restart=marker??null
       legacyBattle=!!s.battle&&!restart
-      terminalDirty=false
+      terminalDirty=false;shownTerminalBeat=null;deniedStartTile=null
       // Pre-partner saves implicitly selected their first earned legacy ally.
       // Preserve that effective loadout on Continue and checkpoint rollback.
       for(const at of [s,s.checkpoint])if(at&&!at.assistChoice)
@@ -792,6 +792,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     suspend()
     return false
   }
+  // A nearly-full store may accept a smaller ordinary field snapshot even
+  // though it rejected this encounter. An idle flush must not overwrite the
+  // last good save or falsely dismiss the warning while still at that trigger.
+  const failedHere=()=>deniedStartTile&&(location??map.at(place.x,place.z,place.y))===deniedStartTile
   function save(pos,yaw,walking=false,checkpointStart){
     if(!ready)return
     minimapRevision=++revision
@@ -801,6 +805,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       clearTimeout(pendingSave);pendingSave=null
       return true
     }
+    if(!checkpointStart&&!terminalDirty&&failedHere()){clearTimeout(pendingSave);pendingSave=null;return false}
     if(pos&&!terminalDirty){
       const y=pos.y??pos.h,tile=map.at(pos.x,pos.z,y)
       if(tile?.tower||tile?.id===s.node){
@@ -831,6 +836,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     clearTimeout(pendingSave)
     pendingSave=null
     if(s.battle||restart&&!checkpointStart&&!terminalDirty)return true
+    if(!checkpointStart&&!terminalDirty&&failedHere())return false
     lastSave=Date.now()
     const before=storageError
     let raw
@@ -846,10 +852,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
         return
       }
       if(already&&raw===null){storageError=saveProblems.deleted;suspend();return}
-      storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(s),place,checkpoint,receipt,...(checkpointStart?{encounterStart:checkpointStart}:{}),stairAscent:stairsByPose.get(place)}))
+      // Presentation acknowledgement is committed by *any* successful terminal
+      // write (including pagehide), never by advancing/replaying the battle.
+      const farewell=terminalDirty&&shownTerminalBeat!==null&&s.openingLesson?.phase==='lastHit'&&s.openingLesson.pending?.step===shownTerminalBeat?{phase:'farewell'}:null
+      storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(farewell?{...s,openingLesson:farewell}:s),place,checkpoint,receipt,...(checkpointStart?{encounterStart:checkpointStart}:{}),stairAscent:stairsByPose.get(place)}))
       original=undefined
       already=true;storageError=null
-      if(terminalDirty){terminalDirty=false;legacyBattle=false;restart=null}
+      if(farewell)s.openingLesson=farewell
+      if(terminalDirty){terminalDirty=false;legacyBattle=false;restart=null;shownTerminalBeat=null}
       return true
     }catch(error){
       const quota=error?.name==='QuotaExceededError'||error?.name==='NS_ERROR_DOM_QUOTA_REACHED'
@@ -1080,8 +1090,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(restart&&(kind!==restart.kind||marker.cell!==restart.cell||marker.initiative!==restart.initiative))return lockedEncounter
     // All persisted campaigns need a successful write before any combat RNG,
     // stat mutation, hand deal, initiative, HUD or stock consumption.
-    if(!restart&&storage&&!save(pos,yaw,false,marker))
+    if(!restart&&storage&&!save(pos,yaw,false,marker)){
+      if(!blocked)deniedStartTile=location
       return {ok:false,reason:storageError?.[1]||'无法保存战前检查点，未开始战斗。'}
+    }
+    deniedStartTile=null
     const result=open()
     restart=null
     if(!result.ok){if(storage)save();return result} // no encounter was started
@@ -1291,6 +1304,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const needleStep=map.foundry&&!transferred&&walkNeedleMark(s.roomExploration,location,tile)
     const sameRoom=location?.zone===tile.zone
     const windStep=map.keep&&!transferred&&walkWindMark(s.roomExploration,location,tile)
+    if(deniedStartTile!==tile)deniedStartTile=null // walking away permits normal exploration saves
     location=tile;lastFeet=tile.ruinDrop||tile===tile.returnShutter?.trigger||tile===wall.ruins?.cart.trigger?{x:pos.x,z:pos.z}:null;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id),key=s.zone+':'+tile.id
@@ -1341,7 +1355,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const grilleHint=!pending&&grilleDiscovery(tile,pos)
     save(pos,yaw,!routeStep&&!windStep&&!needleStep&&quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
     if(pending){
-      if(!wakePost(r,pending))return fight()
+      if(!wakePost(r,pending))return fight(null,pos,yaw)
       return {ok:true,fieldPost:tile,items:s.items.slice(start)}
     }
     return {ok:true,items:s.items.slice(start),mutter,grilleHint}
@@ -1684,7 +1698,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(cue==='grant')flags.fujino_assist_token=true
     log.fieldPostPage=to;save();return true
   }
-  function finishBarracks(scene){
+  function finishBarracks(scene,pos=place,yaw=place?.yaw){
     if(scene==='listen'){
       const here=barracksTalk(),flags=W.data(s).flags
       const key=flags.fujino_companion?'met_juzo_with_fujino':'heard_juzo_at_post'
@@ -1712,7 +1726,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       // encounter; an old cleared wall must never ambush a returning player.
       const groups=[['mob_0_0','mob_0_1'],['mob_0_2','mob_0_0','mob_0_1'],
         ['mob_0_0','mob_0_1','mob_0_2','mob_0_0']].map(ids=>ids.map(id=>({id,kind:'normal'})))
-      return battleBoundary('post',null,place,place.yaw,()=>{
+      return battleBoundary('post',null,pos,yaw,()=>{
         const opened=G.startBattle(s,{zone:s.zone,node:s.node,fieldCell:location.cell,
         type:'战斗',roaming:true,fieldPostAmbush:true,monsters:groups[0],waves:groups.slice(1)})
         if(opened.ok){
@@ -1816,7 +1830,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     save()
     return {ok:true,cut:true,event:{text}}
   }
-  function interact(){
+  function interact(pos,yaw){
     if(restart){
       if(restart.kind==='fixed')return fight(restart.initiative,place,place.yaw)
       if(restart.kind==='roaming')return openRoaming(place,place.yaw)
@@ -1831,7 +1845,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(W.presentation(s)?.capacityBlocked)return {ok:false,reason:prompt()}
     const talk=barracksTalk()
     if(talk)return {ok:true,talk}
-    if(isLord(r)&&!atTree()||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight()
+    if(isLord(r)&&!atTree()||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight(null,pos,yaw)
     if(dropAction())return {ok:true,drop:dropAction()}
     const route=chapterDoor()
     if(denial(route)&&!(raisedLift()&&!map.foundry&&!map.keep)){
@@ -1961,7 +1975,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const seals=collectSeals(s)
     if(seals.length)loot.seals=seals
     if(X.pending(s,r)){
-      if(!wakePost(r,X.pending(s,r)))return fight()
+      if(!wakePost(r,X.pending(s,r)))return fight(null,pos,yaw)
       save();return {ok:true,fieldPost:location}
     }
     save()
@@ -2035,8 +2049,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(foe?.monsterId!=='court_ember'||foe.hp<=0||b.enemies.some(e=>e!==foe&&e.reflectionOf!==foe.instanceId))return
     if(b.enemies[b.enemyIndex]!==foe)G.selectEnemy(s,b.enemies.indexOf(foe))
     const prev=before(),n=b.events.length,move=fujinoCard(G,s,foe,l)
-    // Persist the move and its presentation atomically. Reloading displays it,
-    // never pays for it, deals its damage, or settles the altar a second time.
+    // In-flight moves are memory-only. The finishing receipt may carry a
+    // presentation cursor, never a second payment, damage or altar settlement.
     const events=b.events.slice(n).filter(e=>e.type==='card-start'||e.type==='damage'&&e.source==='fujino'||
       ['enemy-death','boss-phase','shield-break','down'].includes(e.type))
     const pending={...move,events}
@@ -2128,7 +2142,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     }
     return {ok:true,events}
   }
-  function retrySettlement(){return !terminalDirty||save()===true}
+  function acknowledgeTerminalPresentation(step){
+    const l=s.openingLesson
+    if(terminalDirty&&Number.isInteger(step)&&l?.phase==='lastHit'&&l.pending?.step===step&&receipt?.outcome==='win')shownTerminalBeat=step
+  }
+  function retrySettlement(finishedBeat){
+    acknowledgeTerminalPresentation(finishedBeat)
+    return !terminalDirty||save()===true
+  }
   function leave(){
     if(!retrySettlement())return place
     if(!ready||blocked||['lastHit','farewell'].includes(s.openingLesson?.phase))return place
@@ -2140,7 +2161,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     receipt=null;location=null;save()
     return place
   }
-  return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get encounterReady(){return !!restart},get legacyBattle(){return legacyBattle},get pendingSettlement(){return terminalDirty},retrySettlement,get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
+  return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get encounterReady(){return !!restart},get legacyBattle(){return legacyBattle},get pendingSettlement(){return terminalDirty},acknowledgeTerminalPresentation,retrySettlement,get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
     get cacheSaveDeletion(){return cacheSaveDeletion},deleteCacheSave,get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get readFailed(){return storageReadFailed},get error(){return storageError?.[1]||''},get saveNotice(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get stairAscent(){return stairsByPose.get(place)},get active(){return ready},
     get needleGuide(){return map.foundry&&needleGuide(s.roomExploration,s.node)},

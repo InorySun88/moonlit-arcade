@@ -54,7 +54,23 @@ if(test==='lesson'||test==='legacy'){
     if(r&&r.ok===false){
       assert.equal(text(),was);assert(!j.state.battle);assert.equal(j.state.rng,oldRng);assert.deepEqual(record(j.state),resources)
       assert.match(j.error,/原档已保留/);contact=true
-      unwritable=false;assert(j.save(p,0));preWrites=writes;assert.equal(j.save(p,0,true),undefined);assert.equal(writes,preWrites);
+      // A smaller field flush could fit despite the rejected checkpoint. It
+      // must not mask the refusal on this tile, including the title/pagehide.
+      unwritable=false;const heldWrites=writes
+      assert.equal(j.save(p,0),false);assert.equal(j.save(p,0,true),false)
+      assert.equal(writes,heldWrites);assert.equal(text(),was);assert.match(j.error,/原档已保留/)
+      const tile=j.map.at(p.x,p.z,p.y),back={...p}
+      for(let k=0;k<180&&j.map.at(back.x,back.z,back.y)===tile;k++){
+        j.map.walk(back,0,.075,.29,(x,z,from)=>j.guardBoundary(x,z,from));j.enter(back,0)
+      }
+      assert.notEqual(j.map.at(back.x,back.z,back.y),tile)
+      assert(j.save(back,.43));assert(writes>heldWrites);assert(!j.error)
+      assert.equal(data().place.yaw,.43);assert(!data().encounterStart&&!data().state.battle)
+      for(let k=0;k<200&&Math.abs(back.z-p.z)>.002;k++){
+        const dz=p.z-back.z;j.map.walk(back,0,Math.sign(dz)*Math.min(.06,Math.abs(dz)),.29,(x,z,from)=>j.guardBoundary(x,z,from));j.enter(back,0)
+      }
+      assert.equal(j.map.at(back.x,back.z,back.y),tile)
+      assert(j.save(p,0));preWrites=writes;assert.equal(j.save(p,0,true),undefined);assert.equal(writes,preWrites);
       const result=j.fieldContact(p,0,100+i*.02);assert(result.ok,result.reason)
     }else unwritable=false
   }
@@ -92,8 +108,10 @@ if(test==='lesson'||test==='legacy'){
   assert.equal(text(),prior);assert.equal(writes,n);assert(!j.retrySettlement())
   const closed=record(j.state),r=plain(j.receipt)
   assert.deepEqual(j.leave(),j.place);assert.deepEqual(record(j.state),closed)
-  unwritable=false;assert(j.retrySettlement());assert.equal(writes,n+1);assert(j.retrySettlement());assert.equal(writes,n+1)
-  assert(!data().encounterStart&&!data().state.battle);assert.equal(data().receipt.outcome,'win')
+  const last=j.state.openingLesson.pending.step
+  for(let k=0;k<3;k++){assert(!j.retrySettlement(last));assert.equal(j.state.openingLesson.phase,'lastHit');assert.equal(text(),prior);assert.deepEqual(record(j.state),closed)}
+  j.acknowledgeTerminalPresentation(last);unwritable=false;assert(test==='lesson'?j.retrySettlement():j.retrySettlement(last));assert.equal(writes,n+1);j.finishBeat(last);assert(j.retrySettlement(last));assert.equal(writes,n+1)
+  assert.equal(data().state.openingLesson.phase,'farewell');assert(!data().encounterStart&&!data().state.battle);assert.equal(data().receipt.outcome,'win')
   j=reload();assert(!j.legacyBattle&&!j.encounterReady&&j.receipt.outcome==='win')
   assert.deepEqual(record(j.state),closed);assert.deepEqual(plain(j.receipt),r)
 }else if(test==='guard'||test==='opening'){

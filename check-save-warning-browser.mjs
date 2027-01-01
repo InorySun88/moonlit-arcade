@@ -1,3 +1,4 @@
+import {checkTerminalRetry} from './check-terminal-retry-browser.mjs'
 // CI: check-retired-save-webdriver.mjs --quota; also callable via check-campaign-modes.mjs --browser.
 // All storage belongs to disposable
 // browser contexts on the test server. Never run a storage probe against a player origin.
@@ -170,6 +171,7 @@ export async function checkBattleSaveNotice(browser,url,run,saveSlot,{serverRout
       assert.deepEqual(errors,[])
       console.log(mode+': real native quota blocks entry, previous save survives, retry stores only the prebattle checkpoint; actual cold Continue restarts the untouched tutorial.')
     }finally{await ctx.close()}
+    await checkTerminalRetry(browser,url,run,saveSlot,mode,mode==='challenge'?'win':'lose',{serverRoutes})
     completed.push(mode) // the browser assertions and cleanup both succeeded
   }
   if(quotaShard==='challenge')return completed

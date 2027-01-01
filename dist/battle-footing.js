@@ -27,11 +27,11 @@ export function pendingTravel(events,from=0){
   }
   return false
 }
-export const bodyMargin=a=>Math.max(.10,a.surface??(a.id==='lord_0'?2.45:Math.max(.38,(a.shade||.6)*(a.root.scale.x||1))))+.21
+export const bodyMargin=(a,padding=.21)=>Math.max(.10,a.surface??(a.id==='lord_0'?2.45:Math.max(.38,(a.shade||.6)*(a.root.scale.x||1))))+padding
 const bd=home=>[home-(home===460?4.38:3.43),home+(home===460?4.38:3.43),home===460?-10:-4.38,5.85]
 const within=(p,box)=>p.x>=box[0]&&p.x<=box[1]&&p.z>=box[2]&&p.z<=box[3]
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-const bodies=actors=>[...actors.values()].filter(a=>!a.gone&&!a.image).map(a=>({p:a.home,r:bodyMargin(a)}))
+const bodies=(actors,padding=.21,includeImages=false)=>[...actors.values()].filter(a=>!a.gone&&(includeImages||!a.image)).map(a=>({p:a.home,r:bodyMargin(a,padding)}))
 function clear(a,b,obstacles){
   const x=b.x-a.x,z=b.z-a.z,len=x*x+z*z
   if(!len)return true
@@ -89,7 +89,7 @@ export function groundSample(p,u,out){
   while(i<p.at.length-1&&d>p.at[i])i++
   return out.lerpVectors(p.points[i-1],p.points[i],(d-p.at[i-1])/(p.at[i]-p.at[i-1]||1))
 }
-export const returnPath=(start,home,center,actors)=>route(start,center,bd(home),bodies(actors))
+export const returnPath=(start,home,center,actors,padding=.21,includeImages=false)=>route(start,center,bd(home),bodies(actors,padding,includeImages))
 export function travelPath(kind,start,foe,home,actors,reach){
   const box=bd(home),obs=bodies(actors),p=foe.home
   const d=gap(start,p),angle=d>.001?Math.atan2(start.x-p.x,start.z-p.z):0,body=bodyMargin(foe)

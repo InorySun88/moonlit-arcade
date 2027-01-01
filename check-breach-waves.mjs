@@ -187,6 +187,114 @@ for(const [family,style,card] of [['katana','oboro','katana_basic'],['greatsword
  assert.deepEqual([b.wave,b.turn,b.heat,b.heatUsed,b.greatCharges,b.heatCap],[2,1,0,0,1,300])
  assert(b.events.some(e=>e.type==='great-charge'))
 }
-console.log('Breach and ordinary wave handoff, weapon heat/gauges/piles, one payout, actual end-turn and save resume passed.')
+// In both campaigns a queued (or already spent) reinforcement is not a licence
+// for the next paid hit to switch enemies. Use real physical cards/playCard;
+// HP and piles are fixed only to put the kill and payment at known boundaries.
+function checkWaveLock(mode){
+ const world=JSON.parse(read('rules/world-map.json')),map=buildMap(JSON.parse(read('area.json')))
+ const trip=(store=null)=>createJourney(world,map,store,221,mode)
+ const journey=trip();journey.begin()
+ const body=journey.state,link='katana_lotus_link',one='mob_0_0',two='mob_0_1'
+ const ready=(family,style,monsters,waves,s=structuredClone(body))=>{
+  if(mode==='challenge'){
+   // A post-chapter save with the corresponding weapon and deck available.
+   s.chapterOneCleared=true;s.friendships.fujino={rank:20,version:2,found:{}}
+   for(const id of G.arsenal.presets[style])assert(G.grantCard(s,id).ok,id)
+  }
+  const preset=G.dispatch(s,{type:'katanaPreset',family,key:style});assert(preset.ok,preset.reason)
+  const equip=G.dispatch(s,{type:'armWeapon',family});assert(equip.ok,equip.reason)
+  assert(G.startBattle(s,{zone:0,node:8,type:'战斗',monsters,waves}).ok)
+  return s
+ }
+ function pay(s,card,n=2){
+  const b=s.battle;stageHand(s,[card])
+  if(card!==link)return []
+  b.heat=n===2?40:15*n;b.heatUsed=0
+  const grave=b.draw.splice(-5);b.discard.push(...grave);b.spent.push(...grave)
+  return grave
+ }
+ const book=[['katana','lotus',link],['katana','oboro','katana_combo'],
+  ['greatsword','zenith','arts_zenith_2'],['greatsword','lastlight','arts_lastlight_5'],
+  ['hammer','forge','arts_forge_5'],['bow','falcon','arts_falcon_3'],['spear','gale','arts_gale_7']]
+ for(const [family,style,card] of book)for(const phase of ['single','pending','final']){
+  const final=phase==='final',s=ready(family,style,final?[one]:[one,two],final?[[one,two]]:phase==='pending'?[[one]]:[]),b=s.battle
+  if(final){
+   G.effect(s,{op:'damage',mult:1e5},{source:'player',guaranteedHit:true})
+   assert.equal(b.wave,2);assert.equal(b.waves.length,0)
+  }
+  const grave=pay(s,card),[peer,foe]=b.enemies
+  foe.hp=1;G.loadEnemy(s,1)
+  // Identical physical snapshot with no reinforcement metadata: same result,
+  // damage rolls, costs and card returns, including when the selected ID is not first.
+  const control=structuredClone(s),c=control.battle;c.wave=1;c.waves=[]
+  const cut=b.events.length,peerHp=peer.hp;play(control,card);play(s,card)
+  const ev=b.events.slice(cut),hits=ev.filter(e=>e.type==='skill-impact'&&e.skillOrigin===card)
+  assert.deepEqual(Array.from(hits,h=>Array.from(h.targets)),[[foe.instanceId]],mode+' '+phase+' '+card)
+  assert.deepEqual(Array.from(damage(b,cut),h=>[h.target,h.hp]),[[foe.instanceId,1]])
+  assert.equal(peer.hp,peerHp);assert.equal(s.rng,control.rng)
+  for(const k of ['heat','heatUsed','cardsPlayed','comboHits','turn','playerATB'])assert.equal(b[k],c[k],k)
+  for(const k of ['draw','discard','hand','spent'])assert.deepEqual(Array.from(b[k]),Array.from(c[k]),k)
+  assert.equal(b.wave,final?2:1);assert.equal(b.waves.length,Number(phase==='pending'))
+  assert(!ev.some(e=>['breach-wave','turn-start','cooling','enemy-windup'].includes(e.type)))
+  assert.equal(s.metrics.kills,0);assert(!s.lastBattle)
+  if(card===link){
+   assert.deepEqual(Array.from(ev.filter(e=>e.type==='book-link'),p=>[p.returned,p.vent]),[[2,30]])
+   assert.equal(grave.filter(id=>b.discard.includes(id)).length,3)
+  }
+ }
+ // Once a new formation really arrives, choose its first unit and lock it
+ // too. Even identical monster templates in its other slots are not the target.
+ for(const intermediate of [0,1,2]){
+  const slots=new Map(),memory={getItem:k=>slots.get(k)??null,setItem:(k,v)=>slots.set(k,v)}
+  const active=trip(memory);active.begin({newGame:true})
+  const s=ready('katana','lotus',[one],[...Array.from({length:intermediate},()=>[one]),[one,one],[two]],active.state),b=s.battle
+  const old=b.enemies[0].instanceId;s.atk=1e5
+  pay(s,link,5);const cut=b.events.length;play(s,link)
+  const ev=b.events.slice(cut),arrivals=ev.filter(e=>e.type==='breach-wave')
+  const ids=[old,...arrivals.map(e=>e.units[0].instanceId)]
+  assert.equal(arrivals.length,intermediate+1)
+  assert.deepEqual(Array.from(damage(b,cut),h=>h.target),ids);assert.equal(new Set(ids).size,ids.length)
+  assert.deepEqual([b.enemies.length,b.enemies[0].hp,b.enemies[1].hp],[2,0,b.enemies[1].maxhp])
+  assert.deepEqual([b.waves.length,b.turn,b.heatUsed,s.metrics.kills],[1,1,75,0])
+  assert.deepEqual(Array.from(ev.filter(e=>e.type==='book-link'),e=>[e.returned,e.vent]),[[5,75]])
+  assert(active.save());const resumed=trip(memory);assert(resumed.saved);resumed.begin()
+  const next=resumed.state.battle
+  assert.deepEqual([next.wave,next.enemyIndex,next.heatUsed,...next.hand],[b.wave,b.enemyIndex,b.heatUsed,...b.hand])
+  assert.equal(next.enemies[1].instanceId,b.enemies[1].instanceId)
+ }
+ // A missing target cannot spawn the next wave on its own; ordinary victory
+ // still handles the empty formation. The bound target never follows its slot.
+ {
+  const s=ready('spear','gale',[one],[[one,one]]),b=s.battle,old=b.enemies[0].instanceId
+  const bound=structuredClone(s),z=bound.battle,cut=z.events.length
+  z.enemies[0].hp=z.hp=1
+  G.effect(bound,{op:'damage',mult:10,hits:3,boundTarget:old},{source:'player'})
+  assert.deepEqual(Array.from(damage(z,cut),h=>h.target),[old]);assert.equal(z.wave,2)
+  assert(z.enemies.every(e=>e.hp===e.maxhp&&!e.spearMarks))
+  b.enemies[0].hp=b.hp=0
+  const at=b.events.length,rng=s.rng
+  G.effect(s,{op:'damage',mult:1,hits:3},{source:'player'})
+  assert.deepEqual([b.events.length,b.wave,s.rng],[at,1,rng])
+  assert(G.afterAction(s).reinforcements);assert.equal(b.wave,2)
+ }
+ // Random-per-hit and the falcon school's explicitly chasing arrows retain
+ // their distinct same-wave behaviour even with reinforcements queued.
+ {
+  const s=ready('bow','falcon',[one,two],[[one]]),b=s.battle
+  const random=structuredClone(s),z=random.battle,ids=Array.from(z.enemies,e=>e.instanceId)
+  for(const e of z.enemies)e.hp=1
+  G.loadEnemy(random,0);const from=z.events.length
+  G.effect(random,{op:'damage',mult:1e3,targetMode:'random_each',hits:2},{source:'player'})
+  assert.deepEqual(Array.from(damage(z,from),h=>h.target).sort(),ids.sort());assert.equal(z.wave,2)
+  const [foe,peer]=b.enemies;foe.hp=1;peer.hp=peer.maxhp=1e5;G.loadEnemy(s,0)
+  b.arrows=Array(3).fill({id:'arts_falcon_2',power:84});b.heat=20
+  stageHand(s,['arts_falcon_4']);const cut=b.events.length;play(s,'arts_falcon_4')
+  assert.deepEqual(Array.from(damage(b,cut),h=>h.target),[foe.instanceId,peer.instanceId,peer.instanceId])
+  assert.equal(b.wave,1)
+ }
+}
+for(const mode of ['challenge','all-cards'])checkWaveLock(mode)
+console.log('Same-wave target locks, true reinforcement handoff, weapon heat/gauges/piles, one payout, actual end-turn and save/Continue passed.')
+
 // The same CI gate also checks the 3D arrival, including contacts after a multi-wave AoE.
 await import('./check-wave-entry.mjs')

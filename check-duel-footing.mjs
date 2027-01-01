@@ -264,3 +264,99 @@ export function checkBowTransfer({G,createJourney,world,map,hero,duel,motion},ke
   duel.close();if(duel.shoulder!==oldView)duel.switchView();motion.checked=oldMotion
   console.log(key,'actual bow switch once, held range for arrow, no repeated hop, end turn home; hop',flat(hop[0].hopFrom,hop[0].hopTo).toFixed(3),'m')
 }
+
+
+// Review #654: a real retained left-hand sidestep, then a different target on
+// the right. Inspect the whole actual GLB model root (not merely the planned
+// endpoint) using the pre-play saved actor roster and the ordinary rule/UI
+// cue stream. A third party may never be crossed by the approach or the flash.
+export function checkThunderRetargetClearance({G,createJourney,world,map,hero,duel,motion},key){
+  const [mode,scenario]=key.split('/'),count=Number(scenario.at(-1)),viewBefore=duel.shoulder,motionBefore=motion.checked
+  assert(count===2||count===3)
+  const data=new Map(),disk={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
+  let j=createJourney(world,map,disk,881,mode);j.begin();let s=j.state
+  G.awardXP(s,1e7)
+  if(mode==='challenge'){
+    s.bosses[G.arsenal.chapter.boss]=true;G.arsenal.chapter.win(s)
+    for(const [npc,def] of Object.entries(covenants))if(def.family==='katana')(s.friendships??={})[npc]={rank:20,found:{},version:2}
+  }
+  const ids=['katana_mirror_dodge','katana_thunder','katana_basic','katana_combo','katana_retreat','katana_leap','katana_zanshin','katana_sheathe','katana_isshin','katana_swallow']
+  const deck=ids.flatMap((id,i)=>i===1?[id]:[id,id,id]).slice(0,20)
+  if(mode==='challenge')for(const id of new Set(deck))for(let i=0;i<3;i++)G.grantCard(s,id)
+  assert.equal(G.arsenal.legal(s,deck,'katana'),'');s.loadouts.katana=deck
+  assert(G.startBattle(s,{zone:0,node:4,type:'战斗',monsters:['court_thread','court_tide','court_ember'].slice(0,count)}).ok)
+  let b=s.battle
+  b.enemies.forEach(e=>{e.hp=e.maxhp=1e6});G.loadEnemy(s,0);Object.assign(b,{heat:90,heatCap:300});s.crit=0
+  const take=id=>{
+    for(const pile of [b.hand,b.draw,b.discard]){
+      const i=pile.findIndex(uid=>G.katana.origin(s,uid)===id)
+      if(i>=0){b.hand.unshift(pile.splice(i,1)[0]);return}
+    }
+    assert.fail('actual owned '+id)
+  }
+  let time=0,active,beats=[],seen=[]
+  const tick=()=>duel.update(time+=1/120,1/120),settle=()=>{for(let i=0;i<60;i++)tick()}
+  const hud=new Proxy({beat:c=>{active=c;beats.push(c)},hit:h=>{if(h.type==='damage')seen.push([h.skillId,h.target,h.hit,h.hp])}},{get:(o,k)=>o[k]??(()=>{})})
+  duel.begin(hud,j);duel.skip();settle()
+  if(!duel.shoulder)duel.switchView();motion.checked=true
+  const original=hero.root.position.clone()
+  const play=(act,record)=>{
+    beats=[];seen=[]
+    const res=j.dispatch(act);assert(res.ok,res.reason)
+    const state=JSON.stringify(s),from=hero.root.position.clone()
+    duel.run(res.events,act)
+    assert(flat(hero.root.position,from)<.001,'starts on real retained mark')
+    for(let i=0;duel.locked&&i<2000;i++){tick();record?.(active)}
+    assert(!duel.locked)
+    settle();assert.equal(JSON.stringify(s),state)
+    if(act.type==='play')assert.deepEqual(seen,res.events.filter(h=>h.type==='damage').map(h=>[h.skillId,h.target,h.hit,h.hp]))
+    return {res,beats:[...beats],from,end:hero.root.position.clone()}
+  }
+  // Keep the sole physical Thunder in hand, so auto grave pursuit cannot use it first.
+  take('katana_thunder');take('katana_mirror_dodge')
+  assert(j.dispatch({type:'selectEnemy',index:count===3?1:0}).ok)
+  const turnOne=play({type:'play',index:0})
+  assert(flat(turnOne.end,original)>.4&&turnOne.beats.some(c=>c.ground),'true sidestep')
+  assert(j.dispatch({type:'selectEnemy',index:count===3?2:1}).ok);take('katana_thunder')
+  let roster,samples=0,minGap=Infinity,target
+  const readView=()=>[...data.values()].map(v=>JSON.parse(v)).find(v=>v.battleView)?.battleView
+  const check=(p,skip,view)=>{
+    for(const r of view.rows){
+      const [id,model,x,z,face,scale,shade,surface]=r
+      if(id===skip)continue
+      const radius=(surface??(model==='lord_0'?2.45:Math.max(.38,(shade||.6)*scale)))+.21
+      const gap=Math.hypot(p.x-view.home-x,p.z-z)-radius
+      minGap=Math.min(minGap,gap)
+      assert(gap>=-.00001,key+' actual body intersects '+id+' by '+(-gap)+'m')
+    }
+  }
+  const through=play({type:'play',index:0},c=>{
+    if(!c?.through||c.effect!=='katana_thunder')return
+    roster??=readView()
+    assert(roster,'actual pre-play presentation roster');target=c.hits.find(h=>h.target&&h.target!=='player')?.target
+    assert(target);assert(c.through.entryPath,'legal complete approach as well as flash')
+    check(hero.root.position,target,roster);samples++
+  })
+  assert(samples>40&&through.beats.some(c=>c.through)&&flat(through.end,turnOne.end)>1)
+  assert(flat(through.end,through.beats.find(c=>c.through).through.end)<.045,'real through-cut holds its own endpoint')
+  const travelGap=minGap
+  const from=hero.root.position.clone();take('katana_basic')
+  const follow=play({type:'play',index:0})
+  assert(flat(from,follow.from)<.001&&flat(follow.end,original)>1,'ordinary follow-up retains the actual side')
+  const digest=()=>JSON.stringify([s.rng,s.hp,b.turn,b.wave,b.arm,b.heat,b.heatUsed,b.heatCap,b.hand,b.draw,b.discard,b.excluded,b.enemies.map(e=>[e.instanceId,e.hp,e.airborne]),b.events.map(e=>[e.type,e.id,e.skillId,e.target,e.hp,e.hit])])
+  const retained=hero.root.position.clone(),state=digest()
+  duel.close();j=createJourney(world,map,disk,881,mode);j.begin()
+  s=j.state;b=s.battle;assert(b&&digest()===state,'real serialized combat Continue leaves rule facts unchanged')
+  duel.begin(hud,j);duel.skip();settle()
+  assert(flat(hero.root.position,retained)<.055,'cold real footing follows exact blocked-cross path')
+  let returnSamples=0,returnView,handedOff=false
+  const back=play({type:'endTurn'},c=>{
+    if(c?.kind==='turn-home'){
+      returnView??=roster
+      check(hero.root.position,null,returnView);returnSamples++
+    }else if(!handedOff&&(c?.kind==='enemy'||c?.kind==='cooling')){handedOff=true;assert(flat(hero.root.position,original)<.09,'an enemy cue starts only from home')}
+  })
+  assert(returnSamples>10&&flat(back.end,original)<.04,'actual natural turn return')
+  console.log(key,'120Hz actual approach+flash',samples,'samples, min gap',travelGap.toFixed(6)+'m; returned',returnSamples,'samples')
+  duel.close();if(duel.shoulder!==viewBefore)duel.switchView();motion.checked=motionBefore
+}

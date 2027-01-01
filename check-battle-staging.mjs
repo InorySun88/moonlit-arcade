@@ -30,7 +30,7 @@ const motion={checked:true},theatre=(()=>{
     lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})}
 })()
 
-const {checkDuelTravel,checkGroundRoutes,checkBorrowedFooting,checkBowTransfer}=await import('./check-duel-footing.mjs')
+const {checkDuelTravel,checkGroundRoutes,checkBorrowedFooting,checkBowTransfer,checkThunderRetargetClearance}=await import('./check-duel-footing.mjs')
 checkGroundRoutes()
 const footingOpts={G,createJourney,world,map:buildMap(area),...theatre,motion}
 if(process.argv.includes('--footing')){
@@ -38,6 +38,7 @@ if(process.argv.includes('--footing')){
   const key=process.argv[process.argv.indexOf('--footing')+1]
   if(key?.includes('/mirror-'))checkBorrowedFooting(footingOpts,key)
   else if(key?.includes('/bow-from-'))checkBowTransfer(footingOpts,key)
+  else if(key?.includes('/retarget-clear-'))checkThunderRetargetClearance(footingOpts,key)
   else checkDuelTravel(footingOpts,key)
   process.exit(0)
 }
@@ -410,3 +411,5 @@ checkDuelTravel(footingOpts,'challenge/arts_bells_3')
 // Effective borrowed attacks and rejected copies have different physical semantics.
 checkBorrowedFooting(footingOpts,'challenge/mirror-swallow')
 checkBorrowedFooting(footingOpts,'all-cards/mirror-fizzle')
+
+checkThunderRetargetClearance(footingOpts,'all-cards/retarget-clear-3')

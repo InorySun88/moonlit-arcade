@@ -1558,6 +1558,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     // Both fighters shiver while a heavy contact is held.
     const shiver=freeze>.02&&drift?min(.02,freeze*.16)*sin(t*151):0
     model.position.x+=.45*shiver
+    // The through-cut already owns a continuous ground route. Do not add
+    // the authored local horizontal root again, beside a nearby second foe.
+    // Bone/weapon poses and the full vertical motion/impact clock are intact.
+    if(clip.through){model.position.x=anchor.x;model.position.z=anchor.z}
     model.position.y=(feet?.lift||0)+.091*dodge+.116*spring+.36*bowAir
     model.rotation.y=lerp(PI+facing+(pov?0:.194*(1-charge)),.438,finish||retained?pivot:0)+(feet?.turn||0)
     if(cutIn&&isMe)model.rotation.y=.905

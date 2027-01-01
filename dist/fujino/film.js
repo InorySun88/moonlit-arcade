@@ -268,9 +268,40 @@ function ember(scene,{impacts,blasts,final,wall:[,,plane]},skin){
   return pose
 }
 
-export async function lionOath(renderer,signal,opponent){
+// Each load owns a fresh track. The non-lion cuts keep blade contact and
+// the glass fracture, without the packed fireballs or their light pulses.
+function plainLaunch({frames,wall},strike,firstBlast,flightCut){
+  for(let i=strike+1;i<frames.length;i++){
+    const row=frames[i]
+    row[2]=[]
+    if(i>=firstBlast)row[9]=row[13]=0
+  }
+  if(!flightCut)return
+  // Remove exactly the forward travel of the omitted frames. Move the
+  // live target, world-space sentinel matrices and glass together.
+  const [start,resume]=flightCut
+  const dz=frames[start][8][2]-frames[resume][8][2]
+  wall[2]+=dz
+  for(let i=resume;i<frames.length;i++){
+    const row=frames[i],bones=row[10]
+    row[8][2]+=dz
+    for(let j=14;j<bones.length;j+=16)bones[j]+=dz
+  }
+}
+
+export async function lionOath(renderer,signal,opponent,{withLion=true,flightCut}={}){
   const data=await readOath(signal)
   signal.throwIfAborted()
+  // Keep the charge at the apex. Play the last contact once and go
+  // straight into the launch, skipping the recorded duplicate poses.
+  const frames=data.frames,at=clock=>frames.findIndex(row=>row[3]>=clock)
+  const apex=at(data.impacts[4]+11),trim=frames.findIndex((row,i)=>i>apex&&!row[7])-apex
+  frames.splice(apex,trim)
+  const strike=at(data.final),repeat=frames.findIndex(row=>row[3]>data.final)-strike-1
+  frames.splice(strike+1,repeat)
+  const impacts=data.impacts.map(t=>at(t)/60),blasts=data.blasts.map(at)
+  const wallHit=blasts.at(-1),recovery=wallHit+12,wide=wallHit+36
+  if(!withLion)plainLaunch(data,strike,blasts[0],flightCut)
   let rise
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,16/9,.028,450)
   const carrier=new T.Group();scene.add(carrier)
@@ -303,22 +334,16 @@ export async function lionOath(renderer,signal,opponent){
     if(!playing||Math.abs(sound.currentTime-seconds)>.12)sound.currentTime=seconds
     if(!playing){playing=true;sound.play().catch(()=>{})}
   }
-  // Keep the charge at the apex. Play the last contact once and go
-  // straight into the launch, skipping the recorded duplicate poses.
-  const frames=data.frames,at=clock=>frames.findIndex(row=>row[3]>=clock)
-  const apex=at(data.impacts[4]+11),trim=frames.findIndex((row,i)=>i>apex&&!row[7])-apex
-  frames.splice(apex,trim)
-  const strike=at(data.final),repeat=frames.findIndex(row=>row[3]>data.final)-strike-1
-  frames.splice(strike+1,repeat)
-  const impacts=data.impacts.map(t=>at(t)/60),blasts=data.blasts.map(at)
-  const wallHit=blasts.at(-1),recovery=wallHit+12,wide=wallHit+36
   const plant=wide+37,portrait=plant+17,snap=portrait+89,touch=snap+7,etched=touch+20,end=etched+24
+  // F598 normally cuts to the blast chase. Hold the existing planted-sword
+  // wide camera instead, playing the same follow-through once up to the plant.
+  const wideStart=withLion?wide:flightCut?.[1]??598
   const rim=at(data.touch),near=rim-16
   const closing=[...blasts,wallHit+17,wallHit+22,wallHit+29,wide,plant-7,plant,
     snap,touch,touch+6,touch+13,etched,end-1].map(i=>i/60)
   const nextPosition=V(),nextRotation=new T.Quaternion()
   const saved=new T.Quaternion(),parentTurn=new T.Quaternion(),tilt=new T.Quaternion()
-  function draw(skin,seconds,audible=false,motion=true,withLion=true){
+  function draw(skin,seconds,audible=false,motion=true){
     const i=Math.floor(seconds*60+1e-6)
     if(i<0||i>=end)return false
     rise??=pursuit(data,skin)
@@ -338,7 +363,12 @@ export async function lionOath(renderer,signal,opponent){
     }
     const frame=frames[Math.floor(source)]
     const [position,rotation,,f,clock,,fov]=frame
-    const time=i<wide?frame[5]:(pose+trim+repeat)/60,angle=incline(f)
+    let time=i<wide?frame[5]:(pose+trim+repeat)/60
+    if(!withLion&&i>=wideStart&&i<plant-9){
+      const from=frames[flightCut?.[0]??wideStart][5],to=(recovery-10+trim+repeat)/60
+      time=from+(to-from)*(i-wideStart)/(plant-9-wideStart)
+    }
+    const angle=incline(f)
     sync(seconds,audible)
     const actor=skin.scene,parent=actor.parent
     if(costume?.actor!==actor){
@@ -363,14 +393,14 @@ export async function lionOath(renderer,signal,opponent){
       nodes.head.getWorldPosition(head)
       other.fromArray(frame[8]);other.y+=1
       camera.position.fromArray(position);camera.quaternion.fromArray(rotation).normalize()
-      if(i>=recovery&&i<wide){
+      if(i>=recovery&&i<wideStart){
         // Stay with the pinned target until the jaws close and the mane clears.
         const [p,q]=frames[recovery-1],track=fade(i,recovery-1,wide)
         camera.position.fromArray(p).add(nextPosition.set(-.38,.23,.04).multiplyScalar(track))
         camera.quaternion.fromArray(q).normalize()
         camera.rotateY(.061*track)
         camera.rotateX(-.045*track)
-      }else if(i>=wide&&i<portrait){
+      }else if(i>=wideStart&&i<portrait){
         const track=fade(i,wide,plant+4),kick=!motion||seat<0?0:.051*Math.cos(seat*1.4)*Math.exp(-seat*.49)
         camera.position.set(-2.83+.26*track,1.14-.58*track,23.8+.34*track)
         camera.lookAt(-1.34,.94-.09*track+kick,27.48)
@@ -379,7 +409,9 @@ export async function lionOath(renderer,signal,opponent){
         camera.position.lerp(nextPosition.fromArray(p),mix)
         camera.quaternion.slerp(nextRotation.fromArray(q).normalize(),mix)
       }
-      camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true)
+      // Fit the raised tip in the earlier short-flight wide shot.
+      camera.fov=flightCut&&i>=wideStart?38:fov
+      camera.updateProjectionMatrix();camera.updateMatrixWorld(true)
       moon.target.position.copy(hip).lerp(other,.43)
       moon.position.copy(moon.target.position).add(delta)
       shadow.visible=camera.position.y>.1

@@ -37,6 +37,7 @@ for(const frame of [277,281,...waves]){
 const sword=[188,204,...waves,363,373,381,389,403,422,431,443,460,533]
 assert.deepEqual(thorn.hits,[...sword,637])
 assert.deepEqual(lion.impacts.map(at),[139,195,241,285,366,531,548,572])
+assert.deepEqual(lion.blasts.map(at),[582,593,604,615,626])
 const counts={tsubaki:[3,12,24],fujino:[6,8,8]}
 const source={
   fujino:[at(lion.blasts.at(-1))+230,lion.impacts.map(at)],
@@ -54,7 +55,13 @@ for(const [id,[length,hits]] of Object.entries(source)){
       id==='tsubaki'&&level===3?waves.map(f=>f/30):[])
     if(id==='fujino'&&level<3){
       assert.deepEqual(cues.map(c=>c.frame),level===1?[139,195,241,285,366,572]:[139,195,241,285,366,531,548,572])
-      assert.deepEqual(segments.map(s=>[s.first,s.last]),level===1?[[0,388],[564,579],[580,715]]:[[0,715]])
+      assert.deepEqual(segments.map(s=>[s.first,s.last]),level===1?[[0,388],[564,579],[580,588],[609,715]]:[[0,715]])
+      const wall=segments.at(-1)
+      const landing=wall.start+(626-wall.first)/(fps*wall.speed)
+      assert.equal(frameAt(landing),626)
+      assert.equal(frameAt(landing-1e-5),625)
+      const flight=landing-cues.at(-1).at
+      assert(Math.abs(flight-(level===1?8/60+26/99:.9))<1e-6)
     }
     assert(duration>prior)
     prior=duration

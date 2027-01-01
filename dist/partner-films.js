@@ -1,6 +1,9 @@
 import {practicePose} from './character-model.js'
 import {Vector3,Vector4,Box3} from './vendor/three.js'
 
+// Skip the middle of the flight between matching views of the airborne target.
+const shortFlight=[589,609]
+
 // Inclusive display frames in the shipped, retargeted films. Keep the source
 // clocks intact (including hit stops). Cuts enter an existing camera change.
 const films={
@@ -27,7 +30,7 @@ const films={
       // Lv1 cuts from the fifth contact's follow-through to the launch.
       // Lv2 retains the full charge and all three swings. Both stop on
       // the planted sword, before the portrait cut and wall engraving.
-      [[0,388,1.75],[564,579,1],[580,715,1.65]],
+      [[0,388,1.75],[564,579,1],[580,shortFlight[0]-1,1.65],[shortFlight[1],715,1.65]],
       [[0,715,1]],
       [[0,855,1]]
     ],
@@ -123,7 +126,7 @@ export async function loadPartnerFilm(id,level,renderer,skin,signal,foe){
     target={root:rival.actor,height}
   }
   const film=lion
-    ?await (await import('./fujino/film.js')).lionOath(renderer,signal,rival?.skin)
+    ?await (await import('./fujino/film.js')).lionOath(renderer,signal,rival?.skin,{withLion:level===3,flightCut:level===1?shortFlight:null})
     :await (await import('./tsubaki-flurry.js')).thornFlurry(skin.tier==='lite',!!target,signal,false)
   let closed=false,drawing=false
   function dispose(){
@@ -141,7 +144,7 @@ export async function loadPartnerFilm(id,level,renderer,skin,signal,foe){
     const output=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel()
     renderer.getViewport(viewport)
     function render(){
-      if(lion)return film.draw(hero.skin,frame/take.fps,false,motion,level===3)
+      if(lion)return film.draw(hero.skin,frame/take.fps,false,motion)
       film.render(renderer,hero.actor,target,frame,motion)
       return true
     }

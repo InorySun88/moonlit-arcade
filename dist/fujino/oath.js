@@ -55,10 +55,12 @@ function bladeFX(parent,track,hits,contact){
   gl_FragColor=vec4((vec3(.93,.35,.068)*glow+vec3(1.,.89,.55)*fil)*trim,power);
  }`,{power:0}))
  const sweep=[[46,52,59,65],[88,91,97,102],[104,111,119,125],[121,125,132,135],[134,139,146,151],[151,160,171,178],[177,184,192,198],[194,198,206,213],[221,226,235,244],[246,251,259,264],[308,317,346,354],[351,355,361,369]]
- return (f,cam)=>{
+ return (f,cam,withLion)=>{
   particles(f)
+  // The final return arc is baked for the chase shot, not the wide recovery.
+  const trailGain=withLion?1:fade(f,351,346)
   const u=trail.material.uniforms
-  const power=max(...sweep.map(([a,b,c,d])=>show(f,a,b,c,d)))
+  const power=trailGain*max(...sweep.map(([a,b,c,d])=>show(f,a,b,c,d)))
   u.age.value=f;u.power.value=power*(f<104?.56:f>308?1.27:1.13)*(1-.53*show(f,331,333,335,339))
   trail.visible=power>0
   const attr=g.attributes.position
@@ -73,7 +75,7 @@ function bladeFX(parent,track,hits,contact){
    attr.needsUpdate=true
   }
   sample(f)
-  const heat=.46*show(f,47,58,99,110)+.36*power+.85*show(f,253,296,313,344)+.26*show(f,337,342,354,367)
+  const heat=.46*show(f,47,58,99,110)+.36*power+.85*show(f,253,296,313,344)+.26*trailGain*show(f,337,342,354,367)
   flare.material.uniforms.power.value=heat;flare.visible=heat>.001
   flare.position.copy(h).addScaledVector(tip,.74)
   const view=cam.position.clone().sub(h),x=V().crossVectors(tip,view).normalize()
@@ -109,8 +111,8 @@ export function oath(scene,nodes,data){
   root.visible=enabled
   spirit(clock,cam,hip,enabled&&withLion,foe)
   if(!enabled)return
-  sweep(f,cam)
-  impact(f,cam,foe,seat,nodes.Lionheart)
+  sweep(f,cam,withLion)
+  impact(f,cam,foe,seat,nodes.Lionheart,withLion)
   const charge=withLion?show(f,255,282,305,318):0
   nodes.Lion_pauldron.getWorldPosition(a)
   a.lerp(cam.position,.093)

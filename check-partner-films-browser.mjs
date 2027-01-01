@@ -66,14 +66,20 @@ try{
         check(state()===original,label+' local pose, order, materials or visibility')
         check(r.getRenderTarget()===rt&&r.getViewport(new T.Vector4()).equals(viewport),label+' output')
       }
-      let fault,seen,rush,kick,spirit,mark,wall
+      let fault,seen,rush,kick,spirit,mark,wall,wallZ,foeZ,packed,flash,wide,tip
       const error=Error('injected render failure')
       r.render=(object,camera)=>{
         if(object.isScene&&object.getObjectById(actor.id)){
           seen=!!object.getObjectById(enemy.id)&&enemy.visible
           if(lion){
             spirit=object.getObjectByName('GoldenLion').visible
-            wall=object.getObjectByName('Airwall').parent.visible
+            const panel=object.getObjectByName('Airwall').parent
+            wall=panel.visible;wallZ=panel.position.z
+            foeZ=enemy.parent.position.z
+            packed=object.children.some(o=>o.visible&&o.geometry?.attributes.rowX)
+            flash=object.children.some(o=>o.isPointLight&&o.intensity>0)
+            wide=camera.position.z<25
+            tip=new T.Vector3(0,-1.3498,0).applyMatrix4(actor.getObjectByName('Lionheart').matrixWorld).project(camera)
             mark=wall&&object.getObjectByName('Roar').visible
           }
           kick=camera.quaternion.toArray().join(',')
@@ -111,7 +117,7 @@ try{
         for(const motion of [true,false]){
           const times=[0,...film.cues.map(c=>c.at),...film.segments.flatMap(s=>[s.start,s.end-.00001])]
           if(lion){
-            for(const f of [480,572,626,645,699,715,840]){
+            for(const f of [480,572,582,588,593,598,604,609,615,618,626,645,662,699,715,840]){
               const s=film.segments.find(s=>s.first<=f&&f<=s.last)
               if(s)times.push(s.start+(f-s.first)/(60*s.speed))
             }
@@ -125,7 +131,23 @@ try{
               const f=film.frameAt(time)
               if(level<3)check(!spirit&&!mark&&f<716,'exclusive lion / portrait at '+f)
               if(f===480||f===572)check(spirit===(level===3),'lion at '+f)
-              if(f===645||f===715)check(seen&&wall,'missing wall impact at '+f)
+              if([582,593,604,615,626].includes(f)){
+                check(packed===(level===3)&&flash===(level===3),'blast at '+f)
+              }
+              if(level<3&&f>=598){
+                check(wide&&!packed,'chase or burst at '+f)
+                check(Math.max(Math.abs(tip.x),Math.abs(tip.y))<1,'cropped blade at '+f)
+              }
+              if(f===588||f===609){
+                // F588 includes the live launch offset above the recorded 32.677538.
+                const expected=f===588?32.729417:level===1?32.920919:37.788546
+                check(Math.abs(foeZ-expected)<.02,'flight at '+f+' got '+foeZ+' expected '+expected)
+              }
+              if(f===626||f===645||f===715){
+                check(seen&&wall,'missing wall impact at '+f)
+                check(Math.abs(wallZ-(level===1?38.735873:43.6035))<.001,'wrong wall distance')
+                check(Math.abs(wallZ-foeZ-.43)<.001,'target off wall')
+              }
               if(f===840)check(mark,'missing engraving')
             }
             if(!motion)check(rush===0,'rush')

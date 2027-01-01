@@ -10,6 +10,7 @@ const along=(s,p)=>(p.x-s.x)*s.dx+(p.z-s.z)*s.dz
 const across=(s,p)=>(p.x-s.x)*s.dz-(p.z-s.z)*s.dx
 const angle=s=>Math.atan2(s.dx,s.dz),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),exit=s=>s.next?0:landing
 const longFlight=s=>s.length>=80&&s.count>=300
+const safeLane=s=>max(0,min(s.width*.22,s.width/2-.5))
 const eligible=s=>s&&s.count>=2&&!s.rubble&&!s.ruinRamp&&s.length>0&&s.h>s.base&&Math.abs(Math.hypot(s.dx,s.dz)-1)<.01
 // The ruined observatory has an explicitly authored two-flight metal stair.
 // Its sloped bearing surface and 20 visible copper nosings are defined by
@@ -76,13 +77,62 @@ export function stairAscent(){
   let state=null,blocked=null,pose=null
   function cancel(){state=pose=null;blocked=null}
   function matches(map,p){return !!state&&state.map===map&&state.last.distanceToSquared(p)<.000008}
+  // Store the authored run, not a direction inferred from the feet. A player
+  // walking DOWN exactly the same treads has no active ascent to restore.
+  const shape=s=>[s.x,s.z,s.dx,s.dz,s.length,s.base,s.h,s.count,s.width,exit(s)].join(':')
+  function snapshot(map,p){
+    if(!matches(map,p))return
+    const {tile,flight,hop,sequence,heading,turning,lane}=state
+    return {version:1,area:map.area.id,room:tile.id,u:tile.u,v:tile.v,run:shape(flight),
+      from:hop.from,time:hop.time,planted:!!hop.presented,sequence,heading,turning,lane,side:across(flight,p)}
+  }
+  function restore(map,p,rec){
+    if(!rec||rec.version!==1||rec.area!==map.area.id||state)return false
+    const {room,u,v,run,from,time,planted,sequence,heading,turning,lane,side:savedSide}=rec
+    if(![room,u,v,sequence].every(Number.isSafeInteger)||sequence<0||sequence>100000||
+       ![from,time,heading,turning,lane,savedSide].every(Number.isFinite)||Math.abs(heading)>2*PI||
+       time<0||turning<0||turning>.13||typeof planted!=='boolean')return false
+    const tile=map.zones.get(room)?.cells.find(t=>t.u===u&&t.v===v)
+    const parts=stairParts(tile),flight=parts.find(s=>shape(s)===run)
+    if(!flight||from< -flight.length-.015||from>=exit(flight)||
+       Math.abs(lane)>safeLane(flight)+.00001||
+       (turning<=1e-7&&Math.abs(wrap(heading-angle(flight)))>.00001))return false
+    if(turning>1e-7){
+      // Only a real elbow between linked survey legs may preserve a turn.
+      const previous=parts.find(s=>s.next===flight)
+      if(!previous||time!==0||planted||Math.abs(wrap(heading-angle(previous)-wrap(angle(flight)-angle(previous))*(1-turning/.13)))>.00001)return false
+    }
+    const step=hop(flight,from)
+    if(time>step.duration+1e-7||(planted&&time<step.flightTime-1e-7))return false
+    const at=lerp(from,step.target,clamp(time/step.flightTime)),side=across(flight,p)
+    // A hop's progress alone does not identify its path: two legitimate
+    // saves at the same height/time on different lanes must not be mixed.
+    // For ordinary flights begin() clamps the starting lateral coordinate,
+    // then advance() only drifts toward that target, so even an off-centre
+    // start beyond the safe lane still clamps to the same boundary. Metal
+    // stairs always target centre and can carry a lateral offset round an
+    // elbow; bind the actual side in that leg's coordinate frame as well.
+    const expectedLane=flight.ruinMetal?0:clamp(side,-safeLane(flight),safeLane(flight))
+    if(Math.abs(side-savedSide)>.00001||Math.abs(lane-expectedLane)>(flight.ruinMetal?1e-5:.0031))return false
+    const lx=flight.x+flight.dx*exit(flight)+flight.dz*lane,lz=flight.z+flight.dz*exit(flight)-flight.dx*lane
+    const supported=(x,y,z,epsilon)=>map.at(x,z,y)&&Math.abs(map.floor(x,z,false,y)-y)<=epsilon
+    // Reject a changed floor, moved feet, or a stale record from another flight.
+    // Never snap to a guessed platform or replay time spent away from the game.
+    if(!supported(p.x,p.y,p.z,.001)||!supported(lx,flight.h,lz,.22)||Math.abs(along(flight,p)-at)>.0031||
+       Math.abs(side)>flight.width/2-radius+.035||
+       Math.abs(p.y-lerp(flight.base,flight.h,clamp(1+at/flight.length)))>.22)return false
+    step.time=time;step.presented=planted
+    state={map,tile,flight,last:p.clone(),lane,hop:step,sequence,heading,turning}
+    pose=!flight.flat&&!turning&&(sequence!==0||time>0)?hopPose(state,map,p):null
+    return true
+  }
   function begin(map,p,from,request){
     if(state)return false
     if(blocked&&(blocked.map!==map||Math.hypot(request.x,request.z)<.12))blocked=null
     const flight=uphill(map,p,from,request)
     if(!flight||blocked?.flight===flight)return false
-    const a=along(flight,p),b=across(flight,p),safe=max(0,min(flight.width*.22,flight.width/2-.5))
-    state={map,flight,last:p.clone(),lane:flight.ruinMetal?0:clamp(b,-safe,safe),hop:hop(flight,a),sequence:0,heading:angle(flight),turning:0}
+    const a=along(flight,p),b=across(flight,p),safe=safeLane(flight)
+    state={map,tile:map.at(p.x,p.z,p.y),flight,last:p.clone(),lane:flight.ruinMetal?0:clamp(b,-safe,safe),hop:hop(flight,a),sequence:0,heading:angle(flight),turning:0}
     return true
   }
   function observe(map,p,request){
@@ -135,7 +185,7 @@ export function stairAscent(){
     }
     return {metres,heading,pose,done,speed:dt?metres/dt:0}
   }
-  return {begin,advance,observe,cancel,get flight(){return state?.flight},get active(){return !!state},get pose(){return pose},matches}
+  return {begin,advance,observe,cancel,snapshot,restore,get flight(){return state?.flight},get active(){return !!state},get pose(){return pose},matches}
 }
 
 // An original compact bound: one knee leads, the next hop uses the opposite

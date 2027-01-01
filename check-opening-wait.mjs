@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {buildMap} from './dist/area.js'
+import {stairAscent} from './dist/stair-ascent.js'
+import {Vector3} from './dist/vendor/three.js'
 import {workshopFittingHandoff} from './dist/castle.js'
 import {loadTestRules} from './load-test-rules.mjs'
 
@@ -142,17 +144,36 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
   const old=[...names.filter(n=>n!=='sky'&&n!=='wing'),'pearl'],settled=()=>new Promise(setImmediate)
   async function title({awakening=true,demo=null,search='',model=true,rate=200,stairLock=false}={}){
     const on=[],panel={active:false,wait(p,go){this.active=true;p.then(go,()=>{})}},opened=[]
-    const all={workshopFittingHandoff,titleMaps:['sky'],worldMaps:names,portraitMaps:['pearl'],demo,params:new URLSearchParams(search),mode:'all-cards',saveSlot:()=>0,createJourney:(_rules,origin)=>({awakening,suspend(){},area:id=>{assert.equal(id,0);return origin}}),
+    // This slice now owns its controller before createJourney. Give it the
+    // same genuine instance that the free-camera gate will read below.
+    const stair=stairAscent()
+    let finishStair=()=>{}
+    if(stairLock){
+      const map=buildMap(layout),s=map.steps.find(s=>Math.abs(s.x+98.8)<1e-6&&Math.abs(s.z+426.12)<1e-6)
+      assert(s)
+      const before=new Vector3(s.x-.93*s.length*s.dx,s.base+.07*(s.h-s.base),s.z-.93*s.length*s.dz),p=before.clone()
+      map.walk(p,.035*s.dx,.035*s.dz,.29)
+      assert(stair.begin(map,p,before,new Vector3(s.dx,0,s.dz))&&stair.active)
+      finishStair=()=>{
+        for(let n=0;n<300&&stair.active;n++)stair.advance(1/60,map,p,()=>false)
+        assert(!stair.active&&Math.abs(p.y-s.h)<.001,'fixture reaches the actual top')
+      }
+    }
+    const all={workshopFittingHandoff,titleMaps:['sky'],worldMaps:names,portraitMaps:['pearl'],demo,params:new URLSearchParams(search),mode:'all-cards',saveSlot:()=>0,stairAscent:()=>stair,
+      createJourney:(_rules,origin,_storage,_seed,_mode,_notice,_prior,_factory,snapshot)=>{
+        assert.equal(snapshot,stair.snapshot,'journey uses the same controller as free-camera guard')
+        return {awakening,suspend(){},area:id=>{assert.equal(id,0);return origin}}
+      },
       readYinling:async()=>model?{scene:{traverse(){}}}:null,json:async()=>({}),solidKit:()=>({}),lighting:()=>({surfaces:{}}),buildMap:()=>({area:{id:1},blocks:[],lift:{stops:[]}}),buildCastle:()=>({}),
       atmosphere(){},T:{Texture:class{},Group:class{traverse(){}clear(){}}},scene:{add(){}},camera:{updateProjectionMatrix(){}},body:{dataset:{},classList:{remove(){}}},window:{},crypto:{getRandomValues:x=>x},addEventListener(){},console:{warn(){}},
       loadTextures:async(files,turn)=>Object.fromEntries(await Promise.all(files.map(async n=>{
         if(!files.includes('sky')){const done=await turn?.();await new Promise((ok,bad)=>on.push({n,ok,bad})).finally(done)}
         return [n,{image:n}]}))),
-      regionLoading:panel,climbStairs:{active:stairLock},story:{open:false},view:'title',leaveTour(){},setView:v=>opened.push(v),performance:{now:()=>1e4,getEntriesByType:()=>[{encodedBodySize:rate*1e4}]},graphics:{focus(){}},$:()=>({value:1}),hero:{root:{rotation:{}}},heading:0,freeArea:0,freeFov:0,
+      regionLoading:panel,story:{open:false},view:'title',leaveTour(){},setView:v=>opened.push(v),performance:{now:()=>1e4,getEntriesByType:()=>[{encodedBodySize:rate*1e4}]},graphics:{focus(){}},$:()=>({value:1}),hero:{root:{rotation:{}}},heading:0,freeArea:0,freeFov:0,
       ride:null,paused:()=>false,musicBox:{},prefs:{},release(){},caption(){},txt:x=>x,chart:{},drawMap:()=>opened.push('chart')}
     const boot=new Function(...Object.keys(all),'return (async()=>{'+parts.vm.replace(/await art\n/,'void art.catch(()=>{})\n')+parts.wait+parts.chart+';return {late,free,map:()=>open(chart),again:()=>waitForArt(()=>{}),lost:()=>art.failed}})()')
     const ways=await boot(...Object.values(all));await settled()
-    return {on,opened,panel,...ways,climbStairs:all.climbStairs,asked:()=>on.map(x=>x.n)}
+    return {on,opened,panel,...ways,climbStairs:stair,finishStair,asked:()=>on.map(x=>x.n)}
   }
   for(const [who,how] of Object.entries({'continue, a reload included':{awakening:false},'a guest tour':{demo:'akari'},'a link to a district':{search:'map=3'},'the fallback model':{model:false}})){
     const t=await title(how);assert.deepEqual(t.asked(),old,who+' asks for every sheet at once, in the old order')
@@ -164,7 +185,7 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     for(const x of t.on)x.ok();await settled();await settled();assert.deepEqual(t.opened,['free'])
     const locked=await title({stairLock:true}),initial=locked.asked()
     locked.free();await settled();assert.deepEqual(locked.asked(),initial,'free-camera entry must not escape the active staircase');assert(!locked.panel.active&&!locked.opened.length)
-    locked.climbStairs.active=false;locked.free();await settled();assert.equal(locked.on.length,old.length,'once landed, free camera still opens the loading path')
+    locked.finishStair();assert(!locked.climbStairs.active);locked.free();await settled();assert.equal(locked.on.length,old.length,'once landed, free camera still opens the loading path')
     for(const x of locked.on)x.ok();await settled();await settled();assert.deepEqual(locked.opened,['free'])
     const map=await title();map.map();await settled();assert.equal(map.on.length,old.length,'the atlas, before a district is chosen')
     const lost=await title();lost.on[0].bad(Error('lost'));await settled();assert(lost.lost());lost.again();await settled();assert.equal(lost.on.length,old.length,'after an error')

@@ -6,6 +6,7 @@ import vm from 'node:vm'
 import {regions} from './dist/regions.js'
 import {workshopFittingHandoff} from './dist/castle.js'
 import {standingGuests} from './dist/character-assets.js'
+import {stairAscent} from './dist/stair-ascent.js'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 const dist=new URL('./dist/',import.meta.url),read=name=>readFileSync(new URL(name,dist),'utf8')
@@ -34,7 +35,7 @@ const bootArt=new vm.Script('(async()=>{'+game.slice(from,to)+';return {tex,pend
 function gate(){let resolve,reject;const promise=new Promise((r,j)=>{resolve=r;reject=j});return {resolve,reject,promise}}
 const turn=()=>new Promise(setImmediate)
 function attempt({failJSON,failMount,direct=false}={}){
-  const plan=gate(),title=gate(),late=gate(),waves=[],warnings=[],mounts=[]
+  const plan=gate(),title=gate(),late=gate(),waves=[],warnings=[],mounts=[],stairs=[]
   const group=class {traverse(){} clear(){}}
   const result=bootArt.runInNewContext({
     titleMaps:['sky'],worldMaps:['sky','hide','wing'],portraitMaps:['pearl'],
@@ -48,25 +49,32 @@ function attempt({failJSON,failMount,direct=false}={}){
     solidKit:()=>({}),workshopFittingHandoff,lighting:()=>({surfaces:{}}),buildMap:()=>({area:{id:1},blocks:[],lift:{stops:[]}}),
     buildCastle(){mounts.push(1);if(failMount)throw Error('mount failed');return {}},atmosphere(){},
     scene:{add(){}},camera:{updateProjectionMatrix(){}},body:{dataset:{}},window:{},
-    demo:null,mode:'challenge',saveSlot:()=>0,createJourney:(_rules,origin)=>({area:id=>{assert.equal(id,0);return origin}}),crypto:{getRandomValues:a=>a.fill(1)},
+    demo:null,mode:'challenge',saveSlot:()=>0,
+    stairAscent(){const ctrl=stairAscent();stairs.push(ctrl);return ctrl},
+    createJourney(_rules,origin,_storage,_seed,_mode,_notice,_prior,_factory,snapshot){
+      assert.equal(stairs.length,1,'one real staircase controller before journey creation')
+      assert.equal(snapshot,stairs[0].snapshot,'journey snapshots the same controller the boot creates')
+      assert.equal(stairs[0].active,false);assert.equal(snapshot(origin,null),undefined)
+      return {area:id=>{assert.equal(id,0);return origin}}
+    },crypto:{getRandomValues:a=>a.fill(1)},
     addEventListener(){},params:new URLSearchParams(direct?'map=3':''),console:{warn:(...e)=>warnings.push(e)}
   }).then(ok=>({ok}),e=>({error:e.message}))
-  return {plan,title,late,waves,warnings,mounts,result}
+  return {plan,title,late,waves,warnings,mounts,stairs,result}
 }
 for(const failJSON of ['area','sculta','rules/world-map']){
   // A slow title download completing *after* an HTTP error must not launch new requests.
   const a=attempt({failJSON});a.plan.resolve()
-  assert.equal((await a.result).error,'missing '+failJSON)
+  assert.equal((await a.result).error,'missing '+failJSON);assert.equal(a.stairs.length,0)
   a.title.resolve();await turn()
   assert.deepEqual(a.waves,['sky'],failJSON+' failure abandoned the late image wave')
   // Likewise a fast title cannot start it while the plan is still outstanding.
   const b=attempt({failJSON});b.title.resolve();await turn()
   assert.deepEqual(b.waves,['sky'],'still waiting for '+failJSON)
-  b.plan.resolve();assert.equal((await b.result).error,'missing '+failJSON)
+  b.plan.resolve();assert.equal((await b.result).error,'missing '+failJSON);assert.equal(b.stairs.length,0)
 }
 {
   const a=attempt({failMount:true});a.plan.resolve()
-  assert.equal((await a.result).error,'mount failed')
+  assert.equal((await a.result).error,'mount failed');assert.equal(a.stairs.length,1)
   a.title.resolve();await turn();assert.deepEqual(a.waves,['sky'],'mount failed before late image requests')
   const b=attempt();b.title.reject(Error('title failed'));await turn();b.plan.resolve()
   assert.equal((await b.result).error,'title failed');assert.deepEqual(b.waves,['sky'])
@@ -75,7 +83,7 @@ for(const failJSON of ['area','sculta','rules/world-map']){
   // A clean reload after failed attempts still builds the wall before the title
   // download resolves, and starts one late wave without blocking the title.
   const a=attempt();a.plan.resolve();await turn()
-  assert.equal(a.mounts.length,1,'wall construction overlaps title download')
+  assert.equal(a.mounts.length,1,'wall construction overlaps title download');assert.equal(a.stairs.length,1)
   assert.deepEqual(a.waves,['sky'])
   a.title.resolve();const {ok}=await a.result;assert(ok);assert.deepEqual(a.waves,['sky','hide,pearl'])
   assert(ok.pending());a.late.resolve();await turn()

@@ -19,14 +19,6 @@ export function traversal(c){
   if(c.magic&&(!gestures.has(actual)||actual!==c.id))return
   return motion.get(actual)||(!c.effect||c.effect===c.id?motion.get(c.artId):undefined)
 }
-export function pendingTravel(events,from=0){
-  for(let i=from;i<events.length;i++){
-    const e=events[i],id=e.effectId||e.id
-    if(e.type==='weapon-swap'&&e.to==='bow'||e.type==='card-start'&&!e.assist&&
-        (id==='katana_thunder'||motion.has(id)||motion.has(e.artId)))return true
-  }
-  return false
-}
 export const bodyMargin=(a,padding=.21)=>Math.max(.10,a.surface??(a.id==='lord_0'?2.45:Math.max(.38,(a.shade||.6)*(a.root.scale.x||1))))+padding
 const bd=home=>[home-(home===460?4.38:3.43),home+(home===460?4.38:3.43),home===460?-10:-4.38,5.85]
 const within=(p,box)=>p.x>=box[0]&&p.x<=box[1]&&p.z>=box[2]&&p.z<=box[3]

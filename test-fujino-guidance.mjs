@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 // Historical pre-ruins map contract; current runtime is separately checked by check-workshop-ruins.mjs.
 // Importers need only a real post-ambush save, not the full route/visual regression.
 import assert from 'node:assert/strict'
@@ -534,14 +535,14 @@ function checkRoute(mode,stopAtAssist=false){
   // A pristine chapel Continue also exercises the other NPC location in the browser.
   const chapel=saved.get(key)
   const grilleSaves={}
-  let atPost,atGate,beforeImpact,afterImpact,victory,departure,trial,spentTrial,assistReady;approachWinePostern(j,kind=>{
+  let atPost,atGate,beforeImpact,afterImpact,victory,departure,trial,spentTrial,trialStart,assistReady;approachWinePostern(j,kind=>{
     if(['beforeGrille','beforeMechanism','afterHint','afterOpen'].includes(kind)){grilleSaves[kind]=saved.get(key);return}
     if(kind==='beforeImpact')beforeImpact=saved.get(key)
     else if(kind==='afterImpact')afterImpact=saved.get(key)
     else if(kind==='victory')victory=saved.get(key)
     else if(kind==='departure')departure=saved.get(key)
-    else if(kind==='trial')trial=saved.get(key)
-    else if(kind==='spentTrial')spentTrial=saved.get(key)
+    else if(kind==='trial'){trialStart=saved.get(key);trial=legacyBattleFixture(trialStart,j.state)}
+    else if(kind==='spentTrial'){assert.equal(saved.get(key),trialStart);spentTrial=legacyBattleFixture(trialStart,j.state)}
     else if(kind==='assistReady')assistReady=saved.get(key)
     else if(kind==='gate')atGate=saved.get(key)
     else atPost=saved.get(key)
@@ -549,7 +550,7 @@ function checkRoute(mode,stopAtAssist=false){
   if(stopAtAssist){
     assert(assistReady,'the actual route must have earned the assist token')
     j.suspend()
-    return {mode,key,beforeImpact,afterImpact,trial,spentTrial,victory,departure,assistReady}
+    return {mode,key,beforeImpact,afterImpact,trial,spentTrial,trialStart,victory,departure,assistReady}
   }
   assert(!s.bosses['0:26']&&!s.chapterOneCleared&&!w.postern.open&&!j.passage())
   assert(!j.travel(1,point(entry.cell),0).ok)
@@ -606,7 +607,7 @@ function checkRoute(mode,stopAtAssist=false){
   // Advice after the Rider's defeat still points to the chapel, not back to the boss.
   sign({...j,state:{...s,bosses:{...s.bosses,'1:44':true}}},/礼拜堂/,/Chapel Doors/i)
   assert.equal(saved.get(key),before)
-  return {mode,key,gate:raw,chapel,atPost,atGate,beforeImpact,afterImpact,victory,departure,trial,spentTrial,assistReady,grilleSaves}
+  return {mode,key,gate:raw,chapel,atPost,atGate,beforeImpact,afterImpact,victory,departure,trial,spentTrial,trialStart,assistReady,grilleSaves}
 }
 function continuePost({mode,key,atPost}){
   // A real Continue at the post: before the introduction, the late route
@@ -734,7 +735,13 @@ export async function runFujinoGuidance(){
     checkRoyalWorksLoop(c)
     checkRoyalCircuitCampaign(c,{loadTrip:(storage,mode)=>createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode),walkFrom})
   }
-  for(const {mode,key,trial,spentTrial} of cases){
+  for(const {mode,key,trial,spentTrial,trialStart} of cases){
+    const bank=new Map([[key,trialStart]]),storage={getItem:k=>bank.get(k)??null,setItem:(k,v)=>bank.set(k,v)}
+    const redo=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode)
+    redo.begin();assert(redo.encounterReady&&!redo.state.battle);assert.equal(redo.state.roomExploration.fieldPostPhase,'after')
+    assert(redo.interact().ok);const b=redo.state.battle
+    assert(b.encounterContext.fieldPostAmbush);assert.deepEqual([b.enemies.length,...b.waves.map(w=>w.length)],[2,3,4])
+    assert.equal(G.partyAssists.value(b),100);postTrial(redo);assert.equal(bank.get(key),trialStart);redo.suspend()
     for(const [raw,spent] of [[trial,false],[spentTrial,true]]){
       assert(raw);const files=new Map([[key,raw]]),storage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)}
       const j=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode);assert(j.saved);j.begin()
@@ -789,7 +796,7 @@ export async function runFujinoGuidance(){
     assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
     assert(j.state.battle?.encounterContext.fieldPostAmbush);j.suspend()
     const done=createJourney(world,buildMap({...layout,ruinedWorkshops:false}),storage,221,mode);done.begin()
-    assert(done.map.curtain.breach.open);assert.equal(done.barracksTalk,undefined,'no repeated aftermath on Continue')
+    assert(done.map.curtain.breach.open&&done.encounterReady);assert.equal(done.state.battle,null);assert(done.interact().ok);assert.equal(done.barracksTalk,undefined,'no repeated aftermath after restarting this exact trial')
     assert.deepEqual([done.state.battle.wave,done.state.battle.enemies.length,...done.state.battle.waves.map(w=>w.length)],[1,2,3,4])
     done.suspend()
   }
@@ -826,7 +833,9 @@ export async function runFujinoGuidance(){
     const firstKills=j.state.metrics.kills
     for(const [n,[id,target]] of plays.entries()){
       const last=n===plays.length-1
-      if(last)j=resume() // Continue from the legal hand before the killing move.
+      if(last){ // Only legacy v8 can contain this mid-hand; use the legally played sequence.
+        saved.set(key,legacyBattleFixture(saved.get(key),j.state));j=resume()
+      }
       const b=j.state.battle
       if(target!==b.enemyIndex)assert(j.dispatch({type:'selectEnemy',index:target}).ok)
       const index=b.hand.findIndex(k=>G.katana.origin(j.state,k)===id)
@@ -856,6 +865,7 @@ export async function runFujinoGuidance(){
             [[marked[0],83,false],[marked[1],31,true]],'main thrust and bound detonation independently clear the old formation')
           assert(b.pulled,'the real detonation still counts as a weapon switch')
         }
+        saved.set(key,legacyBattleFixture(saved.get(key),j.state))
         const next=resume().state.battle
         assert.deepEqual([next.wave,next.heat,next.comboHits,...next.hand],[b.wave,b.heat,b.comboHits,...b.hand])
       }

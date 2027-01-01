@@ -23,7 +23,7 @@ const fresh=(mode,p,{def=5,hp=1000,atk=24,enemy='mob_0_0',count=2,waves=[],evade
   b.assistCharge=100;s.roomExploration.wallDoors??={};s.roomExploration.wallDoors.breach=true
   return {s,b,e,id:'partner_'+p}
 }
-const meta=p=>({...partnerFilm(p,3),draw:()=>true})
+const meta=p=>({...partnerFilm(p,3,true),draw:()=>true})
 const permit=(s,id)=>partnerPermit(partnerMark(s,id),meta(partners[id].film))
 const owner=(s,b)=>JSON.stringify([s.deck,s.loadouts,s.hp,b.hand,b.draw,b.discard,b.excluded,b.energy,b.heat,b.heatUsed,b.scale,b.turn,b.comboHits])
 const cast=({s,b,e,id})=>{
@@ -35,10 +35,10 @@ const cast=({s,b,e,id})=>{
  assert.equal(all.filter(e=>e.type==='partner-start').length,1);assert(hits.length)
  assert(hits.every(e=>e.target===aTarget&&e.source==='assist:'+id));return {all,hits,d:hits.reduce((n,e)=>n+(e.hp||0),0)}
 }
-const expected={tsubaki:[6,10,1,2,1,2,1,1,2,1,1,2,1,3,3,4,3,7,6,4,4,4,9,19],
- fujino:[14,16,7,14,10,8,7,26]}
+const expected={tsubaki:[6,10,2,2,1,2,1,2,1,1,2,1,2,3,3,4,4,7,6,4,4,5,9,20,74,119],
+ fujino:[41,50,20,43,31,21,23,79]}
 for(const mode of ['challenge','all-cards'])for(const p of ['tsubaki','fujino']){
-  for(const [kind,opts] of Object.entries({base:{},armour:{def:68},tiny:{atk:2},evade:{evade:true},ward:{shield:true},crush:{enemy:'mob_0_2'},early:{hp:3},wave:{hp:3,count:1,waves:[[{id:'mob_0_0',kind:'normal',level:1}]]}})){
+  for(const [kind,opts] of Object.entries({base:{},armour:{def:200},tiny:{atk:1,def:7},evade:{evade:true},ward:{shield:true},crush:{enemy:'mob_0_2'},early:{hp:3},wave:{hp:3,count:1,waves:[[{id:'mob_0_0',kind:'normal',level:1}]]}})){
     const row=fresh(mode,p,opts),{s,b,e}=row
     const other=b.enemies[1],oldHp=other?.hp,oldKills=s.metrics.kills
     const {all,hits,d}=cast(row),short=['early','wave'].includes(kind),ts=p==='tsubaki'
@@ -46,11 +46,11 @@ for(const mode of ['challenge','all-cards'])for(const p of ['tsubaki','fujino'])
     assert.deepEqual([...new Set(hits.map(e=>e.partnerGroup))],short?[1]:[1,2,3,4,5])
     if(kind==='base')assert.deepEqual(Array.from(hits,e=>e.hp),expected[p])
     if(kind==='armour')assert(hits.every(e=>e.final===0))
-    if(kind==='tiny'){assert.equal(d,1);assert.equal(hits.findIndex(e=>e.hp===1),ts?18:4)}
-    if(kind==='evade')assert.equal(d,ts?46:37)
-    if(kind==='ward'){assert.equal(d,ts?120:121);assert.equal(hits.findIndex(e=>e.violetLeft===0),1);assert.equal(all.filter(e=>e.type==='shield-break').length,1)}
+    if(kind==='tiny'){assert.equal(d,2);assert.equal(hits.filter(e=>e.hp===1).length,2);assert.equal(hits.findIndex(e=>e.hp===1),ts?23:2)}
+    if(kind==='evade')assert.equal(d,ts?235:112)
+    if(kind==='ward'){assert.equal(d,ts?416:424);assert.equal(hits.findIndex(e=>e.violetLeft===0),ts?1:0);assert.equal(all.filter(e=>e.type==='shield-break').length,1)}
     if(kind==='crush'){
-      assert.equal(d,ts?80:84);assert.equal(e.castHits,2)
+      assert.equal(d,ts?242:253);assert.equal(e.castHits,2)
       assert.equal(e.states.filter(s=>s.id==='stun').length,1)
       assert.equal(all.filter(e=>e.type==='cast-interrupted').length,1)
       assert.equal(all.slice(0,all.findIndex(e=>e.type==='cast-interrupted')).filter(e=>e.partnerAt!=null).length,3)
@@ -61,6 +61,39 @@ for(const mode of ['challenge','all-cards'])for(const p of ['tsubaki','fujino'])
       assert.equal(other?other.hp:b.enemies[0].hp,other?oldHp:28)
     }
     assert.equal(s.rng,short?71072467:kind==='evade'?2560230508:3364893915)
+  }
+  // Model 1200% using the player's *current* effective ATK once. The
+  // hand-card-specific stat must not amplify a guest's attack. A permit
+  // reserved before a buff is applied must use the buff at commitment.
+  const buffed=fresh(mode,p),clean=fresh(mode,p,{atk:48})
+  const buffPermit=permit(buffed.s,buffed.id),nBuff=buffed.b.events.length
+  Object.assign(buffed.b,{obsidian:25,lotusAttack:25,sunAttack:{percent:50,until:buffed.b.turn}})
+  buffed.s.card=3
+  assert.equal(G.actorAtk(buffed.s),48)
+  assert(G.dispatch(buffed.s,{type:'partyAssist',id:buffed.id,permit:buffPermit}).ok)
+  const power=buffed.b.events.slice(nBuff).filter(e=>e.partnerAt!=null)
+  const control=cast(clean).hits
+  assert.deepEqual(power.map(e=>[e.raw,e.hp,e.critical]),control.map(e=>[e.raw,e.hp,e.critical]))
+  assert(Math.abs(power.reduce((sum,e)=>sum+e.raw,0)-48*12)<1e-8)
+  assert.equal(buffed.s.rng,clean.s.rng)
+  const expired=fresh(mode,p);expired.b.sunAttack={percent:100,until:expired.b.turn-1}
+  const original=cast(expired).hits
+  assert.deepEqual(original.map(e=>e.hp),expected[p])
+  assert(Math.abs(original.reduce((sum,e)=>sum+e.raw,0)-24*12)<1e-8)
+  if(p==='tsubaki'){
+    // Both terminal cues are independent HP settlements but share group five.
+    assert.deepEqual(power.slice(-2).map(e=>[meta(p).frameAt(e.partnerAt),Math.round(e.raw*10),e.partnerGroup]),[[637,1440,5],[660,2304,5]])
+    assert(power.slice(-2).every(e=>e.hp>0))
+    // A killing landing must not hit the new wave or its sibling target.
+    const landing=fresh(mode,p,{hp:150,count:1,waves:[[{id:'mob_0_0',kind:'normal',level:1}]]})
+    const landed=cast(landing)
+    assert.equal(meta(p).frameAt(landed.hits.at(-1).partnerAt),637)
+    assert.equal(landed.d,150);assert.notEqual(landing.b.enemies[0],landing.e)
+    assert.equal(landing.b.enemies[0].hp,28)
+    assert.equal(landing.s.rng,3364893915)
+    const guard=fresh(mode,p);guard.b.enemyBlock=guard.e.enemyBlock=10000
+    const absorbed=cast(guard).hits.slice(-2)
+    assert.deepEqual(absorbed.map(e=>[meta(p).frameAt(e.partnerAt),e.hp,e.shield]),[[637,0,74],[660,0,119]])
   }
   // Lock to the selected instance even when both units have the same template.
   const twin=fresh(mode,p),first=twin.e,oldHP=first.hp
@@ -73,6 +106,20 @@ for(const mode of ['challenge','all-cards'])for(const p of ['tsubaki','fujino'])
   const win=fresh(mode,p,{hp:3,count:1}),xp=win.s.xp,bounty=cast(win)
   assert(!win.s.battle);assert.equal(win.s.xp-xp,11);assert.equal(win.s.metrics.kills,1)
   assert.equal(win.s.rng,3908547000);assert.equal(bounty.hits.length,1);assert.equal(bounty.d,3)
+  // A shared bank is transferred into a real ordinary battle, consumed by
+  // a lethal first contact, and cannot be spent again in the next battle.
+  const bank=G.newGame(12345,mode),ordinary={zone:0,node:17,type:'战斗',monsters:['mob_0_0']}
+  bank.assistReserve=100;bank.roomExploration.wallDoors??={};bank.roomExploration.wallDoors.breach=true
+  bank.assistChoice='partner_'+p
+  assert(G.startBattle(bank,ordinary).ok)
+  assert.equal(bank.assistReserve,0);assert.equal(A.value(bank.battle),100)
+  const victim=bank.battle.enemies[0];victim.hp=bank.battle.hp=1
+  const last=cast({s:bank,b:bank.battle,e:victim,id:bank.assistChoice})
+  assert.equal(last.d,1);assert.equal(last.hits.length,1);assert(!bank.battle)
+  assert.equal(A.reserve(bank),0)
+  assert(G.startBattle(bank,{...ordinary,node:18}).ok)
+  assert.equal(A.value(bank.battle),0);assert.equal(A.reserve(bank),0)
+
   // Legacy mirror refund belongs to the mirror, not leftover partner hits.
   const mirror=fresh(mode,p),body=mirror.e,ghost=mirror.b.enemies[1]
   Object.assign(ghost,{reflectionOf:body.instanceId,hp:6,maxhp:6,loss:0,turnsLeft:2});G.selectEnemy(mirror.s,1)
@@ -83,6 +130,11 @@ for(const mode of ['challenge','all-cards'])for(const p of ['tsubaki','fujino'])
   assert.equal(mirror.b.enemies.includes(ghost),false)
   const {s,b,e,id}=fresh(mode,p),capture=()=>js([s.rng,b.hp,A.value(b),b.events.length,s.metrics.kills])
   let snap=capture();assert(!G.dispatch(s,{type:'partyAssist',id}).ok);assert.equal(capture(),snap)
+  const wrong=meta(p);wrong.cues=[...wrong.cues].reverse()
+  assert.equal(partnerPermit(partnerMark(s,id),wrong),undefined)
+  if(p==='tsubaki')assert.equal(partnerPermit(partnerMark(s,id),{...partnerFilm(p,3),draw:()=>true}),undefined)
+  assert.equal(capture(),snap)
+
   const foreign=fresh(mode,p),foreignBefore=owner(foreign.s,foreign.b)
   assert(!G.dispatch(foreign.s,{type:'partyAssist',id,permit:permit(s,id)}).ok)
   assert.equal(owner(foreign.s,foreign.b),foreignBefore);assert.equal(A.value(foreign.b),100);assert.equal(foreign.s.rng,12345)
@@ -114,7 +166,7 @@ for(const issue of ['asset','stale','first','context','release','success']){
     assert(cut.play(t,b.events.slice(n)));assert(!cut.play(t,b.events.slice(n)))
     const after=JSON.stringify([s.rng,b.hp,A.value(b),b.events.length])
     for(let i=0;i<28;i++)assert(cut.draw(3,()=>shown++))
-    assert.equal(shown,24);cut.drop();assert.equal(dead,1);assert.equal(stopped,1);assert.equal(disposed,1)
+    assert.equal(shown,26);cut.drop();assert.equal(dead,1);assert.equal(stopped,1);assert.equal(disposed,1)
     assert.equal(JSON.stringify([s.rng,b.hp,A.value(b),b.events.length]),after)
   }
 }
@@ -179,14 +231,13 @@ for(const c of makeFujinoAssistCases()){
   const tile=j.map.zones.get(26).bossTile;j.enter(tile,0);assert(j.interact().ok)
   while(A.value(j.state.battle)<100){const i=G.combos.hint(j.state,true);assert(j.dispatch(i>=0?{type:'play',index:i}:{type:'endTurn'}).ok)}
   const before=mem.get(c.key),state=j.state,raw=s=>JSON.stringify([s.rng,s.hp,s.battle.hp,s.battle.assistCharge,s.metrics.kills,s.battle.hand,s.battle.heatUsed,s.battle.events])
-  const initial=raw(state);fault=true
-  assert(!j.dispatch({type:'partyAssist',id:'partner_fujino',permit:permit(state,'partner_fujino')}).ok)
-  assert.equal(mem.get(c.key),before);assert.equal(raw(j.state),initial)
-  fault=false;const w=writes,token=permit(j.state,'partner_fujino')
+  const initial=raw(state),w=writes,token=permit(state,'partner_fujino');fault=true
   assert(j.dispatch({type:'partyAssist',id:'partner_fujino',permit:token}).ok)
-  assert.equal(writes,w+1);const settled=raw(j.state),post=mem.get(c.key)
-  assert(!j.dispatch({type:'partyAssist',id:'partner_fujino',permit:token}).ok);assert.equal(mem.get(c.key),post)
-  j.suspend();j=load();j.begin()
-  assert.equal(raw(j.state),settled);assert.equal(A.active(j.state).id,'partner_fujino');j.suspend()
+  assert.equal(writes,w);assert.equal(mem.get(c.key),before);assert.notEqual(raw(j.state),initial)
+  assert(!j.dispatch({type:'partyAssist',id:'partner_fujino',permit:token}).ok);fault=false
+  j.suspend();j=load();j.begin();assert(j.encounterReady&&!j.state.battle)
+  assert.equal(A.active(j.state).id,'partner_fujino');assert(j.interact().ok)
+  assert.equal(A.value(j.state.battle),JSON.parse(before).state.assistReserve)
+  assert.equal(j.state.battle.turn,1);assert(!j.state.battle.events.some(e=>e.type==='partner-start'));j.suspend()
 }
 console.log('PASS: two modes, both Lv3s, locked selected instance/wave, real cue clock, five shared windows, no min-1, guarded/costless preflight, old/new Continue and transactional save.')

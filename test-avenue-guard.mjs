@@ -46,9 +46,9 @@ export function checkAvenueGuard({G,make,newMemory,enterCity,pos}){
     assert.equal(j.state.worldState.receipts[event].status,'pending');assert(!j.state.roomExploration.avenue158GuardDefeated)
   }
   walk(j,p,center);assert(!G.victory(s).victory);assert(!s.roomExploration.avenue158GuardDefeated)
-  const pending={...store},lost=make({...pending},'all-cards');lost.begin();finish(lost,true)
+  const pending={...store},lost=make({...pending},'all-cards');lost.begin();assert(lost.encounterReady&&!lost.state.battle);assert(lost.interact().ok);finish(lost,true)
   assert(!lost.state.roomExploration.avenue158GuardDefeated);lost.leave();assert(!lost.state.roomExploration.avenue158GuardDefeated);lost.suspend()
-  const replayStore={...pending},run=make(replayStore,'all-cards');run.begin();assert.equal(run.state.battle.worldEventId,event)
+  const replayStore={...pending},run=make(replayStore,'all-cards');run.begin();assert(run.encounterReady&&!run.state.battle);assert(run.interact().ok);assert.equal(run.state.battle.worldEventId,event)
   assert(!run.state.roomExploration.avenue158GuardDefeated);assert.equal(run.state.worldState.receipts[event].status,'pending')
   finish(run);const w=run.state;assert.equal(w.roomExploration.avenue158GuardDefeated,true);assert.equal(w.worldState.receipts[event].status,'done')
   assert(run.receipt.xp>0&&run.receipt.gold>0);assert.deepEqual(credits(w),base)

@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 // Actual first-chapter encounter opening and untouched saved RNG. Fixed coordinates
 // below select a fixture site; the chapter cohort separately walks each full route.
 import assert from 'node:assert/strict'
@@ -45,14 +46,14 @@ for(const mode of ['challenge','all-cards']){
     assert(e.maxhp>G._internals.monsterStats(cfg,1,e.kind).maxhp);assert.equal(e.rewardKind,'elite')
     assert.equal(b.level,e.level)
     assert.equal(encounters(j.state).length,1)
-    const r=open(mode,127,data);r.begin();assert.deepEqual(shot(r.state),shot(j.state));assert.equal(r.state.rng,j.state.rng)
+    const r=open(mode,127,data);r.begin();assert(!r.state.battle&&r.encounterReady);ok(r.interact());assert.deepEqual(shot(r.state),shot(j.state));assert.equal(r.state.rng,j.state.rng)
   }
   // Existing battles own a baked snapshot. Save/Continue a real enemy
   // opened through the original ungraded context; never rewrite old foes.
   const oldStore=mem(),old=open(mode,159,oldStore);old.begin()
   ok(G.startBattle(old.state,{zone:0,node:5,type:'战斗',monsters:[{id:'court_bull',rewardKind:'elite'}],waves:[]}))
   assert.equal(old.state.battle.enemies[0].level,1)
-  const historical=shot(old.state);assert(old.save());const resumed=open(mode,159,oldStore);resumed.begin()
+  const historical=shot(old.state);assert(old.save());oldStore.setItem(saveSlot(mode),legacyBattleFixture(oldStore.getItem(saveSlot(mode)),old.state));const resumed=open(mode,159,oldStore);resumed.begin()
   assert.deepEqual(shot(resumed.state),historical)
   // A real field squad rolls one map grade for both front and escort.
   const pair=open(mode,159);pair.begin()
@@ -67,12 +68,11 @@ for(const mode of ['challenge','all-cards']){
   assert.equal(b.atk,lead.atk)
   const lines=[encounterLine(lead)]
   assert.deepEqual(encounters(lord.state),lines)
-  // The field interaction writes a real campaign save. Continue must neither
+  // The field interaction writes only the prebattle checkpoint. Restart must neither
   // recompute the encounter message nor append another one to the journal.
   const saved=JSON.parse(crownStore.getItem(saveSlot(mode))).state
-  assert.deepEqual(encounters(saved),lines)
-  assert.equal(saved.battle.enemies[0].maxhp,want)
-  const again=open(mode,115,crownStore);again.begin()
+  assert.deepEqual(encounters(saved),[]);assert.equal(saved.battle,null)
+  const again=open(mode,115,crownStore);again.begin();assert(again.encounterReady);ok(again.interact())
   assert.deepEqual(encounters(again.state),lines)
   assert.equal(again.state.battle.enemies[0].maxhp,want)
   for(const e of [lead,again.state.battle.enemies[0]])
@@ -88,7 +88,7 @@ for(let i=0;i<16;i++){
   assert([4,5,6].includes(e.level));assert.equal(e.rewardKind,'normal')
   const replay=open('all-cards',seed);replay.begin();walk(replay,875)
   assert.deepEqual(shot(j.state),shot(replay.state));assert.equal(j.state.rng,replay.state.rng)
-  const resume=open('all-cards',seed,data);resume.begin()
+  const resume=open('all-cards',seed,data);resume.begin();assert(resume.encounterReady);ok(resume.interact())
   assert.deepEqual(shot(resume.state),shot(j.state));assert.equal(resume.state.rng,j.state.rng)
 }
 assert.deepEqual([...seen].sort(),[4,5,6])

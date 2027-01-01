@@ -30,7 +30,7 @@ const motion={checked:true},theatre=(()=>{
     lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})}
 })()
 
-const {checkDuelTravel,checkGroundRoutes,checkBorrowedFooting,checkBowTransfer,checkThunderRetargetClearance}=await import('./check-duel-footing.mjs')
+const {checkDuelTravel,checkGroundRoutes,checkBorrowedFooting,checkBowTransfer,checkThunderRetargetClearance,checkLiveSettlementFooting}=await import('./check-duel-footing.mjs')
 checkGroundRoutes()
 const footingOpts={G,createJourney,world,map:buildMap(area),...theatre,motion}
 if(process.argv.includes('--footing')){
@@ -39,6 +39,7 @@ if(process.argv.includes('--footing')){
   if(key?.includes('/mirror-'))checkBorrowedFooting(footingOpts,key)
   else if(key?.includes('/bow-from-'))checkBowTransfer(footingOpts,key)
   else if(key?.includes('/retarget-clear-'))checkThunderRetargetClearance(footingOpts,key)
+  else if(key?.includes('/settlement-'))checkLiveSettlementFooting(footingOpts,key)
   else checkDuelTravel(footingOpts,key)
   process.exit(0)
 }
@@ -413,3 +414,6 @@ checkBorrowedFooting(footingOpts,'challenge/mirror-swallow')
 checkBorrowedFooting(footingOpts,'all-cards/mirror-fizzle')
 
 checkThunderRetargetClearance(footingOpts,'all-cards/retarget-clear-3')
+
+checkLiveSettlementFooting(footingOpts,'all-cards/settlement-win')
+checkLiveSettlementFooting(footingOpts,'challenge/settlement-loss')

@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 // Real Candle Altar receipt, collision, ordinary cards, independent mode saves.
 // Opening lesson may rearrange owned physical cards. No scripted HP, damage buff or second encounter.
 import assert from 'node:assert/strict'
@@ -229,12 +230,12 @@ for(const mode of ['all-cards','challenge']){
   for(const a of [{type:'play',index:0},{type:'auto'},{type:'endTurn'},{type:'potion'}])assert(!j.dispatch(a).ok)
   assert.equal(b.turn,1);assert.deepEqual([...b.hand],hand);assert.equal(b.heat,0)
   assert(!j.lessonAdvance('ward'))
-  const cont=make(mem,mode);cont.begin()
+  const cont=make(mem,mode);cont.begin();assert(cont.encounterReady&&!cont.state.battle);assert(cont.interact().ok)
   assert.deepEqual({...cont.state.openingLesson},{phase:'guide',step:'hp'})
   assert.equal(cont.state.battle.worldEventId,openingEnemy)
   skipInBattleGuide(cont);blade(cont.state);blade(cont.state.checkpoint)
   assert.deepEqual(Array.from(cont.state.battle.hand),hand)
-  const resumed=make(mem,mode);resumed.begin();assert.equal(resumed.state.openingLesson.phase,'player')
+  const resumed=make(mem,mode);resumed.begin();assert(resumed.encounterReady);assert(resumed.interact().ok);skipInBattleGuide(resumed);assert.equal(resumed.state.openingLesson.phase,'player')
   assert(resumed.dispatch({type:'endTurn'}).ok)
   assert.equal(resumed.state.battle.turn,2);assert.equal(resumed.state.battle.enemies[0].hp,mode==='challenge'?186:930)
   assert.equal(resumed.state.openingLesson.phase,'assist');assert(!resumed.dispatch({type:'auto'}).ok)
@@ -271,7 +272,12 @@ for(const mode of ['all-cards','challenge']){
     assert.equal(move.damage,move.events.filter(e=>e.type==='damage').reduce((n,e)=>n+e.hp,0))
     assert.equal(move.hp,move.before-move.damage);if(move.shield)seenShield=true
     assert(!alive.assistBeat(i),'cannot double-commit a move')
-    if(i===2||!alive.state.battle){
+    if(i===2&&alive.state.battle){
+      const until=boot();assert(until.encounterReady&&!until.state.battle)
+      assert(until.interact().ok);assert.equal(until.state.battle.turn,1)
+      assert.deepEqual([...until.state.battle.hand],hand)
+    }
+    if(!alive.state.battle){
       const slot=JSON.parse(mem[saveSlot(mode)]);assert.equal(slot.state.openingLesson.pending.step,move.step)
       const original=alive;alive=boot()
       assert.deepEqual(JSON.parse(JSON.stringify(alive.state.openingLesson.pending)),JSON.parse(JSON.stringify(move)))
@@ -405,7 +411,8 @@ if(group==='edges'){
     if(phase){
       assert.equal(phase.id,'phase_2');assert.equal(phase.violet,465);assert.equal(phase.turn,2)
       assert(b.enemies[0].hp>0);assert.equal(b.enemies[0].violet,465);ward=true
-      j=make(mem,mode,seed);j.begin();b=j.state.battle
+      const cold=make(mem,mode,seed);cold.begin();assert(cold.encounterReady&&!cold.state.battle)
+      assert(cold.interact().ok);assert.equal(cold.state.battle.turn,1);cold.suspend()
       assert.equal(owner(),initial);assert.equal(b.enemies[0].violet,465)
       assert(!j.assistBeat(i),'resume cannot pay for the threshold hit again')
     }
@@ -457,14 +464,16 @@ for(const mode of ['challenge','all-cards']){
     if(i===0){
       assert(b.heat>0&&b.bookGauge>0)
       const state=JSON.stringify(s.openingLesson),receipt=JSON.stringify([b.hand,b.draw,b.discard,b.heat,b.enemies[0].hp,b.cardsPlayed])
-      j=make(mem,mode);j.begin();s=j.state;b=s.battle
+      j=make(mem,mode);j.begin();assert(j.encounterReady&&!j.state.battle);assert(j.interact().ok);s=j.state;b=s.battle
+      assert(j.lessonAdvance('hp'));assert(guidedPlay(j,G).ok)
       assert.equal(JSON.stringify(s.openingLesson),state);assert.equal(JSON.stringify([b.hand,b.draw,b.discard,b.heat,b.enemies[0].hp,b.cardsPlayed]),receipt)
     }
   }
   assert.equal(s.openingLesson.step,'ward');const shield=mode==='challenge'?93:465
   assert.equal(b.enemies[0].violet,shield);assert(b.events.some(e=>e.type==='boss-phase'&&e.violet===shield))
   assert.equal(b.heatUsed,15);assert.deepEqual(s.deck,deck)
-  j=make(mem,mode);j.begin();s=j.state;b=s.battle
+  j=make(mem,mode);j.begin();assert(j.encounterReady&&!j.state.battle);assert(j.interact().ok);s=j.state;b=s.battle
+  assert(j.lessonAdvance('hp'));for(const id of expected)assert(guidedPlay(j,G).ok)
   assert.equal(s.openingLesson.step,'ward');assert(j.lessonAdvance('ward'))
   assert.equal(s.openingLesson.phase,'player');assert(!j.lessonAdvance('ward'))
   assert(j.dispatch({type:'endTurn'}).ok);assert.equal(s.openingLesson.phase,'assist')
@@ -525,7 +534,7 @@ if(group==='guide-custom'){
   // Version migration: a pre-card page resumes on the real HUD, existing
   // unrestricted hands stay unrestricted and keep the exact cards and heat.
   const mem=memory(),j=make(mem,'challenge');approach(j)
-  const slot=saveSlot('challenge'),old=JSON.parse(mem[slot]),hand=old.state.battle.hand.slice()
+  const slot=saveSlot('challenge'),old=JSON.parse(legacyBattleFixture(mem[slot],j.state)),hand=old.state.battle.hand.slice()
   old.state.openingLesson={phase:'briefing',page:2};mem[slot]=JSON.stringify(old)
   const c=make(mem,'challenge');c.begin();assert.deepEqual({...c.state.openingLesson},{phase:'guide',step:'hp'})
   assert.deepEqual([...c.state.battle.hand],hand)

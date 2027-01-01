@@ -97,14 +97,14 @@ function strayKeys(){
     stray({timeStamp:at}){if(at>=until)return false;until=Math.min(last,Math.max(until,at+400));return true}
   }
 }
-export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,partyTalk,preferences,sound,effect,translate,fieldLocked=()=>false}){
+export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,partyTalk,preferences,sound,effect,translate,fieldLocked=()=>false,fieldPose=()=>({})}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const tutor=battleLesson(hud,translate,G)
   const guided=()=>trip===campaign&&s.openingLesson?.phase==='guide'
   const launchRects=new Map()
-  let launchRect,preparedHand=null,playingBeat=null
+  let launchRect,preparedHand=null,playingBeat=null,waitingSettlement=null
   const touch=matchMedia('(any-pointer:coarse)').matches
   if(touch)$('tipLine').textContent='点敌人锁定 · 轻触看牌 · 再点或上滑出牌'
   const keys=strayKeys()
@@ -274,6 +274,13 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   window.addEventListener('blur',()=>fieldPresses.clear())
   function fieldUI(fromWalk=false){
     if(!trip.active)return
+    // Reuse the ordinary field action. Do not expose an atlas, deck, item,
+    // ladder or shortcut action between the saved encounter and its first deal.
+    if(trip.encounterReady){
+      field.innerHTML=button('interact',hintKey('E',translate('Restart this encounter','重新开始这场战斗')),'prompt')
+      field.title=translate('Restored to just before this encounter.','已回到本场战斗开始之前。')
+      return
+    }
     const tip=trip.prompt(),prompt=tip===beastWait[1]?translate(...beastWait):tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的裂城兽'?translate('Defeat Moonbreaker to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
       tip==='移开星图车'?translate('Move the chart cart',tip):
       tip==='推开镜匣回程小门'?translate('Unbolt the lens-room return gate',tip):
@@ -419,10 +426,10 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     else if(change?.grilleHint)coach.grilleHint(change.grilleHint)
   }
   function interact(){
-    const res=trip.interact()
+    const {pos,yaw}=fieldPose(),res=trip.interact(pos,yaw)
     // On short screens the gate's missing seals and return route only appear here.
     if(!res.ok)return hint(res.reason===discoveryHint[1]?translate(...discoveryHint):res.reason,trip.map.vintage?.tide.id===s.node?4700:undefined)
-    if(s.battle)return begin()
+    if(s.battle||trip.receipt||s.gameOver)return begin()
     if(res.workshop)return coach.workshop(res.workshop)
     if(res.talk)return coach.barracks(res.talk)
     if(res.prayer){
@@ -446,6 +453,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     fieldUI()
   }
   function fieldAction(name){
+    if(trip.encounterReady)return name==='interact'?interact():undefined
     if(duel.active||fieldLocked()&&name!=='gear'&&name!=='deck')return
     release()
     if(name==='party')return trip===campaign&&trip.canPartyTalk&&partyTalk()
@@ -495,7 +503,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   function assistPanel(b){
     const A=G.partyAssists,p=A.active(s)
-    if(!p||trip.style||b.summon||s.openingLesson&&b.worldEventId==='encounter_early_flow_guard')return ''
+    if(!p||trip.style||b.summon||b.worldEventId==='encounter_early_flow_guard')return ''
     const charge=A.value(b),{note,reason,ready}=assistStatus(b,p),roster=A.available(s)
     const select=(value,options)=>options.map(([id,name])=>'<option value="'+html(id)+'"'+(id===value?' selected':'')+'>'+html(name)+'</option>').join('')
     const meter='<span class="assistMeter" role="meter" aria-label="'+translate('Assist charge','助战槽')+'" aria-valuemin="0" aria-valuemax="'+A.MAX+'" aria-valuenow="'+charge+'" style="--charge:'+(charge/A.MAX*100)+'%">'+translate('Assist','助战')+' '+charge+'/'+A.MAX+'</span>'
@@ -504,7 +512,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       button('partyAssist',meter+'<span class="assistAvailability" aria-live="polite">'+html(note)+'</span>',ready?'assistFull':'',reason)+'</div>'
     const ids=p.film?[]:A.build(s,p),rows=p.film?[]:A.choices(s,p)
     const kit='<details class="assistKit"><summary>'+html(p.name)+' · '+translate('Loadout','配置')+'</summary><div>'+
-      '<small>'+translate('Hit with a weapon card: +','武器牌命中 +')+A.perAttack+translate('. Full: tap to call.','；槽满后点助战。')+'</small>'+
+      '<small>'+translate('Hit with a weapon card: +','武器牌命中 +')+A.perAttack+translate('. Full: tap to call. Unused charge carries across battles.','；槽满后点助战。未使用的助战槽可保留至下场战斗。')+'</small>'+
       (roster.length>1?'<label>'+translate('Ally','助战者')+' <select data-assist-owner>'+select(p.id,roster.map(x=>[x.id,x.name]))+'</select></label>':'')+
       (p.film?'<span>'+html(p.name)+' · Lv3</span>':'')+ids.map((id,i)=>rows[i].length>1?'<label>'+String(i+1)+' <select data-assist-slot="'+i+'">'+select(id,rows[i].map(k=>[k,A.face(k).name]))+'</select></label>':'<span>'+String(i+1)+' · '+html(A.face(id).name)+'</span>').join('')+'</div></details>'
     return '<div class="assistDock" data-owner="'+html(p.id)+'">'+button('partyAssist',meter+'<span class="assistAvailability" aria-live="polite">'+html(note)+'</span>',ready?'assistFull':'',reason)+kit+'</div>'
@@ -1331,10 +1339,37 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // stage actor. Present the saved finishing card without hitting a phantom.
     duel.run(resuming&&trip.receipt?move.events.filter(e=>e.type==='card-start'):move.events,{type:'assist'})
   }
+  function holdSettlement(beat){
+    waitingSettlement={beat};trip.acknowledgeTerminalPresentation(beat)
+    toggleAuto(false);queued=null;demo=false
+    $('allyTurn').hidden=true;hud.classList.remove('allyTurn')
+    hud.inert=false;hud.classList.add('resolved')
+    const panel=$('resolution')
+    panel.innerHTML='<h2>'+translate('Result not saved','战果尚未保存')+'</h2><p role="status">'+
+      translate('Keep this tab open. Free up storage, then retry. The battle will not replay.','请保留本页面，释放存储空间后重试。不会重打，也不会重复结算。')+'</p>'+
+      button('retrySettlement',translate('Retry save','重试保存'),'primary')
+    panel.hidden=false;panel.querySelector('button').focus({preventScroll:true})
+  }
+  function retryEnding(){
+    if(!waitingSettlement)return
+    const {beat}=waitingSettlement
+    if(!trip.retrySettlement(beat)){
+      $('resolution').querySelector('[role=status]').textContent=translate('Still unable to save. Keep this tab open and retry after freeing space.','仍无法保存。请勿关闭页面，释放存储空间后再点重试。')
+      return
+    }
+    waitingSettlement=null
+    // A lifecycle write may already have committed the result. Acknowledge
+    // only the already-shown beat, never replay an animation or grant loot.
+    if(beat!==null)trip.finishBeat(beat)
+    hud.classList.remove('resolved');$('resolution').hidden=true
+    complete()
+  }
   function complete(){
+    if(waitingSettlement)return
     $('adversaries').inert=false
     opening=false;keys.settle()
-    if(playingBeat!==null){trip.finishBeat(playingBeat);playingBeat=null}
+    const beat=playingBeat;playingBeat=null
+    if(beat!==null&&!trip.pendingSettlement)trip.finishBeat(beat)
     const reuseHand=!!preparedHand&&preparedHand===s.battle
     preparedHand=null
     recoveryBeat()
@@ -1343,6 +1378,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     skill.className=''
     cast.hidden=true
     chain()
+    if(trip===campaign&&trip.pendingSettlement){holdSettlement(beat??(s.openingLesson?.phase==='lastHit'?s.openingLesson.pending?.step:null)??null);return}
     hud.inert=!!teaching()
     if(trip===campaign&&['assist','lastHit'].includes(s.openingLesson?.phase)){runAssist();return}
     $('allyTurn').hidden=true;hud.classList.remove('allyTurn')
@@ -1429,7 +1465,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function end(switching=false,retryActor=null){
     let kept=false
     tutor.clear()
-    preparedHand=null;playingBeat=null;hud.inert=false;$('allyTurn').hidden=true
+    preparedHand=null;playingBeat=null;waitingSettlement=null;hud.inert=false;$('allyTurn').hidden=true
     cancelDrag();toggleAuto(false);duel.close();recoveryBeat()
     if(trip.style){
       // The round still ends. Only an explicit retry of the very same live actor may
@@ -1451,6 +1487,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   function depart(){
     if(!trip.receipt||duel.locked||teaching())return
+    if(trip.retrySettlement&&!trip.retrySettlement())return notice(trip.error)
     const saved=trip.leave()
     end();reset(saved);fieldUI();coach.altar()
   }
@@ -1483,6 +1520,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
   }
   function command(code){
+    if(waitingSettlement)return code==='retrySettlement'?retryEnding():undefined
     if(!code||teaching())return
     const [type,value]=code.split(' ')
     if(guided()){
@@ -1672,6 +1710,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const name={KeyB:'gear',KeyJ:'deck',KeyE:'interact',KeyG:'pass'}[k]
       if(name)fieldAction(name)
       return !!name
+    }
+    if(waitingSettlement){
+      // Let the focused Retry use native Enter/Space, including screen readers.
+      if(k==='Tab'||e.target?.closest?.('[data-act=retrySettlement]')&&['Enter','Space'].includes(k))return false
+      return true
     }
     if(teaching())return true
     if(trip.receipt?.raid){

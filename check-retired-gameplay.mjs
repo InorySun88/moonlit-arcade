@@ -1,3 +1,4 @@
+import {legacyBattleFixture} from './test-legacy-battle-fixture.mjs'
 // Run the shipped rules/loader rather than constructing a replacement model.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -118,7 +119,8 @@ for(const mode of ['all-cards','challenge']){
  // Resume an actual field battle, including old non-playable catalog snapshots.
  resumed.enter(resumed.map.zones.get(1).cells.find(t=>t.cell===1),0)
  assert(r.battle);resumed.save()
- const old=JSON.parse(store.getItem(key));inject(old.state);inject(old.state.checkpoint)
+ assert.equal(JSON.parse(store.getItem(key)).state.battle,null)
+ const old=JSON.parse(legacyBattleFixture(store.getItem(key),r));inject(old.state);inject(old.state.checkpoint)
  const b=old.state.battle;b.aux??={};b.aux.charm=true;b.charmCooldown=3;b.challengeStats.charmKills=1
  b.rulesData.skills.charm={maxLevel:5}
  for(const id of gone)b.cardData[id]={id,kind:'material',type:'green'}

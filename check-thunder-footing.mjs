@@ -121,12 +121,10 @@ export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,c
      }
    }
    if(wave){
-     const snapshot=JSON.stringify(j.state),count=actual.length
-     duel.close()
-     const resumed=createJourney(world,map,disk,221,mode);resumed.begin()
-     assert(resumed.state.battle?.wave===2,'actually reloaded the saved reinforcements')
-     duel.begin(hud,resumed);duel.skip();settle()
-     assert(d(end,x.position)<.055,'cold after lethal travel against the departed wave: '+d(end,x.position))
+     const snapshot=JSON.stringify(j.state),count=actual.length,checkpoint=[...mem.values()]
+     assert(j.save());assert.deepEqual([...mem.values()],checkpoint,'live wave may not write')
+     assert(checkpoint.every(v=>!JSON.parse(v).state.battle&&!JSON.parse(v).battleView))
+     assert(d(end,x.position)<.055,'live after lethal travel against the departed wave')
      assert.equal(actual.length,count);assert.equal(JSON.stringify(j.state),snapshot)
    }
    if(compact)duel.switchView()
@@ -240,9 +238,10 @@ export function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
       assert(r.events.filter(e=>e.type==='card-start'&&e.id==='katana_thunder'&&e.bookTrigger==='迅雷追击'&&e.targets.includes(target)).length>=(kind==='air-chain'?2:1))
     }
     const end=take(),afterAction=JSON.stringify(s)
-    // Cold-remount the same committed battle, not a fresh rules hand.
-    duel.close();duel.begin(hud,j);duel.skip();settle()
-    assert(end.position.distanceTo(hero.root.position)<.055,'cold '+mode+'/'+kind+': '+end.position.distanceTo(hero.root.position)+' m')
+    // A real hand stays mounted; the player can replay this encounter from
+    // its pre-battle save, never cold-resume these already-spent cards.
+    settle()
+    assert(end.position.distanceTo(hero.root.position)<.055,'live '+mode+'/'+kind+': '+end.position.distanceTo(hero.root.position)+' m')
     act(turn)
     const afterTurn=take()
     assert(origin.distanceTo(afterTurn.position)<.04,'retargeted chain returns only on the actual turn boundary')

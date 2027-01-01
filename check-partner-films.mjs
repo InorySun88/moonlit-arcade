@@ -82,5 +82,21 @@ for(const [id,[length,hits]] of Object.entries(source)){
     console.log(id,level,duration.toFixed(3),kept)
   }
 }
+// New gameplay contact clocks are tied to the existing retargeted landing
+// and late particle/camera burst, not a new frame, replay, or altered film.
+assert(track[636*14+8]-track[637*14+8]>6)
+const blast=637+23,particles=f=>thorn.frames[f].reduce((n,[,count])=>n+count,0)
+assert(blast===660&&thorn.shakes.some(([f])=>f===blast)&&thorn.blur.some(([f])=>f===blast))
+assert(particles(blast)>particles(blast-1)&&particles(blast+4)>particles(blast))
+for(const id of ['tsubaki','fujino'])for(const level of [1,2,3]){
+  const show=partnerFilm(id,level),live=partnerFilm(id,level,true)
+  assert.deepEqual(live.segments,show.segments)
+  assert.equal(live.duration,show.duration)
+  const extended=id==='tsubaki'&&level===3
+  assert.deepEqual(live.cues,extended?[...show.cues,
+    {frame:637,move:'groundImpact',strength:'heavy',at:637/30},
+    {frame:blast,move:'finishBlast',strength:'heavy',at:blast/30}]:show.cues)
+  for(const c of live.cues)assert.equal(live.frameAt(c.at),c.frame)
+}
 for(const level of [0,4,1.5,'1'])assert.throws(()=>partnerFilm('tsubaki',level),RangeError)
 assert.throws(()=>partnerFilm('other',1),RangeError)

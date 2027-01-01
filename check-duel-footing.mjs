@@ -4,6 +4,8 @@ import {traversal,bodyMargin,travelPath,returnPath,groundSample} from './dist/ba
 import {V} from './dist/geometry.js'
 import {thunderFooting,thunderStep} from './dist/thunder-footing.js'
 import {covenants} from './dist/friendships.js'
+import {partnerMark,partnerPermit} from './dist/rules/partner-ultimates.js'
+import {partnerFilm} from './dist/partner-films.js'
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function checkDuelTravel({G,createJourney,world,map,hero,duel,motion},which){
  const rows=[
@@ -56,7 +58,7 @@ export function checkDuelTravel({G,createJourney,world,map,hero,duel,motion},whi
   const beats=[],hit=[],hud=new Proxy({beat:c=>beats.push(c),hit:h=>hit.push(h)},{get:(o,k)=>o[k]??(()=>{})})
   duel.begin(hud,j);duel.skip();settle();const home=hero.root.position.clone()
   const count=writes,a={type:'play',index:0},r=j.dispatch(a);assert(r.ok,key+': '+r.reason)
-  assert.equal(writes,count+1,key+' action performs its normal single save')
+  assert.equal(writes,count,key+' live action must not save')
   const state=JSON.stringify(s),ret=j.receipt
   duel.run(r.events,a)
   assert(flat(hero.root.position,home)<.001,key+' starts on actual boot')
@@ -71,19 +73,24 @@ export function checkDuelTravel({G,createJourney,world,map,hero,duel,motion},whi
   }else{
     assert(!cue&&!last,key+' an ordinary attack/weapon path is not persistent body travel')
   }
-  assert.equal(JSON.stringify(s),state);assert.equal(j.receipt,ret);assert.equal(writes,count+1,key+' visual playback does not write progress')
+  assert.equal(JSON.stringify(s),state);assert.equal(j.receipt,ret);assert.equal(writes,count,key+' visual playback does not write progress')
   const observed=hit.filter(h=>h.type==='damage').map(h=>[h.target,h.hit,h.hp])
   assert.deepEqual(observed,r.events.filter(h=>h.type==='damage').map(h=>[h.target,h.hit,h.hp]),key+' rule hits')
-  // Same-turn cold stage re-entry, without re-running the action or changing the hand.
-  duel.close();const hits=hit.length,cold=createJourney(world,map,storage,119,mode);cold.begin()
-  assert(cold.state.battle,key+' actual saved battle reopened');duel.begin(hud,cold);duel.skip();settle()
-  assert(flat(hero.root.position,kind?end:home)<.055,key+' cold Continue: '+flat(hero.root.position,kind?end:home))
-  assert.equal(hit.length,hits);assert.equal(JSON.stringify(s),state)
-  const e={type:'endTurn'},result=cold.dispatch(e);assert(result.ok);duel.run(result.events,e)
+  // The same mounted battle retains the real mark. Neither card animation nor
+  // a live encounter save/flush may overwrite the pre-encounter checkpoint.
+  const bank=[...disk.values()];assert(j.save());assert.equal(writes,count)
+  assert.deepEqual([...disk.values()],bank)
+  assert(bank.every(v=>!JSON.parse(v).state.battle&&!JSON.parse(v).battleView))
+  assert(flat(hero.root.position,end)<.055,key+' live save cannot move an actor')
+  assert.equal(JSON.stringify(s),state)
+  const e={type:'endTurn'},result=j.dispatch(e);assert(result.ok);duel.run(result.events,e)
   const samples=[]
   for(let i=0;duel.locked&&i<1400;i++){step();if(beats.at(-1)?.kind==='turn-home')samples.push(hero.root.position.clone())}
   settle();assert(flat(hero.root.position,home)<.04,key+' returns before next hand')
-  assert(kind?samples.length>5:samples.length===0,key+' visible return only after real transfer')
+  if(kind)assert(samples.length>5,key+' visible return after real transfer')
+  else if(flat(home,end)<.019)assert.equal(samples.length,0,key+' no empty return at the opening mark')
+  // An ordinary staged combo may still be standing at its usual contact
+  // mark. It owes a normal turn-end walk if that mark has not withdrawn yet.
   duel.close()
   console.log(key,kind||'no persistent transfer (ordinary staged position)','landed',flat(home,end).toFixed(3),'m; return',samples.length,'samples; damage events',observed.length)
  }
@@ -268,13 +275,14 @@ export function checkBowTransfer({G,createJourney,world,map,hero,duel,motion},ke
 
 // Review #654: a real retained left-hand sidestep, then a different target on
 // the right. Inspect the whole actual GLB model root (not merely the planned
-// endpoint) using the pre-play saved actor roster and the ordinary rule/UI
+// endpoint) using the actual mounted actor roster and the ordinary rule/UI
 // cue stream. A third party may never be crossed by the approach or the flash.
-export function checkThunderRetargetClearance({G,createJourney,world,map,hero,duel,motion},key){
+export function checkThunderRetargetClearance({G,createJourney,world,map,scene,hero,duel,motion},key){
   const [mode,scenario]=key.split('/'),count=Number(scenario.at(-1)),viewBefore=duel.shoulder,motionBefore=motion.checked
   assert(count===2||count===3)
   const data=new Map(),disk={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
   let j=createJourney(world,map,disk,881,mode);j.begin();let s=j.state
+  const checkpoint=[...data.values()]
   G.awardXP(s,1e7)
   if(mode==='challenge'){
     s.bosses[G.arsenal.chapter.boss]=true;G.arsenal.chapter.win(s)
@@ -297,7 +305,10 @@ export function checkThunderRetargetClearance({G,createJourney,world,map,hero,du
   let time=0,active,beats=[],seen=[]
   const tick=()=>duel.update(time+=1/120,1/120),settle=()=>{for(let i=0;i<60;i++)tick()}
   const hud=new Proxy({beat:c=>{active=c;beats.push(c)},hit:h=>{if(h.type==='damage')seen.push([h.skillId,h.target,h.hit,h.hp])}},{get:(o,k)=>o[k]??(()=>{})})
+  const pre=new Set(scene.children)
   duel.begin(hud,j);duel.skip();settle()
+  const roots=scene.children.filter(o=>!pre.has(o)&&o.isGroup&&o.getObjectByProperty('isMesh',true))
+  assert.equal(roots.length,count,'actual actors installed')
   if(!duel.shoulder)duel.switchView();motion.checked=true
   const original=hero.root.position.clone()
   const play=(act,record)=>{
@@ -319,20 +330,21 @@ export function checkThunderRetargetClearance({G,createJourney,world,map,hero,du
   assert(flat(turnOne.end,original)>.4&&turnOne.beats.some(c=>c.ground),'true sidestep')
   assert(j.dispatch({type:'selectEnemy',index:count===3?2:1}).ok);take('katana_thunder')
   let roster,samples=0,minGap=Infinity,target
-  const readView=()=>[...data.values()].map(v=>JSON.parse(v)).find(v=>v.battleView)?.battleView
+  // Actual scene roots, same fixed homes and authored actor shadings of
+  // these three opponents. Do not add a persistence/debug API for the QA.
+  const rosterAtStart=b.enemies.map((e,i)=>({id:e.instanceId,mark:roots[i].position.clone(),
+    radius:Math.max(.38,(e.monsterId==='court_tide'?.82:.62)*roots[i].scale.x)+.21}))
   const check=(p,skip,view)=>{
-    for(const r of view.rows){
-      const [id,model,x,z,face,scale,shade,surface]=r
+    for(const {id,mark,radius} of view){
       if(id===skip)continue
-      const radius=(surface??(model==='lord_0'?2.45:Math.max(.38,(shade||.6)*scale)))+.21
-      const gap=Math.hypot(p.x-view.home-x,p.z-z)-radius
+      const gap=flat(p,mark)-radius
       minGap=Math.min(minGap,gap)
       assert(gap>=-.00001,key+' actual body intersects '+id+' by '+(-gap)+'m')
     }
   }
   const through=play({type:'play',index:0},c=>{
     if(!c?.through||c.effect!=='katana_thunder')return
-    roster??=readView()
+    roster??=rosterAtStart
     assert(roster,'actual pre-play presentation roster');target=c.hits.find(h=>h.target&&h.target!=='player')?.target
     assert(target);assert(c.through.entryPath,'legal complete approach as well as flash')
     check(hero.root.position,target,roster);samples++
@@ -343,12 +355,9 @@ export function checkThunderRetargetClearance({G,createJourney,world,map,hero,du
   const from=hero.root.position.clone();take('katana_basic')
   const follow=play({type:'play',index:0})
   assert(flat(from,follow.from)<.001&&flat(follow.end,original)>1,'ordinary follow-up retains the actual side')
-  const digest=()=>JSON.stringify([s.rng,s.hp,b.turn,b.wave,b.arm,b.heat,b.heatUsed,b.heatCap,b.hand,b.draw,b.discard,b.excluded,b.enemies.map(e=>[e.instanceId,e.hp,e.airborne]),b.events.map(e=>[e.type,e.id,e.skillId,e.target,e.hp,e.hit])])
-  const retained=hero.root.position.clone(),state=digest()
-  duel.close();j=createJourney(world,map,disk,881,mode);j.begin()
-  s=j.state;b=s.battle;assert(b&&digest()===state,'real serialized combat Continue leaves rule facts unchanged')
-  duel.begin(hud,j);duel.skip();settle()
-  assert(flat(hero.root.position,retained)<.055,'cold real footing follows exact blocked-cross path')
+  assert(j.save());assert.deepEqual([...data.values()],checkpoint,'no live checkpoint write')
+  assert(checkpoint.every(v=>!JSON.parse(v).state.battle&&!JSON.parse(v).battleView))
+  assert(flat(hero.root.position,follow.end)<.055,'live follow-up retains the mark')
   let returnSamples=0,returnView,handedOff=false
   const back=play({type:'endTurn'},c=>{
     if(c?.kind==='turn-home'){
@@ -359,4 +368,108 @@ export function checkThunderRetargetClearance({G,createJourney,world,map,hero,du
   assert(returnSamples>10&&flat(back.end,original)<.04,'actual natural turn return')
   console.log(key,'120Hz actual approach+flash',samples,'samples, min gap',travelGap.toFixed(6)+'m; returned',returnSamples,'samples')
   duel.close();if(duel.shoulder!==viewBefore)duel.switchView();motion.checked=motionBefore
+}
+
+
+// #657 owns persistence. A live action can never fail because the disk is
+// full, because it must not attempt a write. In this deterministic staged
+// fixture, a full-gauge companion kills the outgoing wave after a sidestep;
+// a real subsequent card/turn ends the battle. A rejected terminal write
+// retains the already-settled outcome and its once-played presentation.
+export function checkLiveSettlementFooting({G,createJourney,world,map,hero,duel,motion},key){
+  const [mode,scenario]=key.split('/'),loss=scenario==='settlement-loss'
+  const priorView=duel.shoulder,priorMotion=motion.checked
+  let failure=false,writes=0,attempts=0,t=0
+  const data=new Map(),disk={getItem:k=>data.get(k)??null,setItem(k,v){
+    attempts++;if(failure)throw Object.assign(Error('full'),{name:'QuotaExceededError'})
+    writes++;data.set(k,v)
+  },removeItem:k=>data.delete(k)}
+  const j=createJourney(world,map,disk,881,mode);j.begin();const s=j.state
+  G.awardXP(s,1e7)
+  if(mode==='challenge'){
+    s.bosses[G.arsenal.chapter.boss]=true;G.arsenal.chapter.win(s)
+    for(const [npc,def] of Object.entries(covenants))if(def.family==='katana')(s.friendships??={})[npc]={rank:20,found:{},version:2}
+  }
+  const ids=['katana_mirror_dodge','katana_thunder','katana_basic','katana_combo','katana_retreat','katana_leap','katana_zanshin','katana_sheathe','katana_isshin','katana_swallow']
+  const deck=ids.flatMap((id,i)=>i===1?[id]:[id,id,id]).slice(0,20)
+  if(mode==='challenge')for(const id of new Set(deck))for(let i=0;i<3;i++)G.grantCard(s,id)
+  assert.equal(G.arsenal.legal(s,deck,'katana'),'');s.loadouts.katana=deck
+  if(!s.souls.red.link_reset)G.grantCard(s,'link_reset')
+  assert(j.save());const pre=[...data.values()]
+  assert(pre.every(v=>!JSON.parse(v).state.battle&&!JSON.parse(v).battleView))
+  const n=writes,a=attempts
+  assert(G.startBattle(s,{zone:0,node:4,type:'战斗',monsters:['court_thread'],waves:[['court_tide']]}).ok)
+  const b=s.battle
+  b.enemies[0].hp=b.enemies[0].maxhp=1e6;G.loadEnemy(s,0);Object.assign(b,{heat:90,heatCap:300});s.crit=0
+  const take=id=>{
+    for(const pile of [b.hand,b.draw,b.discard]){
+      const i=pile.findIndex(uid=>G.katana.origin(s,uid)===id)
+      if(i>=0){b.hand.unshift(pile.splice(i,1)[0]);return}
+    }
+    assert.fail('actual owned '+id)
+  }
+  const tick=()=>duel.update(t+=1/120,1/120),settle=()=>{for(let i=0;i<60;i++)tick()}
+  const beats=[],hits=[],hud=new Proxy({beat:c=>beats.push(c),hit:h=>hits.push(h)},{get:(o,k)=>o[k]??(()=>{})})
+  motion.checked=true;duel.begin(hud,j);duel.skip();settle()
+  if(!duel.shoulder)duel.switchView()
+  const home=hero.root.position.clone()
+  take('katana_thunder');take('katana_mirror_dodge')
+  const show=(r,act)=>{
+    assert(r.ok,r.reason);const before=JSON.stringify(s),start=hero.root.position.clone()
+    duel.run(r.events,act);assert(flat(hero.root.position,start)<.001,'no immediate position reset')
+    for(let i=0;duel.locked&&i<3000;i++)tick()
+    assert(!duel.locked);settle();assert.equal(JSON.stringify(s),before)
+  }
+  failure=true
+  const play={type:'play',index:0};show(j.dispatch(play),play)
+  const dodge=hero.root.position.clone();assert(flat(dodge,home)>.4)
+  b.enemies[0].hp=b.hp=1;b.assistCharge=100;s.assistChoice='partner_tsubaki'
+  const mark=()=>partnerMark(s,'partner_tsubaki'),film={...partnerFilm('tsubaki',3,true),draw:()=>true}
+  const staleMark=mark(),token=partnerPermit(mark(),film),stale=partnerPermit(staleMark,film)
+  assert(token&&stale)
+  const cast={type:'partyAssist',id:'partner_tsubaki',permit:token}
+  const r=j.dispatch(cast);assert(r.ok&&r.events.some(e=>e.type==='partner-start')&&r.events.some(e=>e.type==='breach-wave'))
+  assert.equal(s.battle,b,'same active encounter object')
+  assert.equal(b.wave,2);assert.equal(b.assistCharge,0)
+  // Only the native scene's rule cue path is tested here; the approved film
+  // and real resource preflight have their own #655 browser and CPU gates.
+  show(r,cast)
+  assert(flat(hero.root.position,dodge)<.04,'partner and incoming wave preserve the player mark')
+  assert(!staleMark.live(s))
+  // An otherwise-full meter still does not allow a consumed or old-wave permit.
+  const gauge=b.assistCharge;b.assistCharge=100
+  assert(!j.dispatch({...cast,permit:token}).ok)
+  assert(!j.dispatch({...cast,permit:stale}).ok)
+  assert.equal(b.assistCharge,100);b.assistCharge=gauge
+  const held=hero.root.position.clone()
+  assert(j.save());assert.equal(writes,n);assert.equal(attempts,a,'no live write even while storage is full')
+  assert.deepEqual([...data.values()],pre)
+  let terminal,act
+  if(loss){
+    s.hp=1;s.def=0
+    for(const foe of b.enemies)foe.atk=10000
+    act={type:'endTurn'}
+    terminal=j.dispatch(act)
+  }else{
+    b.enemies[0].hp=b.hp=1
+    take('katana_thunder');act=play;terminal=j.dispatch(act)
+  }
+  assert(terminal.ok);assert(!s.battle&&j.pendingSettlement&&j.receipt?.outcome===(loss?'lose':'win'))
+  assert.equal(writes,n);assert.equal(attempts,a+1,'exactly one rejected terminal write')
+  assert.deepEqual([...data.values()],pre)
+  const prevBeats=beats.length
+  show(terminal,act)
+  if(loss)assert(beats.slice(prevBeats).some(c=>c.kind==='turn-home')&&flat(hero.root.position,home)<.04,'return on actual terminal enemy turn')
+  else assert(flat(hero.root.position,held)>1,'the last through-cut was staged from retained mark')
+  const finished=JSON.stringify(s),receipt=JSON.stringify(j.receipt),paid=hits.length,visible=beats.length
+  assert(!j.retrySettlement());assert.equal(attempts,a+2);assert.deepEqual([...data.values()],pre)
+  assert.equal(JSON.stringify(s),finished);assert.equal(JSON.stringify(j.receipt),receipt)
+  failure=false;assert(j.retrySettlement());assert(j.retrySettlement());assert.equal(writes,n+1);assert.equal(attempts,a+3)
+  assert.equal(JSON.stringify(s),finished);assert.equal(JSON.stringify(j.receipt),receipt)
+  assert.equal(hits.length,paid);assert.equal(beats.length,visible,'retry does not replay the finished motion')
+  const saved=JSON.parse([...data.values()][0])
+  assert.equal(saved.receipt.outcome,loss?'lose':'win')
+  assert(!saved.state.battle&&!saved.encounterStart&&!saved.battleView)
+  console.log(key,'live companion/wave and stale permit pass; zero active saves; terminal retry once without replay')
+  duel.close();if(duel.shoulder!==priorView)duel.switchView();motion.checked=priorMotion
 }

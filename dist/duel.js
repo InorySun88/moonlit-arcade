@@ -15,7 +15,7 @@ import {motifs} from './motifs.js'
 import {foxPace,foxFlight} from './fox-motion.js'
 import {rimepyreId} from './rules/rimepyre.js'
 import {thunderFooting,thunderStep,thunderFacing} from './thunder-footing.js'
-import {traversal,pendingTravel,travelPath,bodyMargin,returnPath,groundSample} from './battle-footing.js'
+import {traversal,travelPath,bodyMargin,returnPath,groundSample} from './battle-footing.js'
 import {rimepyreBridge} from './rimepyre-bridge.js'
 import {partnerStage} from './partner-combat-film.js'
 import {partners} from './rules/partner-ultimates.js'
@@ -584,7 +584,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     selected=b.enemyIndex
     if(!incoming)dress(b.morph?.owner||contractId(b.summon?.id))
   }
-  let planted=null,presentationTurn=null,presentationBattle=null,playedEvents=0
+  let planted=null,presentationTurn=null
   function resetFooting(){
     planted=null;presentationTurn=s().battle?.turn??null
     hero.root.position.copy(basePoint);anchor.copy(basePoint)
@@ -725,7 +725,6 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(arrivals.size&&(!queue.length||queue[0].kind==='end'))
       queue.unshift({kind:'arrival',target:arrivals.keys().next().value,span:.001})
     if(!queue.length){
-      playedEvents=s().battle?.events?.length||0
       waveHandoff=false;locked=false;clip=rest;age=0
       outcome=trip.receipt?.outcome||''
       placeEnemies()
@@ -965,7 +964,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(b)presentationTurn=b.turn
     if(trip.receipt&&action.type!=='assist')queue.push({kind:'end',outcome:trip.receipt.outcome,span:trip.receipt.outcome==='lose'?1.56:1.07})
-    if(!queue.length&&!arrivals.size){playedEvents=b?.events?.length||0;placeEnemies();ui.complete();return}
+    if(!queue.length&&!arrivals.size){placeEnemies();ui.complete();return}
     locked=true;first()
   }
   function pick(x,y){
@@ -1048,10 +1047,6 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     shadow.scale.set(1.81,.935,1)
     fx.clear();stagefx.clear();stagefx.prime();placeEnemies(null,prepared)
     const b=s().battle
-    presentationBattle=b
-    if(b&&!trip.style)resumeFooting(b)
-    playedEvents=b?.events?.length||0
-    trip.bindBattleView?.(captureFooting)
     lights.waveLanterns=!!b?.encounterContext?.fieldPostAmbush
     const lead=b?.enemies[b.enemyIndex]
     if(shouldWarmGuide(s(),trip===campaign))warmGuide()
@@ -1066,7 +1061,6 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(nextOpponent){
-    trip.bindBattleView?.(null)
     partnersFilm.drop()
     if(clip.kind==='partner')ui.partnerView(false)
     hero.stopFlourish?.()
@@ -1102,75 +1096,6 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           a.lordScale ? .374*angle+.23:angle+(lord?-.087:0)
       }
     }
-  }
-  // A cold Continue gets the committed events, including the last card if the
-  // tab was closed mid-animation. Project *only* those in this player turn:
-  // no rule redispatch, save write, resource use, damage or UI playback.
-  function captureFooting(b){
-    if(!active||locked||!b||b!==presentationBattle||trip.style)return
-    const pending=b.events||[]
-    if(!planted&&!bowHold&&!pendingTravel(pending,playedEvents))return null
-    const rows=[]
-    for(const a of actors.values())if(!a.gone&&!a.image){
-      rows.push([a.key,a.id,a.home.x-home,a.home.z,a.root.rotation.y,a.root.scale.x,a.shade,a.surface??null,
-        a.lordScale||0,!!a.sealed,a.root.position.x-home,a.root.position.z,!!(a.approach||a.windup)])
-    }
-    return {v:1,home,turn:presentationTurn,n:playedEvents,p:[anchor.x-home,anchor.z],planted:!!planted,bow:bowHold,
-      target:[...actors.keys()][selected],rows}
-  }
-  function resumeFooting(b){
-    const events=b.events,view=trip.battleView
-    if(!events?.length)return
-    let from=events.length,roster=actors,target,fresh
-    const valid=view?.v===1&&view.home===home&&view.turn===b.turn&&Number.isInteger(view.n)&&view.n>=0&&view.n<=events.length&&
-      Array.isArray(view.p)&&view.p.length===2&&view.p.every(Number.isFinite)&&Math.abs(view.p[0])<=4.39&&view.p[1]>=-10.001&&view.p[1]<=5.851&&
-      Array.isArray(view.rows)&&view.rows.length<=12&&view.rows.every(r=>Array.isArray(r)&&r.length===13&&
-        typeof r[0]==='string'&&typeof r[1]==='string'&&r.slice(2,7).every(Number.isFinite)&&r[5]>0&&r[5]<=12&&(r[7]===null||Number.isFinite(r[7]))&&
-        Number.isFinite(r[8])&&Number.isFinite(r[10])&&Number.isFinite(r[11])&&Math.abs(r[2])<18&&Math.abs(r[3])<20&&Math.abs(r[10])<18&&Math.abs(r[11])<20)
-    if(valid){
-      anchor.set(home+view.p[0],0,view.p[1]);planted=view.planted?anchor.clone():null;bowHold=!!view.bow
-      target=view.target;from=view.n
-      if(from===events.length){hero.root.position.copy(anchor);return}
-      roster=new Map(view.rows.map(([key,id,x,z,face,scale,shade,surface,lordScale,sealed,rx,rz,facing])=>[key,{
-        key,id,home:V(home+x,0,z),root:{rotation:{y:face},scale:{x:scale},position:V(home+rx,0,rz)},shade,surface:surface??undefined,lordScale,sealed,approach:facing
-      }]))
-    }else while(from>0&&(events[from-1].turn==null||events[from-1].turn===b.turn))from--
-    if(from===events.length)return
-    const tail=events.slice(from)
-    if(!planted&&!bowHold&&!pendingTravel(tail))return
-    const history=cues(tail,{type:'play'},lord,actors,null,shoulder&&!b.morph&&!b.summon)
-    const arrived=new Set(tail.filter(e=>e.type==='breach-wave').flatMap(e=>e.units.map(u=>u.instanceId)))
-    fresh=valid?new Set():new Set(arrived)
-    let keepFacing=valid
-    for(const c of history){
-      const mark=c.hits?.find(h=>h.target&&h.target!=='player')?.target||c.target
-      if(roster!==actors&&mark&&arrived.has(mark)&&actors.has(mark)){
-        roster=actors;fresh=new Set(arrived);keepFacing=false
-      }
-      if(c.switchTo)stageBowSwap(c,target,roster)
-      if(c.hopTo){anchor.copy(c.hopTo);finishMark(c);continue}
-      if(c.kind!=='strike'||c.source!=='player'||c.aspect)continue
-      const key=c.hits.find(h=>roster.has(h.target))?.target||c.target
-      if(key&&roster.has(key))target=key
-      if(key&&key!=='player'&&!roster.has(key))continue
-      for(const a of roster.values()){
-        const face=Math.atan2(anchor.x-a.home.x,anchor.z-a.home.z)
-        a.thunderFacing=keepFacing?a.root.rotation.y:fresh.has(a.key)?0:
-          a.id==='lord_0'||a.id==='raid_tidemaw'||a.id==='secret_8_3'||a.approach||a.windup?face:
-          a.lordScale ? .374*face+.23:face+(lord?-.087:0)
-      }
-      prepareStrike(c,roster,target)
-      if(key&&roster.has(key)){fresh.clear();keepFacing=false}
-      if(!c.through&&!c.ground&&!c.magic){
-        const arc=c.form===5?null:arcAt(c,c.span)
-        const feet=steps(c,c.span,arc?gesture(c,c.span):null)
-        if(c.approachPath)groundSample(c.approachPath,feet.forward,anchor)
-        else anchor.lerpVectors(start,landing,feet.forward)
-      }
-      finishMark(c)
-    }
-    for(const a of actors.values())delete a.thunderFacing
-    hero.root.position.copy(anchor)
   }
   function skipArrival(target){
     const wave=arrivals.get(target)

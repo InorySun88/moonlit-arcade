@@ -1651,7 +1651,11 @@ async function boot(){
       nearby.intensity=.23+1.51*blessing(player,ride.t)
     }
     const focus=view==='title'||(portrait&&onFoot)?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
-    if(!drawingFlourish())pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked,0,null,ordinaryGroundWalk)
+    if(!drawingFlourish()){
+      const restore=gunner.startPostRender(player,ordinaryGroundWalk)
+      try{pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked,0,null,ordinaryGroundWalk)}
+      finally{restore?.()} // no flags leak into a later aid, story, close-up or cached repaint
+    }
   }
   function animate(now){
     if(!running)return

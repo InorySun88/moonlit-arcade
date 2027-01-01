@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
 import {clamp,fade} from './geometry.js'
+import {stationFrusta} from './juzo-post-frusta.js'
 import {rise} from './tower.js'
 import {resident} from './fujino.js'
 import {gaits,flatRun} from './locomotion.js'
@@ -10,12 +11,13 @@ import {breachBlast,blastLight} from './breach-blast.js'
 export function juzo(layer,wall){
   const post=wall.trigger
   let mixer,clips,active,head,lookTime=0,nod=0,blast,body,shown=false,leaving=0,exitDone,exitProgress
-  let cold=false
+  let cold=false,postFrusta,postModel,atOldPost=false
   const loader=resident(layer,'juzo',(model,rig)=>{
     const takes=['Carry','Volley','Unarmed'].map(name=>T.AnimationClip.findByName(model.animations,name))
     if(!model.getObjectByProperty('isMesh',true)||takes.some(clip=>!clip))throw Error('重藏模型或动作缺失')
     const previous=active?clips.indexOf(active):-1,t=active?.time
     if(mixer){mixer.stopAllAction();mixer.uncacheRoot(mixer.getRoot())}
+    postFrusta?.retire();postFrusta=atOldPost?stationFrusta(model):null;postModel=atOldPost?null:model
     body=null;cold=true
     clips=takes.map(clip=>rig.clipAction(clip))
     clips[1].setLoop(T.LoopOnce,1).clampWhenFinished=true
@@ -25,7 +27,7 @@ export function juzo(layer,wall){
       mixer.setTime(t)
       if(head&&nod)head.rotation.x+=nod
     }
-  },()=>{mixer=clips=active=head=body=null;lookTime=nod=leaving=0;shown=false})
+  },()=>{postFrusta?.retire();postFrusta=postModel=null;atOldPost=false;mixer=clips=active=head=body=null;lookTime=nod=leaving=0;shown=false})
   const {stand,prepare,blocks}=loader
   stand.position.set(post.x-1.28,0,post.z-.74)
   // Prepare the hidden resident in short slices while a resumed battle opens.
@@ -56,6 +58,7 @@ export function juzo(layer,wall){
   }
   function clearBlast(){blast?.dispose();blast=null}
   function update(here,player,dt,shot,party=false,scan=false,motion=true,gone=false,departing=false,meeting=null){
+    atOldPost=!!(here&&!gone&&!meeting&&!party&&!shot&&!scan)
     // On a saved departure, never respawn him just to replay a cut. When his
     // real rig was in the previous shot, send him through the actual opening.
     // The post and the courtyard are mutually exclusive marks of one actor.
@@ -109,6 +112,7 @@ export function juzo(layer,wall){
     stand.visible=near&&!!mixer&&stand.children.length>0&&!shot?.offscreen
     shown=stand.visible
     if(!stand.visible)return
+    if(atOldPost&&postModel){postFrusta=stationFrusta(postModel);postModel=null}
     cold=false
     const next=clips[shot?1:wall.open?2:0]
     if(active!==next){
@@ -192,5 +196,11 @@ export function juzo(layer,wall){
     blast=breachBlast(layer,wall,motion)
     return shot
   }
-  return {hideForInsert(){shown=stand.visible=false},bindWall(next){wall=next},blocks,update,frame,volley,afterDeparture,assist,rehearse,prepare,parkForPractice:loader.parkForPractice,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'}}
+  // A courtyard actor can be the very same resident, at the same apparent
+  // distance and playing Unarmed. Its placement, not its name, owns this gate.
+  function startPostRender(player,ordinary){
+    if(atOldPost&&postFrusta&&shown&&stand.visible&&!leaving&&!exitDone&&(active===clips[0]||active===clips[2])&&
+       stand.position.distanceToSquared(player)>144&&ordinary())return postFrusta.enter()
+  }
+  return {startPostRender,hideForInsert(){shown=stand.visible=false},bindWall(next){wall=next},blocks,update,frame,volley,afterDeparture,assist,rehearse,prepare,parkForPractice:loader.parkForPractice,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'}}
 }

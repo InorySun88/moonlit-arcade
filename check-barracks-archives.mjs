@@ -70,8 +70,13 @@ globalThis.addEventListener=(k,fn)=>events.set(k,fn)
 reset([[old,slots[off+2]],[old+'.backup',slots[off+3]]])
 const original=new Map(records)
 await import('./dist/save/manager.js')
+function checkRetiredNotice(){
+  assert.equal(at('saveStatus').textContent,'此处没有删除旧档。请返回标题页，进入游戏前检查不兼容的已停用存档。')
+  assert.equal(at('keepSave').textContent,'返回标题')
+  assert.equal(at('keepSave').href,new URL(mode==='challenge'?'./dist/?mode=challenge':'./dist/',import.meta.url).href)
+}
 assert.match(at('saveTitle').textContent,/存档不兼容/);assert.doesNotMatch(at('saveTitle').textContent,/已删除/)
-assert.match(at('saveStatus').textContent,/旧版存档已保留/);assert(at('eraseSave').hidden)
+checkRetiredNotice();assert(at('eraseSave').hidden)
 assert.deepEqual(records,original);assert.deepEqual(writes,[])
 for(const copied of [false,true]){
   reset([...original,...(copied?[[key,slots[off+1]]]:[])])
@@ -109,7 +114,7 @@ for(const copied of [false,true]){
   writes.length=0
   at('eraseSave').onclick() // confirmation in the real selected-mode manager
   assert.deepEqual(writes,[backup,key]);assert.deepEqual(records,kept)
-  assert.match(at('saveTitle').textContent,/存档已删除/);assert.match(at('saveStatus').textContent,/旧版存档已保留/)
+  assert.match(at('saveTitle').textContent,/存档已删除/);checkRetiredNotice()
   assert(at('eraseSave').hidden&&!hasSave(store,mode)&&hasLegacySave(store,mode))
   writes.length=0;j.save();resume.save();resume.afterErase(true);resume.begin();resume.save()
   assert.deepEqual(writes,[]);assert.deepEqual(records,kept);assert(run().incompatible)

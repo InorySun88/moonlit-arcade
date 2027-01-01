@@ -473,3 +473,48 @@ export function checkLiveSettlementFooting({G,createJourney,world,map,hero,duel,
   console.log(key,'live companion/wave and stale permit pass; zero active saves; terminal retry once without replay')
   duel.close();if(duel.shoulder!==priorView)duel.switchView();motion.checked=priorMotion
 }
+
+// CI's procedural hero found 碎月 before its real crossing had planted the
+// landing. Also exercise the shipped GLB at both camera shapes and actual
+// playback clocks, including the ordinary authored 星弓 sequence whose head
+// can slip outside the lens without any lasting ground transfer.
+export function checkOpeningActionLens({G,createJourney,world,map,hero,duel,camera,motion},practice,key){
+  const [_,rate,shape]=key.split('/'),hz=Number(rate),aspect=shape==='narrow'?.46:1.6
+  const oldAspect=camera.aspect,oldView=duel.shoulder,oldMotion=motion.checked
+  camera.aspect=aspect;motion.checked=true;if(!duel.shoulder)duel.switchView()
+  const j=createJourney(world,map,null,73,'all-cards');j.begin();const owner=JSON.stringify(j.state)
+  const drill=practice(j.state);drill.match('court_frost','infinite',0)
+  let active,time=0,peak=0,samples=0,land
+  const tick=()=>duel.update(time+=1/hz,1/hz),settle=()=>{for(let k=0;k<hz;k++)tick()}
+  const frame=V(),hud=new Proxy({beat:c=>{active=c.kind==='strike'&&!c.magic?c:null},artFrame(){
+    if(!active)return
+    hero.head.getWorldPosition(frame).project(camera)
+    const edge=Math.max(Math.abs(frame.x),Math.abs(frame.y));peak=Math.max(peak,edge);samples++
+    assert(edge<.9&&frame.z<1,active.id+' actual GLB out of frame: '+edge)
+    if(active.id==='katana_mirror_shatter'&&active.ground)land=active.ground.end.clone()
+  }},{get:(o,k)=>o[k]??(()=>{})})
+  drill.choose('mirror');duel.begin(hud,drill);duel.skip();settle()
+  const start=hero.root.position.clone(),b=drill.state.battle;b.heat=50
+  const play=(id,slot)=>{
+    const action={type:'play',index:slot??drill.state.battle.hand.findIndex(uid=>G.katana.origin(drill.state,uid)===id)}
+    const r=drill.dispatch(action);assert(r.ok,id+' '+r.reason)
+    const resolved=JSON.stringify(drill.state),from=hero.root.position.clone()
+    duel.run(r.events,action);assert(flat(from,hero.root.position)<.001)
+    for(let k=0;k<hz*50&&duel.locked;k++)tick()
+    assert(!duel.locked,id);settle();assert.equal(JSON.stringify(drill.state),resolved)
+  }
+  if(G.arsenal.presets.mirror.indexOf('katana_mirror_shatter')<3)G.mirror.summon(drill.state)
+  play('katana_mirror_shatter');assert(land&&flat(land,hero.root.position)<.05&&flat(start,land)>1)
+  const mirrorPeak=peak,mirrorSamples=samples
+  // The real style selector starts another practice battle and clears footing.
+  drill.choose('stars');duel.equipNewPractice('stars');settle()
+  const starsStart=hero.root.position.clone();assert(flat(starsStart,start)<.05)
+  const ids=drill.state.battle.hand.map(uid=>G.katana.origin(drill.state,uid))
+  const six=ids.indexOf('arts_stars_6');assert(six>=0)
+  peak=0;samples=0
+  for(let i=0;i<=six;i++)play(ids[i],i)
+  assert(flat(hero.root.position,starsStart)<.05,'ordinary action did not plant a new mark')
+  assert.equal(JSON.stringify(j.state),owner);assert(mirrorSamples>20&&samples>20)
+  console.log(key,'shipped GLB mirror',mirrorSamples,'frames peak',mirrorPeak.toFixed(3),'stars',samples,'frames peak',peak.toFixed(3))
+  duel.close();camera.aspect=oldAspect;motion.checked=oldMotion;if(duel.shoulder!==oldView)duel.switchView()
+}

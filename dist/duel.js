@@ -1214,12 +1214,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     pos.lerp(flankPos,weight);target.lerp(flankAim,weight);camera.fov=lerp(camera.fov,fov,weight)
     return weight
   }
-  function rearFrame(wideFov,flankWeight){
+  function rearFrame(wideFov,flankWeight,margin=flankWeight?.88:.82){
     // A through-cut's new mark can put an authored close camera on the wrong
     // side of the heroine. Keep its original position/roll if a wider lens
     // fits; only fall toward the existing wide shot if that lens is too tight.
     hero.head.getWorldPosition(rearHead)
-    const margin=flankWeight?.88:.82
     const measure=()=>{
       rearLocal.copy(rearHead).applyMatrix4(camera.matrixWorldInverse)
       if(rearLocal.z>=-camera.near)return 180
@@ -2026,9 +2025,18 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
     }
     if(!ally)target.y+=pov?(actor?.hoverY||0)*.87:highestLift*.52
-    const realRearShot=!!planted&&strike&&!pov&&!detail&&!cutIn&&!landingCut&&!riseCut&&!ending
+    const safeActionLens=strike&&!pov&&!detail&&!cutIn&&!landingCut&&!riseCut&&!ending
+    const realRearShot=!!planted&&safeActionLens
+    // The first true ground transfer has not planted its mark yet, but its
+    // authored camera may already follow the foe. The same can happen in a
+    // conventional staged attack whose local pose moves the head (e.g. 星弓).
+    // Keep the original shot unless the actual head nears its framing edge.
+    // Dedicated boss, story, guest and close-up cameras retain their lens.
+    const firstGroundShot=!planted&&!!clip.ground&&safeActionLens
+    const ordinaryStageLens=!planted&&!!staged&&!!drift&&safeActionLens&&
+      !ally&&!cover&&!bridge&&!foe?.frameArena&&!foe?.frameGiant&&!clip.preview&&!hero.guest
     const rearWideFov=camera.fov
-    if(realRearShot){rearWidePos.copy(pos);rearWideTarget.copy(target)}
+    if(realRearShot||firstGroundShot||ordinaryStageLens){rearWidePos.copy(pos);rearWideTarget.copy(target)}
     if(detail){
       const macro=age>=closing.detail
       focus.lerpVectors(blade.start,blade.joint,drawTimes?.16:.5)
@@ -2191,7 +2199,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(clip.preview?.draw(age,camera,shadow,contactPoint,motion.checked)&&foe)foe.recoil=clock+.311
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
-    if(realRearShot&&rearFrame(rearWideFov,flankWeight)){
+    const earlyFrame=firstGroundShot||ordinaryStageLens&&!!shot
+    if((realRearShot||earlyFrame)&&rearFrame(rearWideFov,flankWeight,earlyFrame?.875:undefined)){
       lensAt.pos.copy(camera.position);lensAt.target.copy(target);lensAt.fov=camera.fov
     }
     // Sample the same clock as the pose, including hit stop, pause and battle speed.

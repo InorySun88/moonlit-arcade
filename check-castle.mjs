@@ -75,7 +75,8 @@ function walkRooms(map){
         const matches=(u,v)=>u===v||promenade&&u.id===v.id
         return (!gate||gate.open)&&(matches(a,t)&&matches(b,dest)||matches(a,dest)&&matches(b,t))
       }))continue
-      const slot=t.mailReturn
+      const slot=t.returnShutter
+      if(slot?.oneWay&&t===slot.back&&dest===slot.trigger)continue
       if(slot?.open&&(slot.trigger===t?slot.back:slot.trigger)===dest){
         const from={...point(t),x:slot.edge.x},to={...point(dest),x:slot.edge.x}
         walk(map,point(t),from);walk(map,from,to);walk(map,to,point(dest))

@@ -40,10 +40,10 @@ export function buildOuterWall(parts){
 
 // Both ends of a ladder are solid rooms. The brake is on the upper landing.
 // Moving the instances never changes the static wall collision on either lip.
-export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
-  // A person-sized postal shutter, not the full-width garrison portcullis.
+export function hardware({scene,kit,m,cube,layout,stage,actorFeet,put},g,edge=g.edge){
+  // A person-sized return shutter, not the full-width garrison portcullis.
   // Ironwork fits the passage at rest and disappears inside its own lintel.
-  if(g===layout.curtain?.mailReturn){
+  if(g.piers&&g.clearance){
     const {x,z,base,block}=edge,h=g.clearance,w=block.rx*2
     const bar=(u,y,v,a,b,c)=>cube.clone().scale(a,b,c).translate(u,y,v)
     const ironwork=Array.from({length:6},(_,i)=>bar((i/5-.5)*(w-.1),h/2,0,.07,h,.10))
@@ -51,10 +51,18 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
     // This heavier sliding bolt is only visible/reachable on the chest side.
     ironwork.push(bar(w*.30,1.18,.12,.58,.13,.13),bar(w*.16,1.09,.19,.09,.21,.10))
     const grille=moving(scene,join(ironwork),m.bronze,iron,g.name)
-    const transform=new T.Matrix4();let t
+    const transform=new T.Matrix4();let t,pushing=false
     return (dt,p)=>{
       const near=!stage.value&&Math.hypot(p.x-x,p.y-base,p.z-z)<70
-      const next=t==null||!dt||!near?+g.open:clamp(t+(g.open?dt:-dt)/.28)
+      // The chest-side push opens the black-box grille; it falls shut behind
+      // the avatar. Looking at it from the porch never opens it from outside.
+      if(g.oneWay){
+        const foot=actorFeet.value,dz=foot.z-z
+        if(!g.open||!near||Math.abs(foot.y-base)>1.2||Math.abs(foot.x-x)>1.48||dz<-.42||dz>2.85)pushing=false
+        else if(dz>=0||t==null&&dz>-.38)pushing=true
+      }
+      const raised=g.open&&(!g.oneWay||pushing)
+      const next=t==null||!dt||!near?+raised:clamp(t+(raised?dt:-dt)/.28)
       grille.visible=near&&next<1
       if(t!==next){t=next;place(grille,transform.makeTranslation(x,base+(h+.02)*fade(t,0,1),z))}
     }
@@ -307,7 +315,7 @@ function stonework(parts){
       continue
     }
     if(e.ruinWindow||e.starArcade||e.starScar||e.forgeReleaseView)continue // The ruins supply the masonry and guards.
-    if(e.seal&&e.seal===layout.curtain.mailReturn){
+    if(e.seal?.clearance&&e.seal.piers){
       const g=e.seal,top=Math.min(height(cell),height(other)),y=base+g.clearance
       for(const [l,r] of g.piers){
         box((l+r)/2,(base+top)/2,z,r-l,top-base,.78,m.stone,ash,e.angle,130)
@@ -321,7 +329,8 @@ function stonework(parts){
       // the original furnishing order; the door is offset rather than centred.
       // A full-width stone/glass overlay would still cut through the
       // opening despite clear collision. Keep its centre, narrow just this bay.
-      dress(cell,nx,nz,r,1,false,.61);dress(other,-nx,-nz,r+PI,1,false,.61)
+      const bay=g.oneWay ? .52 : .61
+      dress(cell,nx,nz,r,1,false,bay);dress(other,-nx,-nz,r+PI,1,false,bay)
       continue
     }
     if(e.seal){portal(e);continue}

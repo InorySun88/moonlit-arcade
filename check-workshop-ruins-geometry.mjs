@@ -116,6 +116,33 @@ const {flightGuide,fallPose,fallProx,worldPoint}=await import('./dist/workshop-r
 const T=await import('./dist/vendor/three.js'),{buildCastle}=await import('./dist/castle.js'),{solidKit}=await import('./dist/geometry.js'),{lighting}=await import('./dist/light.js')
 const carving=new T.Texture() // Enable the live TEXTURED path without a WebGL upload.
 const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dist/sculta.json',import.meta.url),'utf8'))),lights=lighting(stage,{carving}),castle=buildCastle(stage,m,kit,lights)
+// Check the narrow cut and the actual moving mesh, not just its walk blocker.
+// The follow camera stays 5 m behind the player for the entire approach.
+{
+  const g=W.lensReturn,{x,z,base}=g.edge,view=new T.Vector3(x,base+1.4,z+5)
+  const feet=lights.U.hero.value,previousFeet=feet.clone(),old=g.open
+  const bars=stage.getObjectByName('Outer Wall · '+g.name),ray=new T.Raycaster()
+  const set=(open,dz,height=0)=>{
+    g.open=open;feet.set(x,base+height,z+dz);castle.update(view);stage.updateMatrixWorld(true)
+  }
+  const hit=(u,y,sign)=>{
+    ray.set(new T.Vector3(x+u,base+y,z+.72*sign),new T.Vector3(0,0,-sign))
+    ray.near=0;ray.far=1.44
+    return ray.intersectObjects(stage.children.filter(o=>o.visible&&(o===bars||o.name==='Castle masonry')),false).length>0
+  }
+  set(false,1);assert(bars.visible&&hit(.03,1.18,1))
+  set(true,1);assert(!bars.visible)
+  for(const sign of [-1,1]){
+    for(const [u,y] of [[-.30,.45],[.28,1.65],[-.24,2.12]])assert(!hit(u,y,sign),'overlay in black-box aperture')
+    assert(hit(1.08,1.35,sign)&&hit(0,2.65,sign),'old masonry pier and lintel must remain')
+  }
+  set(true,-.28);assert(!bars.visible,'finish passing before closing')
+  set(true,-1);assert(bars.visible)
+  set(true,-.42);assert(bars.visible,'porch approach cannot raise grille')
+  set(true,.9);assert(!bars.visible)
+  set(true,.9,8.96);assert(bars.visible,'other floor cannot raise grille')
+  g.open=old;feet.copy(previousFeet);castle.update(view)
+}
 // The brass nosing and the masonry riser formerly occupied the same plane
 // on both Royal Forge sun stairs. Probe actual submitted triangles, not the
 // recipe: a moving camera can otherwise alternate between the two colours.

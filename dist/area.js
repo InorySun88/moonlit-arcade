@@ -374,7 +374,14 @@ export function buildMap(spec,previousForge=false){
       // A thin, real clockframe projects over a strip of the sheared lower slab.
       // The original foot blockers still protect every unsupported side of it.
       if(b.sheared910&&deck&&deck===clockFrame.lower&&clockFrame.at(x,z,y,r))continue
-      if(eye>b.top||b.gate?.open||b.layer!=null&&((y??0)-b.layer>rise+.01||b.layer-(y??0)>overhead))continue
+      if(eye>b.top||b.layer!=null&&((y??0)-b.layer>rise+.01||b.layer-(y??0)>overhead))continue
+      if(b.gate?.open){
+        // An unlatched push gate opens toward the porch. Block a reverse
+        // crossing at its actual plane; a saved pose on either side can always
+        // step away. Neither the wall nor the floors above/below are one-way.
+        if(!eye&&b.gate.oneWay&&from&&from.z<b.z&&z>=b.z&&abs(x-b.x)<b.rx+r)return false
+        continue
+      }
       if(blockDistanceSq(b,x,z)<r*r){
         // A save made before this footprint existed may stand inside it. It can walk out, not back in.
         if(b.late&&from&&blockDistanceSq(b,from.x,from.z)<r*r)continue

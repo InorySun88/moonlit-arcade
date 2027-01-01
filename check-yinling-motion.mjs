@@ -8,6 +8,8 @@ import {createYinling,portraitMaps} from './dist/yinling.js'
 import {solidKit,clamp,lerp,fade,PI} from './dist/geometry.js'
 import {arcAt,gesture,drawLength,score} from './dist/strikes.js'
 import {K,steps,sample,stances,mirror} from './dist/kata.js'
+import {regalia} from './dist/magic.js'
+import {lashing} from './dist/staging.js'
 import parts from './dist/sculta.json' with {type:'json'}
 loadTestRules(f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8'))
 const {G}=await import('./dist/rpg.js')
@@ -88,6 +90,46 @@ for(const [school,d] of Object.entries(disciplines)){
 }
 assert(only||clips.length>150,'the practice schools still cover her cards')
 const reaches={katana:1.6,daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398}
+// 电花 (#566). Test both duel paths and the staged replay on the view arms.
+if(!only||only==='whip'){
+  const demo=practice(rules,'whip'),action={type:'play',index:disciplines.storm.cards.indexOf('arts_storm_1')}
+  demo.choose('storm')
+  const {events}=demo.dispatch(action)
+  const recovery=Array.from({length:7},(_,i)=>(60+i)/120) // 0.500–0.550 s at 120 Hz
+  for(const file of ['Yinling-Field','Yinling']){
+    const actor=await runtimeHero(file),room=new T.Scene(),mark=new T.Vector3(0,1.13,0)
+    room.add(actor.root)
+    const whip=regalia(actor.grip,actor.offhand,room)
+    whip.equip('whip',0xff5688)
+    const position=name=>actor.rig.getObjectByName(name).getWorldPosition(new T.Vector3())
+    for(const staged of [true,false]){
+      const c=cues(events,action,false,null,null,staged).find(c=>c.id==='arts_storm_1'&&c.kind==='strike')
+      const hits=c.hits.map(h=>h.at)
+      assert.deepEqual([...hits,c.span],staged?[.44,.55,.94]:[.403,.513,.9])
+      const times=new Set([...hits,...recovery].sort((a,b)=>a-b))
+      for(const eyeView of staged?[false,true]:[true])for(const from of [reaches.whip,2.9]){
+        actor.resetFlow();actor.firstPerson(eyeView)
+        for(const age of times){
+          const arc=arcAt(c,age),g=gesture(c,age),feet=steps(c,age,g,actor)
+          Object.assign(g,{x:arc.x,y:arc.y,reach:arc.reach,eyeView})
+          actor.root.position.set(-feet.side,feet.lift,-lerp(from,reaches.whip,feet.forward)+(feet.ahead||0))
+          actor.root.rotation.y=feet.turn||0
+          actor.combat(1.25+age,{family:'whip',eyeView,arc,motionPose:g,feet,kata:{clip:c,age,key:c,distance:from-reaches.whip}})
+          whip.pose(1.25+age,arc.reach,0,null,0,g,mark,null,null,staged&&lashing(c,age))
+          const wrist=position('RightHand'),fore=wrist.clone().sub(position('RightForeArm')),grip=position('RightWeaponPos')
+          const label=`电花 ${file} staged=${staged} eyeView=${eyeView} from=${from} @${age}`
+          assert(grip.distanceTo(position('Yinling · whip'))<.001,label+' hilt stays in the palm')
+          if(hits.includes(age))assert(whip.end.distanceTo(mark)<.001,label+' lash reaches the mark')
+          if(recovery.includes(age)){
+            const angle=fore.angleTo(grip.sub(wrist))
+            assert(fore.z>.20&&fore.y<.015&&angle<PI/4,
+              `${label} wrist forward ${fore.z.toFixed(3)}m, rise ${fore.y.toFixed(3)}m, grip angle ${(angle*180/PI).toFixed(1)}°`)
+          }
+        }
+      }
+    }
+  }
+}
 const grips={spear:[-20,162],hammer:[-20,84],greatsword:[-20,145]}
 const worst={},note=(family,key,value,name)=>{
   const w=(worst[family]??={})

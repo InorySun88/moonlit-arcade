@@ -163,6 +163,7 @@ export const thrust=(o={})=>family=>{
   const out=pose(hit,{z:18,turn:.52,coil:.5,az:spear?42:52},o.out)
   return {dir:[1,0],wind,hit,out,...o.flags}
 }
+const whipCrack=options=>cut(-.45,-1.15,{wind:{x:-6,tilt:-.12,bow:-.2,az:-7},...options})
 const strokes={
   katana:{
     kesa:cut(-.9,-1),gyaku:cut(.92,-1),nagi:cut(1.14,.06),kaeshi:cut(-1.1,.05),age:cut(-.42,1.2),kiri:cut(.9,1),kara:cut(-.12,-1.24),
@@ -222,7 +223,9 @@ const strokes={
       hit:{turn:.1,coil:.1,ax:-9,ay:31,az:35,ap:-.24,y:34,slide:.3},out:{y:40,ay:25,ap:-.33}})
   },
   whip:{
-    crack:cut(-.45,-1.15,{wind:{x:-6,tilt:-.12,bow:-.2,az:-7}}),side:cut(-1.14,.05),back:cut(1.12,-.1),lift:cut(-.3,1.2),snap:cut(.75,-.95),
+    // First-person 电花 settles the forearm on the second pulse, before the lash recoils.
+    spark:whipCrack({out:{ax:-4,ay:3,az:28,ap:.85,aw:1.1,ar:-.7},flags:{follow:.12}}),
+    crack:whipCrack(),side:cut(-1.14,.05),back:cut(1.12,-.1),lift:cut(-.3,1.2),snap:cut(.75,-.95),
     turn:cut(-1.14,.12,{flags:{spin:1},wind:{bow:-.1,by:47,bx:32}}),
     curl:cut(1.1,.35,{out:{shift:-.22,bow:-.12}}),
     otoshi:cut(-.1,-1.25,{flags:{leap:.94,land:true},wind:{ry:23,rz:17,rp:.5,ly:33,lz:-23,lp:1.2,bow:-.33},hit:{y:23},out:{y:33}})
@@ -245,7 +248,8 @@ const moves={
     crush:'snap crack',dive:'otoshi side back lift turn snap crack',plunge:'otoshi',ward:'side',guard:'back',flurry:'side back crack snap'}
 }
 const fallback={katana:'kesa kaeshi kiri',daggers:'kiri nagi age',greatsword:'kudaki harai',hammer:'uchi furi',spear:'tsuki harai',whip:'crack side back'}
-const byCard={katana_combo:'mai kaeshi nagi age kesa',katana_thunder:'iai',katana_retreat:'ura',katana_lotus_rain:'mai',katana_lotus_link:'ura kesa kiri'}
+const byCard={katana_combo:'mai kaeshi nagi age kesa',katana_thunder:'iai',katana_retreat:'ura',katana_lotus_rain:'mai',katana_lotus_link:'ura kesa kiri',
+  arts_storm_1:'spark side'}
 
 // ---------------------------------------------------------------- releases
 // Bow and orrery let go before the hit. The follow-through belongs to the release.
@@ -350,7 +354,7 @@ export function compose(c){
       else add(at-strike-hold,from(s.hit,s.wind,size))
       add(at-strike,from(s.hit,s.set,size))
       add(at,s.hit)
-      add(at+min(strike*1.25,next*.25),from(s.hit,s.out,min(1,depth(next))))
+      add(at+min(s.follow??strike*1.25,next*.25),from(s.hit,s.out,min(1,depth(next))))
     }
   }
   const end=c.ranged?list.at(-1).loose:list.at(-1).out

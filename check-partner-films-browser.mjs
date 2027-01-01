@@ -45,7 +45,8 @@ try{
       function state(){
         const rows=[]
         world.traverse(o=>rows.push([o.id,o.parent?.id,o.visible,o.frustumCulled,o.material?.id,
-          ...o.position,...o.quaternion,...o.scale,...(o.morphTargetInfluences||[])]))
+          ...o.position,...o.quaternion,...o.scale,...(o.morphTargetInfluences||[]),
+          ...(o.material?.emissive?.toArray()||[]),o.material?.emissiveIntensity]))
         return JSON.stringify(rows)
       }
       const rt=new T.WebGLRenderTarget(320,180),viewport=new T.Vector4(4,6,306,163)
@@ -67,6 +68,19 @@ try{
         check(r.getRenderTarget()===rt&&r.getViewport(new T.Vector4()).equals(viewport),label+' output')
       }
       let fault,seen,rush,kick,spirit,mark,wall,wallZ,foeZ,packed,flash,wide,tip
+      const waves=[285,292,296,300,303,310,317,322,326,329,332,337]
+      function reaction(){
+        const bones=[],lights=[]
+        enemy.traverse(o=>{
+          if(o.isBone)bones.push(...o.position,...o.quaternion)
+          if(o.isMesh&&o.material.emissive)lights.push(o.material)
+        })
+        check(bones.length&&lights.length,'missing target feedback')
+        const pulse=lights[0].emissiveIntensity
+        check(lights.every(m=>m.emissive.getHex()===0xff302e&&m.emissiveIntensity===pulse),'target flash')
+        return {bones,pulse}
+      }
+      let response
       const error=Error('injected render failure')
       r.render=(object,camera)=>{
         if(object.isScene&&object.getObjectById(actor.id)){
@@ -81,7 +95,7 @@ try{
             wide=camera.position.z<25
             tip=new T.Vector3(0,-1.3498,0).applyMatrix4(actor.getObjectByName('Lionheart').matrixWorld).project(camera)
             mark=wall&&object.getObjectByName('Roar').visible
-          }
+          }else response=reaction()
           kick=camera.quaternion.toArray().join(',')
           if(fault==='abort')controller.abort()
           if(fault==='throw')throw error
@@ -115,6 +129,7 @@ try{
         controller=new AbortController()
         const film=await load(level,level===2?foe:foe.skin)
         for(const motion of [true,false]){
+          const samples=new Map()
           const times=[0,...film.cues.map(c=>c.at),...film.segments.flatMap(s=>[s.start,s.end-.00001])]
           if(lion){
             for(const f of [480,572,582,588,593,598,604,609,615,618,626,645,662,699,715,840]){
@@ -122,8 +137,11 @@ try{
               if(s)times.push(s.start+(f-s.first)/(60*s.speed))
             }
           }
+          if(!lion&&level===3){
+            for(const f of [277,281,288,535,637,...waves.flatMap(f=>[f-1,f+1])])times.push(f/30)
+          }
           for(const time of times){
-            seen=false
+            seen=false;response=null
             check(film.draw(time,motion),'draw')
             draws++
             if(film.cues.some(c=>c.at===time))check(seen,'missing real opponent at '+time)
@@ -149,9 +167,19 @@ try{
                 check(Math.abs(wallZ-foeZ-.43)<.001,'target off wall')
               }
               if(f===840)check(mark,'missing engraving')
-            }
+            }else samples.set(film.frameAt(time),response)
             if(!motion)check(rush===0,'rush')
             restored('draw '+time)
+          }
+          if(!lion&&level===3){
+            const kick=(a,b)=>samples.get(a).bones.some((v,i)=>Math.abs(v-samples.get(b).bones[i])>.05)
+            for(const f of waves){
+              const peak=samples.get(f).pulse
+              check(peak>.13&&peak>samples.get(f-1).pulse&&peak>samples.get(f+1).pulse,'sword pulse '+f)
+              check(kick(f,f+1),'missing local recoil '+f)
+            }
+            check(samples.get(281).pulse<.02&&samples.get(288).pulse<.03,'missing recovery')
+            check(kick(533,535)&&samples.has(637)&&!film.cues.some(c=>c.frame===637),'finisher')
           }
           check(!film.draw(film.duration,motion)&&!film.draw(-1,motion),'bounds')
           restored('end')
@@ -164,18 +192,21 @@ try{
           film.draw(531/60);restored('Guard')
         }
         fault='throw'
-        try{film.draw(film.cues[0].at);check(false,'missing exception')}catch(e){if(e!==error)throw e}
+        try{film.draw(!lion&&level===3?286/30:film.cues[0].at);check(false,'missing exception')}catch(e){if(e!==error)throw e}
         restored('exception')
-        fault=level===2?'abort':null
-        film.draw(film.cues.at(-1).at)
+        const abort=level===2||(!lion&&level===3)
+        fault=abort?'abort':null
+        film.draw(!lion&&level===3?338/30:film.cues.at(-1).at)
         fault=null
-        if(level===2)check(!film.draw(0),'abort during render')
+        if(abort)check(!film.draw(0),'abort during render')
         film.dispose();film.dispose()
         check(!film.draw(0),'disposed')
         restored('skip')
         check(views().every((v,i)=>v===before[i]),'first/third person return')
       }
-      rt.dispose();skin.stop();foe.release();r.dispose()
+      rt.dispose();skin.stop();foe.release()
+      check(!r.info.memory.geometries&&!r.info.memory.textures,'GPU resources retained')
+      r.dispose()
       return draws
     },{id,tier})
     if(errors.length)throw Error(errors.join('\n').slice(0,800))

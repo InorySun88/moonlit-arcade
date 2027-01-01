@@ -118,12 +118,12 @@ export async function loadPartnerFilm(id,level,renderer,skin,signal,foe){
   if(foe?.height!==undefined&&(!Number.isFinite(foe.height)||foe.height<=0))
     throw new TypeError('Invalid target height')
   const hero=borrow(skin,lion?'Oathbreaker':null)
-  const rival=enemy==null?null:borrow(enemy,lion?'Idle':null)
+  const rival=enemy==null?null:borrow(enemy,'Idle')
   let target
   if(rival&&!lion){
     const height=foe.height??new Box3().setFromObject(rival.actor,true).getSize(new Vector3()).y
     if(!Number.isFinite(height)||height<=0)throw new TypeError('Invalid target height')
-    target={root:rival.actor,height}
+    target={root:rival.actor,height,reaction:rival.skin}
   }
   const film=lion
     ?await (await import('./fujino/film.js')).lionOath(renderer,signal,rival?.skin,{withLion:level===3,flightCut:level===1?shortFlight:null})

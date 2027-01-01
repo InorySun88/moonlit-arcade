@@ -151,7 +151,7 @@ export function tidemaw(root,read,coat,pulse,ash,temper,room){
       const head=skin.scene?.getObjectByName('Head')
       return head?head.localToWorld(point.set(0,.18,.73)):root.localToWorld(point.set(0,2.07,1.04))
     },
-    style:{key:'tidemaw',heavy:true,ranged:false},refreshSkin:skin.refresh,
+    style:{key:'tidemaw',heavy:true,ranged:false},get filmSkin(){return skin},refreshSkin:skin.refresh,
     release(){
       skin.stop();gills=null;water.release();clearGate?.()
       proxy.geometry.dispose();proxy.material.dispose()

@@ -495,17 +495,17 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function assistPanel(b){
     const A=G.partyAssists,p=A.active(s)
     if(!p||trip.style||b.summon||s.openingLesson&&b.worldEventId==='encounter_early_flow_guard')return ''
-    const charge=A.value(b),{note,reason,ready}=assistStatus(b,p),roster=A.roster(s)
+    const charge=A.value(b),{note,reason,ready}=assistStatus(b,p),roster=A.available(s)
     const select=(value,options)=>options.map(([id,name])=>'<option value="'+html(id)+'"'+(id===value?' selected':'')+'>'+html(name)+'</option>').join('')
     const meter='<span class="assistMeter" role="meter" aria-label="'+translate('Assist charge','助战槽')+'" aria-valuemin="0" aria-valuemax="'+A.MAX+'" aria-valuenow="'+charge+'" style="--charge:'+(charge/A.MAX*100)+'%">'+translate('Assist','助战')+' '+charge+'/'+A.MAX+'</span>'
     if(p.trial)return '<div class="assistDock postAssist" data-owner="juzo"><div><strong>'+html(p.name)+' · '+translate('Trial assist','临时助战')+'</strong><small>'+
       html(A.pending(s)?translate('Assist gauge full. Tap Assist once for Juzo’s covering attack.','助战槽已满。点「助战」，发动重藏的掩护攻击。'):translate('Juzo’s demonstration is complete. Continue your turn.','重藏助战结束，继续当前回合。'))+'</small></div>'+
       button('partyAssist',meter+'<span class="assistAvailability" aria-live="polite">'+html(note)+'</span>',ready?'assistFull':'',reason)+'</div>'
-    const ids=A.build(s,p),rows=A.choices(s,p)
+    const ids=p.film?[]:A.build(s,p),rows=p.film?[]:A.choices(s,p)
     const kit='<details class="assistKit"><summary>'+html(p.name)+' · '+translate('Loadout','配置')+'</summary><div>'+
       '<small>'+translate('Hit with a weapon card: +','武器牌命中 +')+A.perAttack+translate('. Full: tap to call.','；槽满后点助战。')+'</small>'+
       (roster.length>1?'<label>'+translate('Ally','助战者')+' <select data-assist-owner>'+select(p.id,roster.map(x=>[x.id,x.name]))+'</select></label>':'')+
-      ids.map((id,i)=>rows[i].length>1?'<label>'+String(i+1)+' <select data-assist-slot="'+i+'">'+select(id,rows[i].map(k=>[k,A.face(k).name]))+'</select></label>':'<span>'+String(i+1)+' · '+html(A.face(id).name)+'</span>').join('')+'</div></details>'
+      (p.film?'<span>'+html(p.name)+' · Lv3</span>':'')+ids.map((id,i)=>rows[i].length>1?'<label>'+String(i+1)+' <select data-assist-slot="'+i+'">'+select(id,rows[i].map(k=>[k,A.face(k).name]))+'</select></label>':'<span>'+String(i+1)+' · '+html(A.face(id).name)+'</span>').join('')+'</div></details>'
     return '<div class="assistDock" data-owner="'+html(p.id)+'">'+button('partyAssist',meter+'<span class="assistAvailability" aria-live="polite">'+html(note)+'</span>',ready?'assistFull':'',reason)+kit+'</div>'
   }
   function partyStatus(b){
@@ -930,6 +930,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       }
       if(action.type!=='selectEnemy')return
     }
+    if(!action.permit)duel.partnersFilm?.cancelPrepared()
     clearTimeout(hoverTimer)
     const beforeHits=s.battle.comboHits,turn=s.battle.turn,beforeScale=s.battle.scale
     const events=trip.dispatch(action)
@@ -1200,7 +1201,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function hit(h,p,pov){
     if(h.combo!=null)chain(h.combo,h.comboScale)
     if(h.enemyCombo&&!recovery.hidden)recovery.querySelector('strong').textContent='散热暂停 · '+h.enemyCombo+'击'
-    const el=document.createElement('span'),v=p.clone().project(camera)
+    const el=document.createElement('span'),v=p?p.clone().project(camera):{x:0,y:0}
     el.className='float'+(h.target==='player'?' wound':'')+(h.critical?' crit':'')+(h.type==='heal'?' heal':'')
     el.style.left=Math.max(9,Math.min(91,(v.x+1)*50+((tick++)%3-1)*3.61))+'%'
     el.style.top=Math.max(24,Math.min(74,(1-v.y)*50-3.4))+'%'
@@ -1421,7 +1422,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     opening=true
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
-    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,rescueHit,rescueView:on=>{hud.hidden=on;$('allyTurn').hidden=true},
+    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,partnerHit:h=>hit(h,null,false),partnerView:on=>hud.classList.toggle('partnerFilm',on),rescueHit,rescueView:on=>{hud.hidden=on;$('allyTurn').hidden=true},
       insert:on=>hud.classList.toggle('insert',on)},trip,prepared)
   }
   function end(switching=false,retryActor=null){
@@ -1523,6 +1524,19 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const why=G.partyAssists.reason(s,p.id)
       if(why)return notice(why)
       toggleAuto(false)
+      if(p.film){
+        if(duel.assistState(p.id)==='loading')return
+        return duel.partnersFilm.prepare(p.id).then(permit=>{
+          if(!duel.partnersFilm.ready(permit)){
+            if(permit)duel.partnersFilm?.cancelPrepared()
+            if(duel.active&&!duel.locked&&s.battle&&G.partyAssists.active(s)?.id===p.id&&duel.assistState(p.id)==='failed')
+              notice(translate('Partner or target failed to load. Gauge retained; tap to retry.','伙伴或目标未就绪，助战槽已保留，可重试。'))
+            return
+          }
+          act({type,id:p.id,permit})
+          duel.partnersFilm?.cancelPrepared() // a rejected/stale dispatch never queues a cast
+        })
+      }
       if(duel.prepareAssist(p.id)!=='ready'){
         assistChanged()
         return notice(assistStatus(s.battle,p).note) // loading/retry never spends or queues
@@ -1626,6 +1640,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     let id=p.id,ids
     if(el.hasAttribute('data-assist-owner'))id=el.value
     else{ids=A.build(s,p).slice();ids[+el.dataset.assistSlot]=el.value}
+    duel.partnersFilm?.cancelPrepared()
     const res=trip.dispatch({type:'assistConfig',id,cards:ids})
     if(!res.ok)notice(res.reason)
     const refocus=el.hasAttribute('data-assist-owner')?'[data-assist-owner]':'[data-assist-slot="'+el.dataset.assistSlot+'"]'

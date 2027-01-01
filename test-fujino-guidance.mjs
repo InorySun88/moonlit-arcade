@@ -205,7 +205,9 @@ function clearAmbush(j,snapshot=()=>{}){
   const post=readPost(j,'recovery',zh,()=>snapshot('departure'));assert.equal(manuscriptHash(post),recoveryHash)
   assert.equal(post.at(-1).line,'城里……有你在意的人，不是吗？')
   assert(s.worldState.flags.field_post_juzo_departed)
-  assert(!G.partyAssists.active(s));assert(!G.partyAssists.roster(s).length)
+  assert.equal(G.partyAssists.active(s).id,'partner_tsubaki')
+  assert.deepEqual(G.partyAssists.available(s).map(p=>p.id),['partner_tsubaki','partner_fujino'])
+  assert(!G.partyAssists.roster(s).length,'the old Fujino token is not awarded early')
   assert.equal(j.barracksTalk,'token')
   const aid=readPost(j,'token');assert.equal(manuscriptHash(aid.slice(0,2)),tokenHash)
   assert.equal(aid[2].voice,'');assert(s.worldState.flags.fujino_assist_token)
@@ -486,6 +488,7 @@ function checkRavenWarlord(mode,key,raw){
   const weapons=[...j.state.weaponTypesOwned],abilities={...j.state.explorationAbilities}
   // This route arrives with the hand/RNG actually earned from the preceding
   // encounters. Use the party assist earned on the way when its gauge is full.
+  assert(j.dispatch({type:'assistConfig',id:'fujino'}).ok,'choose the earned legacy assist for the Raven-Banner regression')
   for(let n=0;j.state.battle&&n<180;n++){
     const role=G.partyAssists.active(j.state)?.id
     const a=role&&!G.partyAssists.reason(j.state,role)?{type:'partyAssist',id:role}:{type:'auto'}
@@ -536,7 +539,7 @@ function checkRoute(mode,stopAtAssist=false){
   if(stopAtAssist){
     assert(assistReady,'the actual route must have earned the assist token')
     j.suspend()
-    return {mode,key,assistReady}
+    return {mode,key,beforeImpact,afterImpact,trial,spentTrial,victory,departure,assistReady}
   }
   assert(!s.bosses['0:26']&&!s.chapterOneCleared&&!w.postern.open&&!j.passage())
   assert(!j.travel(1,point(entry.cell),0).ok)

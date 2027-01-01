@@ -78,7 +78,7 @@ export function moonbreaker(root,room,read,coat,pulse,ash,temper){
       const head=skin.scene?.getObjectByName('Head')
       return head?head.localToWorld(point.set(0,.112,.65)):root.localToWorld(point.set(0,2.48,2))
     },
-    style:{key:'moonbreaker',heavy:true,ranged:false},refreshSkin:skin.refresh,
+    style:{key:'moonbreaker',heavy:true,ranged:false},get filmSkin(){return skin},refreshSkin:skin.refresh,
     release(){
       skin.stop();gem=null
       proxy.geometry.dispose();proxy.material.dispose()

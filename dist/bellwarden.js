@@ -139,7 +139,7 @@ export function bellwarden(read,coat,pulse,ash,temper){
       pos.sub(target).multiplyScalar(.78+.16*narrow+.22*rear+.08*entry).add(target)
     },
     eyes(p){return bone('Head',p)||root.localToWorld(p.set(0,1.44,.15))},
-    style:{key:'bellwarden',heavy:true,ranged:false},refreshSkin:skin.refresh,
+    style:{key:'bellwarden',heavy:true,ranged:false},get filmSkin(){return skin},refreshSkin:skin.refresh,
     release(){
       skin.stop();fire=null
       for(const part of [proxy,fissure,...rings]){part.material.dispose();part.geometry.dispose()}

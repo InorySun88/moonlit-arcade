@@ -16,6 +16,8 @@ import {foxPace,foxFlight} from './fox-motion.js'
 import {rimepyreId} from './rules/rimepyre.js'
 import {thunderFooting,thunderStep,thunderFacing} from './thunder-footing.js'
 import {rimepyreBridge} from './rimepyre-bridge.js'
+import {partnerStage} from './partner-combat-film.js'
+import {partners} from './rules/partner-ultimates.js'
 
 const rest={kind:'idle',span:Infinity}
 const contractId=id=>id?.startsWith('boss_')?id.slice(5):''
@@ -381,6 +383,19 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   let retreat=0,stance=0,poise=null,latched=false
   const s=()=>trip.state
+  const partnersFilm=partnerStage({renderer,state:s,actor:id=>actors.get(id),
+    eligible:id=>active&&!locked&&trip===campaign&&!G.partyAssists.reason(s(),id),
+    changed:()=>{if(active)ui.assistChanged?.()},motion:()=>motion.checked&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches})
+  function finishPartner(){
+    const events=clip.after
+    partnersFilm.drop();clip=rest;locked=false;age=0;ui.partnerView(false)
+    run(events,{type:'partnerReturn'})
+  }
+  function drawPartner(dt){
+    if(clip.kind!=='partner')return false
+    if(partnersFilm.draw(dt,ui.partnerHit))return true
+    finishPartner();return false
+  }
   function releaseActor(a){
     a.release()
     a.shadow.geometry.dispose();a.shadow.material.dispose();a.shadow.removeFromParent()
@@ -413,6 +428,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(cast&&echo.warmed!==cast.id&&!rehearse(echo.root))echo.warmed=cast.id
   }
   function assistState(id){
+    if(Object.hasOwn(partners,id))return partnersFilm.status(id)
     if(id==='juzo')return postGunner?.loadState||'failed'
     return id==='fujino'?(guide?.loadState||'failed'):failedSpirit===id?'failed':'ready'
   }
@@ -848,6 +864,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   function run(events,action){
     if(locked)return
     hero.stopFlourish?.()
+    if(action.type==='partyAssist'&&action.permit&&partnersFilm.play(action.permit,events)){
+      locked=true;age=0;clip={kind:'partner',after:events.filter(e=>e.type!=='partner-start'&&e.partnerAt==null)}
+      ui.partnerView(true);return
+    }
+    partnersFilm.cancelPrepared()
     if(rescue&&action.type==='assist'){
       locked=true;age=0;clip={kind:'rescue',events,action,deadline:performance.now()+12000}
       return
@@ -985,6 +1006,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(nextOpponent){
+    partnersFilm.drop()
+    if(clip.kind==='partner')ui.partnerView(false)
     hero.stopFlourish?.()
     stopRescue()
     clip.preview?.dispose()
@@ -1063,6 +1086,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function skip(){
     if(!locked)return
+    if(clip.kind==='partner'){finishPartner();return}
     if(clip.kind==='rescue'){
       if(clip.started&&clip.cursor<rescue.shot.impacts.length)ui.rescueHit(true)
       stopRescue()
@@ -2108,5 +2132,5 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }
-  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,prepareGarden,rehearseGarden,prepareRescue,drawRescue,equip,begin,renderFlourish,pauseFlourish:()=>hero.pauseFlourish?.(),stopFlourish:()=>hero.stopFlourish?.(),update,run,previewBurst,skip,close,pick}
+  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,partnersFilm,drawPartner,prepareGarden,rehearseGarden,prepareRescue,drawRescue,equip,begin,renderFlourish,pauseFlourish:()=>hero.pauseFlourish?.(),stopFlourish:()=>hero.stopFlourish?.(),update,run,previewBurst,skip,close,pick}
 }

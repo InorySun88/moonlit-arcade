@@ -1,0 +1,34 @@
+{
+  "portrait": {
+    "file": "ScarletMoon.glb",
+    "vertices": 185436,
+    "triangles": 306888,
+    "weapon": 15729,
+    "primitives": 55,
+    "bytes": 22477204,
+    "maps": 6,
+    "texels": 7668386,
+    "bones": 117,
+    "clips": 52,
+    "samples": 4675,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "227088e5136dbb686c100756998be68577aa73009e29adf5d83051ab431e8b23"
+  },
+  "field": {
+    "file": "ScarletMoon-Field.glb",
+    "vertices": 84575,
+    "triangles": 127350,
+    "weapon": 7970,
+    "primitives": 55,
+    "bytes": 14599584,
+    "maps": 6,
+    "texels": 2162688,
+    "bones": 117,
+    "clips": 52,
+    "samples": 4675,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "321cc10c54f69433f592c12923fde4181d1ca50a62aad62bbf609bc13e184fba"
+  }
+}

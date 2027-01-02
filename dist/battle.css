@@ -1168,14 +1168,14 @@ body.flurry #touch{opacity:0}
 .float.shadowHit,.float.refundHit{color:#f4dcff;font-size:clamp(16px,1.8vw,27px);margin-top:-1.25em;white-space:nowrap;flex-direction:row;gap:.3em;align-items:baseline;background:#291447b5;padding:.1em .35em}
 .float.refundHit{color:#87ebff}
 .float:is(.shadowHit,.refundHit) em{color:inherit;font-size:max(11px,.59em);letter-spacing:0}
-.enemyHitAnchor{pointer-events:none;position:absolute;width:0;height:0;--hit-gap:clamp(43px,7.6vw,82px);--hit-rise:clamp(23px,5vh,36px)}
+.enemyHitAnchor{pointer-events:none;position:absolute;width:0;height:0}
 .enemyHitAnchor[hidden]{display:none}
-.float.headNumber{left:calc(var(--hit-col)*var(--hit-gap));top:calc(var(--hit-row)*var(--hit-rise));margin:0;white-space:nowrap;gap:.14em;align-items:center;flex-direction:row;font:700 clamp(17px,min(3vw,5vh),36px)/1 var(--display);letter-spacing:0;color:#fff2ba;-webkit-text-stroke:0;text-shadow:0 1px 3px #1e1206,0 0 5px #291000;background:#281506d9;padding:.07em .21em;border-radius:.2em;animation:none;z-index:1;transform:translate(-50%,-42%)}
-.float.headNumber[data-source=shadow]{font-size:clamp(14px,min(2.15vw,3.75vh),25px);color:#a5eeff;background:#05243ae6}
-.float.headNumber[data-source=refund]{color:#ead5ff;background:#221638e6}
-.float.headNumber.crit{font-weight:900;box-shadow:0 1px 0 #fff4a3}
-.float.headNumber.wardHit{border:1px solid #bd9bff}
-.float.headNumber em{font:600 .53em/1.05 var(--serif);color:inherit;letter-spacing:0}
+.float.headNumber{position:absolute;display:inline-flex;flex-direction:row;align-items:baseline;gap:.1em;margin:0;padding:0;border:0;white-space:nowrap;letter-spacing:0;font:800 clamp(19px,min(3.1vw,5.25vh),35px)/1 var(--display);color:#fff2ba;background:none;animation:none;transform:translate(-50%,-50%);paint-order:stroke fill;-webkit-text-stroke:1.7px #25180b;text-shadow:0 1px 3px #100a05}
+.float.headNumber[data-source=shadow]{font-size:clamp(15px,min(2.35vw,4.05vh),26px);color:#a5eeff;background:none;-webkit-text-stroke:1.45px #092432;text-shadow:0 1px 2px #06121c}
+.float.headNumber[data-source=refund]{color:#ead5ff;background:none}
+.float.headNumber.crit{font-weight:900;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+.float.headNumber.wardHit em{color:#e0c5ff}
+.float.headNumber em{font:700 .53em/1.05 var(--serif);color:inherit;letter-spacing:0;-webkit-text-stroke:.8px #182032}
 #battle.training:has(.imageList) #arenaTools{top:auto;bottom:calc(var(--dock) + var(--ch) + 1.25em)}
 @media(max-aspect-ratio:1/1){
   #battle.training:has(.imageList) #adversaries{gap:.5em}

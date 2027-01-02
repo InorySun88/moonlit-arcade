@@ -65,16 +65,25 @@ try{
  const root=new Element();root.root=true
  const camera=new T.PerspectiveCamera(40,16/9,.01,300);camera.position.set(0,2,5);camera.lookAt(0,1,0);camera.updateMatrixWorld(true)
  const actors={A:new T.Vector3(-1,1,0),B:new T.Vector3(1,2,-.4)}
- const head=(id,v)=>actors[id]&&v.copy(actors[id])
+ const head=(id,v,top)=>{if(!actors[id])return null;if(top){top.copy(actors[id]);top.y++}return v.copy(actors[id])}
  const float=headNumbers(()=>root,camera,new T.Vector3())
  const labels=[]
  for(const target of ['A','B'])for(let i=0;i<6;i++){const e=new Element();float.add(e,target,head,1);labels.push(e)}
  float.frame(head,1)
- assert.equal(root.children.length,2);assert.equal(new Set(labels.slice(0,6).map(e=>e.dataset.slot)).size,6)
- assert.equal(new Set(labels.slice(0,6).map(e=>e.style['--hit-col']+','+e.style['--hit-row'])).size,6,'every simultaneous label occupies a separate visible cell')
+ assert.equal(root.children.length,2);assert.equal(new Set(labels.slice(0,6).map(e=>e.dataset.contact)).size,6)
  assert(labels.every(e=>+e.style.opacity===1),'all simultaneous impacts visible now, none queued')
+ const xy=e=>[parseFloat(e.style.left),parseFloat(e.style.top)]
+ const batch=labels.slice(0,6).map(xy)
+ for(let i=0;i<6;i++)for(let j=0;j<i;j++)assert(Math.abs(batch[i][0]-batch[j][0])>=37.99||Math.abs(batch[i][1]-batch[j][1])>=16.99,'simultaneous ink is legible without a grid')
+ for(const e of labels)assert(!('--hit-col' in e.style)&&!('--hit-row' in e.style))
  const a=root.children[0],b=root.children[1],first=a.style.left;assert.notEqual(a.style.left,b.style.left)
- camera.position.x+=.3;camera.updateMatrixWorld(true);float.frame(head,1.02);assert.notEqual(a.style.left,first,'tracks camera even after birth')
+ const atBirth=xy(labels[5]); assert(Math.abs(atBirth[1])<2,'newest hit emerges from the body centre')
+ camera.position.x+=.3;camera.updateMatrixWorld(true);float.frame(head,1.1);assert.notEqual(a.style.left,first,'tracks actual struck body as camera moves')
+ assert(xy(labels[5])[1]<atBirth[1]-3,'numbers travel upwards, not fixed rows')
+ const standalone=new Element(),crown=new T.Vector3()
+ float.add(standalone,'A',head,1.13);assert(Math.abs(xy(standalone)[0])<3&&Math.abs(xy(standalone)[1])<2,'a distinct contact is born at the centre, not pre-assigned to a column')
+ const projected=head('A',new T.Vector3(),crown).project(camera)
+ assert(Math.abs(parseFloat(a.style.left)-(50+50*projected.x))<1e-6,'actual body-centre world projection')
  float.frame(head,3);assert(!root.childElementCount)
 }finally{globalThis.document=prev}
-console.log('PASS #662: 0–5 individual contact clocks, actual per-source hand phase, crit/shield amounts, two-target same-frame lanes/camera, repeat and expiry.')
+console.log('PASS #662: 0–5 individual contact clocks, actual per-source hand phase, crit/shield amounts, two-target same-frame torso fountains/camera, repeat and expiry.')

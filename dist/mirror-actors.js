@@ -106,6 +106,7 @@ export function mirrorParty(scene,hero,blade){
   const cast=new Map(),upward=new T.Vector3(0,1,0)
   const rootPos=new T.Vector3(),rootRot=new T.Quaternion()
   let history=null,clipKey=null,template=null
+  const firstHit=new Map()
   function clear(){
     history=clipKey=template=null
     for(const actor of cast.values())actor.release()
@@ -147,7 +148,10 @@ export function mirrorParty(scene,hero,blade){
     const phases=clip.shadowPhases,lead=cast.values().next().value
     if(phases){
       if(template!==lead.parts){template=lead.parts;history=poseHistory(body,template)}
-      if(clipKey!==clip){clipKey=clip;history.reset()}
+      if(clipKey!==clip){
+        clipKey=clip;history.reset();firstHit.clear()
+        for(const h of clip.impacts||[])if(h.shadow&&!firstHit.has(h.shadow))firstHit.set(h.shadow,h.at)
+      }
       history.record(age,sync?pose.feet?.forward||0:feet?.forward||0)
     }else clipKey=null
     let i=0
@@ -166,7 +170,11 @@ export function mirrorParty(scene,hero,blade){
       if(mark){
         // In a staged attack the images stand around the mark, each a reflection of her from the
         // other side, and answer every step. One that takes no part leaves the picture.
-        actor.root.visible=!!synced&&age>.07&&age<clip.span-.09
+        const appear=Math.min(.07+(phases?.[sourceIndex]||0)*.27,firstHit.get(id)??Infinity)
+        // The fifth paid echo can land in the final 90 ms of a short card.
+        // The current card owns its participating actor through that actual
+        // contact; the next clip/release owns retirement (no added duration).
+        actor.root.visible=move&&age>=appear
         const turn=2*PI*(slot+1)/(cast.size+1),c=Math.cos(turn),q=sin(turn)
         const x=rootPos.x-mark.x,z=rootPos.z-mark.z
         obj.position.set(mark.x+x*c+z*q,rootPos.y,mark.z+z*c-x*q)

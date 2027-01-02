@@ -1,70 +1,86 @@
-// Local to #numbers. An instance ID owns one live world-to-screen anchor;
-// simultaneous hits are spaced around that point, never delayed or summed.
+// One continuous fountain per actual victim. Each ordinary hit begins at
+// its body's screen projection. Older numbers make room as they rise; there
+// are no lanes, slots, rows or preset HUD positions.
 export function headNumbers(layer,camera,vector){
-  const targets=new Map()
-  function place(group,head){
-    const point=head(group.id,vector)
-    if(!point){group.node.hidden=true;return false}
-    point.project(camera)
-    const front=point.z>=-1&&point.z<=1
-    group.node.hidden=!front
-    if(!front)return false
-    // Keep the last half-glyph readable when a tight cinematic cuts near an
-    // edge. The anchor is otherwise exactly above this actor, not the crosshair.
-    const w=group.width,h=group.height,cap=Math.min(47,100*(group.gap*.52+3)/w)
-    const x=Math.max(cap,Math.min(100-cap,50+50*point.x)),y=Math.max(5,Math.min(95,50-50*point.y))
-    group.node.style.left=x+'%';group.node.style.top=y+'%'
-    const l=x*w/100,r=w-l,half=group.gap*.5
-    const cols=[0]
-    // At most three compact columns around a head. Near an edge choose the
-    // available side instead of cropping a clone's number.
-    for(const sign of [-1,1])if((sign<0?l:r)>group.gap+half)cols.push(sign)
-    const maxUp=Math.max(0,Math.floor((y*h/100-group.step*.8)/group.step))
-    const key=cols.join(',')+';'+maxUp+';'+group.slots.size+';'+group.version
-    if(key!==group.layout){
-      group.layout=key
-      for(const [i,{node}] of group.slots){
-        const row=Math.floor(i/cols.length)+1
-        node.style.setProperty('--hit-col',String(cols[i%cols.length]))
-        node.style.setProperty('--hit-row',String(row<=maxUp?-row:row-maxUp-1))
-      }
+  const groups=new Map(),crown=vector.clone()
+  let serial=0
+  const lim=(v,lo,hi)=>Math.max(lo,Math.min(hi,v)),frac=x=>x-Math.floor(x)
+  function layout(g,where,now){
+    const p=where(g.id,vector,crown)
+    if(!p){g.node.hidden=true;return}
+    p.project(camera);crown.project(camera)
+    const visible=p.z>=-1&&p.z<=1
+    g.node.hidden=!visible
+    if(!visible)return
+    const x=(.5+.5*p.x)*g.w,y=(.5-.5*p.y)*g.h
+    g.node.style.left=(100*x/g.w)+'%';g.node.style.top=(100*y/g.h)+'%'
+    const rise=lim(y-(.5-.5*crown.y)*g.h+19,41,g.h*.68)
+    const live=g.live,occupied=[]
+    // Group by genuine contact time, not by compositor frame. Two different
+    // contacts caught in one slow browser frame must still form an upward trail.
+    for(let k=0;k<live.length;){
+      let j=k+1
+      while(j<live.length&&Math.abs(live[j].born-live[k].born)<.0007)j++
+      const batch=live.slice(k,j)
+      let width=0,widest=0
+      for(const h of batch){width+=h.width+3;widest=Math.max(widest,h.width)}
+      width-=3
+      // Only truly simultaneous contacts in *this target* require lateral
+      // separation. Use their actual text widths, limited to a narrow fan.
+      const factor=batch.length>1?Math.min(1,(widest*1.25+23)/width):0
+      let left=-width/2
+      for(const h of batch){h.side=(left+h.width/2)*factor;left+=h.width+3}
+      k=j
     }
-    return true
-  }
-  function frame(head,time){
-    for(const [id,g] of targets){
-      if(!g.node.isConnected){targets.delete(id);continue}
-      for(const [i,{node,born}] of g.slots){
-        const u=(time-born)/.63
-        if(u>=1||u<0){node.remove();g.slots.delete(i);continue}
-        node.style.opacity=String(Math.min(1,(1-u)*3.3))
-        node.style.transform='translate(-50%,'+(-42-61*u)+'%) scale('+Math.max(1,1.12-u*.8)+')'
+    for(let i=live.length-1;i>=0;i--){
+      const h=live[i],u=lim((now-h.born)/h.life,0,1)
+      const scale=1+.10*Math.max(0,1-u/.20),w=h.width*scale,ht=h.height*scale
+      // Business-as-usual hits drift by at most two pixels horizontally.
+      // Upward travel follows an eased flight, not a sequence of fixed cells.
+      let dx=h.side*(1-.22*u)+h.bias*1.9*Math.sin(Math.PI*u)
+      dx=lim(dx,2+w/2-x,g.w-2-w/2-x)
+      const progress=1-(1-u)**1.42
+      let dy=-rise*progress*(.96+.08*h.salt)
+      if(h.previous!==undefined)dy=Math.min(dy,h.previous-Math.max(0,Math.min(.09,now-h.last))*rise*.32)
+      for(const a of occupied)if(Math.abs(dx-a.x)<(w+a.w)*.5+1.5){
+        // The newer hit opens at the torso. If their ink would actually
+        // intersect, push the *older* hit only as far upwards as it needs.
+        const above=a.y-(ht+a.h)*.5-1.4
+        if(dy>above&&dy<a.y+(ht+a.h)*.5+1.4)dy=above
       }
-      if(!g.slots.size){g.node.remove();targets.delete(id)}else place(g,head)
+      h.previous=dy;h.last=now
+      occupied.push({x:dx,y:dy,w,h:ht})
+      const el=h.node
+      el.style.left=dx.toFixed(2)+'px';el.style.top=dy.toFixed(2)+'px'
+      el.style.transform='translate(-50%,-50%) scale('+scale.toFixed(3)+')'
+      // Let an older item leave the top naturally, instead of stacking or
+      // pinning it there. The item was already born at the monster on contact.
+      el.style.opacity=String(lim((1-u)/.34,0,1)*lim((y+dy+ht*.40)/(ht*.65),0,1))
     }
   }
-  function add(el,id,head,clock){
-    let g=targets.get(id)
+  function frame(where,now){
+    for(const [id,g] of groups){
+      if(!g.node.isConnected){groups.delete(id);continue}
+      g.live=g.live.filter(h=>{
+        if(now>=h.born+h.life||now<h.born-.001){h.node.remove();return false}
+        return true
+      })
+      if(!g.live.length){g.node.remove();groups.delete(id)}else layout(g,where,now)
+    }
+  }
+  function add(el,id,where,now,born=now){
+    let g=groups.get(id)
     if(!g?.node.isConnected){
-      const node=document.createElement('span')
-      node.className='enemyHitAnchor';node.dataset.target=id
-      g={id,node,slots:new Map(),gap:42,step:21,width:1,height:1,version:0};targets.set(id,g);layer().append(node)
+      const node=document.createElement('span'),root=layer()
+      node.className='enemyHitAnchor';node.dataset.target=id;root.append(node)
+      g={id,node,live:[],w:root.clientWidth||880,h:root.clientHeight||500};groups.set(id,g)
     }
-    // Centre, then alternate sides on the same row. Do not erase older
-    // contacts. Lifetimes use the same game clock as the animation, so hit
-    // stop or a slow GPU cannot age a label offscreen between two frames.
-    let i=0;while(g.slots.has(i))i++
-    g.slots.set(i,{node:el,born:clock})
-    el.classList.add('headNumber');el.dataset.slot=i
+    const n=++serial,salt=frac(n*.61803398875)
+    el.classList.add('headNumber');el.dataset.contact=n
     g.node.append(el)
-    // Measure once on insertion; a large critical/shield word expands this
-    // target's columns without moving another enemy's numbers.
-    const layerNode=g.node.parentElement||layer()
-    g.width=layerNode.clientWidth||880;g.height=layerNode.clientHeight||500
-    g.gap=Math.max(g.gap,Math.ceil((el.offsetWidth||40)*1.13)+5)
-    g.step=Math.max(g.step,Math.ceil((el.offsetHeight||17)*1.45)+3)
-    g.node.style.setProperty('--hit-gap',g.gap+'px');g.node.style.setProperty('--hit-rise',g.step+'px')
-    g.version++;place(g,head)
+    const h={node:el,born,life:.53+salt*.055,width:el.offsetWidth||38,height:el.offsetHeight||17,salt,bias:2*salt-1,side:0}
+    g.live.push(h)
+    layout(g,where,now)
   }
   return {add,frame}
 }

@@ -1412,8 +1412,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   // Resolve in the current actor roster, never from the selected enemy index
   // or from the attack VFX point. localToWorld includes the cinematic mark,
   // actor scale, recoil and elevation (including for non-humanoid enemies).
-  const headScale=V()
-  function damageHead(id,out){
+  const headScale=V(),footAt=V()
+  function damageCenter(id,out,crown){
     const a=actors.get(id)
     if(!a||a.gone||!a.root.visible||!a.root.parent)return null
     // A rig exposing a true head marker follows the animated head. The
@@ -1424,9 +1424,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(typeof a.eyes==='function')a.eyes(out)
       else a.face.localToWorld(out.set(0,163,3))
       out.y+=.19*a.root.getWorldScale(headScale).y
-      return out
-    }
-    return a.root.localToWorld(out.set(0,a.height+.07,0))
+    }else a.root.localToWorld(out.set(0,a.height+.07,0))
+    // Follow the real framed actor, not the screen centre: the middle of
+    // its current silhouette comes from its animated crown and world-space foot.
+    crown?.copy(out)
+    return out.lerp(a.root.getWorldPosition(footAt),.46)
   }
   function update(t,dt,speed=1){
     // Present the reward first. An immediate Continue uses close() as usual.
@@ -2322,8 +2324,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       point.project(camera)
       rift.set((point.x+1)*.5,(point.y+1)*.5,detail?age-closing.click:t0,detail?-1:drift?1:.24)
     }
-    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov,!!clip.burial,damageHead,clock)
-    ui.numberFrame?.(damageHead,clock)
+    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov,!!clip.burial,damageCenter,clock,Math.max(0,Math.min(delta,age-hit.at)))
+    ui.numberFrame?.(damageCenter,clock)
     if(clip.family==='special'&&motionPose&&foe){
       // A staged beat may tint its comet, throw it higher (loft) or do without one.
       const comet=staged?.marks.find(m=>m.hit===motionPose.step)?.b.comet

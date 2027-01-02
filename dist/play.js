@@ -1227,7 +1227,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   let tick=0
   const floats=headNumbers(()=>$('numbers'),camera,V())
-  function hit(h,p,pov,burial=false,head=null,clock=0){
+  function hit(h,p,pov,burial=false,head=null,clock=0,contactAge=0){
     if(h.combo!=null)chain(h.combo,h.comboScale)
     if(h.enemyCombo&&!recovery.hidden)recovery.querySelector('strong').textContent='散热暂停 · '+h.enemyCombo+'击'
     // A zero-HP body can still receive its paid animation/VFX through the
@@ -1275,7 +1275,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(h.shadow||h.refund)el.classList.add(h.shadow?'shadowHit':'refundHit')
     const projection=h.shadowIndex?'<em>影 '+h.shadowIndex+'</em>':h.shadow?'<em>分身</em>':h.refund?'<em>倒影返伤</em>':''
     el.innerHTML=projection+(h.ignition?'<em>引燃</em>':'')+(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(h.type==='parry'?h.physical?'格挡':'防反':missed?'闪避':h.violet&&!d?h.violet:h.shield&&!d?'':d)
-    if(anchored)floats.add(el,h.target,head,clock)
+    if(anchored)floats.add(el,h.target,head,clock,clock-(Number.isFinite(contactAge)?contactAge:0))
     else{$('numbers').append(el);setTimeout(()=>el.remove(),1370)}
     const node=Array.from(hud.querySelectorAll('[data-hp]')).find(n=>n.dataset.hp===h.target)
     if(node){

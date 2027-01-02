@@ -63,7 +63,8 @@ for(const file of ['Yinling-Field','Yinling']){
     frames.push(h.at)
     const pair=roster.get(h.target)
     assert(pair&&pair.every(o=>o.parent===mark),label+' frame and hit the actor actually named by the rules: '+h.target)
-    const center=pair[0].getWorldPosition(new T.Vector3()),crown=head(h.target,new T.Vector3())
+    const center=pair[0].getWorldPosition(new T.Vector3()),crown=new T.Vector3(),torso=head(h.target,new T.Vector3(),crown)
+    assert(torso&&torso.y>center.y&&torso.y<crown.y&&Math.abs((torso.y-center.y)/(crown.y-center.y)-.54)<1e-5,label+' begins at the actual framed torso, not feet or crown')
     assert(crown&&[crown.x,crown.y,crown.z].every(Number.isFinite)&&crown.y>center.y,label+' targets the framed monster crown, not the selected index '+h.at+' center='+center.toArray()+' crown='+crown?.toArray()+' visible='+pair[0].visible)
     assert(Math.hypot(p.x-center.x,p.z-center.z)<1.5,label+' spark belongs to the framed opponent')
     if(how==='same'&&mirrors===5){
@@ -115,4 +116,6 @@ for(const file of ['Yinling-Field','Yinling']){
   assert([...roster.values()].flat().every(o=>!o.parent),label+' no foe or shadow survives close')
   console.log('PASS 蝶葬 '+label+' ('+shown.length+'/'+expected.length+' presented hits)')
  }
+ const {verifyOrdinaryShadows}=await import('./check-shadow-ordinary.mjs')
+ verifyOrdinaryShadows({G,createJourney,world,map,scene,duel,file})
 }

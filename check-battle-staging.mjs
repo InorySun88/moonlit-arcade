@@ -1,6 +1,7 @@
 // Two enemies on the real stage. A staged card may only move the ones it hits, and only when it hits
 // them. A floating bystander keeps floating, and the rules alone decide who stays on the floor.
 import assert from 'node:assert/strict'
+import {setImmediate as yieldBetweenCases} from 'node:timers/promises'
 import {checkThunderFooting,checkThunderBowContinuation} from './check-thunder-footing.mjs'
 import {readFileSync} from 'node:fs'
 import * as T from './dist/vendor/three.js'
@@ -159,6 +160,7 @@ function play(family,school,card,air,as,opts={}){
   }
   return {start,low,early,end,hit,floats,observed,lowDuring,beforeContact,ids,pushed,lifted,tilted,aftermath}
 }
+// Let canceled model loads finish after a closed case, not during simulated frames or linked moves.
 
 // Sample after duel.update because the HUD reports damage before the frame's final pose.
 for(const air of [true,false]){
@@ -176,6 +178,7 @@ for(const air of [true,false]){
   assert(heights.slice(hits[0].frame,hits.at(-1).frame+1).every(valid),'漩涡 keeps its height between blows')
   assert(Math.abs(heights.at(-1))<.01,'漩涡 ends on the ground')
   if(report)console.log('漩涡',air?'air':'ground',hits.map(h=>heights[h.frame].toFixed(3)))
+  await yieldBetweenCases()
 }
 
 // Molten Gold paints the ground at every target even if all four fit in one rules beat.
@@ -193,6 +196,7 @@ for(const motion of [true,false]){
     }})
   assert.equal(new Set(r.observed.map(h=>h[1])).size,4,'流金 reaches all four combatants')
   assert.deepEqual(coverage,[1,1,1,1],'流金 needs a separate first-frame floor crack at every target')
+  await yieldBetweenCases()
 }
 
 const cards=[['katana','oboro','katana_swallow'],['katana','lotus','katana_lotus_pluck','katana_lotus_crown'],['katana','lotus','katana_lotus_pluck','katana_mirror_shatter'],['katana','lotus','katana_lotus_pluck','katana_mirror_thousand'],
@@ -216,6 +220,7 @@ for(const [family,school,rule,as] of cards)for(const air of [true,false]){
     if(r.floats[k]){assert(r.end[k]>1,name+' floats by the rules');assert(r.low[k]>.55,name+' was not slammed and still came to the floor')}
     else {assert(r.end[k]<.05,name+' stands by the rules');if(air)slams++}
   }
+  await yieldBetweenCases()
 }
 assert(bystanders>3,'some cards hit one of the two')
 assert(slams>0,'a real slam lands')
@@ -235,6 +240,7 @@ for(const options of [{},{motion:false},{firstPerson:true}]){
     assert(r.beforeContact[0]>(options.motion===false?1.119:1.07),'流火雨: no wind-up dip before A’s final hit: '+r.beforeContact[0])
   }
   if(report)console.log('流火雨: 3 hits + 3 evades',options,'before final contact',r.beforeContact,'lowest',r.lowDuring)
+  await yieldBetweenCases()
 }
 
 // This finisher cannot be played from hand. Have 焚苑 actually discard 天华 at
@@ -249,6 +255,7 @@ for(const evade of [0,null]){
   if(evade==null)assert(r.lowDuring[0]<.9&&r.lowDuring[0]>.55,'天华: successful hit still dips A')
   else assert(r.lowDuring[0]>1.119,'天华: no-contact A must remain at full float height: '+r.lowDuring[0])
   if(report)console.log('焚苑 → 天华',evade==null?'hit':'evade','before contact',r.beforeContact,'lowest',r.lowDuring)
+  await yieldBetweenCases()
 }
 
 // A great bell comes down over everyone. It breaks on whoever its last stroke hurts, and only there.
@@ -275,7 +282,11 @@ for(const [monsters,evade,air] of [[null,[0,1],true],[null,0,true],[null,1,true]
   }})
   const dodged=[evade??[]].flat()
   if(report)console.log('暮钟·大祷',r.hit.length,'enemies, evade',evade,'pieces',near,'height',height,'bells',bells)
-  if(r.hit.every(x=>!x)){assert.equal(near,null,'nobody is hurt, no bell breaks');continue}
+  if(r.hit.every(x=>!x)){
+    assert.equal(near,null,'nobody is hurt, no bell breaks')
+    await yieldBetweenCases()
+    continue
+  }
   for(const [k,hit] of r.hit.entries()){
     const name=`大祷, ${r.hit.length} enemies, enemy ${k}`
     assert.equal(hit,!dodged.includes(k),name)
@@ -290,10 +301,11 @@ for(const [monsters,evade,air] of [[null,[0,1],true],[null,0,true],[null,1,true]
   // Every broken bell sheds the same share. One more bell would show as one share more.
   const broken=r.hit.filter(Boolean).length
   assert.equal(near.reduce((a,b)=>a+b),broken*Math.ceil(22*Math.min(1,1.3/broken)),'only the bells over the ones who were hit break')
+  await yieldBetweenCases()
 }
 
 const {checkBowSwap}=await import('./check-bow-swap-staging.mjs')
-checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,motion,noop})
+await checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,motion,noop})
 
 // 霜羽 opens with the bow itself. Its limb reaches the body at the first hit, whoever she picked.
 const corner=new T.Vector3()
@@ -341,6 +353,7 @@ for(const air of [false,true])for(const pick of [0,1]){
   const gap=Math.sqrt(gapSq)
   if(report)console.log('霜羽',air?'floating':'standing','enemy',pick,'bow to body',gap)
   assert(gap<.06,'霜羽: the bow does not reach '+(air?'floating':'standing')+' enemy '+pick+': '+gap)
+  await yieldBetweenCases()
 }
 
 // These routines touch the mark between their real blows. Nobody is pushed or lifted before this card
@@ -360,11 +373,13 @@ for(const [family,school,card] of touches)for(const [air,evade] of [[true,[0,1]]
     assert(r.tilted[k]<.005,name+' leans without a hit: '+r.tilted[k])
     if(!r.hit[k])dodges++
   }
+  await yieldBetweenCases()
 }
 for(const [family,school,card] of [['hammer','forge','arts_forge_9'],['hammer','geode','arts_geode_9']]){
   const r=play(family,school,card,true,null,{dodgeAfter:3})
   if(report)console.log(card,'hit three times, then dodges: moved later',r.aftermath)
   assert(r.hit[0]&&r.aftermath<.005,card+' pushes an enemy that dodges after three hits: '+r.aftermath)
+  await yieldBetweenCases()
 }
 assert(dodges>=touches.length*2,'both enemies dodge whole cards')
 console.log(`Touches between blows: ${touches.length} cards, ${dodges} enemies who were not hurt stayed where they were.`)
@@ -382,6 +397,7 @@ for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false
   }})
   if(report)console.log(card,'lowest point of the line',deepest)
   assert(drawn>60&&deepest>0,card+' the line goes through the floor: '+deepest)
+  await yieldBetweenCases()
 }
 
 // 深渊 hauls its mark up just before the last blow. Dodging the blow before that is enough to stay out of it.
@@ -399,27 +415,39 @@ for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false
   if(report)console.log('深渊, eleventh blow dodged',{dodged,again,dive,top})
   assert(dodged&&again>dodged+1&&dive>1.3,'深渊 lifts A, misses once and hits again')
   assert(top>1&&top<1.2,'深渊 lifts an enemy that has just dodged: '+top)
+  await yieldBetweenCases()
 }
 
 // Reuse this stage rather than load a second copy of the cast in CI.
-checkThunderFooting({G,createJourney,world,map:buildMap(area),...theatre,practice:(await import('./dist/practice.js')).practice})
+await checkThunderFooting({G,createJourney,world,map:buildMap(area),...theatre,practice:(await import('./dist/practice.js')).practice})
 
-checkThunderBowContinuation({G,createJourney,world,map:buildMap(area),...theatre,motion})
+await checkThunderBowContinuation({G,createJourney,world,map:buildMap(area),...theatre,motion})
 
 // Outside the katana suite, exercise a physical flank and a through-cut in the default gate.
 await checkDuelTravel(footingOpts,'all-cards/arts_lastlight_3')
+await yieldBetweenCases()
 await checkDuelTravel(footingOpts,'challenge/arts_bells_3')
+await yieldBetweenCases()
 await checkDuelTravel(footingOpts,'all-cards/arts_swarm_10')
+await yieldBetweenCases()
 
 // Effective borrowed attacks and rejected copies have different physical semantics.
 checkBorrowedFooting(footingOpts,'challenge/mirror-swallow')
+await yieldBetweenCases()
 checkBorrowedFooting(footingOpts,'all-cards/mirror-fizzle')
+await yieldBetweenCases()
 
 checkThunderRetargetClearance(footingOpts,'all-cards/retarget-clear-3')
+await yieldBetweenCases()
 checkThunderRetargetClearance(footingOpts,'challenge/retarget-clear-2/narrow')
+await yieldBetweenCases()
 
 checkLiveSettlementFooting(footingOpts,'all-cards/settlement-win')
+await yieldBetweenCases()
 checkLiveSettlementFooting(footingOpts,'challenge/settlement-loss')
+await yieldBetweenCases()
 
 checkOpeningActionLens(footingOpts,(await import('./dist/practice.js')).practice,'camera/30/wide')
+await yieldBetweenCases()
 checkOpeningActionLens(footingOpts,(await import('./dist/practice.js')).practice,'camera/120/narrow')
+await yieldBetweenCases()

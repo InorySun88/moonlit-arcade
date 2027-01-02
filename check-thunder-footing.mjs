@@ -1,7 +1,8 @@
 // Same dispatch -> cues -> live Three.js scene as the game. A coloured afterimage is not a battle mark.
 import assert from 'node:assert/strict'
+import {setImmediate as yieldBetweenCases} from 'node:timers/promises'
 import {Raycaster,Vector3} from './dist/vendor/three.js'
-export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,camera,practice}){
+export async function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,camera,practice}){
   const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
   let time=0
   function run(mode,{air=false,crowd=false,wave=false,skip=false,compact=false}={}){
@@ -143,6 +144,7 @@ export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,c
   }
   const rows=[run('all-cards',{air:true,crowd:true}),run('challenge',{compact:true}),run('all-cards',{wave:true}),run('challenge',{skip:true})]
   console.log('迅雷: live rear & turn, follow-up, airborne pursuits, wave/skip, both rules modes:',rows.map(x=>x.toFixed(3)).join(', '),'m')
+  await yieldBetweenCases()
   // Practice reuses this theatre: a new combat object is not another turn.
   // Use its actual fixed hand and its real fresh trial, including free redeal.
   const owner=G.newGame(369,'all-cards'),drill=practice(owner,'katana')
@@ -164,12 +166,13 @@ export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,c
     assert.equal(JSON.stringify(drill.state),fresh,'resetting the theatre cannot redeal or alter the new trial')
   }
   duel.close()
-  checkThunderSkip({G,createJourney,world,map,scene,hero,duel})
+  await yieldBetweenCases()
+  await checkThunderSkip({G,createJourney,world,map,scene,hero,duel})
 }
 
 // Commit actual rules once, then compare normal playback against skipping at
 // the start, in the outgoing hit, and after the next party has started entering.
-export function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
+export async function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
   function exercise(mode,kind,at){
     const wave=kind==='wave',retarget=kind==='retarget'
     const j=createJourney(world,map,null,221,mode);j.begin();const s=j.state
@@ -270,8 +273,10 @@ export function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
     return {end,afterTurn,afterAction,target,initial:origin}
   }
   for(const mode of ['all-cards','challenge'])for(const kind of ['wave','retarget','chained','air-chain']){
+    await yieldBetweenCases()
     const normal=exercise(mode,kind,undefined)
     for(const at of kind==='retarget'?[0,25]:[0,25,120]){
+      await yieldBetweenCases()
       const skipped=exercise(mode,kind,at),d=normal.end.position.distanceTo(skipped.end.position)
       assert.equal(skipped.target,normal.target);assert.equal(skipped.afterAction,normal.afterAction)
       assert(d<.04,'normal/skip anchor differs ('+mode+'/'+kind+'/'+at+'): '+d)
@@ -285,7 +290,7 @@ export function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
 // A physical rear mark is not a second retreat destination. The approved real
 // bow swap can replace it with a further firing mark and another real weapon
 // swap can then begin its own attack there, including when the hop is skipped.
-export function checkThunderBowContinuation({G,createJourney,world,map,scene,hero,duel,camera,motion}){
+export async function checkThunderBowContinuation({G,createJourney,world,map,scene,hero,duel,camera,motion}){
   const priorView=duel.shoulder,priorMotion=motion.checked,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
   for(const mode of ['all-cards','challenge'])for(const skip of [false,true]){
     const j=createJourney(world,map,null,221,mode);j.begin();const s=j.state
@@ -372,6 +377,7 @@ export function checkThunderBowContinuation({G,createJourney,world,map,scene,her
     assert(flat(nextCool.end,spawn)<.04,'melee and bow both return to the actual opening mark')
     duel.close()
     console.log(mode,skip?'skip':'normal','Thunder → bow backhop → arrow → spear → cooldown, actual mark held',flat(hop.hopFrom,hop.hopTo).toFixed(3)+' m')
+    await yieldBetweenCases()
   }
   if(duel.shoulder!==priorView)duel.switchView()
   motion.checked=priorMotion

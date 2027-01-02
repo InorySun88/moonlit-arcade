@@ -257,9 +257,37 @@ export function createFoe(id,tex,readModel,usage){
   // Standalone portraits start at full detail. The game binds the player's
   // setting before it creates the first encounter.
   const roomSource=usage&&typeof usage==='object'?usage:undefined
-  return assemble(id,tex,modelTier!=='lite',false,readModel,roomSource?undefined:usage,roomSource)
+  const batch=id==='mob_0_0'&&roomSource?.cobraBatch
+  if(!batch)return assemble(id,tex,modelTier!=='lite',false,readModel,roomSource?undefined:usage,roomSource)
+  // Build privately before publishing a template or taking ownership. A mesh
+  // attachment (even an event thrown after add) must not leave a phantom owner.
+  const build={borrowed:!!batch.rows.length,materials:new Set(),joined:new Set(),lights:[]}
+  try{
+    const a=assemble(id,tex,modelTier!=='lite',false,readModel,undefined,roomSource,build)
+    if(!build.borrowed)batch.rows=build.rows
+    batch.owners++
+    return a
+  }catch(error){
+    // None of this actor's borrowed shapes belong to the rollback.
+    if(!build.borrowed){
+      for(const set of build.batches?.values()||[])for(const geos of set.values())
+        for(const g of geos)build.joined.add(g)
+      for(const g of build.joined)g.dispose()
+    }
+    for(const mat of build.materials)mat.dispose()
+    for(const light of build.lights)light.dispose()
+    const nodes=[]
+    build.root?.traverse(node=>nodes.push(node))
+    for(const node of nodes.reverse())node.removeFromParent()
+    throw error
+  }finally{
+    // The live actor closes over assemble; do not retain the construction staging.
+    build.batches?.clear()
+    build.joined.clear();build.materials.clear();build.lights.length=0
+    build.root=build.batches=build.rows=null
+  }
 }
-function assemble(id,tex,full,remesh,readModel,usage,roomSource){
+function assemble(id,tex,full,remesh,readModel,usage,roomSource,cobraBuild){
   const guest=usage==='guest'&&id==='lord_6'
   let fallback
   const scarlet=id==='lord_0'
@@ -279,6 +307,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
     map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
   }
   const root=new T.Group(), animations=[], batches=new Map(),rand=random(912)
+  if(cobraBuild){cobraBuild.root=root;cobraBuild.batches=batches}
   const sharedSheetIndices=new WeakSet()
   const keeper=id==='secret_9_0'
   const trial=!keeper&&id.startsWith('secret_')?+id.at(-1):-1
@@ -294,16 +323,17 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   const crow=id==='mob_0_1',gargoyle=id==='mob_0_2',wolf=id==='corridor_cc009',moth=id==='corridor_cc007'
   const snake=id==='mob_0_0',spider=id==='corridor_cc004'
   const energy=design&&trial>=0?[0xff6982,0x36ebef,0xb486ff][trial]:look?look[0]:peony?0xff3989:fox?0xff3846:secret?[0xff1355,0x32e4ff,0xb079fe][+id.at(-1)]:snake?0xff870e:witch?0x2fe6bb:elf?0x8ee257:spider?0xff2931:0xb691ff
-  const material=(color,map=null,metalness=.08,roughness=.58,emissive=0)=>new T.MeshStandardMaterial({
+  const ownMaterial=mat=>{cobraBuild?.materials.add(mat);return mat}
+  const material=(color,map=null,metalness=.08,roughness=.58,emissive=0)=>ownMaterial(new T.MeshStandardMaterial({
     color,map,metalness,roughness,emissive,side:T.DoubleSide
-  })
+  }))
   const gold=material(0xf7bc65,null,.69,.29,0x281303), darkGold=material(0xa1704c,tex.carving,.51,.38)
   const ivory=material(0xffe4c3), ink=material(0x10091b),blood=material(0x620a23)
   const black=material(0x302033,null,.39,.24), scales=material(0xf7dffe,tex.hide,.17,.49)
   const iris=material(energy,null,.31,.18,energy)
-  const light=new T.MeshBasicMaterial({color:energy,side:T.DoubleSide})
+  const light=ownMaterial(new T.MeshBasicMaterial({color:energy,side:T.DoubleSide}))
   light.color.multiplyScalar(2.9)
-  const core=new T.MeshBasicMaterial({color:new T.Color(4.1,2.47,1.02),side:T.DoubleSide})
+  const core=ownMaterial(new T.MeshBasicMaterial({color:new T.Color(4.1,2.47,1.02),side:T.DoubleSide}))
   const plumage=scarlet?null:material(has('wings')?(is('rook','chorister')?0x26152d:is('wyrm','auger')?0xc32639:is('brimstone','automata')?0xf4a339:is('amber','lunette')?0xfffaff:look[1]):design?(is('imp')?0xff2535:is('butterfly','horologe')?0xffbc28:is('beetle')?0x447bef:0xfff4ed):aspect==='raven'?0x253956:aspect==='moth'?0xffecfa:aspect==='drake'?0xa04bcc:0xc7aeed,look&&aspect!=='raven'?tex.pearl:tex.wing,.22,.48,aspect==='raven'?0x071429:0), stone=material(0x897d92,tex.wall,.12,.77)
   if(trial>0&&design&&has('wings')){
     plumage.color.set(trial===1?0x5897bd:0x58345d)
@@ -333,9 +363,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   const beads=(group,m,fn,r=.005,n=24)=>{for(let i=0;i<=n;i++)ball(group,m,...fn(i/n),r,r,r,8)}
   const lordScale=id.startsWith('lord_')?3.5:peony?2.92:keeper?2.56:0
   let height=1.53,shade=.52,lift=0,hand,style,face,bindArms,conformSkirt,stancePose,rosePose,downPose,fracture,post,drapePose,motion
-  function lantern(parent,x,y,z,r){
-    const o=joint(parent,x,y,z)
-    o.scale.setScalar(r)
+  function lanternOrnaments(o){
     ball(o,light,0,0,0,.64,.83,.64)
     ball(o,core,0,0,.23,.43,.55,.49)
     for(let i=0;i<8;i++){
@@ -347,12 +375,47 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
       gem(o,gold,0,v*.976,0,.273,1.53)
     }
     gem(o,iris,0,-1.42,0,.126,1.88)
+  }
+  function lantern(parent,x,y,z,r,draw=true){
+    const o=joint(parent,x,y,z)
+    o.scale.setScalar(r)
+    if(draw)lanternOrnaments(o)
     const l=new T.PointLight(energy,r*2.18,r*5.4,1.79)
+    cobraBuild?.lights.push(l)
     o.add(l)
     animations.push((t,p,a)=>{o.rotation.y=t*.4;o.rotation.z=.14*sin(t*3.72)+.27*a;l.intensity=r*(1.9+.36*sin(t*8.4)+a*3)})
+    return o
   }
+  const cobraBatch=cobraBuild?roomSource.cobraBatch:null
+  let cobraSlots
   function cobra(){
     height=1.65;shade=.74
+    const chest=joint(torso,0,.391,-.13)
+    const throat=material(0x81525d,tex.hide,.33,.46,0x26121a)
+    const hood=material(0x881940,tex.hide,.2,.56,0x16000c)
+    const lamp=lantern(chest,0,.422,.388,.098,false)
+    const head=joint(chest,0,1.162,.209),jaw=joint(head,0,-.064,.037)
+    const brow=material(0xffc789,tex.hide,.45,.33)
+    const eyes=sides.map(s=>{
+      const eye=joint(head,s*.134,.016,.213)
+      eye.rotation.set(0,s*.77,s*.36,'YXZ')
+      return eye
+    })
+    animations.push((t,p,a,h,d)=>{
+      chest.rotation.set(.028*sin(2*t)-.49*p+.82*a-.27*h+1.42*d,.091*sin(t*1.3),.088*sin(1.71*t)+.38*d+.21*h)
+      head.rotation.set(.096+.065*sin(3*t)+.25*p-.46*a+.36*d,.08*sin(t*2),.056*cos(t*2.3))
+      jaw.rotation.x=.195+.081*sin(t*4)+.57*p+.44*a+.22*h
+    })
+    if(cobraBatch){
+      const parts=[root,chest,lamp,head,jaw,...eyes]
+      const mats=[scales,throat,hood,darkGold,gold,light,core,iris,blood,ink,brow,ivory]
+      if(cobraBuild.borrowed){
+        // These are immutable joined buffers, not another actor's joints, lights or materials.
+        for(const [p,m,g] of cobraBatch.rows)add(parts[p],mats[m],g)
+        return
+      }
+      cobraSlots={parts,mats}
+    }
     const path=[]
     for(let i=0;i<=40;i++){
       const v=i/40,a=v*3.8*PI+.48,r=.88-v*.56
@@ -365,9 +428,6 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
       return [span*sin(a),.235+.166*i/28,span*cos(a)-.207,.153]
     })
     add(root,scales,sweep(coils,24,89,1,3))
-    const chest=joint(torso,0,.391,-.13)
-    const throat=material(0x81525d,tex.hide,.33,.46,0x26121a)
-    const hood=material(0x881940,tex.hide,.2,.56,0x16000c)
     const bone=[[0,.158,.172,0],[.26,.161,.153,.09],[.47,.143,.168,.167],[.74,.178,.162,.127],
       [.941,.221,.19,.088],[1.14,.197,.144,.153],[1.241,.137,.127,.235]]
     add(chest,scales,rings(bone,36,45,(a,y,w,d,z)=>[w*sin(a),y,z+d*cos(a),a/tau+.5,y*1.7]))
@@ -399,17 +459,14 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
       beads(chest,gold,chain,.011,21)
       trail(chest,gold,chain,.0048)
     }
-    lantern(chest,0,.422,.388,.098)
-    const head=joint(chest,0,1.162,.209),jaw=joint(head,0,-.064,.037)
-    const brow=material(0xffc789,tex.hide,.45,.33)
+    lanternOrnaments(lamp)
     add(head,scales,rings([[-.081,.066,.054,.202],[-.062,.135,.189,.139],[-.032,.162,.233,.105],[.045,.178,.216,.066],
       [.091,.161,.163,.022],[.143,.088,.124,.003],[.154,.012,.01,.001]],40,32))
     ball(head,blood,0,-.062,.167,.133,.024,.17)
     ball(jaw,scales,0,-.021,.116,.134,.047,.183)
     ball(jaw,blood,0,.009,.126,.123,.024,.168)
-    for(const s of sides){
-      const eye=joint(head,s*.134,.016,.213)
-      eye.rotation.set(0,s*.77,s*.36,'YXZ')
+    for(const [i,s] of sides.entries()){
+      const eye=eyes[i]
       ball(eye,ink,0,0,0,.078,.045,.017)
       ball(eye,light,0,0,.01,.054,.025,.015)
       ball(eye,ink,0,0,.023,.006,.022,.004)
@@ -423,11 +480,6 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
       horn(head,gold,[s*.038,.062,.248,.006],[s*.104,.129,.077,.017],[s*.141,.161,-.076,.012],[s*.168,.23,-.179,.0001])
     }
     gem(head,gold,0,.081,.217,.058,1.1);gem(head,light,0,.104,.235,.039,1.22)
-    animations.push((t,p,a,h,d)=>{
-      chest.rotation.set(.028*sin(2*t)-.49*p+.82*a-.27*h+1.42*d,.091*sin(t*1.3),.088*sin(1.71*t)+.38*d+.21*h)
-      head.rotation.set(.096+.065*sin(3*t)+.25*p-.46*a+.36*d,.08*sin(t*2),.056*cos(t*2.3))
-      jaw.rotation.x=.195+.081*sin(t*4)+.57*p+.44*a+.22*h
-    })
   }
 
   function lady(){
@@ -1047,7 +1099,9 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
     // shared temporary topology to a mutable mounted mesh (or remesh output).
     if(geos.length===1&&sharedSheetIndices.has(geos[0].index))
       geos[0].setIndex(geos[0].index.clone())
-    const g=join(geos),rig=geos[0].hizukiRig||part.bindHem?.(g)
+    const g=join(geos)
+    if(cobraBuild&&!cobraBuild.borrowed)cobraBuild.joined.add(g)
+    const rig=geos[0].hizukiRig||part.bindHem?.(g)
     if(remesh){
       meshes.push({name:mat.name,index:g.index,attributes:g.attributes})
       continue
@@ -1062,7 +1116,12 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
     part.add(mesh);materials.add(mat);meshes.push(mesh)
   }
   // Merged inputs can be collected now; live singleton outputs are held by the meshes.
-  batches.clear()
+  // A failed shared build also needs the still-private input buffers for rollback.
+  if(!cobraBuild)batches.clear()
+  if(cobraSlots){
+    cobraBuild.rows=meshes.map(mesh=>[cobraSlots.parts.indexOf(mesh.parent),cobraSlots.mats.indexOf(mesh.material),mesh.geometry])
+    cobraSlots=null
+  }
   if(remesh)return meshes
   const off=scarlet?followScarlet(meshes,full,conformSkirt):
     roomSource&&(id==='lord_1'||id==='lord_2')?linkRoomFallback(id,roomSource,tex,full,meshes):null
@@ -1162,15 +1221,20 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
       if(blow&&low<.05&&d<.05&&entry==null)skin.reel(blow.back,blow.side,blow.twist,blow.late)
     }
   }
+  let cobraReleased=false
   function release(){
-    if(batches45?.released)return
+    if(batches45?.released||cobraReleased)return
+    if(cobraBatch)cobraReleased=true
     if(batches45)batches45.released=true
     fallback?.release()
     off?.()
     skin?.stop()
     for(const skeleton of bound)skeleton.dispose()
     if(batches45)batches45.release(meshes)
-    else for(const mesh of meshes)mesh.geometry.dispose()
+    else if(!cobraBatch||--cobraBatch.owners===0){
+      for(const mesh of meshes)mesh.geometry.dispose()
+      if(cobraBatch)cobraBatch.rows.length=0
+    }
     for(const mat of materials)mat.dispose()
     root.removeFromParent()
   }

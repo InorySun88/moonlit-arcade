@@ -34,7 +34,7 @@ function play(s,n){
 }
 const damage=(b,from=0)=>b.events.slice(from).filter(e=>e.type==='damage'&&e.target!=='player')
 const waves=b=>b.events.filter(e=>e.type==='breach-wave')
-// The second hit of an actual Vortex must find a new instance on wave two,
+// Every hit of an actual Vortex must finish on the selected wave-one actor,
 // without losing unplayed cards, state, heat or the genuine recovery window.
 {
  const s=fight(),b=s.battle
@@ -52,8 +52,9 @@ const waves=b=>b.events.filter(e=>e.type==='breach-wave')
  play(s,'katana_combo')
  assert.equal(b.wave,2);assert.equal(b.turn,1);assert.equal(b.challengeStats.turns,0)
  const hits=damage(b,start)
- assert(hits.some(e=>standing.includes(e.target)))
- assert(hits.some(e=>waves(b)[0].units.some(u=>u.instanceId===e.target)),'remaining hit must land on a new wave')
+ assert.deepEqual(hits.map(e=>[e.target,e.hp,!!e.overkill]),[[standing[1],1,false],[standing[1],0,true]])
+ assert(b.enemies.every(e=>e.hp===e.maxhp))
+ assert(b.events.indexOf(hits.at(-1))<b.events.indexOf(waves(b)[0]))
  assert.deepEqual([waves(b).length,b.enemies.length,s.metrics.kills-before],[1,3,0]);assert(!s.lastBattle)
  for(const pile of ['hand','draw','discard','excluded'])assert.deepEqual(Array.from(b[pile]),Array.from(other[pile]),pile+' also pays the normal card effects, never a free refresh')
  assert(b.heat>heat&&b.comboHits>count);assert.equal(b.cardsPlayed,2)
@@ -66,20 +67,24 @@ const waves=b=>b.events.filter(e=>e.type==='breach-wave')
  assert.equal(k.turn,2);assert(k.events.slice(from).some(e=>e.type==='enemy-windup'),'survivors get ordinary enemy ATB when the player ends')
 }
 // Swallow is one ordinary card with three ALL-enemy impacts. A sufficiently
-// strong build may clear 2 -> 3 -> 4 on its three separate hits in turn one.
+// strong build clears one formation only; all three contacts still play.
 {
  const s=fight(),b=s.battle
  stageHand(s,['katana_swallow','katana_retreat'])
  b.heat=65;const before=s.metrics.kills,cut=b.events.length
  const result=play(s,'katana_swallow')
  const strikes=b.events.slice(cut).filter(e=>e.type==='skill-impact')
- assert.deepEqual(Array.from(strikes,h=>h.targets.length),[2,3,4])
- assert.equal(new Set(strikes.flatMap(h=>h.targets)).size,9)
- assert.deepEqual(Array.from(waves(b),e=>[e.wave,e.turn]),[[2,1],[3,1]])
- assert.equal(result.victory,true);assert.equal(s.lastBattle.gold,108);assert.equal(s.lastBattle.turns,1);assert.equal(s.metrics.kills-before,9)
- assert.equal(b.allDefeated.length,9);assert.equal(new Set(b.resolvedDeaths).size,9)
+ assert.deepEqual(Array.from(strikes,h=>h.targets.length),[2,2,2])
+ assert.equal(new Set(strikes.flatMap(h=>h.targets)).size,2)
+ assert.deepEqual(Array.from(waves(b),e=>[e.wave,e.turn]),[[2,1]])
+ assert.equal(result.reinforcements,true);assert.equal(s.metrics.kills-before,0)
+ assert.equal(b.allDefeated.length,2);assert.equal(new Set(b.resolvedDeaths).size,2)
+ assert(b.enemies.every(e=>e.hp===e.maxhp))
  assert.equal(b.events.slice(cut).filter(e=>e.type==='card-start'&&!e.pursuit).length,1)
+ // The next two independent actions pay once each and finish the remaining waves.
+ for(let w=2;w<=3;w++){G.effect(s,{op:'damage',targetMode:'all',mult:1e5},{source:'player',guaranteedHit:true});if(w===2)assert.equal(b.wave,3);else assert(G.afterAction(s).victory)}
  assert.equal(s.battle,null);assert(!G.victory(s).ok);assert.equal(s.metrics.kills-before,9)
+ assert.equal(b.allDefeated.length,9);assert.equal(new Set(b.resolvedDeaths).size,9);assert.equal(s.lastBattle.gold,108)
 }
 // The player's actual end-turn cannot be swallowed by a reinforcement arriving
 // on a counterattack: the real enemy phase and a single real turn start finish.
@@ -92,8 +97,8 @@ const waves=b=>b.events.filter(e=>e.type==='breach-wave')
  assert(hit>=0&&events.findIndex(e=>e.type==='breach-wave')>hit)
  assert.deepEqual([b.wave,b.turn,b.challengeStats.turns],[2,2,1])
 }
-// A free, independently rolled lash can hit a fresh unit, but a marked
-// victim's harvest does not transfer. The previous target here was index 1.
+// A marked lash can strike its distinct original victim, but additional
+// contacts do not transfer. The previous target here was index 1.
 function artsFight(family,style){
  const s=structuredClone(raw)
  assert(G.dispatch(s,{type:'armWeapon',family}).ok)
@@ -107,10 +112,9 @@ function artsFight(family,style){
  G.loadEnemy(s,1)
  const from=b.events.length;play(s,'arts_briar_7')
  const hits=damage(b,from)
- assert.deepEqual(Array.from(hits,e=>e.target),[selected.instanceId,side.instanceId,b.enemies[0].instanceId])
+ assert.deepEqual(Array.from(hits,e=>e.target),[selected.instanceId,side.instanceId,selected.instanceId])
  assert.equal(b.wave,2);assert.equal(b.enemyIndex,0)
- assert.equal(b.enemies[0].states.find(s=>s.id==='荆棘')?.stacks,1)
- assert(b.enemies.slice(1).every(e=>e.hp===e.maxhp&&!e.states.length))
+ assert(b.enemies.every(e=>e.hp===e.maxhp&&!e.states.length))
 }
 // 莲华 buys the entire chain once; reinforcement cannot repay/reclaim or drop the last hit.
 {
@@ -122,7 +126,7 @@ function artsFight(family,style){
  const ev=b.events.slice(from),payments=ev.filter(e=>e.type==='book-link')
  assert.deepEqual(Array.from(payments,p=>[p.returned,p.vent]),[[2,30]])
  const hits=damage(b,from).filter(e=>e.skillOrigin===name)
- assert.deepEqual(Array.from(hits,e=>e.target),[last.instanceId,b.enemies[0].instanceId])
+ assert.deepEqual(Array.from(hits,e=>e.target),[last.instanceId,last.instanceId])
  assert.deepEqual([b.wave,b.turn,b.heat,b.heatUsed],[2,1,40,30])
  assert.equal(grave.filter(uid=>b.discard.includes(uid)).length,3)
 }
@@ -154,7 +158,7 @@ for(const [family,style,card] of [['katana','oboro','katana_basic'],['greatsword
   if(to===3)stageHand(s,[card])
   const old=b.enemies[0];old.hp=b.hp=1
   const control=structuredClone(s),other=control.battle
-  other.enemies[0].hp=other.hp=999999
+  other.waves=[]
   const start=b.events.length;play(control,card);play(s,card)
   assert.deepEqual([b.turn,b.wave],[1,to],family+' false end-turn')
   for(const k of ['heat','heatUsed','heatCap','cardsPlayed','comboHits','sun','moon','sunTurn','moonTurn','greatCharges','bladeGauge','playerATB'])
@@ -199,7 +203,7 @@ function checkWaveLock(mode){
  const ready=(family,style,monsters,waves,s=structuredClone(body))=>{
   if(mode==='challenge'){
    // A post-chapter save with the corresponding weapon and deck available.
-   s.chapterOneCleared=true;s.friendships.fujino={rank:20,version:2,found:{}}
+   s.chapterOneCleared=true;s.friendships??={};s.friendships.fujino={rank:20,version:2,found:{}}
    for(const id of G.arsenal.presets[style])assert(G.grantCard(s,id).ok,id)
   }
   const preset=G.dispatch(s,{type:'katanaPreset',family,key:style});assert(preset.ok,preset.reason)
@@ -209,6 +213,7 @@ function checkWaveLock(mode){
  }
  function pay(s,card,n=2){
   const b=s.battle;stageHand(s,[card])
+  if(card==='arts_coil_8'){b.heat=70;b.heatUsed=0}
   if(card!==link)return []
   b.heat=n===2?40:15*n;b.heatUsed=0
   const grave=b.draw.splice(-5);b.discard.push(...grave);b.spent.push(...grave)
@@ -216,7 +221,8 @@ function checkWaveLock(mode){
  }
  const book=[['katana','lotus',link],['katana','oboro','katana_combo'],
   ['greatsword','zenith','arts_zenith_2'],['greatsword','lastlight','arts_lastlight_5'],
-  ['hammer','forge','arts_forge_5'],['bow','falcon','arts_falcon_3'],['spear','gale','arts_gale_7']]
+  ['hammer','forge','arts_forge_5'],['bow','falcon','arts_falcon_3'],['spear','gale','arts_gale_7'],
+  ['daggers','twilight','arts_twilight_6'],['whip','coil','arts_coil_8'],['special','prism','arts_prism_5']]
  for(const [family,style,card] of book)for(const phase of ['single','pending','final']){
   const final=phase==='final',s=ready(family,style,final?[one]:[one,two],final?[[one,two]]:phase==='pending'?[[one]]:[]),b=s.battle
   if(final){
@@ -230,8 +236,9 @@ function checkWaveLock(mode){
   const control=structuredClone(s),c=control.battle;c.wave=1;c.waves=[]
   const cut=b.events.length,peerHp=peer.hp;play(control,card);play(s,card)
   const ev=b.events.slice(cut),hits=ev.filter(e=>e.type==='skill-impact'&&e.skillOrigin===card)
-  assert.deepEqual(Array.from(hits,h=>Array.from(h.targets)),[[foe.instanceId]],mode+' '+phase+' '+card)
-  assert.deepEqual(Array.from(damage(b,cut),h=>[h.target,h.hp]),[[foe.instanceId,1]])
+  assert(hits.length&&hits.every(h=>h.targets.length===1&&h.targets[0]===foe.instanceId),mode+' '+phase+' '+card)
+  const contacts=damage(b,cut);assert(contacts.length>1)
+  assert.deepEqual(Array.from(contacts,h=>[h.target,h.hp,!!h.overkill]),[[foe.instanceId,1,false],...contacts.slice(1).map(()=>[foe.instanceId,0,true])])
   assert.equal(peer.hp,peerHp);assert.equal(s.rng,control.rng)
   for(const k of ['heat','heatUsed','cardsPlayed','comboHits','turn','playerATB'])assert.equal(b[k],c[k],k)
   for(const k of ['draw','discard','hand','spent'])assert.deepEqual(Array.from(b[k]),Array.from(c[k]),k)
@@ -243,8 +250,22 @@ function checkWaveLock(mode){
    assert.equal(grave.filter(id=>b.discard.includes(id)).length,3)
   }
  }
- // Once a new formation really arrives, choose its first unit and lock it
- // too. Even identical monster templates in its other slots are not the target.
+ // All eight weapon families and a same-card linked pay sequence must finish
+ // the selected zero-HP victim before any actual incoming actor exists.
+ for(const [family,style,card] of book){
+   const s=ready(family,style,[one],[[two]]),b=s.battle,foe=b.enemies[0],old=foe.instanceId
+   pay(s,card);foe.hp=b.hp=1;G.loadEnemy(s,0)
+   const before=b.events.length,played=play(s,card),events=b.events.slice(before)
+   const hits=damage(b,before),death=events.findIndex(e=>e.type==='enemy-death'),wave=events.findIndex(e=>e.type==='breach-wave')
+   assert(hits.length>1&&hits.every((h,i)=>h.target===old&&(i?h.overkill&&!h.hp&&!h.final&&!h.shield:h.hp===1)),mode+' '+family+' '+card)
+   assert(death>events.indexOf(hits.at(-1))&&wave>death,mode+' '+family+' death/arrival order')
+   assert(played.reinforcements&&b.enemies.every(e=>e.hp===e.maxhp)&&b.turn===1&&b.cardsPlayed===1)
+   assert.equal(b.resolvedDeaths.filter(id=>id===old).length,1)
+   // Next independently paid attack actually owns the new unit, not the corpse.
+   if(card!==link){pay(s,card);const next=b.enemies[0].instanceId,n=b.events.length;play(s,card);assert(damage(b,n).every(h=>h.target===next))}
+ }
+ // The entire paid five-hit 莲华 is locked to the first formation regardless
+ // of how many reinforcements are queued. Cold Continue preserves the new roster.
  for(const intermediate of [0,1,2]){
   const slots=new Map(),memory={getItem:k=>slots.get(k)??null,setItem:(k,v)=>slots.set(k,v)}
   const active=trip(memory);active.begin({newGame:true})
@@ -252,11 +273,10 @@ function checkWaveLock(mode){
   const old=b.enemies[0].instanceId;s.atk=1e5
   pay(s,link,5);const cut=b.events.length;play(s,link)
   const ev=b.events.slice(cut),arrivals=ev.filter(e=>e.type==='breach-wave')
-  const ids=[old,...arrivals.map(e=>e.units[0].instanceId)]
-  assert.equal(arrivals.length,intermediate+1)
-  assert.deepEqual(Array.from(damage(b,cut),h=>h.target),ids);assert.equal(new Set(ids).size,ids.length)
-  assert.deepEqual([b.enemies.length,b.enemies[0].hp,b.enemies[1].hp],[2,0,b.enemies[1].maxhp])
-  assert.deepEqual([b.waves.length,b.turn,b.heatUsed,s.metrics.kills],[1,1,75,0])
+  assert.equal(arrivals.length,1)
+  const hits=damage(b,cut);assert.equal(hits.length,5);assert(hits.every((h,i)=>h.target===old&&(i?!h.hp&&h.overkill:!h.overkill&&h.hp>0)))
+  assert(b.enemies.every(e=>e.hp===e.maxhp))
+  assert.deepEqual([b.waves.length,b.turn,b.heatUsed,s.metrics.kills],[intermediate+1,1,75,0])
   assert.deepEqual(Array.from(ev.filter(e=>e.type==='book-link'),e=>[e.returned,e.vent]),[[5,75]])
   const [slot,pre]=[...slots][0];assert(active.save());assert.equal(slots.get(slot),pre)
   assert(!JSON.parse(pre).state.battle)
@@ -264,7 +284,7 @@ function checkWaveLock(mode){
   slots.set(slot,legacyBattleFixture(pre,s));const resumed=trip(memory);assert(resumed.saved);resumed.begin();assert(resumed.legacyBattle)
   const next=resumed.state.battle
   assert.deepEqual([next.wave,next.enemyIndex,next.heatUsed,...next.hand],[b.wave,b.enemyIndex,b.heatUsed,...b.hand])
-  assert.equal(next.enemies[1].instanceId,b.enemies[1].instanceId)
+  assert.deepEqual(Array.from(next.enemies,e=>e.instanceId),Array.from(b.enemies,e=>e.instanceId))
  }
  // A missing target cannot spawn the next wave on its own; ordinary victory
  // still handles the empty formation. The bound target never follows its slot.
@@ -273,7 +293,7 @@ function checkWaveLock(mode){
   const bound=structuredClone(s),z=bound.battle,cut=z.events.length
   z.enemies[0].hp=z.hp=1
   G.effect(bound,{op:'damage',mult:10,hits:3,boundTarget:old},{source:'player'})
-  assert.deepEqual(Array.from(damage(z,cut),h=>h.target),[old]);assert.equal(z.wave,2)
+  assert.deepEqual(Array.from(damage(z,cut),h=>h.target),[old,old,old]);assert.equal(z.wave,2)
   assert(z.enemies.every(e=>e.hp===e.maxhp&&!e.spearMarks))
   b.enemies[0].hp=b.hp=0
   const at=b.events.length,rng=s.rng
@@ -281,24 +301,49 @@ function checkWaveLock(mode){
   assert.deepEqual([b.events.length,b.wave,s.rng],[at,1,rng])
   assert(G.afterAction(s).reinforcements);assert.equal(b.wave,2)
  }
- // Random-per-hit and the falcon school's explicitly chasing arrows retain
- // their distinct same-wave behaviour even with reinforcements queued.
+ // Explicit random-each targets remain distinct same-wave recipients,
+ // whereas the falcon paid attack's own arrows continue on the old target.
  {
   const s=ready('bow','falcon',[one,two],[[one]]),b=s.battle
   const random=structuredClone(s),z=random.battle,ids=Array.from(z.enemies,e=>e.instanceId)
   for(const e of z.enemies)e.hp=1
   G.loadEnemy(random,0);const from=z.events.length
-  G.effect(random,{op:'damage',mult:1e3,targetMode:'random_each',hits:2},{source:'player'})
-  assert.deepEqual(Array.from(damage(z,from),h=>h.target).sort(),ids.sort());assert.equal(z.wave,2)
+  G.effect(random,{op:'damage',mult:1e3,targetMode:'random_each',hits:4},{source:'player'})
+  const randomHits=damage(z,from);assert.deepEqual(Array.from(randomHits.slice(0,2),h=>h.target).sort(),ids.sort());assert(randomHits.slice(2).every(h=>h.overkill&&h.target===randomHits[1].target&&!h.hp));assert.equal(z.wave,2);assert(z.enemies.every(e=>e.hp===e.maxhp))
   const [foe,peer]=b.enemies;foe.hp=1;peer.hp=peer.maxhp=1e5;G.loadEnemy(s,0)
   b.arrows=Array(3).fill({id:'arts_falcon_2',power:84});b.heat=20
   stageHand(s,['arts_falcon_4']);const cut=b.events.length;play(s,'arts_falcon_4')
-  assert.deepEqual(Array.from(damage(b,cut),h=>h.target),[foe.instanceId,peer.instanceId,peer.instanceId])
+  assert.deepEqual(Array.from(damage(b,cut),h=>h.target),[foe.instanceId,foe.instanceId,foe.instanceId])
   assert.equal(b.wave,1)
  }
 }
 for(const mode of ['challenge','all-cards'])checkWaveLock(mode)
-console.log('Same-wave target locks, true reinforcement handoff, weapon heat/gauges/piles, one payout, actual end-turn and save/Continue passed.')
+ // A lethal death reaction is deliberately injected as a content rule:
+ // it happens exactly once after all eight contacts, defers the wave, and
+ // settles defeat through the actual journey persistence path.
+ for(const mode of ['challenge','all-cards']){
+   const memory=new Map(),storage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}
+   const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221,mode)
+   trip.begin({newGame:true});const s=trip.state
+   s.chapterOneCleared=true;s.friendships??={};s.friendships.fujino={rank:20,version:2,found:{}}
+   for(const id of G.arsenal.presets.oboro)if(mode==='challenge')assert(G.grantCard(s,id).ok,id)
+   assert(G.dispatch(s,{type:'katanaPreset',key:'oboro',family:'katana'}).ok)
+   assert(G.startBattle(s,{zone:0,node:8,type:'战斗',monsters:['mob_0_0'],waves:[['mob_0_1']]}).ok)
+   const b=s.battle,e=b.enemies[0];e.hp=1;e.deathEffects=[{op:'damage_player',amount:10000000}]
+   G.loadEnemy(s,0);stageHand(s,['katana_combo'])
+   const r=trip.dispatch({type:'play',index:0}),ev=r.events;assert(r.ok)
+   const hits=ev.filter(h=>h.type==='damage'&&h.target===e.instanceId)
+   assert.equal(hits.length,2);assert.equal(hits[0].hp,1);assert(hits[1].overkill&&!hits[1].hp)
+   assert.equal(ev.filter(h=>h.type==='enemy-death').length,1)
+   assert.equal(ev.filter(h=>h.skillId==='death-effect').length,1)
+   assert(ev.findIndex(h=>h.type==='enemy-death')>ev.indexOf(hits.at(-1)))
+   assert(!ev.some(h=>h.type==='breach-wave'));assert(s.gameOver);assert.equal(trip.receipt.outcome,'lose')
+   assert(!JSON.parse([...memory.values()][0]).state.battle,'no mid-combat persistent payload')
+ }
+
+console.log('Full-card target locks, deferred reinforcement handoff, weapon heat/gauges/piles, one payout, actual end-turn and save/Continue passed.')
 
 // The same CI gate also checks the 3D arrival, including contacts after a multi-wave AoE.
 await import('./check-wave-entry.mjs')
+await import('./check-burial-wave.mjs')
+await import('./check-shadow-impact.mjs')

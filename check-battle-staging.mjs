@@ -42,7 +42,7 @@ if(process.argv.includes('--footing')){
   else if(key?.includes('/retarget-clear-'))checkThunderRetargetClearance(footingOpts,key)
   else if(key?.includes('/settlement-'))checkLiveSettlementFooting(footingOpts,key)
   else if(key?.startsWith('camera/'))checkOpeningActionLens(footingOpts,(await import('./dist/practice.js')).practice,key)
-  else checkDuelTravel(footingOpts,key)
+  else await checkDuelTravel(footingOpts,key)
   process.exit(0)
 }
 // `as`: the rules play one card and the stage shows another. Some finishers only follow others.
@@ -424,9 +424,11 @@ await checkThunderFooting({G,createJourney,world,map:buildMap(area),...theatre,p
 await checkThunderBowContinuation({G,createJourney,world,map:buildMap(area),...theatre,motion})
 
 // Outside the katana suite, exercise a physical flank and a through-cut in the default gate.
-checkDuelTravel(footingOpts,'all-cards/arts_lastlight_3')
+await checkDuelTravel(footingOpts,'all-cards/arts_lastlight_3')
 await yieldBetweenCases()
-checkDuelTravel(footingOpts,'challenge/arts_bells_3')
+await checkDuelTravel(footingOpts,'challenge/arts_bells_3')
+await yieldBetweenCases()
+await checkDuelTravel(footingOpts,'all-cards/arts_swarm_10')
 await yieldBetweenCases()
 
 // Effective borrowed attacks and rejected copies have different physical semantics.

@@ -846,13 +846,20 @@ export async function runFujinoGuidance(){
       // enemies; the healthy bystander has not taken stray finisher damage.
       if(last&&family==='spear')assert.deepEqual(Array.from(b.enemies,e=>[e.hp,e.spearMarks||0]),[[83,2],[0,0],[31,2]])
       const wave=b.wave,from=b.events.length
-      const locked=family==='spear'&&id==='arts_relay_9'&&!last?[b.enemies[target].instanceId,b.enemies[0].hp]:null
+      const locked=family==='spear'&&id==='arts_relay_9'&&!last?[b.enemies[target].instanceId,b.enemies[0].hp,b.enemies[target].hp]:null
       const marked=family==='spear'&&last?[b.enemies[0].instanceId,b.enemies[2].instanceId]:null
       assert(j.dispatch({type:'play',index}).ok)
       if(locked){
         assert.equal(b.wave,wave)
         assert.equal(b.enemies[0].hp,locked[1])
-        assert.deepEqual(Array.from(b.events.slice(from).filter(e=>e.type==='damage'),e=>e.target),[locked[0]])
+        const events=b.events.slice(from),contacts=events.filter(e=>e.type==='damage')
+        // All four already-paid finisher contacts belong to the original
+        // target, even after the first hit drops its HP to zero.
+        assert.deepEqual(Array.from(contacts,e=>e.target),Array(4).fill(locked[0]))
+        assert.equal(contacts[0].hp,locked[2]);assert(!contacts[0].overkill)
+        assert(contacts.slice(1).every(e=>e.overkill&&e.hp===0&&e.final===0&&e.shield===0))
+        const deaths=events.filter(e=>e.type==='enemy-death'&&e.target===locked[0])
+        assert.equal(deaths.length,1);assert(events.indexOf(deaths[0])>events.indexOf(contacts.at(-1)))
       }
       if(last){
         assert.equal(b.turn,1);assert.equal(b.wave,wave+1);assert.equal(j.state.metrics.kills,firstKills)
@@ -861,8 +868,15 @@ export async function runFujinoGuidance(){
         assert(!events.slice(arrival+1).some(e=>e.type==='damage'),'no leftover thorn harvest or bound spears hit the next wave')
         assert(b.enemies.every(e=>e.hp===e.maxhp&&!e.spearMarks&&!e.states.length))
         if(family==='spear'){
-          assert.deepEqual(Array.from(events.slice(0,arrival).filter(e=>e.type==='damage'),e=>[e.target,e.hp,!!e.follow]),
-            [[marked[0],83,false],[marked[1],31,true]],'main thrust and bound detonation independently clear the old formation')
+          const contacts=events.slice(0,arrival).filter(e=>e.type==='damage')
+          assert.deepEqual(Array.from(contacts,e=>[e.target,e.hp,!!e.follow,!!e.overkill]),
+            [[marked[0],83,false,false],[marked[0],0,true,true],[marked[0],0,true,true],
+             [marked[1],31,true,false],[marked[1],0,true,true]],
+            'both bound spear groups complete on their original victims; the two actual hits clear the old formation')
+          assert(contacts.filter(e=>e.overkill).every(e=>e.final===0&&e.shield===0))
+          const deaths=events.filter(e=>e.type==='enemy-death'&&marked.includes(e.target))
+          assert.equal(deaths.length,2);assert.equal(new Set(deaths.map(e=>e.target)).size,2)
+          assert(deaths.every(e=>events.indexOf(e)>events.indexOf(contacts.at(-1))))
           assert(b.pulled,'the real detonation still counts as a weapon switch')
         }
         saved.set(key,legacyBattleFixture(saved.get(key),j.state))

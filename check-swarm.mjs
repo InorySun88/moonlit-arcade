@@ -60,7 +60,7 @@ export function checkSwarm(ctx){
   }
   {
     const q=arena(['蝶葬'],{sun:100,moon:100,heat:40});q.b.enemies[0].hp=q.b.hp=1
-    const {hits}=q.cast(q.hand[0]);assert.equal(hits.length,1);assert.equal(hits[0].raw,290);assert(q.b.hand.includes(q.hand[0]));assert.match(G.combos.reason(q.s,cards[names['蝶葬']]),/日炎和月华/)
+    const {hits}=q.cast(q.hand[0]);assert.equal(hits.length,10);assert(hits.slice(1).every(h=>h.overkill&&!h.hp&&!h.final));assert.equal(hits[0].raw,290);assert(q.b.hand.includes(q.hand[0]));assert.match(G.combos.reason(q.s,cards[names['蝶葬']]),/日炎和月华/)
   }
   {
     const q=arena(['归蝶','双曙','月牙'],{sun:100,moon:100});const [c,...returned]=q.hand

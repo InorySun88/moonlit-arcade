@@ -5,6 +5,7 @@ import {inCombo} from './combos.js'
 import {emblems} from './rules/resonance.js'
 import {createFoe} from './foes.js'
 import {reflection,mirrorParty} from './mirror-actors.js'
+import {shadowPhases} from './shadow-clock.js'
 import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,formName,choreography,closing,drawLength,gesture} from './strikes.js'
 import {compose,steps,K,stances} from './kata.js'
@@ -21,6 +22,15 @@ import {partnerStage} from './partner-combat-film.js'
 import {partners} from './rules/partner-ultimates.js'
 
 const rest={kind:'idle',span:Infinity}
+// Both 301-sample tracks are only needed when she fights with daggers.
+let burialAsset
+function prepareBurial(){
+  return burialAsset??=import('./burial.js').catch(error=>{
+    burialAsset=null
+    console.warn('蝶葬演出载入失败',error)
+    return null
+  })
+}
 const contractId=id=>id?.startsWith('boss_')?id.slice(5):''
 const summonedBy=id=>contractId(catalog.cards[id]?.summonOwner)
 const special=/^boss_|swallow|raikiri|leap|senba|gesshoku|mumyo|oborozuki|danchou|isshin|_crown|_blaze|_dawn|_moon|thunder/
@@ -77,7 +87,8 @@ function stageArrival(a,center){
   if(a.lift>0||a.style?.flying)a.root.position.y+=.28*back
   else if(a.id==='mob_0_0')a.root.position.x+=side*.085*Math.sin(3*Math.PI*q)*Math.sin(Math.PI*q)
 }
-// A clone volley runs alongside the body, without adding extra swings to its animation.
+// Score each already-committed presentation event separately. Never reroll a
+// hit or apply damage here, including zero-HP visual follow-through.
 function mirrorBeats(c){
   const echo=c.repeat
   if(echo){
@@ -87,22 +98,45 @@ function mirrorBeats(c){
     if(echo.hits.length){score(echo);compose(echo)}
     else echo.span=c.span
   }
-  if(c.sync)c.label='同步出手 · 分身 ×'+c.sync.length
+  const burial=c.stage?.routine.burial&&c.sync
+  if(c.sync)c.label='追击 · 分身 ×'+c.sync.length
   if(!c.shadows)return
-  const grouped=new Map()
-  for(const hit of c.shadows){
-    const wave=(c.sync?c:echo)?.hits.find(h=>h.target===hit.target&&h.hit===hit.hit)
-    const at=hit.refund?c.last:wave?wave.at*(c.sync?1:c.span/echo.span):c.impact
-    const key=hit.target+'/'+at+'/'+!!hit.refund
-    const prior=grouped.get(key)
-    if(!prior)grouped.set(key,{...hit,at,voices:1})
-    else{
-      prior.voices++
-      for(const k of ['hp','shield','final','violet'])prior[k]=(prior[k]||0)+(hit[k]||0)
-      Object.assign(prior,{combo:hit.combo,violetLeft:hit.violetLeft,oboroMarks:hit.oboroMarks})
+  const scoreHits=(c.sync?c:echo)?.hits||[],ids=c.sync||echo?.clones||[]
+  const scale=!c.sync&&echo?.span?c.span/echo.span:1
+  const phases=c.shadowPhases=shadowPhases(scoreHits.map(h=>({at:h.at*scale})),c.span)
+  const byHit=new Map()
+  for(const h of scoreHits){
+    const key=h.target+'/'+h.hit
+    if(!byHit.has(key))byHit.set(key,[])
+    byHit.get(key).push(h)
+  }
+  const ordinals=new Map()
+  const shadows=c.shadows.map(hit=>{
+    const key=hit.target+'/'+hit.hit,sourceKey=key+'/'+hit.shadow
+    const n=ordinals.get(sourceKey)||0
+    if(hit.shadow)ordinals.set(sourceKey,n+1)
+    const row=byHit.get(key),wave=row&&row[Math.min(n,row.length-1)]
+    const index=ids.indexOf(hit.shadow),shadowIndex=index+1
+    let at=hit.refund?c.last:wave?wave.at*scale:c.impact
+    if(burial&&wave&&shadowIndex){
+      const {echoStart,echoGap}=c.stage.marks[wave.step].b
+      at=(echoStart+index*echoGap)/30
+    }else if(shadowIndex)at=Math.min(c.span,at+phases[index])
+    return {...hit,at,step:wave?.step,shadowIndex,sourceFrame:burial&&wave?Math.round(wave.at*30):undefined}
+  })
+  c.impacts=[...c.hits.map(h=>({...h,volley:true})),...shadows].sort((a,b)=>a.at-b.at)
+  // Only these counters are presentation-ordered; HP/shield/target remain the
+  // values in each original event. A real simultaneous multi-target contact
+  // stays on the same timestamp.
+  let combo
+  const wards=new Map()
+  for(const h of c.impacts){
+    if(h.combo!=null){combo??=h.combo;h.combo=combo++}
+    if(h.violet){
+      h.violetLeft=(wards.get(h.target)??h.violetLeft+h.violet)-h.violet
+      wards.set(h.target,h.violetLeft)
     }
   }
-  c.impacts=[...c.hits.map(h=>({...h,volley:true})),...grouped.values()].sort((a,b)=>a.at-b.at||a.combo-b.combo)
 }
 // Keep event order and per-hit damage. The engine may replace the battle on the last hit.
 const riseSpan=(form,seconds=1)=>form==='dying'?1.27*seconds+.37:.91*seconds
@@ -299,7 +333,7 @@ export function cues(events,action,lord,actors,guest,staged=true){
     }
     if(strike&&!clip.magic){
       score(clip)
-      if(!guest&&!(staged&&direct(clip)))compose(clip)
+      if(!guest&&!((staged||clip.effect==='arts_swarm_10')&&direct(clip)))compose(clip)
     }
     else{
       clip.impact=kind==='status'?.047:(contractId(id)||summonedBy(id)) ? .566:clip.stance||id==='katana_sheathe'?.382:strike?.258:.522
@@ -378,6 +412,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   const carried=()=>s().battle?.arm||G.arsenal.equipped(s())
   function equip(style){
     const family=style?(catalog.arsenal.styles[style]?.family||'katana'):carried()
+    if(family==='daggers'&&!trip.actor)prepareBurial()
     blade.equip(family,emblems[style]?.[1]||weaponColors[family]||weapon)
     poise=null;latched=false
     if(style&&active&&actors.size)placeEnemies()
@@ -716,6 +751,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     retreat=.379
   }
   function first(){
+    if(clip.burial){
+      clip.burial.dispose()
+      hero.root.visible=shadow.visible=true
+    }
     if(clip.lost){
       for(const id of clip.lost)clones.delete(id)
       party.set([...clones])
@@ -757,6 +796,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(clip.switchTo)stageBowSwap(clip)
     if(clip.kind==='strike')prepareStrike(clip)
+    if(clip.stage?.routine.burial){
+      const rig=hero.root.getObjectByName('YinlingRig')?.parent
+      const foe=actors.get(clip.hits[0]?.target)
+      if(rig&&foe){
+        const take=clip
+        take.loadingBurial=prepareBurial().then(asset=>{
+          if(clip===take&&asset)take.burial=asset.stageBurial(scene,rig,foe,home,home===world.stages[2],take)
+        }).catch(error=>console.warn('蝶葬使用双刀基础动作',error)).finally(()=>{take.loadingBurial=null})
+      }
+    }
     if(['enemy','turn','warning','rise','cooling'].includes(clip.kind)){
       if(!planted&&!bowHold)withdraw()
       // A same-turn shield is a cue, not a landing. Keep each staged actor's
@@ -1071,6 +1120,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(clip.kind==='partner')ui.partnerView(false)
     hero.stopFlourish?.()
     stopRescue()
+    clip.burial?.dispose()
     clip.preview?.dispose()
     const again=trip.style&&nextOpponent
     bridge?.release();bridge=null
@@ -1359,12 +1409,36 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
     }
   }
+  // Resolve in the current actor roster, never from the selected enemy index
+  // or from the attack VFX point. localToWorld includes the cinematic mark,
+  // actor scale, recoil and elevation (including for non-humanoid enemies).
+  const headScale=V(),footAt=V()
+  function damageCenter(id,out,crown){
+    const a=actors.get(id)
+    if(!a||a.gone||!a.root.visible||!a.root.parent)return null
+    // A rig exposing a true head marker follows the animated head. The
+    // authored height is the corresponding crown for procedural creatures.
+    if(typeof a.eyes==='function'||a.face?.isObject3D){
+      // Some imported rigs put their face origin at the mesh's feet. Use the
+      // actual eye/face coordinate shared with their authored camera shot.
+      if(typeof a.eyes==='function')a.eyes(out)
+      else a.face.localToWorld(out.set(0,163,3))
+      out.y+=.19*a.root.getWorldScale(headScale).y
+    }else a.root.localToWorld(out.set(0,a.height+.07,0))
+    // Follow the real framed actor, not the screen centre: the middle of
+    // its current silhouette comes from its animated crown and world-space foot.
+    crown?.copy(out)
+    return out.lerp(a.root.getWorldPosition(footAt),.46)
+  }
   function update(t,dt,speed=1){
     // Present the reward first. An immediate Continue uses close() as usual.
     if(rewardFrames&&!--rewardFrames)retireRewardModels()
-    let delta=dt*speed
+    let delta=clip.loadingBurial?0:dt*speed
     const staged=clip.kind==='strike'&&clip.stage||null
+    const burial=staged?.routine.burial
     if(staged&&motion.checked)delta*=tempo(clip,age)
+    // Shield impacts must not pause the continuous ten-second shot.
+    if(burial)freeze=0
     if(freeze>0){
       const pause=min(delta,freeze)
       freeze-=pause
@@ -1374,19 +1448,20 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     // Time already spent after contact counts towards hit stop.
     const impacts=clip.impacts||clip.hits
     const nextImpact=impacts?.[clip.cursor]
-    // A single card may strike several different waves. Start the approach
-    // as soon as the outgoing hits have played; its next contact waits only
-    // if the new party has not reached its marks. Never replay the card.
+    // An automatic turn may contain separate cards on different waves. Start
+    // the approach after the outgoing card and keep the defensive wait until
+    // the recipient has reached its mark. Never replay a paid action.
     if(arrivals.size&&nextImpact)showArrival(nextImpact.target)
     const wait=entry?max(0,entry.span-entry.time):0
     const contactAt=clip.kind==='strike'&&!clip.magic||clip.kind==='assist'||clip.kind==='enemy'?nextImpact?.at:0
     const step=entry&&nextImpact?min(delta,max(0,nextImpact.at-age)+max(0,delta-wait)):delta
-    const overrun=speed<=1&&contactAt>age?max(0,age+step-contactAt):0
+    const overrun=!burial&&speed<=1&&contactAt>age?max(0,age+step-contactAt):0
     if(overrun)delta-=overrun
     advanceEntry(delta)
     clock+=delta;age=overrun?contactAt:age+step
     // Repeated 1/30 s updates can land a fraction of a nanosecond short of the hit.
     if(contactAt>age&&contactAt-age<1e-9)age=contactAt
+    if(burial&&clip.span-age<1e-9)age=clip.span
     const k=clip.kind,span=clip.span,q=clamp(age/span)
     if(k==='cooling')ui.cooling?.(lerp(clip.thermal.from,clip.thermal.to,q))
     const portrait=k==='portrait',isMe=clip.source==='player'||!!clip.assistant,attack=k==='strike',enemy=k==='enemy'
@@ -1399,8 +1474,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const intro=k==='intro'?1-fade(q,.18,1):0
     // The guest switches off a selected mirror even on her untargeted opener.
     if((!locked||clip.ally)&&s().battle)selected=s().battle.enemyIndex
-    const targetId=clip.groundTarget||clip.hits?.[0]?.target||clip.hopMark||clip.target
+    // Keep the physical strike path and frame the actual cinematic recipient.
+    // A completed card owns this actor even after its health has reached zero.
+    const burialTarget=clip.burial&&(nextImpact?.target||impacts?.at(-1)?.target)
+    const targetId=burialTarget||clip.groundTarget||clip.hits?.[0]?.target||clip.hopMark||clip.target
     const foe=actors.get(targetId)||actors.get(s().battle?.enemies?.[selected]?.instanceId)||actors.values().next().value
+    if(clip.burial)clip.burial.frame(foe)
     const cover=clip.assistant==='juzo'&&foe,ally=clip.ally&&foe&&guide?.ready
     const source=actors.get(clip.source)
     const firstAt=clip.impact||.41,lastAt=clip.last||.42
@@ -1480,7 +1559,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(finish&&!!clip.detail!==detail){clip.detail=detail;ui.insert?.(detail)}
     const solo=detail||cutIn&&isMe
     for(const a of actors.values()){
-      const hide=solo||ally&&a.image
+      const hide=solo||ally&&a.image||clip.burial&&a!==foe
       if(hide&&a.root.visible){a.hiddenForCut=true;a.root.visible=a.shadow.visible=false}
       if(!hide&&a.hiddenForCut){a.hiddenForCut=false;a.root.visible=a.shadow.visible=!a.gone}
     }
@@ -1516,6 +1595,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(ending)model.rotation.y=.604-.166*retained
     model.visible=(!summon||!!contract)&&!landingCut&&!riseCut&&!ally
     shadow.visible=!landingCut&&!riseCut&&!ally
+    if(clip.burial)model.visible=shadow.visible=false
     let vine=null
     if(echo){
       echo.root.visible=(!!contract||!!summon&&!pov)&&!landingCut&&!riseCut&&!ally
@@ -1676,8 +1756,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         }
       }
       while(!entry&&clip.cursor<impacts.length&&impacts[clip.cursor].at<=age){
-        // Equal-time AoE impacts may straddle a wave boundary. Leave the
-        // cursor intact; the next frame stages that roster before its hit.
+        // Never display a contact before its recipient has actually arrived.
+        // Keep this defensive guard even for older or scripted event streams.
         if(arrivals.has(impacts[clip.cursor].target))break
         const h=impacts[clip.cursor++]
         const a=actors.get(h.target)
@@ -1697,6 +1777,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           point.z+=friendly?(pov?-1.13:-.11):impactDepth(h)
         }
         point.x+=friendly?(pov?.109:.037):finish?[-.34,.29,.04][h.step]||0:impactX
+        if(clip.burial&&a?.root.parent===clip.burial.mark)point.applyMatrix4(clip.burial.mark.matrixWorld)
         if(blocked){
           a.blockAt=clock;shake=.016;freeze=.037
           if(a.frame&&!h.hp)a.post.hit(clock,.38)
@@ -1710,10 +1791,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           }
         }
         const beat=staged&&!friendly&&!h.shadow&&!h.refund?staged.marks.find(m=>m.hit===h.step):null
-        if(beat&&!h.follow&&(miss||h.type==='damage'))(staged.reeling??=new Map()).set(a.key,!miss&&(h.hp>0||h.shield>0||h.violet>0))
+        if(beat&&!h.follow&&(miss||h.type==='damage'))(staged.reeling??=new Map()).set(a.key,!miss&&(h.hp>0||h.shield>0||h.violet>0||h.overkill))
         // Start the dip on the delivered hit only. A real slam already grounded this
         // actor above; misses, healing, zero effect and follow-up echoes cannot drive it.
-        if(beat&&!h.follow&&h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0)){
+        if(beat&&!h.follow&&h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0||h.overkill)){
           if(beat.drives&&a.airborne)(staged.driven??=new Map()).set(a.key,age)
           staged.landed=[...staged.landed||[],{key:a.key,hit:beat.hit}]
           strikeMark(a,beat,point,facing,staged)
@@ -1723,7 +1804,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         if(k==='status'&&buffs[h.target]?.[h.skillId])boost(h.target,h.skillId,h.hp,true)
         if(h.shadow||h.refund){
           point.y+=.29
-          fx.flourish(point,'mirror',color,-1,true,h.angle,.8)
+          if(!clip.burial||h.refund)fx.flourish(point,'mirror',color,-1,true,h.angle,.8)
         }else if(!miss){
           fx.bang(point,beat?.b.tint??color,heavy,heal?'floor':parry||h.shield?'ward':false)
           if(!parry&&!heal&&!clip.pierce&&!finish&&k!=='status'&&!blocked&&!beat){
@@ -1737,7 +1818,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
             else if(!beat)fx.shock(point,tone,clip.ultimate)
           }
         }
-        if(!heal&&!miss&&h.hp){
+        if(!heal&&!miss&&(h.hp||h.overkill)){
           if(friendly)readyAt=clock+.32
           else{
             a.recoil=clock+.311
@@ -2217,9 +2298,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       camera.rotateZ(bank)
     }
     if(clip.preview?.draw(age,camera,shadow,contactPoint,motion.checked)&&foe)foe.recoil=clock+.311
+    // first() restores the normal actors before this frame reaches the renderer.
+    if(clip.burial&&age<span)depth=clip.burial.draw(age,camera,motion.checked)
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     const earlyFrame=firstGroundShot||ordinaryStageLens&&!!shot
-    if((realRearShot||earlyFrame||exitLens)&&rearFrame(rearWideFov,flankWeight,(earlyFrame||exitLens) ? .875 : undefined,exitLens)){
+    if(!clip.burial&&(realRearShot||earlyFrame||exitLens)&&rearFrame(rearWideFov,flankWeight,(earlyFrame||exitLens) ? .875 : undefined,exitLens)){
       lensAt.pos.copy(camera.position);lensAt.target.copy(target);lensAt.fov=camera.fov
     }
     // Sample the same clock as the pose, including hit stop, pause and battle speed.
@@ -2241,7 +2324,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       point.project(camera)
       rift.set((point.x+1)*.5,(point.y+1)*.5,detail?age-closing.click:t0,detail?-1:drift?1:.24)
     }
-    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov)
+    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov,!!clip.burial,damageCenter,clock,Math.max(0,Math.min(delta,age-hit.at)))
+    ui.numberFrame?.(damageCenter,clock)
     if(clip.family==='special'&&motionPose&&foe){
       // A staged beat may tint its comet, throw it higher (loft) or do without one.
       const comet=staged?.marks.find(m=>m.hit===motionPose.step)?.b.comet
@@ -2268,7 +2352,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       else if(drift&&!pov&&age>.08&&(spin||clip.dive))lit=.48
     }
     // The lash draws its own light.
-    if(staged)lit=blade.family==='whip'?0:tracing(clip,age)
+    if(staged)lit=clip.burial||blade.family==='whip'?0:tracing(clip,age)
     const edge=enemy&&source?.blade
     if(edge&&source.id==='secret_8_3'){
       edge.light=0

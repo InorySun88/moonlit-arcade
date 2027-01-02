@@ -302,3 +302,4 @@ console.log('Same-wave target locks, true reinforcement handoff, weapon heat/gau
 
 // The same CI gate also checks the 3D arrival, including contacts after a multi-wave AoE.
 await import('./check-wave-entry.mjs')
+await import('./check-burial-wave.mjs')

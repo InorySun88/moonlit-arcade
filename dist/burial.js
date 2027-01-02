@@ -718,16 +718,26 @@ export function stageBurial(scene,rig,foe,x,court,clip){
   root.rotation.y=PI
   root.scale.setScalar(size)
   root.position.set(x,.006,court?0:.32)
-  const height=foe.lordScale?1.92:1.24
-  const scale=height*size/(foe.height*foe.root.scale.y)
-  mark.scale.setScalar(scale)
-  mark.position.copy(root.position).addScaledVector(foe.home,-scale)
-  mark.position.z-=size*(foe.lordScale?.28:0)
-  mark.add(foe.root,foe.shadow)
+  // The cut borrows these scene nodes. Wave replacement may release either
+  // one before the shot ends; never reattach an object we no longer own.
+  function restore(){
+    while(mark.children.length)scene.add(mark.children[0])
+  }
+  function frame(a){
+    if(!a||a.root.parent!==scene||a.shadow.parent!==scene)return
+    restore()
+    const height=a.lordScale?1.92:1.24
+    const scale=height*size/(a.height*a.root.scale.y)
+    mark.scale.setScalar(scale)
+    mark.position.copy(root.position).addScaledVector(a.home,-scale)
+    mark.position.z-=size*(a.lordScale?.28:0)
+    mark.add(a.root,a.shadow)
+    mark.updateMatrixWorld(true)
+  }
   scene.add(root,mark)
-  mark.updateMatrixWorld(true)
+  frame(foe)
   return {
-    mark,
+    mark,frame,
     draw(age,camera,motion){
       shot.draw(age*30)
       if(!motion){
@@ -742,7 +752,7 @@ export function stageBurial(scene,rig,foe,x,court,clip){
       return size*cam.position.distanceTo(focus)
     },
     dispose(){
-      scene.add(foe.root,foe.shadow)
+      restore()
       mark.removeFromParent()
       shot.dispose()
     }

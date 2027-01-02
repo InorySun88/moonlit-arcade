@@ -1,0 +1,95 @@
+// Use the same journey, real card dispatch, duel and shipped rig as normal combat.
+// The scene graph is the contract: a released opponent must never reappear.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import * as T from './dist/vendor/three.js'
+import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
+import {playableYinling} from './dist/yinling-model.js'
+import {buildMap} from './dist/area.js'
+import {loadTestRules} from './load-test-rules.mjs'
+const read=f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
+loadTestRules(read)
+const {G,createJourney}=await import('./dist/rpg.js'),{createDuel}=await import('./dist/duel.js')
+globalThis.document??={querySelector:()=>null}
+globalThis.self??=globalThis
+globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
+const world=JSON.parse(read('rules/world-map.json')),map=buildMap(JSON.parse(read('area.json'))),noop=()=>{}
+for(const file of ['Yinling-Field','Yinling']){
+ const glb=readFileSync(new URL('./dist/art/yinling/'+file+'.glb',import.meta.url))
+ const skin=await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.byteLength),'')
+ const scene=new T.Scene(),hero=playableYinling(skin)
+ scene.add(hero.root)
+ const camera=new T.PerspectiveCamera(46,16/9,.035,180)
+ const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})
+ const duel=createDuel({scene,hero,tex,camera,motion:{checked:true},trip:createJourney(world,map,null,221,'all-cards'),
+   distance:{valueAsNumber:16/9},world:{stages:[172,268]},lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})
+ for(const how of ['complete','skip','same','early']){
+  const label=file+'/'+how,transition=how==='complete'||how==='skip'
+  let writes=0
+  const disk=new Map(),storage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>{writes++;disk.set(k,v)},removeItem:k=>disk.delete(k)}
+  const j=createJourney(world,map,storage,221,'all-cards')
+  j.begin();const s=j.state;G.awardXP(s,1e7)
+  assert(G.dispatch(s,{type:'armWeapon',family:'daggers'}).ok)
+  assert(G.dispatch(s,{type:'katanaPreset',key:'swarm',family:'daggers'}).ok)
+  const ctx=transition?{zone:0,node:637,type:'战斗',roaming:true,fieldPostAmbush:true,monsters:[{id:'mob_0_0'}],waves:[['mob_0_2','mob_0_1','mob_0_0']]}:
+    {zone:0,node:4,type:'战斗',monsters:['court_thread','court_tide']}
+  assert(G.startBattle(s,ctx).ok);const b=s.battle,oldId=b.enemies[0].instanceId
+  Object.assign(b,{heat:120,heatCap:300,sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
+  for(const e of b.enemies)e.hp=e.maxhp=1e5
+  if(how!=='same')b.enemies[0].hp=1
+  G.loadEnemy(s,0)
+  b.draw.push(...b.hand.splice(0))
+  const ci=b.draw.findIndex(uid=>G.katana.origin(s,uid)==='arts_swarm_10')
+  assert(ci>=0);b.hand.push(b.draw.splice(ci,1)[0])
+  let cut,mark,baseline,incoming,oldBody,oldShade,entered=false,skipped=false
+  const shown=[],roster=new Map()
+  const signature=h=>[h.target,h.hit,h.hp]
+  const hud=new Proxy({
+   beat(c){if(c.kind==='strike'&&c.id==='arts_swarm_10')cut=c},
+   wave(n){
+    if(n!==2)return
+    entered=true
+    assert(!oldBody.parent&&!oldShade.parent,label+' the old pair is already retired at wave entry')
+    const next=scene.children.filter(o=>!baseline.has(o)),bodies=next.filter(o=>o.isGroup),shades=next.filter(o=>o.isMesh)
+    assert.equal(bodies.length,incoming.length);assert.equal(shades.length,incoming.length)
+    incoming.forEach((u,i)=>roster.set(u.instanceId,[bodies[i],shades[i]]))
+   },
+   hit(h,p){
+    if(h.type!=='damage')return
+    shown.push(signature(h))
+    const pair=roster.get(h.target)
+    assert(pair&&pair.every(o=>o.parent===mark),label+' frame and hit the actor actually named by the rules: '+h.target)
+    const center=pair[0].getWorldPosition(new T.Vector3())
+    assert(Math.hypot(p.x-center.x,p.z-center.z)<1.5,label+' spark belongs to the framed opponent')
+   }
+  },{get:(o,k)=>o[k]??noop})
+  duel.begin(hud,j);duel.skip()
+  const action={type:'play',index:0},before=writes,result=j.dispatch(action)
+  assert(result.ok,result.reason);assert.equal(writes,before)
+  incoming=result.events.find(e=>e.type==='breach-wave')?.units
+  assert.equal(!!incoming,transition)
+  const expected=result.events.filter(h=>h.type==='damage').map(signature)
+  if(transition)assert(expected.some(([id])=>id!==oldId),label+' rules really damage wave two')
+  else assert(expected.every(([id])=>id===oldId))
+  if(how==='early')assert.equal(expected.length,1,'no follow-up after the same-wave target falls')
+  const stateAfter=JSON.stringify(s),receiptAfter=JSON.stringify(j.receipt)
+  duel.run(result.events,action);assert(cut);await cut.loadingBurial
+  assert(cut.burial,label+' loaded the real cinematic');mark=cut.burial.mark
+  ;[oldBody,oldShade]=mark.children;assert(oldBody&&oldShade)
+  roster.set(oldId,[oldBody,oldShade]);baseline=new Set(scene.children)
+  for(let f=0;duel.locked&&f<1000;f++){
+   duel.update(f/60,1/60)
+   if(how==='skip'&&entered){duel.skip();skipped=true;break}
+  }
+  assert(!duel.locked,label+' releases the hand')
+  assert.equal(entered,transition);assert.equal(skipped,how==='skip')
+  if(skipped)assert.deepEqual(shown,expected.slice(0,shown.length))
+  else assert.deepEqual(shown,expected,label+' presents exactly the real hits')
+  assert([oldBody,oldShade].every(o=>o.parent===(transition?null:scene)),label+' restore only the still-owned opponent')
+  assert(!mark.parent&&!mark.children.length)
+  assert.equal(JSON.stringify(s),stateAfter);assert.equal(JSON.stringify(j.receipt),receiptAfter);assert.equal(writes,before)
+  duel.close()
+  assert([...roster.values()].flat().every(o=>!o.parent),label+' no foe or shadow survives close')
+  console.log('PASS 蝶葬 '+label+' ('+shown.length+'/'+expected.length+' presented hits)')
+ }
+}

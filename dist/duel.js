@@ -1453,8 +1453,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const intro=k==='intro'?1-fade(q,.18,1):0
     // The guest switches off a selected mirror even on her untargeted opener.
     if((!locked||clip.ally)&&s().battle)selected=s().battle.enemyIndex
-    const targetId=clip.groundTarget||clip.hits?.[0]?.target||clip.hopMark||clip.target
+    // Keep the physical strike path, but frame the actual recipient as a
+    // paid multi-hit crosses into a new wave, including its arrival.
+    const burialTarget=clip.burial&&(nextImpact?.target||impacts?.at(-1)?.target)
+    const targetId=burialTarget||clip.groundTarget||clip.hits?.[0]?.target||clip.hopMark||clip.target
     const foe=actors.get(targetId)||actors.get(s().battle?.enemies?.[selected]?.instanceId)||actors.values().next().value
+    if(clip.burial)clip.burial.frame(foe)
     const cover=clip.assistant==='juzo'&&foe,ally=clip.ally&&foe&&guide?.ready
     const source=actors.get(clip.source)
     const firstAt=clip.impact||.41,lastAt=clip.last||.42
@@ -1752,7 +1756,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           point.z+=friendly?(pov?-1.13:-.11):impactDepth(h)
         }
         point.x+=friendly?(pov?.109:.037):finish?[-.34,.29,.04][h.step]||0:impactX
-        if(clip.burial&&a===foe)point.applyMatrix4(clip.burial.mark.matrixWorld)
+        if(clip.burial&&a?.root.parent===clip.burial.mark)point.applyMatrix4(clip.burial.mark.matrixWorld)
         if(blocked){
           a.blockAt=clock;shake=.016;freeze=.037
           if(a.frame&&!h.hp)a.post.hit(clock,.38)

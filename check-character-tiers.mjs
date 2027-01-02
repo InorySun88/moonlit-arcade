@@ -12,7 +12,7 @@ import {createFoe} from './dist/foes.js'
 import {gardenVine} from './dist/garden-vine.js'
 import {braid} from './dist/lash.js'
 import {practiceRoster,latestChoice} from './dist/practice-roster.js'
-import {guideWhip} from './dist/tsubaki-contact.js'
+import {guideWhip,fitBrocade} from './dist/tsubaki-contact.js'
 globalThis.self??=globalThis
 let images=0
 globalThis.createImageBitmap=async b=>{const v=new Uint8Array(await b.slice(0,12).arrayBuffer());assert(v[0]===0xff&&v[1]===0xd8||v[0]===0x89&&v[1]===0x50||v[0]===0x52&&v[1]===0x49);images++;return {width:1,height:1,close(){}}}
@@ -150,6 +150,12 @@ function checkYayoi(skin){
   assert(weight('L_Digits_Blush','IndexPress')>.9&&weight('R_Digits_Blush','Grip')>.99)
   skin.sample('Set the Star',288/60);assert(weight('L_Digits_Blush','IndexGlide')>.75)
 }
+function checkWhipGrip(at,label){
+  // Measure against the physical handle, 132.4 mm behind its outlet.
+  const wrist=at('RightHand'),outlet=at('Lash0'),back=outlet.clone().sub(at('Lash2')).normalize()
+  const grasp=outlet.addScaledVector(back,.1324),forearm=wrist.clone().sub(at('RightElbow'))
+  assert(grasp.sub(wrist).angleTo(forearm)<.85,label+' folded casting wrist')
+}
 function checkTsubaki(skin){
   const names=['Confused','Pain','Sorrow','Guarded','Shock','Remorse','Relief','Blink']
   const faces=['Face_Wine_eyes','Lid_Lashes','Iris_Wine','Lacrimal_Glass'].map(name=>skin.scene.getObjectByName(name))
@@ -159,6 +165,21 @@ function checkTsubaki(skin){
     skin.sample('Expressions',i+.29)
     for(const face of faces)assert.deepEqual(face.morphTargetInfluences,names.map((_,j)=>Number(i===j+1)),face.name+' expression '+i)
   }
+  // The back heel used to come through the brocade during the planted throw.
+  // Cast from the stiletto towards the back of the actual skinned skirt.
+  skin.sample('briar_06',.633)
+  const part=name=>skin.scene.getObjectByName(name),cloth=fitBrocade(skin.scene)
+  const trim=part('Edge_Cord_shadow')
+  assert.deepEqual(trim.material.map(m=>m.side),[T.DoubleSide,T.FrontSide],'only the lining is single-sided')
+  assert.equal(trim.geometry.groups.reduce((n,g)=>n+g.count,0),trim.geometry.index.count)
+  const positions=()=>part('Hem').children.map(o=>o.position.toArray()),before=positions()
+  const heel=part('LeftFoot').localToWorld(new T.Vector3(-.009,-.125,-.034))
+  cloth.fit()
+  skin.scene.updateMatrixWorld(true)
+  const ray=new T.Raycaster(heel,new T.Vector3(0,0,-1),0,.13)
+  assert(ray.intersectObject(part('Skirt_Brocade'),false)[0]?.distance>.01,skin.tier+' Tsubaki heel through skirt')
+  cloth.restore()
+  assert.deepEqual(positions(),before,'leave the original pleats for the next mixer tick')
   skin.sample('Idle',1.72)
   for(const face of faces)assert.equal(face.morphTargetInfluences[7],1,face.name+' idle blink')
 }
@@ -284,6 +305,66 @@ for(const id of Object.keys(characterAssets)){
   globalThis.gc?.()
 }
 assert(images>=100)
+// Equip the real avatar so these checks include the fitted skirt after locomotion.
+{
+  const {equipTsubaki}=await import('./dist/tsubaki.js')
+  const data=JSON.parse(gunzipSync(readFileSync(new URL('./dist/art/tsubaki.bin',import.meta.url))))
+  delete data.images;delete data.textures
+  for(const m of data.materials)for(const k in m)if(/map$/i.test(k))delete m[k]
+  const equip=()=>equipTsubaki(new T.ObjectLoader().parse(data))
+  // Before a GLB is mounted the .bin must itself cover the right thigh in practice.
+  const guest=equip(),at=n=>guest.root.getObjectByName(n).getWorldPosition(new T.Vector3())
+  guest.combat(2,{family:'whip'})
+  guest.root.updateMatrixWorld(true)
+  const mid=at('RightKnee').lerp(at('RightThigh'),.5)
+  const ray=new T.Raycaster(mid,new T.Vector3(0,0,1))
+  const depth=n=>ray.intersectObject(guest.root.getObjectByName(n),false)[0]?.distance
+  assert(depth('skirt_Brocade')>depth('body_Skin'),'Tsubaki fallback thigh through skirt')
+  const release={weight:1,x:0,y:0,reach:1,offset:0,move:'sweep'}
+  guest.combat(2.403,{family:'whip',motionPose:release,swing:1})
+  guest.weapon.pose(2.403,1,0,0,0,release,new T.Vector3(0,1.18,2.73))
+  checkWhipGrip(at,'Tsubaki fallback')
+
+  const exposed=[],dt=1/60,tread=.271,n=32
+  for(const [quality,tier] of [['1','lite'],['2','full']]){
+    set(quality)
+    const hero=equip(),{root}=hero,cast=()=>root.getObjectByName('Cast tsubaki '+tier)
+    new T.Group().add(root)
+    await until(cast)
+    const part=name=>cast().getObjectByName(name)
+    // Keep one stride clock through the walk, run, ascent and descent.
+    let time=0
+    for(const [dir,target] of [[0,1.69],[0,4.15],[1,1.69],[-1,1.69]]){
+      root.position.set(0,0,dir<0?n*tread:0)
+      root.rotation.y=dir<0?Math.PI:0
+      const ramp=z=>dir?Math.max(0,Math.min(n,z/tread)):0
+      let v=0
+      for(let i=0;i<180;i++){
+        const wish=i>=10&&i<=140?target:0
+        v+=(wish-v)*(1-Math.exp(-13*dt))
+        root.position.z+=(dir||1)*v*dt
+        const z=root.position.z,y=root.position.y=ramp(z)*.16
+        const ground=(x,d,step=true)=>{
+          const t=ramp(z+dir*d*.01)
+          return 100*((step?Math.ceil(t-1e-9):t)*.16-y)
+        }
+        hero.pose(time+=dt,dt,v,0,0,0,ground,wish)
+        if(dir!==-1||i<45||i>47)continue
+        root.updateMatrixWorld(true)
+        // Facing -Z, the back of the red skirt must be closer than the heel.
+        for(const [h,mesh] of [[-.126,'Edge_Cord_shadow'],[-.02,'LeftBoot_Kid']]){
+          const p=part('LeftFoot').localToWorld(new T.Vector3(-.009,h,-.034))
+          p.z+=.15
+          const ray=new T.Raycaster(p,new T.Vector3(0,0,-1),0,.38)
+          const depth=n=>ray.intersectObject(part(n),false)[0]?.distance
+          if(!(depth('Skirt_Brocade')<depth(mesh)))exposed.push([tier,i,mesh])
+        }
+      }
+    }
+    root.removeFromParent()
+  }
+  assert.deepEqual(exposed,[],'Tsubaki heel through skirt descending stairs')
+}
 // Reverting to Lite during the first texture batch keeps the visible actor and releases the upload.
 {
   set('1')
@@ -655,6 +736,7 @@ let played=0,lent=0
         // Move the target off the authored line. Check the visible rig at each
         // direct hit and give the uncorrected pose back to the mixer afterwards.
         const guide=guideWhip(skin),tip=skin.scene.getObjectByName('Lash160'),mark=new T.Vector3(.25,1.18,2.73)
+        const at=n=>skin.scene.getObjectByName(n).getWorldPosition(new T.Vector3())
         let direct=0
         for(const {c} of strikes){
           const play=age=>{
@@ -664,11 +746,48 @@ let played=0,lent=0
           guide.play(clock+=1,null);play(0)
           for(const h of c.hits)if(!h.follow&&h.type==='damage'){
             play(h.at)
-            const rest=tip.position.clone()
+            const rest=tip.position.clone(),pose=local(),label=tier+' '+c.id+' at '+h.at
             guide.aim(mark)
-            assert(tip.getWorldPosition(new T.Vector3()).distanceTo(mark)<.0005,tier+' '+c.id+' at '+h.at)
+            assert(at('Lash160').distanceTo(mark)<.0005,label)
+            const reach=at('RightHand').distanceTo(at('RightArm'))
+            assert(reach>.40&&reach<.535,label+' casting elbow must extend without locking')
+            if(c.id==='weapon_whip')assert(at('RightArm').z-at('LeftArm').z>.06,label+' missing shoulder turn')
+            assert(at('LeftHand').distanceTo(at('LeftArm'))>.28,label+' support hand folded into shoulder')
+            assert(Math.abs(at('Lash2').distanceTo(at('Lash3'))-.02381)<.002,label+' detached ferrule')
+            checkWhipGrip(at,label)
             guide.restore();assert(tip.position.equals(rest))
+            assert(joints.every((b,i)=>b.quaternion.equals(pose[i])),label+' pose leaked into mixer')
             direct++
+          }
+          if(c.id==='arts_coil_5'){
+            play(c.impact+.28);guide.aim(mark)
+            checkWhipGrip(at,tier+' Coil recovery')
+            if(tier==='lite'){
+              // Each hexagonal ring has a duplicated seam. Measure the
+              // rendered braid between ring centres, including the loops.
+              skin.scene.updateMatrixWorld(true)
+              const lash=skin.scene.getObjectByName('Kaeritoge_Lash')
+              const centre=i=>lash.getVertexPosition(i,new T.Vector3()).lerp(lash.getVertexPosition(i+3,new T.Vector3()),.5)
+              let length=0,prev=centre(0)
+              for(let i=7;i<lash.geometry.attributes.position.count;i+=7){
+                const next=centre(i);length+=prev.distanceTo(next);prev=next
+              }
+              assert(Math.abs(length-3.81)<.07,'Lite braid length on recovery '+length)
+            }
+            guide.restore()
+            // The two turns in the left palm stay put on the catch. The
+            // right forearm should reach forward, not point upward with the
+            // wrist folded down to retain the angle of the rigid handle.
+            play(c.impact+.42)
+            const held=['LeftHand','Lash67','Lash116','Lash160'],saved=held.map(at)
+            const axis=at('Lash2').sub(at('Lash0')).normalize()
+            guide.aim(mark)
+            const wrist=at('RightHand'),fore=wrist.clone().sub(at('RightElbow')).normalize()
+            assert(fore.y<.50&&fore.z>.65,tier+' Coil catch: lead forward with the forearm')
+            assert(axis.distanceTo(at('Lash2').sub(at('Lash0')).normalize())<1e-4,tier+' twisted the grip')
+            assert(held.every((n,i)=>at(n).distanceTo(saved[i])<.0005),tier+' moved the catching hand, its turns or the tip')
+            checkWhipGrip(at,tier+' Coil closed-palm recovery')
+            guide.restore()
           }
           if(c.id==='arts_briar_7'||c.id==='arts_coil_9'){
             play(c.span)

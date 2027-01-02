@@ -1254,7 +1254,7 @@ body.flurry #touch{opacity:0}
 #battle:not(.training):has(>#skill.channelFilm) #hand :is(.cardType,.cardLabel small){display:none}
 @media (orientation:portrait){
   #battle:not(.training):has(>#skill.channelFilm) #remedies{visibility:hidden}
-  #battle:not(.training):has(>#skill.channelFilm) .heatGauge>:not(.shadowGauges){display:none}
+  #battle:not(.training)>#skill.channelFilm~#leftDock .heatGauge>:not(.shadowGauges){display:none}
   #battle:not(.training):has(>#skill.channelFilm) .shadowGauges{margin:0}
 }
 /* A real battle cut keeps damage captions and the familiar Skip control. */

@@ -576,7 +576,15 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       for(const c of b.clones||[])clones.add(c.id)
       party.set([...clones])
     }
-    const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(incoming||b.waves?.length||b.wave>1?3:2,count-1)]
+    let count=0,newCobras=0
+    const post=b.encounterContext?.fieldPostAmbush
+    for(const e of b.enemies)if(!e.reflectionOf){
+      count++
+      if(post&&e.monsterId==='mob_0_0'&&actors.get(e.instanceId)?.id!==e.monsterId)newCobras++
+    }
+    // Only fresh actors in this arrival share shapes; no lease carries to the next roster.
+    const cobraBatch=newCobras>1?{rows:[],owners:0}:null
+    const line=enemyLayout[min(incoming||b.waves?.length||b.wave>1?3:2,count-1)]
     let imageIndex=0
     for(const [i,e] of b.enemies.entries()){
       if(e.reflectionOf){
@@ -588,7 +596,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(a?.id!==e.monsterId){
         if(a){a.release();a.shadow.removeFromParent()}
         const ready=e.monsterId==='lord_6'?prepared:e.monsterId==='lord_0'&&trip===campaign&&takeCourtBoss?.()
-        a=ready||createFoe(e.monsterId,tex,undefined,{scene,home,surfaces:lights.surfaces,trip,role:'battle'})
+        a=ready||createFoe(e.monsterId,tex,undefined,{scene,home,surfaces:lights.surfaces,trip,role:'battle',cobraBatch:e.monsterId==='mob_0_0'?cobraBatch:undefined})
         a.id=e.monsterId;a.key=e.instanceId;a.shadow=contact()
         scene.add(a.root,a.shadow);actors.set(e.instanceId,a)
         a.home=V(...(line[i]||[1+i*.41,0,-1.96]))

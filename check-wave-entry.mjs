@@ -6,6 +6,7 @@ import * as T from './dist/vendor/three.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 import {createYinling} from './dist/yinling.js'
+import {checkPostCobras} from './check-post-cobra.mjs'
 const read=name=>readFileSync(new URL('./dist/'+name,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,createJourney}=await import('./dist/rpg.js'),{createDuel}=await import('./dist/duel.js')
@@ -106,4 +107,5 @@ for(const skip of [false,true]){
  assert(!duel.locked);if(!skip){assert.deepEqual(waveMarks,[2,3]);assert.deepEqual(shown,expected)}
  assert.equal(JSON.stringify(s),settled);assert.equal(JSON.stringify(trip.receipt),receipt)
  duel.close();console.log('PASS full auto-turn multi-card sequence / skip='+skip)
+ if(skip)checkPostCobras({G,duel,scene,make:()=>createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,221,'all-cards')})
 }

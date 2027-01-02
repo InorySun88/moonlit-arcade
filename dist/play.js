@@ -9,7 +9,7 @@ import {regions} from './regions.js'
 import {cellarGuide} from './cellar-plan.js'
 import {wallGuide,knowsJuzo} from './outer-wall-plan.js'
 import {clamp,fade,lerp,V} from './geometry.js'
-import {headNumbers} from './head-numbers.js'
+import {damageNumberMode,headNumbers} from './head-numbers.js'
 import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
 import {feats} from './satchel.js'
@@ -1299,14 +1299,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   let tick=0
   const floats=headNumbers(()=>$('numbers'),camera,V())
-  function hit(h,p,pov,burial=false,head=null,clock=0,contactAge=0){
+  function hit(h,p,pov,centered=false,head=null,clock=0,contactAge=0){
     if(h.combo!=null)chain(h.combo,h.comboScale)
     if(h.enemyCombo&&!recovery.hidden)recovery.querySelector('strong').textContent='散热暂停 · '+h.enemyCombo+'击'
-    // A zero-HP body can still receive its paid animation/VFX through the
-    // last stroke. It took no new damage, so do not invent a numbered hit.
-    const fromImageVolley=burial||h.volley||h.shadow||h.refund||h.skillId==='arts_swarm_10'
-    if(fromImageVolley&&h.overkill&&!h.hp&&!h.shield&&!h.violet)return
-    const anchored=!!fromImageVolley&&!!head&&h.target&&h.target!=='player'&&h.type==='damage'
+    const numberMode=damageNumberMode(h,centered)
+    if(numberMode==='none')return
+    const anchored=numberMode==='center'&&!!head
     const el=document.createElement('span'),v=!anchored&&p?p.clone().project(camera):{x:0,y:0}
     el.className='float'+(h.target==='player'?' wound':'')+(h.critical?' crit':'')+(h.type==='heal'?' heal':'')
     el.style.left=Math.max(9,Math.min(91,(v.x+1)*50+((tick++)%3-1)*3.61))+'%'

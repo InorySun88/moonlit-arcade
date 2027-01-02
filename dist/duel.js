@@ -2383,7 +2383,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       point.project(camera)
       rift.set((point.x+1)*.5,(point.y+1)*.5,detail?age-closing.click:t0,detail?-1:drift?1:.24)
     }
-    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov,!!clip.film,damageCenter,clock,Math.max(0,Math.min(delta,age-hit.at)))
+    // The paid routine owns its HUD even if its visual asset failed to load.
+    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov,!!film,damageCenter,clock,Math.max(0,Math.min(delta,age-hit.at)))
     ui.numberFrame?.(damageCenter,clock)
     if(clip.family==='special'&&motionPose&&foe){
       // A staged beat may tint its comet, throw it higher (loft) or do without one.

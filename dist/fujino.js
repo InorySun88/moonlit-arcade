@@ -5,7 +5,8 @@ import {contact} from './magic.js'
 import {arcAt,footwork,gesture} from './strikes.js'
 import {steps} from './kata.js'
 import {weaponArms} from './yinling.js'
-import {gaits,wear,strideLength} from './locomotion.js'
+import {flatRun,gaits,wear,strideLength} from './locomotion.js'
+import {leadAcrossCourt} from './workshop-story-route.js'
 
 // Mesh resources belong to the district. Each rig owns its skeleton and textures.
 export function resident(layer,id,ready,remove,releaseView=()=>{}){
@@ -133,7 +134,7 @@ export function fujino(layer,button){
       o.frustumCulled=on
     }
   }
-  let mixer,head,turn=0,site,fighter,skin
+  let mixer,head,turn=0,site,fighter,skin,lead
   // Across rooms keep the current body. Lower presets still release Full immediately; a
   // higher preset waits until her next post, scene or support call. Never refetch per step.
   let offPost=false,retainedTier=null
@@ -160,14 +161,30 @@ export function fujino(layer,button){
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
-    mixer=head=site=fighter=retainedTier=null;turn=0;offPost=false
+    mixer=head=site=fighter=retainedTier=lead=null;turn=0;offPost=false
   },()=>{
     globalThis.removeEventListener?.('online',reconnect)
     skin?.stop();skin=null
   })
   const {stand,blocks}=loader,p=stand.position
   function prepare(retry=false){wake();return loader.prepare(retry)}
-  function update(post,near,player,camera,dt,exploring=true){
+  function update(post,near,player,camera,dt,exploring=true,court=null){
+    if(court){
+      button.hidden=true;site=null
+      if(!lead)prepare()
+      if(!skin?.scene){stand.visible=false;return}
+      if(lead?.court!==court)lead={court,tick:leadAcrossCourt(court,player,stand),age:0,distance:0}
+      stand.visible=true;cullable(false)
+      if(lead.model!==skin.scene){
+        lead.model=skin.scene;lead.move=flatRun(lead.model,gaits.fujino)
+        lead.distance=0
+      }
+      lead.age+=dt
+      lead.distance+=lead.tick(dt)
+      lead.move(lead.distance,dt,(clip,phase)=>skin.sample(clip==='Idle'?'Unarmed':clip+' Free',lead.age,phase))
+      return
+    }
+    lead=null
     stand.visible=!!post&&!!mixer
     if(!post){
       if(exploring)offPost=true
@@ -246,7 +263,7 @@ export function fujino(layer,button){
     await prepare()
     while(skin?.pending)await skin.pending
   }
-  return {stand,prepare,arrive,parkForPractice,update,blocks,assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene},get skin(){return skin}}
+  return {stand,prepare,arrive,parkForPractice,update,blocks:(x,z,from)=>!lead&&blocks(x,z,from),assist,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'},get dressed(){return !!skin?.scene},get skin(){return skin}}
 }
 
 // Sample Yinling's pose before the duel poses her own body, just like a mirror

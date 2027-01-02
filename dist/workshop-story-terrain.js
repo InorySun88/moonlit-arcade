@@ -1,14 +1,28 @@
 import * as T from './vendor/three.js'
 import {random,grid} from './geometry.js'
 
-// All phases refer to the same campaign geography. The temporary exterior
-// approach occupies the east side of the broken forecourt, not Boss room 26.
+// The bay immediately south of the east stair projects out from Gnomon Hall.
+export const observatoryEntry={u:53,v:50}
 export function storyTerrain(phase){
   if(!Number.isInteger(phase)||phase<0||phase>9)throw Error('Invalid outer workshop phase '+phase)
   return Object.freeze({phase,royal:phase>=1,plaza:phase>=1,road:phase>=5,split:phase>=6,astrology:phase>=7})
 }
-export const storyFront=[[59,47],[60,47],[61,47]]
-export const dodge={centre:[2,-420.5],yinling:[-12,-421],fujino:[-12,-419],juzo:[11,-419]}
+export function storyFront(story,add){
+  // The second shot cuts all the way to the observatory wall. Only the
+  // eventual fallen oak can span this gap.
+  if(!story.road)for(let u=59;u<=61;u++)add(u,47)
+  // Build to the foot of the two stair towers (86 and 89). Their bottom
+  // flights already occupy these bays, as does the royal gate at 53,42.
+  for(let u=51;u<=58;u++){
+    if(u<53||!story.royal&&(u===54||u>56))add(u,42)
+    // The apron extends beneath the collapsed gallery. The impact mesh
+    // cuts out the destroyed floor between the wall and the south walk.
+    if(!story.astrology||u<=observatoryEntry.u)add(u,49)
+    if(!story.astrology&&(u<observatoryEntry.u||u>56))add(u,50)
+  }
+  if(!story.road)for(let u=59;u<=61;u++)for(let v=40;v<=45;v++)add(u,v)
+}
+export const dodge={centre:[2,-420.5],yinling:[-20,-421],fujino:[-20,-419],juzo:[14,-419],apron:[20.5,-389.1]}
 export function storyHall(a,b){
   const hall=t=>t&&t.h===0&&t.id>=750&&t.id<=779
   return hall(a)&&hall(b)
@@ -20,7 +34,7 @@ export function storyCourt(curtain,zones,walls,arches,block){
   Object.assign(curtain.clock,{name:'占星工坊中庭侧门',en:'Observatory court-side gate'})
   Object.assign(zones.get(92),{name:'占星工坊门厅',en:'Observatory Vestibule'})
   if(!s.road){
-    // The stone road exists before the first projectile. The oak stays upright,
+    // The stone road exists until the second shot. The oak stays upright,
     // and its genuine later crossing receipt is neither opened nor fabricated.
     for(const t of zones.get(85).cells)if(t.log===tree)delete t.log
     tree.edge.block.gate={open:true}
@@ -35,33 +49,24 @@ export function storyCourt(curtain,zones,walls,arches,block){
     curtain.storyRoyalBlock=k
     block(k.x,k.z,k.rx,k.rz,k.top).layer=0
   }
-  const gate=arches.find(e=>e.storyDoor)
+  const gate=(s.astrology?walls:arches).find(e=>e.storyDoor)
   if(!gate)throw Error('Missing story workshop entrance')
   curtain.storyEntrance=gate
-  // The new exterior apron does not silently cross the boss court, the
-  // old locked eastern vault, or its underground stair.
   if(s.split){
-    // Fallen masonry from the party strike breaks the newly exposed east
-    // approach into three short staggered bends. The retaining edges stay
-    // supported by the same real slab cells. The west bank's older rooms
-    // and the late oak/clock exits are not narrowed.
-    curtain.storyDebris=[
-      {x:5.1,z:-440.6,rx:1.32,rz:.87,top:1.88},
-      {x:8.95,z:-446.0,rx:2.1,rz:1.11,top:1.42},
-      {x:5.45,z:-451.25,rx:1.6,rz:.79,top:1.62},
-      {x:-6.6,z:-435.95,rx:.98,rz:.77,top:1.48}
-    ]
-    for(const b of curtain.storyDebris)block(b.x,b.z,b.rx,b.rz,b.top).layer=0
+    const b={x:-6.6,z:-435.95,rx:.98,rz:.77,top:1.48}
+    curtain.storyDebris=[b]
+    block(b.x,b.z,b.rx,b.rz,b.top).layer=0
   }
-  if(!gate.storyRubble)for(const side of [-1,1])
-    block(gate.x+side*gate.nz*2.98,gate.z+side*gate.nx*2.98,gate.nx?.54:.84,gate.nx?.84:.54,8.0).layer=0
-}
-// The centre's eight-metre crater is not a walking valley. Its visible
-// exposed cliff sides are too steep to descend on foot; low flagstones and
-// the original hop points outside this bowl stay governed by normal movement.
-export function storyCrater(x,z,height){
-  const radius=Math.hypot((x-2)/13.2,(z+420.5)/9.8)
-  return radius<1.18&&height(x,z,true)<-2.15
+  if(s.astrology){
+    gate.storyRubble=true
+    // The collapsed gallery spills out over the compass and its landing.
+    Object.assign(gate.block,{x:gate.x-2.2,rx:2.72,top:10.5})
+    Object.assign(block(gate.x-2.1,gate.z+5.4,2.44,2.14,3.3),{layer:0,bevel:.5})
+  }else for(const side of [-1,1]){
+    block(gate.x,gate.z+side*2.98,.54,.84,8).layer=0
+    Object.assign(block(gate.x-.74,gate.z+side*3.02,.2,.76,6.2),{layer:0,late:true})
+    Object.assign(block(gate.x+1.42,gate.z+side*2.25,1.07,.11,3.09),{layer:0,late:true})
+  }
 }
 // The first quake opens a real, steep-edged rescue pit in the 752:1
 // floor. The lower terrain and visible ring share exactly one height mask.
@@ -158,7 +163,7 @@ export function storyHallMasonry(curtain,walls,arches){
  }
 }
 // After the first collapse, the ascent is choked by a genuine fallen
-// lintel. The third blast exposes the already sloping wreckage, without
+// lintel. The final salvo exposes the already sloping wreckage, without
 // giving early 773 explorers a route past the required story sequence.
 export function storyAscentMasonry(curtain,arches,block){
  if(curtain.story.astrology)return
@@ -166,7 +171,7 @@ export function storyAscentMasonry(curtain,arches,block){
  if(!edge)throw Error('Missing royal story ascent')
  const s=edge.stair,x=s.x-s.dx*(s.length-.65),z=s.z-s.dz*(s.length-.65)
  const b=block(x,z,s.dx?.67:2.03,s.dx?2.03:.67,3.08);b.layer=s.base
- edge.ruinBarrier={kind:'fallen lintel before third blast',edge}
+ edge.ruinBarrier={kind:'fallen lintel before final salvo',edge}
  curtain.storyAscentDebris={edge,x,z,h:s.base+(s.h-s.base)*.65/s.length}
 }
 function hallScenery({layout,put,rock,m,cube}){
@@ -193,7 +198,6 @@ function hallScenery({layout,put,rock,m,cube}){
  }
 }
 export function storyFrontScenery({layout,put,rock,m,cube}){
-  const gate=layout.curtain.storyEntrance
   if(layout.curtain.story.royal){hallScenery({layout,put,rock,m,cube});rescueScenery({layout,put,rock,m,cube})}
   const rand=random(6103)
   if(layout.curtain.story.royal){
@@ -247,22 +251,6 @@ export function storyFrontScenery({layout,put,rock,m,cube}){
     for(let i=0;i<8;i++){
       const x=b.x+(rand()-.5)*2.16*b.rx,z=b.z+(rand()-.5)*2.65*b.rz
       put(rock,m.edge,x,layout.floor(x,z,false,0)+.12,z,.16+rand()*.32,.13+rand()*.19,.18+rand()*.25,0x98918c,rand()*6,rand(),rand(),48)
-    }
-  }
-  if(!gate?.storyRubble)return
-  // A collapsed actual entrance and packed debris, not a painted warning.
-  // The large pieces occupy the same three collision bins as the blocked arch.
-  for(let n=0;n<3;n++){
-    const offset=(n-1)*2.42
-    const x=gate.x+gate.nz*offset,z=gate.z+gate.nx*offset
-    for(let i=0;i<5;i++){
-      const top=.84+i*.56,dx=(rand()-.5)*.38,dz=(rand()-.5)*.42
-      put(rock,m.stone,x+dx,top,z+dz,(gate.nx?.97:1.40)*(1-i*.08),.66+rand()*.33,(gate.nx?1.40:.97)*(1-i*.08),i%2?0x858394:0x6c6370,rand()*6.28,(rand()-.5)*.38,(rand()-.5)*.56,110)
-    }
-    put(cube,m.trim,x-.16,2.4,z,2.35,.98,1.12,0x726c68,n*.38,.19,n*.32-.24,110)
-    for(let i=0;i<8;i++){
-      const x0=x+(rand()-.5)*2.8,z0=z+(rand()-.5)*2.8
-      put(rock,m.edge,x0,.28+rand()*.41,z0,.19+rand()*.56,.18+rand()*.46,.29+rand()*.42,0x928880,rand()*5,rand(),rand(),75)
     }
   }
 }

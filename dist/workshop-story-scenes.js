@@ -27,7 +27,7 @@ export const workshopScenes={
   ['sosuke','躲开！','Get clear!','distant-warning'],
   ['fujino','小心！','Look out!','diverge'],
   ['fujino','大叔！','Juzo!','crater-separation'],
-  ['juzo','我去帮宗介！占星工坊那边有个入口，我知道怎么走。','I’m going to help Sosuke! I know a way in through the Observatory.'],
+  ['juzo','我去帮宗介！我从占星工坊正门进去！','I’ll help Sosuke! I’m going in through the Observatory’s main gate!'],
   ['juzo','藤乃，你带她想办法绕过来！','Fujino, bring her around another way!','eastward-departure'],
   ['fujino','……走！我们跟上。','…Come on! Let’s follow him.']
  ],

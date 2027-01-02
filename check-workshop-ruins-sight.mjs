@@ -248,21 +248,32 @@ for(const [id,v,dx,dz] of [[785,38,0,-1],[788,40,-1,0]]){
  }
  console.log('Solid observatory ceiling probes:',probes)
 }
-// The broken globe has fallen into the side gate, clear of the playable floor.
+// From the surviving 1F edge, look down past the joists at the wreck on B1F.
 // The working armillary in the shaft is checked separately below.
 {
- const eye=new T.Vector3(12.63,1.68,-409.32),t=map.at(eye.x,eye.z,0)
+ const eye=new T.Vector3(59.5,1.68,-415.1),t=map.at(eye.x,eye.z,0)
+ assert.equal(t.id,881)
  eye.y+=map.floor(eye.x,eye.z,false,t.h)
  walkTo(t,eye)
- const target=new T.Vector3(23.4,.96,-410.6),{objs}=viewFrom(t,eye,target)
- const [hit]=new T.Raycaster(eye,target.sub(eye).normalize(),.035,14).intersectObjects(objs,false)
- assert.equal(hit?.object.geometry.name,'Observatory · split celestial globe','globe hidden from the forecourt')
+ const target=new T.Vector3(46.55,-2.78,-414.2),{objs}=viewFrom(t,eye,target)
+ const [hit]=new T.Raycaster(eye,target.clone().sub(eye).normalize(),.035,14).intersectObjects(objs,false)
+ assert.equal(hit?.object.geometry.name,'Observatory · split celestial globe','globe hidden from the 1F gallery')
  const matrix=new T.Matrix4()
  hit.object.getMatrixAt(hit.instanceId,matrix)
  matrix.premultiply(hit.object.matrixWorld)
  const center=new T.Vector3().setFromMatrixPosition(matrix),axis=new T.Vector3().setFromMatrixColumn(matrix,1).normalize()
- assert(Math.abs(center.y)<1&&!map.at(center.x,center.z,0),'globe must straddle the broken floor')
+ assert(center.distanceTo(target)<.4,'globe must lie beneath the torn dial in the workshop')
+ const radius=new T.Vector3().setFromMatrixColumn(matrix,0).length()
+ assert(center.y+radius<0&&Math.abs(center.y-radius+4.5)<.4,'shell must rest on B1F below the broken floor')
  assert(axis.y<-.3&&axis.y>-.85,'spindle must slope down into the rubble')
+ const above=new T.Vector3(center.x,31,center.z)
+ const [seen]=new T.Raycaster(above,new T.Vector3(0,-1,0),.035,35).intersectObjects(viewFrom(t,above,center).objs,false)
+ assert.equal(seen?.object.geometry.name,hit.object.geometry.name,'the old arch must not hide the globe from above')
+ for(const [id,n] of [[910,4],[915,2]]){
+   const bay=map.zones.get(id).cells[n-1]
+   assert(!map.clear(center.x,-414.2,.29,0,bay.h),'no invisible floor across the hole')
+   walkTo(bay,new T.Vector3(bay.x+3.52,bay.h+1.68,bay.z))
+ }
 }
 // The gable seen from across the castle used to plant a post in the
 // landing. Check the actual rendered approach as well as the map blocks.

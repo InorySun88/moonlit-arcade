@@ -690,10 +690,13 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
     const {id,x,z,h,u,v,cut,log}=tile
     if(log||tile.fracture||tile.storyRescuePit)continue
     if(tile.courtDeck)continue
+    // The overlapping gate impacts replace both apron bays up to the wall.
+    if(layout.curtain?.story?.astrology&&id===85&&u>=52&&u<=53&&v>=48&&v<=49)continue
     if(layout.curtain?.ruins&&id===85&&u>=52&&u<=58&&v>=43&&v<=48){
       // The bell-side cutouts stay on their original narrow ledge.
       if(v===48)for(const [cx,cz,w,d] of slabPanels(tile)||[[x,z,span,span]]){
-        const left=Math.max(arcadeLip(u),cx-w/2),right=cx+w/2
+        // Lap the two independently rounded float32 surfaces by 1 mm.
+        const left=Math.max(arcadeLip(u)-.001,cx-w/2),right=cx+w/2
         if(right>left)slab((left+right)/2,h,cz,right-left,d)
       }
       continue

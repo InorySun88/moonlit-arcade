@@ -1,7 +1,7 @@
 import {lensReverseBlocked} from './return-shutters.js'
-import {impactHeight} from './court-impact.js'
+import {courtFloor} from './court-impact.js'
 import {storyFacadeKind,storyFacadeHeight} from './workshop-story-building-damage.js'
-import {storyCourt,storyFront,storyHall,storyTerrain,storyCrater,storyHallMasonry,storyAscentMasonry,storyRescueMasonry,storyRescueFloor,storyRescueClear} from './workshop-story-terrain.js'
+import {observatoryEntry,storyCourt,storyFront,storyHall,storyTerrain,storyHallMasonry,storyAscentMasonry,storyRescueMasonry,storyRescueFloor,storyRescueClear} from './workshop-story-terrain.js'
 import {ruinEdges,installRuins,moveRuinPacing} from './workshop-ruins.js'
 import {surfaceY,unsupported} from './workshop-ruins-paths.js'
 import {region as ruinSector,ledges} from './workshop-ruins-plan.js'
@@ -70,6 +70,13 @@ export function buildMap(spec,previousForge=false){
       // The crown's easternmost two bays are completely lost in the quake.
       // These are actual absent upper supports, not intact hidden colliders.
       if(chapter?.royal&&id===843&&v===41&&(u===52||u===53))return
+      // The full bay over the fallen globe is gone, including its pier
+      // and the approach to the 910–915 arch. Keep its old save slot.
+      if(chapter?.astrology&&id===910&&u===55&&v===52){
+        zone.lostBay={u,v,index:zone.cells.length}
+        Object.assign(block((v-46)*span,(1-u)*span,half,half,.8),{layer:height,late:true})
+        return
+      }
       const cell={id,u,v,x:(v-46)*span,z:(1-u)*span,h:height,zone}
       const k=key(cell.u,cell.v),overlap=tiles.get(k)
       if(overlap&&region<=1){
@@ -89,9 +96,11 @@ export function buildMap(spec,previousForge=false){
       if(mask&&!mask.some(([a,b])=>a===i&&b===j))continue
       addCell(u+i,v+j)
     }
-    if(chapter&&id===85)for(const [a,b] of storyFront)addCell(a,b)
-    if(!region&&starDamaged&&ledges[id]){
-      for(const [a,b] of ledges[id])addCell(a,b)
+    const court=chapter&&id===85,vestibule=chapter&&id===870,extra=!region&&starDamaged&&ledges[id]
+    if(court)storyFront(chapter,addCell)
+    if(vestibule)addCell(observatoryEntry.u,observatoryEntry.v)
+    if(extra)for(const [a,b] of extra)addCell(a,b)
+    if(court||vestibule||extra){
       const rows=zone.cells.map(t=>t.u),cols=zone.cells.map(t=>t.v)
       zone.u=min(...rows);zone.v=min(...cols)
       zone.w=max(...rows)-zone.u+1;zone.d=max(...cols)-zone.v+1
@@ -141,19 +150,14 @@ export function buildMap(spec,previousForge=false){
       const [du,dv]=dirs[i],other=beside(cell,i)
       const bay=!region&&!collapsed&&royalBay(cell,other)
       const hall=chapter&&!damaged&&storyHall(cell,other)&&!shortcutPairs.has(pair(id,other.id))
-      const approach=chapter&&other&&[id,other.id].includes(85)&&[id,other.id].includes(92)&&u===61&&other.u===61
+      const approach=chapter&&id===85&&i===1&&u===observatoryEntry.u&&v+1===observatoryEntry.v
       if(other&&(other.id===id&&bay!=='screen'||i>=2))continue
-      if(approach||hall){
+      if(approach&&!chapter.astrology||hall){
         const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
         const e={x:cx,z:cz,h,base:h,nx,nz,angle:-i*Math.PI/2,cell,other}
         if(hall)e.openHall=true
         else e.storyDoor=true
         arches.push(e)
-        if(approach&&chapter.astrology){
-          e.storyRubble=true
-          e.ruinBarrier={kind:'story entrance fall',edge:e}
-          for(let k=0;k<3;k++)block(cx+(nz?k-1:0)*2.42,cz+(nx?k-1:0)*2.42,nx?.85:1.14,nx?1.14:.85,3.85).layer=h
-        }
         continue
       }
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
@@ -212,6 +216,7 @@ export function buildMap(spec,previousForge=false){
           }
         }
       }else{
+        if(approach)edge.storyDoor=true
         edge.open=!region?!cell.zone.inside&&!other?.zone.inside:region===1?!halls.has(id)&&!halls.has(other?.id):!other&&!['主Boss','隐藏Boss','宝箱','精英'].includes(cell.zone.type)
         edge.exit=!other&&deckHeight(cx+.1*nx,cz+.1*nz,h)!==undefined
         walls.push(edge)
@@ -275,7 +280,7 @@ export function buildMap(spec,previousForge=false){
     for(const id of [765,773,776])for(const t of zones.get(id).cells)
       if((t.v===40||t.v===41)&&!t.fracture&&t.u>=56&&t.u<=58)t.courtDeck=true
     // Five severed centre-to-centre links. Route the field guide around
-    // their shear faces; the actual footing still comes from impactHeight.
+    // their shear faces; the actual footing still comes from courtFloor.
     const court=zones.get(85).cells
     if(!chapter||chapter.split)for(const [a,b] of [[17,23],[18,24],[30,36],[33,39],[42,48]]){
       const left=court[a-1],right=court[b-1]
@@ -359,7 +364,11 @@ export function buildMap(spec,previousForge=false){
       // neighbouring ground cell must not extend over an unsupported lip.
       if((tile?.storyRescuePit||tile?.h===pit.tile.h&&Math.abs(y??0)<.26)&&!storyRescueClear(pit,x,z,r,y??0))return false
     }
-    if(chapter?.split&&!eye&&baseAt(x,z,y)?.id===85&&storyCrater(x,z,impactHeight))return false
+    if(chapter?.split&&!eye&&baseAt(x,z,y)?.id===85){
+      // Keep both feet on the rim. A save already on its edge can step away.
+      const over=(x,z)=>dirs.some(([a,b])=>courtFloor(chapter,x+a*r,z+b*r)<0)
+      if(courtFloor(chapter,x,z)<0||over(x,z)&&!(from&&over(from.x,from.z)))return false
+    }
     if(!eye&&lensReverseBlocked(curtain?.lensReturn,x,z,y,from))return false
     const deck=clockFrame?.at(x,z,y)
     if(deck&&!eye&&!clockFrame.at(x,z,y,r)&&(!deck.cell||Math.abs(z-deck.cell.z)>half))return false
@@ -398,7 +407,7 @@ export function buildMap(spec,previousForge=false){
   function walk(pos,dx,dz,r=.29,blocked){
     // A tilted flag can add a 9 cm lip to a near 1:1 slope. Sample
     // the court more finely without changing the permitted step height.
-    const pitch=curtain?.ruins&&baseAt(pos.x,pos.z,pos.y)?.id===85 ? .055 : .12
+    const pitch=curtain?.ruins&&!chapter&&baseAt(pos.x,pos.z,pos.y)?.id===85 ? .055 : .12
     const count=max(1,Math.ceil(Math.hypot(dx,dz)/pitch))
     function valid(x,z){
       return at(x,z,pos.y)&&clear(x,z,r,0,pos.y,pos)&&abs(floor(x,z,false,pos.y)-pos.y)<.165&&!blocked?.(x,z,pos)
@@ -425,7 +434,7 @@ export function buildMap(spec,previousForge=false){
         return lerp(step.h,base,tread&&!step.rubble&&!step.ruinRamp?Math.floor(t*step.count)/step.count:t)
       }
     }
-    if(curtain?.ruins&&(tile?.id===85||tile?.courtDeck))return impactHeight(x,z,chapter?.split!==false)
+    if(curtain?.ruins&&(tile?.id===85||tile?.courtDeck))return courtFloor(chapter,x,z)
     return tile?.h??0
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])

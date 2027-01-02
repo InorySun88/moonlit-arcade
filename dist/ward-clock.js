@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
 import {PI,tau,sin,cos,join} from './geometry.js'
+import {front} from './outer-gate.js'
 
 const rooms=[],doors=[],landings=[],decor={}
 function bay(id,name,en,u,east,h,w,d,type,fittings,mask=null){
@@ -197,7 +198,7 @@ export const plan={rooms,doors,landings,halls:rooms.map(r=>r[0]),shortcuts,decor
 
 // Each workshop punches its own mark into the lintel. The same castings
 // reappear at the scale of a room in the instruments and processional bells.
-export function buildWing({layout,kit:k,m,put,drum,disc,cube,ring}){
+export function buildWing({layout,kit:k,m,put,drum,disc,cube,ring,arch}){
   const gold=0xf8c676,bronze=0xad633c,ink=0x182541,pearl=0xddeafa,verdigris=0x487479
   const dusk=new T.Color(.84,.63,2.64),mist=new T.Color(.33,1.77,1.91)
   const fire=new T.Color(3.4,1.04,.25),dawn=new T.Color(2.6,.75,1.13)
@@ -218,8 +219,8 @@ export function buildWing({layout,kit:k,m,put,drum,disc,cube,ring}){
   const bird=new T.ExtrudeGeometry(swift,{depth:.043,bevelEnabled:false})
   const marks=[[k.sun,dusk,0,.41,.41],[k.garnet,mist,-.46,.22,.92],
     [casting,fire,-.32,.34,.41],[bird,dawn,0,.34,.53]]
-  for(const {cell,other,x,z,nx,nz,angle,stair} of layout.arches){
-    if(stair||!decor[cell.id]||!decor[other.id])continue
+  for(const {cell,other,x,z,nx,nz,angle,stair,ruinBarrier} of layout.arches){
+    if(stair||ruinBarrier?.kind==='floor breach'||!decor[cell.id]||!decor[other.id])continue
     for(const s of [1,-1]){
       const dest=s>0?other:cell
       if(dest.zone.type==='宝箱')continue
@@ -250,6 +251,59 @@ export function buildWing({layout,kit:k,m,put,drum,disc,cube,ring}){
     p(ticks,m.bronze,0,y,0,size,size,1,gold,0,tilt)
     p(zodiac,m.turn,0,y,0,size,size,1,pearl,0,tilt)
     p(hand,m.turn,0,y+.022,0,size*.69,size*.69,1,gold,0,tilt)
+  }
+
+  // The main gate opens into Gnomon Hall. The locked grille by the oak
+  // remains the independent exit from room 92 into the inner court.
+  const gate=layout.curtain.storyEntrance
+  if(gate&&!gate.storyRubble){
+    const p=front(put,gate.x,gate.base,gate.z,gate.angle)
+    const blue=0x596f94,stone=0xa4b6c8
+    for(const s of [-1,1]){
+      const u=s*3.02
+      p(k.plinth,m.edge,u,0,.43,.76,.49,.51,stone)
+      p(k.clusteredPier,m.edge,u,.42,.49,.52,5.87,.40,blue)
+      for(const h of [.52,2.8,5.9]){
+        p(k.abacus,m.trim,u,h,.49,.68,.27,.48,stone)
+        p(k.abacus,m.bronze,u,h+.22,.49,.69,.075,.49,gold)
+      }
+      p(k.pinnacle,m.edge,u,6.18,.49,.65,2.19,.46,stone)
+      p(k.garnet,m.glow,u,8.22,.49,.11,.55,.12,mist)
+      p(k.lampBell,m.bronze,u,2.64,1,.65,.62,.65,gold)
+      p(k.garnet,m.glow,u,1.92,1,.18,.86,.17,mist)
+      // Two leaves folded against the inside returns. The centre stays level.
+      const leaf=front(p,s*2.25,0,-1.42,-s*quarter)
+      leaf(cube,m.plain,0,1.55,0,2.14,3.08,.21,ink)
+      for(const a of [-1,1]){
+        leaf(cube,m.bronze,a*.97,1.55,0,.09,3.1,.25,gold)
+        leaf(cube,m.bronze,0,1.55+a*1.38,0,2.14,.13,.26,gold)
+      }
+      leaf(k.dialRim,m.bronze,0,1.56,.13,.69,.69,.55,gold)
+      leaf(k.star,m.bronze,0,1.56,.16,.49,1.02,.39,gold)
+    }
+    // Fill the space between the lintel and the higher stair landing.
+    const rise=gate.other.above.h-8.04
+    p(cube,m.stone,0,8.04+rise/2,-3.8,7.61,rise,7.6,stone)
+    p(cube,m.trim,0,8.64,.34,7.68,.42,1.04,blue)
+    p(cube,m.bronze,0,8.44,.58,7.65,.06,.59,gold)
+    p(arch,m.edge,0,2.86,.47,.705,.71,.77,stone)
+    p(arch,m.bronze,0,2.86,.67,.727,.74,.32,gold)
+    p(arch,m.edge,0,2.86,.73,.756,.77,.23,blue)
+    for(const s of [-1,1])p(k.moon,m.bronze,s*1.97,5.91,.57,.52,.52,.64,gold,0,0,s>0?PI:0)
+    const crown=front(p,0,6.63,.86)
+    crown(disc,m.plain,0,0,0,1.37,1.37,1,ink)
+    crown(k.dialRim,m.bronze,0,0,.047,1.4,1.4,.92,gold)
+    crown(ticks,m.bronze,0,0,.069,1.33,1.33,1,gold)
+    crown(zodiac,m.bronze,0,0,.11,1.34,1.34,.94,pearl)
+    crown(ring,m.bronze,0,0,.093,.86,.86,1.12,gold)
+    crown(k.star,m.bronze,0,0,.15,.77,1.11,.72,gold)
+    crown(k.star,m.glow,0,0,.21,.52,.85,.81,mist)
+    // An inset compass rose marks the turn from the court into the gate.
+    p(disc,m.plain,0,.012,3.8,2.24,2.24,1,ink,0,-quarter)
+    p(ticks,m.bronze,0,.017,3.8,2.23,2.23,.61,gold,0,-quarter)
+    p(k.star,m.bronze,0,.022,3.8,1.38,1.91,.16,gold,0,-quarter)
+    p(k.star,m.edge,0,.031,3.8,.97,1.4,.11,pearl,0,-quarter,PI/4)
+    for(const s of [-1,1])p(cube,m.bronze,0,.006,s*.42,4.49,.015,.088,gold)
   }
 
   // Seven separate planets ride the tilted ecliptic. Two moving rings

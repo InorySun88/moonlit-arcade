@@ -92,6 +92,16 @@ export function checkWorkshopLegacyBoss(mode,mountMap){
   for(const t of path)if(!segment(t.x,t.z,stop))return false
   return segment(x,z,stop)
  }
+ function throughObservatory(){
+  // The road by the tree is gone. Cross the new sill and walk through 1F.
+  const {storyEntrance,clock}=j.map.curtain
+  plan(storyEntrance.cell.x,storyEntrance.cell.z)
+  const d=drive(j,p)
+  d.reach(storyEntrance.other)
+  assert.equal(wallTarget(j.map,j.state,d.at()),clock.trigger)
+  d.reach(clock.trigger)
+  assert(j.interact().ok&&clock.open)
+ }
  function paid(){
   assert(j.state.bosses['0:26']&&!j.state.battle)
   assert.equal(j.state.relics.filter(r=>r==='月影钥匙').length,1)
@@ -173,8 +183,7 @@ export function checkWorkshopLegacyBoss(mode,mountMap){
   if(phase===5){
    assert.equal(wallTarget(j.map,j.state,j.map.at(p.x,p.z,p.y)),j.map.curtain.clock.trigger)
    assert.match(fujinoAdvice((_,zh)=>zh,j)[1],/中庭侧门/)
-   const c=j.map.curtain.clock
-   plan(c.trigger.x,c.trigger.z);assert(j.interact().ok&&c.open)
+   throughObservatory()
   }
   plan(0,-471.2);noReceipts(state,phase);innerGate()
   console.log(mode,'legacy',kind,'kept actual terrain; no new projectile, real exit passed')
@@ -200,7 +209,7 @@ export function checkWorkshopLegacyBoss(mode,mountMap){
     }
     assert(steps>300&&steps<900,'legacy split did not take the actual winding route')
    }
-   const c=w.clock;plan(c.trigger.x,c.trigger.z);assert(j.interact().ok&&c.open)
+   throughObservatory()
   }else{
    assert(!w.storyAscentDebris)
    // Return from the ruined east door on actual surviving ground, then use

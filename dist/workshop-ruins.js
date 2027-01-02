@@ -129,6 +129,13 @@ export function moveRuinPacing(zones){
   firstSpines.forEach((list,n)=>{
     // East includes the broken bridge round trip and the longer gallery turns.
     const pace={scale:n?.23:.15,complete:s=>!!s.visited?.['0:'+(n?92:22)]}
-    for(const [id,mask] of list){const z=zones.get(id);z.workshopPace=pace;z.cells.forEach((t,i)=>{if(mask&(1<<i))t.workshopPace=pace})}
+    for(const [id,mask] of list){
+      const z=zones.get(id)
+      z.workshopPace=pace
+      z.cells.forEach((t,i)=>{
+        const bit=z.lostBay?t.cell-1:i
+        if(mask&(1<<bit))t.workshopPace=pace
+      })
+    }
   })
 }

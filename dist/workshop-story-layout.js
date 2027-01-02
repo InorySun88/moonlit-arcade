@@ -24,6 +24,14 @@ export function extendWorkshopWorld(world,canonical,variants){
             defaultEvents:['宝箱','祭坛','事件','战斗'].includes(z.type)}
         }
         const r=rooms[z.id],matched=new Map()
+        // The compiled room also covers chapters before the floor gave
+        // way. Restore its number here, without adding a physical tile.
+        if(isCanonical&&z.lostBay){
+          const {u,v,index}=z.lostBay
+          for(const c of r.cells)if(c.id>index)c.id++
+          r.cells.splice(index,0,{id:index+1,x:u-z.u,y:v-z.v})
+          matched.set(key(u,v),index+1)
+        }
         let max=0
         for(const c of r.cells||[])max=Math.max(max,c.id)
         if(isCanonical)for(const [i,t]of z.cells.entries()){

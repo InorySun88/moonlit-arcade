@@ -102,7 +102,7 @@ function paidWorkshopExit(map,state,tile){
   if(reachable(w.gate.trigger))return w.gate.trigger
   // The split forecourt needs the measured curved approach, not ordinary
   // centre-to-centre directions aimed through the crater.
-  if(!w.clock.open&&w.story.split&&!w.story.astrology&&here!==w.storyEntrance.cell&&here?.id!==92&&reachable(w.storyEntrance.cell))return w.storyEntrance.cell
+  if(!w.clock.open&&w.story.split&&!w.story.astrology&&here?.id===85&&here!==w.storyEntrance.cell&&reachable(w.storyEntrance.cell))return w.storyEntrance.cell
   if(!w.clock.open&&reachable(w.clock.trigger))return w.clock.trigger
   if(w.story.astrology){
     const forge=w.ruins?.forge
@@ -136,8 +136,7 @@ export function wallTarget(map,state,tile){
       if(cart&&!cart.open)return forgeTarget(cart)
       return story.phase===1&&tile?.zone?.workshopPace?w.royal.doorway:at(plazaMeet.room,plazaMeet.cell)
     }
-    if(story.phase===4)return at(plazaMeet.room,plazaMeet.cell)
-    if(story.phase===5)return at(85,36)
+    if(story.phase===4||story.phase===5)return at(plazaMeet.room,plazaMeet.cell)
     if(story.phase===6)return w.storyEntrance.cell
     if(story.phase<=8&&state.worldState?.receipts?.wall_guard_840?.status!=='done')return at(840)
   }
@@ -342,8 +341,6 @@ export function wallDirections(layout,destination,shortcuts=true){
   if(layout.survey)return cellarDirections(destination)
   const doors=new Map(),way=new Map([[destination,{steps:0}]])
   const detour=storyCourtDetour(layout,destination)
-  if(detour)for(const e of [...detour.entries].reverse().concat(detour.aliases))way.set(e.tile,{
-    to:e.next,steps:detour.entries.length-1-e.index,storyDetour:detour,storyInterval:e})
   function link(a,b){
     if(!doors.has(a))doors.set(a,[])
     doors.get(a).push(b)
@@ -375,6 +372,10 @@ export function wallDirections(layout,destination,shortcuts=true){
   }
   const offsets=[[0,-7.6],[7.6,0],[0,7.6],[-7.6,0]],inward=offsets.slice().reverse()
   for(const [to,{steps}] of way){
+    // On the return trip keep the real route from the Royal doorway to
+    // the guard. Only attach the rim once that doorway is reachable.
+    if(detour&&to===(detour.exit||destination))for(const e of [...detour.entries].reverse().concat(detour.aliases))way.set(e.tile,{
+      to:e.next,steps:steps+detour.entries.length-e.index-(detour.exit?0:1),storyDetour:detour,storyInterval:e})
     const visit=t=>{
       if(!way.has(t))way.set(t,{to,steps:steps+1})
     }
@@ -491,7 +492,8 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
   if(id===85&&w.story&&!w.tree.open){
     if(!w.story.road)return txt('The road north is still intact. Look past the tree.','北面的路仍可通行。望向树后。')
     if(!w.story.split)return txt('The road ahead has been severed. Keep to the supported stone.','前路已经断裂，小心脚下。')
-    if(!w.story.astrology)return txt('Wind around the rubble towards the Observatory entrance.','绕过瓦砾，前往占星工坊入口。')
+    if(!w.story.astrology)return txt('Follow Fujino south around the crater to the Observatory gate.','跟着藤乃绕过深坑南侧，前往占星工坊正门。')
+    if(w.story.phase<9)return txt('Cross the forecourt to the breach at the Royal gate.','横穿前院，从王家工坊门旁的缺口进去。')
   }
   if(id===85)return w.tree.open?txt('Cross the rift north along the fallen tree.','沿倒树向北穿过地裂'):
     txt('The ground is gone to the north. Climb the Royal Works instead.','北面地表塌陷　·　返回王家工坊上楼')

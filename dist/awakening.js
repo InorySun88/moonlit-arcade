@@ -78,7 +78,7 @@ export function fujinoAdvice(t,trip){
     t('Climb to the Royal Workshop roof. Take the rubble slope east onto the wall. At the gap, jump down to the astrologers’ roof.',
       '从王家工坊上天台，沿东边的碎石坡登上城墙。一直往东走，到断口再跳，底下就是占星工坊的天台。')]
   if(state.bosses['0:26']&&w.storyEntrance&&target===w.storyEntrance.cell)return [t('Reach the Observatory','前往占星工坊门厅'),
-    t('Follow the winding rubble path into the intact Observatory entrance, then open the court-side gate.','沿曲折的废墟小路绕进尚未坍塌的占星工坊入口，再开中庭侧门。')]
+    t('Follow the stone path around the crater to the Observatory’s main entrance, then open the court-side gate.','沿石路绕过炮坑，从正门进入占星工坊，再开中庭侧门。')]
   if(state.bosses['0:26']&&target===w.clock.trigger)return [t('Open the court-side gate','打开占星工坊中庭侧门'),
     t('The road is cut off. Open the Observatory court-side gate, then continue to the inner gate.','石路已经断了。打开占星工坊的中庭侧门，再往内城门走。')]
   if(state.bosses['0:26']&&target?.id===840)return [t('The rooftop guard','屋顶守卫'),

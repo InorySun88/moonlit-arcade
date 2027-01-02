@@ -8,10 +8,156 @@ const slate=0x737894,stone=0xc6c5c7,ash=0xebe2d1,iron=0x474356,teal=0x5eacc0
 const brass=new T.Color(1.28,.55,.15),gold=new T.Color(1.76,.78,.17)
 const amber=new T.Color(4.6,1.92,.38),ice=new T.Color(.38,2.11,3.62),sides=[-1,1]
 
+function tipped(place,x,y,z,yaw,pitch,roll,scale=1){
+  const angles=new T.Euler(pitch,yaw,roll,'YXZ')
+  const tilt=new T.Quaternion().setFromEuler(angles),q=new T.Quaternion(),v=V()
+  return (g,mat,u,h,d,w,a,b,c,r=0,rx=0,rz=0,far=135)=>{
+    v.set(u,h,d).applyQuaternion(tilt).multiplyScalar(scale)
+    q.setFromEuler(angles.set(rx,r,rz)).premultiply(tilt)
+    angles.setFromQuaternion(q,'YXZ')
+    place(g,mat,x+v.x,y+v.y,z+v.z,w*scale,a*scale,b*scale,c,angles.y,angles.x,angles.z,far)
+  }
+}
+
+// One instrument in two states. The separate 881 orrery and service shaft survive.
+export function celestialGlobe({layout,put,kit:k,m,cube,drum,ring,disc},broken){
+  const arc=broken?.arc??ring,stud=broken?.stud??drum
+  const patina=0x806047,bronze=0xbf884b
+  // The foot is caught on the broken slab. Its axis points into the cellar.
+  const axis=broken?tipped(put,43.55,-1.03,-416.12,-.26,-.56,-2.12,.78):
+    tipped(put,41.8,.63,-421.8,-.71,0,0,.78)
+  if(!broken){
+    // The centre seam of the four 1F bays leaves all four lanes free.
+    layout.block(41.8,-421.8,1.88,1.88,7.96).layer=0
+    axis(disc,m.plain,0,-.79,0,3.56,3.56,1,0x172a50,0,-PI/2)
+    axis(ring,m.bronze,0,-.78,0,3.54,3.54,.81,gold,0,PI/2)
+    for(let i=0;i<24;i++){
+      const a=i*PI/12,r=i%3?.076:.17
+      axis(k.star,m.bronze,2.96*sin(a),-.76,2.96*cos(a),r,1.7*r,.15,brass,a,PI/2)
+    }
+  }
+  for(const [r,h,y,mat,c] of [[2.32,.64,-.48,m.edge,slate],[2.39,.18,-.19,m.bronze,bronze],[2.32,.16,-.094,m.stone,ash],
+    [1.76,.23,.097,m.bronze,patina],[1.49,.34,.38,m.edge,slate],[1.52,.14,.6,m.bronze,gold],
+    [.87,.61,.93,m.bronze,patina],[1.16,.22,1.31,m.bronze,bronze],[.56,1.76,2.16,m.bronze,patina],
+    [.64,.16,2.48,m.bronze,bronze],[.72,.26,2.94,m.bronze,brass]]){
+    axis(drum,mat,0,y,0,r,h,r,c,0,0,0,155)
+  }
+  axis(disc,m.plain,0,.018,0,2.28,2.28,1,0x203150,0,-PI/2)
+  axis(ring,m.bronze,0,.032,0,2.21,2.21,.88,brass,0,PI/2)
+  for(let i=0;i<16;i++){
+    const a=i*PI/8
+    axis(k.star,m.bronze,1.98*sin(a),.056,1.98*cos(a),.14,.18,.22,gold,a,PI/2)
+    axis(stud,m.bronze,1.487*sin(a),.39,1.487*cos(a),.165,.19,.14,gold,a)
+  }
+  // Two thick enamel shells split along a shared jagged edge. A section
+  // broke free on impact, exposing the dim blue inner sphere.
+  const crack=random(879),edge=Array.from({length:48},()=>crack()*.32-.16)
+  function enamel(x,y,z,r,u,v){
+    const light=.075+.6*Math.max(0,.68*z-.62*x-.47*y)**5+.019*cos(19*y+5*x)
+    const shade=broken?.43+.34*Math.min(1,v*3):1
+    const dye=r<1?[.009,.023,.078]:[(.013+.31*light)*shade,(.062+1.47*light)*shade,(.27+3.62*light)*shade]
+    return [r*x,r*y,r*z,.86+u*.12,v,...dye]
+  }
+  const shell=broken?join(sides.flatMap(s=>Array.from({length:6},(_,sector)=>
+    grid(8,13,(u,v)=>{
+      const j=8*(sector+u),t=Math.max(0,(13*v-1)/12)
+      const a=j*tau/48+.057*sin(41*t+s)+.025*sin(82*t)+(.5-u)*.039*(1-t)
+      const gap=.06+Math.max(0,cos(a+.27)-.69)*(s>0?1.58:.85)+Math.max(0,-cos(a-.34)-.83)*1.17
+      const b=(edge[Math.round(j)%48]+s*gap)*(1-t)+s*t*PI/2
+      const r=v===0?.85:1,x=sin(a)*cos(b),y=sin(b),z=cos(a)*cos(b)
+      return enamel(x,y+s*.027,z,r,u,v)
+    },false,s<0)))):grid(48,24,(u,v)=>{
+      const a=u*tau,b=(v-.5)*PI
+      return enamel(sin(a)*cos(b),sin(b),cos(a)*cos(b),1,u,v)
+    },true)
+  shell.name=broken?'Observatory · split celestial globe':'Observatory · celestial globe'
+  axis(shell,m.enamel,0,5.08,0,2.02,2.02,2.02,0xffffff,0,0,0,167)
+  if(broken){
+    const heart=grid(28,12,(u,v)=>{
+      const a=u*tau,b=(v-.5)*PI,z=cos(a)*cos(b)
+      const glow=.12+Math.max(0,z-.22*sin(a)-.11*sin(b))**15
+      return [sin(a)*cos(b),sin(b),z,.84,v,.032+.14*glow,.14+1.58*glow,.44+2.65*glow]
+    },true)
+    axis(heart,m.enamel,0,5.08,0,1.31,1.31,1.31,0xffffff,0,0,0,155)
+    for(const a of [-.92,.39,1.43])axis(ring,m.bronze,0,5.08,0,1.5,1.5,1.83,bronze,a,.23,0,104)
+    axis(ring,m.bronze,0,5.08,0,1.61,1.61,1.56,brass,0,1.43,0,122)
+  }else axis(ring,m.bronze,0,5.08,0,2.05,2.05,1.06,gold,0,PI/2)
+  for(const y of [-.94,.94]){
+    const r=Math.sqrt(2.04**2-y*y)
+    axis(ring,m.bronze,0,5.08+y,0,r,r,.71,brass,0,PI/2,0,90)
+  }
+  const rand=random(888)
+  for(let i=0;i<34;i++){
+    const a=rand()*tau,b=rand()*2.2-1.1,r=.04+rand()*.096
+    if(Math.abs(b)<.46)continue
+    axis(k.star,m.glow,2.095*cos(b)*sin(a),5.08+2.095*sin(b),2.095*cos(b)*cos(a),r,r*1.41,r,ice,a,-b,0,70)
+  }
+  // The gilt constellation breaks off at the two lips of the split.
+  const north=[[-1.14,.45],[-.91,.61],[-.64,.61],[-.53,.85],[-.19,.77],[-.22,.54]]
+  const south=[[.03,-.45],[-.22,-.62],[-.47,-.58],[-.77,-.76]]
+  const traces=broken?[north,south]:[[...north,[-.28,.27],[-.13,.12],[.13,.19],[.21,-.06],[.04,-.19],...south]]
+  for(const row of traces){
+    let prev
+    for(const [a,b] of row){
+      const v=V(2.06*cos(b)*sin(a),5.08+2.06*sin(b)+(broken?Math.sign(b)*.055:0),2.06*cos(b)*cos(a))
+      axis(k.star,m.glow,v.x,v.y,v.z,.154,.216,.11,amber,a,-b,0,82)
+      if(prev){
+        const d=v.clone().sub(prev),l=d.length(),mid=v.clone().lerp(prev,.5)
+        axis(cube,m.bronze,mid.x,mid.y,mid.z,l,.022,.022,gold,Math.atan2(-d.z,d.x),0,Math.asin(d.y/l),82)
+      }
+      prev=v
+    }
+  }
+  const bands=broken?[[3.76,2.96,-.44,.11,1.97],[3.3,2.21,.87,-.24,-.42],[3.67,2.74,.35,2.13,1.86]]:
+    [[3.76,3.76,-.44,0,0],[3.31,3.31,.87,0,0],[3.54,3.54,.35,1.94,0]]
+  for(const [w,h,yaw,pitch,turn] of bands){
+    const band=tipped(axis,0,5.08,0,yaw,pitch,turn)
+    band(arc,m.bronze,0,0,0,w,h,5.19,patina,0,0,0,168)
+    band(arc,m.bronze,0,0,.214,w-.04,h-.04,1.24,brass,0,0,0,134)
+    for(let i=0;i<=(broken?12:15);i++){
+      const a=i*PI/8,r=i%4?.103:.215
+      band(stud,m.bronze,w*cos(a),h*sin(a),.217,r,r,r*1.72,bronze,0,0,a,96)
+    }
+  }
+  axis(drum,m.bronze,0,7.84,0,.27,1.74,.27,patina)
+  axis(drum,m.bronze,0,7.18,0,.46,.24,.46,brass)
+  axis(drum,m.bronze,0,8.51,0,.37,.12,.37,brass)
+  axis(k.pinnacle,m.bronze,0,8.54,0,.38,.86,.38,bronze,.1,0,broken?-.51:0,146)
+}
+
+// This roof over the cellar stairs and the east paving survive the bombardment.
+export function observatoryVestibule({put,box,cube,plane,m}){
+  // A weathered ridge leads the eye to the shear line. Keep the roof low
+  // enough to see down to the rift from the inner wall.
+  box(22.8,6.96,-448.4,7.61,6.16,7.61,m.stone,slate,0,144)
+  box(22.8,10.23,-456,8.69,.61,38.46,m.trim,stone,0,133)
+  const gable=new T.Shape().moveTo(-4.21,0).lineTo(0,2.47).lineTo(4.21,0).closePath()
+  const infill=new T.ExtrudeGeometry(gable,{depth:38.09,bevelEnabled:false})
+  put(infill,m.stone,22.8,10.4,-475.045,1,1,1,slate,0,0,0,153)
+  for(const s of sides){
+    put(cube,m.edge,22.8+s*2.11,11.64,-456,4.96,.38,38.3,slate,0,0,-s*.53,152)
+    for(let i=0;i<5;i++){
+      const x=s*(.53+i*.93)
+      box(22.8+x,13.08-Math.abs(x)*.58,-456,.146,.118,38.32,m.trim,stone,0,132)
+    }
+  }
+  box(22.8,13.12,-456,.54,.62,38.71,m.trim,stone,0,174)
+  for(let i=0;i<4;i++){
+    const z=-445.35-i*7.6
+    box(22.8,11.46,z,.47,.58,7.6,m.trim,slate,0,111)
+    for(const s of sides)put(cube,m.bronze,22.8+s*2.11,11.87,z,5.08,.17,.16,brass,0,0,-s*.53,124)
+  }
+  // Inner wall 494 rests on a two-storey service arcade. The paving
+  // ends at the outer face of 439 and clears the return stair to 449.
+  box(38,-.126,-475,22.8,.17,60.8,m.stone,slate,0,159)
+  put(plane,m.floor,38,-.031,-475,22.8,60.8,1,stone,0,-PI/2,0,165)
+  return infill
+}
+
 // West elevation. Local u runs south towards the barbican, d projects
 // west over the crater. The stair landings project 7.6 m, the court starts at 15.2.
 export function observatoryCollapse(parts,fragments){
-  const {layout,put,kit:k,m,box,cube,drum,ring,disc,plane,arch,lanterns}=parts
+  const {layout,put,kit:k,m,box,cube,drum,ring,plane,arch,lanterns}=parts
   const {course,spall,scree,timber,splint,scantling,bond,rib,bead,stud}=fragments
   const {jump,ruins}=layout.curtain,rand=random(495)
   const p=front(put,34.2,0,-410.4,-PI/2)
@@ -191,8 +337,10 @@ export function observatoryCollapse(parts,fragments){
       // Fissures taper into the intact flags, stopping short of the main path.
       for(let i=0;i<5;i++){
         const v=.82*fissure()-.41,s=.27+fissure()*.58
-        p(cube,m.plain,u+v/2,.009,d+s/2,.114-i*.021,.014,Math.hypot(v,s)+.08,0x0d1221,Math.atan2(v,s),0,0,68)
-        if(i===1)p(scree,m.fracture,u+.2,.038,d,.68,.094,.43,ash,v,0,0,49)
+        if(!layout.curtain.story||layout.floor(34.2-d-s,u+v-410.4,false,0)===0){
+          p(cube,m.plain,u+v/2,.009,d+s/2,.114-i*.021,.014,Math.hypot(v,s)+.08,0x0d1221,Math.atan2(v,s),0,0,68)
+          if(i===1)p(scree,m.fracture,u+.2,.038,d,.68,.094,.43,ash,v,0,0,49)
+        }
         u+=v;d+=s
       }
     }
@@ -205,7 +353,11 @@ export function observatoryCollapse(parts,fragments){
   const bed=random(881)
   for(const t of layout.tiles.values())if(t.id>=870&&t.id<990&&!t.overpass&&t.h>0&&!t.cut){
     const q=front(put,t.x,-4.5,t.z),h=t.h+4.5
-    q(k.clusteredPier,m.stone,0,0,0,1.26,h-1.2,1.26,slate,0,0,0,162)
+    if(t.id===910&&t.v===52&&t.u===55){
+      // The near pier broke off with the floor. Its capital still hangs from 2F.
+      q(k.clusteredPier,m.stone,0,h-3.17,0,1.26,1.97,1.26,slate,0,0,0,162)
+      q(course,m.fracture,0,h-3.13,0,2.45,.77,2.32,slate,.07,.18,.18,113)
+    }else q(k.clusteredPier,m.stone,0,0,0,1.26,h-1.2,1.26,slate,0,0,0,162)
     q(k.abacus,m.edge,0,h-2.03,0,1.84,.92,1.84,stone,0,0,0,155)
     for(const a of [0,PI/2]){
       const cut=t.starCuts?.filter(([x,z,X,Z])=>a?x<0&&X>0:z<0&&Z>0)||[]
@@ -225,8 +377,9 @@ export function observatoryCollapse(parts,fragments){
   // Foundations outside the playable walk. Leave a single opening in
   // front of 89, with the cellar arches visible below the ruined threshold.
   for(const [u,w] of [[-19,15.2],[22.8,22.8]]){
-    p(cube,m.stone,u,-7.58,7.6,w,15.06,15.2,slate,0,0,0,175)
-    p(plane,m.floor,u,-.035,7.6,w,15.2,1,stone,0,-PI/2,0,171)
+    const depth=layout.curtain.story&&u>0?7.6:15.2
+    p(cube,m.stone,u,-7.58,depth/2,w,15.06,depth,slate,0,0,0,175)
+    p(plane,m.floor,u,-.035,depth/2,w,depth,1,stone,0,-PI/2,0,171)
   }
   p(cube,m.stone,0,-15.2,8.9,23.1,1.2,18,iron,0,0,0,172)
   p(cube,m.stone,0,-7.64,-.6,23.1,15.1,1.3,slate,0,0,0,171)
@@ -252,9 +405,30 @@ export function observatoryCollapse(parts,fragments){
     const u=rand()*22-11,d=rand()*13+2
     p(spall,m.fracture,u,-14+rand(),d,2+rand()*2,2.1,2.45,rubble(),rand()*4,.36,rand(),98)
   }
-  // A second, split plate has pitched forward against the head of the
-  // lower stair. Its exposed brick core and joists sag over the opening.
-  p(course,m.fracture,-3.89,15.21,-4.11,10.72,1.54,10.23,slate,.05,.094,.146,158)
+  // The western plate folded at its socket. The broken 2F flags below it
+  // pitch into the same pocket, with the wearing surface still attached.
+  const split=random(4104)
+  for(const [x,y,z,yaw,tilt,len,width] of [
+    [36.24,10.13,-410.94,.19,-1.17,10.88,3.68],
+    [39.67,1.16,-409.57,-.29,-1.07,11.62,4.25],
+    [43.31,-.53,-407.97,1.23,-.97,9.61,3.31],
+    [49.57,-1.18,-406.78,2.18,-.73,9.17,3.64]
+  ]){
+    const fall=tipped(put,x,y,z,yaw,split()*.36-.18,tilt)
+    for(const s of sides){
+      fall(timber,m.fracture,-.26,-.65,s*width*.39,len+1.51,.55,.53,0x986843,.03*s,0,0,143)
+      for(let j=0;j<4;j++){
+        const w=len/4,u=(j-1.5)*w,d=s*(width*.18+split()*.64)
+        fall(j%3?course:spall,m.fracture,u,-.29,d,w+.41,1.01,width*.59,slate,.3*split(),.27*s,.46*split(),158)
+        if(split()<.48)fall(course,m.stone,u,.04,d,w,.54,width*.57,stone,.21*split(),.16*s,.11,151)
+        for(let i=0;i<3;i++){
+          const size=.42+split()*1.24
+          fall(spall,m.fracture,u+w*(split()-.5),.17,d*(.12+split()*1.74),size,size*.89,size,
+            i?stone:slate,split()*2,.23,.86*split(),142)
+        }
+      }
+    }
+  }
   for(let i=-5;i<=5;i++){
     const u=-3.87+i,y=14.88+i*.145
     p(spall,m.fracture,u,y,.51,1.62,1.68,.98,rubble(),.29*bed(),.24,bed()*.48,157)
@@ -269,24 +443,56 @@ export function observatoryCollapse(parts,fragments){
   p(k.abacus,m.edge,.97,9.85,.28,.96,.62,.92,stone)
   p(course,m.fracture,-8.62,10.04,.02,2.03,.91,1.52,stone,.24,0,-.17,147)
   p(timber,m.fracture,-10.1,11.58,.5,5.48,.42,.68,0x9d7350,0,0,1.44,143)
-  // The platform tore away at its corbels. The rear joists and a piece of
-  // the dial are still bolted to 944. The shaft instrument in 881 is separate.
-  const shelf=front(put,44.05,17.92,-414.2,-PI/2)
+  // The east edge is the joint with the next intact bay. Leave the
+  // central sightline through the former 910–915 arch clear of beams.
+  for(let i=-2;i<=2;i++){
+    p(spall,m.fracture,-3.8+i*.75,8.59,-15.17+.27*cos(i*3),1.1,.79,.91,stone,i*.54,.32,.21,124)
+  }
+  // The instrument and its torn dial now rest on the B1F footing (y = -4.5).
+  const shelf=front(put,44.05,-2.96,-414.2,-PI/2)
   shelf(course,m.fracture,0,-1.42,-4.12,8.55,1.46,5.12,stone,.05,.21,.06,160)
-  shelf(cube,m.edge,0,-.76,-9.15,7.46,.5,.64,teal,0,0,0,130)
   for(const s of sides){
+    p(timber,m.fracture,-3.8+s*2.32,16.72,-17.29,4.13,.58,.53,0x926947,PI/2,0,.24,146)
     shelf(timber,m.fracture,s*2.32,-.95,-6.24,7.61,.58,.53,0x926947,PI/2,0,.115,146)
-    shelf(timber,m.fracture,s*2.32,-3.41,-2.92,7.68,.63,.68,0x8a5e44,PI/2,0,.59,150)
-    shelf(rib,m.fracture,s*3.29,-5.89,-5.2,4.18,4.29,3.16,ash,-PI/2,0,0,142)
+    shelf(timber,m.fracture,s*2.32,-.84,-2.92,7.68,.63,.68,0x8a5e44,PI/2,0,.38,150)
+    shelf(rib,m.fracture,s*3.29,-1.59,-5.2,3.1,s<0?2.3:.91,2.76,ash,-PI/2,.12,s*.25,142)
   }
   for(let i=0;i<13;i++){
     const u=(i-6)*.65,y=.75+rand()*.68,d=1.8+.6*sin(5*i)
     shelf(spall,m.fracture,u,-1.66,-d,1.14,y,1.32,rubble(),.4*i,.25,rand()*.29,148)
-    if(i%2===0)shelf(splint,m.fracture,u,-2.12,-d+.37,3.04,.39,.43,0xe0aa73,PI/2,0,.21+i*.056,127)
+    if(i%2===0)shelf(splint,m.fracture,u,-1.24,-d+.37,3.04,.39,.43,0xe0aa73,PI/2,0,.21+i*.056,127)
   }
   const arc=new T.TorusGeometry(1,.044,7,44,PI*1.49)
   arc.name='Observatory · torn meridian'
-  shelf(arc,m.bronze,.28,-1.22,-2.51,3.66,2.65,3.31,brass,.1,1.95,.92,152)
+  shelf(arc,m.bronze,.28,-.72,-2.51,3.66,2.65,3.31,brass,.1,1.95,.92,152)
+  // A wedge of 1F flags still bears the base, with broken courses
+  // spilling down the inclined joists all the way to the cellar floor.
+  shelf(course,m.fracture,-3.23,1.17,1.51,5.5,2.32,5.94,slate,-.52,.29,-.47,148)
+  shelf(course,m.fracture,-3.38,2.14,1.22,5.03,.75,5.64,stone,-.52,.29,-.47,148)
+  shelf(timber,m.fracture,-2.43,.64,1.68,7.84,.51,.67,0xa87249,.46,.11,-.58,138)
+  const debris=random(4142)
+  for(let i=0;i<56;i++){
+    const a=tau*i/56,r=2.58+debris()*2.56,x=r*sin(a),z=r*cos(a)
+    const size=.58+debris()*1.48,depth=Math.max(0,-.42*x-.68*z)
+    const y=-1.53+.3*size+Math.min(2.8,depth*.85)
+    shelf(spall,m.fracture,z,y,-2.49-x,size,size*1.26,size,i%3?stone:slate,a,.23,debris()-.5,108)
+    shelf(scree,m.fracture,z,y+size*.39,-2.49-x,.71*size,.34,size*.59,ash,a+.4,.31,-.24,65)
+  }
+  for(const [u,h,d,w] of [[1.5,-.43,-2.55,.62],[2.16,-.21,-3.89,.55],[.21,-1.35,-.06,.47],[2.13,-.49,-1.89,.39]]){
+    shelf(scree,m.enamel,u,h,d,w,.14,w*.67,0x2764cb,.41*d,.51,-.49,77)
+  }
+  for(let i=0;i<34;i++){
+    const a=rand()*tau,r=5.34+rand()*1.94,s=.13+rand()*.65
+    shelf(scree,m.fracture,r*cos(a),-1.53+.14*s,-2.49-r*sin(a),s,.36*s,.78*s,ash,a,.11,.28,49)
+  }
+  // Pin the lower ring between the shattered tread and the joist.
+  shelf(timber,m.fracture,1.86,-.59,-2.75,5.42,.37,.44,0xa17148,1.43,.07,-.19,89)
+  for(let i=0;i<15;i++){
+    const d=-4.9+i*.3,u=1.48+debris()*.7,r=.32+debris()*.70
+    shelf(spall,m.fracture,u,-1.12+.39*r,d,r,r*1.54,r,i%2?stone:ash,i,.22,.43,86)
+    shelf(scree,m.fracture,u,-1.12+1.04*r,d,r*.66,.21,r*.64,stone,i*.3,-.36,.14,54)
+  }
+  celestialGlobe(parts,{arc,stud})
   // A sheared plate is wedged diagonally between the lower stair corbel
   // and the sunken gate pier. It terminates inside the non-walkable cut.
   p(course,m.fracture,-4.46,-1.71,10.49,9.5,1.42,6.28,stone,.04,.3,-.28,156)
@@ -299,7 +505,7 @@ export function observatoryCollapse(parts,fragments){
     const y=Math.min(-1.06-(u+4.46)*.29-(d-10.49)*.27+impact()*.82,-2.24+.19*((u+1)**2+(d-10.8)**2))
     p(spall,m.fracture,u,y,d,1.1+impact(),1.55,1.74,ash,impact()*PI,.21,impact()-.5,128)
   }
-  // Skewed ledger below the socket and crushed masonry around the axle.
+  // The fallen ledger and crushed masonry seal the old side gate.
   p(course,m.fracture,-5.03,1.45,9.25,5.38,1.73,4.17,stone,-.29,.12,-.67,148)
   p(timber,m.fracture,-6.13,2.17,10.65,7.31,.48,.45,0xbc814a,.18,.11,-.87,146)
   for(const [u,y,d,s] of [[-6.64,3.08,10.69,2.53],[-7.85,2.28,9.22,2.66],[-5.42,1.37,10.19,1.98],
@@ -308,96 +514,6 @@ export function observatoryCollapse(parts,fragments){
     p(spall,m.fracture,u,y,d,s,s*.97,s,stone,impact()*PI,.3,impact(),148)
     p(scree,m.fracture,u+.08,y+s*.39,d+.31,s*.68,.33,s*.54,ash,impact()*PI,.27,-.26,90)
   }
-  p(scree,m.enamel,-2.19,.04,13.22,1.23,.17,.74,0x397eff,.45,.41,-.51,97)
-  p(scree,m.enamel,.88,-.12,12.37,.71,.17,.89,0x2463de,-.47,.58,.41,97)
-  p(scree,m.enamel,-3.2,.84,12.25,.83,.17,.64,0x2764cb,-.31,.27,-.49,97)
-  // Compose the spindle and its damaged rings once, in their own tilted
-  // frame, then feed the regular, static castle batches.
-  function tipped(place,x,y,z,yaw,pitch,roll){
-    const angles=new T.Euler(pitch,yaw,roll,'YXZ')
-    const tilt=new T.Quaternion().setFromEuler(angles),q=new T.Quaternion(),v=V()
-    return (g,mat,u,h,d,w,a,b,c,r=0,rx=0,rz=0,far=135)=>{
-      v.set(u,h,d).applyQuaternion(tilt)
-      q.setFromEuler(angles.set(rx,r,rz)).premultiply(tilt)
-      angles.setFromQuaternion(q,'YXZ')
-      place(g,mat,x+v.x,y+v.y,z+v.z,w,a,b,c,angles.y,angles.x,angles.z,far)
-    }
-  }
-  const patina=0x806047,bronze=0xbf884b
-  const axis=tipped(p,-4.94,3.47,9.33,-.36,0,-2.18)
-  for(const [r,h,y,mat,c] of [[2.32,.64,-.48,m.edge,slate],[2.39,.18,-.19,m.bronze,bronze],[2.32,.16,-.094,m.stone,ash],
-    [1.76,.23,.097,m.bronze,patina],[1.49,.34,.38,m.edge,slate],[1.52,.14,.6,m.bronze,gold],
-    [.87,.61,.93,m.bronze,patina],[1.16,.22,1.31,m.bronze,bronze],[.56,1.76,2.16,m.bronze,patina],
-    [.64,.16,2.48,m.bronze,bronze],[.72,.26,2.94,m.bronze,brass]]){
-    axis(drum,mat,0,y,0,r,h,r,c,0,0,0,155)
-  }
-  axis(disc,m.plain,0,.018,0,2.28,2.28,1,0x203150,0,-PI/2)
-  axis(ring,m.bronze,0,.032,0,2.21,2.21,.88,brass,0,PI/2)
-  for(let i=0;i<16;i++){
-    const a=i*PI/8
-    axis(k.star,m.bronze,1.98*sin(a),.056,1.98*cos(a),.14,.18,.22,gold,a,PI/2)
-    axis(stud,m.bronze,1.487*sin(a),.39,1.487*cos(a),.165,.19,.14,gold,a)
-  }
-  // Two thick enamel shells split along a shared jagged edge. A section
-  // broke free on impact, exposing the dim blue inner sphere.
-  const edge=Array.from({length:48},()=>impact()*.32-.16)
-  const shell=join(sides.flatMap(s=>Array.from({length:6},(_,sector)=>
-    grid(8,13,(u,v)=>{
-      const j=8*(sector+u),t=Math.max(0,(13*v-1)/12)
-      const a=j*tau/48+.057*sin(41*t+s)+.025*sin(82*t)+(.5-u)*.039*(1-t)
-      const gap=.048+Math.max(0,cos(a+.37)-.74)*(s>0?1.27:.47)+Math.max(0,-cos(a-.34)-.83)*.82
-      const b=(edge[Math.round(j)%48]+s*gap)*(1-t)+s*t*PI/2
-      const r=v===0?.85:1,x=sin(a)*cos(b),y=sin(b),z=cos(a)*cos(b)
-      const light=.075+.6*Math.max(0,.68*z-.62*x-.47*y)**5+.019*cos(19*y+5*x)
-      const dye=v===0?[.009,.023,.078]:[.013+.31*light,.062+1.47*light,.27+3.62*light]
-      return [r*x,r*y+s*.027,r*z,.86+u*.12,v,...dye]
-    },false,s<0))))
-  shell.name='Observatory · split celestial globe'
-  axis(shell,m.enamel,0,5.08,0,2.02,2.02,2.02,0xffffff,0,0,0,167)
-  const heart=grid(28,12,(u,v)=>{
-    const a=u*tau,b=(v-.5)*PI,z=cos(a)*cos(b)
-    const glow=.12+Math.max(0,z-.22*sin(a)-.11*sin(b))**15
-    return [sin(a)*cos(b),sin(b),z,.84,v,.04+.18*glow,.23+2.65*glow,.57+3.83*glow]
-  },true)
-  axis(heart,m.enamel,0,5.08,0,1.31,1.31,1.31,0xffffff,0,0,0,155)
-  for(const a of [-.92,.39,1.43])axis(ring,m.bronze,0,5.08,0,1.5,1.5,1.83,bronze,a,.23,0,104)
-  axis(ring,m.bronze,0,5.08,0,1.61,1.61,1.56,brass,0,1.43,0,122)
-  for(const y of [-.94,.94]){
-    const r=Math.sqrt(2.04**2-y*y)
-    axis(ring,m.bronze,0,5.08+y,0,r,r,.71,brass,0,PI/2,0,90)
-  }
-  for(let i=0;i<34;i++){
-    const a=rand()*tau,b=rand()*2.2-1.1,r=.04+rand()*.096
-    if(Math.abs(b)<.46)continue
-    axis(k.star,m.glow,2.095*cos(b)*sin(a),5.08+2.095*sin(b),2.095*cos(b)*cos(a),r,r*1.41,r,ice,a,-b,0,70)
-  }
-  // The gilt constellation breaks off at the two lips of the split.
-  for(const row of [[[-1.14,.45],[-.91,.61],[-.64,.61],[-.53,.85],[-.19,.77],[-.22,.54]],
-    [[-.77,-.76],[-.47,-.58],[-.22,-.62],[.03,-.45]]]){
-    let prev
-    for(const [a,b] of row){
-      const v=V(2.06*cos(b)*sin(a),5.08+2.06*sin(b)+Math.sign(b)*.055,2.06*cos(b)*cos(a))
-      axis(k.star,m.glow,v.x,v.y,v.z,.154,.216,.11,amber,a,-b,0,82)
-      if(prev){
-        const d=v.clone().sub(prev),l=d.length(),mid=v.clone().lerp(prev,.5)
-        axis(cube,m.bronze,mid.x,mid.y,mid.z,l,.022,.022,gold,Math.atan2(-d.z,d.x),0,Math.asin(d.y/l),82)
-      }
-      prev=v
-    }
-  }
-  for(const [w,h,yaw,pitch,turn] of [[3.76,3.06,-.44,.11,1.97],[3.3,2.36,.87,-.24,-.42],[3.67,3.14,.35,1.94,.51]]){
-    const band=tipped(axis,0,5.08,0,yaw,pitch,turn)
-    band(arc,m.bronze,0,0,0,w,h,5.19,patina,0,0,0,168)
-    band(arc,m.bronze,0,0,.214,w-.04,h-.04,1.24,brass,0,0,0,134)
-    for(let i=0;i<=12;i++){
-      const a=i*PI*1.49/12,r=i%4?.103:.215
-      band(stud,m.bronze,w*cos(a),h*sin(a),.217,r,r,r*1.72,bronze,0,0,a,96)
-    }
-  }
-  axis(drum,m.bronze,0,7.84,0,.27,1.74,.27,patina)
-  axis(drum,m.bronze,0,7.32,0,.46,.19,.46,brass)
-  axis(drum,m.bronze,0,8.51,0,.37,.12,.37,brass)
-  axis(k.pinnacle,m.bronze,.08,8.54,0,.38,1.04,.38,bronze,.1,0,-.51,146)
   // The portal between the plaza and the workshop fell into the vault.
   // Its two doors and keystone are below the walk, with no bridging plank.
   const gate=front(put,20.36,-7.75,-410.4,-PI/2)
@@ -612,16 +728,21 @@ export function observatoryCollapse(parts,fragments){
   // The bell stair turns inside this pier. Its crown rests on the two
   // enclosing walls, with a free passage to the clapper room below.
   p(cube,m.stone,30.36,22.86,3.82,7.59,2.81,7.57,slate,0,0,0,169)
+  // The first two storeys over the main entrance came down together.
+  const arcadeDepth=layout.curtain.story?7.38:9.92
   for(const u of [15.2,22.8,30.4]){
+    if(layout.curtain.story&&u===15.2)continue
+    const broken=layout.curtain.story&&u===22.8
     for(const y of [0,6.69]){
-      vault(p,u,y,9.92,6.69)
-      pier(p,u-3.8,y,9.92,3.15)
+      if(broken&&!y)continue
+      vault(p,u,y,arcadeDepth,6.69)
+      if(!broken)pier(p,u-3.8,y,arcadeDepth,3.15)
       if(y||u===30.4)lancet(p,u,y+.76,7.68,1.27,4.31)
-      if(u!==15.2||!y)lamp(p,u-3.8,y+2.37,10.78)
+      if(!broken&&(u!==15.2||!y))lamp(p,u-3.8,y+2.37,arcadeDepth+.86)
     }
     p(cube,m.stone,u,13.07,9.71,7.63,.68,4.4,stone,0,0,0,142)
   }
-  pier(p,34.19,0,9.92,13.26)
+  pier(p,34.19,0,arcadeDepth,13.26)
   p(cube,m.stone,30.36,29.72,.14,7.59,10.4,.72,slate,0,0,0,156)
   for(const y of [14.58,20.18])lancet(p,30.4,y,7.7,1.44,3.64)
   lancet(p,30.4,28.17,.68,1.64,4.68)
@@ -629,40 +750,66 @@ export function observatoryCollapse(parts,fragments){
   roof(30.35,25.53,4.89,7.12,8.77,.02,.38)
   // A broken springer leans out of the south gallery. Leave 967's actual
   // line of sight to the opposite merlon clear over this parapet.
-  jagged(p,11.73,.16,11.42,12,2.78)
-  jagged(p,12.73,7.29,10.82,10,2.21)
-  jagged(p,11.83,13.44,10.1,7,1.78)
-  p(rib,m.fracture,10.93,16.86,10.42,5.3,5.92,4.71,stone,PI,0,-.12,144)
-  p(bead,m.bronze,10.93,16.86,10.54,5.3,5.92,4.71,brass,PI,0,-.12,134)
-  p(timber,m.fracture,10.69,12.5,11.15,11.78,.58,.67,0xbb885b,0,0,1.06,151)
-  p(timber,m.fracture,9.53,9.39,11.02,8.32,.46,.52,0xb49874,0,0,-.69,131)
-  p(timber,m.fracture,8.21,5.27,11.14,9.71,.52,.69,0xab7e5f,0,0,1.41,139)
-  p(course,m.fracture,9.23,3.11,11.12,6.88,1.18,3.73,stone,0,-.13,.54,154)
-  p(rib,m.fracture,12.41,2.93,12.23,3.14,5.61,3.14,slate,PI,0,.15,138)
-  p(bead,m.bronze,12.41,2.93,12.34,3.14,5.61,3.14,brass,PI,0,.15,134)
-  p(course,m.fracture,12.46,7.51,9.86,4.34,5.38,3.77,stone,0,-.035,.12,148)
-  p(course,m.fracture,13.76,11.24,9.52,3.65,4.58,3.2,slate,0,.074,-.24,138)
-  p(scantling,m.fracture,10.26,9.2,11.4,7.82,.45,.58,0xba906f,0,0,.23,132)
+  const fall=layout.curtain.story?front(p,-7.6,0,0):p
+  jagged(fall,11.73,.16,11.42,12,2.78)
+  jagged(fall,12.73,7.29,10.82,10,2.21)
+  jagged(fall,11.83,13.44,10.1,7,1.78)
+  fall(rib,m.fracture,10.93,16.86,10.42,5.3,5.92,4.71,stone,PI,0,-.12,144)
+  fall(bead,m.bronze,10.93,16.86,10.54,5.3,5.92,4.71,brass,PI,0,-.12,134)
+  fall(timber,m.fracture,10.69,12.5,11.15,11.78,.58,.67,0xbb885b,0,0,1.06,151)
+  fall(timber,m.fracture,9.53,9.39,11.02,8.32,.46,.52,0xb49874,0,0,-.69,131)
+  fall(timber,m.fracture,8.21,5.27,11.14,9.71,.52,.69,0xab7e5f,0,0,1.41,139)
+  fall(course,m.fracture,9.23,3.11,11.12,6.88,1.18,3.73,stone,0,-.13,.54,154)
+  fall(rib,m.fracture,12.41,2.93,12.23,3.14,5.61,3.14,slate,PI,0,.15,138)
+  fall(bead,m.bronze,12.41,2.93,12.34,3.14,5.61,3.14,brass,PI,0,.15,134)
+  fall(course,m.fracture,12.46,7.51,9.86,4.34,5.38,3.77,stone,0,-.035,.12,148)
+  fall(course,m.fracture,13.76,11.24,9.52,3.65,4.58,3.2,slate,0,.074,-.24,138)
+  fall(scantling,m.fracture,10.26,9.2,11.4,7.82,.45,.58,0xba906f,0,0,.23,132)
   for(const [u,y,w] of [[11.4,3.52,2.28],[12.53,6.83,3.32],[12.53,12.62,2.23],[11.8,16.12,2.42]]){
-    p(k.plinth,m.edge,u,y,10.65,w*.71,.73,w*.62,stone,0,0,.08,143)
-    p(spall,m.fracture,u-.55,y+.69,10.93,w,1.38,w,rubble(),.15,0,.22,142)
+    fall(k.plinth,m.edge,u,y,10.65,w*.71,.73,w*.62,stone,0,0,.08,143)
+    fall(spall,m.fracture,u-.55,y+.69,10.93,w,1.38,w,rubble(),.15,0,.22,142)
   }
   for(let i=0;i<35;i++){
     const u=9.36+rand()*8,d=11.7+rand()*3
-    p(spall,m.fracture,u,u<11.45?-1.68:rand()*.68,d,1.63,1.64,2.48,rubble(),rand()*4,.2,rand(),93)
+    fall(spall,m.fracture,u,u<11.45?-1.68:rand()*.68,d,1.63,1.64,2.48,rubble(),rand()*4,.2,rand(),93)
   }
   // The facing of the old stair slid down the broken springer. The
   // column shaft, collar and fragments all lie on the same incline.
   const leanPier=.56
-  p(k.clusteredPier,m.stone,5.48,-1.23,12.04,.97,15.58,.97,ash,0,0,-leanPier,161)
+  fall(k.clusteredPier,m.stone,5.48,-1.23,12.04,.97,15.58,.97,ash,0,0,-leanPier,161)
   for(const h of [1.2,1.86,7.36,12.97,14.66]){
     const u=5.48+h*sin(leanPier),y=-1.23+h*cos(leanPier)
-    p(k.abacus,m.edge,u,y,12.04,1.38,.68,1.38,slate,0,0,-leanPier,149)
-    p(cube,m.bronze,u,y,12.04,2.35,.13,2.24,brass,0,0,-leanPier,143)
+    fall(k.abacus,m.edge,u,y,12.04,1.38,.68,1.38,slate,0,0,-leanPier,149)
+    fall(cube,m.bronze,u,y,12.04,2.35,.13,2.24,brass,0,0,-leanPier,143)
   }
   for(let j=0;j<7;j++)for(let i=0;i<7-j;i++){
     const u=7.34+i*1.43+j*.75,y=.08+j*1.13
-    p(spall,m.fracture,u,y+bed()*.27,12.77+bed()*.98,1.65+bed(),1.7,1.8,rubble(),bed()*3,.4,bed()-.55,129)
+    fall(spall,m.fracture,u,y+bed()*.27,12.77+bed()*.98,1.65+bed(),1.7,1.8,rubble(),bed()*3,.4,bed()-.55,129)
+  }
+  if(layout.curtain.story){
+    // Continue the sheared gallery across the whole bay. Offset courses,
+    // a pitched floor slab and rafters run down into the same apron of scree.
+    const e=layout.curtain.storyEntrance,q=front(put,e.x,0,e.z,e.angle),chip=random(4585)
+    q(course,m.fracture,-.4,-3.22,2.64,8.75,8.14,5.65,slate,.11,-.14,.16,149)
+    for(let j=0;j<5;j++)for(let i=0;i<7;i++)
+      q(spall,m.fracture,i*1.18-4.3,-j*1.34-.3,4.85+j*.86,2.38,2.44,1.63+chip(),rubble(),chip()*4,chip(),chip(),138)
+    q(course,m.fracture,-1,5.4,.72,11.9,11.8,3.1,slate,.04,.04,-.28,165)
+    q(course,m.fracture,-2.7,10.6,1.4,8.4,4.6,3.4,stone,.13,.18,-.47,165)
+    q(course,m.fracture,.73,3.35,1.82,10.6,7.54,3.17,stone,.21,-.18,-.52,165)
+    for(let j=0;j<10;j++)for(let i=0;i<12-j*.58;i++){
+      const u=-7.1+i*1.15+chip()*.67,y=.43+j*1.24+chip()*.72
+      const d=3.95-.31*j+chip()*.48-.24*Math.max(0,u-2)
+      q(j%3===1?course:spall,m.fracture,u,y,d,1.64+chip(),1.46+chip()*.88,1.65+chip()*.65,
+        rubble(),chip()-.5,chip()-.5,chip()*1.5-.75,144)
+    }
+    q(course,m.fracture,-1,6.95,3.36,10.75,1.78,2.43,ash,.2,-.13,-.56,156)
+    q(timber,m.fracture,-1.56,5.9,3.93,10.51,.64,.72,0xa97b51,.15,0,-.51,131)
+    q(timber,m.fracture,-3.82,3.86,4.15,8.78,.56,.64,0xb38e66,-.21,0,1.12,134)
+    for(let i=0;i<87;i++){
+      const u=chip()*13.7-7.36,d=4.4+chip()*.52-.75*Math.max(0,u-3.2)
+      const r=.29+chip()*.92
+      q(i%3?spall:scree,m.fracture,u,r*chip(),d,r,r*.91,r*.71,rubble(),chip()*3,chip(),chip(),99)
+    }
   }
   // Two returns around the live inner-wall door at 494. The room over
   // this arch is a launch platform, so keep its broken north corners open.
@@ -680,12 +827,7 @@ export function observatoryCollapse(parts,fragments){
   vault(p,-30.4,17.92,.44)
   pier(p,-34.2,17.92,.49,4.45)
   lancet(p,-30.4,19.29,.67,1.56,4.71)
-  // A weathered ridge leads the eye to the shear line. Keep the roof low
-  // enough to see down to the rift from the inner wall.
-  box(22.8,6.96,-448.4,7.61,6.16,7.61,m.stone,slate,0,144)
-  box(22.8,10.23,-456,8.69,.61,38.46,m.trim,stone,0,133)
-  const gable=new T.Shape().moveTo(-4.21,0).lineTo(0,2.47).lineTo(4.21,0).closePath()
-  const infill=new T.ExtrudeGeometry(gable,{depth:38.09,bevelEnabled:false})
+  const infill=observatoryVestibule(parts)
   // The north return spans two recesses in the original fourth-storey
   // footprint. Close the west cheek above the 955 sightline, not through it.
   box(76,35.55,-433.2,7.64,.46,7.64,m.stone,slate,0,190)
@@ -710,24 +852,6 @@ export function observatoryCollapse(parts,fragments){
     box(x,39.44,bay,.56,.31,n*7.6+.9,m.bronze,brass,0,155)
     for(const s of sides)put(k.pinnacle,m.edge,x,38.8,-414.2+s*37.92,.68,2.36,.68,stone,PI/4,0,0,158)
   }
-  put(infill,m.stone,22.8,10.4,-475.045,1,1,1,slate,0,0,0,153)
-  for(const s of sides){
-    put(cube,m.edge,22.8+s*2.11,11.64,-456,4.96,.38,38.3,slate,0,0,-s*.53,152)
-    for(let i=0;i<5;i++){
-      const x=s*(.53+i*.93)
-      box(22.8+x,13.08-Math.abs(x)*.58,-456,.146,.118,38.32,m.trim,stone,0,132)
-    }
-  }
-  box(22.8,13.12,-456,.54,.62,38.71,m.trim,stone,0,174)
-  for(let i=0;i<4;i++){
-    const z=-445.35-i*7.6
-    box(22.8,11.46,z,.47,.58,7.6,m.trim,slate,0,111)
-    for(const s of sides)put(cube,m.bronze,22.8+s*2.11,11.87,z,5.08,.17,.16,brass,0,0,-s*.53,124)
-  }
-  // Inner wall 494 rests on a two-storey service arcade. The paving
-  // ends at the outer face of 439 and clears the return stair to 449.
-  box(38,-.126,-475,22.8,.17,60.8,m.stone,slate,0,159)
-  put(plane,m.floor,38,-.031,-475,22.8,60.8,1,stone,0,-PI/2,0,165)
   const corner=front(put,45.6,0,-452.2,PI)
   function arcade(q,u,d,last){
     for(const y of [0,8.96]){

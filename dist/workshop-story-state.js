@@ -18,13 +18,13 @@ const transitions=Object.freeze([
 ].map(t=>Object.freeze(t)))
 const byId=new Map(transitions.map(t=>[t.id,t]))
 const optional='wall-duel'
-// The meeting is on solid ground close to the second strike. The field actor,
+// The meeting is on solid ground close to the third strike. The field actor,
 // approach radius and first cinematic use the same map-space coordinates.
 export const plazaMeet=Object.freeze({room:85,cell:36,x:2.78,z:-421.20,approachX:2,approachZ:-420.5,radius:2.2})
 export const nearPlazaMeet=(node,pos)=>node===plazaMeet.room&&Math.hypot(pos.x-plazaMeet.approachX,pos.z-plazaMeet.approachZ)<plazaMeet.radius
 // A real earlier lord victory can only predate this sequence in an already
 // existing save. Retire its unfinished live-beast presentation, not its
-// historical cursor/terrain, loot, or guard receipts. An applied third shot
+// historical cursor/terrain, loot, or guard receipts. An applied final salvo
 // may still be on its last page; it already owns the exposed ascent terrain.
 export const retiredWorkshopStory=state=>{
  const s=state?.roomExploration?.outerWorkshopStory
@@ -116,7 +116,7 @@ export function juzoEnteredWorkshop(story,{zone,node,cell,tour,walk}={}){
   // The actor driver supplies the true crossed sill tile. A dialogue skip
   // must finish that same navigation, never fabricate early arrival.
   if(!story||workshopPhase(story)!==phases.separated||story.pending&&story.pending!=='party-strike'||story.juzoArrived||
-     zone!==0||node!==92||cell!==1||tour||!walk)return false
+     zone!==0||node!==870||cell!==6||tour||!walk)return false
   story.juzoArrived=true
   return true
 }
@@ -151,7 +151,7 @@ export function workshopGuide(state,t=(_,zh)=>zh){
     ['Meet Juzo in the middle of the courtyard.','到瓮城广场中央和重藏会合。'],
     ['Look towards the distant duel.','望向远处的战斗。'],
     ['Stay back from the severed road.','小心断裂的道路。'],
-    ['Follow the winding rubble path towards the Observatory.','沿曲折的废墟道路前往占星工坊。'],
+    ['Follow Fujino along the stone path to the Observatory.','跟随藤乃，沿石路前往占星工坊。'],
     ['Return through the Royal Workshop, climb to the roof.','返回王家工坊，穿过废墟登上楼顶。'],
     ['Get past the guard before climbing the outer wall.','击退城墙前的守卫，再登上外城墙。']
   ][s.phase]

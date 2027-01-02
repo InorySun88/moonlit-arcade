@@ -4,6 +4,7 @@ import {PI,V,join,fade,clamp} from './geometry.js'
 import {outerGate,front} from './outer-gate.js'
 import {moving,place} from './outer-east.js'
 import {observatoryGrilles} from './observatory-grilles.js'
+import {observatoryVestibule,celestialGlobe} from './observatory-collapse.js'
 import {wallFittings} from './outer-fittings.js'
 import {armsReserve} from './outer-arms.js'
 import {buildWineVault} from './outer-cellar.js'
@@ -26,10 +27,12 @@ export function buildOuterWall(parts){
   const {layout}=parts
   const {winch,breach}=layout.curtain
   stonework(parts)
+  if(layout.curtain.story?.astrology===false)observatoryVestibule(parts)
   if(layout.curtain.story){storyFrontScenery(parts);storyBuildingScenery(parts)}
   buildWest(parts)
   buildCrown(parts)
   buildClock(parts)
+  if(layout.zones.has(888))celestialGlobe(parts)
   armsReserve(parts)
   buildVotives(parts)
   if(layout.curtain.ruins)innerGateCourts(parts)
@@ -196,12 +199,16 @@ function stonework(parts){
     const s=Math.min(t.id>=600?1.12:1.5,3.66/size.x,5.8/size.y,1.44/size.z)
     const d=size.z*s*.5,w=size.x*s*.5,h=size.y*s
     const x=t.x+nx*(3.26-d),z=t.z+nz*(3.26-d)
-    for(const {g,mat,tint} of meshes)put(g,mat,x,t.h,z,s,s,s,tint,r,0,0,32)
-    Object.assign(layout.block(x,z,nx?d:w,nx?w:d,h),{layer:t.h,late})
-    if(light)lanterns.push(V(x,t.h+light.y*s,z))
+    // The new exterior apron keeps the windows, without the interior
+    // casks and shelving that would obstruct the open walkway.
+    if(!(layout.curtain.story&&t.id===85)){
+      for(const {g,mat,tint} of meshes)put(g,mat,x,t.h,z,s,s,s,tint,r,0,0,32)
+      Object.assign(layout.block(x,z,nx?d:w,nx?w:d,h),{layer:t.h,late})
+      if(light)lanterns.push(V(x,t.h+light.y*s,z))
+    }
     const p=front(put,t.x+3.8*nx,t.h,t.z+3.8*nz,r)
     const boss=t.zone.type==='隐藏Boss',barracks=t.id>=600&&t.id<750
-    const works=t.id>=750&&t.id<870,clock=t.id>=870&&t.id<990
+    const works=t.id>=750&&t.id<870||layout.curtain.story&&t.id===85&&t.x<0,clock=t.id>=870&&t.id<990
     const blind=t.h<0||!boss&&t.id>=600&&(n+t.id)%3!==0
     const frame=clock?0x68a5a7:works?0xc1a0a7:barracks?0xb69978:ash
     p(k.ogive,m.plain,0,.34,.418,2.49*bay,7.84*tall,.06,ink)
@@ -256,7 +263,7 @@ function stonework(parts){
       parts.roses(x,zone.height,z-3.8,3.4,58)
     }
   }
-  function portal({x,z,nx,nz,angle:r,cell,other,h,base,stair,seal}){
+  function portal({x,z,nx,nz,angle:r,cell,other,h,base,stair,seal,storyDoor}){
     const y=stair?(h+base)*.5:base
     const hall=cell.zone.inside||other.zone.inside
     const spring=y+(hall?2.86:1.16)
@@ -276,6 +283,7 @@ function stonework(parts){
     for(const a of sides)box(x+nz*a*3.047,(spring+y)*.5,z-nx*a*3.047,1.521,spring-y,.85,m.stone,ash,r)
     box(x,(spring+2.86+top)/2,z,7.62,top-spring-2.85,.86,m.stone,ash,r,118)
     for(const a of sides){
+      if(storyDoor&&a===1)continue // The observatory supplies its own exterior.
       const p=front(put,x,spring,z,r+(a===1?0:PI))
       p(arch,m.edge,0,0,.43,.707,.71,.52,silver)
       p(arch,m.bronze,0,0,.57,.747,.74,.19,gold,0,0,0,48)
@@ -293,7 +301,8 @@ function stonework(parts){
     (!e.ruinBarrier||royal(e.cell)&&!e.stair))portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
-    if(e.storyMissingCap||e.storyFacade||e.storyHallRubble||e.starFrameMouth||e.drop||cell.log||other?.log||!other&&(cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
+    if(e.storyMissingCap||e.storyFacade||e.storyHallRubble||e.storyRubble||e.starFrameMouth||e.drop||cell.log||other?.log||!other&&
+      (cell.id===85&&nz===-1&&layout.curtain.story?.road!==false||cell.id===26&&nz===1))continue
     if(!other&&cell.id===5){
       // Only the south road and the eastern apron read as through streets.
       // Mark their five existing collision edges with low stone, not new blocks.
@@ -335,7 +344,7 @@ function stonework(parts){
       dress(cell,nx,nz,r,1,false,bay);dress(other,-nx,-nz,r+PI,1,false,bay)
       continue
     }
-    if(e.seal){portal(e);continue}
+    if(e.seal){if(e.seal!==layout.curtain.tree)portal(e);continue}
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue
     const high=layout.curtain.ladders.some(g=>!g.ruin&&(g.trigger===cell&&nz===1||g.foot===cell&&nz===-1))
     if(high)continue
@@ -399,9 +408,10 @@ function stonework(parts){
   }
   // Reuse the actual interior carvings on the outboard observation
   // platforms and under 494, beyond the walkable edges.
-  if(layout.curtain.ruins)for(const [key,x,y,z,s,yaw] of [
-    ['armillary',24.74,22.4,-402.8,1.23,-PI/2],['bench',25.18,.01,-395.2,1.35,-PI/2],
-    ['shelf',25.53,.01,-387.6,1.4,-PI/2],['chart',47.54,.35,-463.6,1.51,-PI/2],
+  if(layout.curtain.ruins?.astrology)for(const [key,x,y,z,s,yaw] of [
+    ['armillary',24.74,22.4,-402.8,1.23,-PI/2],
+    ...(layout.curtain.story?[]:[['bench',25.18,.01,-395.2,1.35,-PI/2],['shelf',25.53,.01,-387.6,1.4,-PI/2]]),
+    ['chart',47.54,.35,-463.6,1.51,-PI/2],
     ['bottles',47.9,.35,-471.2,1.32,-PI/2],['cask',47.8,.35,-478.8,1.44,-PI/2],
     ['bench',47.73,.35,-486.4,1.43,-PI/2],['shelf',45.6,.35,-453.47,1.49,PI],
     ['chart',38,.35,-454.1,1.36,PI],['cask',38.73,0,-458.28,1.24,PI+.31]

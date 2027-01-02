@@ -257,6 +257,14 @@ if(file){
     }
     const actor=await released(id,bytes,gaits[id])
     live(name,actor,actor.model);handover(name,actor)
+    if(id==='fujino'){
+      const move=flatRun(actor.model,gaits.fujino),beats=[],walk=strideLength(0)/10
+      const sample=(clip,phase)=>beats.push([clip,phase])
+      move(walk,.1,sample);move(walk,.1,sample);move(walk+strideLength(1)/10,.06,sample)
+      assert.deepEqual(beats.map(([clip])=>clip),['Walk','Idle','Run'])
+      assert(Math.abs(beats[2][1]-.2)<1e-6,'walking and running keep the same beat')
+      for(const clip of ['Unarmed','Walk Free','Run Free'])assert(actor.skin.has(clip))
+    }
     actor.stride.stop();actor.skin.stop()
   }
   // A new model needs neither clip: legs, torso and free arms come from the shared walk.

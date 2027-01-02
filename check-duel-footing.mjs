@@ -7,7 +7,7 @@ import {covenants} from './dist/friendships.js'
 import {partnerMark,partnerPermit} from './dist/rules/partner-ultimates.js'
 import {partnerFilm} from './dist/partner-films.js'
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-export function checkDuelTravel({G,createJourney,world,map,hero,duel,motion},which){
+export async function checkDuelTravel({G,createJourney,world,map,hero,duel,motion},which){
  const rows=[
   ['katana','oboro','katana_swallow','cross'],['daggers','twilight','arts_twilight_6','cross'],
   ['greatsword','lastlight','arts_lastlight_3','cross'],['hammer','bells','arts_bells_3','left'],
@@ -62,6 +62,11 @@ export function checkDuelTravel({G,createJourney,world,map,hero,duel,motion},whi
   assert.equal(writes,count,key+' live action must not save')
   const state=JSON.stringify(s),ret=j.receipt
   duel.run(r.events,a)
+  if(id==='arts_swarm_10'){
+    const cut=beats.find(c=>c.id===id&&c.kind==='strike')
+    await cut.loadingBurial
+    assert(cut.burial,key+' mounts the full shot before advancing the battle clock')
+  }
   assert(flat(hero.root.position,home)<.001,key+' starts on actual boot')
   for(let i=0;duel.locked&&i<1400;i++)step()
   assert(!duel.locked);settle()

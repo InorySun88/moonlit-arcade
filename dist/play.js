@@ -547,8 +547,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       images.map((e,i)=>chip(e,'<b>倒影 '+(i+1)+'</b>　'+e.hp+' HP　余 '+e.turnsLeft+' 次'+airTag(e)+lotusTag(e))).join('')+'</div>')
     restoreImageTarget($('adversaries').lastElementChild,previousTop)
   }
-  // During a handoff rules already know the *final* enemies (a single card can
-  // clear two waves). Never interpret a dying enemy button's numeric index in
+  // During a handoff rules already know the settled enemies (an automatic
+  // turn can contain several complete cards). Never interpret a dying enemy button's numeric index in
   // that new roster. Show only the staged wave, without peeking at its HP.
   function wave(n){
     const list=$('adversaries')
@@ -1225,13 +1225,14 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     setTimeout(()=>el.remove(),1260)
   }
   let tick=0
-  function hit(h,p,pov){
+  function hit(h,p,pov,burial=false){
     if(h.combo!=null)chain(h.combo,h.comboScale)
     if(h.enemyCombo&&!recovery.hidden)recovery.querySelector('strong').textContent='散热暂停 · '+h.enemyCombo+'击'
     const el=document.createElement('span'),v=p?p.clone().project(camera):{x:0,y:0}
     el.className='float'+(h.target==='player'?' wound':'')+(h.critical?' crit':'')+(h.type==='heal'?' heal':'')
     el.style.left=Math.max(9,Math.min(91,(v.x+1)*50+((tick++)%3-1)*3.61))+'%'
     el.style.top=Math.max(24,Math.min(74,(1-v.y)*50-3.4))+'%'
+    const burialHit=burial&&h.type==='damage'&&!h.refund
     const heal=h.type==='heal',d=Number(h.hp??h.amount??h.final??h.value??0)
     const missed=['miss','dodge','evade'].includes(h.type)
     if(pov&&h.target==='player'){
@@ -1245,12 +1246,24 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       }
     }
     if(h.quiet&&!d&&!h.shield&&!h.violet)return
-    if(h.volley||h.shadow||h.refund){
-      const lane=h.target+(h.refund?'-return':h.shadow?'-shadow':'-body')
-      for(const old of $('numbers').children)if(old.dataset.lane===lane)old.remove()
+    if(burialHit||h.volley||h.shadow||h.refund){
+      // Clear the previous volley on this side before its new echoes arrive.
+      const side=h.step%2?1:-1,index=h.shadowIndex||0
+      const column=h.target+'-burial-'+side+'-'
+      const lane=burialHit?column+index:h.target+(h.refund?'-return':h.shadow?'-shadow':'-body')
+      for(const old of [...$('numbers').children]){
+        if(old.dataset.lane===lane||burialHit&&!index&&old.dataset.lane?.startsWith(column))old.remove()
+      }
       el.dataset.lane=lane
-      el.classList.add('mirrorNumber')
-      el.style.left=Math.max(8,Math.min(92,(v.x+1)*50))+'%'
+      if(burialHit){
+        el.style.left=(50+side*(h.at>=8?21:18))+'%'
+        el.style.top=(38+side*1.5+(index?3+index*5.2:0))+'%'
+        el.style.animationDuration=Math.max(.28,(h.at>=8?.95:.54)/speed)+'s'
+        if(index)el.classList.add('burialEcho')
+      }else{
+        el.classList.add('mirrorNumber')
+        el.style.left=Math.max(8,Math.min(92,(v.x+1)*50))+'%'
+      }
     }
     if(h.violet){
       el.classList.add('wardHit')
@@ -1267,8 +1280,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       if(mark)mark.textContent=airStatus(h)
     }
     const details=h.slam?'砸落 +'+h.slamDamage+(h.detonated?' · 胧×'+h.detonated:''):h.violet?(h.violetLeft?'紫盾':'破盾')+(d?' −'+h.violet:''):h.vulnerable?'虚弱 +'+h.vulnerable+'%':h.vulnerability?'易伤 +'+h.vulnerability+'%':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
-    if(h.shadow||h.refund)el.classList.add(h.shadow?'shadowHit':'refundHit')
-    const projection=h.shadow?'<em>分身'+(h.voices>1?' ×'+h.voices:'')+'</em>':h.refund?'<em>倒影返伤</em>':''
+    if(!burialHit&&(h.shadow||h.refund))el.classList.add(h.shadow?'shadowHit':'refundHit')
+    const projection=h.shadowIndex?'<em>影 '+h.shadowIndex+'</em>':h.shadow?'<em>分身'+(h.voices>1?' ×'+h.voices:'')+'</em>':h.refund?'<em>倒影返伤</em>':''
     el.innerHTML=projection+(h.ignition?'<em>引燃</em>':'')+(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(h.type==='parry'?h.physical?'格挡':'防反':missed?'闪避':h.violet&&!d?h.violet:h.shield&&!d?'':d)
     $('numbers').append(el)
     setTimeout(()=>el.remove(),1370)

@@ -1,7 +1,7 @@
 // 悬箭: every shot leaves an arrow in the sky; an aid or a finisher calls them down.
 export const arrowCap=8
 export const bow={
-  common:'每张攻击牌命中后悬1支箭，威力为全招基础威力，最多8支；每多1支，每支再加30%，各箭均分。打出辅助牌或终结时，即使本招落空，悬箭也一齐落在目标身上，目标倒下便转向下一人。回合结束或换武消散。',
+  common:'每张攻击牌命中后悬1支箭，威力为全招基础威力，最多8支；每多1支，每支再加30%，各箭均分。打出辅助牌或终结时，即使本招落空，悬箭也一齐落在目标身上，整轮悬箭锁定本次攻击对象，目标生命归零后仅完成动作，不自动转火。回合结束或换武消散。',
   schools:{
     stars:'悬箭打全体敌人。星光就绪的攻击也放箭，必定暴击；除终结外，箭留在天上，再多悬1支。',
     falcon:'本招与悬箭打中追踪目标的每一击必定暴击，悬箭打中它时威力提高到2.5倍。',
@@ -12,9 +12,9 @@ export const bow={
   clear(b){delete b.arrows},
   quote(s,d,{base=0,hits=1,boosted,rate,cards}){
     const b=s.battle,m=d.move,sky=b.arrows||[],foe=b.enemies[b.enemyIndex],k=m.school
-    // Every hit asks whether it struck the tracked enemy: a volley turns, and some moves hit everyone.
+    // Every hit asks whether it struck the tracked enemy: some moves hit everyone; a single volley never switches targets.
     // The arrows never borrow a critical from the card that calls them down.
-    const prey=k==='falcon'&&b.hunt||undefined,others=b.enemies.filter(e=>e.hp>0&&e!==foe)
+    const prey=k==='falcon'&&b.hunt||undefined
     const lit=k==='stars'&&!!m.power&&(b.star===0||m.when==='star'&&!!boosted)
     const fire=sky.length&&(!m.power||m.finish||lit)
     const q={prey,strikes:[]}
@@ -29,8 +29,8 @@ export const bow={
         q.strikes.push({...one,chase:k==='falcon',n:sky.length,power,...(prey&&{hunted:power*2.5,expect:power*(near?2.5:1),sure:near})})
       }
       q.note='放箭 ×'+sky.length
-      // The other enemy takes a different arrow if the volley turns to it.
-      if(prey&&others.some(e=>prey===foe.instanceId||e.instanceId===prey))q.note+=prey===foe.instanceId?'，转向他人时按普通箭':'，转向追踪目标时2.5倍必暴'
+      // Quote the selected target; later contacts cannot turn to a different unit.
+      if(k==='falcon'&&prey)q.note+='，本次悬箭锁定当前目标'
     }
     if(m.power&&!m.finish){
       q.nock={id:d.origin||d.id,power:Math.round(base*hits)}

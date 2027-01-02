@@ -9,10 +9,7 @@ const log=(b,type,extra={})=>b.events.push({type,turn:b.turn,...extra})
 const live=b=>b.enemies[b.enemyIndex]?.hp>0||b.enemies.some(e=>e.hp>0)
 function target(s){
   const b=s.battle
-  if(b.enemies[b.enemyIndex]?.hp>0)return true
-  const next=b.enemies.findIndex(e=>e.hp>0)
-  if(next<0)return false
-  G.selectEnemy(s,next);return true
+  return b.enemies[b.enemyIndex]?.hp>0
 }
 const rand=(s,pool)=>pool.length?pool[Math.floor(G.rng(s)*pool.length)]:null
 const remove=(xs,id)=>{const at=xs.indexOf(id);if(at<0)return false;xs.splice(at,1);return true}

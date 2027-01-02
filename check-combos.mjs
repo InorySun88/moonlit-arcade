@@ -438,20 +438,18 @@ for(const id of all.filter(k=>cards[k].move.counter&&!cards[k].move.book)){
   }
   b.atb=1000;delete b.plannedIntent
   Object.assign(b,{swaps:1,heat:164,heatCap:200,heatUsed:60,block:22,focus:42,coolingBuff:30})
-  const dodge=d.move.metric==='dodge'
-  if(dodge){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
   const bonus=G.combos.plan(s,d,0).counterBonus,wardBefore=b.block+Math.round(G.actorAtk(s)*(d.move.shield||0)/100)
   const hp=s.hp
   play(s,id)
   assert.equal(s.hp,hp)
   const blade=['over','moon'].includes(d.move.metric)
   assert.deepEqual([b.heat,b.heatCap,b.heatUsed,b.focus,b.coolingBuff],blade?[0,d.move.metric==='moon'?210:200,0,42,30]:[164,200,60,42,30])
-  assert.equal(bonus,({katana_isshin:164,arts_oath_6:Math.min(200,200*wardBefore/G.actorMax(s)),arts_twilight_7:0,arts_sleight_5:0,arts_swarm_3:0})[id])
+  assert.equal(bonus,({katana_isshin:164,arts_oath_6:Math.min(200,200*wardBefore/G.actorMax(s)),arts_twilight_7:0,arts_sleight_5:0})[id])
   if(id==='arts_oath_6')assert.equal(b.block,wardBefore+Math.round(b.events.filter(e=>e.type==='damage'&&e.source==='player').reduce((sum,e)=>sum+e.hp,0)*.05))
   assert(!b.events.some(e=>e.type==='cooling'))
   assert.equal(b.turn,2)
   assert.equal(b.riposte,d.move.boost)
-  assert.equal(b.comboHits,dodge?6:2)
+  assert.equal(b.comboHits,2)
   assert(b.enemies.every(e=>!e.airborne&&!e.oboroMarks))
   assert.equal(b.events.filter(e=>e.type==='enemy-windup').length,1)
   const p=G.combos.plan(s,cards[disciplines[d.move.school].cards[0]],0)

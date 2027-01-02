@@ -280,8 +280,6 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
     assert(G.endTurn(s).ok&&!b.shieldCarry&&b.shieldTurn===b.turn)
     b.states=[]
     b.heat=48;b.heatUsed=20
-    const dodge=cards[id].move.metric==='dodge'
-    if(dodge){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
     const hp=s.hp
     play(s,id)
     assert(!b.enemies[0].violet&&!b.enemies[0].shattered)
@@ -295,7 +293,6 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
     cross(s,.9)
     b.heat=48;b.heatUsed=20
     const m=cards[id].move
-    if(m.metric==='dodge'){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
     const turn=b.turn,n=b.events.length,hp=s.hp
     play(s,id)
     const es=b.events.slice(n)

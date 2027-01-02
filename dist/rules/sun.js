@@ -150,7 +150,7 @@ export function planHeat(b,m,price,amount,pick,attack,heatLimit=b.heatCap){
     }else{
       p.hits=m.chase?Math.min(12,b.lastHits?.[b.enemies[b.enemyIndex].instanceId]||0):m.hits||1
       if(m.drain)p.lifesteal=m.drain
-      p.forceCrit=!!(m.drain||m.counter)
+      p.forceCrit=!!(m.drain||m.thinWing||m.counter)
       if(m.finish){p.lanterns=['hot','cold'];p.note='热切5张 · 冷切5张'}
     }
     return p

@@ -125,6 +125,18 @@ export function mirrorParty(scene,hero,blade){
       scene.add(actor.root)
     }
   }
+  function matchWeapon(arm){
+    if([...cast.values()].some(a=>a.arm!==arm)){
+      const ids=[...cast.keys()]
+      clear();set(ids)
+    }
+  }
+  // A paid cinematic can borrow the real field projections; it may never
+  // summon one itself. Their skinned geometry and purple materials stay shared.
+  function filmCast(ids){
+    matchWeapon(blade.family)
+    return ids.map(id=>cast.get(id))
+  }
   function draw(t,age,clip,home,hidden,pov,pose,mark=null){
     if(!cast.size)return
     for(const actor of cast.values())actor.root.visible=!hidden
@@ -138,10 +150,7 @@ export function mirrorParty(scene,hero,blade){
     const lift=feet?.lift||0,wind=feet?.wind||0
     const original=blade.family,arm=echo?.family||original
     if(arm!==original)blade.equip(arm,purple.color)
-    if([...cast.values()].some(a=>a.arm!==arm)){
-      const ids=[...cast.keys()]
-      clear();set(ids)
-    }
+    matchWeapon(arm)
     if(!sync)hero.combat(t,{kata:{clip:attack?echo:null,age:time,ghost:true},family:arm,motionPose:g,feet,arc,wind,rise:feet?.air||0,
       swing:arc?.reach||0,cast:echo&&!attack?sin(PI*clamp(age/clip.span)):0})
     const body=hero.root,spread=cast.size===3?1.42:1.18
@@ -185,5 +194,5 @@ export function mirrorParty(scene,hero,blade){
     }
     if(arm!==original)blade.equip(original,clip.tint||0xba94ff)
   }
-  return {set,draw,clear}
+  return {set,draw,clear,filmCast}
 }

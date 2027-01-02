@@ -98,7 +98,7 @@ export const moves={
   ],
   swarm:[
     hit(0,125,{hits:4,ramp:25}),hit(0,140,{hits:8,scatter:true}),
-    riposte(115,0,'dodge',{all:false,hits:6}),hit(0,130,{hits:6,breaker:true}),
+    hit(0,115,{hits:6,sure:true,thinWing:true}),hit(0,130,{hits:6,breaker:true}),
     hit(0,335,{hits:2,drain:.2}),hit(0,240,{hits:5,all:true,wings:true}),
     hit(0,115,{chase:true}),hit(0,115,{hits:4,retrieve:true}),
     hit(0,145,{hits:10,burial:true}),{heat:0,finish:'lanterns'},
@@ -321,7 +321,7 @@ function swarmRule(m){
   if(m.shadowDouble)return '双刀自由辅助：无需热量、日炎或月华，双槽各充25点；本回合下一张日影或月影牌的同系自然充能翻倍，不翻存量。不叠加。'
   const rule='无费用。'
   if(m.finish)return rule+'从热切和冷切武器牌组各随机借5张攻击牌，依次免费发动。'
-  if(m.counter)return rule+'闪避下一击，反击攻击者'+m.counter+'%×'+m.hits+'，必暴击，成功后抢回合。'
+  if(m.thinWing)return rule+'立即攻击选定敌人'+m.power+'%×'+m.hits+'，必中且必暴击。此牌不结束回合。'
   const atk=(m.all?'全体':m.scatter?'随机':'单体')+m.power+'%'+(m.hits?'×'+m.hits:'')+'。'
   if(m.chase)return rule+atk+'按上一张攻击牌对同一目标的实际命中数出招，最多12击，不会自行倍增。'
   if(m.ramp)return rule+atk+'每次连中，下击威力增加'+m.ramp+'个百分点；未命中重置。'
@@ -376,7 +376,7 @@ export function ruleText(m){
   return '① '+swordRule+'\n② '+swordRules[m.school]+'\n③ '+parts.join(' · ')
 }
 export const shadow=m=>m?.school==='twilight'||m?.school==='sleight'||m?.school==='swarm'
-export const category=m=>shadow(m)?(m.finish?'终结技':m.counter?'反击':m.breaker?'破盾技':m.drain?'强攻':m.retrieve?'回收技':m.chilian||m.drop||m.scatter||m.chase||m.burial?'连击':m.tide?'全体攻击':m.lift?'浮空技':m.power||m.sleeve?'普攻':'辅助'):
+export const category=m=>shadow(m)?(m.finish?'终结技':m.counter?'反击':m.breaker?'破盾技':m.drain?'强攻':m.retrieve?'回收技':m.chilian||m.drop||m.scatter||m.chase||m.burial||m.thinWing?'连击':m.tide?'全体攻击':m.lift?'浮空技':m.power||m.sleeve?'普攻':'辅助'):
   m.copy?'复制牌':m.reflect?'特殊技':m.finish?'终结':m.counter?'反击':m.seedShield?'浮空技':m.power?m.gate?'强攻':'攻击':m.mark?'减益':'增益'
 function register(d){
   cards[d.id]=d

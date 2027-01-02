@@ -69,7 +69,7 @@ export function stageFilm(scene,shot,foe,x,court){
   frame(foe)
   return {
     mark,frame,
-    draw(age,camera,motion){
+    draw(age,camera,motion,pending){
       // 薄翼 stays in the opening orientation through both sidesteps and the vault.
       // Cancel the combat driver only on the temporary parent.
       if(fixedFacing&&foe.root.parent===mark){
@@ -84,6 +84,7 @@ export function stageFilm(scene,shot,foe,x,court){
         focus.fromArray(aim)
         cam.lookAt(focus);cam.fov=fov
       }
+      shot.drawEchoes?.(age,pending)
       camera.position.copy(cam.position).applyMatrix4(root.matrixWorld)
       camera.quaternion.copy(root.quaternion).multiply(cam.quaternion)
       const widen=clamp(cam.aspect/camera.aspect,1,shot.maxWiden??1.6)
@@ -91,6 +92,7 @@ export function stageFilm(scene,shot,foe,x,court){
       return size*cam.position.distanceTo(focus)
     },
     dispose(){
+      shot.releaseEchoes?.()
       restore()
       mark.removeFromParent()
       shot.dispose()

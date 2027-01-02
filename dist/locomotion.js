@@ -566,13 +566,21 @@ export function wear(driver,model,gait=gaits.yinling,{clips=false,lead}={}){
   }
 }
 
-// Direct a resident down a flat, straight, animated stage path. Don't give the
-// resident the player's skeleton or change the player's stride. The caller
-// advances the resident's existing upper-body/prop clip before sampling.
+// Direct a resident along level ground. Keep the shared beat when switching
+// between walk and run. The resident's clothes and hands can follow that beat.
 export function flatRun(model,gait){
   const body=wear(createYinling(),model,gait,{clips:true})
-  const stride=strideLength(1)*body.stride
-  return distance=>body.at(1,distance/stride)
+  let last=0,phase=0
+  return (distance,dt,under)=>{
+    const step=distance-last
+    last=distance
+    const clip=dt===undefined?'Run':gaitClip(dt?step/dt:0)
+    if(clip==='Idle')return under?.(clip,null)
+    const run=clip==='Run'?1:0
+    phase+=step/(strideLength(run)*body.stride)
+    under?.(clip,phase%1)
+    body.at(run,phase)
+  }
 }
 
 // A character with her own root, idle clip and hands. The caller adds weapon and cloth.

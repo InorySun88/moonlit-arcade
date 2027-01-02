@@ -1,34 +1,68 @@
 import * as T from './vendor/three.js'
 import {courses,heights,lifted,west} from './court-mesh.js'
+import {fade,random,V} from './geometry.js'
 
 // The cut arcade beyond the split paving, both thresholds and the oak
 // keep their own surfaces. Use the same NW–SE diagonal for feet and faces.
 const x0=-26.6,z0=-437,pitch=.95
 const grids=[[heights,x0,lifted],[west,-49.4,{}]]
-// The second strike cuts the central bowl. Earlier Royal debris and the
-// rough surrounding field already exist. Height and triangles use one set
-// of measured vertex samples, never independent visual-only displacement.
-const clamp=n=>Math.max(0,Math.min(1,n))
-const smooth=n=>{n=clamp(n);return n*n*(3-2*n)}
+// The earlier height field is still needed to verify old saved positions.
 const earlyHeights=heights.map((row,j)=>row.map((value,i)=>{
   const x=x0+pitch*i,z=z0+pitch*j
   const radius=Math.hypot((x-2.0)/15.4,(z+420.5)/11.2)
-  const blend=1-smooth((radius-.65)/.44)
+  const blend=1-fade(radius,.65,1.09)
   return Math.round(value*(1-blend)+Math.max(-21,Math.min(19,value))*blend)
 }))
 const earlyLifted=Object.fromEntries(Object.entries(lifted).map(([key,value])=>{
   const width=heights[0].length-1,i=+key%width,j=Math.floor(+key/width)
   const x=x0+pitch*(i+.5),z=z0+pitch*(j+.5)
   const radius=Math.hypot((x-2)/15.4,(z+420.5)/11.2)
-  return [key,Math.round(value*smooth((radius-.65)/.44))]
+  return [key,Math.round(value*fade(radius,.65,1.09))]
 }))
 const earlyGrids=[[earlyHeights,x0,earlyLifted],[west,-49.4,{}]]
+// Chapter one keeps the impact below the surviving stone. The flags
+// around the hole lie on one plane, including the old raised shortcuts.
+// The separate western workshop deck and pre-chapter saves keep their mesh.
+const flat=heights.map(row=>row.map(()=>0))
+const oldHole=(x,z,y)=>y<-2.15&&Math.hypot((x-2)/13.2,(z+420.5)/9.8)<1.18
+// Above-grade samples locate the break *within* a paving triangle. Both
+// feet and faces clip the interpolated surface to street level at that line.
+export const apronHit=[11.4,-396.8]
+function bowl(u,v,turn=0){
+  const a=Math.atan2(v,u)+turn
+  const rib=.043*Math.sin(5*a)+.032*Math.sin(9*a+1)+.026*Math.sin(17*a)+.024*Math.cos(29*a)
+  const r=Math.hypot(u,v)/(1+rib)
+  return r>=1?(r-1)*7700:-1040+750*r*r+rib*660
+}
+const crater=flat.map((row,j)=>row.map((_,i)=>{
+  const x=x0+i*pitch,z=z0+j*pitch
+  return bowl((x+2.55)/15.1,(z+418.6)/14.1,2.28)
+}))
+// The shell in the square overlaps the third crater and the subsidence
+// under the falling gallery. The unsupported side breaks farther into
+// the old crater than the two sides backed by the stairs and rampart.
+const collapse=crater.map((row,j)=>Array.from({length:57},(_,i)=>{
+  const x=x0+i*pitch,z=z0+j*pitch,dz=z-apronHit[1],dx=x-apronHit[0]-.48*dz
+  return Math.min(row[i]??Infinity,bowl(dx/(dx>0?5.72:13.8),dz/(dz>0?7.35:13.2),1.4),
+    bowl((x-18.25)/7.55,(z+394.45)/3.87,2.1)*.65)
+}))
+const forecourt=[[flat,x0,{}],grids[1]],splitCourt=[[crater,x0,{}],grids[1]],fallenCourt=[[collapse,x0,{}],grids[1]]
+const courtField=story=>!story?grids:story.astrology?fallenCourt:story.split?splitCourt:forecourt
+export function courtFloor(story,x,z){
+  const y=sample(courtField(story)[x<x0?1:0],x,z)
+  return story?.split&&x>=x0?Math.min(0,y):y
+}
 // Leave the original observatory cutouts on their existing stone lip.
 const limit=[47,46,45,44,45,46,47]
 export const arcadeLip=u=>x0+pitch*limit[58-u]
 export function impactHeight(x,z,split=true){
   const field=split?grids:earlyGrids
   return x<x0?sample(field[1],x,z):sample(field[0],x,z)
+}
+export function formerCourtFoot(p,story){
+  if(!story?.royal||![p?.x,p?.y,p?.z].every(Number.isFinite))return false
+  const y=impactHeight(p.x,p.z,story.split)
+  return (p.y===0||Math.abs(y-p.y)<.001)&&!(story.split&&oldHole(p.x,p.z,y))
 }
 function sample([heights,start,lifted],x,z){
   const u=(x-start)/pitch,v=(z-z0)/pitch,width=heights[0].length-1
@@ -55,9 +89,10 @@ function carvingUV(g){
   g.setAttribute('uv',uv)
 }
 
-export function impactCourt({put,m,layout}){
-  const field=layout?.curtain?.story?.split===false?earlyGrids:grids
+export function impactCourt({put,m,layout,rock,cube}){
+  const story=layout?.curtain?.story,field=courtField(story)
   function surface(name,positions,index,mat,tint){
+    if(!index.length)return
     const mesh=new T.BufferGeometry()
     mesh.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     mesh.setIndex(index)
@@ -72,29 +107,80 @@ export function impactCourt({put,m,layout}){
     cap:[m.stone,0x848395],cut:[m.stone,0xad9b89],
     shale:[m.stone,0x655863],rock:[m.stone,0x716d79],bed:[m.stone,0x464352]
   }
-  for(const [name,[points,indices]] of Object.entries(courses))
-    surface(name,points.map(n=>n*.01),indices,...material[name])
+  for(const [name,[points,indices]] of Object.entries(courses)){
+    const verts=points.map(n=>n*.01)
+    // Reveal the whole fractured lip once both sides of the oak road fall.
+    if(story&&!story.road)for(let i=0;i<verts.length;i+=3)
+      if(verts[i+2]-420<z0&&verts[i+1]<2)verts[i+1]=Math.min(-.12,verts[i+1])
+    surface(name,verts,indices,...material[name])
+  }
   // Raised flags share the height field. Close just the exposed part of
   // each edge, avoiding a second copy of their coordinates in the asset.
   const positions=[],paving=[],broken=[],plates=[],edges=[],core=[]
   const corners=[[0,0],[0,1],[1,1],[1,0]]
-  for(const [heights,start,lifted] of field){
+  for(const [heights,start,lifts] of field){
+    const cut=start===x0&&story?.split
     const width=heights[0].length-1
     const adjacent=[-1,width,1,-width]
     for(let j=0;j<heights.length-1;j++)for(let i=0;i<width;i++){
-      if(heights===west ? i<8&&j>=8&&j<16 : i>=limit[j>>3])continue
-      const tile=j*width+i,lift=lifted[tile]??0
-      const a=positions.length/3
+      if(heights===west ? i<8&&j>=8&&j<16 : i>=limit[j>>3]&&!(heights===collapse&&j>=40))continue
+      const tile=j*width+i,lift=lifts[tile]??0
+      const a=positions.length/3,levels=[]
       for(const [dx,dz] of corners){
-        const u=i+dx,v=j+dz
-        positions.push(start+u*pitch,(heights[v][u]+lift)*.01,z0+420+v*pitch)
+        const u=i+dx,v=j+dz,h=heights[v][u]
+        levels.push(h)
+        positions.push(start+u*pitch,((cut?Math.min(0,h):h)+lift)*.01,z0+420+v*pitch)
       }
-      const depth=Math.min(heights[j][i],heights[j][i+1],heights[j+1][i],heights[j+1][i+1])
-      const target=depth<-410?core:lift?plates:depth<-29?broken:paving
-      target.push(a,a+1,a+2,a,a+2,a+3)
+      const depth=Math.min(...levels)
+      // Keep the colour changes of the old paving without its raised edges.
+      const flag=j*(flat[0].length-1)+i
+      const worn=depth>=0&&start===x0&&field!==grids&&i<flat[0].length-1&&lifted[flag]
+      const target=depth<-410?core:lift||worn?plates:depth<-29?broken:paving
+      // Seed by flag, so untouched debris stays put when the gate falls.
+      const rand=cut&&depth<0?random(85+flag*7919):null
+      if(!rand||Math.max(...levels)<0)target.push(a,a+1,a+2,a,a+2,a+3)
+      else for(const face of [[0,1,2],[0,2,3]]){
+        const top=[],pit=[],rim=[]
+        for(let n=0;n<3;n++){
+          const i=face[n],j=face[(n+1)%3],h=levels[i],k=levels[j]
+          ;(h<0?pit:top).push(a+i)
+          if((h<0)===(k<0))continue
+          const p=V().fromArray(positions,3*(a+i)).lerp(V().fromArray(positions,3*(a+j)),h/(h-k))
+          p.y=0;rim.push(p)
+          const edge=positions.length/3
+          positions.push(p.x,0,p.z);top.push(edge);pit.push(edge)
+        }
+        for(let k=2;k<top.length;k++)paving.push(top[0],top[k-1],top[k])
+        for(let k=2;k<pit.length;k++)target.push(pit[0],pit[k-1],pit[k])
+        if(!rim.length)continue
+        const drop=V().fromArray(positions,3*(a+face.find(i=>levels[i]<0)))
+        for(let k=0;k<2;k++){
+          const p=rim[0].clone().lerp(rim[1],(k+rand())/2).lerp(drop,.1+.14*rand())
+          const r=.24+.48*rand()
+          put(rock,m.stone,p.x,-r*(1+rand()*.4),p.z-420,r,r,r*.85,k?0x8a8290:0x766f79,rand()*6,rand(),rand(),118)
+        }
+        // Hairline fractures and flat chips stop at the next broken edge.
+        if(rand()>.28)continue
+        const p=rim[0].clone().lerp(rim[1],.5)
+        const angle=Math.atan2(p.x-drop.x,p.z-drop.z)
+        for(let i=0;i<5;i++){
+          const yaw=angle+(rand()-.5)*1.48,len=.35+rand()*.63,dx=len*Math.sin(yaw),dz=len*Math.cos(yaw)
+          const x=p.x+dx,z=p.z+dz-420
+          if(z<z0||layout.at(x,z,0)?.id!==85||!layout.clear(x,z,.38,0,0)||courtFloor(story,x-dx/2,z-dz/2)<0)break
+          put(cube,m.plain,x-dx/2,.019,z-dz/2,.145-.027*i,.01,len+.045,0x282330,yaw,0,0,100)
+          if(i<2)put(rock,m.edge,x,.012,z,.15+rand()*.22,.06,.13+rand()*.14,0x978f87,yaw,0,0,86)
+          p.x=x;p.z=z+420
+        }
+      }
+      if(rand&&depth<-190&&rand()<.14){
+        const x=start+(i+.5)*pitch,z=z0+(j+.5)*pitch,y=courtFloor(story,x,z)
+        const size=.65+rand()*1.9
+        put(cube,m.stone,x,Math.min(-1.6,y),z,size,.36+rand()*.57,size*.68,
+          rand()<.5?0x938a85:0x6f6974,rand()*6,rand()-.5,rand()-.5,118)
+      }
       if(!lift)continue
       for(let k=0;k<4;k++){
-        const drop=lift-(lifted[tile+adjacent[k]]??0)
+        const drop=lift-(lifts[tile+adjacent[k]]??0)
         if(drop<=0)continue
         const b=a+k,c=a+(k+1)%4,d=positions.length/3
         for(const n of [b,c])positions.push(positions[n*3],positions[n*3+1]-drop*.01,positions[n*3+2])
@@ -109,10 +195,9 @@ export function impactCourt({put,m,layout}){
   surface('spall',positions,broken,m.stone,0x988885)
 }
 
-// Two broken slabs on the court ridge. The horizontal edges are tile
-// boundaries; both contact heights come from the same mesh as walking.
+// Only the legacy map still has the two raised slabs on the court ridge.
 export function courtHop(map,p,input,blocked){
-  if(!map.curtain?.ruins||map.curtain.story?.split===false||map.at(p.x,p.z,p.y)?.id!==85)return
+  if(!map.curtain?.ruins||map.curtain.story||map.at(p.x,p.z,p.y)?.id!==85)return
   const speed=Math.hypot(input.x,input.z)
   if(speed<.1)return
   for(const [axis,side,centre,lo,hi] of [['z','x',-9.5,-421.8,-418.95],['x','z',-391.4,-12.35,-9.5]]){

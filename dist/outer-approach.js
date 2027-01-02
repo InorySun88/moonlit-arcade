@@ -12,7 +12,7 @@ const sides=[-1,1]
 
 export function buildApproach(parts){
   const {layout,box,put,m,kit:k,rock,drum,plane}=parts
-  const {outer,jump,tree}=layout.curtain
+  const {outer,jump,tree,story}=layout.curtain
   const needles=pineNeedles()
   const rand=random(43),wall=outer.trigger.z,top=jump.from.h
   barbican(parts)
@@ -87,7 +87,7 @@ export function buildApproach(parts){
     put(k.pennon,m.cloth,6.82*s,1.57,z+.34,.8,3.54,.37,red)
     put(k.pinnacle,m.edge,6.82*s,5.11,z,.58,1.56,.58,limestone)
   }
-  // Only the original, pre-collapse plan still has the parallel scarps.
+  // Only the legacy map has exposed banks before the works collapse.
   const north=tree.edge.z,south=north+3*7.6
   // The fractured surface stones are separate dodecahedra: their gaps must
   // show the body of this bank, not the distant landscape. Set the masonry
@@ -95,7 +95,7 @@ export function buildApproach(parts){
   // surface to the gulf; the fallen tree remains the only crossing.
   const rockBase=-32,lipTop=-.14,west=-20*2.42-3.62,east=6*2.42+3.62
   if(layout.curtain.ruins)impactCourt(parts)
-  else for(const sign of sides){
+  else if(!story)for(const sign of sides){
     const bank=sign===1?north:south
     const bays=Math.ceil((east-west)/7.6),width=(east-west)/bays
     for(let i=0;i<bays;i++)
@@ -128,10 +128,41 @@ export function buildApproach(parts){
     const top=t.h-.34
     box(t.x,(rockBase+top)/2,t.z,7.6,top-rockBase,7.6,m.stone,slate,0,186)
   }
+  // Flush stone borders carry the gate axis across the square to the oak.
+  if(story&&!story.astrology){
+    const {disc}=parts,brass=0xbe9a65,blue=0x758ca9
+    const pave=(x,z,w,d)=>put(plane,m.floor,x,.009,z,w,d,1,blue,0,-PI/2,0,148)
+    for(const s of sides){
+      pave(s*23.6,-406.6,1.5,54.7)
+      if(s>0||!story.split)pave(0,-406.6+s*26.6,47.2,1.5)
+      else{
+        // The third shot cuts through both the border and the gate axis.
+        pave(-16.3,-433.2,14.6,1.5)
+        pave(13.3,-433.2,20.6,1.5)
+      }
+      for(const end of sides)put(k.star,m.bronze,s*23.6,.023,-406.6+end*26.6,.97,.97,.09,brass,0,-PI/2,0,128)
+      if(!story.road)pave(s*2.55,-445.8,.86,26.1)
+      const length=story.split?23.4:27.12
+      pave(s*2.55,-379.8-length/2,.86,length)
+    }
+    const door=layout.curtain.royal.edge
+    for(const s of sides)pave((door.x-2.55)/2,door.z+s*2.55,-door.x-2.55,.86)
+    if(!story.split){
+      const z=-418,rim=new T.RingGeometry(.979,1,80)
+      put(disc,m.floor,0,.013,z,11.2,11.2,1,blue,0,-PI/2,0,148)
+      for(const r of [10.91,9.36,4.1])put(rim,m.bronze,0,.029,z,r,r,1,brass,0,-PI/2,0,140)
+      for(let i=0;i<16;i++){
+        const a=i*PI/8
+        put(k.star,m.bronze,10.13*sin(a),.031,z+10.13*cos(a),.28,.61,.142,brass,a,-PI/2,0,114)
+      }
+      put(k.star,m.bronze,0,.031,z,8.94,8.94,.1,brass,0,-PI/2,0,141)
+      put(k.star,m.floor,0,.043,z,6.22,6.22,.1,0xc0cee2,PI/4,-PI/2,0,141)
+    }
+  }
   for(const sign of sides){
     const bank=sign===1?north:south
     // Preserve the seeded stones at the unrelated one-way jump below.
-    if(layout.curtain.ruins){
+    if(layout.curtain.ruins||story){
       for(let i=0;i<27*(5+4*9);i++)rand()
     }else for(let i=-20;i<=6;i++){
       const x=i*2.42,z=bank-sign*(.5+rand())
@@ -140,7 +171,7 @@ export function buildApproach(parts){
       for(let j=0;j<4;j++)put(rock,m.stone,x+rand(),-1-rand()*7,z+sign*rand()*4,
         rand(),rand()*1.21,rand(),slate,rand(),rand(),rand(),80)
     }
-    for(let i=1;i<=(layout.curtain.ruins?1:7);i++){
+    for(let i=1;i<=(layout.curtain.ruins?1:story?4:7);i++){
       const z=wall-i*7.6
       put(plane,m.bronze,sign*2.55,.023,z,.092,7.43,1,gold,0,-PI/2)
       if(i%2){

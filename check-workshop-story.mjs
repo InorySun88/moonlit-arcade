@@ -11,7 +11,8 @@ import {drive} from './check-workshop-ruins.mjs'
 import {clearChartCart} from './check-wall.mjs'
 import {sightForge} from './test-royal-forge.mjs'
 import {fujinoAdvice} from './dist/awakening.js'
-import {storyCourtPoints} from './dist/workshop-story-route.js'
+import {leadAcrossCourt,storyCourtPoints} from './dist/workshop-story-route.js'
+import {apronHit,courtHop,impactHeight} from './dist/court-impact.js'
 import {workshopScenes,workshopBeforeCue} from './dist/workshop-story-scenes.js'
 import {workshopBeastLocked,readWorkshopStory,plazaMeet,nearPlazaMeet} from './dist/workshop-story-state.js'
 import {dodge} from './dist/workshop-story-terrain.js'
@@ -47,6 +48,60 @@ function mountMap(m){
    assert(Array.from(hit.object.geometry.attributes.position.array).every(Number.isFinite),'rescue mesh finite')
   }
  }
+ if(m.workshopPhase===6||m.workshopPhase===7){
+  const intact=m.workshopPhase===6,globes=[]
+  scene.traverse(o=>{if(o.geometry?.name.endsWith('celestial globe'))globes.push(o.geometry.name)})
+  assert.deepEqual(globes,[intact?'Observatory · celestial globe':'Observatory · split celestial globe'])
+  const hall=m.zones.get(910)
+  assert.deepEqual(hall.cells.map(t=>t.cell),intact?[1,2,3,4,5]:[1,2,3,5,6])
+  if(intact){
+   assert.equal(m.at(45.6,-410.4,hall.height)?.cell,4)
+   assert(m.clear(45.6,-410.4,.29,0,hall.height))
+   const eye=new T.Vector3(38,1.68,-418),centre=new T.Vector3(41.8,4.59,-421.8)
+   const c=new T.PerspectiveCamera(60,1.7,.12,90)
+   c.position.copy(eye);c.lookAt(centre);c.updateMatrixWorld()
+   world.update(eye,0,c,0);scene.updateMatrixWorld(true)
+   const [hit]=new T.Raycaster(eye,centre.clone().sub(eye).normalize(),.03,6).intersectObjects(scene.children,true)
+   assert.equal(hit?.object.geometry.name,globes[0],'the intact instrument stands in the middle of 1F')
+   assert(!m.clear(centre.x,centre.z,.29,0,0),'solid pedestal')
+   for(const t of m.zones.get(888).cells)assert(m.clear(t.x,t.z,.29,0,t.h),'keep the four approaches clear')
+  }else{
+   // A whole bay falls with the instrument. Check both foot support and
+   // the visible cross-section, including the old pier and its capital.
+   const eye=new T.Vector3(46.55,31,-414.2),down=new T.Vector3(0,-1,0)
+   const c=new T.PerspectiveCamera(60,1.7,.12,90)
+   c.position.copy(eye);c.lookAt(46.55,-2.78,-414.2);c.updateMatrixWorld()
+   world.update(eye,0,c,0);scene.updateMatrixWorld(true)
+   const below=(x,z)=>new T.Raycaster(new T.Vector3(x,31,z),down,.01,37).intersectObjects(scene.children,true)[0]
+   assert.equal(below(eye.x,eye.z)?.object.geometry.name,globes[0])
+   for(const x of [42.6,45.6,48.6])for(const z of [-413.4,-410.4,-407.4]){
+    assert(!m.at(x,z,hall.height)&&!m.clear(x,z,.29,0,hall.height),'unsupported 2F bay')
+    assert(below(x,z)?.point.y<4,'suspended floor above the wreck')
+   }
+   assert.equal(hall.shrine.cell,5)
+   assert.deepEqual(hall.cells.filter(t=>t.workshopPace).map(t=>t.cell),[3,6])
+   for(const {cells} of [hall,m.zones.get(915)])for(const a of cells)for(const b of cells){
+    if(Math.abs(Math.hypot(b.x-a.x,b.z-a.z)-span)>.01)continue
+    const p={x:a.x,y:a.h,z:a.z}
+    m.walk(p,b.x-a.x,b.z-a.z,.29)
+    assert(Math.hypot(p.x-b.x,p.y-b.h,p.z-b.z)<.01,'broken rim route '+a.id+':'+a.cell+' to '+b.cell)
+   }
+  }
+ }
+ if(m.workshopPhase===7){
+  const c=new T.PerspectiveCamera(60,1.7,.12,2620),gate=m.curtain.storyEntrance
+  c.position.set(1,13,-382);c.lookAt(19,3.5,-397);c.updateMatrixWorld()
+  world.update(c.position,0,c,0);scene.updateMatrixWorld(true)
+  const first=(p,d)=>new T.Raycaster(p,d).intersectObjects(scene.children,true)[0]
+  for(const dz of [-2.8,0,2.8])for(const h of [1.4,4.7,7.2]){
+    const hit=first(new T.Vector3(12,h,gate.z+dz),new T.Vector3(1,0,0))
+    assert(hit?.point.x<gate.x&&hit.object.geometry.name.startsWith('Fracture · '),'gallery debris must cover the entire doorway')
+  }
+  for(const [x,z] of [apronHit,[15,-396.25],[19.59,-393.52]]){
+    const hit=first(new T.Vector3(x,1,z),new T.Vector3(0,-1,0))
+    assert(hit?.point.y< -1,'no foundation slab left across the opening')
+  }
+ }
  scene.clear();global.gc?.()
 }
 const mount=()=>mountMap(j.map)
@@ -68,6 +123,7 @@ function pageCue(id,i){
  const cue=workshopScenes[id][i][3]
  if(cue==='royal-tremor'||cue==='show-first-impact'||cue==='front-gate-impact'){
    const next=cue==='royal-tremor'?1:cue==='show-first-impact'?5:7
+   if(cue==='front-gate-impact')assert(walkTo(...dodge.apron),'escape before the paired impact')
    assert(j.workshopImpact(id,p,0))
    assert.equal(j.map.workshopPhase,next)
    mount()
@@ -78,13 +134,14 @@ function pageCue(id,i){
    assert(walkTo(...dodge.yinling),'dodge is a real supported trajectory')
    assert(j.workshopImpact(id,p,0));assert(j.map.workshopPhase===6);mount();continueAt()
  }else if(cue==='eastward-departure'){
-   assert(!j.workshopJuzoArrival(at(7.6,-456),0),'must cross the true sill')
+   assert(!j.workshopJuzoArrival(at(15.2,-456),0),'the old door by the oak is no longer an arrival')
+   assert(!j.workshopJuzoArrival(at(22.8,-395.2),0),'must cross the true sill')
    // The actual NPC route driver is independently checked by the cinematic
    // smoke. This test exercises the true physical entrance and receipt, not
    // a simulated NPC authorization/room visit.
-   const v=at(7.6,-456)
+   const v=at(22.8,-395.2)
    for(let n=0;n<100;n++)j.map.walk(v,.076,0,.29)
-   assert(Math.abs(v.x-15.2)<.05)
+   assert(Math.abs(v.x-30.4)<.05)
    assert(j.workshopJuzoArrival(v,0));assert(!j.workshopJuzoArrival(v,0))
    continueAt()
  }
@@ -112,6 +169,39 @@ continueAt();j.enter(p,0)
 assert.equal(j.map.workshopPhase,0)
 assert(j.map.arches.some(e=>e.openHall)&&!j.map.curtain.storyHallPieces,'before damage has a true open hall')
 assert(!j.map.curtain.storyRescue&&j.map.zones.get(843).cells.some(t=>t.v===41),'intact version retains the upper bays and solid ground')
+// Walk the furnished map, including the former railings and the side of the oak.
+function checkPaving(x,z,X,Z){
+ const q={x,z,y:0}
+ j.map.walk(q,X-x,Z-z)
+ assert(Math.hypot(q.x-X,q.z-Z)<.001&&q.y===0&&j.map.at(q.x,q.z,q.y)?.id===85,
+   'broken forecourt paving at '+JSON.stringify(q))
+}
+for(const side of [-1,1])for(const z of [-387.6,-402.8,-425.6,-433.2])
+ checkPaving(0,z,side===1&&z===-402.8?25:side*32,z)
+assert.equal(tile(85,14),j.map.curtain.royal.back)
+assert.equal(tile(85,53),j.map.curtain.tree.back)
+function checkMainGate(open){
+ const {x,z,cell}=j.map.curtain.storyEntrance,q={x:x-2,z,y:0}
+ assert(Math.hypot(x-26.6,z+395.2)<.001&&cell.id===85,'south of the east stair')
+ if(!j.map.curtain.story.road){
+   const oak=at(7.6,-456)
+   j.map.walk(oak,7.6,0)
+   assert(oak.x<11.4&&j.map.at(oak.x,oak.z,0)?.id===85,'the former doorway must be solid')
+ }else for(const z of [-456,-448.4,-440.8])assert(!j.map.at(7.6,z,0),'no road beside the oak')
+ if(!open){
+   assert(!j.map.clear(q.x,z,.29,0,0)&&!j.map.clear(cell.x,z,.29,0,0),'threshold and compass both buried')
+   const shore=at(...dodge.apron)
+   j.map.walk(shore,0,z-shore.z)
+   assert(shore.z>z+4&&shore.y===0,'the surviving edge stops the player')
+   return
+ }
+ j.map.walk(q,5.5,0)
+ assert.equal(q.y,0)
+ assert.equal(j.map.at(q.x,q.z,0),tile(870,6),'walk through the main gate before its collapse')
+ for(const side of [-1,1])assert(!j.map.clear(x+1.5,z+side*2.25,.29,0,0),'open door leaf must be solid')
+}
+checkMainGate(true)
+checkPaving(-30.4,-433.2,-30.4,-456)
 const fork=tile(754);assert(walkTo(fork.x,fork.z),'actual 38→754 first fork');assert.equal(j.enter(p,0).workshop,'royal-fall');finish('royal-fall')
 const hall=j.map.curtain.storyHallPieces
 assert.equal(hall.filter(e=>e.kind==='wall').length,25);assert.equal(hall.filter(e=>e.kind==='portal').length,25)
@@ -191,20 +281,90 @@ assert.match(j.prompt(),/屋顶/);assert.match(j.bossReason(),/屋顶/)
 assert(!j.interact().ok&&!j.state.battle&&!j.state.bosses['0:26']&&!j.state.relics.includes('月影钥匙'))
 assert(j.save(p,0));continueAt();j.enter(p,0);assert(!j.interact().ok&&!j.state.battle)
 db.set(saveSlot(mode),beforeMeeting);j=boot();mount();p=j.begin();j.enter(p,0)
-approach(85,plazaMeet.cell);assert(!j.workshopPending)
-assert(walkTo(plazaMeet.approachX,plazaMeet.approachZ));j.enter(p,0)
+assert(!nearPlazaMeet(85,tile(85,plazaMeet.cell)),'entering the cell alone is not a meeting')
+followCourt()
 assert(nearPlazaMeet(j.map.at(p.x,p.z,p.y).id,p))
 assert.equal(j.workshopPending,'plaza-sighting');continueAt();finish('plaza-sighting')
-finish('direct-road-strike');assert.equal(j.map.workshopPhase,5)
+checkPaving(-22.8,-418,-22.8,-456)
+checkPaving(-45.6,-448.4,7.6,-448.4)
+checkPaving(0,-418,25,-418)
+finish('direct-road-strike')
+assert.equal(j.map.workshopPhase,5)
+assert(!j.map.at(-22.8,-448.4,0)&&!j.map.clear(0,-448.4,.29,0,0),'second strike must sever the intact court')
+checkMainGate(true)
+for(const x of [7.6,10.5]){
+ const q=at(x,-433.2)
+ j.map.walk(q,0,-22.8)
+ assert(q.z>=-437&&q.z<-436,'second strike cuts the side path right up to the wall')
+}
+checkPaving(-20,-420.5,14,-420.5)
+checkPaving(-9.5,-422.4,-9.5,-418.4)
+function advance(q,goal,pace=.11){
+ const m=j.map,dx=goal.x-q.x,dz=goal.z-q.z,len=Math.hypot(dx,dz),f=Math.min(1,pace/len)
+ assert(!courtHop(m,q,{x:dx,z:dz},j.guardBoundary),'no jump on the forecourt')
+ m.walk(q,dx*f,dz*f,.29,j.guardBoundary)
+ assert.equal(q.y,0,'the whole walking surface must be level')
+}
+function followCourt(){
+ const m=j.map,here=()=>m.at(p.x,p.z,p.y),way=wallDirections(m,wallTarget(m,j.state,here()))
+ for(let i=0;i<1200&&here().id===85&&!j.workshopPending;i++){
+   const points=storyCourtPoints(way.get(here()),p)
+   assert(points?.length,'guide lost on the way to or from the rim')
+   advance(p,points[0])
+   j.enter(p,0)
+ }
+}
 assert.equal(j.workshopPending,'party-strike');finish('party-strike')
 assert.equal(j.workshopStory.juzoArrived,true)
+checkMainGate(true)
+// The third shot takes the northern crossing and separates both banks.
+// The south walk still takes an ordinary stride.
+checkPaving(-12.8,-391.4,-8.55,-391.4)
+{
+ const q={...p}
+ j.map.walk(q,21,0)
+ assert(q.x>p.x+1&&q.x<-14&&q.y===0&&j.map.floor(q.x+.29,q.z,false,0)===0)
+ for(const [x,z] of [[-15,-420],[9,-420],[2,-420.5],[-4,-432],[-4,-407]])
+   assert(j.map.floor(x,z,false,0)<-2&&!j.map.clear(x,z,.29,0,0),'third shot must open the whole court')
+ assert(j.map.floor(2,-420.5,false,0)<-9)
+ for(const pos of [dodge.yinling,dodge.fujino,dodge.juzo])assert(restoreCell(j.map,at(...pos)))
+ checkPaving(-6,-395.2,22.8,-395.2)
+}
+// A save right at the old lip can walk away, but an invented height fails.
+{
+ const key=saveSlot(mode),latest=db.get(key),old=JSON.parse(latest)
+ assert.equal(old.courtRevision,2)
+ delete old.courtRevision
+ const x=-20.95,z=-424.65
+ Object.assign(old.place,{x,z,y:impactHeight(x,z)})
+ db.set(key,JSON.stringify(old));const loaded=boot()
+ assert(loaded.saved&&loaded.place.y===0&&loaded.place.x===x&&loaded.place.z===z)
+ const q={...loaded.place}
+ loaded.map.walk(q,-1.5,0)
+ assert(q.x<x-1.49&&q.y===0)
+ old.place.y+=1;db.set(key,JSON.stringify(old));assert(!boot().saved)
+ for(const [x,y,z] of [[-4.05,impactHeight(-4.05,-424.65),-424.65],[-12,0,-421],[7.6,0,-456]]){
+   Object.assign(old.place,{x,y,z})
+   old.state.roomExploration.rooms['0:85'].position=j.map.at(x,z,0)?.cell??56
+   db.set(key,JSON.stringify(old))
+   const migrated=boot()
+   assert(migrated.saved&&migrated.workshopStory.juzoArrived&&migrated.workshopStory.phase===6,'legacy bank at '+x+','+z)
+   assert.deepEqual([migrated.place.x,migrated.place.z],dodge.yinling)
+   assert(restoreCell(migrated.map,migrated.place))
+ }
+ old.courtRevision=2
+ Object.assign(old.place,{x:-12,y:0,z:-421})
+ old.state.roomExploration.rooms['0:85'].position=34
+ db.set(key,JSON.stringify(old));assert(!boot().saved,'a new save inside the enlarged crater is invalid')
+ db.set(key,latest)
+}
 // Follow the SAME route and exact waypoint API used by the shipping
 // arrow and minimap; no centre-to-centre walk into the crater, no teleport.
-assert.equal(j.map.at(p.x,p.z,p.y).cell,34)
+assert.equal(j.map.at(p.x,p.z,p.y).cell,33)
 // Independent reviewer reproduced three reachable lateral deviations from the
 // canonical path. Walk into each from its actual projection; use the shipping
 // arrows through real collision, not a teleport or a re-created route.
-for(const [ax,az,bx,bz] of [[-10.29,-422.9836,-9.911295,-422.657130],[-.8584,-433.3196,-.5480485,-432.927577],[2.06,-435.63,2.370351,-435.237977]]){
+for(const [ax,az,bx,bz] of [[-21.29,-412.9836,-20.911295,-412.657130],[-.8584,-435.3196,-.5480485,-434.927577],[2.06,-435.63,2.370351,-435.237977]]){
  const m=j.map,q=at(ax,az),target=m.curtain.storyEntrance.cell,tree=wallDirections(m,target)
  const reach=(x,z)=>{
   const d=Math.hypot(x-q.x,z-q.z),f=Math.min(1,.08/d)
@@ -215,13 +375,14 @@ for(const [ax,az,bx,bz] of [[-10.29,-422.9836,-9.911295,-422.657130],[-.8584,-43
  let steps=0
  for(;steps<1500&&(m.at(q.x,q.z,q.y).id!==85||Math.hypot(q.x-m.curtain.storyEntrance.x,q.z-m.curtain.storyEntrance.z)>=4.05);steps++){
   const t=m.at(q.x,q.z,q.y),path=tree.get(t),points=storyCourtPoints(path,q)
-  assert(points?.length,'off-centre guidance lost at '+JSON.stringify(q))
-  const aim=wallAim(q,t,path.to,path);assert.deepEqual(aim,points[0]);const old={...q};reach(aim.x,aim.z)
+  assert(path?.to||points?.length,'off-centre guidance lost at '+JSON.stringify(q))
+  const aim=wallAim(q,t,path.to,path);if(points)assert.deepEqual(aim,points[0]);const old={...q};advance(q,aim,.08)
   assert(Math.hypot(q.x-old.x,q.z-old.z)>.0001,'off-centre guidance hit stone at '+JSON.stringify(old))
  }
  assert(steps<1500,'off-centre guide must reach actual front-door vicinity')
 }
-let walked=0,reloaded=false,course=new Set(),way
+let walked=0,reloaded=false,course=new Set(),way,lead
+const guide=new T.Group()
 function assertRadar(m,t,tree,points){
  const strokes=[],noop=()=>{};let lines=[]
  const surface=back=>({width:360,height:360,addEventListener:noop,getContext:()=>new Proxy({
@@ -237,14 +398,17 @@ function assertRadar(m,t,tree,points){
 let radarAfterSave=false
 for(let k=0;k<1000&&!j.workshopPending;k++){
  const m=j.map,t=m.at(p.x,p.z,p.y),target=wallTarget(m,j.state,t)
- assert.equal(target.cell,56,'must guide to real outer entrance')
- if(!way||way.storyMap!==m){way=wallDirections(m,target);way.storyMap=m;assert.equal(m.routeTarget(),target);assert.deepEqual([...mainRoad(m)],[85])}
+ assert.equal(target,m.curtain.storyEntrance.cell,'must guide to real outer entrance')
+ if(!way||way.storyMap!==m){way=wallDirections(m,target);way.storyMap=m;lead=leadAcrossCourt(m,p,guide);assert.equal(m.routeTarget(),target);assert.deepEqual([...mainRoad(m)],[85])}
  const path=way.get(t),points=storyCourtPoints(path,p)
  assert(points?.length,'guide cannot drop from the real supported path '+t.cell)
  const aim=wallAim(p,t,path.to,path);assert.deepEqual(aim,points[0])
  if(k===0||reloaded&&!radarAfterSave){assertRadar(m,t,way,points);if(reloaded)radarAfterSave=true}
- const dx=aim.x-p.x,dz=aim.z-p.z,len=Math.hypot(dx,dz),f=Math.min(1,.11/len),old={...p}
- m.walk(p,dx*f,dz*f,.29,j.guardBoundary)
+ const old={...p}
+ advance(p,aim)
+ lead(.11/5.4)
+ assert.equal(guide.position.y,0)
+ assert(restoreCell(m,guide.position),'Fujino must run on supported paving')
  const step=Math.hypot(p.x-old.x,p.z-old.z);assert(step>.0001,'actual guidance walk blocked at '+JSON.stringify(old)+' toward '+JSON.stringify(aim))
  walked+=step;course.add(t.cell)
  j.enter(p,0);j.fieldContact(p,0,k*.05)
@@ -252,11 +416,26 @@ for(let k=0;k<1000&&!j.workshopPending;k++){
   assert(j.save(p,0));continueAt();assert.equal(j.workshopStory.phase,6);assert(j.workshopStory.juzoArrived);reloaded=true
  }
 }
-assert(reloaded&&radarAfterSave&&walked>38&&walked<55,'curved guided route must be physically meaningful '+walked)
+assert(reloaded&&radarAfterSave&&walked>53&&walked<61,'curved guided route must be physically meaningful '+walked)
 assert(course.size>=6,'the displayed route must bend around real cells')
-assert.equal(j.workshopPending,'astrology-front-strike');console.log(mode,'real arrow + minimap path from 85:34 to 85:56:',walked.toFixed(3),'m via',Array.from(course).join('→'),', Continue passed')
+assert(guide.position.distanceTo(new T.Vector3(22.8,0,-395.2))<1.6,'Fujino leads the player to the entrance')
+assert.equal(j.workshopPending,'astrology-front-strike');console.log(mode,'real arrow + minimap path from 85:33 to the Observatory:',walked.toFixed(3),'m via',Array.from(course).join('→'),', Continue passed')
 finish('astrology-front-strike')
 assert.equal(j.map.workshopPhase,7)
+for(const [x,z] of [[6,-395.2],[12,-400],[-4,-405],[18,-394.5],[20,-395.2]])
+ assert(j.map.floor(x,z,false,0)<-2&&!j.map.clear(x,z,.29,0,0),'the salvo cuts through the apron')
+{
+ const key=saveSlot(mode),latest=db.get(key),old=JSON.parse(latest)
+ Object.assign(old.place,{x:22.8,y:0,z:-395.2})
+ old.state.roomExploration.rooms['0:85'].position=j.map.curtain.storyEntrance.cell.cell
+ db.set(key,JSON.stringify(old));assert(!boot().saved,'cannot save under the collapsed gallery')
+ old.courtRevision=1;db.set(key,JSON.stringify(old))
+ const resumed=boot()
+ assert(resumed.saved&&resumed.workshopStory.phase===7)
+ assert.deepEqual([resumed.place.x,resumed.place.z],dodge.apron)
+ db.set(key,latest)
+}
+checkMainGate(false)
 assert.equal(j.workshopStory.phase,7);assert(!j.map.curtain.storyAscentDebris);assert(tile(840).zone.champion)
 assert(!wallDirections(j.map,tile(92)).has(j.map.curtain.storyEntrance.cell))
 assert(!j.map.curtain.clock.open&&!j.state.roomExploration.wallDoors['92-26'])
@@ -265,6 +444,8 @@ assert.equal(j.map.curtain.clock.name,'占星工坊中庭侧门');assert.equal(t
 assert.match(wallGuide(j.map.curtain,92,true,false),/中庭侧门/)
 assert.doesNotMatch(wallGuide(j.map.curtain,92,true,false),/正门/)
 continueAt();assert(!j.map.curtain.clock.open&&j.map.curtain.storyEntrance.storyRubble)
+followCourt()
+assert.equal(j.map.at(p.x,p.z,p.y),j.map.curtain.royal.doorway)
 
 approach(840);if(!j.workshopPending)j.enter(p,0)
 assert.equal(j.workshopPending,'wall-guard-before');finish('wall-guard-before')

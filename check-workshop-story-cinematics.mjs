@@ -15,6 +15,7 @@ import {createYinling} from './dist/yinling.js'
 import {characterModel} from './dist/character-model.js'
 import {plazaMeet} from './dist/workshop-story-state.js'
 import {workshopScenes} from './dist/workshop-story-scenes.js'
+import {dodge} from './dist/workshop-story-terrain.js'
 import {createWorkshopCinematics} from './dist/workshop-story-cinematics.js'
 
 const here=dirname(fileURLToPath(import.meta.url))
@@ -61,7 +62,7 @@ function approachEdges(){
  for(let a=0;a<36;a++)for(const r of [.5,1.4,2.19]){
   const p=at(map,2+r*Math.cos(a*Math.PI/18),-420.5+r*Math.sin(a*Math.PI/18));if(!map.clear(p.x,p.z,.29,p.y+1.6,p.y))continue
   let hit=0,error
-  assert(cin.play('diverge',{map,player:p,onImpact(){hit++;assert(near(p,-12,-421))},onError(e){error=e}}));cin.skip()
+  assert(cin.play('diverge',{map,player:p,onImpact(){hit++;assert(near(p,-20,-421))},onError(e){error=e}}));cin.skip()
   assert.ifError(error);assert.equal(hit,1);ok++
  }
  assert.equal(cin.play('juzo-under-rubble',{map,player:at(map,-50,-390)}),false)
@@ -80,20 +81,24 @@ async function run({reduced=false,skipping=false,all=true}={}){
    onImpact(x){
     assert.equal(x,cue);assert(!logs.includes(x),'repeated impact');logs.push(x)
     if(x==='diverge'){
-     assert(near(p,-12,-421),'player still in the crater');for(const [id,x,z] of [['juzo',11,-419],['fujino',-12,-419]]){
+     assert(near(p,-20,-421),'player still in the crater');for(const [id,x,z] of [['juzo',14,-419],['fujino',-20,-419]]){
       assert(near(scene.getObjectByName('Workshop story '+id).position,x,z),id+' moved across the crater *after* impact')}
     }
     const phase={ 'royal-tremor':1,'show-first-impact':5,'diverge':6,'front-gate-impact':7 }[x];m=getMap(phase)
+    if(x==='front-gate-impact')assert(near(p,...dodge.apron)&&p.y===0&&m.clear(p.x,p.z,.29,0,0),'survive the paired impacts')
+    if(x==='diverge')for(const q of [p,...['juzo','fujino'].map(id=>scene.getObjectByName('Workshop story '+id).position)]){
+     assert(m.floor(q.x,q.z,false,0)===0&&m.clear(q.x,q.z,.29,0,0),'every actor must stand clear of the new crater')
+    }
    },onJuzoArrived(pos){
-    assert(near(pos,15.2,-456)&&m.at(pos.x,pos.z,pos.y)===m.zones.get(92).cells[0])
-    assert(pos.walk&&pos.cell===1&&pos.node===92&&pos.zone===0);arrivals.push(pos)
+    assert(near(pos,30.4,-395.2)&&m.at(pos.x,pos.z,pos.y)===m.curtain.storyEntrance.other)
+    assert(pos.walk&&pos.cell===6&&pos.node===870&&pos.zone===0);arrivals.push(pos)
    },...extra}
  }
  function stage(cue){
   if(cue==='royal-tremor')p.copy(cell(m,754))
   if(cue==='show-collapsed-gate'||cue==='show-rubble-exit')p.copy(cell(m,750))
   if(cue==='plaza-view'||cue==='moonbreaker-view'||cue==='show-first-impact'||cue==='distant-duel'||cue==='distant-warning'||cue==='diverge')p.copy(at(m,2,-420.5))
-  if(cue==='front-gate-impact'||cue==='point-actual-slope')p.copy(at(m,8.9,-451.8))
+  if(cue==='front-gate-impact')p.copy(at(m,22.6,-395.2))
   if(cue==='watch-sosuke'||cue==='gale-burst'||cue==='moonbreaker-resists')p.copy(at(m,wallEye.x,wallEye.z,31.36))
  }
  async function shot(cue,options,doSkip=skipping){
@@ -110,8 +115,17 @@ async function run({reduced=false,skipping=false,all=true}={}){
     for(const node of [cam,...Object.keys(slugs).map(k=>scene.getObjectByName('Workshop story '+k)).filter(Boolean)]){
      assert(node.position.toArray().concat(node.quaternion.toArray()).every(Number.isFinite),'invalid transform: '+cue+'/'+node.name)
     }
+    if(cue==='diverge'&&!options?.impactApplied){
+     const f=scene.getObjectByName('Workshop story fujino')
+     assert(p.distanceTo(f.position)>.90,'Fujino and Yinling need separate escape lanes')
+    }
+    if(cue==='front-gate-impact'&&!options?.impactApplied&&t>1.65&&t<1.73){
+     const [high,low]=['gallery','paving'].map(k=>scene.getObjectByName('Workshop shell · '+k))
+     assert(high.visible&&low.visible&&high.position.y>low.position.y+4&&high.position.x>low.position.x+10,'two separate shells fly together')
+     assert.equal(m.workshopPhase,6)
+    }
     if(cue==='point-actual-slope'&&t>1.65&&t<1.73){
-     const e=new T.Vector3(7.6,1.62,-452.8),mid=new T.Vector3(-41.53,27.96,-377.84)
+     const e=new T.Vector3(dodge.apron[0]-.35,1.62,dodge.apron[1]-.45),mid=new T.Vector3(-41.53,27.96,-377.84)
      assert(cam.position.distanceTo(e)<.025);assert(cam.getWorldDirection(new T.Vector3()).angleTo(mid.sub(e))<.004)
     }
     if(cue==='plaza-view'){
@@ -153,9 +167,12 @@ async function run({reduced=false,skipping=false,all=true}={}){
   await shot(cue)
  }
  assert.deepEqual(logs,impacts);assert.equal(arrivals.length,1)
+ m=getMap(7);p.copy(at(m,...dodge.apron))
+ await shot('front-gate-impact',{impactApplied:true},true)
+ assert(near(p,...dodge.apron)&&logs.length===impacts.length,'resume without firing the salvo twice')
  // Continue after impact cannot send the player to the centre, replay damage,
  // or generate a second arrival. The observer's side is always the west bank.
- m=getMap(6);p.copy(at(m,-12,-421));const bank=p.clone()
+ m=getMap(6);p.copy(at(m,-20,-421));const bank=p.clone()
  await shot('diverge',{impactApplied:true},true);assert(p.distanceTo(bank)<1e-7)
  await shot('eastward-departure',{juzoArrived:true},true);assert.equal(arrivals.length,1)
  if(all){
@@ -176,7 +193,7 @@ async function run({reduced=false,skipping=false,all=true}={}){
    m=getMap(5);stage('diverge');const center=p.clone();let landed=null,attempts=0
    q={completed:0,error:null}
    const trip={get map(){return m},get place(){return {...landed,yaw:0}},workshopImpact(){
-    attempts++;assert(near(p,-12,-421),'the physical escape precedes impact')
+    attempts++;assert(near(p,-20,-421),'the physical escape precedes impact')
     if(!committed)return false
     m=getMap(6);p.y=m.floor(p.x,p.z,false,p.y);landed=p.clone();return true
    }}
@@ -187,7 +204,7 @@ async function run({reduced=false,skipping=false,all=true}={}){
    assert(p.distanceTo(committed?landed:center)<1e-7,'rollback follows the story commit, not renderer completion')
    if(committed){assert(m.clear(p.x,p.z,.29,0,p.y));assert(Math.abs(p.y-m.floor(p.x,p.z,false,p.y))<1e-7)
     await shot('diverge',{impactApplied:true,onImpact(){assert.fail('Retry re-fired committed impact')}},true);assert(p.distanceTo(landed)<1e-7)
-    assert(near(p,-12,-421))
+    assert(near(p,-20,-421))
    }
   }
   // A blocked crossing fails closed, never fabricates an arrival or scene-end.

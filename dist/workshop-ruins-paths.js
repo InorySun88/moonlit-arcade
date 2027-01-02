@@ -31,15 +31,25 @@ const distance=(x,y,z)=>Math.hypot(x-39,(y-22)*.67,z+413)
 // Read north/south edges west to east, east/west edges north to south.
 // At the heart of the breach only the stone above the spine beam remains.
 // The shaft, stair heads, and the landings of the one-way drops stay intact.
-const tornSlabs=[
+const tornSlabs=story=>[
  [881,1,{W:[1.6,2.16,2.55,3.4],S:[2.67,2.21,1.75,.64]}],
  [881,3,{W:[2.42,1.83,1.54,1.6]}],[881,5,{W:[2.13,2.58,2.91,2.42]}],
  [881,7,{W:[.86,1.23,1.86,2.13]}],
  [905,1,{W:[3.88,3.14,2.85,4.47],S:[4.11,3.2,2.86,2.2]}],
  [905,2,{S:[2.2,2.68,2.43,1.07]}],
- [910,1,{S:[2.93,2.52,2.22,1.42]}],
- [910,4,{W:[2.36,2.95,2.24,.45]}],
- [915,2,{N:[2.13,2.86,2.54,3.07]}],[915,3,{N:[3.07,2.69,2.13,1.25]}],
+ // The story loses 910:4 completely. The fourth surviving panel is
+ // now the shrine. Zero depth leaves a level approach along the rim.
+ ...(story?[
+   [910,1,{N:[1.67,1.94,2.64,2.96],S:[2.93,2.52,2.22,1.42]}],
+   [910,2,{N:[2.96,3.12,0,2.79],S:[1.84,1.19,.55,1.64]}],
+   [910,4,{S:[3.18,2.41,0,2.79],W:[.51,.36,1.12,2.95],E:[.56,1.7,2.76,2.39]}],
+   [915,2,{N:[2.51,2.96,3.14,2.69],S:[2.58,3.18,3.04,2.78]}],
+   [915,3,{N:[3.07,2.69,2.13,1.25],S:[2.78,2.31,1.58,.69]}]
+ ]:[
+   [910,1,{S:[2.93,2.52,2.22,1.42]}],
+   [910,4,{W:[2.36,2.95,2.24,.45],N:[1.34,2.44,2.76,2.13]}],
+   [915,2,{N:[2.13,2.86,2.54,3.07],S:[1.23,2.08,2.54,1.84]}],[915,3,{N:[3.07,2.69,2.13,1.25]}]
+ ]),
  [915,4,{N:[4.31,3.07,2.78,5.62],E:[3.72,3.12,2.49,1.17],W:[3.9,2.46,2.91,1.26]}],
  [944,1,{W:[2.89,3.04,2.48,2.93],E:[2.36,2.89,3.11,2.73]}],
  [944,2,{W:[2.14,2.76,3.09,2.89]}],
@@ -107,12 +117,19 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
   if(!blocks(e.cell.id,e.other.id,old))return
   // The bottom of 89 fell away. Its upper end now hangs from 915.
   if(e.stair&&[e.cell,e.other].some(t=>t.id===90&&t.h===e.h))return
-  const wall=e.ruinBarrier={kind:e.stair?'stair fall':'arch fall',edge:e};broken.push(wall)
   const s=e.stair,offset=s?1.35:0,at=s?s.h-offset*(s.h-s.base)/s.length:e.base
   // Stand the rubble just inside the upper flight, rather than on the central
   // transverse aisle of the upper room. The old stairs stop before the landing.
   const cx=s?s.x-offset*s.dx:e.x,cz=s?s.z-offset*s.dz:e.z
-  wall.x=cx;wall.z=cz;wall.h=at
+  const wall=e.ruinBarrier={kind:s?'stair fall':'arch fall',edge:e,x:cx,z:cz,h:at}
+  if(pair(e.cell.id,e.other.id)==='910/915'){
+    // The torn slab stops both approaches at 2F. Only the fallen
+    // masonry moves down to B1F, leaving the map edge at the breach.
+    wall.kind='floor breach'
+    broken.push({...wall,z:cz-2.27,h:-3.65})
+    return
+  }
+  broken.push(wall)
   Object.assign(block(cx,cz,e.nx?.38:2.36,e.nx?2.36:.38,2.26),{layer:at,late:true})
  }
  const shutter=arches.find(e=>pair(e.cell.id,e.other.id)==='973/977').gate
@@ -134,10 +151,11 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
  const exterior=[],fractures=[]
  // The same rift takes the west edge of the hanging stair and the east
  // edge of the court. The floor mesh and collision use the same cuts.
- for(const [id,v,first,rows] of [
+ if(astrology)for(const [id,v,first,rows] of [
    [85,48,53,[[.15,.61,1.13],[1.13,1.76,2.48],[2.48,3.09,2.76],[2.76,1.85,1.19],[1.19,.84,.21]]],
    [89,50,54,[[.42,.83,1.73],[2.48,3.1,2.82],[2.7,1.44,.68]]]
- ])for(const t of zones.get(id).cells)if((id!==89||astrology)&&t.v===v&&rows[t.u-first]){
+ ])for(const t of zones.get(id).cells)if(t.v===v&&rows[t.u-first]){
+   if(w.story&&id===85&&t.u===53)continue // the impact mesh cuts this entire bay
    const [a,b,c]=rows[t.u-first],west=id===89
    t.ruinCuts=[[3.8-a,1.3,3.8,3.8],[3.8-b,-1.3,3.8,1.3],[3.8-c,-3.8,3.8,-1.3]]
    if(west)t.ruinCuts=t.ruinCuts.map(([x,z,X,Z])=>[-X,z,-x,Z])
@@ -151,12 +169,13 @@ export function installPassages(zones,w,arches,walls,block,old,withCacheReturns=
  // Keep the run-up (x + 3.1) and the full landing. The cracked coping
  // ends over the existing one-way jump edge.
  if(astrology)w.jump.from.ruinCuts=[[3.24,-1.51,3.8,1.36],[3.52,-2.38,3.8,-1.51],[3.57,1.36,3.8,2.24]]
- if(astrology)for(const [id,n,edges] of tornSlabs){
+ if(astrology)for(const [id,n,edges] of tornSlabs(w.story)){
    const t=zones.get(id).cells[n-1],band=[-3.8,-1.83,-.62,1.61,3.8]
    t.starCuts=[]
    t.ruinBrokenDeck=true
    if(!t.above)t.ruinRoof=true
    for(const [face,depth] of Object.entries(edges))for(const [i,d] of depth.entries()){
+     if(!d)continue
      const a=band[i],b=band[i+1],rect=face==='N'?[a,-3.8,b,d-3.8]:face==='S'?[a,3.8-d,b,3.8]:
        face==='W'?[-3.8,a,d-3.8,b]:[3.8-d,a,3.8,b]
      const [x,z,X,Z]=rect

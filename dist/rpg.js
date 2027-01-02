@@ -1,5 +1,7 @@
 import {earnedLensReturn,nearShutter,lensPorchThroat,lensPorchSetback} from './return-shutters.js'
 import {extendWorkshopWorld,workshopMapPhase} from './workshop-story-layout.js'
+import {formerCourtFoot} from './court-impact.js'
+import {dodge} from './workshop-story-terrain.js'
 import {nearPlazaMeet,retiredWorkshopStory,workshopBeastLocked,beastWait,newWorkshopStory,readWorkshopStory,workshopPhase,phases,beginWorkshopBeat,completeWorkshopBeat,applyWorkshopImpact,advanceWorkshopPage,juzoEnteredWorkshop} from './workshop-story-state.js'
 import {workshopScenes} from './workshop-story-scenes.js'
 import {saveSlot,hasLegacySave} from './save-slots.js'
@@ -664,6 +666,22 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       // Older court saves used y=0. Re-seat only that surface at the same
       // horizontal position. Normal gate and furnishing validation still follows.
       const foot=data.place
+      // The former landing is now buried. Recover old visits in room 85
+      // without advancing the scene or changing any door receipts.
+      const apron=chapterSave&&data.courtRevision===1&&wall.story.astrology&&foot?.y===0&&
+        foot.x>=16.15&&foot.x<25.46&&foot.z>=-398.3&&foot.z<=-389.1
+      if(chapterSave&&state.zone===0&&state.node===85&&(apron||data.courtRevision===undefined&&formerCourtFoot(foot,wall.story))){
+        const tile=entry.at(foot.x,foot.z,0),record=state.roomExploration.rooms['0:85']
+        const road=wall.story.road&&!tile&&Math.abs(foot.x-7.6)<3.8&&Math.abs(foot.z+448.4)<11.4
+        const lost=tile?.id===85&&wall.story.split&&(entry.floor(foot.x,foot.z,false,0)<0||apron&&!restoreCell(entry,foot))
+        if((lost&&tile.cell===record?.position||road&&[54,55,56].includes(record?.position))&&state.visited?.['0:85']){
+          const gate=wall.storyEntrance.cell
+          const [x,z]=wall.story.astrology?dodge.apron:storyState(state).pending==='astrology-front-strike'?[gate.x,gate.z]:
+            wall.story.split?dodge.yinling:[7.6,-434.7]
+          Object.assign(foot,{x,z,y:0})
+          record.position=entry.at(x,z,0).cell
+        }else if(tile?.id===85)foot.y=entry.floor(foot.x,foot.z,false,0)
+      }
       if(!chapterSave&&wall.ruins&&state.zone===0&&foot?.y===0&&
          Number.isFinite(foot.x)&&Number.isFinite(foot.z)&&entry.at(foot.x,foot.z,0)?.id===state.node&&
          (state.node===85||entry.at(foot.x,foot.z,0)?.courtDeck))
@@ -855,7 +873,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
       // Presentation acknowledgement is committed by *any* successful terminal
       // write (including pagehide), never by advancing/replaying the battle.
       const farewell=terminalDirty&&shownTerminalBeat!==null&&s.openingLesson?.phase==='lastHit'&&s.openingLesson.pending?.step===shownTerminalBeat?{phase:'farewell'}:null
-      storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,state:saveProgress(farewell?{...s,openingLesson:farewell}:s),place,checkpoint,receipt,...(checkpointStart?{encounterStart:checkpointStart}:{}),stairAscent:stairsByPose.get(place)}))
+      storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,forgeRevision:1,observatoryRevision:wall.ruins?2:undefined,courtRevision:wall.story?2:undefined,state:saveProgress(farewell?{...s,openingLesson:farewell}:s),place,checkpoint,receipt,...(checkpointStart?{encounterStart:checkpointStart}:{}),stairAscent:stairsByPose.get(place)}))
       original=undefined
       already=true;storageError=null
       if(farewell)s.openingLesson=farewell
@@ -1214,7 +1232,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(p===phases.plazaSeen&&tile.id===85&&stageStoryBeat('direct-road-strike',pos,yaw,{scene:true}))
       return {ok:true,workshop:'direct-road-strike'}
     if(p===phases.roadLost&&nearPlazaMeet(tile.id,pos)){id='party-strike';approach='party-crater'}
-    if(p===phases.separated&&tile.id===85&&near(wall.storyEntrance.x,wall.storyEntrance.z,4.05)){
+    // Enter the warning on the intact apron. The insert runs south before impact.
+    const gate=wall.storyEntrance
+    if(p===phases.separated&&tile===gate.cell&&pos.x<=gate.x-1.2&&Math.abs(pos.z-gate.z)<3&&near(gate.x,gate.z,4.05)){
       if(!st.juzoArrived)return {ok:false,reason:'等重藏先过去。',workshopWait:true}
       id='astrology-front-strike';approach='astrology-front'
     }
@@ -1232,10 +1252,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     if(!completeWorkshopBeat(st,id))return false
     location=null;armed=null;alertAt=null;closing=false
     save(pos,yaw)
-    // The far-road shot follows the completed sighting. The second shot
+    // The far-road shot follows the completed sighting. The third shot
     // remains a separate real approach trigger at the central forecourt.
     if(id==='plaza-sighting')stageStoryBeat('direct-road-strike',pos,yaw,{scene:true})
-    // New meetings take place at the second shot. Old in-flight scenes may
+    // New meetings take place at the third shot. Old in-flight scenes may
     // still be at the outer gate: let the player approach on foot there.
     if(id==='direct-road-strike'&&nearPlazaMeet(map.at(pos.x,pos.z,pos.y)?.id,pos))
       stageStoryBeat('party-strike',pos,yaw,{walk:true,approach:'party-crater'})
@@ -1262,7 +1282,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
   }
   function workshopJuzoArrival(pos,yaw){
     const st=activeStoryState(),t=map===entry&&map.at(pos.x,pos.z,pos.y)
-    if(!t||t.id!==92||!restoreCell(map,pos)||!juzoEnteredWorkshop(st,{zone:0,node:t.id,cell:t.cell,walk:true}))return false
+    if(!t||t!==wall.storyEntrance?.other||!restoreCell(map,pos)||!juzoEnteredWorkshop(st,{zone:0,node:t.id,cell:t.cell,walk:true}))return false
     save(undefined,yaw);return true
   }
   function enter(pos,yaw,transferred=false){

@@ -426,7 +426,12 @@ async function boot(){
     return workshopCinematic?.skip()||false
   }
   function finishWorkshop(id){
-    if(!trip.workshopContinue(id,player,yaw))return false
+    // Return control facing the open path, including after Skip.
+    const target=id==='party-strike'?map.curtain.storyEntrance.cell:id==='astrology-front-strike'?map.zones.get(840).cells[0]:null
+    const aim=target&&storyCourtPoints(wallDirections(map,target).get(map.at(player.x,player.z,player.y)),player)?.[0]
+    const facing=aim?Math.atan2(aim.x-player.x,player.z-aim.z):null
+    if(!trip.workshopContinue(id,player,facing??yaw))return false
+    if(facing!==null){yaw=facing;heading=PI-yaw;pitch=-.22}
     play.fieldUI()
     return true
   }
@@ -576,6 +581,7 @@ async function boot(){
       saved={...saved,x:entry.x,y:entry.h,z:entry.z}
     const lookout=map.survey&&entry===entry?.zone.center&&map.survey.views[entry?.id]
     pitch=map.survey?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
+    if(entry?.id===85&&map.curtain?.story?.royal)pitch=-.22
     if(map.chapel&&entry?.id===1&&cos(yaw)>.4)pitch=.22
     if(map.area.id===1){
       if(entry?.id===0)pitch=.11
@@ -917,7 +923,9 @@ async function boot(){
       aimGuide(Math.atan2(aim.x-player.x,player.z-aim.z)-yaw)
       let metres=0,prev=player
       for(const p of detour){metres+=Math.hypot(p.x-prev.x,p.z-prev.z);prev=p}
-      const tag=txt('Observatory entrance','占星工坊入口')+' · '+Math.round(metres)+' m'
+      const label=path.storyDetour.exit?txt('Royal gate breach','王家工坊门旁缺口'):
+        path.storyDetour.meet?txt('Forecourt','广场中央'):txt('Observatory entrance','占星工坊入口')
+      const tag=label+' · '+Math.round(metres)+' m'
       if(tag!==targetName.textContent)targetName.textContent=tag
       return
     }
@@ -1562,8 +1570,9 @@ async function boot(){
       !!trip.state.worldState?.flags?.field_post_juzo_departed,atPost()&&story.dataset.postCue==='depart',meeting)
     const post=staged&&(postParty||trip.state.roomExploration.gateTalk)?map.curtain.breach.trigger:
       barracks&&!ride?fujinoPost(map,trip.state):null
+    const leading=barracks&&!tour&&view==='walk'&&currentRoom===85&&map.workshopPhase===6&&!story.open&&!trip.workshopPending
     guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt,
-      view==='walk'&&!duel.active&&!staged&&!ride&&!vista&&!trip.awakening)
+      view==='walk'&&!duel.active&&!staged&&!ride&&!vista&&!trip.awakening,leading?map:null)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=duel.position

@@ -105,7 +105,14 @@ function approach(){
  return {mem,j,checkpoint,contact,engage:()=>j.fieldContact(player,cameraYaw,3.315)}
 }
 function settleVictory(j){
- for(let n=0;j.state.battle&&n<60;n++)assert(j.dispatch({type:'auto'}).ok)
+ // These tests require victory to examine cleared posts and stored position,
+ // not an automatic policy winning every seed. Follow legal hints as real
+ // individually committed player actions, distinct from the Auto policy.
+ for(let n=0;j.state.battle&&n<200;n++){
+  const i=G.combos.hint(j.state)
+  if(i>=0)assert.equal(G.cardReason(j.state,i),'')
+  assert(j.dispatch(i<0?{type:'endTurn'}:{type:'play',index:i}).ok)
+ }
  assert.equal(j.receipt?.outcome,'win')
  return j.leave() // The production depart passes this directly to reset(saved).
 }
@@ -202,6 +209,27 @@ for(const reload of [false,true]){
  assert.deepEqual(JSON.parse(mem[slot]).place,contact)
  assert.deepEqual(JSON.parse(mem[slot]).checkpoint,checkpoint)
  console.log('contact victory'+(reload?' after reload':''),contact)
+}
+{
+ const {mem,j,checkpoint,contact,engage}=approach()
+ assert(engage()?.ok)
+ // A zero-heat pass does not give the enemy a turn. For a deliberate
+ // legal defeat in this same encounter, build heat with the least damaging
+ // available ordinary cards and pass instead of pursuing. No health edits
+ // and no claim that the automatic policy must win or lose.
+ for(let n=0;j.state.battle&&n<240;n++){
+  const s=j.state,b=s.battle
+  const hot=b.hand.map((id,i)=>({i,d:G.definition(s,id)})).filter(({i,d})=>!G.cardReason(s,i)&&d.move?.heat>0&&!d.move.finish&&!d.move.counter)
+  hot.sort((a,z)=>Number(!!a.d.move.power)-Number(!!z.d.move.power)||(a.d.move.power||0)-(z.d.move.power||0)||z.d.move.heat-a.d.move.heat)
+  const card=b.heat<98&&hot[0]
+  assert(j.dispatch(card?{type:'play',index:card.i}:{type:'endTurn'}).ok)
+ }
+ assert.equal(j.receipt?.outcome,'lose')
+ assert.deepEqual(j.place,contact)
+ const resumed=make(mem);assert.deepEqual(resumed.begin(),contact)
+ assert.deepEqual(resumed.receipt,j.receipt)
+ assert.deepEqual(resumed.leave(),checkpoint)
+ assert.deepEqual(JSON.parse(mem[slot]).place,checkpoint)
 }
 {
  const {mem,j,checkpoint,contact,engage}=approach()

@@ -257,7 +257,7 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     const action=q=>[q.price,q.heat,q.heatUsed,q.hits,q.chargeLimit,q.channel.full,q.targetMode]
     assert.deepEqual(action(read(plain,i).p),action(p))
     playDrawn(j,finish)
-    assert.deepEqual([b.heat,b.heatUsed,b.block,G.combos.sunlit(b),G.combos.moonlit(b)],[95,95,48,true,true])
+    assert.deepEqual([b.heat,b.heatUsed,b.block,G.combos.sunlit(b),G.combos.moonlit(b)],[95,95,48,false,false])
     assert.equal(b.events.filter(e=>e.type==='damage'&&e.skillOrigin===finish).length,1)
   }
   {
@@ -280,10 +280,10 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     b.sparring='infinite'
     for(const id of [toggle,dawn,toggle,gate,stone,bank])playDrawn(j,id)
     assert.deepEqual([b.heat,b.sun,b.moon,b.obsidian,b.sunAttack.percent,G.actorAtk(s)],
-      [60,0,100,25,100,boosted])
+      [60,100,100,25,100,boosted])
     playDrawn(j,coldSwap)
     assert.deepEqual([b.arm,b.sun,b.moon,G.combos.sunlit(b),G.combos.moonlit(b),G.actorAtk(s)],
-      ['greatsword',0,0,false,true,boosted])
+      ['greatsword',0,0,true,true,boosted])
     const i=b.hand.findIndex((uid,k)=>{
       if(G.cardReason(s,k))return false
       const {d,p}=read(s,k)

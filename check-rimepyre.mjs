@@ -105,6 +105,12 @@ for(const goal of ['win','lose']){
   for(let n=0;!round.receipt&&n<220;n++){
     const s=round.state,b=s.battle
     let i=goal==='win'?G.combos.hint(s):b.hand.findIndex((uid,k)=>!G.cardReason(s,k)&&!G.definition(s,uid).link&&G.definition(s,uid).move?.heat>0)
+    // Exercise a reproducible winning player route on the same seed. The boss
+    // test proves settlement and interruptions, not that auto must always win.
+    if(goal==='win'&&n===0){
+      i=b.hand.findIndex((uid,k)=>G.definition(s,uid).origin==='link_style_oath'&&!G.cardReason(s,k))
+      assert(i>=0,'legal hot switch to 狮誓 in the opening hand')
+    }
     if(i<0)i=b.hand.findIndex((_,k)=>!G.cardReason(s,k))
     const events=act(round,goal==='lose'&&n%2?-1:i)
     if(events.some(e=>e.type==='shield-break')){

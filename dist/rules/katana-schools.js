@@ -38,13 +38,14 @@ export const families={katana:'太刀',...Object.fromEntries(Object.entries(cata
 export const keys=Object.keys(families)
 export const stylesOf=f=>Object.keys(disciplines).filter(k=>(disciplines[k].family||'katana')===f)
 // Keep existing dagger IDs in place for artwork, mastery and saved decks.
+export const daggerCommon='日影、月影各100点封顶。日影牌只充日影，月影牌只充月影，不花费或转出槽值。满槽获得日炎或月华。未开启绯蝶连招时，双刀在手跨回合保留槽值；换武清槽，已获得的状态仍到本回合结束。终结、反击结算后失去日炎和月华。'
 const sunlight=disciplines.twilight
 export const sunStrike='arts_twilight_10',shadowDouble='arts_swarm_11'
 cards[sunStrike]={...cards.arts_twilight_9,id:sunStrike,art:'art/card_sun_strike.svg',rarity:'R'}
 sunlight.cards.push(sunStrike)
 const sunNames=['双曙','祭晨','裂昼','日海','金篱','曦轮','反刃','曜石','日影·赤练','蓄阳']
 Object.assign(sunlight,{name:'日影流',en:'Sunshadow',tag:'升温与连击',
-  rule:'每1%卡面升温获得1点日影，上限100。日炎下，日影牌的攻击段数翻倍；不重复支付费用或触发辅助效果。双刀在手时双槽跨回合保留；换武清槽但保留本回合已获得的效果。主动耗去满槽或回合结束时对应效果消失。',
+  rule:'每1%卡面升温获得1点日影，上限100。日炎下，日影牌的攻击段数翻倍；不重复支付费用或触发辅助效果。',
   example:'005',turns:[[0,0,5].map(i=>sunlight.cards[i])],tip:'双曙起手额外充能；曦轮充满日影时，三连击当场变为六连击。'})
 const moonlight=disciplines.sleight
 const moonNames=['月牙','月门','破闸','月涌','反弦','闻潮','盈袖','月蚀','祭暮','月影·一滴']
@@ -54,15 +55,15 @@ cards[dusk]={...cards.arts_sleight_1,id:dusk,rarity:'R',art:'art/card_katana_mir
 moonlight.cards.splice(8,0,dusk)
 Object.assign(moonlight,{name:'月影流',en:'Moonshadow',tag:'排热与降温',
   rule:'每1%卡面排热获得1点月影，上限100。出牌前已有月华时，排热改为等量降温，最低降至已排热量。月华改变费用，不改变充能方向。',
-  example:'23',turns:[[2,3].map(i=>moonlight.cards[i])],tip:'先用日影牌升温，或用映轮充双槽。排热蓄月，月华下用破闸降温。'})
+  example:'23',turns:[[2,3].map(i=>moonlight.cards[i])],tip:'以月牙排热积累月影；月华生效后，用破闸降温。'})
 const swarm=disciplines.swarm,burial='arts_swarm_10'
 const swarmNames=['绯翅','蝶阵','薄翼','破茧','天际','翼展','逐影','归蝶','蝶葬','绯蝶·万灯','映轮']
 cards[burial]={...cards.arts_swarm_8,id:burial,art:'art/card_katana_kagenui.webp'}
 swarm.cards.splice(8,0,burial)
 cards[shadowDouble]={...cards.arts_swarm_1,id:shadowDouble,art:'art/card_shadow_double.svg',rarity:'R'}
 swarm.cards.push(shadowDouble)
-Object.assign(swarm,{tag:'双状态释放',rule:'绯蝶招式须两种效果同时生效、双刀双槽均付得起；没有热量费用，打完按卡面扣除双槽。映轮是双刀的自由辅助牌，不是绯蝶招式。',
-  example:'0',turns:[[swarm.cards[0]]],tip:'双满时用翼展横扫，或用破茧击破紫盾。释放后用日、月牌和映轮补回双槽。'})
+Object.assign(swarm,{tag:'双满连招',rule:'双槽均为100且日炎、月华同时生效，才能发动真正的绯蝶牌。绯蝶无费用，连续发动时保留双满与双状态。成功打出非绯蝶牌或换武，先清双槽和两种状态，再结算新牌；结束回合也清除。映轮不是绯蝶牌。',
+  example:'0',turns:[[swarm.cards[0]]],tip:'双满时用翼展横扫，或用破茧击破紫盾。想继续连招就接另一张绯蝶；换招会结束连招。'})
 
 // Start loss affects the entire follow-up. The mid-chain loss applies once per attack card.
 const hit=(heat,power,extra)=>({heat,power,open:heat<=14?0:heat<=18?5:12,loss:heat<=15?4:heat<=20?6:8,...extra})
@@ -96,11 +97,11 @@ export const moves={
     riposte(100,0,'over',{heat:10}),hit(25,120,{obsidian:true}),hit(10,60,{chilian:true}),{heat:10,sunStrike:true}
   ],
   swarm:[
-    hit(0,125,{spendBoth:[15,15],hits:4,ramp:25}),hit(0,140,{spendBoth:[25,35],hits:8,scatter:true}),
-    riposte(115,0,'dodge',{spendBoth:[20,30],all:false,hits:6}),hit(0,130,{spendBoth:[35,25],hits:6,breaker:true}),
-    hit(0,335,{spendBoth:[35,20],hits:2,drain:.2}),hit(0,240,{spendBoth:[40,40],hits:5,all:true,wings:true}),
-    hit(0,115,{spendBoth:[20,20],chase:true}),hit(0,115,{spendBoth:[25,25],hits:4,retrieve:true}),
-    hit(0,145,{spendBoth:[60,60],hits:10,burial:true}),{heat:0,finish:'lanterns',spendBoth:[100,100]},
+    hit(0,125,{hits:4,ramp:25}),hit(0,140,{hits:8,scatter:true}),
+    riposte(115,0,'dodge',{all:false,hits:6}),hit(0,130,{hits:6,breaker:true}),
+    hit(0,335,{hits:2,drain:.2}),hit(0,240,{hits:5,all:true,wings:true}),
+    hit(0,115,{chase:true}),hit(0,115,{hits:4,retrieve:true}),
+    hit(0,145,{hits:10,burial:true}),{heat:0,finish:'lanterns'},
     {heat:0,shadowDouble:true}
   ],
   sleight:[
@@ -293,9 +294,9 @@ function sunRule(m){
   const rule='升温'+m.heat+'%，获得'+m.heat+'点日影。充能后若有日炎，本牌攻击段数翻倍。'
   if(m.offering)return rule+'将手中另一张日影或月影牌送墓，额外获得25点日影。'
   if(m.fence)return rule+'消耗全部护盾。每相当于攻击力1%的护盾换1点日影，溢出每点回复1%最大生命。'
-  if(m.sunStrike)return rule+'消耗全部日影，转为等量攻击力加成（最多100%），持续3个玩家回合；不叠加。'
-  if(m.counter)return rule+'清空热量、已排热量和日影。格挡下一击，反击全体100%；出牌前每超出热量上限1%，反击倍率增加1%。日炎快照下必暴击。'
-  if(m.chilian)return rule+'每10点日影（尾数也算）攻击60%，将该段最多10点日影转入月影。月影溢出每点降温1%，先释放已排热。加倍段不重复转槽。'
+  if(m.sunStrike)return rule+'按当前日影点数获得等量攻击力加成（最多100%），持续3个玩家回合；不叠加。'
+  if(m.counter)return rule+'清空热量和已排热量，保留日影。格挡下一击，反击全体100%；出牌前每超出热量上限1%，反击倍率增加1%。日炎快照下必暴击。'
+  if(m.chilian)return rule+'每10点日影攻击60%（尾数也算）。两槽合计超出100的部分每点降温1%，先释放已排热；加倍段不重复降温。'
   if(m.dawn)return rule+'单体100%。双刀在手且出牌前日影为空时，追加1次攻击并额外获得25点日影。'
   if(m.eclipse)return rule+'单体100%并浮空。日炎下改为全体150%并浮空。'
   if(m.sea)return rule+'全体连续5击并浮空。首击90%，其后每击为首击的四分之一。日炎时首击220%；日炎且蓄阳达到100%时每击全额280%。'
@@ -306,19 +307,19 @@ const slamRule='砸落额外造成目标最大生命值25%（首领5%）的伤�
 function moonRule(m){
   const rule='排热'+m.use+'%，获得'+m.use+'点月影。出牌前有月华则改为等量降温，止于已排热量。'
   if(m.offering)return rule+'将手中另一张日影或月影牌送墓，额外获得25点月影。'
-  if(m.counter)return rule+'清空热量、已排热量和月影。每消耗1点月影，下回合热量上限提高1%。格挡下一击，反击全体100%并抢回合。'
-  if(m.drop)return rule+'每10点月影（尾数也算）攻击60%，将该段最多10点月影转为日影。每溢出1点日影，本段伤害提高10%。'
+  if(m.counter)return rule+'清空热量和已排热量，保留月影。按当前月影每点使下回合热量上限提高1%。格挡下一击，反击全体100%并抢回合。'
+  if(m.drop)return rule+'按当前月影每10点攻击60%（尾数也算）。逐段累计的月影与日影合计超出100时，每新增1点溢出使本段伤害提高10%，不转槽。'
   if(m.crescent)return rule+'单体90%。双刀在手且出牌前月影为空时，追加1次攻击并额外获得25点月影。'
   if(m.moonGate)return rule+'单体90%，获得攻击力50%的护盾。当牌充能后有月华，护盾改为100%。'
   if(m.flood)return rule+'单体105%。充能后有月华，再按每20%剩余可用热量追加1击26.25%并等量降温，尾数也算。'
   if(m.surge)return rule+'单体80%；充能后每满10点月影追加1击40%。'
   if(m.tide)return rule+'全体65%并浮空。充能后有月华追加5次全体25%，每次降温5%，到达已排热量仍可攻击。'
-  if(m.sleeve)return rule+'其余月影牌送墓，抽等量牌后自选顺序。每张按自己的排热或降温费用重判，无法支付或条件不符则跳过。连锁结束清空月影。'
-  return rule+'单体100%并浮空。若已浮空，将全部月影转为日影并砸落；每溢出1点日影，倍率提高10个百分点。'+slamRule
+  if(m.sleeve)return rule+'其余月影牌送墓，抽等量牌后自选顺序。每张按自己的排热或降温费用重判，无法支付或条件不符则跳过。连锁结束时保留月影。'
+  return rule+'单体100%并浮空。若已浮空，砸落目标；两槽合计超过100时，每多1点，倍率提高10个百分点。'+slamRule
 }
 function swarmRule(m){
-  if(m.shadowDouble)return '双刀自由辅助：无需热量、日炎或月华，双槽各充25点；本回合下一张日影或月影牌的同系自然充能翻倍，不翻存量或转槽。不叠加。'
-  const rule='需日炎和月华同时生效，双槽足额。没有热量费用；结算后消耗日影'+m.spendBoth[0]+'、月影'+m.spendBoth[1]+'。'
+  if(m.shadowDouble)return '双刀自由辅助：无需热量、日炎或月华，双槽各充25点；本回合下一张日影或月影牌的同系自然充能翻倍，不翻存量。不叠加。'
+  const rule='无费用。'
   if(m.finish)return rule+'从热切和冷切武器牌组各随机借5张攻击牌，依次免费发动。'
   if(m.counter)return rule+'闪避下一击，反击攻击者'+m.counter+'%×'+m.hits+'，必暴击，成功后抢回合。'
   const atk=(m.all?'全体':m.scatter?'随机':'单体')+m.power+'%'+(m.hits?'×'+m.hits:'')+'。'
@@ -337,9 +338,7 @@ export function ruleText(m){
   if(m.book)return '① '+bookRule+'\n② '+schoolRule[m.school]+'\n③ '+faces[m.book][1]
   if(m.mirror)return '① '+bookRule+'\n② '+schoolRule.mirror+'\n③ '+mirrorRule(m)
   if(schoolRule[m.school])return '① '+commonRule+'\n② '+schoolRule[m.school]+'\n③ '+({oboro:oboroRule,lotus:lotusRule,mirror:mirrorRule})[m.school](m)
-  if(m.school==='twilight')return sunRule(m)
-  if(m.school==='sleight')return moonRule(m)
-  if(m.school==='swarm')return swarmRule(m)
+  if(shadow(m))return '① '+daggerCommon+'\n② '+disciplines[m.school].rule+'\n③ '+({twilight:sunRule,sleight:moonRule,swarm:swarmRule})[m.school](m)
   const parts=[],art=artRules(m),limit=(key,n)=>art?.[2]?.[key]||n
   if(m.power)parts.push((m.all?'全体':'单体')+(m.sure?'必中':'')+m.power+'%'+(m.hits?'×'+m.hits:''))
   if(m.when)parts.push(triggers[m.when][0]+(m.hits?'每击':'')+'+'+m.plus+'%'+(m.crit?'，必暴':''))

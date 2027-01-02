@@ -58,7 +58,7 @@ function start(s,f){
   return s.battle
 }
 let pairs=0
-const fixtures=[]
+const fixtures=[],chainFixtures=[]
 for(const mode of modes){
   const storage=store(),j=journey(mode,storage);j.begin()
   if(mode==='challenge'){
@@ -69,6 +69,111 @@ for(const mode of modes){
   }
   unlock(j)
   const base=clone(j.state)
+  // Both campaigns: use a legal owned deck, real physical UIDs and production
+  // dispatch. The forks differ only in the action following the double-full state.
+  {
+    const s=clone(base)
+    ok(G.dispatch(s,{type:'armWeapon',family:'daggers'}))
+    const wing='arts_swarm_6',offer=catalog.arsenal.styles.twilight.cards[1],link='link_weapon_katana'
+    const deck=[double,double,double,dawn,dawn,crescent,crescent,wing,wing,ramp,ramp,stone,stone,offer,offer,link,link,gate,gate,gate]
+    if(mode==='challenge')for(const id of new Set(deck)){const missing=deck.filter(n=>n===id).length-(s.souls.red[id]||0);if(missing>0)ok(G.grantCard(s,id,missing))}
+    ok(G.dispatch(s,{type:'weaponDeck',family:'daggers',cards:deck}))
+    // Model legally owned extra cards and use the actual deck editor/validator.
+    const contract='boss_lord_0',summon='boss_secret_0_0'
+    for(const id of [contract,summon]){
+      if(!s.bossCopies[id])ok(G.grantCard(s,id))
+      if(!s.extraDeck.includes(id))ok(G.dispatch(s,{type:'extraDeck',id,delta:1}))
+    }
+    for(const [id,n] of Object.entries(G.definition(s,summon).startingOwned)){
+      const missing=n-(s.summonOwned[summon]?.[id]||0)
+      if(missing>0)ok(G.grantCard(s,id,missing))
+    }
+    ok(G.dispatch(s,{type:'fillSummon',bossId:summon}))
+    const b=start(s,'daggers')
+    const held=(s,id)=>s.battle.hand.find(u=>G.katana.origin(s,u)===id)||A.seek(s,d=>d.origin===id,{recover:true})
+    const use=(s,id)=>ok(cast(s,held(s,id)))
+    for(const id of [double,double,double,dawn,crescent])use(s,id)
+    assert.deepEqual([b.sun,b.moon,...buffs(b),!!b.butterflyChain],[100,100,true,true,false])
+    if(process.argv.includes('--browser')){
+      const preview=clone(s)
+      for(const id of [ramp,wing,double])assert(held(preview,id))
+      const raw=legacyBattleFixture(storage.getItem(saveSlot(mode)),preview)
+      chainFixtures.push({mode,key:saveSlot(mode),raw})
+    }
+    for(const id of [null,link]){
+      const x=clone(s)
+      if(id)use(x,id);else ok(G.endTurn(x))
+      assert.deepEqual([x.battle.sun,x.battle.moon,...buffs(x.battle),!!x.battle.butterflyChain],
+        id?[0,0,true,true,false]:[100,100,false,false,false],mode+' before chain')
+    }
+    const ordinary=clone(s)
+    use(s,ramp);use(s,wing)
+    assert.deepEqual([b.sun,b.moon,...buffs(b),b.heat,b.heatUsed,!!b.butterflyChain],[100,100,true,true,25,25,true])
+    // Non-hand extra cards must commit the same break; inspection and all
+    // admission failures leave the entire active battle unchanged.
+    const shadow=v=>[v.sun,v.moon,...buffs(v),!!v.butterflyChain]
+    const full=[100,100,true,true,true],empty=[0,0,false,false,false]
+    const attempted=(state,id)=>G.dispatch(state,{type:'bossCard',id})
+    const denied=(mutate,id)=>{
+      const x=clone(s);mutate(x);const before=JSON.stringify(x)
+      assert(G.extraReason(x,id));assert(!attempted(x,id).ok)
+      assert.equal(JSON.stringify(x),before)
+      assert.deepEqual(shadow(x.battle),full)
+    }
+    denied(x=>{x.extraDeck=x.extraDeck.filter(k=>k!==contract)},contract)
+    denied(x=>{x.battle.cardsPlayed=0},contract)
+    denied(x=>{x.battle.bossUsed={[contract]:x.extraDeck.filter(k=>k===contract).length}},contract)
+    denied(x=>{x.battle.heat=x.battle.heatCap},contract)
+    denied(x=>{x.battle.resolving=true},contract)
+    denied(x=>{x.battle.enemies.forEach(e=>e.hp=0)},contract)
+    denied(x=>{x.summonDecks[summon]=[]},summon)
+    for(const id of [contract,summon]){
+      const x=clone(s),v=x.battle;const before=JSON.stringify(x),turn=v.turn
+      assert.equal(G.extraReason(x,id),'')
+      assert.equal(JSON.stringify(x),before,'extra preview is not a commit')
+      const at=v.events.length
+      // A real physical extra card commits immediately before its receipt.
+      ok(attempted(x,id))
+      assert.deepEqual(shadow(v),empty,mode+' '+id)
+      assert.equal(v.turn,turn)
+      const events=v.events.slice(at),ctx=events.find(e=>e.type==='card-start'&&e.id===id)
+      assert(ctx&&ctx.instanceId===id)
+      if(id===contract){
+        assert(events.some(e=>e.type==='damage'&&e.source===id&&e.final>0))
+        assert(v.excluded.includes(id))
+      }else{
+        assert.equal(v.summon.id,id);assert(v.summon.frozen.excluded.includes(id))
+        assert(events.some(e=>e.type==='summon'&&e.id===id))
+        ok(G.dispatch(x,{type:'dismissSummon'}))
+        assert(!v.summon);assert.deepEqual(shadow(v),empty)
+        assert.equal(v.turn,turn);assert(v.excluded.includes(id))
+      }
+      const locked=held(x,wing)
+      assert(G.cardReason(x,x.battle.hand.indexOf(locked)),mode+' old full-slot admission must not survive extra card')
+      const used=JSON.stringify(x)
+      assert(!attempted(x,id).ok);assert.equal(JSON.stringify(x),used)
+    }
+    // Before any real Butterfly has been used, an extra card is not a turn
+    // end and must retain both of the naturally earned ordinary school buffs.
+    ok(attempted(ordinary,contract));assert.deepEqual(shadow(ordinary.battle),[100,100,true,true,false])
+    // Ordinary non-card menu actions are not a next card.
+    const potion=clone(s);potion.hp=Math.max(1,potion.maxhp-100);potion.potions=1
+    ok(G.dispatch(potion,{type:'potion'}));assert.deepEqual(shadow(potion.battle),full)
+    console.log(mode+': real extra-deck contract and summon, dismissal, unavailable/overheated/invalid input, ordinary pre-chain and non-card potion.')
+    const invalid=held(s,crescent),raw=JSON.stringify(s)
+    assert.match(G.cardReason(s,b.hand.indexOf(invalid)),/排热/);assert(!cast(s,invalid).ok);assert.equal(JSON.stringify(s),raw)
+    const offering=held(s,offer),before=JSON.stringify(s)
+    assert(!cast(s,offering,[offering]).ok);assert.equal(JSON.stringify(s),before,'invalid discard keeps chain')
+    for(const [id,expected] of [[dawn,[50,0]],[double,[25,25]],[link,[0,0]],[null,[0,0]]]){
+      const x=clone(s)
+      if(id){const uid=held(x,id),before=JSON.stringify(x),p=plan(x,uid);assert.equal(JSON.stringify(x),before,'lookahead is not a commit')
+        if(id!==link)assert.deepEqual([p.sun,p.moon],expected)
+        ok(cast(x,uid))
+      }else ok(G.endTurn(x))
+      assert.deepEqual([x.battle.sun,x.battle.moon,...buffs(x.battle),!!x.battle.butterflyChain],[...expected,false,false,false],mode+': '+id)
+    }
+  }
+
   for(const from of families)for(const to of families){
     if(from===to)continue
     const s=clone(base),b=start(s,from)
@@ -197,7 +302,7 @@ for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_r
   b.sparring='infinite';Object.assign(s,{atk:100,crit:0})
   const drawn=id=>{const at=b.hand.findIndex(uid=>G.katana.origin(s,uid)===id);assert(at>=0,id);ok(G.dispatch(s,{type:'play',index:at}))}
   for(const id of [double,dawn,double,gate,stone,bank])drawn(id)
-  assert.deepEqual([b.heat,b.sun,b.moon,b.obsidian,b.sunAttack.percent,G.actorAtk(s)],[60,0,100,25,100,225])
+  assert.deepEqual([b.heat,b.sun,b.moon,b.obsidian,b.sunAttack.percent,G.actorAtk(s)],[60,100,100,25,100,225])
   drawn(link);assert.deepEqual(meters(b),[0,0,false])
   assert.equal(G.actorAtk(s),225)
   const uid=b.hand.find((id,i)=>{
@@ -256,9 +361,52 @@ if(process.argv[2]==='--browser'){
   const origin=new URL(process.argv[3])
   assert(['localhost','127.0.0.1','[::1]'].includes(origin.hostname))
   const {createRequire}=await import('node:module'),{chromium}=createRequire(import.meta.url)('playwright')
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--js-flags=--max-old-space-size=700','--renderer-process-limit=1','--in-process-gpu','--num-raster-threads=1','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']})
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-zygote','--disable-audio-output','--mute-audio','--js-flags=--max-old-space-size=448','--renderer-process-limit=1','--disable-background-networking','--disk-cache-size=0','--disable-gpu-shader-disk-cache','--num-raster-threads=1','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']})
   try{
-    for(const f of fixtures){
+    const selected=process.argv[4]
+    for(const f of chainFixtures.filter(f=>!selected||selected===f.mode)){
+      const page=await browser.newPage({viewport:{width:768,height:432},deviceScaleFactor:.65,serviceWorkers:'block',reducedMotion:'reduce'})
+      await page.route('**/*',r=>r.request().resourceType()==='media'||/\/(?:audio|music)\/(?!tracks\.js(?:$|\?))/.test(r.request().url())?r.abort():r.continue())
+      await page.addInitScript(({key,raw})=>{
+        if(!localStorage.getItem(key))localStorage.setItem(key,raw)
+        for(const C of [window.OscillatorNode,window.AudioBufferSourceNode])if(C)C.prototype.start=function(){}
+      },f)
+      try{
+        page.setDefaultTimeout(90000)
+        await page.goto(new URL('/?mode='+f.mode,origin).href,{waitUntil:'domcontentloaded'})
+        await page.locator('body.ready #play').waitFor()
+        await page.locator('#configBtn').click();await page.selectOption('#quality','0');await page.locator('#motion').setChecked(false);await page.locator('#resume').click()
+        await page.locator('#play').click()
+        const bars=page.locator('#resources .shadowGauges [role=meter]')
+        const read=()=>bars.evaluateAll(a=>a.map(e=>Number(e.getAttribute('aria-valuenow'))))
+        await bars.first().waitFor();assert.deepEqual(await read(),[100,100])
+        for(const [name,expected,extra] of [['绯翅',[100,100]],['翼展',[100,100]],['Boss契约',[0,0],true],['映轮',[25,25]]]){
+          const selector=extra?'#remedies [data-act="bossCard boss_lord_0"]':'#hand [data-name="'+name+'"]'
+          const card=page.locator(selector).first()
+          await page.waitForFunction(()=>!document.querySelector('#battle')?.classList.contains('busy'),null,{timeout:90000})
+          console.log(f.mode,'before',name,await read())
+          assert.notEqual(await card.getAttribute('aria-disabled'),'true')
+          assert.notEqual(await card.getAttribute(extra?'data-act':'data-i'),null)
+          await card.click()
+          await page.waitForFunction(selector=>{
+            const b=document.querySelector('#battle')
+            return b?.classList.contains('busy')||!document.querySelector(selector)||
+              [...document.querySelectorAll('#resources .shadowGauges [role=meter]')].some(e=>Number(e.getAttribute('aria-valuenow'))<100)
+          },selector,{timeout:15000})
+          await page.waitForFunction(()=>!document.querySelector('#battle')?.classList.contains('busy'),null,{timeout:90000})
+          assert.deepEqual(await read(),expected,f.mode+' '+name)
+          if(process.env.SHADOW_QA_DIR){
+            const file=process.env.SHADOW_QA_DIR+'/'+f.mode+'-'+name
+            const hud=await page.locator('#resources').innerText()
+            fs.writeFileSync(file+'.json',JSON.stringify({name,slots:await read(),hud}))
+            await page.screenshot({path:file+'.jpg',type:'jpeg',quality:68,timeout:45000})
+          }
+        }
+        assert.equal(await page.evaluate(key=>localStorage.getItem(key),f.key),f.raw,'no mid-battle storage write')
+        console.log(f.mode+': played real 绯翅 → 翼展 → Boss契约 → 映轮 on the HUD: 100/100 → 100/100 → 0/0 → 25/25; unchanged checkpoint.')
+      }finally{await page.close()}
+    }
+    for(const f of selected?[]:fixtures){
       const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:.65,isMobile:true,hasTouch:true,reducedMotion:'reduce'})
       page.setDefaultTimeout(90000)
       const errors=[];page.on('pageerror',e=>errors.push(e.message))

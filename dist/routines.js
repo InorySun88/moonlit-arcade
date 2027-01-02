@@ -53,7 +53,7 @@ export const routineOf=c=>{
   const v=c.hits?.length&&c.hits.every(h=>h.follow)&&book['volley.'+c.style]
   if(v?.family===c.family)return v
   const id=(c.effect||c.id)+(c.form?'#'+c.form:'')
-  return [book[id],book[id+'.answer'],c.kit&&!c.stance?book[c.kit+'.'+c.family]:null].find(r=>r?.family===c.family&&!!r.gesture===!!c.magic)||null
+  return [c.counter&&book[id+'.counter'],book[id],book[id+'.answer'],c.kit&&!c.stance?book[c.kit+'.'+c.family]:null].find(r=>r?.family===c.family&&!!r.gesture===!!c.magic)||null
 }
 const channels=['f','z','side','lift','turn','flip','roll','sheath','drawn'],shotKeys=['w','yaw','pitch','dist','fov','roll','at','up','shift']
 const heavy=/greatsword|hammer/,haft=/greatsword|hammer|spear/

@@ -176,7 +176,7 @@ for(const mode of ['challenge','all-cards']){
     assert(index>=0&&G.cardReason(s,index)==='',id+' native card stays legal')
     const r=j.dispatch(a);assert(r.ok,r.reason);expected.push(...r.events.filter(h=>h.type==='damage'&&h.target!=='player').map(canonical))
     d.run(r.events,a,manual)
-    if(id===ids[1]){assert(cut?.loadingBurial,'actual dedicated film loading');await cut.loadingBurial;assert(cut.burial,'actual dedicated rig active')}
+    if(id===ids[1]){assert(cut?.loadingFilm,'actual dedicated film loading');await cut.loadingFilm;assert(cut.film,'actual dedicated rig active')}
     for(let f=0;d.locked&&f<1800;f++)d.update(++frame/60,1/60)
     assert(!d.locked,'manual cinematic/ordinary hand releases exactly once')
   }

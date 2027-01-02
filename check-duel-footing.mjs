@@ -64,8 +64,8 @@ export async function checkDuelTravel({G,createJourney,world,map,hero,duel,motio
   duel.run(r.events,a)
   if(id==='arts_swarm_10'){
     const cut=beats.find(c=>c.id===id&&c.kind==='strike')
-    await cut.loadingBurial
-    assert(cut.burial,key+' mounts the full shot before advancing the battle clock')
+    await cut.loadingFilm
+    assert(cut.film,key+' mounts the full shot before advancing the battle clock')
   }
   assert(flat(hero.root.position,home)<.001,key+' starts on actual boot')
   for(let i=0;duel.locked&&i<1400;i++)step()

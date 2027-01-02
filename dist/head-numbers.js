@@ -1,3 +1,11 @@
+// Presentation is a property of the paid strike, not its optional animation
+// asset. Overkill contacts still play; only an empty damage label is suppressed.
+export function damageNumberMode(h,centered){
+  const volley=centered||h.volley||h.shadow||h.refund||h.skillId==='arts_swarm_10'
+  if(volley&&h.overkill&&!h.hp&&!h.shield&&!h.violet)return 'none'
+  return volley&&h.type==='damage'&&h.target&&h.target!=='player'?'center':'float'
+}
+
 // One continuous fountain per actual victim. Each ordinary hit begins at
 // its body's screen projection. Older numbers make room as they rise; there
 // are no lanes, slots, rows or preset HUD positions.

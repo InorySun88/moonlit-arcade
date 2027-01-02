@@ -8,6 +8,7 @@ async function readShot(signal){
   const response=await fetch('./art/sakuya.bin',{signal})
   if(!response.ok)throw Error('Sakuya: '+response.status)
   const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  signal.throwIfAborted()
   const size=new DataView(data).getUint32(0,true)
   const shot=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,size)))
   const planes=new Uint8Array(data,4+size),count=planes.length/40
@@ -57,17 +58,60 @@ const fragmentShader=`
     gl_FragColor=vec4(rgb,clamp(a,0.,1.));
   }`
 
-export async function thousandLeaves(renderer,{kit,slate},signal){
-  const {images,shapes,batches,frames,rows}=await readShot(signal)
-  const loader=new T.TextureLoader(),time={value:0}
-  const maps=await Promise.all(images.map(async ([url,u,v])=>{
-    const t=url?await loader.loadAsync(url):new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
-    t.wrapS=u;t.wrapT=v;t.needsUpdate=true
-    return t
-  }))
+// Image decoding cannot be aborted by TextureLoader. An already retired generation
+// disposes each late result on arrival, without waiting for the other decoders.
+function shotResources(){
+  const owned=new Set()
+  let retired=false
+  return {
+    own(value){if(retired)value.dispose();else owned.add(value);return value},
+    dispose(){
+      if(retired)return
+      retired=true
+      for(const value of owned)value.dispose()
+      owned.clear()
+    }
+  }
+}
+async function loadMaps(images,signal,own){
+  const loader=new T.TextureLoader()
+  let maps=new Array(images.length),abort
+  const canceled=new Promise((_,reject)=>{abort=()=>reject(signal.reason)})
+  signal.addEventListener('abort',abort,{once:true})
+  try{
+    const jobs=images.map(async ([url,u,v],i)=>{
+      const t=url?await loader.loadAsync(url):new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
+      t.wrapS=u;t.wrapT=v;t.needsUpdate=true
+      own(t);if(maps)maps[i]=t
+    })
+    await Promise.race([Promise.all(jobs),canceled])
+    signal.throwIfAborted()
+    return maps
+  }finally{
+    // A stalled image must not pin the other decoded images after a cancel/error.
+    maps=null;signal.removeEventListener('abort',abort)
+  }
+}
+export async function thousandLeaves(renderer,stage,signal){
+  const shot=await readShot(signal)
   signal.throwIfAborted()
+  const {own,dispose}=shotResources()
+  try{
+    const maps=await loadMaps(shot.images,signal,own)
+    signal.throwIfAborted()
+    return {draw:buildShot(renderer,stage,shot,maps,own),dispose}
+  }catch(error){
+    dispose();throw error
+  }
+}
+function buildShot(renderer,{kit,slate},{shapes,batches,frames,rows},maps,own){
+  const time={value:0}
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,16/9,.01,1200)
-  const add=o=>{scene.add(o);return o}
+  // Only the meshes we build here, not the borrowed actor or the floor's slate.
+  const add=o=>{
+    if(o.isMesh){own(o.geometry);own(o.material)}
+    scene.add(o);return o
+  }
   const surfaces=shapes.map(([p,uv,col,index])=>{
     const g=new T.BufferGeometry().setIndex(index)
     g.setAttribute('position',new T.Float32BufferAttribute(p,3))
@@ -159,8 +203,5 @@ export async function thousandLeaves(renderer,{kit,slate},signal){
     }
     return true
   }
-  return {draw,dispose(){
-    for(const t of maps)t.dispose()
-    scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
-  }}
+  return draw
 }

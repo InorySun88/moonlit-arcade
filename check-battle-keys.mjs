@@ -56,6 +56,29 @@ try{
       strike(){const i=s.battle.hand.findIndex((id,i)=>G.definition(s,id).move?.power&&!G.cardReason(s,i));assert(i>=0,'no attack in hand');play.key({code:'Digit'+(i+1),target:element()})}}
   }
 
+  // Changing targets must update both the selected foe and the live HUD. It
+  // need not detach unrelated controls unless the old path would reset focus.
+  for(const mode of ['challenge','all-cards']){
+    const f=fight(null,{mode});f.duel.finish()
+    const b=f.s.battle,first=b.enemyIndex,turn=byId('turn'),tools=byId('arenaTools')
+    const writes=new Map()
+    for(const el of [turn,tools,byId('adversaries')]){
+      let html=el.innerHTML;writes.set(el,0)
+      Object.defineProperty(el,'innerHTML',{get:()=>html,set(v){writes.set(el,writes.get(el)+1);html=v}})
+    }
+    const initial=turn.innerHTML
+    f.press('Tab');assert.notEqual(b.enemyIndex,first)
+    assert(writes.get(byId('adversaries'))>0,'the new target must be painted')
+    assert.equal(writes.get(turn),0);assert.equal(writes.get(tools),0)
+    // Do not trust a cached string after an intermediate cue has modified real markup.
+    turn.innerHTML='<em>incoming wave</em>';f.press('Tab')
+    assert.equal(b.enemyIndex,first);assert.equal(turn.innerHTML,initial)
+    // A focused control used to be replaced on retarget. Do not change where Space goes.
+    document.activeElement={closest:sel=>sel.includes('#arenaTools')?tools:null}
+    try{f.press('Tab');assert.equal(writes.get(tools),1,'must take the normal repaint path')}
+    finally{delete document.activeElement}
+  }
+
   // Read the recommendation strip itself, not the independent hand-card forecast.
   for(const [seed,recipe,trail,name,fee,refund] of [
     [1,'mixed',['弓影','赤露'],'怀表',20,true],

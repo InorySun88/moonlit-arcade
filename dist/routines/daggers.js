@@ -147,11 +147,12 @@ const twilight={
 // ---------------------------------------------------------------- 绯蝶
 const above=(gap,o={})=>shot([-gap,{w:0,yaw:.7,pitch:.14,dist:3.3,fov:44,at:.45,roll:0}],[-.02,{w:.95,yaw:.8,pitch:.3,dist:2.8,fov:52,at:.6,...o}])
 const petals=(n,o)=>['scatter',{n,speed:4,swirl:2.4,size:.115,life:1,...o}],spread={ax:-46,ay:46,az:-6,ap:.5,aw:-1.3,bx:46,by:46,bz:-6,bp:.5,bw:1.3}
-// A dart through the mark: in at one angle, out at another, already turning for the next.
-const dart=(q,high=0)=>{
-  const a=near(q),b=a+PI-.45,p=(r,q)=>[r*Math.sin(q),D-r*Math.cos(q)],[x0,z0]=p(1.2,a),[x1,z1]=p(.86,a),[x2,z2]=p(1.2,b)
-  return {side:[[-.07,x0],[0,x1,'lin'],[.055,x2,'lin']],z:[[-.07,z0],[0,z1,'lin'],[.055,z2,'lin']],turn:[[-.06,a],[.06,a]],lift:[[-.06,high],[.05,high]]}
-}
+// At 30 fps: lead contact, first echo, spacing between images.
+// Leave the closing cross intact, then let each image answer with two cuts.
+const burialFrames=[
+  [113,116,2],[126,130,2],[142,145,2],[155,159,1],[165,168,1],
+  [174,177,1],[182,185,1],[191,193,1],[240,246,3],[242,248,3],
+]
 const swarm={
   // Two wing beats from left and right, the wings close, then open in the air.
   arts_swarm_1:{family,tail:.44,beats:[
@@ -203,15 +204,11 @@ const swarm={
       fx:[O(.1,{size:1.3,face:PI}),[0,...petals(16,{along:[0,.2,-1]})]]},
     {gap:.36,s:both(-1,-.75),body:[[-.21,{...feet('l',16,20),y:20,turn:0,coil:0,ax:-40,ay:50,az:18,bx:40,by:50,bz:18,spin:turn*6,twirl:turn*6}],[-.197,{...feet('l',16,20),y:21,turn:0,coil:0,ax:-40,ay:50,az:18,bx:40,by:50,bz:18}]],stop:.05,knock:{push:.24,tilt:.28},arc:{size:1.6},
       go:{z:[[-.19,-1.05],[-.02,0,'in']],...hop(-.17,.02,.3)},fx:[[-.21,'burst',{on:'tip',size:.5}],[-.21,'burst',{on:'off',size:.5}],X(-.75,{size:1.6}),[0,...petals(24)]],cam:shot([-.2,{dist:3.2}],[.02,{yaw:.95,dist:2.9,fov:58,roll:-.05},'in'],[.36,{fov:46,roll:0}])}]},
-  // A star of straight lines through the mark, faster each time. Then it rains.
-  arts_swarm_10:{family,tail:.6,most:1.22,aerial:true,beats:[
-    ...Array.from({length:9},(_,i)=>({gap:i?.155:.36,s:i%3===2?both(1,.2):i%2?left(cut(-1.14,.1)):cut(-1,i%3?-.5:.6),plain:i%2===1,stop:0,wait:i?0:.035,shake:.01,knock:{push:.05,tilt:.14},go:dart(i*(PI-.45),i?[0,.4,.15][i%3]:0),
-      arc:{size:1.45,face:near(i*(PI-.45)),bite:.65},fx:[[.03,'scatter',{on:'hero',n:8,size:.11,speed:1,swirl:2,life:1.1}]],cam:i?shot([0,{yaw:.85+.06*i,pitch:.38}]):above(.36,{pitch:.36,at:.9,dist:3.5,fov:54})})),
-    {mute:true,gap:.4,body:[[-.04,{...tuck,y:2,bow:-.24,turn:0,coil:0,ax:-34,ay:66,az:-6,bx:34,by:66,bz:-6,ap:1.5,bp:1.5}]],go:{side:[[-.3,0]],z:[[-.3,0]],turn:[[-.3,0],[-.02,turn,'out']],lift:[[-.32,0],[-.02,1.9,'out'],[.06,1.92,'lin']]},slow:[[-.08,.08,.4]],
-      fx:[[-.16,'scatter',{on:'hero',y:1.2,n:34,size:.12,from:.5,speed:1.4,swirl:5,life:1.1}],[-.04,'ring',{on:'hero',y:1.2,size:1.2,life:.5}]],cam:shot([0,{yaw:1,pitch:-.24,dist:3,fov:56,at:.2,roll:.07}])},
-    {gap:.28,s:both(-.4,-1.25,{wind:tuck,hit:{y:32},out:{y:44,bow:.35}}),stop:.08,shake:.04,knock:{push:.3,tilt:.45,hold:.12},arc:{size:2},go:{lift:[[-.2,1.92],[0,0,'in']]},
-      fx:[[-.05,'arc',{dir:[.4,-1.25],size:2}],[0,'burst',{size:1.5,life:.4}],[0,'dust',{on:'floor',size:2.2}],[.02,'pillar',{on:'floor',size:.6,high:3.2,life:.7}],[.02,...petals(50,{on:'floor',rise:2.6,speed:4.4,life:1.3})]],
-      cam:shot([0,{yaw:1,pitch:.12,dist:3.1,fov:62,at:.65,roll:-.06},'in'],[.5,{dist:3.5,fov:46,roll:0}])}]},
+  arts_swarm_10:{family,burial:true,tail:(300-burialFrames.at(-1)[0])/30,aerial:true,
+    beats:burialFrames.map(([frame,echoStart,echoGap],i)=>({frame,echoStart,echoGap,gap:0,stop:0,shake:0,plain:true,arc:null,
+      // If the model is unavailable, use one closing crosscut for the two near-simultaneous contacts.
+      s:i<8?'nagi':i===8?both(-1,-.75):null,left:!!(i%2),
+      dir:[i%2?-.85:.85,i<8?.2:-1],knock:i<8?{push:.05,tilt:.12}:{push:.21,tilt:.27}}))},
   // 薄翼: a step on the air, sideways, wings half open.
   arts_swarm_3:gesture(.44,.4,[[-.24,{...tuck,y:8,ax:14,ay:30,az:22,bx:-14,by:34,bz:20}],[-.06,{...leap,...spread,y:0}],[.1,{...feet('l',16,26),...spread,y:20,bow:-.08,az:4,bz:4}]],
     {go:{turn:[[-.36,0],[-.04,turn,'out']],lift:[[-.34,0],[-.16,.5,'out'],[.06,0,'in']],side:[[-.34,0],[-.1,.3],[.1,.3],[.38,0]]},trace:[[-.3,.05]],fx:[[-.2,'scatter',{on:'hero',n:24,speed:1.8,swirl:4}]]}),

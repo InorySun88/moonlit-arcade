@@ -193,6 +193,8 @@ body.flurry #touch{opacity:0}
 @keyframes boon{0%{opacity:0;transform:translateY(41%)}17%,65%{opacity:1}100%{opacity:0;transform:translateY(-52%)}}
 .float{position:absolute;display:flex;align-items:center;flex-direction:column;font:600 clamp(38px,min(4.31vw,8.12vh),82px)/1 var(--display);letter-spacing:-.04em;color:#fff2ba;animation:float 1.22s ease-out forwards;text-shadow:0 3px 13px #722311,0 0 7px #ff8226;-webkit-text-stroke:1px #904017}
 .float em{font:600 .36em var(--serif);letter-spacing:.1em;white-space:nowrap}
+.float.burialEcho{flex-direction:row;gap:.32em;color:#b5efff;text-shadow:0 1px 4px #021633,0 0 .45em #269aea;-webkit-text-stroke:0;font-size:clamp(13px,min(2vw,3.55vh),39px);padding:.02em .4em;background:linear-gradient(90deg,transparent,#09182bc9 25% 75%,transparent)}
+.float.burialEcho em{font:600 .61em var(--serif);letter-spacing:.03em;color:#88dcff}
 .bruise{position:absolute;inset:0;background:radial-gradient(ellipse,transparent 39%,#840d2433 68%,#ce0b28ad);animation:bruise .47s ease-out both}
 @keyframes bruise{to{opacity:0}}
 .float.wound{color:#ffabb7;-webkit-text-stroke:1px #7b0b1c;text-shadow:0 0 12px #dd0610}

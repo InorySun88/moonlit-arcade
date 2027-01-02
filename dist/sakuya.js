@@ -7,6 +7,7 @@ export function sakuyaTour(skin,hero,renderer,stage,labels){
   let next=0,cut=null,age=0,shot=null,pending=null,playing=false
   function cancel(){
     pending?.abort();pending=null
+    shot?.dispose();shot=null
     if(cut)skin.scene.getObjectByName('SakuyaKatana').material.emissive.setHex(0)
     cut=null;playing=false;stride.stop()
     labels()
@@ -26,12 +27,12 @@ export function sakuyaTour(skin,hero,renderer,stage,labels){
     const request=pending=new AbortController()
     labels()
     try{
-      if(!shot){
-        const {thousandLeaves}=await import('./sakuya-film.js')
-        if(request.signal.aborted)return
-        shot=await thousandLeaves(renderer,stage,request.signal)
-      }
-      playing=true;age=0
+      const {thousandLeaves}=await import('./sakuya-film.js')
+      if(request.signal.aborted)return
+      const ready=await thousandLeaves(renderer,stage,request.signal)
+      // The promise may have settled just before a cancel or a new generation.
+      if(request!==pending){ready.dispose();return}
+      shot=ready;playing=true;age=0
     }catch(error){
       if(!request.signal.aborted)throw error
     }finally{
@@ -64,6 +65,6 @@ export function sakuyaTour(skin,hero,renderer,stage,labels){
       if(speed||stride.gait>.005){stride.walk(t,dt,speed);return true}
       return false
     },
-    stop(){cancel();shot?.dispose();shot=null}
+    stop:cancel
   }
 }

@@ -1156,6 +1156,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     cooling(waiting?e.from:e.heat)
   }
   function channel(c,hit){
+    // Once the blows begin, leave the space above the target to the rising numbers.
+    if(hit===1&&skill.classList.contains('channelFilm'))skill.replaceChildren()
     if(c.free||!hud.classList.contains('linking')||!s.battle)return
     const gauge=$('resources').querySelector('.heatGauge')
     if(gauge)gauge.outerHTML=heatMeter({...s.battle,...c.frames[hit]})

@@ -2,6 +2,7 @@ import * as T from './vendor/three.js'
 import {armory} from './armory.js'
 import {V,clamp,fade,lerp,random,PI,tau,sin,cos} from './geometry.js'
 import D from './burial-motion.js'
+import {burialClock} from './shadow-clock.js'
 
 // Only the body and bones are shared with the playable model. Never take
 // the equipped weapons, the first-person overlays or the driver's pose.
@@ -40,7 +41,10 @@ const readVec=(out,row,stride,k,f)=>out.set(sample(row,stride,k,f),sample(row,st
 const q2=new T.Quaternion()
 const readQuat=(out,row,stride,k,f)=>out.fromArray(row,Math.floor(f)*stride+k).slerp(q2.fromArray(row,Math.ceil(f)*stride+k),f%1).normalize()
 const rose=[1,.145,.275], ice=[.16,.77,1], gold=[1,.65,.25]
-export function createBurial(source,display=()=>{},capacity=1,contacts=[]){
+// Raw authoring sampler: without a performance score, frame N is the original
+// source frame N. Battle staging supplies explicit clocks for every earned image.
+const authoredFrame=f=>f
+export function createBurial(source,display=()=>{},capacity=1,contacts=[],clocks=[],shotFrame=authoredFrame){
   const scene=new T.Group(),cam=new T.PerspectiveCamera(38,16/9,.012,120)
   scene.name='银绫 · 蝶葬'
   let effects=true,free=false,yaw=0,tilt=0,range=1
@@ -138,6 +142,7 @@ export function createBurial(source,display=()=>{},capacity=1,contacts=[]){
   const ghosts=Array.from({length:capacity},(_,i)=>{
     const image=actor(copyRig(source),true)
     image.root.name='蝶葬 · 影 '+(i+1)
+    image.frameAt=clocks[i]??authoredFrame
     image.tint=[ice,[.47,.58,1],[.57,.4,1],[.1,1,.88],[.84,.56,1]][i]
     return image
   })
@@ -145,7 +150,7 @@ export function createBurial(source,display=()=>{},capacity=1,contacts=[]){
   const crossing=(i,f)=>i%2&&f>=103&&f<198
   let copies=-1
   // Fan out on either side of the lead, orbit on separate radii, then
-  // cross behind her on the finishing dash. All actors keep the same clock.
+  // cross behind her on the finishing dash. Each image samples this path on its own contact clock.
   function formation(n){
     copies=n
     for(const [i,g] of ghosts.entries()){
@@ -439,7 +444,7 @@ export function createBurial(source,display=()=>{},capacity=1,contacts=[]){
       if(shadowIndex>copies)continue
       const i=shadowIndex-1,g=ghosts[i],angle=(step*5+i)*2.39996
       const pin=V(.41*cos(angle),1.02+.63*sin(angle),.32*sin(angle*1.61))
-      const point=V().fromArray(g.trace,18*(frame-2)+3+6*((step+i)%2))
+      const point=readVec(V(),g.trace,18,3+6*((step+i)%2),g.frameAt(frame-2))
       const dir=pin.clone().sub(point).normalize()
       const end=pin.clone().addScaledVector(dir,2.9)
       if(end.y<.04)end.copy(pin).addScaledVector(dir,(.04-pin.y)/dir.y)
@@ -488,7 +493,7 @@ export function createBurial(source,display=()=>{},capacity=1,contacts=[]){
     count=0
     dust(f)
     trails(f,bladePath,heroine,w,false)
-    for(let i=0;i<copies;i++)trails(f,ghosts[i].blades,ghosts[i],ghosts[i].weight,true)
+    for(let i=0;i<copies;i++)trails(ghosts[i].localFrame,ghosts[i].blades,ghosts[i],ghosts[i].weight,true)
     bind(f);answers(f);glints(f);finish(f)
     lightGeo.instanceCount=count
     for(const name of ['A','B','ink','spec']){
@@ -682,14 +687,15 @@ export function createBurial(source,display=()=>{},capacity=1,contacts=[]){
     heroine.draw(f,mainWeight,lead)
     for(let i=0;i<n;i++){
       const g=ghosts[i]
-      readVec(g.root.position,g.path,4,0,f)
-      g.root.rotation.y=sample(g.path,4,3,f)
-      const other=crossing(i,f)
-      g.weight=other?mainWeight*opacity:echoWeight
-      g.draw(f,g.weight,other?lead:twin)
+      const local=g.localFrame=g.frameAt(f)
+      readVec(g.root.position,g.path,4,0,local)
+      g.root.rotation.y=sample(g.path,4,3,local)
+      const other=crossing(i,local)
+      g.weight=(other?Number(!effects||!D.visible.findLast(([n])=>n<=local)?.[1]):sample(alpha,1,0,local))*opacity
+      g.draw(local,g.weight,other?lead:twin)
     }
-    cameraPose(f)
-    for(let i=0;i<2*(n+1);i++)readVec(feet[i],i<2?leadTrace:ghosts[(i>>1)-1].trace,18,12+i%2*3,f)
+    cameraPose(shotFrame(f))
+    for(let i=0;i<2*(n+1);i++)readVec(feet[i],i<2?leadTrace:ghosts[(i>>1)-1].trace,18,12+i%2*3,i<2?f:ghosts[(i>>1)-1].localFrame)
     fx.visible=effects
     if(effects){lights(f,mainWeight);blossom(f);falling(f)}
     scene.updateMatrixWorld(true)
@@ -711,9 +717,27 @@ export function createBurial(source,display=()=>{},capacity=1,contacts=[]){
 
 // The arena, opponent, feedback and combat clock still belong to the duel.
 // Frame the target without writing through to its home, scale or combat pose.
+export function createBattleBurial(rig,clip){
+  const capacity=clip.sync?.length||0
+  const contacts=(clip.impacts||[]).filter(h=>h.shadowIndex).map(h=>({frame:Math.round(h.at*30),shadowIndex:h.shadowIndex,step:h.step,sourceFrame:h.sourceFrame}))
+  const clocks=Array.from({length:capacity},(_,i)=>burialClock(i,contacts))
+  // A low-render-rate tick can deliver frame 197 after the original close-up
+  // starts at 198, putting the struck actor behind the lens on that exact
+  // tick. Keep the preceding genuine view for the end of a contact cluster;
+  // only the cut moves, never the body, contact, numbers or next action.
+  const holds=[]
+  for(const [cut] of D.cuts){
+    const last=contacts.reduce((prev,h)=>h.frame<cut?Math.max(prev,h.frame):prev,-Infinity)
+    if(last>=cut-5)holds.push([cut,last+8])
+  }
+  const shotFrame=f=>{
+    for(const [cut,end] of holds)if(f>=cut&&f<end)return cut-1
+    return f
+  }
+  return createBurial(rig,undefined,capacity,contacts,clocks,shotFrame)
+}
 export function stageBurial(scene,rig,foe,x,court,clip){
-  const contacts=(clip.impacts||[]).filter(h=>h.shadowIndex).map(h=>({frame:Math.round(h.at*30),shadowIndex:h.shadowIndex,step:h.step}))
-  const shot=createBurial(rig,undefined,clip.sync?.length||0,contacts),{root,cam,focus}=shot
+  const shot=createBattleBurial(rig,clip),{root,cam,focus}=shot
   const mark=new T.Group(),size=court?.94:.56
   root.rotation.y=PI
   root.scale.setScalar(size)

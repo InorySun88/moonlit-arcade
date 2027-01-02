@@ -346,3 +346,4 @@ console.log('Full-card target locks, deferred reinforcement handoff, weapon heat
 // The same CI gate also checks the 3D arrival, including contacts after a multi-wave AoE.
 await import('./check-wave-entry.mjs')
 await import('./check-burial-wave.mjs')
+await import('./check-shadow-impact.mjs')

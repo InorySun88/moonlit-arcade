@@ -89,8 +89,8 @@ for(const file of ['Yinling-Field','Yinling']){
   if(how==='early')assert.equal(b.enemies[1].hp,otherHP)
   if(how==='final')assert.equal(s.battle,null)
   const stateAfter=JSON.stringify(s),receiptAfter=JSON.stringify(j.receipt)
-  duel.run(result.events,action);assert(cut);await cut.loadingBurial
-  assert(cut.burial,label+' loaded the real cinematic');mark=cut.burial.mark
+  duel.run(result.events,action);assert(cut);await cut.loadingFilm
+  assert(cut.film,label+' loaded the real cinematic');mark=cut.film.mark
   if(how==='same'&&mirrors===5){
    const {verifyBattleClock}=await import('./check-shadow-authored.mjs')
    verifyBattleClock(hero.root.getObjectByName('YinlingRig').parent,cut)
@@ -116,6 +116,8 @@ for(const file of ['Yinling-Field','Yinling']){
   assert([...roster.values()].flat().every(o=>!o.parent),label+' no foe or shadow survives close')
   console.log('PASS 蝶葬 '+label+' ('+shown.length+'/'+expected.length+' presented hits)')
  }
+ const {verifyThinWing}=await import('./check-thin-wing.mjs')
+ await verifyThinWing({G,createJourney,world,map,scene,duel,file})
  const {verifyOrdinaryShadows}=await import('./check-shadow-ordinary.mjs')
  verifyOrdinaryShadows({G,createJourney,world,map,scene,duel,file})
 }

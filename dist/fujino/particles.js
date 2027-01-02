@@ -2,16 +2,18 @@ import * as T from '../vendor/three.js'
 
 // Header, texture bytes, then 20 half-floats per particle in separate byte planes.
 // Only the current frame is uploaded. Three's interleaved attributes share one buffer per draw.
-export async function readOath(signal){
-  const response=await fetch(new URL('../art/fujino-oath.bin',import.meta.url),{signal})
-  if(!response.ok)throw Error('狮誓破阵 '+response.status)
+export const readOath=signal=>readParticles(new URL('../art/fujino-oath.bin',import.meta.url),846,signal)
+
+export async function readParticles(url,length,signal){
+  const response=await fetch(url,{signal})
+  if(!response.ok)throw Error(url.pathname+' '+response.status)
   const bytes=new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
   signal.throwIfAborted()
   let ptr=4+new DataView(bytes.buffer).getUint32(0,true)
   const data=JSON.parse(new TextDecoder().decode(bytes.subarray(4,ptr)))
   const loader=new T.TextureLoader()
   const maps=await Promise.all(data.images.map(async ([size,u,v,flip,space])=>{
-    const url=size&&URL.createObjectURL(new Blob([bytes.subarray(ptr,ptr+size)],{type:'image/webp'}))
+    const url=size&&URL.createObjectURL(new Blob([bytes.subarray(ptr,ptr+size)],{type:bytes[ptr]===137?'image/png':'image/webp'}))
     ptr+=size
     try{
       const t=url?await loader.loadAsync(url):new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
@@ -31,7 +33,7 @@ export async function readOath(signal){
       total+=n*20
     }
   }
-  if(data.frames.length!==846||total!==count*20)throw Error('演出数据不完整')
+  if(data.frames.length!==length||total!==count*20)throw Error('演出数据不完整')
   const rows=new Uint16Array(total)
   for(let k=0;k<20;k++)for(let n=0,i=ptr+k*count*2;n<count;n++,i++)rows[n*20+k]=bytes[i]|bytes[i+count]<<8
   const shapes=data.shapes.map(([p,uv,color,index,normal,joints,weights])=>{
@@ -84,7 +86,7 @@ const fragmentShader=`
     gl_FragColor=vec4(rgb,clamp(a,0.,1.));
   }`
 
-export function particles(scene,{shapes,maps,batches,rows}){
+export function particles(scene,{shapes,maps,batches,rows},material){
   const time={value:0},visible=[]
   const parts=batches.map(b=>{
     const base=shapes[b.g],g=new T.InstancedBufferGeometry().setIndex(base.index)
@@ -92,7 +94,7 @@ export function particles(scene,{shapes,maps,batches,rows}){
     const buffer=new T.InstancedInterleavedBuffer(new Uint16Array(b.max*20),20).setUsage(T.DynamicDrawUsage)
     buffer.isFloat16BufferAttribute=true
     for(const [i,k] of ['rowX','rowY','rowZ','rgba','tile'].entries())g.setAttribute(k,new T.InterleavedBufferAttribute(buffer,4,i*4))
-    const m=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{time,gold:{value:b.gold},kind:{value:b.kind},gain:{value:b.gain},tex:{value:maps[b.main]},
+    const m=material?material(b):new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{time,gold:{value:b.gold},kind:{value:b.kind},gain:{value:b.gain},tex:{value:maps[b.main]},
       mask:{value:maps[b.mask]},xf:{value:b.xf},xfMask:{value:b.xfMask},scroll:{value:b.scroll}},
       transparent:true,depthWrite:false,depthTest:b.depth,vertexColors:!!g.attributes.color,side:T.DoubleSide,forceSinglePass:true,
       blending:b.kind===1?T.CustomBlending:T.NormalBlending,blendSrc:T.OneMinusDstColorFactor,blendDst:T.OneFactor})

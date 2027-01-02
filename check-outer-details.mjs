@@ -102,6 +102,31 @@ checkRoyalCircuitGeometry(map,restoreCell)
   const project=(f,c)=>f.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,c.matrixWorldInverse))
   castle.update(new T.Vector3(5000,1,5000));for(const o of batches)full.set(o,o.layers.mask)
   camera.rotation.order='YXZ';lights.U.wet.value=1
+  // Walls and floors are drawn depth first. Both draws must be the plain surface in everything but
+  // one switch each: the same program, buffers and count, for exactly the passes this frame shows.
+  const depths=scene.children.filter(o=>o.name==='Castle depth'),{stone,floor}=lights.surfaces
+  assert(depths.length>4,'Walls and floors no longer hide what lies behind them')
+  const pairs=depths.map(d=>{
+    const plain=[stone,floor].find(m=>lights.early.get(m).depth===d.material),{depth,colour}=lights.early.get(plain)
+    for(const m of [depth,colour]){
+      for(const key of ['defines','vertexShader','fragmentShader','side','vertexColors','transparent','depthTest','depthFunc'])assert.equal(m[key],plain[key],'A masonry draw differs in '+key)
+      for(const key in plain.uniforms)if(m!==depth||key!=='depthOnly')assert.equal(m.uniforms[key],plain.uniforms[key],'A masonry draw differs in '+key)
+    }
+    assert(depth.uniforms.depthOnly.value===1&&plain.uniforms.depthOnly.value===0)
+    assert(depth.depthWrite&&!depth.colorWrite&&colour.colorWrite&&!colour.depthWrite,'Depth first, then colour')
+    assert(d.renderOrder<lights.sky.renderOrder&&!d.frustumCulled,'Depth comes before the sky')
+    assert(lights.surfaces.steps.includes(depth)&&lights.surfaces.steps.includes(colour),'Leaving the district would drop a shared material')
+    return [d,batches.find(o=>o.geometry===d.geometry&&o.material===colour)]
+  })
+  assert.equal(batches.filter(o=>!o.material.depthWrite).length,depths.length,'A colour draw lost its depth')
+  let drawn=0
+  const checkDepth=()=>{
+    for(const [d,o] of pairs){
+      assert(d.visible===o.visible&&d.layers.mask===(o.layers.mask&5),'Depth and colour are drawn in different passes')
+      assert(d.count===o.count&&d.instanceMatrix===o.instanceMatrix&&d.instanceColor===o.instanceColor,'Depth and colour hold different pieces')
+      drawn+=d.visible&&d.layers.mask&1
+    }
+  }
   let left=0,kept=0
   for(let f=0;f<60;f++){
     camera.position.set(t.x,t.h+1.8,t.z-f*.11)
@@ -121,10 +146,13 @@ checkRoyalCircuitGeometry(map,restoreCell)
       }
     }
     for(const o of batches)assert.equal(o.layers.mask&2,full.get(o)&2,'The shadow pass keeps its own list')
+    checkDepth()
   }
   assert(kept>0&&left>kept/20,'Batches out of view should leave their pass')
   castle.update(camera.position,.016)
   for(const o of batches)assert.equal(o.layers.mask,full.get(o),'Without a camera every pass is complete')
+  checkDepth()
+  assert(drawn>61&&drawn<61*20,'Depth draws per frame: '+drawn/61)
 }
 const camera=new T.PerspectiveCamera(55,1,.12,2620)
 function visibleMeshes(p,h){
@@ -148,7 +176,7 @@ checkFloorWayfinding(map,scene,castle,lights,kit)
     const walls=[],caps=[],matrix=new T.Matrix4()
     for(const o of stage.children){
       if(!o.visible||o.name!=='Castle masonry'||o.geometry.type!=='BoxGeometry')continue
-      const list=o.material===light.surfaces.stone?walls:o.material===light.surfaces.edge?caps:null
+      const list=(o.material.userData.plain||o.material)===light.surfaces.stone?walls:o.material===light.surfaces.edge?caps:null
       if(!list)continue
       for(let n=0;n<o.count;n++){
         o.getMatrixAt(n,matrix)

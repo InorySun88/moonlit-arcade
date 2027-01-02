@@ -63,6 +63,11 @@ try{
     const x=new T.Mesh(geometry,m);scene.add(x);frame(1);x.visible=false;frame(0);scene.remove(x)
   }
   const plain=new T.Mesh(geometry,floor);scene.add(plain);frame(1);scene.remove(plain)
+  // The floor's second, colour-only draw reflects exactly like the plain floor.
+  tile.material=lights.early.get(floor).colour;frame(0);move(tile,1,2.24);frame(1);move(tile,1,4.48);frame(0);tile.material=floor
+  // The depth-first copy of a wet floor writes no colour, so it can't show a reflection.
+  const depth=new T.Mesh(geometry,lights.early.get(floor).depth);scene.add(depth);frame(0)
+  depth.material.colorWrite=true;frame(1);depth.material.colorWrite=false;frame(0);scene.remove(depth)
   const lod=new T.LOD();lod.addLevel(new T.Mesh(geometry,floor),30);lod.children[0].visible=false;scene.add(lod)
   frame(1);lod.autoUpdate=false;frame(0);scene.remove(lod)
   tile.instanceMatrix.meshPerAttribute=2;frame(1);tile.instanceMatrix.meshPerAttribute=1;frame(0)

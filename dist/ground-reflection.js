@@ -44,12 +44,12 @@ export const mirrorFadeEnd='.68'
 const identity=new T.Matrix4(),pad=Number(mirrorFadeEnd)+.02
 
 export function groundReceiverTest(lights,vertex,fragment,texture,groundHook){
-  const {floor,seal}=lights.surfaces,seen=new Set()
+  const {floor,seal}=lights.surfaces,covered=lights.early.get(floor).colour,seen=new Set()
   let plane,mask,possible,found,sceneRoot
   function inspect(m,o){
-    if(!m||m.visible===false)return
+    if(!m||m.visible===false||m.colorWrite===false)return // a depth-only draw shows nothing
     // An unknown shader, an unregistered FLOOR/SEAL, or an overridden compiler cannot prove absence.
-    if(m!==floor&&m!==seal){
+    if(m!==floor&&m!==seal&&m!==covered){
       if(seen.has(m))return
       seen.add(m)
       const flags=m.defines

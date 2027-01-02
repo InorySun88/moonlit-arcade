@@ -82,7 +82,7 @@ uniform vec3 moon,lamps[10],torchPos,torchDir,hero,haze;
 uniform float tapers[10];
 uniform vec3 cutaway;
 uniform float district;
-uniform float time,torch,limit,wet,plane,shadowSize,indoors;
+uniform float time,torch,limit,wet,plane,shadowSize,indoors,depthOnly;
 `+ridgeMist+`
 float visible(vec3 p){
   vec3 coord=(lightMatrix*vec4(p,1.)).xyz*.5+.5;
@@ -117,6 +117,8 @@ void main(){
       if(side<mix(cutaway.y,1.5,t)&&rel.y<mix(2.12+cutaway.y,arm.y+1.5,t))discard;
     }
   }
+  // The first of two draws of large masonry: every discard above, then depth alone.
+  if(depthOnly>0.){gl_FragColor=vec4(0.);return;}
   vec3 v=dir/dist;
   bool avenue=district<=1.&&(P.x<140.||P.z< -39.);
   vec3 albedo=tint;
@@ -357,6 +359,7 @@ export function lighting(scene,tex){
   const U={haze:{value:V(1,1,1)},district:{value:0},pixels:{value:1},time:{value:0},limit:{value:-200},torch:{value:0},torchDir:{value:V()},torchPos:{value:V()},lamps:{value:Array.from({length:10},()=>V(0,-80,0))},moon:{value:V(.67,.83,-.63).normalize()},hero:{value:V()},mirror:{value:null},depthMap:{value:null},mirrorMatrix:{value:new T.Matrix4()},lightMatrix:{value:new T.Matrix4()},wet:{value:1},plane:{value:0},shadowSize:{value:0}}
   U.cutaway={value:V()}
   U.indoors={value:0}
+  U.depthOnly={value:0}
   U.tapers={value:new Float32Array(10)}
   const make=(flags,map)=>{
     if(map){map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true}
@@ -366,15 +369,29 @@ export function lighting(scene,tex){
     const m=new T.ShaderMaterial({defines,uniforms:{...U,pattern:{value:map||null}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
     return defines.FLOOR||defines.SEAL?m:dryShader(m)
   }
+  // Two draws for broad masonry: depth alone, then colour against that finished depth. Both keep the
+  // program of the plain surface, switched by a uniform: only then do they land on the same depth, bit
+  // for bit, on every driver. With depth already in place the colour draw writes none, so the GPU may
+  // drop hidden pixels before shading even though the program can discard.
+  const early=new Map()
+  function twice(m){
+    const {defines,vertexShader,fragmentShader,side}=m
+    const copy=(options,uniforms)=>new T.ShaderMaterial({defines,vertexShader,fragmentShader,side,uniforms:{...m.uniforms,...uniforms},...options})
+    early.set(m,{depth:dryShader(copy({colorWrite:false},{depthOnly:{value:1}})),colour:copy({depthWrite:false})})
+    for(const copy of Object.values(early.get(m)))copy.userData.plain=m
+    if(!defines.FLOOR)dryShader(early.get(m).colour)
+    return m
+  }
   const surfaces={
     enamel:Object.assign(make('JOINERY'),{vertexColors:true}),
     fracture:Object.assign(make('ORNAMENT JOINERY',tex.slate),{vertexColors:true}),
-    stone:make('ROCK',tex.wall),edge:make('MARBLE',tex.slate),trim:make('ORNAMENT',tex.carving),
-    flame:make('FLAME'),turn:make('BRASS TURN'),tide:make('TIDE'),floor:make('FLOOR',tex.slate),seal:make('FLOOR SEAL',tex.sigil),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
+    stone:twice(make('ROCK',tex.wall)),edge:make('MARBLE',tex.slate),trim:make('ORNAMENT',tex.carving),
+    flame:make('FLAME'),turn:make('BRASS TURN'),tide:make('TIDE'),floor:twice(make('FLOOR',tex.slate)),seal:make('FLOOR SEAL',tex.sigil),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
     glass:make('GLASS',tex.glass),ruby:make('GLASS RUBY',tex.glass),cloth:make('DRAPE',tex.banner),carpet:make('CARPET',tex.velvet),
     triumph:make('VISTA',tex.triumph),westview:make('VISTA PORTAL',tex.westview),eastview:make('VISTA PORTAL',tex.eastview),
     artworks:[0,1,2,3].map(i=>make('PICTURE',tex['painting'+i]))
   }
+  surfaces.steps=[...early.values()].flatMap(Object.values) // these outlive a district too
   const sky=new T.Mesh(new T.SphereGeometry(144,64,24),new T.ShaderMaterial({
     uniforms:{time:U.time,indoors:U.indoors,haze:U.haze,district:U.district,vesper:{value:tex.vesper},image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 ray;
@@ -428,7 +445,7 @@ export function lighting(scene,tex){
   dryShader(sky.material)
   sky.frustumCulled=false;sky.renderOrder=-10
   scene.add(sky)
-  return {U,surfaces,sky,gateSun:{}}
+  return {U,surfaces,sky,early,gateSun:{}}
 }
 
 // Dust motion is shader-only and bounded to <0.88 units. Keep points in

@@ -227,7 +227,7 @@ const stage=new T.Scene(),kit=solidKit(JSON.parse(fs.readFileSync(new URL('./dis
   // thick left and right shoulders still intersected it; simply thinning
   // those pieces would leave a top-face crossing. Check the entire local
   // vertical sweep at the two sides, not only a centreline head probe.
-  const deckStone=near.filter(o=>o.material===lights.surfaces.floor||o.material===lights.surfaces.stone||o.geometry.name.startsWith('Fracture · '))
+  const deckStone=near.filter(o=>[lights.surfaces.floor,lights.surfaces.stone].includes(o.material.userData.plain||o.material)||o.geometry.name.startsWith('Fracture · '))
   for(const across of [-3.32,-3.25,-.60,-.51])for(const along of [-1.58,-1.34,-1.05,-.77]) {
     const x=t.x+across,z=t.z+along
     ray.set(sample.set(x,t.h-.57,z),up);ray.far=.86

@@ -48,7 +48,11 @@ export function checkSwarm(ctx){
       assert(events.some(e=>e.type==='damage'&&order.includes(e.skillOrigin)));assert.equal(q.b.arm,'daggers')
     }else{
       assert.equal(hits.length,(m.chase?12:m.hits)*(m.all?2:1),d.name)
-      if(m.counter)assert(hits.every(h=>h.critical)&&events.some(e=>e.type==='evade'))
+      if(m.thinWing){
+        assert.equal(hits.length,6);assert(hits.every(h=>h.critical))
+        assert(!m.counter&&d.guaranteedHit&&d.targetSide==='enemy')
+        assert(!events.some(e=>e.type==='stance-start'||e.type==='counter-turn'||e.type==='enemy-windup'))
+      }
       if(m.drain){assert(hits.every(h=>h.critical));assert.equal(q.s.hp,500+hits.reduce((n,h)=>n+Math.round(h.hp*.2),0))}
       if(m.ramp)assert.deepEqual(hits.map(h=>Math.round(h.raw)),heat?[150,180,210,240]:[125,150,175,200])
       if(m.scatter)hits.forEach((h,i)=>assert.equal(h.critical,!!i&&h.target!==hits[i-1].target))
@@ -79,5 +83,64 @@ export function checkSwarm(ctx){
     const {events}=q.cast(c);assert.deepEqual(events.filter(e=>e.type==='card-recovered').map(e=>e.id).sort(),returned.sort())
     for(const id of returned)assert(q.b.hand.includes(id)&&!q.b.discard.includes(id)&&!q.b.spent.includes(id))
   }
-  console.log('绯蝶：十张双满启动及无费用连发、紫盾反击与回收、万灯借牌、自由辅助均通过')
+  // The old paid counter explicitly passed guaranteedHit:true. Retain that
+  // property of 薄翼 itself, not an evade bypass for ordinary butterfly cards.
+  {
+    const q=arena(['绯翅','薄翼'],{sun:100,moon:100,heat:100,used:100})
+    q.b.enemies[0].states.push({id:'evasion',chance:1,remaining:9})
+    const before=q.b.enemies[0].hp,{hits,events}=q.cast(q.hand[0])
+    assert.equal(hits.length,0);assert.equal(q.b.enemies[0].hp,before)
+    assert.equal(events.filter(e=>e.type==='evade'&&e.target===q.b.enemies[0].instanceId).length,4)
+    const thin=q.cast(q.hand[1]);assert.equal(thin.hits.length,6)
+    assert(thin.hits.every(h=>h.critical&&h.target===q.b.enemies[0].instanceId))
+    assert(!thin.events.some(e=>e.type==='evade'))
+  }
+  // Both campaign modes: earned deck, physically drawn IDs, selected enemy, no heat
+  // or guard state change. An old held guard is not a new active card payment.
+  const seq=['绯翅','薄翼','破茧'],origins=seq.map(n=>names[n])
+  function challenge(){
+    const A=G.arsenal,s=G.newGame(71,A.chapter.mode),type=G.getContent().arsenal.groups.daggers[0]
+    s.bosses[A.chapter.boss]=true;A.chapter.win(s);s.zone=1
+    const gear=G.makeGear(s,1,'weapon','common',type,G.gearTemplate(1,'weapon',type).id)
+    s.lv=gear.levelRequired;G.giveGear(s,gear);assert(A.arm(s,'daggers').ok)
+    const deck=s.loadouts.daggers.slice()
+    for(const id of origins)if(!deck.includes(id)){
+      if(!s.souls.red[id])assert(G.grantCard(s,id).ok)
+      const i=deck.findIndex(k=>!origins.includes(k)&&!cards[k].link)
+      assert(i>=0);deck[i]=id
+    }
+    assert(G.dispatch(s,{type:'weaponDeck',family:'daggers',cards:deck}).ok);A.unlock(s)
+    assert(G.startBattle(s,{zone:0,node:16,type:'战斗',monsters:['court_bull','court_drake']}).ok)
+    const b=s.battle;b.draw.push(...b.hand.splice(0))
+    const hand=origins.map(id=>A.seek(s,d=>d.origin===id));assert(hand.every(Boolean))
+    return {s,b,hand}
+  }
+  for(const mode of ['all-cards','challenge']){
+    const {s,b,hand}=mode==='challenge'?challenge():arena(seq,{sun:100,moon:100,heat:100,used:100})
+    assert(G.selectEnemy(s,1).ok)
+    for(const e of b.enemies){e.hp=e.maxhp=100000;e.atb=1000}
+    Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn,heat:100,heatUsed:100})
+    const target=b.enemies[1].instanceId,turn=b.turn
+    // A v3 legacy printed physical face must be refreshed
+    // without replacing physical ids, deck contents or an already-paid guard.
+    const snap=structuredClone(s),old=snap.battle,uid=hand[1],face=old.cardData[uid],legacy={...face,
+      move:{heat:0,counter:115,boost:0,metric:'dodge',all:false,hits:6,school:'swarm'},mult:0,targetSide:'self',tags:['counter'],guaranteedHit:false,desc:'旧反击'}
+    old.daggerCycle=3;old.cardData[uid]=legacy;old.wingGuard={card:structuredClone(legacy),hits:6,mult:1.15}
+    const before=[JSON.stringify(old.hand),JSON.stringify(old.wingGuard)]
+    const live=G.migrate(snap),now=G.definition(live,uid)
+    assert.deepEqual([JSON.stringify(live.battle.hand),JSON.stringify(live.battle.wingGuard)],before)
+    assert(now.move.thinWing&&!now.move.counter&&now.guaranteedHit&&now.targetSide==='enemy'&&now.mult===1.15)
+    assert.deepEqual(Array.from(now.tags),['attack','physical'])
+    for(const [k,id] of hand.entries()){
+      const i=b.hand.indexOf(id),from=b.events.length
+      assert(i>=0);const r=G.dispatch(s,{type:'play',index:i});assert(r.ok,r.reason)
+      const events=b.events.slice(from),hits=events.filter(e=>e.type==='damage'&&e.source==='player')
+      assert.equal(hits.length,k===0?4:6);assert(hits.every(h=>h.target===target));if(k===1)assert(hits.every(h=>h.critical))
+      assert(!r.forcedTurn&&!b.wingGuard&&!b.isshin&&!b.awaitingCounter&&!events.some(e=>e.type==='enemy-windup'||e.type==='counter-turn'||e.type==='stance-start'))
+      assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon,b.turn,!!b.butterflyChain,G.combos.sunlit(b),G.combos.moonlit(b)],[100,100,100,100,turn,true,true,true])
+    }
+    assert.equal(b.enemies[0].hp,100000)
+    ctx.verifyPiles(s)
+  }
+  console.log('绯蝶：十张双满启动及无费用连发、薄翼六段主动必中必暴、双模式续连、紫盾与回收、万灯借牌、自由辅助均通过')
 }

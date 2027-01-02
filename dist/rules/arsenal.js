@@ -250,6 +250,13 @@ function migrateGreatsword(b){
 }
 // Existing physical IDs, piles, deck choices, old ownership and in-flight card instances survive.
 function migrateDaggerCycle(b){
+  // Refresh obsolete physical faces even in a v3 battle saved after the
+  // common dual-gauge migration. Never reprice a legacy guard already paid.
+  for(const d of Object.values(b?.cardData||{}))if(!d.aspect&&(d.origin||d.id)==='arts_swarm_3'&&
+    (d.move?.counter||d.targetSide!=='enemy'||!d.move?.thinWing)){
+    const next=cards.arts_swarm_3
+    for(const key of ['name','move','desc','guaranteedHit','tags','targetMode','targetSide','mult'])d[key]=next[key]
+  }
   if(!b?.arm||b.daggerCycle===3)return
   const legacyFees=b.daggerCycle!==2
   for(const d of Object.values(b.cardData)){

@@ -142,7 +142,7 @@ function endStance(s){
   if(!stance)return
   if(stance.book){stance.firstAction=false;return}
   b.isshin=null
-  // A non-attack releases the timeline. 薄翼 still guards the next attack.
+  // A paid legacy dodge-stance can survive a non-attack. New 薄翼 is active.
   if(!stance.reacted&&stance.card.move.metric==='dodge')b.wingGuard=stance
   else b.events.push({type:'stance-ended',turn:b.turn,reason:stance.reacted?'counter':'enemy-action'})
 }

@@ -209,14 +209,10 @@ const swarm={
       // If the model is unavailable, use one closing crosscut for the two near-simultaneous contacts.
       s:i<8?'nagi':i===8?both(-1,-.75):null,left:!!(i%2),
       dir:[i%2?-.85:.85,i<8?.2:-1],knock:i<8?{push:.05,tilt:.12}:{push:.21,tilt:.27}}))},
-  // 薄翼: a step on the air, sideways, wings half open.
-  arts_swarm_3:gesture(.44,.4,[[-.24,{...tuck,y:8,ax:14,ay:30,az:22,bx:-14,by:34,bz:20}],[-.06,{...leap,...spread,y:0}],[.1,{...feet('l',16,26),...spread,y:20,bow:-.08,az:4,bz:4}]],
-    {go:{turn:[[-.36,0],[-.04,turn,'out']],lift:[[-.34,0],[-.16,.5,'out'],[.06,0,'in']],side:[[-.34,0],[-.1,.3],[.1,.3],[.38,0]]},trace:[[-.3,.05]],fx:[[-.2,'scatter',{on:'hero',n:24,speed:1.8,swirl:4}]]}),
-  // Only the forced answer owns the film. Six existing impacts, in 60 Hz ticks.
-  'arts_swarm_3.counter':{family,thinWing:true,aerial:true,tail:.6,
+  // Six paid contacts at the original authored ticks; no preparatory guard.
+  arts_swarm_3:{family,thinWing:true,aerial:true,tail:.6,
     beats:[66,79,132,183,309,384].map(t=>({frame:t/2,gap:0,stop:0,shake:0,plain:true,arc:null,knock:null,
       s:both(1,.2,{hit:leap})}))},
-  'arts_swarm_3.answer':{family,tail:.52,beats:[{gap:.42,s:both(1,.2,{hit:leap}),stop:.04,arc:{size:1.8},go:{turn:[[-.32,0],[-.03,turn,'lin']],...hop(-.32,.16,.6)},fx:[O(.2,{size:1.8,tilt:.7}),[0,...petals(26,{flat:true})]],cam:above(.42)}]},
   // 绯蝶·万灯: both blades go up into the dark and ten thousand lights come down with them.
   arts_swarm_9:gesture(.86,.5,[[-.62,{...feet('l',18,20),y:34,lean:.2,turn:0,coil:0,ax:-20,ay:10,az:20,bx:20,by:10,bz:20,ap:.6,bp:.6}],[-.46,{...feet('l',9,10),y:-1,bow:-.2,nod:-.25,turn:0,coil:0,ax:-20,ay:74,az:18,bx:20,by:74,bz:18,ap:1.4,bp:1.4,wy:30,vy:30,spin:turn,twirl:turn}],
       [-.22,{...feet('l',9,10),y:2,bow:-.22,nod:-.3,turn:0,coil:0,ax:-38,ay:52,az:14,bx:38,by:52,bz:14,ap:.9,bp:.9,wy:120,vy:120,wx:12,vx:-12,spin:turn*3,twirl:turn*3}],[0,{...feet('l',12,12),y:6,bow:-.12,nod:-.1,turn:0,coil:0,ax:-34,ay:64,az:16,bx:34,by:64,bz:16,ap:1.2,bp:1.2,spin:turn*5,twirl:turn*5}],

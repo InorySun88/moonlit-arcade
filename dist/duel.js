@@ -596,9 +596,27 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(a?.id!==e.monsterId){
         if(a){a.release();a.shadow.removeFromParent()}
         const ready=e.monsterId==='lord_6'?prepared:e.monsterId==='lord_0'&&trip===campaign&&takeCourtBoss?.()
-        a=ready||createFoe(e.monsterId,tex,undefined,{scene,home,surfaces:lights.surfaces,trip,role:'battle',cobraBatch:e.monsterId==='mob_0_0'?cobraBatch:undefined})
-        a.id=e.monsterId;a.key=e.instanceId;a.shadow=contact()
-        scene.add(a.root,a.shadow);actors.set(e.instanceId,a)
+        const shared=e.monsterId==='mob_0_0'&&cobraBatch
+        a=ready||createFoe(e.monsterId,tex,undefined,{scene,home,surfaces:lights.surfaces,trip,role:'battle',cobraBatch:shared})
+        a.id=e.monsterId;a.key=e.instanceId
+        try{
+          a.shadow=contact()
+          scene.add(a.root,a.shadow)
+        }catch(error){
+          // A returned cobra whose scene attachment failed is not a live owner.
+          if(shared){
+            a.release()
+            const nodes=[]
+            a.root.traverse(node=>nodes.push(node))
+            for(const node of nodes.reverse()){
+              if(node.isPointLight)node.dispose()
+              node.removeFromParent()
+            }
+            if(a.shadow){a.shadow.geometry.dispose();a.shadow.material.dispose();a.shadow.removeFromParent()}
+          }
+          throw error
+        }
+        actors.set(e.instanceId,a)
         a.home=V(...(line[i]||[1+i*.41,0,-1.96]))
         a.home.x+=home
         if(lord)a.home.z-=a.setback??(a.id==='lord_0'||a.id==='raid_tidemaw'?1.92:.295)

@@ -7,11 +7,17 @@ import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 import {createYinling} from './dist/yinling.js'
 import {checkPostCobras} from './check-post-cobra.mjs'
+import {execFileSync} from 'node:child_process'
 const read=name=>readFileSync(new URL('./dist/'+name,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,createJourney}=await import('./dist/rpg.js'),{createDuel}=await import('./dist/duel.js')
 const noop=()=>{}
 globalThis.document??={querySelector:()=>null}
+// Keep the two explicit quality selections out of the existing fallback-only
+// stage harness. Its untouched module-level default must remain null.
+const faultModule=new URL('./check-post-cobra.mjs',import.meta.url).href
+execFileSync(process.execPath,['--input-type=module','-e',
+  'import {checkConstructionFailure} from '+JSON.stringify(faultModule)+';checkConstructionFailure()'],{stdio:'inherit'})
 
 function exercise({post,multi,skip}){
  const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,221,'all-cards')

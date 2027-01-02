@@ -257,9 +257,37 @@ export function createFoe(id,tex,readModel,usage){
   // Standalone portraits start at full detail. The game binds the player's
   // setting before it creates the first encounter.
   const roomSource=usage&&typeof usage==='object'?usage:undefined
-  return assemble(id,tex,modelTier!=='lite',false,readModel,roomSource?undefined:usage,roomSource)
+  const batch=id==='mob_0_0'&&roomSource?.cobraBatch
+  if(!batch)return assemble(id,tex,modelTier!=='lite',false,readModel,roomSource?undefined:usage,roomSource)
+  // Build privately before publishing a template or taking ownership. A mesh
+  // attachment (even an event thrown after add) must not leave a phantom owner.
+  const build={borrowed:!!batch.rows.length,materials:new Set(),joined:new Set(),lights:[]}
+  try{
+    const a=assemble(id,tex,modelTier!=='lite',false,readModel,undefined,roomSource,build)
+    if(!build.borrowed)batch.rows=build.rows
+    batch.owners++
+    return a
+  }catch(error){
+    // None of this actor's borrowed shapes belong to the rollback.
+    if(!build.borrowed){
+      for(const set of build.batches?.values()||[])for(const geos of set.values())
+        for(const g of geos)build.joined.add(g)
+      for(const g of build.joined)g.dispose()
+    }
+    for(const mat of build.materials)mat.dispose()
+    for(const light of build.lights)light.dispose()
+    const nodes=[]
+    build.root?.traverse(node=>nodes.push(node))
+    for(const node of nodes.reverse())node.removeFromParent()
+    throw error
+  }finally{
+    // The live actor closes over assemble; do not retain the construction staging.
+    build.batches?.clear()
+    build.joined.clear();build.materials.clear();build.lights.length=0
+    build.root=build.batches=build.rows=null
+  }
 }
-function assemble(id,tex,full,remesh,readModel,usage,roomSource){
+function assemble(id,tex,full,remesh,readModel,usage,roomSource,cobraBuild){
   const guest=usage==='guest'&&id==='lord_6'
   let fallback
   const scarlet=id==='lord_0'
@@ -279,6 +307,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
     map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
   }
   const root=new T.Group(), animations=[], batches=new Map(),rand=random(912)
+  if(cobraBuild){cobraBuild.root=root;cobraBuild.batches=batches}
   const sharedSheetIndices=new WeakSet()
   const keeper=id==='secret_9_0'
   const trial=!keeper&&id.startsWith('secret_')?+id.at(-1):-1
@@ -294,16 +323,17 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
   const crow=id==='mob_0_1',gargoyle=id==='mob_0_2',wolf=id==='corridor_cc009',moth=id==='corridor_cc007'
   const snake=id==='mob_0_0',spider=id==='corridor_cc004'
   const energy=design&&trial>=0?[0xff6982,0x36ebef,0xb486ff][trial]:look?look[0]:peony?0xff3989:fox?0xff3846:secret?[0xff1355,0x32e4ff,0xb079fe][+id.at(-1)]:snake?0xff870e:witch?0x2fe6bb:elf?0x8ee257:spider?0xff2931:0xb691ff
-  const material=(color,map=null,metalness=.08,roughness=.58,emissive=0)=>new T.MeshStandardMaterial({
+  const ownMaterial=mat=>{cobraBuild?.materials.add(mat);return mat}
+  const material=(color,map=null,metalness=.08,roughness=.58,emissive=0)=>ownMaterial(new T.MeshStandardMaterial({
     color,map,metalness,roughness,emissive,side:T.DoubleSide
-  })
+  }))
   const gold=material(0xf7bc65,null,.69,.29,0x281303), darkGold=material(0xa1704c,tex.carving,.51,.38)
   const ivory=material(0xffe4c3), ink=material(0x10091b),blood=material(0x620a23)
   const black=material(0x302033,null,.39,.24), scales=material(0xf7dffe,tex.hide,.17,.49)
   const iris=material(energy,null,.31,.18,energy)
-  const light=new T.MeshBasicMaterial({color:energy,side:T.DoubleSide})
+  const light=ownMaterial(new T.MeshBasicMaterial({color:energy,side:T.DoubleSide}))
   light.color.multiplyScalar(2.9)
-  const core=new T.MeshBasicMaterial({color:new T.Color(4.1,2.47,1.02),side:T.DoubleSide})
+  const core=ownMaterial(new T.MeshBasicMaterial({color:new T.Color(4.1,2.47,1.02),side:T.DoubleSide}))
   const plumage=scarlet?null:material(has('wings')?(is('rook','chorister')?0x26152d:is('wyrm','auger')?0xc32639:is('brimstone','automata')?0xf4a339:is('amber','lunette')?0xfffaff:look[1]):design?(is('imp')?0xff2535:is('butterfly','horologe')?0xffbc28:is('beetle')?0x447bef:0xfff4ed):aspect==='raven'?0x253956:aspect==='moth'?0xffecfa:aspect==='drake'?0xa04bcc:0xc7aeed,look&&aspect!=='raven'?tex.pearl:tex.wing,.22,.48,aspect==='raven'?0x071429:0), stone=material(0x897d92,tex.wall,.12,.77)
   if(trial>0&&design&&has('wings')){
     plumage.color.set(trial===1?0x5897bd:0x58345d)
@@ -351,11 +381,12 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
     o.scale.setScalar(r)
     if(draw)lanternOrnaments(o)
     const l=new T.PointLight(energy,r*2.18,r*5.4,1.79)
+    cobraBuild?.lights.push(l)
     o.add(l)
     animations.push((t,p,a)=>{o.rotation.y=t*.4;o.rotation.z=.14*sin(t*3.72)+.27*a;l.intensity=r*(1.9+.36*sin(t*8.4)+a*3)})
     return o
   }
-  const cobraBatch=snake&&!remesh?roomSource?.cobraBatch:null
+  const cobraBatch=cobraBuild?roomSource.cobraBatch:null
   let cobraSlots
   function cobra(){
     height=1.65;shade=.74
@@ -378,8 +409,7 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
     if(cobraBatch){
       const parts=[root,chest,lamp,head,jaw,...eyes]
       const mats=[scales,throat,hood,darkGold,gold,light,core,iris,blood,ink,brow,ivory]
-      cobraBatch.owners++
-      if(cobraBatch.rows.length){
+      if(cobraBuild.borrowed){
         // These are immutable joined buffers, not another actor's joints, lights or materials.
         for(const [p,m,g] of cobraBatch.rows)add(parts[p],mats[m],g)
         return
@@ -1069,7 +1099,9 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
     // shared temporary topology to a mutable mounted mesh (or remesh output).
     if(geos.length===1&&sharedSheetIndices.has(geos[0].index))
       geos[0].setIndex(geos[0].index.clone())
-    const g=join(geos),rig=geos[0].hizukiRig||part.bindHem?.(g)
+    const g=join(geos)
+    if(cobraBuild&&!cobraBuild.borrowed)cobraBuild.joined.add(g)
+    const rig=geos[0].hizukiRig||part.bindHem?.(g)
     if(remesh){
       meshes.push({name:mat.name,index:g.index,attributes:g.attributes})
       continue
@@ -1084,9 +1116,10 @@ function assemble(id,tex,full,remesh,readModel,usage,roomSource){
     part.add(mesh);materials.add(mat);meshes.push(mesh)
   }
   // Merged inputs can be collected now; live singleton outputs are held by the meshes.
-  batches.clear()
+  // A failed shared build also needs the still-private input buffers for rollback.
+  if(!cobraBuild)batches.clear()
   if(cobraSlots){
-    for(const mesh of meshes)cobraBatch.rows.push([cobraSlots.parts.indexOf(mesh.parent),cobraSlots.mats.indexOf(mesh.material),mesh.geometry])
+    cobraBuild.rows=meshes.map(mesh=>[cobraSlots.parts.indexOf(mesh.parent),cobraSlots.mats.indexOf(mesh.material),mesh.geometry])
     cobraSlots=null
   }
   if(remesh)return meshes

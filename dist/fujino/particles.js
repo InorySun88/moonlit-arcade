@@ -1,11 +1,12 @@
 import * as T from '../vendor/three.js'
+import {supply} from '../film-files.js'
 
 // Header, texture bytes, then 20 half-floats per particle in separate byte planes.
 // Only the current frame is uploaded. Three's interleaved attributes share one buffer per draw.
 export const readOath=signal=>readParticles(new URL('../art/fujino-oath.bin',import.meta.url),846,signal)
 
 export async function readParticles(url,length,signal){
-  const response=await fetch(url,{signal})
+  const response=await supply(url,{signal})
   if(!response.ok)throw Error(url.pathname+' '+response.status)
   const bytes=new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
   signal.throwIfAborted()

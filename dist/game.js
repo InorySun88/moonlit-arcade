@@ -21,7 +21,7 @@ import {createJourney,saveSlot,restoreCell} from './rpg.js'
 import {avenueGuide,avenueTreeRevision} from './chapter-two-route.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
-import {bindModelQuality,behind,characterModel} from './character-model.js'
+import {bindModelQuality,behind,characterModel,debut} from './character-model.js'
 import {tierFor,standingGuests} from './character-assets.js'
 import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
@@ -559,6 +559,8 @@ async function boot(){
   const retiredGate=bindRetiredSaveGate(retiredDialog,txt,()=>window.localStorage,()=>$('play').focus({preventScroll:true}))
   const tempest=$('tempest')
   const covered=()=>tempest.open||regionLoading.active||phoneRotation.open||story.open||titleSave.open||retiredDialog.open
+  // Behind a page that hides the world nobody sees a stall, and the player may be waiting for the body.
+  debut.link=(root,pause)=>pause||!covered()?pipeline3d.link(root,pause):Promise.resolve()
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')

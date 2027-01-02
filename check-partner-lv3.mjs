@@ -170,6 +170,106 @@ for(const issue of ['asset','stale','first','context','release','success']){
     assert.equal(JSON.stringify([s.rng,b.hp,A.value(b),b.events.length]),after)
   }
 }
+// Films made ready during the fight. Files are asked for once, steps run only while the player is
+// choosing, and nothing outlives the fight. A tap never does worse than loading on the spot.
+{
+  const {filmStock}=await import('./dist/film-stock.js'),{supply}=await import('./dist/film-files.js')
+  const {Scene,Mesh,Camera,Vector4}=await import('./dist/vendor/three.js')
+  const fetched=globalThis.fetch,nav=Object.getOwnPropertyDescriptor(globalThis,'navigator'),warn=console.warn
+  const settle=async()=>{for(let i=0;i<12;i++)await new Promise(setImmediate)}
+  async function open({gauge=50,status=200,save=false,tap}={}){
+    const log=[],s={film:'tsubaki',gauge,tier:'lite',status,foe:{id:'mob_0_0',stage:0}}
+    let lost=false,taken=0
+    const program=name=>({name,usedTimes:1,destroy(){log.push('destroy '+name)}}),programs=[program('field')]
+    const gl={isContextLost:()=>lost}
+    const renderer={info:{programs},getContext:()=>gl,getRenderTarget:()=>null,
+      getScissor:v=>v.set(0,0,9,9),getScissorTest:()=>false,setScissor(){},setScissorTest(){},
+      initTexture(){log.push('upload')},compile(o){log.push('compile '+o.name);const p=program(o.name);p.usedTimes=0;programs.push(p)},render(o){log.push('draw '+(o.name||'film'))}}
+    globalThis.fetch=async url=>{log.push('get '+String(url).split('/').pop());return new Response('x',{status:s.status})}
+    Object.defineProperty(globalThis,'navigator',{value:{connection:{saveData:save}},configurable:true})
+    const reel=async(id,lens,tier)=>{
+      const asked=log.length,pack=await supply('./art/'+(id==='fujino'?'fujino-oath.bin':'thorns/Flurry.bin'),{})
+      if(!pack.ok)throw Error('503')
+      s.again=log.length>asked
+      log.push('reel '+id+' '+tier)
+      const scene=new Scene(),eye=new Camera()
+      for(const n of ['sky','fire']){const m=new Mesh();m.name=n;scene.add(m)}
+      return {lens,show:()=>lens.render(scene,eye),film:{dispose(){log.push('scrap '+id)}}}
+    }
+    const stock=filmStock({renderer,tier:()=>s.tier,wanted:()=>[s.film,s.gauge],target:()=>[s.foe,{}],reel,opponent:()=>({dispose(){this.dead=true}}),
+      cast:id=>{let tier=null;return {get tier(){return tier},start:async()=>{log.push('actor '+id);tier=s.tier;return s.status===200},stop(){log.push('stop '+id)}}},
+      film:async(id,level,r,hero,signal,foe,combat,reel)=>{taken++;reel.foe=foe;return {draw(){assert(reel.foe===foe&&!foe.dead,'drawn with its own, living target');reel.show();return true},dispose(){}}}})
+    const idle=async(n=40)=>{for(let i=0;i<n;i++){stock.tick(1/30,true);await settle()}}
+    const cast=async id=>{
+      const hero=stock.cast(id)
+      if(!await hero.start()){hero.stop();return false}
+      const take=await stock.film(id,3,renderer,hero,new AbortController().signal,{},true)
+      assert(take.draw(0));return {take,hero,end(){take.dispose();hero.stop()}}
+    }
+    return {stock,log,s,idle,cast,programs,lose:()=>{lost=true},taken:()=>taken,count:re=>log.filter(l=>re.test(l)).length}
+  }
+  const warnings=[]
+  try{
+    console.warn=text=>warnings.push(text)
+    let k=await open({gauge:45});await k.idle()
+    assert.deepEqual(k.log,[],'too early to spend the download')
+    k.s.gauge=50
+    for(let i=0;i<9;i++){k.stock.tick(1/30,false);await settle()}
+    assert.deepEqual(k.log,[],'nothing starts during an attack')
+    await k.idle(12);assert.equal(k.count(/^get /),3)
+    const parsed=k.count(/^actor/);for(let i=0;i<9;i++){k.stock.tick(1/30,false);await settle()}
+    assert.equal(k.count(/^actor/),parsed,'an arrived file waits for the next pause')
+    await k.idle(80)
+    assert(k.stock.state.ready&&!k.stock.state.busy)
+    assert(!k.s.again,'the loader gets the file that is already here')
+    assert.deepEqual(k.log.slice(3),['actor tsubaki','reel tsubaki lite','compile sky','compile fire','draw film','draw film'])
+    assert(k.programs.slice(1).every(p=>p.usedTimes===1))
+    for(const use of [1,2]){const {end}=await k.cast('tsubaki');end();assert.equal(k.count(/^(get|actor|reel|scrap|stop)/),5,'use '+use+' loads nothing')}
+    k.s.gauge=0;await k.idle();assert(k.stock.state.ready,'kept for the next cast of this fight')
+    k.s.foe={id:'mob_0_1',stage:0};const drawn=k.count(/^draw/);await k.idle(80);assert(k.count(/^draw/)>drawn,'another kind of enemy is rehearsed too')
+    k.stock.clear();await settle()
+    assert.equal(k.stock.state,null);assert.equal(k.count(/^scrap/),1);assert.equal(k.count(/^stop/),1)
+    assert.deepEqual(k.programs.map(p=>p.name),['field'],'programs held for the fight are released')
+    // A quality or partner change throws the old set away and prepares the new one.
+    k=await open();await k.idle(80);k.s.tier='full';await k.idle(80)
+    assert.equal(k.stock.state.tier,'full');assert.equal(k.count(/^scrap/),1)
+    k.s.film='fujino';await k.idle(80);assert.equal(k.stock.state.id,'fujino');assert.equal(k.count(/^scrap/),2)
+    k.s.film=undefined;await k.idle();assert.equal(k.stock.state,null,'a lord needs no film')
+    k.stock.clear()
+    // Data saver loads on the tap, then keeps it. The tap overtakes an unfinished preparation.
+    k=await open({save:true});await k.idle();assert.deepEqual(k.log,[])
+    ;(await k.cast('tsubaki')).end();assert.equal(k.count(/^reel/),1);(await k.cast('tsubaki')).end();assert.equal(k.count(/^reel/),1);k.stock.clear()
+    k=await open();await k.idle(10);(await k.cast('tsubaki')).end();assert.equal(k.count(/^get/),3);assert.equal(k.count(/^reel/),1);k.stock.clear()
+    for(let n=14;n<30;n++){ // a cast in the middle of a rehearsal, which then starts over
+      k=await open();await k.idle(n);const {take,end}=await k.cast('tsubaki');await settle();assert(take.draw(1));end();k.s.gauge=0
+      await k.idle(80);assert(k.stock.state.ready&&!k.stock.state.busy);assert.equal(k.count(/^reel/),1);assert(k.count(/^compile/)>=2);k.stock.clear()
+    }
+    // Offline or 503: one silent try, the tap reports it, and a later tap recovers.
+    k=await open({status:503});await k.idle(80);assert.equal(k.stock.state,null);assert.equal(k.count(/^get/),3,'no hammering')
+    assert.equal(await k.cast('tsubaki'),false);assert.equal(k.stock.state,null)
+    k.s.status=200;(await k.cast('tsubaki')).end();k.stock.clear()
+    k=await open();await k.idle(80);k.lose();await k.idle(2);assert.equal(k.stock.state,null);k.stock.clear()
+    // Cards come first. A stand-in is linked and its textures go up; leaving disposes of it at any step.
+    {
+      const {debut}=await import('./dist/character-model.js'),{Texture}=await import('./dist/vendor/three.js')
+      const shot=name=>{const root=new Mesh();root.name=name;root.material.map=new Texture({width:4,height:4});return {root,dispose(){k.log.push('strike '+name)}}}
+      debut.link=async(root,pause)=>{k.log.push('link '+root.name);await pause();k.log.push('linked '+root.name)}
+      try{
+        k=await open();k.stock.deck([{build:async()=>shot('蝶葬')},{heavy:true,build:async()=>null},{build:async()=>shot('薄翼')}]);await k.idle(80)
+        assert.deepEqual(k.log.slice(0,7),['link 蝶葬','linked 蝶葬','upload','link 薄翼','linked 薄翼','upload','get Tsubaki-Field.glb'])
+        assert(k.stock.state.ready);k.stock.clear();await settle();assert.equal(k.count(/^strike/),2)
+        for(const n of [9,10,11,12]){
+          k=await open({gauge:0});k.stock.deck([{build:async()=>shot('蝶葬')}]);await k.idle(n);k.stock.clear();await settle()
+          assert.equal(k.count(/^link /),k.count(/^strike/));const {length}=k.log;await k.idle();assert.equal(k.log.length,length,'nothing goes on after the fight')
+        }
+        k=await open({save:true});k.stock.deck([{heavy:true,build:async()=>{throw Error('downloaded')}}]);await k.idle();assert(k.stock.cards.over);k.stock.clear()
+      }finally{debut.link=null}
+    }
+    // Leaving in the middle of the download or of the build leaves nothing behind.
+    for(const n of [10,13,16]){k=await open();await k.idle(n);k.stock.clear();await settle();await k.idle(0);assert.equal(k.stock.state,null);assert.equal(k.count(/^reel/),k.count(/^scrap/));assert.deepEqual(k.programs.map(p=>p.name),['field'])}
+    assert(!warnings.some(text=>/预热/.test(text)),'no rehearsal may fail')
+  }finally{globalThis.fetch=fetched;console.warn=warn;nav?Object.defineProperty(globalThis,'navigator',nav):delete globalThis.navigator}
+}
 const {makeFujinoAssistCases}=await import('./test-fujino-guidance.mjs')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
 // Drive the same satchel tab/change handler as the player; the small dialog

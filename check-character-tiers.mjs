@@ -7,7 +7,7 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {characterAssets,modelFile,packedLite,shippedFiles,standingGuests} from './dist/character-assets.js'
-import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
+import {characterModel,bindModelQuality,setModelQuality,readCharacterModel,debut} from './dist/character-model.js'
 import {createFoe} from './dist/foes.js'
 import {gardenVine} from './dist/garden-vine.js'
 import {braid} from './dist/lash.js'
@@ -407,6 +407,26 @@ for(const id of ['akari',...Object.keys(standingGuests)]){
   actor.stop();assert(requests[4].signal.aborted)
   requests[4].ok(synthetic('late'));assert(!await exit)
   assert.equal(host.children.length,0)
+}
+// A body that joins the world waits behind its stand-in until its programs are linked. Leaving then
+// drops it. A change of tier and a body outside the world never wait.
+{
+  set('1')
+  const log=[],linking=[],world=new T.Scene(),host=new T.Group();world.add(host)
+  debut.link=root=>{log.push(root.name);assert.equal(root.parent,null);return new Promise(done=>linking.push(done))}
+  const turn=()=>new Promise(setImmediate),make=(at=host)=>characterModel('sosuke',at,on=>log.push(on),()=>log.push('coat'),async(_,tier)=>{
+    const body=synthetic(tier);body.scene.add(new T.Mesh());return body})
+  const actor=make(),here=actor.start();await turn()
+  assert.deepEqual(log,['coat','Cast sosuke lite'],'its own materials are linked, and the stand-in still shows')
+  assert(!actor.scene&&!host.children.length);linking[0]();assert(await here)
+  assert.equal(log.at(-1),true);assert.equal(host.children.length,1)
+  set('2');assert(await actor.start());assert.equal(linking.length,1);actor.stop()
+  const gone=make(),never=gone.start();await turn();gone.stop();linking[1]();assert(!await never)
+  assert(!gone.scene&&!host.children.length);assert.equal(log.at(-1),false)
+  const film=make(new T.Group());assert(await film.start());assert.equal(linking.length,2);film.stop()
+  debut.link=async()=>{throw Error('lost')}
+  const last=make();assert(await last.start(),'a failed link costs the warm-up, not the body');last.stop()
+  debut.link=null
 }
 const pending=[]
 set('1')

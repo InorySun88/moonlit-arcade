@@ -98,9 +98,20 @@ function borrow(skin,clip){
   }}
 }
 
+// The Lv3 cut before a target is chosen. One reel serves every cast of a fight;
+// its owner disposes of it, not the takes.
+export async function partnerReel(id,renderer,tier,signal){
+  let foe
+  const victim={get scene(){return foe.scene},sample:(...a)=>foe.sample(...a),reel:(...a)=>foe.reel(...a)}
+  const film=id==='fujino'
+    ?await (await import('./fujino/film.js')).lionOath(renderer,signal,victim)
+    :await (await import('./tsubaki-flurry.js')).thornFlurry(tier==='lite',true,signal,false)
+  return {film,aim(skin){foe=skin}}
+}
+
 // Presentation only. The caller owns playback time and settlement. All loans
 // end synchronously on each draw, even if the caller skips or aborts mid-shot.
-export async function loadPartnerFilm(id,level,renderer,skin,signal,foe,combat=false){
+export async function loadPartnerFilm(id,level,renderer,skin,signal,foe,combat=false,reel){
   const take=partnerFilm(id,level,combat),lion=id==='fujino'
   signal.throwIfAborted()
   checkSkin(skin)
@@ -128,7 +139,8 @@ export async function loadPartnerFilm(id,level,renderer,skin,signal,foe,combat=f
     if(!Number.isFinite(height)||height<=0)throw new TypeError('Invalid target height')
     target={root:rival.actor,height,reaction:rival.skin,combatBody:foe?.combatBody===true}
   }
-  const film=lion
+  reel?.aim(rival?.skin)
+  const film=reel?reel.film:lion
     ?await (await import('./fujino/film.js')).lionOath(renderer,signal,rival?.skin,{withLion:level===3,flightCut:level===1?shortFlight:null})
     :await (await import('./tsubaki-flurry.js')).thornFlurry(skin.tier==='lite',!!target,signal,false)
   let closed=false,drawing=false
@@ -136,7 +148,7 @@ export async function loadPartnerFilm(id,level,renderer,skin,signal,foe,combat=f
     if(closed)return
     closed=true
     signal.removeEventListener('abort',dispose)
-    if(!drawing)film.dispose()
+    if(!drawing&&!reel)film.dispose()
   }
   if(signal.aborted){dispose();signal.throwIfAborted()}
   signal.addEventListener('abort',dispose,{once:true})
@@ -158,7 +170,7 @@ export async function loadPartnerFilm(id,level,renderer,skin,signal,foe,combat=f
       drawing=false
       renderer.setRenderTarget(output,face,mip)
       renderer.setViewport(viewport)
-      if(closed)film.dispose()
+      if(closed&&!reel)film.dispose()
     }
   }}
 }

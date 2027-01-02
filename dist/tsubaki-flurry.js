@@ -3,6 +3,7 @@ import {GLTFLoader} from './vendor/GLTFLoader.js'
 import {V,fade,clamp} from './geometry.js'
 import {gallery,lens} from './tsubaki-stage.js'
 import {discard} from './character-model.js'
+import {supply} from './film-files.js'
 
 const path='./art/'
 const vertexShader=`
@@ -43,7 +44,7 @@ void main(){
 }`
 
 async function get(file,signal){
-  const res=await fetch(path+file,{signal})
+  const res=await supply(path+file,{signal})
   if(!res.ok)throw Error('Missing '+file)
   return res
 }

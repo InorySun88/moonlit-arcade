@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js'
 import {gardenFinish} from './garden-vine.js'
 import {boundSkin,joinSkins} from './skin-bounds.js'
+import {supply} from './film-files.js'
 import {plainCopy,shippedFiles,tierFor,loadFieldModel,standingGuests} from './character-assets.js'
 
 let selected=null
@@ -8,6 +9,10 @@ const displayQuality=()=>selected
 const listeners=new Set()
 // While the opening is being read, its pictures come before the models behind it.
 export const behind={}
+// The game links a body here before its first frame, while its stand-in is still seen. Bodies
+// outside the world skip it.
+export const debut={link:null}
+const inWorld=o=>{while(o.parent)o=o.parent;return !!o.isScene}
 export {selected as modelTier}
 export function watchModelQuality(refresh){
   listeners.add(refresh)
@@ -127,7 +132,7 @@ async function readFiles(paths,signal,required,bones,owned,id){
     return direct&&owned===bishopFull?parseReviewedGLB(loader,data,base.href,signal,owned):loader.parseAsync(data,base.href)
   }
   async function part(i){
-    const res=await fetch(new URL(paths[i],base),{signal,...behind})
+    const res=await supply(new URL(paths[i],base),{signal,...behind})
     // Each packed response for Yae or Tsubaki must come directly from the reviewed URL.
     if((owned===yaeFull||owned===tsubakiFull)&&(res.redirected||res.url!==new URL(paths[i],base).href))owned=null
     if(!res.ok)throw Error(paths[i]+': '+res.status)
@@ -542,13 +547,9 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
             if(cancelled()){discard(asset);return false}
           }catch(error){discard(asset);throw error}
         }
+        const first=!view
         clear()
-        // The active actor needs the original scene and clips, not GLTFLoader's parser/binary caches.
-        view={scene:asset.scene,animations:asset.animations};tier=loaded;mixer=new T.AnimationMixer(asset.scene)
-        const rest=rememberPracticePose?practicePose(view.scene,view.animations):null
-        clips=new Map(asset.animations.map(c=>[c.name,c]))
-        if(id==='lord_6')gardenFinish(clips)
-        asset.scene.name='Cast '+id+' '+tier;asset.scene.userData.cast={id,tier}
+        asset.scene.name='Cast '+id+' '+loaded;asset.scene.userData.cast={id,tier:loaded}
         const enemy=id==='makoto_duel'||id==='moonbreaker'||/^(lord|court|raid)_/.test(id)
         if(enemy)joinSkins(asset.scene)
         const materials=new Set()
@@ -566,6 +567,15 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
           for(const mat of [].concat(o.material))materials.add(mat)
         }})
         for(const m of materials)material(m)
+        if(first&&debut.link&&inWorld(host)){
+          await debut.link(asset.scene).catch(()=>{})
+          if(cancelled()){discard(asset);changed(false);return false}
+        }
+        // The active actor needs the original scene and clips, not GLTFLoader's parser/binary caches.
+        view={scene:asset.scene,animations:asset.animations};tier=loaded;mixer=new T.AnimationMixer(asset.scene)
+        const rest=rememberPracticePose?practicePose(view.scene,view.animations):null
+        clips=new Map(asset.animations.map(c=>[c.name,c]))
+        if(id==='lord_6')gardenFinish(clips)
         host.add(asset.scene);asset.scene.visible=shown
         if(id==='tsubaki')asset.scene.animations=asset.animations
         // The post owns the weapon mixer and its absolute shot clock.

@@ -9,7 +9,7 @@ import {shadowPhases} from './shadow-clock.js'
 import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,formName,choreography,closing,drawLength,gesture} from './strikes.js'
 import {compose,steps,K,stances} from './kata.js'
-import {direct} from './routines.js'
+import {direct,routineOf} from './routines.js'
 import {lens,tempo,tracing,lashing} from './staging.js'
 import {stagecraft} from './stagecraft.js'
 import {motifs} from './motifs.js'
@@ -20,6 +20,7 @@ import {traversal,travelPath,bodyMargin,returnPath,turnExitPath,groundSample,ret
 import {rimepyreBridge} from './rimepyre-bridge.js'
 import {partnerStage} from './partner-combat-film.js'
 import {partners} from './rules/partner-ultimates.js'
+import {filmStock} from './film-stock.js'
 
 const rest={kind:'idle',span:Infinity}
 // Both 301-sample tracks are only needed when she fights with daggers.
@@ -419,7 +420,25 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   let retreat=0,stance=0,poise=null,latched=false
   const s=()=>trip.state
-  const partnersFilm=partnerStage({renderer,state:s,actor:id=>actors.get(id),
+  const stock=filmStock({renderer,
+    wanted(){
+      const b=s().battle,A=G.partyAssists
+      return b&&trip===campaign?[A.active(s())?.film,A.value(b)]:[]
+    },
+    target(){
+      const b=s().battle,e=b?.enemies[b.enemyIndex],a=e?.hp>0&&actors.get(e.instanceId),skin=a&&(a.filmSkin??a.skin)
+      return a&&!a.gone&&a.root.visible&&(!skin||skin.scene)?[a,e]:null
+    }})
+  // What this deck may put on film. 薄翼 is the only one with a download of its own.
+  function deckFilms(){
+    const b=s().battle
+    if(trip.actor||!b||blade.family!=='daggers')return []
+    const rig=()=>hero.root.getObjectByName('YinlingRig')?.parent
+    const films=[b.hand,b.draw,b.discard].flat().map(uid=>routineOf({id:G.katana.origin(s(),uid),family:'daggers',counter:true}))
+    return [films.some(r=>r?.burial)&&{build:async()=>{const m=await prepareBurial();return m&&rig()&&m.createBurial(rig(),undefined,1)}},
+      films.some(r=>r?.thinWing)&&{heavy:true,build:async()=>{const shoot=await prepareWing(),foe=actors.values().next().value;return shoot&&foe&&rig()&&shoot(rig(),foe)}}].filter(Boolean)
+  }
+  const partnersFilm=partnerStage({renderer,state:s,...renderer&&{cast:stock.cast,film:stock.film},actor:id=>actors.get(id),
     eligible:id=>active&&!locked&&trip===campaign&&!G.partyAssists.reason(s(),id),
     changed:()=>{if(active)ui.assistChanged?.()},motion:()=>motion.checked&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches})
   function finishPartner(){
@@ -1184,11 +1203,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       phase:lord||fieldBoss?G.bossArtPhase(s(),lead):null,tint:actors.get(lead?.instanceId)?.energy}]
     if(trip.opening)queue=cues([trip.opening],{type:'practice'},lord,actors)
     else if(!outcome&&motion.checked)queue.unshift({kind:'veil',span:lord?.426:.319})
+    if(renderer&&!outcome)stock.deck(deckFilms())
     locked=true;first()
   }
   function close(nextOpponent){
     resetManual()
-    partnersFilm.drop()
+    partnersFilm.drop();stock.clear()
     if(clip.kind==='partner')ui.partnerView(false)
     hero.stopFlourish?.()
     stopRescue()
@@ -1508,6 +1528,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   function update(t,dt,speed=1){
     // Present the reward first. An immediate Continue uses close() as usual.
     if(rewardFrames&&!--rewardFrames)retireRewardModels()
+    stock.tick(dt,!locked&&!outcome)
     let delta=clip.loadingFilm?0:dt*speed
     const staged=clip.kind==='strike'&&clip.stage||null
     const film=staged?.routine.burial||staged?.routine.thinWing

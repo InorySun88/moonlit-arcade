@@ -4,25 +4,33 @@ import * as T from './dist/vendor/three.js'
 import {damageNumberMode} from './dist/head-numbers.js'
 
 // Paid 日影 / 月影 attacks, with the real duel driving the visible receipt.
-export async function verifySunMoon({G,createJourney,world,map,scene,duel,file,camera}){
+export async function verifySunMoon({G,createJourney,world,map,scene,duel,file,camera,hero,motion}){
   const fetch=globalThis.fetch,load=T.TextureLoader.prototype.loadAsync,shoulder=duel.shoulder
+  const originalAspect=camera.aspect,originalMotion=motion.checked
   const signature=h=>[h.target,h.hit,h.hp,h.shield,h.critical,h.overkill,h.shadow]
   try{
     T.TextureLoader.prototype.loadAsync=async()=>new T.Texture()
-    for(const day of [true,false])for(const mode of ['full','partial','echo','lethal','skip','fallback']){
+    for(const day of [true,false])for(const mode of ['full','partial','echo','lethal','skip','fallback','fixedPortrait','fallbackChain','fallbackPov','lateCancel']){
       const name=day?'Chilian':'Yidi',key=day?'twilight':'sleight',id='arts_'+key+'_9'
-      const partial=mode==='partial',failed=mode==='fallback',pack=new URL('./dist/art/yinling/'+name+'.bin',import.meta.url)
+      const partial=mode==='partial',failed=mode==='fallback'||mode==='fallbackChain'||mode==='fallbackPov',pack=new URL('./dist/art/yinling/'+name+'.bin',import.meta.url)
       if(duel.shoulder!==partial)duel.switchView()
-      let loads=0
+      const chain=mode==='fallbackChain'||mode==='fallbackPov'||mode==='lateCancel'
+      if(chain&&duel.shoulder!==(mode!=='fallbackPov'))duel.switchView()
+      camera.aspect=mode==='fixedPortrait'?.75:originalAspect
+      motion.checked=mode==='fixedPortrait'?false:originalMotion
+      let loads=0,complete,hold
+      if(chain)hold=new Promise(r=>complete=r)
       globalThis.fetch=async(url,options)=>{
         if(!String(url).endsWith('.bin'))return fetch(url,options)
         assert.equal(String(url),pack.href)
         loads++
+        if(hold)await hold
         return failed?new Response(null,{status:503}):new Response(readFileSync(pack))
       }
       const j=createJourney(world,map,null,221,'all-cards')
       j.begin()
       const s=j.state
+      G.awardXP(s,1e7)
       assert(G.dispatch(s,{type:'armWeapon',family:'daggers'}).ok)
       assert(G.dispatch(s,{type:'katanaPreset',key,family:'daggers'}).ok)
       assert(G.startBattle(s,{zone:0,node:4,type:'战斗',monsters:['mob_0_0','mob_0_1']}).ok)
@@ -34,16 +42,34 @@ export async function verifySunMoon({G,createJourney,world,map,scene,duel,file,c
       b.hand.push(b.draw.splice(at,1)[0])
       const enemy=b.enemies[1]
       enemy.hp=enemy.maxhp=1e5
-      const lethal=failed||mode==='lethal'
+      const lethal=mode==='fallback'||mode==='lethal'
       if(lethal)enemy.hp=1
       G.loadEnemy(s,1)
-      if(mode==='echo'){G.mirror.summon(s);G.mirror.summon(s)}
+      if(mode==='echo'||mode==='fixedPortrait'){G.mirror.summon(s);G.mirror.summon(s)}
+      if(chain)for(let i=0;i<2;i++){
+        const basic=b.draw.findIndex(uid=>G.katana.origin(s,uid)==='weapon_daggers')
+        assert(basic>=0);b.hand.push(b.draw.splice(basic,1)[0])
+      }
+      // Separate equipped card instances surround the shot, not a synthetic pose.
+      const following=chain&&b.hand[2];let watching=false,paidEchoes=0
+      const joints=['RightShoulder','RightArm','RightForeArm','RightHand','LeftShoulder','LeftArm','LeftForeArm','LeftHand'].map(n=>hero.root.getObjectByName(n))
+      const sample=()=>joints.map(n=>n.getWorldQuaternion(new T.Quaternion()))
+      const degrees=(from,to)=>Math.max(...to.map((v,i)=>v.angleTo(from[i])))*180/Math.PI
       const shown=[],gauges=[],numbers=[]
       let cut
       const hud=new Proxy({beat(c){if(c.kind==='strike'&&c.id===id)cut=c},
         channel(channel,n){gauges.push(channel.frames[n])},
         hit(h,p,pov,centered,where){
-          if(h.type!=='damage')return
+          if(!watching||h.type!=='damage')return
+          if(h.shadow&&cut?.film){
+            const a=scene.getObjectByName(h.shadow),rig=a?.getObjectByName('YinlingRig'),skin=rig?.parent?.children.find(o=>o.isSkinnedMesh&&o.visible)
+            assert(a?.visible&&skin&&skin.parent.parent===a,'own visible posed skin on the paid shadow contact')
+            assert.equal(hero.root.visible,false,'no duplicate native lead')
+            const peer=scene.getObjectByName(h.shadow==='mirror_1'?'mirror_2':'mirror_1')
+            if(peer?.visible)assert(a.position.distanceTo(peer.position)>.1,'distinct earned shadow lanes')
+            paidEchoes++
+          }
+          if(mode==='fixedPortrait')assert(Math.abs(camera.position.x-172)<3.45,'fixed eye stays inside ordinary gallery pillars')
           shown.push(signature(h))
           assert(centered)
           if(!failed){
@@ -54,14 +80,27 @@ export async function verifySunMoon({G,createJourney,world,map,scene,duel,file,c
           if(damageNumberMode(h,centered)!=='none')numbers.push(h.hp)
         }},{get:(o,k)=>o[k]??(()=>{})})
       duel.begin(hud,j);duel.skip()
+      const manual={battle:b,turn:b.turn,wave:b.wave},tick=()=>duel.update(0,1/60,partial?2:1)
+      if(chain){
+        const a={type:'play',index:1},r=j.dispatch(a);assert(r.ok);duel.run(r.events,a,manual)
+        for(let i=0;duel.locked&&i<1200;i++)tick()
+        assert(!duel.locked)
+      }
+      watching=true;const entryPose=sample()
       const action={type:'play',index:0},result=j.dispatch(action)
       assert(result.ok,result.reason)
       const after=JSON.stringify(s),expected=result.events.filter(e=>e.type==='damage').map(signature)
       assert(expected.every(([id])=>id===enemy.instanceId))
       duel.run(result.events,action,{battle:b,turn:b.turn,wave:b.wave})
-      const tick=()=>duel.update(0,1/60,partial?2:1)
       for(let i=0;!cut&&duel.locked&&i<300;i++)tick()
       assert(cut)
+      if(chain){
+        const pending=cut.loadingFilm;assert(pending)
+        for(let i=0;i<5;i++)tick()
+        assert(degrees(entryPose,sample())<.01,'pending asset holds last displayed pose')
+        if(mode==='lateCancel'){duel.skip();duel.close();complete();await pending;assert(!cut.film);continue}
+        complete()
+      }
       await cut.loadingFilm
       assert.equal(loads,1)
       assert.equal(!!cut.film,!failed)
@@ -74,11 +113,17 @@ export async function verifySunMoon({G,createJourney,world,map,scene,duel,file,c
       }
       for(let i=0;duel.locked&&i<1500;i++){
         tick()
+        if(!i&&chain){const angle=degrees(entryPose,sample());assert(angle<(mode==='fallbackPov'?.01:8),'503 incoming seam '+angle+' degrees')}
         if(mode==='skip'&&shown.length===2)duel.skip()
       }
       assert(!duel.locked)
       assert.deepEqual(shown,mode==='skip'?expected.slice(0,2):expected)
-      if(mode==='echo'){
+      if(mode==='echo'||mode==='fixedPortrait'){
+        assert.equal(paidEchoes,cut.hits.length*2)
+        for(const clone of b.clones){
+          const actor=scene.getObjectByName(clone.id)
+          assert(actor?.getObjectByName('Yinling playable model')?.getObjectByName('YinlingRig'),'borrowed rig returned to its original parent')
+        }
         assert.equal(shown.length,cut.hits.length*3)
         assert(cut.impacts.every((h,i,list)=>!i||h.at>list[i-1].at),'separate shadow contacts')
       }
@@ -86,10 +131,18 @@ export async function verifySunMoon({G,createJourney,world,map,scene,duel,file,c
       assert.equal(numbers.length,lethal?1:shown.length)
       if(mark)assert(!mark.parent&&!mark.children.length&&actors.every(a=>a.parent===scene))
       assert.equal(JSON.stringify(s),after)
+      if(chain){
+        const ix=b.hand.indexOf(following);assert(ix>=0,'same physical follow-up, not a replacement')
+        const before=sample(),a={type:'play',index:ix},r=j.dispatch(a);assert(r.ok)
+        watching=false;duel.run(r.events,a,manual);tick()
+        const angle=degrees(before,sample());assert(angle<(mode==='fallbackPov'?.01:8),'503 outgoing seam '+angle+' degrees')
+        duel.skip()
+      }
       duel.close()
       console.log('PASS',file,name,mode,shown.length,'contacts')
     }
   }finally{
+    camera.aspect=originalAspect;motion.checked=originalMotion
     globalThis.fetch=fetch
     T.TextureLoader.prototype.loadAsync=load
     if(duel.shoulder!==shoulder)duel.switchView()

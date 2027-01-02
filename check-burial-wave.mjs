@@ -21,7 +21,8 @@ for(const file of ['Yinling-Field','Yinling']){
  scene.add(hero.root)
  const camera=new T.PerspectiveCamera(46,16/9,.035,180)
  const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})
- const duel=createDuel({scene,hero,tex,camera,motion:{checked:true},trip:createJourney(world,map,null,221,'all-cards'),
+ const motion={checked:true}
+ const duel=createDuel({scene,hero,tex,camera,motion,trip:createJourney(world,map,null,221,'all-cards'),
    distance:{valueAsNumber:16/9},world:{stages:[172,268]},lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})
  for(const mirrors of [0,1,2,3,4,5])for(const how of (mirrors>=2&&mirrors<=4?['same']:['complete','skip','arrivalSkip','immediateSkip','same','early','final'])){
   const label=file+'/'+mirrors+'/'+how,transition=['complete','skip','arrivalSkip','immediateSkip'].includes(how)
@@ -119,7 +120,7 @@ for(const file of ['Yinling-Field','Yinling']){
  const {verifyThinWing}=await import('./check-thin-wing.mjs')
  await verifyThinWing({G,createJourney,world,map,scene,duel,file})
  const {verifySunMoon}=await import('./check-sun-moon.mjs')
- await verifySunMoon({G,createJourney,world,map,scene,duel,file,camera})
+ await verifySunMoon({G,createJourney,world,map,scene,duel,file,camera,hero,motion})
  const {verifyOrdinaryShadows}=await import('./check-shadow-ordinary.mjs')
  verifyOrdinaryShadows({G,createJourney,world,map,scene,duel,file})
 }

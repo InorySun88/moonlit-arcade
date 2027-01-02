@@ -9,7 +9,7 @@ import {shadowPhases} from './shadow-clock.js'
 import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,formName,choreography,closing,drawLength,gesture} from './strikes.js'
 import {compose,steps,K,stances} from './kata.js'
-import {direct} from './routines.js'
+import {direct,routineOf} from './routines.js'
 import {lens,tempo,tracing,lashing} from './staging.js'
 import {stagecraft} from './stagecraft.js'
 import {motifs} from './motifs.js'
@@ -333,7 +333,14 @@ export function cues(events,action,lord,actors,guest,staged=true){
     }
     if(strike&&!clip.magic){
       score(clip)
-      if(!guest&&!direct(clip,staged))compose(clip)
+      if(!guest){
+        const routine=routineOf(clip)
+        if(routine?.film==='Chilian'||routine?.film==='Yidi')clip.paidFilm=routine.film
+        // The fallback must be the field routine in shoulder view and the
+        // original first-person weapon routine in first person. Neither is
+        // replaced by the cinematic until the asset actually mounts.
+        if(!staged&&clip.paidFilm||!direct(clip,staged,routine))compose(clip)
+      }
     }
     else{
       clip.impact=kind==='status'?.047:(contractId(id)||summonedBy(id)) ? .566:clip.stance||id==='katana_sheathe'?.382:strike?.258:.522
@@ -576,7 +583,15 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       for(const c of b.clones||[])clones.add(c.id)
       party.set([...clones])
     }
-    const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(incoming||b.waves?.length||b.wave>1?3:2,count-1)]
+    let count=0,newCobras=0
+    const post=b.encounterContext?.fieldPostAmbush
+    for(const e of b.enemies)if(!e.reflectionOf){
+      count++
+      if(post&&e.monsterId==='mob_0_0'&&actors.get(e.instanceId)?.id!==e.monsterId)newCobras++
+    }
+    // Only fresh actors in this arrival share shapes; no lease carries to the next roster.
+    const cobraBatch=newCobras>1?{rows:[],owners:0}:null
+    const line=enemyLayout[min(incoming||b.waves?.length||b.wave>1?3:2,count-1)]
     let imageIndex=0
     for(const [i,e] of b.enemies.entries()){
       if(e.reflectionOf){
@@ -588,9 +603,27 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(a?.id!==e.monsterId){
         if(a){a.release();a.shadow.removeFromParent()}
         const ready=e.monsterId==='lord_6'?prepared:e.monsterId==='lord_0'&&trip===campaign&&takeCourtBoss?.()
-        a=ready||createFoe(e.monsterId,tex,undefined,{scene,home,surfaces:lights.surfaces,trip,role:'battle'})
-        a.id=e.monsterId;a.key=e.instanceId;a.shadow=contact()
-        scene.add(a.root,a.shadow);actors.set(e.instanceId,a)
+        const shared=e.monsterId==='mob_0_0'&&cobraBatch
+        a=ready||createFoe(e.monsterId,tex,undefined,{scene,home,surfaces:lights.surfaces,trip,role:'battle',cobraBatch:shared})
+        a.id=e.monsterId;a.key=e.instanceId
+        try{
+          a.shadow=contact()
+          scene.add(a.root,a.shadow)
+        }catch(error){
+          // A returned cobra whose scene attachment failed is not a live owner.
+          if(shared){
+            a.release()
+            const nodes=[]
+            a.root.traverse(node=>nodes.push(node))
+            for(const node of nodes.reverse()){
+              if(node.isPointLight)node.dispose()
+              node.removeFromParent()
+            }
+            if(a.shadow){a.shadow.geometry.dispose();a.shadow.material.dispose();a.shadow.removeFromParent()}
+          }
+          throw error
+        }
+        actors.set(e.instanceId,a)
         a.home=V(...(line[i]||[1+i*.41,0,-1.96]))
         a.home.x+=home
         if(lord)a.home.z-=a.setback??(a.id==='lord_0'||a.id==='raid_tidemaw'?1.92:.295)
@@ -770,6 +803,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     return films.get(name)
   }
+  function startVisibleCarry(c){
+    if(c.kind!=='strike'||c.source!=='player'||c.aspect||c.ally||c.assistant||hero.guest||trip.actor||waveHandoff)return
+    const hits=(c.impacts||c.hits||[]).map(h=>h.at).filter(Number.isFinite)
+    const span=Math.min(.125,Math.min(c.span,c.impact??Infinity,...hits)-.033)
+    if(span>0&&hero.carryCombatPose?.(span))poseBlend={clip:c,span,yaw:hero.root.rotation.y,last:hero.root.rotation.y}
+  }
   function first(){
     clearPoseBlend()
     if(clip.film){
@@ -820,18 +859,20 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     // A late choice may arrive while the idle recovery is still settling.
     // Freeze that recovery at its *current* anchor before a new manual cue.
-    const name=clip.stage?.routine.film,film=name||clip.stage?.routine.burial
-    if(enterPose&&clip.kind==='strike'&&clip.source==='player'&&!film)retreat=0
+    const name=clip.paidFilm||clip.stage?.routine.film,film=name||clip.stage?.routine.burial
+    const paidCut=!!clip.paidFilm
+    if(enterPose&&clip.kind==='strike'&&clip.source==='player'&&(!film||paidCut))retreat=0
     if(clip.switchTo)stageBowSwap(clip)
     if(clip.kind==='strike')prepareStrike(clip)
     if(film){
       // A dedicated cinematic uses a separate displayed rig/mark. Do not carry
       // an unshown field-rig pose into that shot, or out to the next card.
-      manualBatch=null;enterPose=false
+      if(!paidCut){manualBatch=null;enterPose=false}
       const rig=hero.root.getObjectByName('YinlingRig')?.parent
       const foe=actors.get(clip.hits[0]?.target)
       if(rig&&foe){
-        const take=clip
+        const take=clip,carryIfMissing=paidCut&&enterPose
+        if(carryIfMissing){take.waitAtPose=true;enterPose=false}
         const source=name?prepareFilm(name):prepareBurial()
         take.loadingFilm=Promise.all([source,import('./dagger-film.js')]).then(([asset,{stageFilm}])=>{
           if(clip!==take||!asset)return
@@ -842,18 +883,19 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
             if(take.shadows)mirrorBeats(take)
             prepareStrike(take)
           }
-          take.film=stageFilm(scene,shot,foe,home,home===world.stages[2])
-        }).catch(error=>console.warn('演出不可用，使用双刀基础动作',error)).finally(()=>{take.loadingFilm=null})
+          take.film=stageFilm(scene,shot,foe,home,home===world.stages[2],world.stages.slice(0,2).includes(home))
+          if(paidCut){
+            manualBatch=null
+            // Lend only the earned, participating images. The native lead stays hidden.
+            shot.bindEchoes?.(party)
+          }
+        }).catch(error=>console.warn('演出不可用，使用双刀基础动作',error)).finally(()=>{
+          take.loadingFilm=null
+          if(carryIfMissing&&clip===take&&!take.film)startVisibleCarry(take)
+        })
       }
     }
-    if(enterPose){
-      enterPose=false // never carry into a later strike or cinematic of this card
-      if(clip.kind==='strike'&&clip.source==='player'&&!clip.aspect&&!clip.ally&&!clip.assistant&&!hero.guest&&!trip.actor&&!waveHandoff){
-        const hits=(clip.impacts||clip.hits||[]).map(h=>h.at).filter(Number.isFinite)
-        const span=Math.min(.125,Math.min(clip.span,clip.impact??Infinity,...hits)-.033)
-        if(span>0&&hero.carryCombatPose?.(span))poseBlend={clip,span,yaw:hero.root.rotation.y,last:hero.root.rotation.y}
-      }
-    }
+    if(enterPose){enterPose=false;startVisibleCarry(clip)}
     if(['enemy','turn','warning','rise','cooling'].includes(clip.kind)){
       if(!planted&&!bowHold)withdraw()
       // A same-turn shield is a cue, not a landing. Keep each staged actor's
@@ -1034,7 +1076,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     waveHandoff=arrivals.size>0
     if(waveHandoff)ui.wave?.(0)
     queue=cues(events,action,lord,actors,trip.actor,shoulder&&!s().battle?.morph&&!s().battle?.summon)
-    for(const c of queue)if(c.stage?.routine.film)prepareFilm(c.stage.routine.film)
+    for(const c of queue){const name=c.paidFilm||c.stage?.routine.film;if(name)prepareFilm(name)}
     // Load the garden actor during the card that opens her slot. This never
     // spends the charge, queues a cast or changes the action clock.
     const b=s().battle,A=G.partyAssists
@@ -1489,12 +1531,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     crown?.copy(out)
     return out.lerp(a.root.getWorldPosition(footAt),.46)
   }
+  let lastView
   function update(t,dt,speed=1){
+    // Do not overwrite the last *displayed* hand/arm pose with frame zero while
+    // an optional cut is being fetched. A failed cut starts its normal blend here.
+    if(clip.waitAtPose&&clip.loadingFilm&&lastView)return lastView
     // Present the reward first. An immediate Continue uses close() as usual.
     if(rewardFrames&&!--rewardFrames)retireRewardModels()
     let delta=clip.loadingFilm?0:dt*speed
     const staged=clip.kind==='strike'&&clip.stage||null
-    const film=staged?.routine.burial||staged?.routine.film
+    const film=clip.paidFilm?clip.film:staged?.routine.burial||staged?.routine.film
     if(staged&&motion.checked)delta*=tempo(clip,age)
     // Shield impacts must not pause a continuous shot.
     if(film)freeze=0
@@ -2394,7 +2440,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       rift.set((point.x+1)*.5,(point.y+1)*.5,detail?age-closing.click:t0,detail?-1:drift?1:.24)
     }
     // The paid routine owns its HUD even if its visual asset failed to load.
-    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov,!!film,damageCenter,clock,Math.max(0,Math.min(delta,age-hit.at)))
+    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov,!!(film||clip.paidFilm),damageCenter,clock,Math.max(0,Math.min(delta,age-hit.at)))
     ui.numberFrame?.(damageCenter,clock)
     if(clip.family==='special'&&motionPose&&foe){
       // A staged beat may tint its comet, throw it higher (loft) or do without one.
@@ -2436,7 +2482,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       first()
     }
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
-    return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
+    return lastView={depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }
   return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},get waveHandoff(){return waveHandoff},assistState,prepareAssist,partnersFilm,drawPartner,prepareGarden,rehearseGarden,prepareRescue,drawRescue,equip,equipNewPractice,begin,renderFlourish,pauseFlourish:()=>hero.pauseFlourish?.(),stopFlourish:()=>hero.stopFlourish?.(),update,run,previewBurst,skip,close,pick}
 }

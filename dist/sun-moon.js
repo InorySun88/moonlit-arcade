@@ -75,7 +75,83 @@ export function sunMoon({root,body,cam,focus,data,pose,grips,steel,effects},clip
       cam.lookAt(focus)
     }
   }
-  return {routine,draw,place,target,fixedFacing,still,height:3.63*.391,accents:(f,cam)=>accents(f,cam,target,age)}
+  // The ordinary gallery has pillars at x=±4.55. Keep a fixed portrait
+  // camera *inside* that arcade, not behind the side arch looking through it.
+  // The open court and the authored moving and landscape lenses are untouched.
+  const portraitStill=day?[[4.5,3.0,-4.5],[0,.95,-.55],43]:[[4.55,4.05,-5.25],[0,1.55,-.35],49]
+  return {routine,draw,place,target,fixedFacing,still,portraitStill,height:3.63*.391,
+    ...echoCast(root,data,clip),accents:(f,cam)=>accents(f,cam,target,age)}
+}
+
+// Use the same source frame as each delayed contact. The existing mirror owns
+// its body, bones, purple materials and two swords; no second rig, particle
+// pack, attack receipt or GPU geometry is created. Restore the borrowed
+// nodes on a normal finish, skip and battle exit alike.
+function echoCast(stage,data,clip){
+  const active=[],turn=new T.Quaternion(),up=V(0,1,0),pivot=V(),offset=V()
+  function bindEchoes(party){
+    const ids=clip.sync||[],actors=ids.length?party.filmCast(ids):[]
+    for(const [i,a] of actors.entries()){
+      if(!a||!clip.impacts?.some(h=>h.shadow===ids[i]&&!h.refund))continue
+      const owner=a.root,rig=owner.getObjectByName('YinlingRig'),body=rig?.parent
+      if(!body)continue
+      const bones=data.names.map(n=>rig.getObjectByName(n))
+      if(bones.some(n=>!n))continue
+      // A hero can have switched to daggers since this image was summoned.
+      a.pose()
+      const hands=['RightWeapon','LeftWeapon'].map(n=>rig.getObjectByName(n)?.getObjectByName('Yinling · daggers'))
+      const restore=[owner.position.clone(),owner.quaternion.clone(),owner.scale.clone(),owner.visible],borrowed=[]
+      for(const node of [body,...hands])if(node){
+        borrowed.push([node,node.parent,node.position.clone(),node.quaternion.clone(),node.scale.clone(),node.visible])
+        owner.add(node);node.position.set(0,0,0);node.quaternion.identity()
+      }
+      body.scale.setScalar(1/data.scale)
+      rig.position.set(0,0,0);rig.quaternion.identity()
+      const skeleton=body.children.find(o=>o.isSkinnedMesh)?.skeleton
+      skeleton?.pose()
+      const first=clip.impacts.find(h=>h.shadow===ids[i]).at
+      active.push({i,a,owner,body,bones,hands,borrowed,restore,first,phase:clip.shadowPhases[i]})
+    }
+  }
+  function drawEchoes(age){
+    for(const {i,owner,body,bones,hands,first,phase} of active){
+      if(!owner.parent)continue
+      const valid=age>=Math.min(first,.07+.27*phase)
+      const sample=data.frames[Math.min(data.frames.length-1,Math.max(0,Math.round((age-phase)*60)))]
+      const joints=sample[0]
+      owner.visible=valid&&!!joints
+      if(!owner.visible)continue
+      // Fan around the actual moving target, not a fixed world origin.
+      // Small sideways lanes keep two silhouettes legible even at contact.
+      const side=i%2===0?-1:1,lane=Math.floor(i/2)+1
+      turn.setFromAxisAngle(up,side*(.20+.15*lane))
+      pivot.fromArray(sample[5]);pivot.y=0
+      offset.copy(pivot).applyQuaternion(turn)
+      owner.position.copy(pivot).sub(offset)
+      owner.position.x+=side*.36*lane
+      owner.position.z+=(i%3-1)*.17
+      stage.localToWorld(owner.position)
+      owner.quaternion.copy(stage.quaternion).multiply(turn)
+      owner.scale.copy(stage.scale)
+      body.visible=true;bones[0].position.fromArray(joints)
+      for(const [k,b] of bones.entries())b.quaternion.fromArray(joints,3+k*4).normalize()
+      for(const [k,g] of hands.entries())if(g){
+        const hand=sample[4][k];g.visible=!!hand
+        if(hand){g.position.fromArray(hand);g.quaternion.fromArray(hand,3).normalize();g.scale.setScalar(.00494)}
+      }
+      owner.updateMatrixWorld(true)
+    }
+  }
+  function releaseEchoes(){
+    for(const {a,owner,borrowed,restore:[pos,rot,scale,shown]} of active){
+      for(const [node,parent,p,q,s,visible] of borrowed){
+        parent.add(node);node.position.copy(p);node.quaternion.copy(q);node.scale.copy(s);node.visible=visible
+      }
+      a.pose();owner.position.copy(pos);owner.quaternion.copy(rot);owner.scale.copy(scale);owner.visible=shown;owner.updateMatrixWorld(true)
+    }
+    active.length=0
+  }
+  return {bindEchoes,drawEchoes,releaseEchoes}
 }
 
 // Only the hits the combat system delivered can light a new slash.

@@ -42,7 +42,7 @@ export function disposeFilm(scene){
   for(const item of used)item.dispose()
 }
 
-export function stageFilm(scene,shot,foe,x,court){
+export function stageFilm(scene,shot,foe,x,court,gallery=false){
   const {root,cam,focus,fixedFacing,target}=shot
   const mark=new T.Group(),offset=new T.Vector3(),size=court?.94:.56
   root.rotation.y=PI
@@ -82,11 +82,12 @@ export function stageFilm(scene,shot,foe,x,court){
       }
       shot.draw(age*30,motion)
       if(!motion){
-        const [eye,aim,fov]=shot.still||[[-5.2,3.4,-1.4],[0,1,-1.25],80]
+        const [eye,aim,fov]=(gallery&&camera.aspect<1&&shot.portraitStill)||shot.still||[[-5.2,3.4,-1.4],[0,1,-1.25],80]
         cam.position.fromArray(eye)
         focus.fromArray(aim)
         cam.up.set(0,1,0);cam.lookAt(focus);cam.fov=fov
       }
+      shot.drawEchoes?.(age)
       shot.accents?.(age*30,cam)
       camera.position.copy(cam.position).applyMatrix4(root.matrixWorld)
       camera.quaternion.copy(root.quaternion).multiply(cam.quaternion)
@@ -95,6 +96,7 @@ export function stageFilm(scene,shot,foe,x,court){
       return size*cam.position.distanceTo(focus)
     },
     dispose(){
+      shot.releaseEchoes?.()
       restore()
       mark.removeFromParent()
       shot.dispose()

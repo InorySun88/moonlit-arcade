@@ -181,6 +181,45 @@ export function turnExitPath(start,home,end,actors,selected){
   // use only a proven nonpenetrating route. Never teleport or cross a body.
   return route(start,end,box,hard,outward,extras)
 }
+// Short combat retreat beats along an already-checked ground route. Each
+// boot has fixed world-space prints; it changes places only during its own
+// small swing. The opponent stays in view rather than turning into a run.
+// This is an original procedural gait, not a borrowed animation asset.
+const ease=t=>t*t*(3-2*t),unit=t=>Math.max(0,Math.min(1,t)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+export function retreatTrack(route,mark,startYaw,initial,guard,shoulder){
+  const n=Math.max(1,Math.ceil(route.length/1.22)),yawAt=(at,u)=>{
+    const target=Math.PI+Math.atan2(at.x-mark.x,at.z-mark.z)+(shoulder?.194:0)
+    return startYaw+wrap(target-startYaw)*ease(unit(u*n/.68))
+  }
+  const frames=[]
+  for(let i=0;i<=n;i++){
+    const u=i/n,at=groundSample(route,u,V()),yaw=yawAt(at,u),c=Math.cos(yaw),s=Math.sin(yaw)
+    const feet=guard.map((g,j)=>{
+      const f=i===0&&Number.isFinite(initial[j]?.x)&&Number.isFinite(initial[j]?.z)?initial[j]:g,weight=i>0&&i<n?.72:1,x=f.x*.01,z=f.z*.01*weight
+      return {x:at.x+c*x+s*z,z:at.z-s*x+c*z,yaw:yaw+(f.yaw||0),pitch:f.pitch||0}
+    })
+    frames.push({at,feet})
+  }
+  // The boot farther along the diagonal goes first; she never crosses the
+  // lead boot through the other ankle to shuffle along the side of a foe.
+  const leads=frames.slice(0,-1).map((f,i)=>{
+    const dx=frames[i+1].at.x-f.at.x,dz=frames[i+1].at.z-f.at.z
+    return (f.feet[0].x-f.feet[1].x)*dx+(f.feet[0].z-f.feet[1].z)*dz>0?0:1
+  })
+  return {n,frames,leads,yawAt}
+}
+export function retreatStance(track,u,at){
+  const f=unit(u)*track.n,i=Math.min(track.n-1,Math.floor(f)),q=f-i,a=track.frames[i],b=track.frames[i+1],yaw=track.yawAt(at,u),c=Math.cos(yaw),s=Math.sin(yaw)
+  const boots=a.feet.map((from,j)=>{
+    const lead=j===track.leads[i],to=b.feet[j],t=unit((q-(lead?.025:.40))/(lead?.58:.575)),v=ease(t),air=Math.sin(Math.PI*t),dx=from.x+(to.x-from.x)*v-at.x,dz=from.z+(to.z-from.z)*v-at.z
+    return {x:100*(c*dx-s*dz),z:100*(s*dx+c*dz),lift:7.5*air,pitch:from.pitch+wrap(to.pitch-from.pitch)*v+.18*air,yaw:wrap(from.yaw+wrap(to.yaw-from.yaw)*v-yaw),contact:t===0||t===1}
+  })
+  // Only the two-boot changeover may lift the root, by a few centimetres.
+  // A support boot is never carried up by a floating root.
+  const lift=Math.min(boots[0].lift,boots[1].lift)*.0035
+  for(const boot of boots)boot.lift-=lift*100
+  return {yaw,lift,boots,weight:Math.sin(Math.PI*unit(u)),bend:Math.cos(Math.PI*2*q)*.5+.5}
+}
 export function travelPath(kind,start,foe,home,actors,reach){
   const box=bd(home),obs=bodies(actors),p=foe.home
   const d=gap(start,p),angle=d>.001?Math.atan2(start.x-p.x,start.z-p.z):0,body=bodyMargin(foe)

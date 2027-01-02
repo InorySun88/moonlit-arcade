@@ -88,7 +88,7 @@ export function checkDuelTravel({G,createJourney,world,map,hero,duel,motion},whi
   const samples=[]
   for(let i=0;duel.locked&&i<1400;i++){step();if(beats.at(-1)?.kind==='turn-home')samples.push(hero.root.position.clone())}
   settle();assert(flat(hero.root.position,home)<.04,key+' returns before next hand')
-  if(kind){assert(samples.length>5,key+' visible return after real transfer');assert(Math.max(...samples.map(p=>p.y))>.22,key+' diagonal jump instead of a walk');assert(!beats.findLast(c=>c.kind==='turn-home').name,'no skill title for movement')}
+  if(kind){assert(samples.length>5,key+' visible return after real transfer');assert(Math.max(...samples.map(p=>p.y))<.08,key+' compact low retreat, not a high jump');assert(!beats.findLast(c=>c.kind==='turn-home').name,'no skill title for movement')}
   else if(flat(home,end)<.019)assert.equal(samples.length,0,key+' no empty return at the opening mark')
   // An ordinary staged combo may still be standing at its usual contact
   // mark. It owes a normal turn-end hop if that mark has not withdrawn yet.
@@ -373,7 +373,17 @@ export function checkThunderRetargetClearance({G,createJourney,world,map,scene,h
   assert(j.save());assert.deepEqual([...data.values()],checkpoint,'no live checkpoint write')
   assert(checkpoint.every(v=>!JSON.parse(v).state.battle&&!JSON.parse(v).battleView))
   assert(flat(hero.root.position,follow.end)<.055,'live follow-up retains the mark')
-  let returnSamples=0,returnView,handedOff=false,maxY=0,minReturnGap=Infinity,edge=0
+  let returnSamples=0,returnView,handedOff=false,maxY=0,minReturnGap=Infinity,edge=0,plantFrames=0,maxFootLift=0,lockDelta=0,actualLockDelta=0,actualLockFrames=0,soleFrames=0,soleLow=Infinity,soleHigh=-Infinity,facingMax=0,bodyEdge=0
+  const lastFeet=[null,null],bootBones=[hero.root.getObjectByName('RightFoot'),hero.root.getObjectByName('LeftFoot')]
+  assert(bootBones.every(Boolean),'shipped GLB foot bones must exist')
+  const bootMesh=hero.root.getObjectByName('Boots'),vertices=bootMesh?.geometry?.attributes?.position
+  assert(bootMesh?.isSkinnedMesh&&vertices,'actual skinned boot sole geometry')
+  const soles=[[],[]]
+  for(let i=0;i<vertices.count;i++)if(vertices.getY(i)<.065)soles[vertices.getX(i)<0?0:1].push(i)
+  assert(soles.every(a=>a.length>20),'both model boot soles')
+  const soleAt=j=>{let y=Infinity;for(const i of soles[j]){
+    const p=V().fromBufferAttribute(vertices,i);bootMesh.applyBoneTransform(i,p);bootMesh.localToWorld(p);y=Math.min(y,p.y)
+  }return y}
   const fromReturn=hero.root.position.clone(),earlyDistances=[]
   const back=play({type:'endTurn'},c=>{
     if(c?.kind==='turn-home'){
@@ -381,22 +391,38 @@ export function checkThunderRetargetClearance({G,createJourney,world,map,scene,h
       check(hero.root.position,null,returnView);returnSamples++
       assert(!c.name,'turn transfer never publishes a skill banner')
       maxY=Math.max(maxY,hero.root.position.y)
+      const yaw=hero.root.rotation.y,cs=Math.cos(yaw),sn=Math.sin(yaw),root=hero.root.position
+      hero.root.updateMatrixWorld(true)
+      for(const [i,f] of hero.footprints.entries()){
+        const lift=root.y+f.lift*.01,at=V(root.x+(cs*f.x+sn*f.z)*.01,0,root.z+(cs*f.z-sn*f.x)*.01),actual=bootBones[i]?.getWorldPosition(V()),planted=Math.abs(lift)<.001
+        maxFootLift=Math.max(maxFootLift,lift)
+        assert(lift>=-.001&&lift<.12,'boots stay low and above the floor')
+        if(planted){plantFrames++;if(returnSamples%3===0){const y=soleAt(i);soleFrames++;soleLow=Math.min(soleLow,y);soleHigh=Math.max(soleHigh,y)};const prev=lastFeet[i];if(prev?.plant){lockDelta=Math.max(lockDelta,flat(at,prev.at));if(actual&&prev.actual){actualLockFrames++;actualLockDelta=Math.max(actualLockDelta,actual.distanceTo(prev.actual))}}}
+        lastFeet[i]={plant:planted,at,actual}
+      }
       const selectedMark=returnView.find(row=>row.id===target).mark
       earlyDistances.push(flat(hero.root.position,selectedMark)-flat(fromReturn,selectedMark))
+      if(returnSamples>15){const toward=Math.PI+Math.atan2(root.x-selectedMark.x,root.z-selectedMark.z),difference=hero.root.rotation.y-toward;facingMax=Math.max(facingMax,Math.abs(Math.atan2(Math.sin(difference),Math.cos(difference))))}
       for(let i=0;i<roots.length;i++){
         const gap=flat(hero.root.position,roots[i].position)-returnView[i].radius
-        minReturnGap=Math.min(minReturnGap,gap);assert(gap>=-.00001,'actual moving actor avoided during jump')
+        minReturnGap=Math.min(minReturnGap,gap);assert(gap>=-.00001,'actual moving actor avoided during retreat')
       }
       if(view!=='first'){
         const p=hero.head.getWorldPosition(V()).project(camera)
-        edge=Math.max(edge,Math.abs(p.x),Math.abs(p.y));assert(edge<.9,'return jump should remain framed')
+        edge=Math.max(edge,Math.abs(p.x),Math.abs(p.y));assert(edge<.9,'retreat should remain framed')
+        for(const boot of bootBones){const q=boot.getWorldPosition(V()).project(camera);bodyEdge=Math.max(bodyEdge,Math.abs(q.x),Math.abs(q.y))}
+        assert(bodyEdge<.9,'actual feet also stay in frame '+bodyEdge)
       }
     }else if(!handedOff&&(c?.kind==='enemy'||c?.kind==='cooling')){handedOff=true;assert(flat(hero.root.position,original)<.09,'an enemy cue starts only from home')}
   })
   assert(returnSamples>10&&flat(back.end,original)<.04,'actual natural turn return')
-  assert(maxY>.25&&Math.min(...earlyDistances.slice(0,Math.max(4,Math.floor(returnSamples*.15))))>=-.004,'jump laterally away rather than run toward the target')
+  assert(maxY<.08&&Math.min(...earlyDistances.slice(0,Math.max(4,Math.floor(returnSamples*.15))))>=-.004,'step laterally away rather than run toward the target')
+  assert(plantFrames>=returnSamples*.55&&maxFootLift>.035&&lockDelta<.004,'real repeating low swing and fixed support prints '+[plantFrames,maxFootLift,lockDelta])
+  assert(actualLockFrames>returnSamples*.25&&actualLockDelta<.075,'actual GLB planted boot should not slide '+[actualLockFrames,actualLockDelta])
   assert(minReturnGap>.12,'adequate visual clearance, not a tangent '+minReturnGap)
-  console.log(key,'120Hz actual approach+flash',samples,'samples, min gap',travelGap.toFixed(6)+'m; returned',returnSamples,'samples; hop height',maxY.toFixed(3),'m, minimum actual return gap',minReturnGap.toFixed(3),'m, head edge',edge.toFixed(3))
+  assert(soleFrames>16&&soleLow>-.035&&soleHigh<.035,'actual skinned boot soles on floor '+[soleFrames,soleLow,soleHigh])
+  assert(facingMax<.35,'keep facing the enemy rather than turn to run '+facingMax)
+  console.log(key,'120Hz actual approach+flash',samples,'samples, min gap',travelGap.toFixed(6)+'m; returned',returnSamples,'samples; root height',maxY.toFixed(3),'m; max foot lift',maxFootLift.toFixed(3),'m, planted frames',plantFrames,'foot lock',lockDelta.toFixed(5),'m, actual GLB lock',actualLockDelta.toFixed(5),'m over',actualLockFrames,'samples, minimum actual return gap',minReturnGap.toFixed(3),'m, head edge',edge.toFixed(3),'actual sole range',soleLow.toFixed(4),soleHigh.toFixed(4),'m in',soleFrames,'samples, facing',facingMax.toFixed(3),'body edge',bodyEdge.toFixed(3))
   duel.close();if(duel.shoulder!==viewBefore)duel.switchView();motion.checked=motionBefore
   camera.aspect=aspectBefore;camera.updateProjectionMatrix()
 }

@@ -1,7 +1,8 @@
 // Same dispatch -> cues -> live Three.js scene as the game. A coloured afterimage is not a battle mark.
 import assert from 'node:assert/strict'
+import {setImmediate as yieldBetweenCases} from 'node:timers/promises'
 import {Raycaster,Vector3} from './dist/vendor/three.js'
-export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,camera,practice}){
+export async function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,camera,practice}){
   const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
   let time=0
   function run(mode,{air=false,crowd=false,wave=false,skip=false,compact=false}={}){
@@ -143,6 +144,7 @@ export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,c
   }
   const rows=[run('all-cards',{air:true,crowd:true}),run('challenge',{compact:true}),run('all-cards',{wave:true}),run('challenge',{skip:true})]
   console.log('迅雷: live rear & turn, follow-up, airborne pursuits, wave/skip, both rules modes:',rows.map(x=>x.toFixed(3)).join(', '),'m')
+  await yieldBetweenCases()
   // Practice reuses this theatre: a new combat object is not another turn.
   // Use its actual fixed hand and its real fresh trial, including free redeal.
   const owner=G.newGame(369,'all-cards'),drill=practice(owner,'katana')
@@ -164,12 +166,13 @@ export function checkThunderFooting({G,createJourney,world,map,scene,hero,duel,c
     assert.equal(JSON.stringify(drill.state),fresh,'resetting the theatre cannot redeal or alter the new trial')
   }
   duel.close()
-  checkThunderSkip({G,createJourney,world,map,scene,hero,duel})
+  await yieldBetweenCases()
+  await checkThunderSkip({G,createJourney,world,map,scene,hero,duel})
 }
 
 // Commit actual rules once, then compare normal playback against skipping at
 // the start, in the outgoing hit, and after the next party has started entering.
-export function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
+export async function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
   function exercise(mode,kind,at){
     const wave=kind==='wave',retarget=kind==='retarget'
     const j=createJourney(world,map,null,221,mode);j.begin();const s=j.state
@@ -218,14 +221,31 @@ export function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
     let target
     if(wave){
       hand('katana_basic','katana_thunder')
+      const outgoing=b.enemies[0].instanceId,heldThunder=b.hand[1]
       const r=act(play,at),arrivals=r.events.filter(e=>e.type==='breach-wave')
       assert.equal(arrivals.length,1)
       target=arrivals[0].units[0].instanceId
-      assert(r.events.some(e=>e.type==='card-start'&&e.id==='katana_thunder'&&e.bookTrigger==='迅雷追击'&&e.targets.includes(target)),'real follow-up must hit newly arrived target')
+      // A finished paid attack does not borrow a new wave as its follow-up
+      // target. The not-yet-started physical Thunder card stays in hand.
+      const contacts=r.events.filter(e=>e.type==='damage')
+      assert(contacts.length&&contacts.every(e=>e.target===outgoing))
+      assert.equal(contacts.reduce((sum,e)=>sum+e.hp,0),1)
+      assert(r.events.indexOf(contacts.at(-1))<r.events.indexOf(arrivals[0]))
+      assert(!r.events.some(e=>e.type==='card-start'&&e.id==='katana_thunder'))
+      assert(b.hand.includes(heldThunder),'uncommitted pursuit must not consume the held card')
+      assert(b.enemies.every(e=>e.hp===e.maxhp),'the incoming party remains untouched')
       assert.equal(b.wave,2);assert(old.every(o=>!o.parent),'released outgoing roster')
       assert(roots().length===2,'one installed copy per incoming unit')
       assert.equal(new Set(waves.filter(n=>n>0)).size,waves.filter(n=>n>0).length,'no duplicate wave banner')
-      // Newly installed enemy had yaw zero when approach chose its path.
+      // Only a separate, legal play of that physical Thunder may enter the
+      // new enemy's rear mark. Check the same path whether either clip is skipped.
+      const index=b.hand.indexOf(heldThunder);assert.equal(G.cardReason(s,index),'')
+      const next=act({type:'play',index},at)
+      const cast=next.events.find(e=>e.type==='card-start'&&e.id==='katana_thunder')
+      assert(cast?.instanceId===heldThunder&&!cast.bookTrigger&&cast.targets.includes(target))
+      assert(next.events.some(e=>e.type==='damage'&&e.target===target&&e.hp>0))
+      assert(next.events.filter(e=>e.type==='damage').every(e=>e.target===target))
+      assert(old.every(o=>!o.parent),'separate Thunder cannot revive the old actors')
       assert(hero.root.position.z<roots()[0].position.z-.2,'skip must preserve rear, not front')
     }else if(retarget){
       hand('katana_thunder');act(play)
@@ -253,8 +273,10 @@ export function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
     return {end,afterTurn,afterAction,target,initial:origin}
   }
   for(const mode of ['all-cards','challenge'])for(const kind of ['wave','retarget','chained','air-chain']){
+    await yieldBetweenCases()
     const normal=exercise(mode,kind,undefined)
     for(const at of kind==='retarget'?[0,25]:[0,25,120]){
+      await yieldBetweenCases()
       const skipped=exercise(mode,kind,at),d=normal.end.position.distanceTo(skipped.end.position)
       assert.equal(skipped.target,normal.target);assert.equal(skipped.afterAction,normal.afterAction)
       assert(d<.04,'normal/skip anchor differs ('+mode+'/'+kind+'/'+at+'): '+d)
@@ -268,7 +290,7 @@ export function checkThunderSkip({G,createJourney,world,map,scene,hero,duel}){
 // A physical rear mark is not a second retreat destination. The approved real
 // bow swap can replace it with a further firing mark and another real weapon
 // swap can then begin its own attack there, including when the hop is skipped.
-export function checkThunderBowContinuation({G,createJourney,world,map,scene,hero,duel,camera,motion}){
+export async function checkThunderBowContinuation({G,createJourney,world,map,scene,hero,duel,camera,motion}){
   const priorView=duel.shoulder,priorMotion=motion.checked,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
   for(const mode of ['all-cards','challenge'])for(const skip of [false,true]){
     const j=createJourney(world,map,null,221,mode);j.begin();const s=j.state
@@ -355,6 +377,7 @@ export function checkThunderBowContinuation({G,createJourney,world,map,scene,her
     assert(flat(nextCool.end,spawn)<.04,'melee and bow both return to the actual opening mark')
     duel.close()
     console.log(mode,skip?'skip':'normal','Thunder → bow backhop → arrow → spear → cooldown, actual mark held',flat(hop.hopFrom,hop.hopTo).toFixed(3)+' m')
+    await yieldBetweenCases()
   }
   if(duel.shoulder!==priorView)duel.switchView()
   motion.checked=priorMotion

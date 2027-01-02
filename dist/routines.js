@@ -97,7 +97,8 @@ export function direct(c){
   let t=0
   for(const [g,group] of groups.entries())for(const b of group){
     const k=g&&g<groups.length-1?squeeze:1
-    t+=b.gap*k
+    // Absolute frames stay put when an early kill omits intervening blows.
+    t=b.frame==null?t+b.gap*k:b.frame/30
     const mark={b,at:t,k,hit:b.mute?-1:beats.length}
     marks.push(mark)
     if(!b.mute)beats.push(t)

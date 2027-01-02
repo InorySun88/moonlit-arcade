@@ -61,10 +61,12 @@ function cast(j,id){
 function finishWithFujino(j){
   const s=j.state
   for(let n=0;s.battle&&s.battle.turn<=40&&n<600;n++){
-    // Use the live Auto policy between manual assists (including its legal
-    // potion rule). The slower shared gauge no longer carries a potionless
-    // all-cards fight through the extra turns the old 5-card meter saved.
-    const ready=A.value(s.battle)===100
+    // Use actual earned potions proactively before the risky boss turn,
+    // then the live Auto policy between manual assists. A whole-card lock
+    // changes the seeded prior route; don't assume Auto alone guarantees victory.
+    const b=s.battle
+    if(s.potions&&!b.potionUsed&&s.hp<s.maxhp*.7&&!G.combos.overheated(b)){assert(j.dispatch({type:'potion'}).ok);continue}
+    const ready=A.value(b)===100
     const a=ready?{type:'partyAssist',id:'fujino'}:{type:'auto'}
     const r=j.dispatch(a);assert(r.ok,r.reason)
   }

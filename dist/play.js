@@ -8,7 +8,8 @@ import {battleLesson} from './first-battle-hud.js'
 import {regions} from './regions.js'
 import {cellarGuide} from './cellar-plan.js'
 import {wallGuide,knowsJuzo} from './outer-wall-plan.js'
-import {clamp,fade,lerp} from './geometry.js'
+import {clamp,fade,lerp,V} from './geometry.js'
+import {headNumbers} from './head-numbers.js'
 import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
 import {feats} from './satchel.js'
@@ -534,7 +535,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     paintPanel($('duelist'),portrait+'<div><div class="row">'+who+'<em>Lv. '+(b.summon?s.bossGrowth[b.summon.id]?.level||1:s.lv)+'</em>'+tag('护盾',b.block)+'</div>'+
       hp('player',party,total)+'<div class="metas">'+(b.morph?'化身 · 攻击 +25% · 暴击 +10%':spirit?'召唤 · 剩余 '+b.summon.remaining+' 回合':html(families[b.arm])+(b.swaps?tag('换武',b.swaps):''))+effects(b)+'</div>'+
       waiting+(detail?'<div class="schoolTokens">'+html(detail)+'</div>':'')+
-      (b.clones||[]).map((c,i)=>'<div class="mirrorAlly"><b>分身 '+(i+1)+'</b><span>同步 80%</span><em>本回合</em></div>').join('')+'</div>',targetOnly)
+      (b.clones||[]).map((c,i)=>'<div class="mirrorAlly"><b>分身 '+(i+1)+'</b><span>追击 80%</span><em>本回合</em></div>').join('')+'</div>',targetOnly)
     if(refocus)focusRoster()
   }
   function imageTargets(b,previousTop){
@@ -547,8 +548,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       images.map((e,i)=>chip(e,'<b>倒影 '+(i+1)+'</b>　'+e.hp+' HP　余 '+e.turnsLeft+' 次'+airTag(e)+lotusTag(e))).join('')+'</div>')
     restoreImageTarget($('adversaries').lastElementChild,previousTop)
   }
-  // During a handoff rules already know the *final* enemies (a single card can
-  // clear two waves). Never interpret a dying enemy button's numeric index in
+  // During a handoff rules already know the settled enemies (an automatic
+  // turn can contain several complete cards). Never interpret a dying enemy button's numeric index in
   // that new roster. Show only the staged wave, without peeking at its HP.
   function wave(n){
     const list=$('adversaries')
@@ -1297,10 +1298,16 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     setTimeout(()=>el.remove(),1260)
   }
   let tick=0
-  function hit(h,p,pov){
+  const floats=headNumbers(()=>$('numbers'),camera,V())
+  function hit(h,p,pov,burial=false,head=null,clock=0,contactAge=0){
     if(h.combo!=null)chain(h.combo,h.comboScale)
     if(h.enemyCombo&&!recovery.hidden)recovery.querySelector('strong').textContent='散热暂停 · '+h.enemyCombo+'击'
-    const el=document.createElement('span'),v=p?p.clone().project(camera):{x:0,y:0}
+    // A zero-HP body can still receive its paid animation/VFX through the
+    // last stroke. It took no new damage, so do not invent a numbered hit.
+    const fromImageVolley=burial||h.volley||h.shadow||h.refund||h.skillId==='arts_swarm_10'
+    if(fromImageVolley&&h.overkill&&!h.hp&&!h.shield&&!h.violet)return
+    const anchored=!!fromImageVolley&&!!head&&h.target&&h.target!=='player'&&h.type==='damage'
+    const el=document.createElement('span'),v=!anchored&&p?p.clone().project(camera):{x:0,y:0}
     el.className='float'+(h.target==='player'?' wound':'')+(h.critical?' crit':'')+(h.type==='heal'?' heal':'')
     el.style.left=Math.max(9,Math.min(91,(v.x+1)*50+((tick++)%3-1)*3.61))+'%'
     el.style.top=Math.max(24,Math.min(74,(1-v.y)*50-3.4))+'%'
@@ -1317,12 +1324,10 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       }
     }
     if(h.quiet&&!d&&!h.shield&&!h.violet)return
-    if(h.volley||h.shadow||h.refund){
-      const lane=h.target+(h.refund?'-return':h.shadow?'-shadow':'-body')
-      for(const old of $('numbers').children)if(old.dataset.lane===lane)old.remove()
-      el.dataset.lane=lane
-      el.classList.add('mirrorNumber')
-      el.style.left=Math.max(8,Math.min(92,(v.x+1)*50))+'%'
+    if(anchored){
+      el.style.removeProperty('left');el.style.removeProperty('top')
+      el.dataset.source=h.shadow?'shadow':h.refund?'refund':'body'
+      if(h.shadowIndex)el.dataset.shadowIndex=String(h.shadowIndex)
     }
     if(h.violet){
       el.classList.add('wardHit')
@@ -1340,10 +1345,10 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     const details=h.slam?'砸落 +'+h.slamDamage+(h.detonated?' · 胧×'+h.detonated:''):h.violet?(h.violetLeft?'紫盾':'破盾')+(d?' −'+h.violet:''):h.vulnerable?'虚弱 +'+h.vulnerable+'%':h.vulnerability?'易伤 +'+h.vulnerability+'%':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
     if(h.shadow||h.refund)el.classList.add(h.shadow?'shadowHit':'refundHit')
-    const projection=h.shadow?'<em>分身'+(h.voices>1?' ×'+h.voices:'')+'</em>':h.refund?'<em>倒影返伤</em>':''
+    const projection=h.shadowIndex?'<em>影 '+h.shadowIndex+'</em>':h.shadow?'<em>分身</em>':h.refund?'<em>倒影返伤</em>':''
     el.innerHTML=projection+(h.ignition?'<em>引燃</em>':'')+(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(h.type==='parry'?h.physical?'格挡':'防反':missed?'闪避':h.violet&&!d?h.violet:h.shield&&!d?'':d)
-    $('numbers').append(el)
-    setTimeout(()=>el.remove(),1370)
+    if(anchored)floats.add(el,h.target,head,clock,clock-(Number.isFinite(contactAge)?contactAge:0))
+    else{$('numbers').append(el);setTimeout(()=>el.remove(),1370)}
     const node=Array.from(hud.querySelectorAll('[data-hp]')).find(n=>n.dataset.hp===h.target)
     if(node){
       const b=node.querySelector('b'),max=Number(b.parentNode.textContent.split('/')[1])
@@ -1552,7 +1557,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     opening=true
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
-    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,canBuffer:canLink,partnerHit:h=>hit(h,null,false),partnerView:on=>hud.classList.toggle('partnerFilm',on),rescueHit,rescueView:on=>{hud.hidden=on;$('allyTurn').hidden=true},
+    duel.begin({beat,wave,artFrame,hit,numberFrame:floats.frame,boost,complete,cooling,channel,assistChanged,canBuffer:canLink,partnerHit:h=>hit(h,null,false),partnerView:on=>hud.classList.toggle('partnerFilm',on),rescueHit,rescueView:on=>{hud.hidden=on;$('allyTurn').hidden=true},
       insert:on=>hud.classList.toggle('insert',on)},trip,prepared)
   }
   function end(switching=false,retryActor=null){

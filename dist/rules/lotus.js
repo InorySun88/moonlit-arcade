@@ -93,11 +93,7 @@ export function castLotus(s,m,p,strike){
   if(p.casts==null)return strike()
   let cast=0
   for(let i=1;i<=p.casts;i++){
-    if(b.enemies[b.enemyIndex].hp<=0){
-      const next=b.enemies.findIndex(e=>e.hp>0)
-      if(next<0)break
-      G.selectEnemy(s,next)
-    }
+    if(!G.attackable(b,b.enemies[b.enemyIndex]))break
     const hot=b.heat>=50
     if(!p.as&&!p.choice?.borrowed&&!p.openingBlade){
       if(p.vent){
@@ -116,7 +112,7 @@ export function castLotus(s,m,p,strike){
       for(const e of formation)if(e.hp>0)e.lotusSeeds=sow(e,1)
     }
   }
-  // A lethal hit can end a wave before the predicted overheat.
+  // Only a genuine payment shortfall can truncate the committed cast sequence.
   if(cast<p.casts){
     p.casts=p.hits=cast
     p.note=(m.all?'全体':'单体')+cast+'击'

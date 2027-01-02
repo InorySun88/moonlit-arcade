@@ -225,14 +225,14 @@ function arm(s,ctx,d){
 }
 function hit(s,ctx,e){
   const b=s.battle
-  if(ctx.shadow||ctx.source!=='player'||!ctx.weaponHit||!e.final||!copies(b).length)return 0
+  if(ctx.shadow||ctx.source!=='player'||!ctx.weaponHit||!e.final&&!e.overkill||!copies(b).length)return 0
   let dealt=0
   for(const id of ctx.syncIds||[]){
-    const unit=living(b,e.target)
+    const unit=b.enemies.find(t=>t.instanceId===e.target&&G.attackable(b,t))
     if(!unit)break
-    if(b.enemies[b.enemyIndex]!==unit)G.selectEnemy(s,b.enemies.indexOf(unit))
+    if(b.enemies[b.enemyIndex]!==unit&&!G.selectAttackTarget(s,b.enemies.indexOf(unit)))break
     const fixed=Math.round(e.final*.8)
-    if(fixed>0)dealt+=G.damageEnemy(s,fixed,'physical',{source:'player',card:ctx.card,shadow:id,weaponHit:true,hit:e.hit,hits:ctx.hits,fixed})
+    if(fixed>0||!unit.hp)dealt+=G.damageEnemy(s,fixed,'physical',{source:'player',card:ctx.card,shadow:id,weaponHit:true,hit:e.hit,hits:ctx.hits,fixed})
   }
   return dealt
 }

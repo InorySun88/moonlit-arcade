@@ -108,13 +108,70 @@ if(runtime){
     arts_sleight_6:[6],arts_sleight_9:range(2,9)
   }))for(const n of counts)add(name,n)
 }
+const played=new Set()
+if(!only||only==='daggers'){
+  const [,c]=clips.find(([,c])=>c.id==='arts_swarm_10')
+  assert(c.stage.routine.burial)
+  assert.equal(c.span,10)
+  assert.deepEqual(c.hits.map(h=>Math.round(h.at*30)),[113,126,142,155,165,174,182,191,240,242])
+  let echoes
+  for(let n=1;n<=5;n++){
+    const demo=practice(rules,'daggers'),action={type:'play',index:disciplines.swarm.cards.indexOf(c.id)}
+    demo.choose('swarm')
+    Object.assign(demo.state.battle,{sun:100,moon:100})
+    let ward=n===4?9999:0
+    if(ward)Object.assign(demo.state.battle.enemies[0],{violet:ward,stage:{id:'test',buff:{}}})
+    for(let i=0;i<n;i++)G.mirror.summon(demo.state)
+    const r=demo.dispatch(action)
+    assert(r.ok,r.reason)
+    const sync=cues(r.events,action,false).find(clip=>clip.id===c.id)
+    assert.equal(sync.span,c.span)
+    const hits=sync.impacts
+    assert.deepEqual(sync.hits.map(h=>h.at),c.hits.map(h=>h.at))
+    assert.equal(hits.length,10*(1+n))
+    for(const [i,h] of hits.entries()){
+      assert.equal(h.combo,i+1)
+      if(ward)assert.equal(h.violetLeft,ward-=h.violet)
+      if(i)assert(Math.round(h.at*30)>Math.round(hits[i-1].at*30),'separate damage numbers on the 30 fps clock')
+    }
+    for(const lead of sync.hits){
+      const row=hits.filter(h=>h.step===lead.step)
+      assert.deepEqual(row.map(h=>h.shadowIndex||0),Array.from({length:n+1},(_,i)=>i))
+      assert(row.slice(1).every(h=>h.final===Math.round(lead.final*.8)))
+    }
+    echoes=hits.filter(h=>h.shadowIndex).map(h=>({frame:Math.round(h.at*30),step:h.step,shadowIndex:h.shadowIndex}))
+  }
+  if(runtime){
+    const {createBurial}=await import('./dist/burial.js')
+    const {default:data}=await import('./dist/burial-motion.js')
+    const shot=createBurial(hero.root.getObjectByName('YinlingRig').parent,undefined,5,echoes)
+    const traces=[data.lead,data.twin].map(track=>new Float32Array(Uint8Array.from(atob(track[2]),c=>c.charCodeAt(0)).buffer))
+    for(let f=0;f<=300;f++){
+      shot.draw(f,{copies:1})
+      for(const [n,actor] of [shot.heroine,shot.ghosts[0]].entries())if(actor.root.visible)
+        for(const [hand,grip] of actor.grips.entries())
+          assert(grip.position.distanceTo(v.fromArray(traces[n],18*f+hand*6))<.0001,'蝶葬 blade trace matches hand at '+f)
+    }
+    for(let f=0;f<=300;f++){
+      shot.draw(f,{copies:5})
+      for(const image of shot.ghosts)if(image.root.visible)
+        for(const [hand,grip] of image.grips.entries())
+          assert(grip.position.distanceTo(v.fromArray(image.trace,18*f+hand*6))<.0001,'shadow blade matches hand at '+f)
+    }
+    shot.draw(48,{copies:0})
+    assert(shot.ghosts.every(g=>!g.root.visible&&g.grips.every(h=>!h.visible)))
+    // The full shot replaces the old, shorter GLB take for this card.
+    assert(!steps(c,c.impact,null,hero).strikeClip)
+    played.add(c.id)
+    shot.dispose()
+  }
+}
 const reaches={katana:1.6,daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398}
 const grips={spear:[-20,162],hammer:[-20,84],greatsword:[-20,145]}
 const worst={},note=(family,key,value,name)=>{
   const w=(worst[family]??={})
   if(!w[key]||value>w[key][0])w[key]=[+value.toFixed(3),name]
 }
-const played=new Set()
 let frames=0
 for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [reaches[c.family]||0,2.9]){
   const {family}=c,name=`${school}/${c.id}${c.form?'#'+c.form:''} ${c.move}`,landing=c.ranged?2.9:reaches[family]
@@ -132,7 +189,7 @@ for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [r
       assert.deepEqual(c.hits.map(h=>[h.type,h.target,h.hit]),plain.hits.map(h=>[h.type,h.target,h.hit]),name+' keeps the rules\' hits')
       assert(c.hits.every((h,i)=>h.at>0&&(!i||h.at>=c.hits[i-1].at)),name+' hits land in order')
       assert(c.impact===c.hits[0].at&&c.last===c.hits.at(-1).at&&c.span>c.last,name+' ends after its last hit')
-      assert(c.span<=(c.ultimate?5.2:c.stage.marks.length>1?3.2:1.75),name+' takes too long '+c.span)
+      assert(c.span<=(c.stage.routine.burial?10:c.ultimate?5.2:c.stage.marks.length>1?3.2:1.75),name+' takes too long '+c.span)
       for(const [k,rows] of [...Object.entries(c.stage.go),...Object.entries(c.stage.cam)])
         assert(rows.every(([t,v],i)=>Number.isFinite(t+v)&&(!i||t>=rows[i-1][0])),name+' channel '+k)
       for(const t of [0,c.span]){

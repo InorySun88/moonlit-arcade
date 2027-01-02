@@ -1,6 +1,7 @@
 // Exercise the real transfer event and presentation clock; no new damage or aim events.
 import assert from 'node:assert/strict'
-export function checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,motion,noop}){
+import {setImmediate as yieldBetweenCases} from 'node:timers/promises'
+export async function checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,motion,noop}){
   const {scene,hero,camera,duel}=theatre
   const families=['katana','daggers','greatsword','hammer','spear','whip','special']
   const cue=(from,to,id='link_weapon_bow',event=true)=>cues([{type:'card-start',id,name:id,source:'player',targetSide:'self',targets:[]},
@@ -124,6 +125,7 @@ export function checkBowSwap({G,cues,createJourney,world,buildMap,area,theatre,m
       assert(!none.hopTo&&none.hits.length===0&&flat(here,hero.root.position)<.05)
     }
     duel.close()
+    await yieldBetweenCases()
   }
   if(duel.shoulder!==view)duel.switchView();motion.checked=priorMotion
   if(process.argv.includes('--report'))console.log('switch → bow before draw:',runs)

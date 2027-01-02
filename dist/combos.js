@@ -360,7 +360,7 @@ export function plan(s,d,i,choice,source='player'){
     const at=view.battle.hand.indexOf(d.id)
     if(at<0)return {invalid:'盈袖已离开手牌'}
     view.battle.hand.splice(at,1)
-    resolve(view,d,{card:d,source:'player',damage:0},{...p,batch})
+    G.attackSequence(view,()=>resolve(view,d,{card:d,source:'player',damage:0},{...p,batch}))
     if(batch.prompt)return {...p,choosing:true,prompt:batch.prompt,invalid:'请完成盈袖的选择'}
     if(batch.invalid||batch.at!==path.length)return {invalid:'盈袖的发动顺序已改变'}
     p.batch={path,at:0}
@@ -583,11 +583,7 @@ function lanterns(s,parent,sides){
   const b=s.battle,order=sides.flatMap(side=>arsenal.borrow(s,side))
   note(b,'lanterns','万灯 · '+order.map(id=>cards[id].name).join('、'),{sides,order})
   for(const id of order){
-    if(!enemy(b).hp){
-      const next=b.enemies.findIndex(e=>e.hp>0)
-      if(next<0)break
-      G.selectEnemy(s,next)
-    }
+    if(!G.attackable(b,enemy(b)))break
     const d={...G.definition(s,id),origin:id},p=planMove(s,d,d,{source:d,borrowed:true},0)
     const ctx={card:d,source:'player',damage:0,borrowed:true}
     b.resolvingCard=id
@@ -635,10 +631,7 @@ function sleeve(s,parent,batch){
   }
   for(const id of order){
     const d=G.definition(s,id),m=d.move
-    if(!enemy(b).hp){
-      const next=b.enemies.findIndex(e=>e.hp>0)
-      if(next>=0)G.selectEnemy(s,next)
-    }
+
     let pick={source:d}
     const lock=gaugeLock(b,m)
     if(m.offering&&!lock){
@@ -650,7 +643,7 @@ function sleeve(s,parent,batch){
       }
     }
     const quote=fee(b,d)
-    const fizzle=!!(pick.reason||quote.mode==='vent'&&quote.amount>available(b)||lock||m.power&&!enemy(b).hp)
+    const fizzle=!!(pick.reason||quote.mode==='vent'&&quote.amount>available(b)||lock||m.power&&!G.attackable(b,enemy(b)))
     const p=planMove(s,d,d,{...pick,source:d,sleeve:true,fizzle})
     p.batch=batch
     const ctx={card:d,source:'player',damage:0,fromSleeve:true}
@@ -715,14 +708,15 @@ function applyMove(s,d,ctx,p){
     // Who the card itself hit, before anything it throws. A blow that lands on nobody throws nothing
     // after it, unless the rule says its strikes fly on every attack.
     const main=arts.tally(b.events.slice(from),d.id),struck=p.art&&!echo?arts.strikes(s,d,p,ctx,main):[]
-    const hits=b.events.slice(from).filter(e=>e.type==='damage'&&e.skillId===d.id)
+    const contacts=b.events.slice(from).filter(e=>e.type==='damage'&&e.skillId===d.id)
+    const hits=contacts.filter(e=>!e.overkill)
     const landed=new Set(hits.map(e=>e.target))
     if(m.sword)ctx.swordSlam=hits.some(h=>h.slam)
     if(m.burial&&!echo&&!p.as&&foe.hp<=0&&landed.has(foe.instanceId)){
       p.returns=true
-      p.note='蝶葬 · '+hits.length+'击 · 击杀回手'
+      p.note='蝶葬 · '+contacts.filter(e=>!e.shadow).length+'击 · 击杀回手'
     }
-    if(p.finalPower&&!hits.some(e=>e.hit===4)){
+    if(p.finalPower&&!contacts.some(e=>e.hit===4)){
       p.boosted=false
       p.finalPower=0
       p.hits=m.hits
@@ -850,11 +844,7 @@ function pursue(s,held,ctx){
   const b=s.battle
   if(!held?.length)return
   const target=()=>{
-    if(enemy(b).hp>0)return enemy(b)
-    const next=b.enemies.findIndex(e=>e.hp>0)
-    if(next<0)return
-    G.selectEnemy(s,next)
-    return enemy(b)
+    return enemy(b).hp>0?enemy(b):null
   }
   if(!target())return
   if(enemy(b).airborne){

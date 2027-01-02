@@ -151,4 +151,39 @@ for(const mode of ['challenge','all-cards']){
   a.returns.forEach((x,i)=>{const y=b.returns[i];comparable(x,y);assert.equal(x.footprints,y.footprints);assert(x.camera.distanceTo(y.camera)<1e-6&&dq(x.rotation,y.rotation)<1e-6&&Math.abs(x.fov-y.fov)<1e-6)})
   console.log(mode,'actual bow link/shot and low backstep fully resolved; no extra hit, hop or save')
 }
+// The newly shipped dedicated 蝶葬 film owns a separate visible rig. Even a
+// legal preselected/manual neighbor cannot use its hidden field pose as a
+// predecessor. Native rules and the individual #663 shadow numbers still run.
+{
+  const j=createJourney(world,buildMap(area),null,221,'all-cards');j.begin()
+  const s=j.state;G.awardXP(s,1e7)
+  assert(G.dispatch(s,{type:'armWeapon',family:'daggers'}).ok)
+  assert(G.dispatch(s,{type:'katanaPreset',family:'daggers',key:'swarm'}).ok)
+  assert(G.startBattle(s,{zone:0,node:4,type:'战斗',monsters:['court_thread','court_tide']}).ok)
+  const b=s.battle;b.enemies.forEach(e=>e.hp=e.maxhp=1e6);G.loadEnemy(s,0)
+  Object.assign(b,{heat:95,heatCap:300,sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn});G.mirror.summon(s)
+  b.draw.push(...b.hand.splice(0));const ids=['weapon_daggers','arts_swarm_10','weapon_daggers']
+  for(const id of ids){const index=b.draw.findIndex(u=>G.katana.origin(s,u)===id);assert(index>=0);b.hand.push(b.draw.splice(index,1)[0])}
+  let cut,frame=0,contacts=[],expected=[],centers=0,numberFrames=0;const startCarry=carryStarts
+  const canonical=h=>[h.target,h.hit,h.shadow??null,h.hp,h.shield??0,h.violet??0]
+  const hud=new Proxy({beat(c){if(c.kind==='strike'&&c.id===ids[1])cut=c},hit(h,p,pov,burial,center){
+    if(h.type!=='damage'||h.target==='player')return
+    contacts.push(canonical(h));if(burial||h.shadow){assert(center(h.target,new T.Vector3(),new T.Vector3()),'same actor owns the visible number anchor');centers++}
+  },numberFrame(center){assert.equal(typeof center,'function');numberFrames++}},{get:(o,k)=>o[k]??noop})
+  d.begin(hud,j);d.skip()
+  for(const id of ids){
+    const index=b.hand.findIndex(u=>G.katana.origin(s,u)===id),a={type:'play',index},manual={battle:b,turn:b.turn,wave:b.wave}
+    assert(index>=0&&G.cardReason(s,index)==='',id+' native card stays legal')
+    const r=j.dispatch(a);assert(r.ok,r.reason);expected.push(...r.events.filter(h=>h.type==='damage'&&h.target!=='player').map(canonical))
+    d.run(r.events,a,manual)
+    if(id===ids[1]){assert(cut?.loadingBurial,'actual dedicated film loading');await cut.loadingBurial;assert(cut.burial,'actual dedicated rig active')}
+    for(let f=0;d.locked&&f<1800;f++)d.update(++frame/60,1/60)
+    assert(!d.locked,'manual cinematic/ordinary hand releases exactly once')
+  }
+  assert.equal(carryStarts,startCarry,'never carry a hidden field pose into or out of the dedicated film')
+  assert(centers>=10&&numberFrames>300,'new separate shadow contacts still resolve at real recipient marks')
+  assert.deepEqual(contacts.map(x=>JSON.stringify(x)).sort(),expected.map(x=>JSON.stringify(x)).sort(),'exact original paid contacts, no additional settlement')
+  d.close();j.suspend()
+  console.log('Native 蝶葬 manual boundary: actual separate rig, no hidden-pose blend, all original paid/anchored contacts preserved.')
+}
 console.log('Native manual carry: both modes, immediate/late choice, Skip, switch to bow, exact contact/rules/save and R7 backstep parity.')

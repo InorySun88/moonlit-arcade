@@ -158,10 +158,7 @@ export function before(s,d,ctx,p){
 function returnHand(s,from,id,p){if(take(s,from,id,'hand')){game().mirror.trim(s);p.recovered=true}}
 function direct(s,d,ctx,p,power,hits,mode,priorOverflow=overflow(s.battle)){
   const b=s.battle
-  if(!b.enemies[b.enemyIndex]?.hp){
-    const at=b.enemies.findIndex(e=>e.hp>0);if(at<0)return
-    game().selectEnemy(s,at)
-  }
+  if(!game().attackable(b,b.enemies[b.enemyIndex]))return
   const child={card:d,source:ctx.source||'player',damage:0,weaponHit:true,swordReaction:true,swordOverflow:priorOverflow}
   game().startCard(s,d,{targetMode:mode},0)
   Object.assign(b.events.at(-1),{swordReaction:true})

@@ -78,6 +78,17 @@ for(const mode of modes){
     const deck=[double,double,double,dawn,dawn,crescent,crescent,wing,wing,ramp,ramp,stone,stone,offer,offer,link,link,gate,gate,gate]
     if(mode==='challenge')for(const id of new Set(deck)){const missing=deck.filter(n=>n===id).length-(s.souls.red[id]||0);if(missing>0)ok(G.grantCard(s,id,missing))}
     ok(G.dispatch(s,{type:'weaponDeck',family:'daggers',cards:deck}))
+    // Model legally owned extra cards and use the actual deck editor/validator.
+    const contract='boss_lord_0',summon='boss_secret_0_0'
+    for(const id of [contract,summon]){
+      if(!s.bossCopies[id])ok(G.grantCard(s,id))
+      if(!s.extraDeck.includes(id))ok(G.dispatch(s,{type:'extraDeck',id,delta:1}))
+    }
+    for(const [id,n] of Object.entries(G.definition(s,summon).startingOwned)){
+      const missing=n-(s.summonOwned[summon]?.[id]||0)
+      if(missing>0)ok(G.grantCard(s,id,missing))
+    }
+    ok(G.dispatch(s,{type:'fillSummon',bossId:summon}))
     const b=start(s,'daggers')
     const held=(s,id)=>s.battle.hand.find(u=>G.katana.origin(s,u)===id)||A.seek(s,d=>d.origin===id,{recover:true})
     const use=(s,id)=>ok(cast(s,held(s,id)))
@@ -95,8 +106,60 @@ for(const mode of modes){
       assert.deepEqual([x.battle.sun,x.battle.moon,...buffs(x.battle),!!x.battle.butterflyChain],
         id?[0,0,true,true,false]:[100,100,false,false,false],mode+' before chain')
     }
+    const ordinary=clone(s)
     use(s,ramp);use(s,wing)
     assert.deepEqual([b.sun,b.moon,...buffs(b),b.heat,b.heatUsed,!!b.butterflyChain],[100,100,true,true,25,25,true])
+    // Non-hand extra cards must commit the same break; inspection and all
+    // admission failures leave the entire active battle unchanged.
+    const shadow=v=>[v.sun,v.moon,...buffs(v),!!v.butterflyChain]
+    const full=[100,100,true,true,true],empty=[0,0,false,false,false]
+    const attempted=(state,id)=>G.dispatch(state,{type:'bossCard',id})
+    const denied=(mutate,id)=>{
+      const x=clone(s);mutate(x);const before=JSON.stringify(x)
+      assert(G.extraReason(x,id));assert(!attempted(x,id).ok)
+      assert.equal(JSON.stringify(x),before)
+      assert.deepEqual(shadow(x.battle),full)
+    }
+    denied(x=>{x.extraDeck=x.extraDeck.filter(k=>k!==contract)},contract)
+    denied(x=>{x.battle.cardsPlayed=0},contract)
+    denied(x=>{x.battle.bossUsed={[contract]:x.extraDeck.filter(k=>k===contract).length}},contract)
+    denied(x=>{x.battle.heat=x.battle.heatCap},contract)
+    denied(x=>{x.battle.resolving=true},contract)
+    denied(x=>{x.battle.enemies.forEach(e=>e.hp=0)},contract)
+    denied(x=>{x.summonDecks[summon]=[]},summon)
+    for(const id of [contract,summon]){
+      const x=clone(s),v=x.battle;const before=JSON.stringify(x),turn=v.turn
+      assert.equal(G.extraReason(x,id),'')
+      assert.equal(JSON.stringify(x),before,'extra preview is not a commit')
+      const at=v.events.length
+      // A real physical extra card commits immediately before its receipt.
+      ok(attempted(x,id))
+      assert.deepEqual(shadow(v),empty,mode+' '+id)
+      assert.equal(v.turn,turn)
+      const events=v.events.slice(at),ctx=events.find(e=>e.type==='card-start'&&e.id===id)
+      assert(ctx&&ctx.instanceId===id)
+      if(id===contract){
+        assert(events.some(e=>e.type==='damage'&&e.source===id&&e.final>0))
+        assert(v.excluded.includes(id))
+      }else{
+        assert.equal(v.summon.id,id);assert(v.summon.frozen.excluded.includes(id))
+        assert(events.some(e=>e.type==='summon'&&e.id===id))
+        ok(G.dispatch(x,{type:'dismissSummon'}))
+        assert(!v.summon);assert.deepEqual(shadow(v),empty)
+        assert.equal(v.turn,turn);assert(v.excluded.includes(id))
+      }
+      const locked=held(x,wing)
+      assert(G.cardReason(x,x.battle.hand.indexOf(locked)),mode+' old full-slot admission must not survive extra card')
+      const used=JSON.stringify(x)
+      assert(!attempted(x,id).ok);assert.equal(JSON.stringify(x),used)
+    }
+    // Before any real Butterfly has been used, an extra card is not a turn
+    // end and must retain both of the naturally earned ordinary school buffs.
+    ok(attempted(ordinary,contract));assert.deepEqual(shadow(ordinary.battle),[100,100,true,true,false])
+    // Ordinary non-card menu actions are not a next card.
+    const potion=clone(s);potion.hp=Math.max(1,potion.maxhp-100);potion.potions=1
+    ok(G.dispatch(potion,{type:'potion'}));assert.deepEqual(shadow(potion.battle),full)
+    console.log(mode+': real extra-deck contract and summon, dismissal, unavailable/overheated/invalid input, ordinary pre-chain and non-card potion.')
     const invalid=held(s,crescent),raw=JSON.stringify(s)
     assert.match(G.cardReason(s,b.hand.indexOf(invalid)),/排热/);assert(!cast(s,invalid).ok);assert.equal(JSON.stringify(s),raw)
     const offering=held(s,offer),before=JSON.stringify(s)
@@ -317,16 +380,19 @@ if(process.argv[2]==='--browser'){
         const bars=page.locator('#resources .shadowGauges [role=meter]')
         const read=()=>bars.evaluateAll(a=>a.map(e=>Number(e.getAttribute('aria-valuenow'))))
         await bars.first().waitFor();assert.deepEqual(await read(),[100,100])
-        for(const [name,expected] of [['绯翅',[100,100]],['翼展',[100,100]],['映轮',[25,25]]]){
-          const card=page.locator('#hand [data-name="'+name+'"]').first()
+        for(const [name,expected,extra] of [['绯翅',[100,100]],['翼展',[100,100]],['Boss契约',[0,0],true],['映轮',[25,25]]]){
+          const selector=extra?'#remedies [data-act="bossCard boss_lord_0"]':'#hand [data-name="'+name+'"]'
+          const card=page.locator(selector).first()
           await page.waitForFunction(()=>!document.querySelector('#battle')?.classList.contains('busy'),null,{timeout:90000})
-          console.log(f.mode,'before',name,await read());const before=await card.getAttribute('data-i');assert(before!==null)
+          console.log(f.mode,'before',name,await read())
+          assert.notEqual(await card.getAttribute('aria-disabled'),'true')
+          assert.notEqual(await card.getAttribute(extra?'data-act':'data-i'),null)
           await card.click()
-          await page.waitForFunction(name=>{
+          await page.waitForFunction(selector=>{
             const b=document.querySelector('#battle')
-            return b?.classList.contains('busy')||!document.querySelector('#hand [data-name="'+name+'"]')||
+            return b?.classList.contains('busy')||!document.querySelector(selector)||
               [...document.querySelectorAll('#resources .shadowGauges [role=meter]')].some(e=>Number(e.getAttribute('aria-valuenow'))<100)
-          },name,{timeout:15000})
+          },selector,{timeout:15000})
           await page.waitForFunction(()=>!document.querySelector('#battle')?.classList.contains('busy'),null,{timeout:90000})
           assert.deepEqual(await read(),expected,f.mode+' '+name)
           if(process.env.SHADOW_QA_DIR){
@@ -337,7 +403,7 @@ if(process.argv[2]==='--browser'){
           }
         }
         assert.equal(await page.evaluate(key=>localStorage.getItem(key),f.key),f.raw,'no mid-battle storage write')
-        console.log(f.mode+': played real 绯翅 → 翼展 → 映轮 on the HUD: 100/100 → 100/100 → 25/25; unchanged checkpoint.')
+        console.log(f.mode+': played real 绯翅 → 翼展 → Boss契约 → 映轮 on the HUD: 100/100 → 100/100 → 0/0 → 25/25; unchanged checkpoint.')
       }finally{await page.close()}
     }
     for(const f of selected?[]:fixtures){

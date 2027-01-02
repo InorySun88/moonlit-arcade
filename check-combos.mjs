@@ -111,7 +111,7 @@ for(const id of all){
   }
   if(['twilight','sleight','swarm'].includes(m.school)){
     assert.deepEqual([d.cost,d.gate,d.heat],[0,0,m.heat]);assert.equal(!!m.use,m.school==='sleight')
-    const cost=m.spendBoth?'结算后日影−'+m.spendBoth[0]+'／月影−'+m.spendBoth[1]:m.shadowDouble?'无费用':m.use?'排热'+m.use+'%':'升温'+m.heat+'%'
+    const cost=m.school==='swarm'?'无费用':m.use?'排热'+m.use+'%':'升温'+m.heat+'%'
     assert(rule.label.endsWith(cost),id);continue
   }
   assert(d.heat===m.heat&&(m.copy||m.reflect||m.power&&!m.use&&(!m.finish||m.finish==='fixed')?d.heat>0:d.heat===0),id)
@@ -538,7 +538,7 @@ for(const key of schools){
   assert.equal(b.turn,1)
   const strikes=b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id&&e.source==='player'&&!e.shadow&&!e.follow)
   if(key==='swarm'){
-    assert.deepEqual([strikes.length,b.sun,b.moon,b.heat,b.heatUsed],[0,0,0,89,35])
+    assert.deepEqual([strikes.length,b.sun,b.moon,b.heat,b.heatUsed],[0,100,100,89,35])
     assert.equal(b.events.find(e=>e.type==='lanterns').order.length,10)
     assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
     continue
@@ -669,7 +669,7 @@ for(const key of [...schools,...keys]){
         const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,used=b.heatUsed,cap=b.heatCap,scale=b.scale,hits=b.comboHits
         const mirrorCount=b.clones?.length||0
         const vent=G.combos.venting(b,d),sun=b.sun,moon=b.moon,bright=G.combos.sunlit(b),cold=G.combos.moonlit(b),doubling=b.shadowDouble
-        const refund=!!G.combos.plan(s,d,idx).art?.refund
+        const chain=!!b.butterflyChain,refund=!!G.combos.plan(s,d,idx).art?.refund
         route.push(d.origin)
         const res=G.playCard(s,idx)
         assert(res.ok,d.name+' '+res.reason)
@@ -677,7 +677,7 @@ for(const key of [...schools,...keys]){
           transfers++
           assert.notEqual(b.arm,prev)
           assert.deepEqual([b.sun,b.moon,b.shadowDouble],[0,0,false],d.name)
-          if(b.turn===round)assert.deepEqual([G.combos.sunlit(b),G.combos.moonlit(b)],[bright,cold],d.name)
+          if(b.turn===round)assert.deepEqual([G.combos.sunlit(b),G.combos.moonlit(b)],chain?[false,false]:[bright,cold],d.name)
           // A switch carries earned shadows through the turn, but is not an attack.
           assert.equal(b.turn,round,d.name)
           assert.equal(b.clones?.length||0,mirrorCount)
@@ -687,7 +687,7 @@ for(const key of [...schools,...keys]){
         }else if(d.move?.finish==='lanterns'){
           const events=b.events.slice(n),order=events.find(e=>e.type==='lanterns').order
           assert(bright&&cold);assert.equal(order.length,10)
-          if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,0,0])
+          if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,100,100])
           finished=events.some(e=>e.type==='damage'&&order.includes(e.skillOrigin)&&e.final>0)
         }else if(d.move?.power){
           const events=b.events.slice(n)
@@ -696,7 +696,7 @@ for(const key of [...schools,...keys]){
             events.some(e=>e.type==='damage'&&e.source==='player'&&!e.shadow&&e.skillOrigin==='katana_lotus_crown'&&(e.hp>0||e.violet>0))
           if(d.move.drop&&ready){
             assert(moon>0)
-            if(b.turn===round)assert.equal(b.moon,0)
+            if(b.turn===round)assert.equal(b.moon,Math.min(100,moon+d.move.use*(doubling?2:1)))
             finished=landed
           }else if(d.move.finish){
             if(b.turn!==round)assert(b.events.slice(n).some(e=>e.type==='boss-phase'),'only a boss transition may take the turn')
@@ -725,7 +725,7 @@ for(const key of [...schools,...keys]){
               assert.deepEqual([b.heat,b.heatUsed],[expected,used],d.name)
             }
             // A retained dagger card cannot charge the gauge from another weapon.
-            if(d.move.sea&&b.turn===round)assert.equal(b.sun,prev==='daggers'?Math.min(100,sun+(doubling?40:20)):sun)
+            if(d.move.sea&&b.turn===round)assert.equal(b.sun,prev==='daggers'?Math.min(100,(chain?0:sun)+(doubling?40:20)):sun)
             finished=landed
           }else if(landed){
             if(transfers)after++

@@ -35,7 +35,11 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
         const d=cards[id]
         assert.equal(cardRule(d).chain,'')
         if(['twilight','sleight','swarm'].includes(k)){
-          assert.match(d.desc,k==='twilight'?/升温.*日影/:k==='sleight'?/排热.*月影/:d.move.shadowDouble?/自由辅助/:/日炎和月华同时生效/)
+          const [common,school,card]=d.desc.split('\n')
+          assert.match(common,/① .*各100点封顶.*换武清槽.*状态仍到本回合结束/)
+          assert.equal(school,'② '+disciplines[k].rule)
+          assert.match(school,k==='twilight'?/升温.*日影/:k==='sleight'?/排热.*月影/:/均为100.*日炎、月华同时生效.*映轮不是绯蝶牌/)
+          assert.match(card,d.move.shadowDouble?/^③ 双刀自由辅助/:/^③ .+/)
           continue
         }
         if(['oboro','lotus','mirror'].includes(k)){

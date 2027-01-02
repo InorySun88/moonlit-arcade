@@ -651,6 +651,8 @@ H.playCard=(s,index,choice)=>resolveCard(s,index,choice);
 function resolveCard(s,index,choice,settle=afterAction,source='player'){const reason=G.cardReason(s,index);if(reason)return no(reason);const b=s.battle,id=b.hand[index],d=definition(s,id),previous=b.previousCard;const cost=G.cardCost(s,id);
  const eventStart=b.events.length,planned=d.move||d.link?G.combos.plan(s,d,index,choice,source):null;
  if(planned?.invalid)return no(planned.invalid);
+ // All gates and choices passed: commit once, never while inspecting a card.
+ if(source==='player')G.combos.commitShadow(b,d);
  b.hand.splice(index,1);b.energy-=cost;b.resolving=true;b.resolvingCard=id;const ctx={card:d,source,damage:0};
  startCard(s,d,planned,cost);
  if(source!=='player')b.events.at(-1).source=source;

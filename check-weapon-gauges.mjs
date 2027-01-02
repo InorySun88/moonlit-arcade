@@ -58,7 +58,7 @@ function start(s,f){
   return s.battle
 }
 let pairs=0
-const fixtures=[]
+const fixtures=[],chainFixtures=[]
 for(const mode of modes){
   const storage=store(),j=journey(mode,storage);j.begin()
   if(mode==='challenge'){
@@ -69,6 +69,48 @@ for(const mode of modes){
   }
   unlock(j)
   const base=clone(j.state)
+  // Both campaigns: use a legal owned deck, real physical UIDs and production
+  // dispatch. The forks differ only in the action following the double-full state.
+  {
+    const s=clone(base)
+    ok(G.dispatch(s,{type:'armWeapon',family:'daggers'}))
+    const wing='arts_swarm_6',offer=catalog.arsenal.styles.twilight.cards[1],link='link_weapon_katana'
+    const deck=[double,double,double,dawn,dawn,crescent,crescent,wing,wing,ramp,ramp,stone,stone,offer,offer,link,link,gate,gate,gate]
+    if(mode==='challenge')for(const id of new Set(deck)){const missing=deck.filter(n=>n===id).length-(s.souls.red[id]||0);if(missing>0)ok(G.grantCard(s,id,missing))}
+    ok(G.dispatch(s,{type:'weaponDeck',family:'daggers',cards:deck}))
+    const b=start(s,'daggers')
+    const held=(s,id)=>s.battle.hand.find(u=>G.katana.origin(s,u)===id)||A.seek(s,d=>d.origin===id,{recover:true})
+    const use=(s,id)=>ok(cast(s,held(s,id)))
+    for(const id of [double,double,double,dawn,crescent])use(s,id)
+    assert.deepEqual([b.sun,b.moon,...buffs(b),!!b.butterflyChain],[100,100,true,true,false])
+    if(process.argv.includes('--browser')){
+      const preview=clone(s)
+      for(const id of [ramp,wing,double])assert(held(preview,id))
+      const raw=legacyBattleFixture(storage.getItem(saveSlot(mode)),preview)
+      chainFixtures.push({mode,key:saveSlot(mode),raw})
+    }
+    for(const id of [null,link]){
+      const x=clone(s)
+      if(id)use(x,id);else ok(G.endTurn(x))
+      assert.deepEqual([x.battle.sun,x.battle.moon,...buffs(x.battle),!!x.battle.butterflyChain],
+        id?[0,0,true,true,false]:[100,100,false,false,false],mode+' before chain')
+    }
+    use(s,ramp);use(s,wing)
+    assert.deepEqual([b.sun,b.moon,...buffs(b),b.heat,b.heatUsed,!!b.butterflyChain],[100,100,true,true,25,25,true])
+    const invalid=held(s,crescent),raw=JSON.stringify(s)
+    assert.match(G.cardReason(s,b.hand.indexOf(invalid)),/排热/);assert(!cast(s,invalid).ok);assert.equal(JSON.stringify(s),raw)
+    const offering=held(s,offer),before=JSON.stringify(s)
+    assert(!cast(s,offering,[offering]).ok);assert.equal(JSON.stringify(s),before,'invalid discard keeps chain')
+    for(const [id,expected] of [[dawn,[50,0]],[double,[25,25]],[link,[0,0]],[null,[0,0]]]){
+      const x=clone(s)
+      if(id){const uid=held(x,id),before=JSON.stringify(x),p=plan(x,uid);assert.equal(JSON.stringify(x),before,'lookahead is not a commit')
+        if(id!==link)assert.deepEqual([p.sun,p.moon],expected)
+        ok(cast(x,uid))
+      }else ok(G.endTurn(x))
+      assert.deepEqual([x.battle.sun,x.battle.moon,...buffs(x.battle),!!x.battle.butterflyChain],[...expected,false,false,false],mode+': '+id)
+    }
+  }
+
   for(const from of families)for(const to of families){
     if(from===to)continue
     const s=clone(base),b=start(s,from)
@@ -197,7 +239,7 @@ for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_r
   b.sparring='infinite';Object.assign(s,{atk:100,crit:0})
   const drawn=id=>{const at=b.hand.findIndex(uid=>G.katana.origin(s,uid)===id);assert(at>=0,id);ok(G.dispatch(s,{type:'play',index:at}))}
   for(const id of [double,dawn,double,gate,stone,bank])drawn(id)
-  assert.deepEqual([b.heat,b.sun,b.moon,b.obsidian,b.sunAttack.percent,G.actorAtk(s)],[60,0,100,25,100,225])
+  assert.deepEqual([b.heat,b.sun,b.moon,b.obsidian,b.sunAttack.percent,G.actorAtk(s)],[60,100,100,25,100,225])
   drawn(link);assert.deepEqual(meters(b),[0,0,false])
   assert.equal(G.actorAtk(s),225)
   const uid=b.hand.find((id,i)=>{
@@ -256,9 +298,49 @@ if(process.argv[2]==='--browser'){
   const origin=new URL(process.argv[3])
   assert(['localhost','127.0.0.1','[::1]'].includes(origin.hostname))
   const {createRequire}=await import('node:module'),{chromium}=createRequire(import.meta.url)('playwright')
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--js-flags=--max-old-space-size=700','--renderer-process-limit=1','--in-process-gpu','--num-raster-threads=1','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']})
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-zygote','--disable-audio-output','--mute-audio','--js-flags=--max-old-space-size=448','--renderer-process-limit=1','--disable-background-networking','--disk-cache-size=0','--disable-gpu-shader-disk-cache','--num-raster-threads=1','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']})
   try{
-    for(const f of fixtures){
+    const selected=process.argv[4]
+    for(const f of chainFixtures.filter(f=>!selected||selected===f.mode)){
+      const page=await browser.newPage({viewport:{width:768,height:432},deviceScaleFactor:.65,serviceWorkers:'block',reducedMotion:'reduce'})
+      await page.route('**/*',r=>r.request().resourceType()==='media'||/\/(?:audio|music)\/(?!tracks\.js(?:$|\?))/.test(r.request().url())?r.abort():r.continue())
+      await page.addInitScript(({key,raw})=>{
+        if(!localStorage.getItem(key))localStorage.setItem(key,raw)
+        for(const C of [window.OscillatorNode,window.AudioBufferSourceNode])if(C)C.prototype.start=function(){}
+      },f)
+      try{
+        page.setDefaultTimeout(90000)
+        await page.goto(new URL('/?mode='+f.mode,origin).href,{waitUntil:'domcontentloaded'})
+        await page.locator('body.ready #play').waitFor()
+        await page.locator('#configBtn').click();await page.selectOption('#quality','0');await page.locator('#motion').setChecked(false);await page.locator('#resume').click()
+        await page.locator('#play').click()
+        const bars=page.locator('#resources .shadowGauges [role=meter]')
+        const read=()=>bars.evaluateAll(a=>a.map(e=>Number(e.getAttribute('aria-valuenow'))))
+        await bars.first().waitFor();assert.deepEqual(await read(),[100,100])
+        for(const [name,expected] of [['绯翅',[100,100]],['翼展',[100,100]],['映轮',[25,25]]]){
+          const card=page.locator('#hand [data-name="'+name+'"]').first()
+          await page.waitForFunction(()=>!document.querySelector('#battle')?.classList.contains('busy'),null,{timeout:90000})
+          console.log(f.mode,'before',name,await read());const before=await card.getAttribute('data-i');assert(before!==null)
+          await card.click()
+          await page.waitForFunction(name=>{
+            const b=document.querySelector('#battle')
+            return b?.classList.contains('busy')||!document.querySelector('#hand [data-name="'+name+'"]')||
+              [...document.querySelectorAll('#resources .shadowGauges [role=meter]')].some(e=>Number(e.getAttribute('aria-valuenow'))<100)
+          },name,{timeout:15000})
+          await page.waitForFunction(()=>!document.querySelector('#battle')?.classList.contains('busy'),null,{timeout:90000})
+          assert.deepEqual(await read(),expected,f.mode+' '+name)
+          if(process.env.SHADOW_QA_DIR){
+            const file=process.env.SHADOW_QA_DIR+'/'+f.mode+'-'+name
+            const hud=await page.locator('#resources').innerText()
+            fs.writeFileSync(file+'.json',JSON.stringify({name,slots:await read(),hud}))
+            await page.screenshot({path:file+'.jpg',type:'jpeg',quality:68,timeout:45000})
+          }
+        }
+        assert.equal(await page.evaluate(key=>localStorage.getItem(key),f.key),f.raw,'no mid-battle storage write')
+        console.log(f.mode+': played real 绯翅 → 翼展 → 映轮 on the HUD: 100/100 → 100/100 → 25/25; unchanged checkpoint.')
+      }finally{await page.close()}
+    }
+    for(const f of selected?[]:fixtures){
       const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:.65,isMobile:true,hasTouch:true,reducedMotion:'reduce'})
       page.setDefaultTimeout(90000)
       const errors=[];page.on('pageerror',e=>errors.push(e.message))

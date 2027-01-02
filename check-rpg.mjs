@@ -999,7 +999,7 @@ if(nextWard){
 }else assert.equal(charge.violet,0)
 duel.close()
 assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
-// Actual HUD effects: 天际 drains real HP before the fox raises its shield; recharge both slots for 翼展.
+// Actual HUD effects: 天际 drains real HP before the fox raises its shield; then chain directly into 翼展.
 const guard=newRun(12,null),bonuses=[],butterfly=[]
 guard.begin();assert(guard.dispatch({type:'armWeapon',family:'daggers'}).ok)
 assert(guard.dispatch({type:'katanaPreset',key:'swarm',family:'daggers'}).ok)
@@ -1010,7 +1010,7 @@ duel.skip()
 assert.match(G.cardReason(guard.state,choose(guard.state,disciplines.swarm.cards[2])),/日炎和月华/)
 Object.assign(guard.state.battle,{sun:100,moon:100,sunTurn:guard.state.battle.turn,moonTurn:guard.state.battle.turn,heat:60})
 guard.state.hp=50
-for(const id of [4,10,10,5].map(i=>disciplines.swarm.cards[i])){
+for(const id of [4,5].map(i=>disciplines.swarm.cards[i])){
   const play=act('play',choose(guard.state,id),guard)
   assert(play.ok,play.reason)
   duel.run(play.events,{type:'play'});idle()
@@ -1376,7 +1376,7 @@ const sunHand=disciplines.twilight.cards
 for(const index of [0,0,7,3])assert(drill.dispatch({type:'play',index}).ok)
 const sunBattle=drill.state.battle
 assert.deepEqual([sunBattle.heat,sunBattle.heatUsed,sunBattle.sun],[95,0,100])
-assert(G.combos.sunlit(sunBattle))
+assert(!G.combos.sunlit(sunBattle),'日海 loses both status stamps after its doubled hits; full raw meter stays')
 assert(drill.dispatch({type:'endTurn'}).ok)
 assert(!G.combos.sunlit(sunBattle)&&sunBattle.sun===100)
 assert.deepEqual([...sunBattle.hand],[...sunHand])

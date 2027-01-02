@@ -1,7 +1,7 @@
 import './party-assists.js'
 import {dealFlags} from './katana-book.js'
 import './relics.js'
-import {hasShadowGauges} from './sun.js'
+import {hasShadowGauges,butterfly,breakButterfly} from './sun.js'
 import {arts} from './weapon-arts.js'
 import * as chapter from '../chapter-one.js'
 import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow,sunStrike,shadowDouble} from './katana-schools.js'
@@ -250,15 +250,19 @@ function migrateGreatsword(b){
 }
 // Existing physical IDs, piles, deck choices, old ownership and in-flight card instances survive.
 function migrateDaggerCycle(b){
-  if(!b?.arm||b.daggerCycle===2)return
+  if(!b?.arm||b.daggerCycle===3)return
+  const legacyFees=b.daggerCycle!==2
   for(const d of Object.values(b.cardData)){
     const current=cards[d.origin||d.id]
-    if(!d.aspect&&current&&shadow(current.move))Object.assign(d,current,{id:d.id,origin:d.origin})
+    if(d.aspect||!current||!shadow(current.move))continue
+    if(legacyFees)Object.assign(d,current,{id:d.id,origin:d.origin})
+    else Object.assign(d,{move:current.move,desc:current.desc})
   }
   // Queued counters and recorded mirror damage were already paid. Keep their
   // snapshots as-is rather than cancelling the stance or pricing a past action again.
-  b.dawnFees={}
-  b.daggerCycle=2
+  if(legacyFees)b.dawnFees={}
+  b.butterflyChain=false
+  b.daggerCycle=3
 }
 // Saved battles snapshot card faces, including physical UIDs in frozen piles.
 function migrateBlade(b){
@@ -589,11 +593,11 @@ function fill(s,opening=false,style){
   const mirrors=b.arm==='katana'&&b.clones?.length>0&&b.heat>=40
   if(b.heat>=60||mirrors||b.arm==='daggers'&&(b.heat>b.heatUsed||G.combos.sunlit(b)||G.combos.moonlit(b)))ensure(finale)
   if(b.arm==='daggers'&&!b.morph){
-    if(G.combos.sunlit(b)&&G.combos.moonlit(b))ensure(d=>d.move?.spendBoth&&attack(d))
+    if(b.sun===100&&b.moon===100&&G.combos.sunlit(b)&&G.combos.moonlit(b))ensure(d=>butterfly(d.move)&&attack(d))
     else{
       if(!count(attack))ensure(d=>d.move?.shadowDouble)
-      if(!G.combos.sunlit(b)&&b.heat<b.heatCap)ensure(d=>d.move?.school==='twilight'&&attack(d))
-      if(!G.combos.moonlit(b)&&b.heat>b.heatUsed)ensure(d=>d.move?.school==='sleight'&&attack(d))
+      if((b.sun<100||!G.combos.sunlit(b))&&b.heat<b.heatCap)ensure(d=>d.move?.school==='twilight'&&attack(d))
+      if((b.moon<100||!G.combos.moonlit(b))&&(b.heat>b.heatUsed||G.combos.moonlit(b)))ensure(d=>d.move?.school==='sleight'&&attack(d))
     }
     if(b.block>0&&b.sun<100)ensure(d=>d.move?.fence&&!G.combos.reason(s,d))
   }
@@ -618,7 +622,7 @@ function fill(s,opening=false,style){
     }
   }
   if(b.morph&&b.heat<b.heatCap)ensure(d=>G.forms.follows(b,d.move)&&!G.combos.reason(s,d))
-  if(b.arm==='daggers'&&b.enemies[b.enemyIndex].violet&&(G.combos.sunlit(b)&&G.combos.moonlit(b)))ensure(d=>d.move?.breaker&&attack(d))
+  if(b.arm==='daggers'&&b.enemies[b.enemyIndex].violet&&b.sun===100&&b.moon===100&&G.combos.sunlit(b)&&G.combos.moonlit(b))ensure(d=>d.move?.breaker&&attack(d))
   const last=b.cadence?.at(-1)
   if(last&&!opening&&!b.morph&&b.hand.length<size){
     const follows=d=>d.move?.school===last.k&&(d.origin||d.id)!==last.name&&!d.move.counter&&!G.combos.reason(s,d)
@@ -669,6 +673,7 @@ function swap(s,d,p){
   const fresh=!b.piles[to]
   Object.assign(b,b.piles[to]||newPile(s,to))
   delete b.piles[to]
+  breakButterfly(b)
   clearWeaponGauge(b)
   b.arm=to;b.entered.push(to);b.swaps++;b.localStrikes=0;b.entry=true
   b.weapons=[...new Set([...b.weapons,to])]

@@ -101,6 +101,28 @@ try{
     await press($('#regions').getByText('02',{exact:true}))
     const sheets=$('#floors [data-level]')
     assert.equal(await sheets.count(),14)
+    // Moving straight to another room publishes one new label, not a legend in between.
+    const roomFocus=await page.evaluate(()=>{
+      const pane=document.getElementById('rooms'),picker=document.getElementById('roomPicker')
+      const note=document.getElementById('mapNote')
+      const [a,b]=[...pane.querySelectorAll('button[data-room]')].filter(el=>el.getClientRects().length)
+      picker.focus()
+      const legend=note.textContent
+      a.focus()
+      const watch=new MutationObserver(()=>{})
+      watch.observe(note,{childList:true,characterData:true,subtree:true})
+      b.focus()
+      const changes=watch.takeRecords().length
+      watch.disconnect()
+      const gotRoom=document.activeElement===b&&note.textContent===b.getAttribute('aria-label')
+      picker.focus()
+      const gotLegend=note.textContent===legend
+      a.dispatchEvent(new PointerEvent('pointerenter'))
+      const gotHover=note.textContent===a.getAttribute('aria-label')
+      a.dispatchEvent(new PointerEvent('pointerleave',{relatedTarget:b}))
+      return [changes,gotRoom,gotLegend,gotHover,note.textContent===legend]
+    })
+    assert.deepEqual(roomFocus,[1,true,true,true,true],'in-map focus, group exit and pointer legend')
     const seen=[]
     for(const tab of await sheets.all()){
       await press(tab)

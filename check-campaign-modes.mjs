@@ -323,21 +323,43 @@ for(const [key,mode,alternate] of [[slot,all,other],[other,challenge,slot]]){
   assert.equal(memory.get(alternate),'other mode')
 }
 
-// Reload in combat, lose by passing turns, then reload the defeat receipt.
-// Use a copy so the same battle can also be played through to victory.
-function loseGuard(mode,cleared){
+// Continue from the durable *pre-fight* marker, then start the same guard again.
+// Use a separate store so the original run can still earn an actual victory.
+function loseGuard(mode,cleared,original){
   const key=saveSlot(mode)
-  let raw=memory.get(key)
-  const store={getItem:k=>k===key?raw:null,setItem(k,v){assert.equal(k,key);raw=v}}
+  let raw=memory.get(key),saves=0
+  const store={getItem:k=>k===key?raw:null,setItem(k,v){assert.equal(k,key);raw=v;saves++}}
   const load=()=>{const j=run(mode,221,store);assert(j.saved);j.begin();return j}
-  const battle=load(),target=JSON.parse(raw).checkpoint
+  const anchor=raw,stored=JSON.parse(anchor),target=stored.checkpoint
+  assert.equal(stored.state.battle,null)
+  assert.equal(stored.receipt,null)
+  assert.deepEqual(stored.encounterStart,{kind:'fixed',zone:0,node:5,cell:original.map.zones.get(5).bossTile.cell,
+    ...(original.state.battle.fieldInitiative?{initiative:original.state.battle.fieldInitiative}:{})})
+  const battle=load()
+  assert(battle.encounterReady&&!battle.legacyBattle&&!battle.state.battle)
+  assert.deepEqual(battle.place,stored.place)
+  assert(battle.interact().ok)
   assert.equal(battle.state.battle.enemies[0].monsterId,'court_bull')
+  const opening=b=>[b.turn,b.wave,b.fieldInitiative,b.hand,b.draw,b.enemies.map(e=>[e.monsterId,e.instanceId,e.hp])]
+  assert.deepEqual(structuredClone(opening(battle.state.battle)),structuredClone(opening(original.state.battle)))
+  assert.equal(raw,anchor)
+  assert.equal(saves,0)
   for(let turn=0;turn<100&&battle.state.battle;turn++){
-    // As in check-rpg, passing at zero heat gives the enemy no time to act.
-    battle.state.battle.heat=100
-    assert(battle.dispatch({type:'endTurn'}).ok)
+    // A legal low-output turn still passes heat to the foe; do not edit HP or heat.
+    const i=battle.state.battle.hand.findIndex((id,i)=>!G.cardReason(battle.state,i)&&G.definition(battle.state,id)?.heat>0)
+    if(i>=0)assert(battle.dispatch({type:'play',index:i}).ok)
+    if(battle.state.battle)assert(battle.dispatch({type:'endTurn'}).ok)
+    if(battle.state.battle){
+      assert(battle.save())
+      assert.equal(raw,anchor)
+      assert.equal(saves,0)
+    }
   }
-  assert(battle.state.gameOver)
+  assert(battle.state.gameOver,'the low-output turn sequence must end in an actual defeat')
+  assert.equal(saves,1,'write the defeat once, not a live battle')
+  const terminal=JSON.parse(raw)
+  assert(!terminal.encounterStart&&!terminal.state.battle&&terminal.state.gameOver)
+  assert.equal(terminal.receipt.outcome,'lose')
   const lost=load()
   assert.equal(lost.receipt.outcome,'lose')
   assert.deepEqual(lost.leave(),target)
@@ -393,9 +415,12 @@ for(const mode of [all,challenge]){
   j.enter(guard,0)
   const p=j.guardPose(guard)
   assert(j.fieldContact(p,0,1).alert&&j.fieldContact(p,0,5).ok)
-  loseGuard(mode,false)
+  loseGuard(mode,false,j)
   while(state.battle)assert(j.dispatch({type:'auto'}).ok)
   assert.equal(j.receipt.outcome,'win')
+  const terminal=JSON.parse(memory.get(saveSlot(mode)))
+  assert.equal(terminal.receipt.outcome,'win')
+  assert(!terminal.encounterStart&&!terminal.state.battle)
   j.leave()
   j.enter(gate,0)
   assert.equal(fujinoPost(map,state),gate)
@@ -434,7 +459,7 @@ for(const mode of [all,challenge]){
   rest(opened,637,-.42)
   opened.enter(opened.map.zones.get(5).bossTile,0)
   assert(opened.interact().ok)
-  loseGuard(mode,true)
+  loseGuard(mode,true,opened)
   console.log(mode,'v8 · winch → guard defeat → 18, victory → gate → breach → rematch defeat → 637, checkpoint doors and first prayer retained')
   for(const [k,v] of Object.entries(oldKeys))assert.equal(memory.get(k),v)
 }

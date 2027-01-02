@@ -703,7 +703,45 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       (b.summon?button('dismissSummon','解除召唤','',G.dismissReason(s)):''),targetOnly)
   }
   const teaching=()=>trip===campaign&&['assist','lastHit','farewell'].includes(s.openingLesson?.phase)
-  const canLink=()=>!teaching()&&(!duel.locked||!guided()&&hud.classList.contains('linking'))
+  // Input buffering is presentation only. The battle resolves each previous card
+  // synchronously; never pay for a pending card until the stage allows a new run.
+  const canLink=()=>!waitingSettlement&&!trip.pendingSettlement&&!trip.receipt&&!trip.encounterReady&&!trip.blocked&&!teaching()&&(!duel.locked||!guided()&&!auto&&!duel.waveHandoff&&hud.classList.contains('linking'))
+  const selectedTarget=b=>b.enemies[b.enemyIndex]?.instanceId
+  const queueIndex=q=>{
+    const b=s.battle
+    if(!q||!b||b!==q.battle||b.turn!==q.turn||b.wave!==q.wave||b.arm!==q.arm||b.summon!==q.summon||b.morph!==q.morph)return -1
+    const i=b.hand.indexOf(q.uid)
+    return i>=0&&b.hand.lastIndexOf(q.uid)===i?i:-1
+  }
+  function cardScope(c,p){
+    const d=p?.as||c
+    return !d.link&&d.targetSide!=='self'&&!d.move?.scatter&&!['all','random','random_each'].includes(p?.targetMode||d.targetMode)
+  }
+  function cardIntent(i,choice){
+    const b=s.battle,uid=b?.hand[i]
+    if(!uid||b.hand.indexOf(uid)!==b.hand.lastIndexOf(uid))return null
+    const c=G.definition(s,uid)
+    return {battle:b,turn:b.turn,wave:b.wave,arm:b.arm,summon:b.summon,morph:b.morph,uid,
+      choice:choice==null?undefined:[...choice],target:selectedTarget(b),face:handName(c)}
+  }
+  function validateIntent(q){
+    const index=queueIndex(q),b=s.battle
+    if(index<0||!duel.active||waitingSettlement||trip.pendingSettlement||trip.receipt||trip.encounterReady||trip.blocked||teaching()||guided()||G.partyAssists.pending(s)||duel.waveHandoff)
+      return {reason:translate('Next card cancelled: battle or card changed.','预选已取消：战场或手牌已改变。')}
+    const c=G.definition(s,q.uid),reason=G.cardReason(s,index)
+    if(reason)return {reason}
+    if(handName(c)!==q.face)return {reason:translate('Next card changed; select it again.','牌面已改变，请重新选择。')}
+    const p=(c.move||c.link)&&G.combos.plan(s,c,index,q.choice)
+    if(p?.invalid)return {reason:p.invalid}
+    const targeted=cardScope(c,p)
+    if((q.targeted||targeted)&&(selectedTarget(b)!==q.target||!b.enemies.some(e=>e.instanceId===q.target&&e.hp>0)))
+      return {reason:translate('Next card cancelled: target changed.','预选已取消：原目标已改变。')}
+    return {targeted,action:{type:'play',index,...(q.choice==null?{}:{choice:q.choice})}}
+  }
+  function clearQueued(){
+    queued=null
+    handMarks()
+  }
   function comboGuide(b){
     const line=$('comboGuide')
     line.hidden=!!(b.freePractice||b.summon)
@@ -745,11 +783,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     card.setAttribute('aria-label',(+card.dataset.i+1)+' · '+card.dataset.name+'　'+mark+' '+card.spoken)
   }
   function handMarks(){
-    const pick=guided()&&lessonPick()
+    const pick=guided()&&lessonPick(),pending=queueIndex(queued)
     for(const card of hand.children){
       const i=+card.dataset.i
       card.classList.toggle('peek',i===selection)
-      card.classList.toggle('queued',i===queued?.index)
+      card.classList.toggle('queued',i===pending)
       card.classList.toggle('lessonTarget',i===pick)
       if(pick===false)continue
       card.classList.toggle('linkable',i===pick)
@@ -769,7 +807,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // A play measures the cards before it changes the panels. Only the combo line resizes them.
     const before=known&&wide===hud.classList.contains('withCombo')?known:places()
     hand.style.setProperty('--cards',Math.max(n,1))
-    const taught=guided(),pick=taught?lessonPick():best
+    const taught=guided(),pick=taught?lessonPick():best,pending=queueIndex(queued)
     for(const [index,id] of b.hand.entries()){
       const c=G.definition(s,id),origin=actual(c)
       const why=G.cardReason(s,index)
@@ -826,7 +864,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       card.classList.toggle('overheats',!!risk)
       card.classList.toggle('swap',!!c.link)
       card.classList.toggle('peek',selection===index)
-      card.classList.toggle('queued',queued?.index===index)
+      card.classList.toggle('queued',pending===index)
       card.style.setProperty('--tilt',offset*Math.min(3.31,16/n)+'deg')
       card.style.setProperty('--dip',Math.min(26,offset*offset*3.22)+'px')
       cardText(card.querySelector('.cost b'),cost)
@@ -942,12 +980,19 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     notice(card?translate('Play the highlighted card, or skip guidance.','请打出高亮的牌，或跳过教学。'):translate('Finish this step, or skip guidance.','请先完成当前步骤，或跳过教学。'))
   }
   function act(action,releaseRect){
-    if(trip.receipt?.raid||!s.battle||teaching()||action.type==='selectEnemy'&&duel.waveHandoff)return
+    if(waitingSettlement||trip.pendingSettlement||trip.receipt||trip.encounterReady||trip.blocked||!s.battle||teaching()||action.type==='selectEnemy'&&duel.waveHandoff)return
     if(duel.locked){
       if(!canLink())return
       if(action.type==='play'){
         demo=false
-        queued=queued?.index===action.index?null:action
+        if(action.index===queueIndex(queued))clearQueued()
+        else{
+          const next=cardIntent(action.index,action.choice)
+          if(!next)return notice(translate('Select this card when the action ends.','该牌实例无法唯一识别，请在演出结束后选择。'))
+          const {reason,targeted}=validateIntent(next)
+          if(reason)return notice(reason)
+          queued={...next,targeted}
+        }
         selection=-1
         $('explain').hidden=true
         // Keep the live combo guide update; the hand itself only changes highlights.
@@ -960,6 +1005,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(!action.permit)duel.partnersFilm?.cancelPrepared()
     clearTimeout(hoverTimer)
     const beforeHits=s.battle.comboHits,turn=s.battle.turn,beforeScale=s.battle.scale
+    // Keep the presentation token out of the actual rules dispatch and save.
+    const manualCard=action.type==='play'&&!auto&&!demo&&!guided()&&!teaching()?{battle:s.battle,turn,wave:s.battle.wave}:null
     const events=trip.dispatch(action)
     if(!events.ok){notice(events.reason);drawHand();if(auto)toggleAuto(false);return}
     selection=-1
@@ -978,7 +1025,10 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     tutor.clear()
     const changed=turn!==s.battle?.turn
     if(changed)demo=false
-    const linking=action.type==='play'&&inCombo(s.battle)&&!auto&&!changed
+    // Any manual card may connect to another, regardless of damage/combo count.
+    // Arrival, forced enemy action and partner interrupts are separate stages.
+    const linking=action.type==='play'&&s.battle&&!trip.receipt&&!auto&&(!demo||inCombo(s.battle))&&!changed&&!guided()&&!teaching()&&
+      !trip.pendingSettlement&&!G.partyAssists.pending(s)&&!events.events.some(e=>['breach-wave','enemy-windup','enemy-support','enemy-decision','cooling','turn-start','boss-phase','boss-rise'].includes(e.type))
     // Auto can play a whole hand in one dispatch. Track each physical copy before the hand moves.
     launchRects.clear()
     for(const e of events.events)if(e.type==='card-start'&&!e.forced){
@@ -998,10 +1048,29 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       drawHand(before)
     }
     if(beforeHits)chain(beforeHits,beforeScale)
-    duel.run(events.events,action)
+    duel.run(events.events,action,manualCard)
   }
-  function chooseHand(i,c,rect,path=[]){
-    const pick=G.combos.great.chooses(c.move)?G.combos.great.selection(s,c,path):G.book.chooses(c.move)?G.book.selection(s,c,path):G.mirror.selection(s,c,path),dialog=$('mirrorChoice')
+  function chooseHand(i,c,rect,path=[],intent=null){
+    const dialog=$('mirrorChoice')
+    // Pause and replace any earlier choice. Closing this dialog without an action
+    // leaves the buffer empty rather than silently playing the previous card.
+    if(intent){
+      i=queueIndex(intent)
+      if(i<0||selectedTarget(s.battle)!==intent.target||!canLink()){
+        if(dialog.open)dialog.close()
+        return notice(translate('Selection changed; select a card again.','选择已改变，请重新选牌。'))
+      }
+      c=G.definition(s,intent.uid)
+      if(handName(c)!==intent.face){
+        if(dialog.open)dialog.close()
+        return notice(translate('Next card changed; select it again.','牌面已改变，请重新选择。'))
+      }
+    }else if(duel.locked){
+      clearQueued()
+      intent=cardIntent(i,undefined)
+      if(!intent)return notice(translate('Select this card when the action ends.','该牌实例无法唯一识别，请在演出结束后选择。'))
+    }
+    const pick=G.combos.great.chooses(c.move)?G.combos.great.selection(s,c,path):G.book.chooses(c.move)?G.book.selection(s,c,path):G.mirror.selection(s,c,path)
     const sleeve=pick.source?.move?.sleeve
     if(sleeve){
       const p=G.combos.plan(s,c,i,path)
@@ -1046,7 +1115,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     options.onpointerdown=e=>{pressed=e.target.closest('[data-choice]')}
     options.onclick=e=>{
       const el=e.target.closest('[data-choice]')
-      if(el&&(!e.detail||pressed===el))chooseHand(i,c,rect,el.dataset.choice==='back'?path.slice(0,-1):[...path,pick.options[el.dataset.choice]])
+      if(el&&(!e.detail||pressed===el))chooseHand(i,c,rect,el.dataset.choice==='back'?path.slice(0,-1):[...path,pick.options[el.dataset.choice]],intent)
     }
     if(!dialog.open)dialog.showModal()
     else options.querySelector('button').focus()
@@ -1054,6 +1123,9 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function use(i,releaseRect,tapped=false){
     const b=s.battle,id=b?.hand[i]
     if(!canLink()||!id)return
+    if(duel.locked&&i===queueIndex(queued)){
+      clearQueued();selection=-1;dismissExplanation();handMarks();return
+    }
     if(guided()&&!lessonCard(G,s,id))return lessonNotice(s.openingLesson.step==='card')
     if(G.cardReason(s,i)){explain(i,tapped);return}
     const c=G.definition(s,id)
@@ -1383,7 +1455,9 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     complete()
   }
   function complete(){
-    if(waitingSettlement)return
+    if(waitingSettlement){queued=null;return}
+    const next=queued
+    queued=null
     $('adversaries').inert=false
     opening=false;keys.settle()
     const beat=playingBeat;playingBeat=null
@@ -1421,11 +1495,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       if(next>=0)return use(next)
       demo=false
     }
-    if(queued){
-      const next=queued
-      queued=null
+    if(next&&!auto){
       cancelDrag()
-      act(next)
+      const {reason,action}=validateIntent(next)
+      if(reason)notice(reason)
+      else act(action)
     }else if(auto)nextAuto()
   }
   function nextAuto(){
@@ -1437,6 +1511,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     },640)
   }
   function toggleAuto(on){
+    if(on&&queued)clearQueued()
     auto=on
     clearTimeout(autoTimer)
     const btn=$('arenaTools').querySelector('[data-act=auto]')
@@ -1477,13 +1552,13 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     opening=true
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
-    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,partnerHit:h=>hit(h,null,false),partnerView:on=>hud.classList.toggle('partnerFilm',on),rescueHit,rescueView:on=>{hud.hidden=on;$('allyTurn').hidden=true},
+    duel.begin({beat,wave,artFrame,hit,boost,complete,cooling,channel,assistChanged,canBuffer:canLink,partnerHit:h=>hit(h,null,false),partnerView:on=>hud.classList.toggle('partnerFilm',on),rescueHit,rescueView:on=>{hud.hidden=on;$('allyTurn').hidden=true},
       insert:on=>hud.classList.toggle('insert',on)},trip,prepared)
   }
   function end(switching=false,retryActor=null){
     let kept=false
     tutor.clear()
-    preparedHand=null;playingBeat=null;waitingSettlement=null;hud.inert=false;$('allyTurn').hidden=true
+    queued=null;preparedHand=null;playingBeat=null;waitingSettlement=null;hud.inert=false;$('allyTurn').hidden=true
     cancelDrag();toggleAuto(false);duel.close();recoveryBeat()
     if(trip.style){
       // The round still ends. Only an explicit retry of the very same live actor may

@@ -217,6 +217,39 @@ function modelView(asset,driver){
     feet.strikeClip=key;feet.strikeTime=t
     return feet
   }
+  // The field/scene root is owned by arena movement, never by this carry.
+  // A new manual cue can briefly consume the last *shown* local skeleton pose.
+  // No animation assets, frame timings, or IK target evaluation are changed.
+  const bones=[...new Set(body.flatMap(m=>m.skeleton?.bones||[]))]
+  const carry=bones.map(b=>({b,p:b.position.clone(),q:b.quaternion.clone(),last:b.quaternion.clone()}))
+  let carrySpan=0,carryKey,carryAge=-1
+  function clearCarry(){carrySpan=0;carryKey=undefined;carryAge=-1}
+  function beginCarry(span){
+    clearCarry()
+    if(!(span>0))return
+    carrySpan=Math.min(span,.125)
+    for(const {b,p,q,last} of carry){p.copy(b.position);q.copy(b.quaternion).normalize();last.copy(q)}
+  }
+  function blendCarry(pose){
+    if(!carrySpan)return
+    const {key,age}=pose.kata||{}
+    // A skipped/replaced cue never applies the old pose to a later action.
+    if(key==null||!Number.isFinite(age)||age<0||carryAge>=0&&(carryKey!==key||age<carryAge)||age>=carrySpan)return clearCarry()
+    carryKey=key;carryAge=age
+    const w=1-smooth(age,0,carrySpan)
+    for(const {b,p,q,last} of carry){
+      b.position.lerp(p,w)
+      const to=b.quaternion.normalize()
+      // Choose the short arc on the first sample, then keep its hemisphere
+      // continuous. A moving authored target crossing 180° must not reverse
+      // the direction of the remaining blend in one frame.
+      if(to.dot(last)<0)to.set(-to.x,-to.y,-to.z,-to.w)
+      last.copy(to)
+      const angle=Math.acos(clamp(q.dot(to),-1,1)),den=Math.sin(angle)
+      const a=den>1e-5?Math.sin(w*angle)/den:w,z=den>1e-5?Math.sin((1-w)*angle)/den:1-w
+      to.set(a*q.x+z*to.x,a*q.y+z*to.y,a*q.z+z*to.z,a*q.w+z*to.w).normalize()
+    }
+  }
   function combat(pose){
     reset()
     const {family='katana',feet,kata}=pose
@@ -238,6 +271,7 @@ function modelView(asset,driver){
     }
     morph(right,'Grip',1)
     expression()
+    blendCarry(pose)
   }
   function first(on){
     for(const mesh of body){on?mesh.layers.disable(0):mesh.layers.enable(0);mesh.layers.enable(2)}
@@ -254,7 +288,7 @@ function modelView(asset,driver){
     once.setLoop(T.LoopOnce,1);once.clampWhenFinished=true;once.play()
     return {tick(dt,progress){player.update(dt);if(!finished)progress?.(once.time);return finished},stop(){player.stopAllAction();player.uncacheRoot(obj)}}
   }
-  return {obj,head,gait,combat,strikeSteps,first,fromSolver,storyClip,grip:sockets[0].grip,offhand:sockets[1].grip}
+  return {obj,head,gait,combat,strikeSteps,first,fromSolver,storyClip,beginCarry,clearCarry,grip:sockets[0].grip,offhand:sockets[1].grip}
 }
 
 export function playableYinling(field,loadNear=()=>readYinling('near')){
@@ -314,6 +348,7 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
     },
     firstPerson(on){if(first!==!!on){first=!!on;current.first(first)}},
     pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed,runReach=1){
+      fieldView.clearCarry()
       const step=driver.pose(t,dt,speed,turn,look,tilt,ground,wish,runReach)
       restNear(dt)
       if(!driver.rig.visible)return step // e.g. Akari is borrowing the motion driver
@@ -321,7 +356,14 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
       current.gait(t,glimpse)
       return step
     },
-    combat(t,pose){detail(false);restNear(3);driver.combat(t,pose);if(driver.rig.visible)current.combat(pose)},
+    // The caller supplies a budget ending before the first actual contact.
+    // Capture only if the same field model is live; never blend across actors/tier switches.
+    carryCombatPose(span){
+      if(current!==fieldView||!driver.rig.visible||!(span>0))return false
+      fieldView.beginCarry(span);return true
+    },
+    clearCombatPose(){fieldView.clearCarry()},
+    combat(t,pose){detail(false);restNear(3);driver.combat(t,pose);if(driver.rig.visible)current.combat(pose);else fieldView.clearCarry()},
     pray(t){driver.pray(t);current.fromSolver()},
     climb(t,g){driver.climb(t,g);current.fromSolver()},
     leap(pose){driver.leap(pose);current.fromSolver(pose.weight)}

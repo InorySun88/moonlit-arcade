@@ -9,7 +9,7 @@ import {shadowPhases} from './shadow-clock.js'
 import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,formName,choreography,closing,drawLength,gesture} from './strikes.js'
 import {compose,steps,K,stances} from './kata.js'
-import {direct} from './routines.js'
+import {direct,routineOf} from './routines.js'
 import {lens,tempo,tracing,lashing} from './staging.js'
 import {stagecraft} from './stagecraft.js'
 import {motifs} from './motifs.js'
@@ -334,7 +334,14 @@ export function cues(events,action,lord,actors,guest,staged=true){
     }
     if(strike&&!clip.magic){
       score(clip)
-      if(!guest&&!((staged||clip.effect==='arts_swarm_10'||clip.effect==='arts_swarm_3')&&direct(clip)))compose(clip)
+      if(!guest){
+        const routine=routineOf(clip)
+        if(routine?.film==='Chilian'||routine?.film==='Yidi')clip.paidFilm=routine.film
+        // The fallback must be the field routine in shoulder view and the
+        // original first-person weapon routine in first person. Neither is
+        // replaced by the cinematic until the asset actually mounts.
+        if(!staged&&clip.paidFilm||!direct(clip,staged,routine))compose(clip)
+      }
     }
     else{
       clip.impact=kind==='status'?.047:(contractId(id)||summonedBy(id)) ? .566:clip.stance||id==='katana_sheathe'?.382:strike?.258:.522
@@ -784,14 +791,18 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     start.copy(anchor)
     retreat=.379
   }
-  // Share the authored cut within the battle; only a paid 薄翼 queues it.
-  let wingAsset
-  function prepareWing(){
-    return wingAsset??=import('./thin-wing.js').then(m=>m.loadThinWing()).catch(error=>{
-      wingAsset=null
-      console.warn('薄翼演出载入失败',error)
-      return null
-    })
+  // Share only the films actually queued in this battle.
+  const films=new Map()
+  function prepareFilm(name){
+    if(!films.has(name)){
+      const source=(name==='ThinWing'?import('./thin-wing.js').then(m=>m.loadThinWing()):import('./dagger-clips.js').then(m=>m.loadDaggerClip(name))).catch(error=>{
+        if(films.get(name)===source)films.delete(name)
+        console.warn('双刀演出载入失败',name,error)
+        return null
+      })
+      films.set(name,source)
+    }
+    return films.get(name)
   }
   function startVisibleCarry(c){
     if(c.kind!=='strike'||c.source!=='player'||c.aspect||c.ally||c.assistant||hero.guest||trip.actor||waveHandoff)return
@@ -849,25 +860,37 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     // A late choice may arrive while the idle recovery is still settling.
     // Freeze that recovery at its *current* anchor before a new manual cue.
-    const wing=clip.stage?.routine.thinWing,film=wing||clip.stage?.routine.burial
-    if(enterPose&&clip.kind==='strike'&&clip.source==='player'&&(!film||wing))retreat=0
+    const wing=clip.stage?.routine.thinWing,name=clip.paidFilm||(wing?'ThinWing':null),film=name||clip.stage?.routine.burial
+    const paidCut=!!clip.paidFilm||!!wing
+    if(enterPose&&clip.kind==='strike'&&clip.source==='player'&&(!film||paidCut))retreat=0
     if(clip.switchTo)stageBowSwap(clip)
     if(clip.kind==='strike')prepareStrike(clip)
     if(film){
       // A dedicated cinematic uses a separate displayed rig/mark. Do not carry
       // an unshown field-rig pose into that shot, or out to the next card.
-      if(!wing){manualBatch=null;enterPose=false}
+      if(!paidCut){manualBatch=null;enterPose=false}
       const rig=hero.root.getObjectByName('YinlingRig')?.parent
       const foe=actors.get(clip.hits[0]?.target)
       if(rig&&foe){
-        const take=clip,carryIfMissing=wing&&enterPose
+        const take=clip,carryIfMissing=paidCut&&enterPose
         if(carryIfMissing){take.waitAtPose=true;enterPose=false}
-        const source=wing?prepareWing():prepareBurial()
+        const source=name?prepareFilm(name):prepareBurial()
         take.loadingFilm=Promise.all([source,import('./dagger-film.js')]).then(([asset,{stageFilm}])=>{
           if(clip!==take||!asset)return
-          const shot=wing?asset(rig,foe,take):asset.createBattleBurial(rig,take)
-          take.film=stageFilm(scene,shot,foe,home,home===world.stages[2])
-          if(wing){manualBatch=null;shot.bindEchoes?.(party)}
+          const shot=name?asset(rig,foe,take):asset.createBattleBurial(rig,take)
+          // Keep the original field animation and its clock intact on a failed load.
+          if(shot.routine){
+            direct(take,true,shot.routine)
+            if(take.shadows)mirrorBeats(take)
+            prepareStrike(take)
+          }
+          take.film=stageFilm(scene,shot,foe,home,home===world.stages[2],world.stages.slice(0,2).includes(home))
+          if(paidCut){
+            manualBatch=null
+            // Lend only the earned, participating images. The native lead stays hidden.
+            shot.bindEchoes?.(party)
+            if(take.paidFilm)ui.channelView?.()
+          }
         }).catch(error=>console.warn('演出不可用，使用双刀基础动作',error)).finally(()=>{
           take.loadingFilm=null
           if(carryIfMissing&&clip===take&&!take.film)startVisibleCarry(take)
@@ -1055,7 +1078,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     waveHandoff=arrivals.size>0
     if(waveHandoff)ui.wave?.(0)
     queue=cues(events,action,lord,actors,trip.actor,shoulder&&!s().battle?.morph&&!s().battle?.summon)
-    if(queue.some(c=>c.stage?.routine.thinWing))prepareWing()
+    for(const c of queue){const name=c.paidFilm||(c.stage?.routine.thinWing?'ThinWing':null);if(name)prepareFilm(name)}
     // Load the garden actor during the card that opens her slot. This never
     // spends the charge, queues a cast or changes the action clock.
     const b=s().battle,A=G.partyAssists
@@ -1198,7 +1221,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     hero.stopFlourish?.()
     stopRescue()
     clip.film?.dispose()
-    wingAsset=null
+    films.clear()
     clip.preview?.dispose()
     const again=trip.style&&nextOpponent
     bridge?.release();bridge=null
@@ -1512,12 +1535,14 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   let lastView
   function update(t,dt,speed=1){
+    // Do not overwrite the last *displayed* hand/arm pose with frame zero while
+    // an optional cut is being fetched. A failed cut starts its normal blend here.
     if(clip.waitAtPose&&clip.loadingFilm&&lastView)return lastView
     // Present the reward first. An immediate Continue uses close() as usual.
     if(rewardFrames&&!--rewardFrames)retireRewardModels()
     let delta=clip.loadingFilm?0:dt*speed
     const staged=clip.kind==='strike'&&clip.stage||null
-    const film=staged?.routine.burial||staged?.routine.thinWing
+    const film=clip.paidFilm?clip.film:staged?.routine.burial||staged?.routine.thinWing
     if(staged&&motion.checked)delta*=tempo(clip,age)
     // Shield impacts must not pause a continuous shot.
     if(film)freeze=0
@@ -1897,7 +1922,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         if(h.shadow||h.refund){
           point.y+=.29
           if(!clip.film||h.refund||staged?.routine.thinWing)fx.flourish(point,'mirror',color,-1,true,h.angle,.8)
-        }else if(!miss&&!(clip.film&&staged?.routine.thinWing)){
+        }else if(!miss&&!(clip.film&&(staged?.routine.film||staged?.routine.thinWing))){
           fx.bang(point,beat?.b.tint??color,heavy,heal?'floor':parry||h.shield?'ward':false)
           if(!parry&&!heal&&!clip.pierce&&!finish&&k!=='status'&&!blocked&&!beat){
             const draw=!clip.ranged&&!(enemy&&(source?.style?.ranged??spell.test(source?.id)))&&!!h.hp
@@ -2417,7 +2442,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       rift.set((point.x+1)*.5,(point.y+1)*.5,detail?age-closing.click:t0,detail?-1:drift?1:.24)
     }
     // The paid routine owns its HUD even if its visual asset failed to load.
-    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov,!!film,damageCenter,clock,Math.max(0,Math.min(delta,age-hit.at)))
+    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov,!!(film||clip.paidFilm),damageCenter,clock,Math.max(0,Math.min(delta,age-hit.at)))
     ui.numberFrame?.(damageCenter,clock)
     if(clip.family==='special'&&motionPose&&foe){
       // A staged beat may tint its comet, throw it higher (loft) or do without one.

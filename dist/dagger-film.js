@@ -34,7 +34,7 @@ export function disposeFilm(scene){
   scene.removeFromParent()
   const used=new Set()
   scene.traverse(o=>{
-    if(!o.isMesh)return
+    if(!o.isMesh&&!o.isLine)return
     used.add(o.material)
     used.add(o.isSkinnedMesh?o.skeleton:o.geometry)
     if(o.isInstancedMesh)used.add(o)
@@ -42,9 +42,9 @@ export function disposeFilm(scene){
   for(const item of used)item.dispose()
 }
 
-export function stageFilm(scene,shot,foe,x,court){
-  const {root,cam,focus,fixedFacing}=shot
-  const mark=new T.Group(),size=court?.94:.56
+export function stageFilm(scene,shot,foe,x,court,gallery=false){
+  const {root,cam,focus,fixedFacing,target}=shot
+  const mark=new T.Group(),offset=new T.Vector3(),size=court?.94:.56
   root.rotation.y=PI
   root.scale.setScalar(size)
   root.position.set(x,.006,court?0:.32)
@@ -56,6 +56,7 @@ export function stageFilm(scene,shot,foe,x,court){
   function frame(a){
     if(!a||a.root.parent!==scene||a.shadow.parent!==scene)return
     restore()
+    foe=a
     const height=shot.height??(a.lordScale?1.92:1.24)
     const scale=height*size/(a.height*a.root.scale.y)
     mark.scale.setScalar(scale)
@@ -70,24 +71,29 @@ export function stageFilm(scene,shot,foe,x,court){
   return {
     mark,frame,
     draw(age,camera,motion,pending){
-      // 薄翼 stays in the opening orientation through both sidesteps and the vault.
-      // Cancel the combat driver only on the temporary parent.
+      // Cancel the combat driver's transform only on the temporary parent.
+      // 薄翼 holds the opening pose. 赤练 and 一滴 move the mark with the shot.
+      shot.place?.(age*30)
       if(fixedFacing&&foe.root.parent===mark){
         mark.quaternion.copy(foe.root.quaternion).invert().premultiply(fixedFacing).premultiply(root.quaternion)
         mark.position.copy(foe.root.position).applyQuaternion(mark.quaternion).multiplyScalar(-mark.scale.x).add(root.position)
+        if(target)mark.position.addScaledVector(offset.copy(target).applyQuaternion(root.quaternion),size)
         mark.updateMatrixWorld(true)
       }
-      shot.draw(age*30)
+      shot.draw(age*30,motion,gallery)
+      let aspect=cam.aspect
       if(!motion){
-        const [eye,aim,fov]=shot.still||[[-5.2,3.4,-1.4],[0,1,-1.25],80]
+        const [eye,aim,fov,width]=(gallery&&shot.galleryStill)||shot.still||[[-5.2,3.4,-1.4],[0,1,-1.25],80]
+        aspect=width??aspect
         cam.position.fromArray(eye)
         focus.fromArray(aim)
-        cam.lookAt(focus);cam.fov=fov
+        cam.up.set(0,1,0);cam.lookAt(focus);cam.fov=fov
       }
       shot.drawEchoes?.(age,pending)
+      shot.accents?.(age*30,cam)
       camera.position.copy(cam.position).applyMatrix4(root.matrixWorld)
       camera.quaternion.copy(root.quaternion).multiply(cam.quaternion)
-      const widen=clamp(cam.aspect/camera.aspect,1,shot.maxWiden??1.6)
+      const widen=clamp(aspect/camera.aspect,1,shot.maxWiden??1.6)
       camera.fov=360/PI*Math.atan(Math.tan(cam.fov*PI/360)*widen)
       return size*cam.position.distanceTo(focus)
     },

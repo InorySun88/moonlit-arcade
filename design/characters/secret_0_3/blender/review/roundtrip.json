@@ -1,0 +1,74 @@
+{
+  "portrait": {
+    "file": "Peony.glb",
+    "bones": 124,
+    "tris": 354697,
+    "maps": 7,
+    "tracks": [
+      "phase_3",
+      "phase_2",
+      "phase_1",
+      "peony_burst",
+      "peony_kiss",
+      "secret_0_3_pursuit",
+      "peony_fan",
+      "Display",
+      "Recover",
+      "Run",
+      "Walk",
+      "Invitation",
+      "Idle"
+    ],
+    "actions": [
+      "Display",
+      "Idle",
+      "Invitation",
+      "peony_burst",
+      "peony_fan",
+      "peony_kiss",
+      "phase_1",
+      "phase_2",
+      "phase_3",
+      "Recover",
+      "Run",
+      "secret_0_3_pursuit",
+      "Walk"
+    ]
+  },
+  "field": {
+    "file": "Peony-Field.glb",
+    "bones": 124,
+    "tris": 146774,
+    "maps": 7,
+    "tracks": [
+      "phase_3",
+      "phase_2",
+      "phase_1",
+      "peony_burst",
+      "peony_kiss",
+      "secret_0_3_pursuit",
+      "peony_fan",
+      "Display",
+      "Recover",
+      "Run",
+      "Walk",
+      "Invitation",
+      "Idle"
+    ],
+    "actions": [
+      "Display",
+      "Idle",
+      "Invitation",
+      "peony_burst",
+      "peony_fan",
+      "peony_kiss",
+      "phase_1",
+      "phase_2",
+      "phase_3",
+      "Recover",
+      "Run",
+      "secret_0_3_pursuit",
+      "Walk"
+    ]
+  }
+}

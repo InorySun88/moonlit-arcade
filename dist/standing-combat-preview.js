@@ -25,7 +25,8 @@ export function sharedPreviewPose(index,age,animated){
 }
 const gait=defineGait('standing combat preview',{groundBoots:true})
 export function standingCombatPreview(skin,driver){
-  let selected=0,started=0,scene,fit,failed=false
+  let selected=0,started=0,scene,fit,plate,failed=false
+  const rest=new T.Vector3(),aim=new T.Vector3(),swing=new T.Quaternion()
   // These are diagnostic markers at the existing hand bones, not invented
   // weapon anchors. Keep them separate from the disposable tier model.
   const markers=new T.Group(),point=new T.Vector3()
@@ -39,6 +40,7 @@ export function standingCombatPreview(skin,driver){
     const current=skin.scene
     if(scene!==current){
       scene=current;fit=null;failed=false
+      plate=scene?.getObjectByName('Pauldron')
       if(scene)try{fit=wear(driver,scene,gait,{clips:true})}
       catch(error){failed=true;console.warn('Shared motion test unavailable:',error)}
     }
@@ -55,8 +57,24 @@ export function standingCombatPreview(skin,driver){
       markers.visible=!!body
       if(!body)return false
       const age=t-started,clock=animated?Math.max(0,age)%modes[selected].duration:0
-      driver.combat(clock,sharedPreviewPose(selected,age,animated))
+      const pose=sharedPreviewPose(selected,age,animated)
+      driver.combat(clock,pose)
       body.fight()
+      // Makoto's rigid plates and upper arm share a socket on the clavicle.
+      // Follow the lift without forearm twist, sliding clear of the collar.
+      if(plate){
+        const arm=body.bones['left arm']
+        rest.copy(body.bones['left elbow'].position).normalize()
+        aim.copy(rest).applyQuaternion(arm.quaternion)
+        swing.setFromUnitVectors(rest,aim)
+        plate.quaternion.identity().slerp(swing,.86)
+        const lift=point.crossVectors(rest,aim).length()
+        plate.position.copy(arm.position).addScaledVector(aim,.07*lift)
+        plate.position.x+=.03*lift
+        // The driver rolls a weapon through the cut. Makoto is unarmed.
+        // Keep the fist in line with the forearm through the follow-through.
+        if(pose.cut||pose.follow)body.bones['right hand'].quaternion.slerp(swing.identity(),Math.min(1,pose.cut+pose.follow))
+      }
       scene.updateWorldMatrix(true,true)
       for(const {name,dot} of hands){
         body.bones[name].getWorldPosition(point)
@@ -65,6 +83,6 @@ export function standingCombatPreview(skin,driver){
       return true
     },
     hide(){markers.visible=false},
-    stop(){markers.removeFromParent();geometry.dispose();for(const {dot} of hands)dot.material.dispose();scene=fit=null}
+    stop(){markers.removeFromParent();geometry.dispose();for(const {dot} of hands)dot.material.dispose();scene=fit=plate=null}
   }
 }

@@ -1,4 +1,4 @@
-import {workshopGuide,beastWait} from './workshop-story-state.js'
+import {workshopGuide,royalSigns,beastWait} from './workshop-story-state.js'
 import {handDetail} from './spear-mark-preview.js'
 import {avenueGuide,sealTextEn,discoveryHint} from './chapter-two-route.js'
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
@@ -391,7 +391,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // walking camera can see the crescent and bridge that unlock the chart cart.
     const bearing=!trip.tower&&cart&&!cart.open&&!wall.clock.open&&!s.roomExploration.starBridgeSeen&&
       s.node===cart.watch.id&&n===cart.watch.cell&&translate('At the broken edge, look across the gap at the crescent. Stay in walking view, not the chapel lookout.','走到断桥边，用行走视角看对岸桥上的新月，不用「眺望礼拜堂」。')
-    const line=openingGuide||dest||(wind&&translate(...wind))||note||(route&&translate(...route))||workshopGuide(s,translate)||bearing||way||''
+    const line=openingGuide||dest||(wind&&translate(...wind))||note||(route&&translate(...route))||(royalSigns(s)&&way)||workshopGuide(s,translate)||bearing||way||''
     const gear=equipment(s,'weapon'),risk=trip.risk
     const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
     const markup=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+

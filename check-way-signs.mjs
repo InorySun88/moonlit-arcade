@@ -16,7 +16,7 @@ const zh=(_,line)=>line,en=line=>line,none=()=>{}
 const compass={E:[/东/,/\beast/i],W:[/西/,/\bwest/i],S:[/南/,/\bsouth/i],N:[/北/,/\bnorth/i],U:[/上/,/\bup\b/i],D:[/下/,/\bdown\b/i]}
 const heading=(a,b)=>a.x===b.x&&a.z===b.z&&a.h!==b.h?(a.h<b.h?'U':'D'):Math.abs(b.x-a.x)>Math.abs(b.z-a.z)?b.x>a.x?'E':'W':b.z>a.z?'S':'N'
 // These older signs name the next landmark past the door, not the door itself.
-const landmark=new Set([3,12,38,638,648])
+const landmark=new Set([3,38,638])
 const walked=new Set()
 function follow(from,to,talked,seen=false){
   const way=wallDirections(map,to)

@@ -153,7 +153,7 @@ export const wallSections=[
   ['Barracks B1','军营地下',0],['Barracks 1F','军营地面',18],
   ['The rift','两门与地裂',85],['Battlements','外城墙与天台',491],
   ...['王家工坊','占星工坊'].flatMap((zh,i)=>[1,2,3,4].map(f=>
-    [(i?'Observatory ':'Royal Works ')+f+'F',zh+' '+f+'F',i?[881,910,940,973][f-1]:750+30*(f-1)])),
+    [(i?'Observatory ':'Royal Workshop ')+f+'F',zh+' '+f+'F',i?[881,910,940,973][f-1]:750+30*(f-1)])),
   ['Wine Vault','地下酒窖',442],['Inner walls','内城两翼',488],
   ['Gale Watch','守风楼',1001],['Afterbeat','余摆楼',1041]
 ]
@@ -461,7 +461,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
     !gateTalk||w.outer.open?txt('Go east through the main gate. Save at the south end.','门房南侧可存档　·　向东穿过正门'):
       txt('Go west through the barracks to the Field Post.','向西穿过营房，回旧军邮站')
   if(id===637){
-    if(w.breach.open)return txt('Go through the north breach into the Royal Works.','穿过北墙缺口进入王家工坊')
+    if(w.breach.open)return txt('Go through the north breach into the Royal Workshop.','穿过北墙缺口进入王家工坊')
     if(gateTalk)return metJuzo?txt('Return to the cracked wall and speak to Juzo.','回到裂墙下，和重藏说话'):
       txt('Approach the person by the cracked wall.','走近裂墙下的人')
     return w.winch.open?txt('Return east to the lodge and out the main gate.','东回军营门房，穿过正门'):
@@ -470,8 +470,8 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
   if(id===638&&!w.winch.open)return txt('Braziers light a passage through the barracks.','火盆照亮了营房间的走道。')
   if(id===642)return w.winch.open?txt('South through Broken Lance Hall, then east to the lodge.','南穿折枪演武厅，向东回军营门房'):
     txt('Old chains hang beside the steps.','台阶旁垂着几根旧铁链。')
-  if(id===648&&w.winch.open)return w.depthSeal.open?txt('East through Shorn Crests to the lodge.','东进剪徽厅，回军营门房'):
-    txt('East through Shorn Crests to the lodge; the western alley is sealed.','东进剪徽厅回军营门房；西侧磨刀巷被潮纹封住。')
+  if(id===648&&w.winch.open)return w.depthSeal.open?txt('North through Shorn Crests, then east to the lodge.','北进剪徽厅，再向东回军营门房'):
+    txt('North through Shorn Crests, then east to the lodge; the western alley is sealed.','北进剪徽厅，再向东回军营门房；西侧磨刀巷被潮纹封住。')
   const ward=w.tideSeals.find(g=>g.trigger.id===id||g.back.id===id)
   if(ward){
     if(ward.open)return txt('The tide seal has faded.','潮纹已褪，通道已开。')
@@ -482,7 +482,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
     const post=w.breach.open?!(w.outer.open&&w.tree.open):!w.winch.open||gateTalk
     if(id===635){
       if(!post)return txt('East through the Chapel of the Absent.','向东穿过缺席者小堂')
-      return w.breach.open?txt('North up the Retiring Stair to the Royal Works.','北穿退旗窄梯，通往王家工坊'):
+      return w.breach.open?txt('North up the Retiring Stair to the Royal Workshop.','北穿退旗窄梯，通往王家工坊'):
         txt('North up the Retiring Stair to the Field Post.','北穿退旗窄梯，前往旧军邮站')
     }
     return id===634?post?txt('West to the Hall of Shorn Crests.','向西去剪徽厅'):txt('East to the Barracks Lodge.','向东回军营门房'):
@@ -494,7 +494,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
     if(!w.story.astrology)return txt('Wind around the rubble towards the Observatory entrance.','绕过瓦砾，前往占星工坊入口。')
   }
   if(id===85)return w.tree.open?txt('Cross the rift north along the fallen tree.','沿倒树向北穿过地裂'):
-    txt('The ground is gone to the north. Climb the Royal Works instead.','北面地表塌陷　·　返回王家工坊上楼')
+    txt('The ground is gone to the north. Climb the Royal Workshop instead.','北面地表塌陷　·　返回王家工坊上楼')
   if(id===26&&locked)return txt('Fight Moonbreaker by the old tree. Rest first at the statue in the hall to the northeast.','老树旁挑战裂城兽　·　可先去东北的领主前厅，在圣像处休整')
   if(id===26)return w.tree.open?txt('South over the tree to the forecourt. Northeast to the Queen’s Landing.','南沿倒树回前院　·　东北进前厅'):
     txt('An old tree leans over the rift. Northeast to the Queen’s Landing.','老树伸向南岸　·　东北进领主前厅')
@@ -539,16 +539,16 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false,p,st
     4:['North through the Vigil Altar. A mirror rite lies west.','向北穿过守夜祭坛　·　西门通往镜影秘仪'],
     8:['North, then west to the Hall of Shields.','北行转西，去倒盾厅'],
     9:['North into the stores, then east to the Barracks Ascent.','北进藏室，东上军营地梯'],
-    12:['The north stair leads up to the Barracks Lodge.','北侧阶梯通往军营门房'],
+    12:['The stair on the east side leads up to the Barracks Lodge.','东侧阶梯通往军营门房'],
     84:['East up to ground level. Save at the south end of the lodge.','向东上到地面　·　门房南侧可存档'],
-    38:['Through the breach to the Royal Works, ground floor.','穿过墙洞，进入王家工坊一楼'],
+    38:['Through the breach to the Royal Workshop, ground floor.','穿过墙洞，进入王家工坊一楼'],
     840:['South onto the roof. Look for the fallen ramp.','向南上天台，寻找坍塌石坡'],
     22:['Climb the rubble slope on the east side to the outer wall.','沿东侧碎石坡登上外城墙'],
     489:['East over the gatehouse.','向东越过城门楼'],
     491:['East to the gap. The Observatory roof is below.','向东走到断口　·　下方是占星工坊天台'],
     37:w.story?['West, then north to the court-side gate. North downstairs to the Scarlet Cellar.','北下酒窖去猩红酒窖　·　向西转北去中庭侧门']:['West, then north to the front door. North downstairs to the Scarlet Cellar.','北下酒窖去猩红酒窖　·　向西转北去工坊正门'],
     33:['North to the Scarlet Throne. Save at the statue on the west side.','西侧圣像可存档　·　北进绯月王座'],
-    50:['North along the west wall to the beacon. South to the Royal Works.','向北沿西墙去烽台　·　南返王家工坊'],
+    50:['North along the west wall to the beacon. South to the Royal Workshop.','向北沿西墙去烽台　·　南返王家工坊'],
     490:['North to Mist Beacon. The east mirror leads to Gale Watch.','北取雾隐　·　东侧镜门通往守风楼'],
     39:['The west mirror leads to Afterbeat. A ladder hangs to the north.','西侧镜门通往余摆楼　·　北面是悬梯'],
     442:['North along the east side of the pool to the Wax Gallery.','沿池东侧向北，穿过封蜡廊'],

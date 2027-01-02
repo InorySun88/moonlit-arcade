@@ -46,13 +46,14 @@ export async function verifyThinWing({G,createJourney,world,map,scene,duel,file}
         shown.push(sig(h))
       }},{get:(o,k)=>o[k]??(()=>{})})
       duel.begin(hud,j);duel.skip()
+      const manual=mode==='normal'?{battle:b,turn:b.turn,wave:b.wave}:null
       const action={type:'play',index:0},result=j.dispatch(action)
       assert(result.ok,result.reason)
       const expected=result.events.filter(e=>e.type==='damage').map(sig)
       assert.equal(expected.length,6)
       assert(expected.every(([target])=>target===b.enemies[1].instanceId))
       const state=JSON.stringify(s),before=loads
-      duel.run(result.events,action)
+      duel.run(result.events,action,manual)
       const tick=()=>duel.update(0,1/60,mode==='lethal'?2:1)
       for(let i=0;duel.locked&&!beats.at(-1)?.counter&&i<500;i++)tick()
       const [guard,answer]=beats.filter(c=>c.id==='arts_swarm_3'&&c.kind==='strike')

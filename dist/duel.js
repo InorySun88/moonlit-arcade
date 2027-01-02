@@ -620,7 +620,14 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(!incoming)dress(b.morph?.owner||contractId(b.summon?.id))
   }
   let planted=null,presentationTurn=null
+  // This flag and the blend own only the visible pose between manually played
+  // cards. Anchor, planted marks and the approved turn-exit track stay separate.
+  let manualBatch=null,previousManual=null,enterPose=false,poseBlend=null
+  const sameManual=(a,b)=>!!a&&!!b&&a.battle===b.battle&&a.turn===b.turn&&a.wave===b.wave
+  function clearPoseBlend(){hero.clearCombatPose?.();poseBlend=null}
+  function resetManual(){manualBatch=previousManual=null;enterPose=false;clearPoseBlend()}
   function resetFooting(){
+    resetManual()
     planted=null;presentationTurn=s().battle?.turn??null
     hero.root.position.copy(basePoint);anchor.copy(basePoint)
     retreat=stance=0;bowHold=false;poise=null
@@ -760,6 +767,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     })
   }
   function first(){
+    clearPoseBlend()
     if(clip.film){
       clip.film.dispose()
       hero.root.visible=shadow.visible=true
@@ -779,6 +787,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(arrivals.size&&(!queue.length||queue[0].kind==='end'))
       queue.unshift({kind:'arrival',target:arrivals.keys().next().value,span:.001})
     if(!queue.length){
+      const b=s().battle
+      previousManual=manualBatch&&!waveHandoff&&hero.root.visible&&b&&sameManual(manualBatch,{battle:b,turn:b.turn,wave:b.wave})?manualBatch:null
+      manualBatch=null;enterPose=false
       waveHandoff=false;locked=false;clip=rest;age=0
       outcome=trip.receipt?.outcome||''
       placeEnemies()
@@ -803,10 +814,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       let n=[...actors.values()].filter(a=>a.image).length
       for(const e of clip.images)placeImage(e.target,e.parent,n++)
     }
+    // A late choice may arrive while the idle recovery is still settling.
+    // Freeze that recovery at its *current* anchor before a new manual cue.
+    const wing=clip.stage?.routine.thinWing,film=wing||clip.stage?.routine.burial
+    if(enterPose&&clip.kind==='strike'&&clip.source==='player'&&!film)retreat=0
     if(clip.switchTo)stageBowSwap(clip)
     if(clip.kind==='strike')prepareStrike(clip)
-    const wing=clip.stage?.routine.thinWing
-    if(wing||clip.stage?.routine.burial){
+    if(film){
+      // A dedicated cinematic uses a separate displayed rig/mark. Do not carry
+      // an unshown field-rig pose into that shot, or out to the next card.
+      manualBatch=null;enterPose=false
       const rig=hero.root.getObjectByName('YinlingRig')?.parent
       const foe=actors.get(clip.hits[0]?.target)
       if(rig&&foe){
@@ -817,6 +834,14 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           const shot=wing?asset(rig,foe):asset.createBattleBurial(rig,take)
           take.film=stageFilm(scene,shot,foe,home,home===world.stages[2])
         }).catch(error=>console.warn('演出不可用，使用双刀基础动作',error)).finally(()=>{take.loadingFilm=null})
+      }
+    }
+    if(enterPose){
+      enterPose=false // never carry into a later strike or cinematic of this card
+      if(clip.kind==='strike'&&clip.source==='player'&&!clip.aspect&&!clip.ally&&!clip.assistant&&!hero.guest&&!trip.actor&&!waveHandoff){
+        const hits=(clip.impacts||clip.hits||[]).map(h=>h.at).filter(Number.isFinite)
+        const span=Math.min(.125,Math.min(clip.span,clip.impact??Infinity,...hits)-.033)
+        if(span>0&&hero.carryCombatPose?.(span))poseBlend={clip,span,yaw:hero.root.rotation.y,last:hero.root.rotation.y}
       }
     }
     if(['enemy','turn','warning','rise','cooling'].includes(clip.kind)){
@@ -973,11 +998,15 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(!active||locked||!trip.style||outcome)return false
     scene.add(preview.layer)
     clip={kind:'preview',detail:true,span:preview.span,preview}
+    resetManual()
     locked=true;age=0;ui.insert?.(true)
     return true
   }
-  function run(events,action){
+  function run(events,action,manualCard=null){
     if(locked)return
+    clearPoseBlend()
+    enterPose=sameManual(previousManual,manualCard)
+    previousManual=null;manualBatch=manualCard
     hero.stopFlourish?.()
     if(action.type==='partyAssist'&&action.permit&&partnersFilm.play(action.permit,events)){
       locked=true;age=0;clip={kind:'partner',after:events.filter(e=>e.type!=='partner-start'&&e.partnerAt==null)}
@@ -1032,8 +1061,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       queue.splice(index<0?queue.length:index,0,{kind:'turn-home'})
     }
     if(b)presentationTurn=b.turn
+    // A forced hand-off/arrival never becomes the predecessor of a later card.
+    if(waveHandoff||!b||queue.some(c=>enemyCue(c)||c.kind==='turn-home'))manualBatch=null
     if(trip.receipt&&action.type!=='assist')queue.push({kind:'end',outcome:trip.receipt.outcome,span:trip.receipt.outcome==='lose'?1.56:1.07})
-    if(!queue.length&&!arrivals.size){placeEnemies();ui.complete();return}
+    if(!queue.length&&!arrivals.size){resetManual();placeEnemies();ui.complete();return}
     locked=true;first()
   }
   function pick(x,y){
@@ -1130,6 +1161,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(nextOpponent){
+    resetManual()
     partnersFilm.drop()
     if(clip.kind==='partner')ui.partnerView(false)
     hero.stopFlourish?.()
@@ -1217,6 +1249,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function skip(){
     if(!locked)return
+    // Skip commits the actual approved endpoint, not a never-shown pose.
+    resetManual()
     if(clip.kind==='partner'){finishPartner();return}
     if(clip.kind==='rescue'){
       if(clip.started&&clip.cursor<rescue.shot.impacts.length)ui.rescueHit(true)
@@ -1608,6 +1642,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(exit)model.rotation.y=exit.yaw
     if(cutIn&&isMe)model.rotation.y=.905
     if(ending)model.rotation.y=.604-.166*retained
+    // Rotate into the new target from the last visible direction, without
+    // changing the tested path or any later strike/contact/turn-home pose.
+    if(poseBlend){
+      if(poseBlend.clip!==clip||age>=poseBlend.span||exit||cutIn||ending)clearPoseBlend()
+      else{
+        const raw=model.rotation.y,last=poseBlend.last
+        poseBlend.last=last+Math.atan2(sin(raw-last),cos(raw-last))
+        model.rotation.y=lerp(poseBlend.yaw,poseBlend.last,fade(age,0,poseBlend.span))
+      }
+    }
     model.visible=(!summon||!!contract)&&!landingCut&&!riseCut&&!ally
     shadow.visible=!landingCut&&!riseCut&&!ally
     if(clip.film)model.visible=shadow.visible=false
@@ -1903,7 +1947,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(overrun)freeze=max(0,freeze-overrun)
     const aimAt=actors.get(s().battle?.enemies[s().battle?.enemyIndex]?.instanceId)
-    selector.visible=!!(!waveHandoff&&aimAt?.root.visible&&(!locked||inCombo(s().battle))&&!cutIn&&!detail&&s().battle.enemies.filter(e=>e.hp>0).length>1)
+    selector.visible=!!(!waveHandoff&&aimAt?.root.visible&&(!locked||inCombo(s().battle)||ui.canBuffer?.())&&!cutIn&&!detail&&s().battle.enemies.filter(e=>e.hp>0).length>1)
     if(selector.visible){
       selector.position.copy(aimAt.home);selector.position.y=.037
       selector.scale.setScalar(max(.416,aimAt.shade*1.22))

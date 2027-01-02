@@ -10,7 +10,6 @@ import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,formName,choreography,closing,drawLength,gesture} from './strikes.js'
 import {compose,steps,K,stances} from './kata.js'
 import {direct} from './routines.js'
-import {stageFilm} from './dagger-film.js'
 import {lens,tempo,tracing,lashing} from './staging.js'
 import {stagecraft} from './stagecraft.js'
 import {motifs} from './motifs.js'
@@ -812,7 +811,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const foe=actors.get(clip.hits[0]?.target)
       if(rig&&foe){
         const take=clip
-        take.loadingFilm=(wing?prepareWing():prepareBurial()).then(asset=>{
+        const source=wing?prepareWing():prepareBurial()
+        take.loadingFilm=Promise.all([source,import('./dagger-film.js')]).then(([asset,{stageFilm}])=>{
           if(clip!==take||!asset)return
           const shot=wing?asset(rig,foe):asset.createBattleBurial(rig,take)
           take.film=stageFilm(scene,shot,foe,home,home===world.stages[2])

@@ -13,6 +13,10 @@ const {G,createJourney}=await import('./dist/rpg.js'),{createDuel}=await import(
 globalThis.document??={querySelector:()=>null}
 globalThis.self??=globalThis
 globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
+// Every cast used to unpack both motion tracks again, which took longer than the rest of its start.
+const unpack=globalThis.atob
+let unpacked=0,casts=0
+globalThis.atob=text=>{unpacked++;return unpack(text)}
 const world=JSON.parse(read('rules/world-map.json')),map=buildMap(JSON.parse(read('area.json'))),noop=()=>{}
 for(const file of ['Yinling-Field','Yinling']){
  const glb=readFileSync(new URL('./dist/art/yinling/'+file+'.glb',import.meta.url))
@@ -89,7 +93,9 @@ for(const file of ['Yinling-Field','Yinling']){
   if(how==='early')assert.equal(b.enemies[1].hp,otherHP)
   if(how==='final')assert.equal(s.battle,null)
   const stateAfter=JSON.stringify(s),receiptAfter=JSON.stringify(j.receipt)
+  const soFar=unpacked
   duel.run(result.events,action);assert(cut);await cut.loadingFilm
+  assert(!casts++||unpacked===soFar,label+' unpacks the motion tracks again')
   assert(cut.film,label+' loaded the real cinematic');mark=cut.film.mark
   if(how==='same'&&mirrors===5){
    const {verifyBattleClock}=await import('./check-shadow-authored.mjs')

@@ -881,6 +881,23 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     renderer.setRenderTarget(null)
     return true
   }
+  // Link a body that waits outside the scene, one program every few frames, and ask for the results
+  // later, one by one. Each answer blocks the page until the driver is done: a first frame asks for all.
+  async function link(root,pause=()=>new Promise(done=>setTimeout(done,16))){
+    const kinds=new Map(),{programs}=renderer.info,known=new Set(programs)
+    root.traverse(o=>{if(o.isMesh)for(const m of [o.material].flat())
+      kinds.set(m.uuid+[o.isSkinnedMesh,o.isInstancedMesh,Object.keys(o.geometry.attributes),Object.keys(o.geometry.morphAttributes)],o)})
+    for(const mesh of new Set(kinds.values())){
+      if(gpuLost)return
+      const count=programs.length
+      holdLightCount()
+      renderer.setRenderTarget(color)
+      renderer.compile(mesh,camera,scene)
+      renderer.setRenderTarget(null)
+      if(programs.length>count)for(let i=0;i<3;i++)await pause()
+    }
+    for(const p of [...programs])if(!known.has(p)&&programs.includes(p)){p.getUniforms();await pause()}
+  }
   let quality=1
   function resize(q=quality){
     // False when the canvas already has this size: setting it again would clear the picture.
@@ -975,5 +992,5 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   }
   sky.layers.enable(2)
   resize()
-  return {render,resize,rehearse}
+  return {render,resize,rehearse,link}
 }

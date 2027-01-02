@@ -5,9 +5,15 @@ import D from './burial-motion.js'
 import {burialClock} from './shadow-clock.js'
 import {copyRig,disposeFilm} from './dagger-film.js'
 
-const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+function bytes(s){
+  const text=atob(s),out=new Uint8Array(text.length)
+  for(let i=0;i<out.length;i++)out[i]=text.charCodeAt(i)
+  return out
+}
 const floats=s=>new Float32Array(bytes(s).buffer)
 const cameras=floats(D.camera), face=floats(D.expression), alpha=floats(D.alpha), throwPath=floats(D.blades)
+// Unpacking both tracks takes longer than the rest of a cast: do it once.
+const [lead,twin]=[D.lead,D.twin].map(track=>track.map(floats))
 const sample=(row,stride,k,f)=>lerp(row[Math.floor(f)*stride+k],row[Math.ceil(f)*stride+k],f%1)
 const readVec=(out,row,stride,k,f)=>out.set(sample(row,stride,k,f),sample(row,stride,k+1,f),sample(row,stride,k+2,f))
 const q2=new T.Quaternion()
@@ -41,7 +47,6 @@ export function createBurial(source,display=()=>{},capacity=1,contacts=[],clocks
   }
   const standard=(color,metalness,roughness)=>new T.MeshStandardMaterial({color,metalness,roughness,side:T.DoubleSide})
   const basis=V(),spin=new T.Quaternion()
-  const [lead,twin]=[D.lead,D.twin].map(track=>track.map(floats))
   const [floatsMain,,leadTrace]=lead,echoTrace=twin[2]
   function actor(root,isTwin){
     root.scale.setScalar(1/D.scale)

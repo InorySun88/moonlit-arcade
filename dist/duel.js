@@ -7,7 +7,7 @@ import {createFoe} from './foes.js'
 import {reflection,mirrorParty} from './mirror-actors.js'
 import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,formName,choreography,closing,drawLength,gesture} from './strikes.js'
-import {compose,steps} from './kata.js'
+import {compose,steps,K,stances} from './kata.js'
 import {direct} from './routines.js'
 import {lens,tempo,tracing,lashing} from './staging.js'
 import {stagecraft} from './stagecraft.js'
@@ -15,6 +15,7 @@ import {motifs} from './motifs.js'
 import {foxPace,foxFlight} from './fox-motion.js'
 import {rimepyreId} from './rules/rimepyre.js'
 import {thunderFooting,thunderStep,thunderFacing} from './thunder-footing.js'
+import {traversal,travelPath,bodyMargin,returnPath,turnExitPath,groundSample,retreatTrack,retreatStance} from './battle-footing.js'
 import {rimepyreBridge} from './rimepyre-bridge.js'
 import {partnerStage} from './partner-combat-film.js'
 import {partners} from './rules/partner-ultimates.js'
@@ -583,9 +584,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     selected=b.enemyIndex
     if(!incoming)dress(b.morph?.owner||contractId(b.summon?.id))
   }
-  let thunderRest=null
+  let planted=null,presentationTurn=null
   function resetFooting(){
-    thunderRest=null
+    planted=null;presentationTurn=s().battle?.turn??null
     hero.root.position.copy(basePoint);anchor.copy(basePoint)
     retreat=stance=0;bowHold=false;poise=null
     lensAt.live=false;lensAt.clip=null
@@ -593,24 +594,24 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   // A real trial/redeal replaces the practice battle without closing its stage.
   // Never call this on a new card, enemy turn, target selection or breach wave.
   function equipNewPractice(style){
-    if(thunderRest&&active&&trip.style)resetFooting()
+    if(active&&trip.style)resetFooting()
     equip(style)
   }
-  function approach(c){
-    const victim=actors.get(c.hits[0]?.target)||actors.get(c.target)
+  function approach(c,roster=actors){
+    const victim=roster.get(c.hits[0]?.target)||roster.get(c.target)
     retreat=0
     start.copy(anchor)
     if(!victim){landing.copy(start);return}
     const mark=victim.home
     c.near=start.distanceTo(mark)<(victim.lordScale?3.25:2.3)
     // Keep the lines of sight between the two fighters clear from the fixed camera.
-    const side=actors.size===2?(mark.x>home?-.55:.636):
-      actors.size===3&&mark.x!==home?(mark.x>home?-.164:.218):-.57
+    const side=roster.size===2?(mark.x>home?-.55:.636):
+      roster.size===3&&mark.x!==home?(mark.x>home?-.164:.218):-.57
     if(c.ranged){
       if(c.all){
         const ids=new Set(c.hits.filter(h=>h.type==='damage').map(h=>h.target))
         c.marks=[]
-        for(const a of actors.values())if(ids.has(a.key))c.marks.push(a.root.position.clone().add(V(0,a.height*a.root.scale.x*.618,0)))
+        for(const a of roster.values())if(ids.has(a.key))c.marks.push(a.root.position.clone().add(V(0,a.height*a.root.scale.x*.618,0)))
       }
       // close: this shot opens hand to hand, so she has to get all the way there first.
       if(!c.stage?.routine.close){landing.copy(start);return}
@@ -618,11 +619,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const reach=c.ranged?c.stage.routine.close:hero.weapon?.reach||trip.actor?.reach||({daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398})[c.family]
     const radius=(victim.surface??(victim.id==='lord_0'?2.45:victim.lordScale?(victim.sealed?1.81:.94):lord?.154:0))+(reach||(c.form===4||c.form===5?1.29:c.form===2?1.54:c.form===3?1.748:1.607))
     landing.set(mark.x+side*radius,0,mark.z+Math.sqrt(1-side*side)*radius)
-    if(c.id==='katana_thunder'&&c.source==='player'&&c.family==='katana'&&!aspect()){
+    if((c.effect||c.id)==='katana_thunder'&&c.source==='player'&&c.family==='katana'&&!aspect()&&!trip.actor){
       const first=c.stage?.marks[0].at??c.impact
-      c.through=thunderFooting(victim,actors,home,start,radius,first,victim.thunderFacing)
+      c.through=thunderFooting(victim,roster,home,start,radius,first,victim.thunderFacing)
       landing.copy(c.through.end)
-    }else if(thunderRest){
+    }else if(planted){
       // Carry the planted side into the next real melee action, including a
       // retarget. Its attack must not start by running through the victim.
       const dx=start.x-mark.x,dz=start.z-mark.z,n=Math.hypot(dx,dz)
@@ -630,17 +631,21 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(n>radius)landing.lerp(mark,1-radius/n)
     }
     if(c.form===5&&c.near)landing.copy(start)
+    if(planted&&!c.through&&start.distanceToSquared(landing)>.0001){
+      c.approachPath=returnPath(start,home,landing,roster)
+      if(!c.approachPath)landing.copy(start)
+    }
   }
   // A swap already owns its own beat. Land during it, before the next card draws, without adding
   // a rule event, a shot or time to the combo. Keep that footing until another actual transfer.
   let bowHold=false
-  function stageBowSwap(c){
+  function stageBowSwap(c,targetOverride,roster=actors){
     bowHold=false
     if(c.switchTo!=='bow')return
-    const units=s().battle?.enemies
+    const units=roster===actors?s().battle?.enemies:null
     const live=a=>a&&!a.gone&&(!units||units.some(u=>u.instanceId===a.key&&u.hp>0))
-    const picked=actors.get(units?.[s().battle?.enemyIndex]?.instanceId)
-    const foe=live(picked)?picked:[...actors.values()].find(live)
+    const picked=roster.get(targetOverride)||roster.get(units?.[s().battle?.enemyIndex]?.instanceId)
+    const foe=live(picked)?picked:[...roster.values()].find(live)
     if(!foe)return
     retreat=0;bowHold=true
     const mark=foe.entryQ!=null?foe.home:foe.root.position,dx=anchor.x-mark.x,dz=anchor.z-mark.z,d=Math.hypot(dx,dz)
@@ -659,7 +664,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const sx=x-anchor.x,sz=z-anchor.z,len=sx*sx+sz*sz
       if(!len||dx*sx+dz*sz<-.0001)continue
       let clear=true
-      for(const a of actors.values())if(a!==foe&&live(a)){
+      for(const a of roster.values())if(a!==foe&&live(a)){
         const at=a.root.position,rx=at.x-anchor.x,rz=at.z-anchor.z
         const u=clamp((rx*sx+rz*sz)/len),block=(a.surface??.49*a.root.scale.x)+.22
         if(Math.hypot(rx-u*sx,rz-u*sz)<min(block,Math.hypot(rx,rz))-.0001){clear=false;break}
@@ -670,8 +675,43 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     c.hopTo=anchor.clone().lerp(c.hopPeak,keep)
     c.hopMark=foe.key
   }
+  function prepareStrike(c,roster=actors,targetOverride){
+    if(!c.magic)approach(c,roster)
+    const kind=traversal(c)
+    // At the comfortable bow mark an authored range-adjustment hop can still
+    // play; the next shot never repeatedly backs off through the rear wall.
+    if(!kind||c.through||aspect()||trip.actor||bowHold&&c.family==='bow'&&kind==='back')return
+    const b=s().battle,foe=roster.get(c.hits?.find(h=>roster.has(h.target))?.target)||
+      roster.get(c.target)||roster.get(targetOverride)||roster.get(b?.enemies?.[b.enemyIndex]?.instanceId)||[...roster.values()].find(a=>!a.gone)
+    if(!foe)return
+    start.copy(anchor);retreat=0
+    const distance=bodyMargin(foe)+({daggers:.43,bow:1.16,spear:1.14,hammer:.79,greatsword:.94,whip:1.04,special:.91}[c.family]??.74)
+    c.ground=travelPath(kind,start,foe,home,roster,distance)
+    const first=c.impact??.4,last=c.last??first
+    c.groundAt=[Math.max(0,Math.min(first,c.span*.5)*.18),Math.max(.14,Math.min(c.span*.9,last+.075))]
+    if(c.ground.entry!=null&&last>first+.1)c.contactAt=Math.max(c.groundAt[0]+.005,first-.018)
+    c.groundTarget=foe.key
+  }
+  function beginReturn(c){
+    retreat=0
+    const b=s().battle,target=b?.enemies[b.enemyIndex]?.instanceId
+    c.path=turnExitPath(anchor,home,basePoint,actors,target)
+    if(!c.path||c.path.length<.019)return false
+    c.span=clamp(.22+c.path.length/8.2,.28,1.12)
+    const a=actors.get(target)||[...actors.values()].find(a=>!a.gone&&!a.image),mark=a?.home||V(home,0,-1.35),guard=stances.guard[blade.family]||stances.guard.katana
+    const boots=['r','l'].map(k=>({x:guard[K[k+'x']],z:guard[K[k+'z']],pitch:guard[K[k+'p']],yaw:guard[K[k+'w']]}))
+    c.retreatTrack=retreatTrack(c.path,mark,hero.root.rotation.y,hero.footprints||[],boots,shoulder)
+    // A drawn/charged previous pose yields to the same weapon's combat guard.
+    latched=false;poise=null
+    return true
+  }
+  function finishReturn(){
+    // The opening mark is only restored after travelling the full visible path.
+    anchor.copy(basePoint);planted=null;bowHold=false;retreat=stance=0
+    latched=false;poise=null
+  }
   function withdraw(){
-    if(retreat||anchor.distanceToSquared(thunderRest||basePoint)<.0001)return
+    if(retreat||anchor.distanceToSquared(planted||basePoint)<.0001)return
     start.copy(anchor)
     retreat=.379
   }
@@ -700,6 +740,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       return
     }
     clip=queue.shift();age=0;clip.cursor=0;clip.spent=false
+    if(clip.kind==='turn-home'&&!beginReturn(clip)){if(clip.path)finishReturn();first();return}
     showArrival(clip.hits?.[0]?.target||clip.target)
     if(clip.kind==='enemy')showArrival(clip.source)
     if(clip.kind==='strike'&&clip.family){
@@ -715,9 +756,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       for(const e of clip.images)placeImage(e.target,e.parent,n++)
     }
     if(clip.switchTo)stageBowSwap(clip)
-    if(clip.kind==='strike'&&!clip.magic)approach(clip)
+    if(clip.kind==='strike')prepareStrike(clip)
     if(['enemy','turn','warning','rise','cooling'].includes(clip.kind)){
-      if(!bowHold)withdraw()
+      if(!planted&&!bowHold)withdraw()
       // A same-turn shield is a cue, not a landing. Keep each staged actor's
       // own launch/slam state; later hits in this batch may still change it.
       if(!clip.continuesTurn)for(const a of actors.values())a.airborne=false
@@ -918,6 +959,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         c?.gains.push({key,id,n:gain})
       }
     }
+    // One real hand-off, not one per card, target, wave or same-turn shield.
+    // Auto can put several player strikes before this enemy phase in one batch.
+    const enemyCue=c=>c.kind==='enemy'||c.kind==='cooling'||c.kind==='turn'||
+      c.kind==='portrait'&&actors.has(c.source)||c.kind==='warning'&&!c.continuesTurn||c.kind==='rise'&&!c.continuesTurn
+    const turnChanged=b&&presentationTurn!=null&&b.turn!==presentationTurn
+    if(action.type==='endTurn'||turnChanged||!b&&queue.some(c=>c.kind==='enemy')){
+      const index=queue.findIndex(enemyCue)
+      queue.splice(index<0?queue.length:index,0,{kind:'turn-home'})
+    }
+    if(b)presentationTurn=b.turn
     if(trip.receipt&&action.type!=='assist')queue.push({kind:'end',outcome:trip.receipt.outcome,span:trip.receipt.outcome==='lose'?1.56:1.07})
     if(!queue.length&&!arrivals.size){placeEnemies();ui.complete();return}
     locked=true;first()
@@ -1037,9 +1088,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     fx.effects.visible=shadow.visible=selector.visible=false
   }
   function finishMark(c){
-    if(c.through){anchor.copy(c.through.end);(thunderRest??=V()).copy(anchor)}
-    else if(thunderRest&&(c.hopTo||c.kind==='strike'&&!c.magic))thunderRest.copy(anchor)
-    if(c.kind==='strike'&&!c.magic&&queue.some(next=>next.id==='katana_thunder'&&next.family==='katana')){
+    if(c.kind==='turn-home'){if(c.path)finishReturn();return}
+    if(c.ground||c.through||c.hopTo){
+      anchor.copy(c.ground?.end||c.through?.end||c.hopTo);(planted??=V()).copy(anchor)
+    }else if(planted&&c.kind==='strike'&&!c.magic)planted.copy(anchor)
+    if(c.kind==='strike'&&!c.magic&&queue.some(next=>(next.effect||next.id)==='katana_thunder'&&next.source==='player'&&next.family==='katana'&&!next.magic)){
       // A following through-cut uses the physical mark of the finished strike.
       // Recoil, pose lag and a skipped frame cannot rotate its chosen destination.
       // New wave actors have no prior mark and retain their authored arrival facing.
@@ -1061,7 +1114,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     placeEnemies(wave.units)
   }
   function skipThunderMarks(){
-    if(!(thunderRest||clip.through||queue.some(c=>c.id==='katana_thunder'&&c.family==='katana')))return false
+    if(!(planted||clip.ground||clip.through||clip.hopTo||clip.kind==='turn-home'||queue.some(c=>traversal(c)||c.switchTo==='bow'||c.kind==='turn-home'||(c.effect||c.id)==='katana_thunder'&&c.family==='katana')))return false
     function settle(c,started){
       if(!started){
         skipArrival(c.hits?.[0]?.target||c.target)
@@ -1070,14 +1123,17 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           poise=c.ready;blade.equip(c.family,c.tint)
         }
         if(c.switchTo)stageBowSwap(c)
-        if(c.kind==='strike'&&!c.magic)approach(c)
+        if(c.kind==='strike')prepareStrike(c)
       }
-      if(c.hopTo)anchor.copy(c.hopTo)
+      if(c.kind==='turn-home'){if(!started)beginReturn(c);if(c.path)finishReturn();return}
+      if(c.ground)anchor.copy(c.ground.end)
+      else if(c.hopTo)anchor.copy(c.hopTo)
       else if(c.kind==='strike'&&!c.magic){
         if(!c.through){
           const arc=c.form===5?null:arcAt(c,c.span)
           const feet=steps(c,c.span,arc?gesture(c,c.span):null)
-          anchor.lerpVectors(start,landing,feet.forward)
+          if(c.approachPath)groundSample(c.approachPath,feet.forward,anchor)
+          else anchor.lerpVectors(start,landing,feet.forward)
         }
       }
       // A single cue can finish the old roster and hit the next one too.
@@ -1085,7 +1141,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       // final facing, just as normal playback does before it finishes the cue.
       for(const h of (c.impacts||c.hits||[]).slice(started?c.cursor||0:0))
         skipArrival(h.target)
-      if(c.hopTo||c.kind==='strike'&&!c.magic){
+      if(c.ground||c.hopTo||c.kind==='strike'&&!c.magic){
         finishMark(c)
         stance=c.hopTo?0:.32*min(1,anchor.distanceTo(basePoint)*1.5)
       }
@@ -1135,19 +1191,19 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
   }
   const lensAt={live:false,clip:null,since:-9,pos:V(),target:V(),from:V(),to:V(),fov:42,wide:42}
-  const rearWidePos=V(),rearWideTarget=V(),rearHead=V(),rearScreen=V(),rearLocal=V()
+  const rearWidePos=V(),rearWideTarget=V(),rearHead=V(),rearScreen=V(),rearLocal=V(),rearBoots=[V(),V()]
   // A wider lens cannot see through the foe. After a through-cut, frame the pair
   // from the player's current flank. Use stage space (not a turned or airborne
   // model's local axes); no extra rays against the animated meshes per frame.
   const flankPos=V(),flankAim=V()
   function flankView(foe,through,phase,pulse=0){
-    if(!foe||(!thunderRest&&!through))return 0
+    if(!foe||(!planted&&!through))return 0
     const mark=foe.root.position,h=hero.root.position
     const dx=h.x-mark.x,dz=h.z-mark.z,d=Math.hypot(dx,dz)
     if(d<.3)return 0
     const nx=dx/d,nz=dz/d,bx=basePoint.x-mark.x,bz=basePoint.z-mark.z
     const weight=fade((bx*nx+bz*nz)/Math.max(.01,Math.hypot(bx,bz)),.64,.08)*
-      (!thunderRest&&through?fade(phase,through.first+.035,through.first+.31):1)
+      (!planted&&through?fade(phase,through.first+.035,through.first+.31):1)
     if(!weight)return 0
     const size=foe.height*foe.root.scale.x,big=!!foe.lordScale
     flankAim.set(lerp(mark.x,h.x,.51),max(.86+.34*h.y,mark.y*.65+size*.32),lerp(mark.z,h.z,.51))
@@ -1164,17 +1220,31 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     pos.lerp(flankPos,weight);target.lerp(flankAim,weight);camera.fov=lerp(camera.fov,fov,weight)
     return weight
   }
-  function rearFrame(wideFov,flankWeight){
+  function rearFrame(wideFov,flankWeight,margin=flankWeight?.88:.82,fullBody=false){
     // A through-cut's new mark can put an authored close camera on the wrong
     // side of the heroine. Keep its original position/roll if a wider lens
     // fits; only fall toward the existing wide shot if that lens is too tight.
     hero.head.getWorldPosition(rearHead)
-    const margin=flankWeight?.88:.82
+    const focusPoints=[rearHead]
+    if(fullBody){
+      // A compact retreat uses the actual grounded boots, not a fixed jump
+      // height. Keep the complete body visible for the footwork; an authored
+      // attack may still deliberately use its original close-up.
+      const yaw=hero.root.rotation.y,c=cos(yaw),s=sin(yaw),p=hero.root.position
+      for(const [i,boot] of rearBoots.entries()){
+        const f=hero.footprints?.[i],x=(f?.x||0)*.01,z=(f?.z||0)*.01
+        boot.set(p.x+c*x+s*z,p.y+(f?.lift||0)*.01,p.z-s*x+c*z);focusPoints.push(boot)
+      }
+    }
     const measure=()=>{
-      rearLocal.copy(rearHead).applyMatrix4(camera.matrixWorldInverse)
-      if(rearLocal.z>=-camera.near)return 180
-      rearScreen.copy(rearHead).project(camera)
-      return Math.atan(Math.tan(camera.fov*PI/360)*max(1,abs(rearScreen.x)/margin,abs(rearScreen.y)/margin))*360/PI
+      let ratio=1
+      for(const [i,focus] of focusPoints.entries()){
+        rearLocal.copy(focus).applyMatrix4(camera.matrixWorldInverse)
+        if(rearLocal.z>=-camera.near)return 180
+        rearScreen.copy(focus).project(camera)
+        ratio=max(ratio,abs(rearScreen.x)/margin,abs(rearScreen.y)/(i?.72:margin))
+      }
+      return Math.atan(Math.tan(camera.fov*PI/360)*ratio)*360/PI
     }
     let need=measure()
     if(need<=camera.fov+1e-6)return false
@@ -1329,7 +1399,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const intro=k==='intro'?1-fade(q,.18,1):0
     // The guest switches off a selected mirror even on her untargeted opener.
     if((!locked||clip.ally)&&s().battle)selected=s().battle.enemyIndex
-    const targetId=clip.hits?.[0]?.target||clip.hopMark||clip.target
+    const targetId=clip.groundTarget||clip.hits?.[0]?.target||clip.hopMark||clip.target
     const foe=actors.get(targetId)||actors.get(s().battle?.enemies?.[selected]?.instanceId)||actors.values().next().value
     const cover=clip.assistant==='juzo'&&foe,ally=clip.ally&&foe&&guide?.ready
     const source=actors.get(clip.source)
@@ -1359,6 +1429,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     const bowStep=clip.hopTo?clamp((q-.08)/.72):0
     const bowAir=bowStep>0&&bowStep<1?4*bowStep*(1-bowStep):0
+    const exitStep=k==='turn-home'?clamp((q-.04)/.88):0
     const hop=max(feet?.air||0,bowAir),pivot=feet?.pivot||max(retained,gather,stanceCast?flourish(q,0,.41,.66,1):0)
     if(clip.hopTo){
       anchor.lerpVectors(clip.hopFrom,clip.hopTo,fade(bowStep,0,1))
@@ -1367,13 +1438,21 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const recoil=16*bowStep*bowStep*(1-bowStep)*(1-bowStep)
       anchor.addScaledVector(dir.subVectors(clip.hopPeak,clip.hopTo),recoil)
       stance=0
+    }else if(k==='turn-home'){
+      groundSample(clip.path,fade(exitStep,0,1),anchor);stance=0
+    }else if(clip.ground){
+      const u=clip.contactAt==null?fade(age,...clip.groundAt):age<clip.contactAt?
+        clip.ground.entry*fade(age,clip.groundAt[0],clip.contactAt):clip.ground.entry+(1-clip.ground.entry)*fade(age,clip.contactAt,clip.groundAt[1])
+      groundSample(clip.ground,u,anchor)
+      stance=.32*min(1,anchor.distanceTo(basePoint)*1.5)
     }else if(retreat){
       retreat=max(0,retreat-delta)
       const u=1-retreat/.379
-      anchor.lerpVectors(start,thunderRest||basePoint,fade(u,0,1))
+      anchor.lerpVectors(start,planted||basePoint,fade(u,0,1))
       stance=.32*(1-fade(u,0,1))
     }else if(strike){
       if(clip.through)thunderStep(anchor,start,clip.through,age,feet.forward)
+      else if(clip.approachPath)groundSample(clip.approachPath,feet.forward,anchor)
       else anchor.lerpVectors(start,landing,feet.forward)
       stance=.32*min(1,anchor.distanceTo(basePoint)*1.5)
     }
@@ -1416,17 +1495,23 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const reach=feet?.brace||0
     const load=staged?0:(thrust?.84:clip.pierce?.48:drawCut?.414:clip.heavy?.237:clip.near?.107:.177)*wind+
       .38*dodge+(feet?.slip||0)-(clip.pierce?.149:clip.heavy?.077:.043)*reach
-    const sidestep=(feet?.side||0)*(hero.sideStep??trip.actor?.sideStep??1)
+    const sidestep=(clip.ground?0:feet?.side||0)*(hero.sideStep??trip.actor?.sideStep??1)
     model.position.copy(anchor)
     // A caster keeps an arm's length from the mark, wherever the last card left her.
-    const ahead=staged&&clip.ranged&&mark?min(feet?.ahead||0,max(0,abs(mark.z-model.position.z)-1.15)):feet?.ahead||0
+    const ahead=clip.ground?0:staged&&clip.ranged&&mark?min(feet?.ahead||0,max(0,abs(mark.z-model.position.z)-1.15)):feet?.ahead||0
     model.position.x+=sin(facing)*(load-ahead)-(finish||retained?.154*pivot:0)+cos(facing)*sidestep
     model.position.z+=cos(facing)*(load-ahead)-sin(facing)*sidestep
     // Both fighters shiver while a heavy contact is held.
     const shiver=freeze>.02&&drift?min(.02,freeze*.16)*sin(t*151):0
     model.position.x+=.45*shiver
-    model.position.y=(feet?.lift||0)+.091*dodge+.116*spring+.36*bowAir
+    // The through-cut already owns a continuous ground route. Do not add
+    // the authored local horizontal root again, beside a nearby second foe.
+    // Bone/weapon poses and the full vertical motion/impact clock are intact.
+    if(clip.through){model.position.x=anchor.x;model.position.z=anchor.z}
+    const exit=k==='turn-home'?retreatStance(clip.retreatTrack,fade(exitStep,0,1),model.position):null
+    model.position.y=(feet?.lift||0)+.091*dodge+.116*spring+.36*bowAir+(exit?.lift||0)
     model.rotation.y=lerp(PI+facing+(pov?0:.194*(1-charge)),.438,finish||retained?pivot:0)+(feet?.turn||0)
+    if(exit)model.rotation.y=exit.yaw
     if(cutIn&&isMe)model.rotation.y=.905
     if(ending)model.rotation.y=.604-.166*retained
     model.visible=(!summon||!!contract)&&!landingCut&&!riseCut&&!ally
@@ -1730,7 +1815,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       aura.opacity=.61+.26*cos(clock*4.1)
     }
     const recoil=clamp((readyAt-clock)/.32)
-    model.position.z+=.146*recoil
+    if(!exit)model.position.z+=.146*recoil
     const ready=attack&&age>=firstAt?clip.ready:poise
     const hold=ready?min(1,stance/.32)*(1-(arc?.weight??max(cast,pivot)))*(1-win-fall):0
     const drive=clamp(slash+.87*wind+.8*cast+.3*intro+.56*charge)
@@ -1738,6 +1823,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(!hero.guest&&!trip.actor)pose.kata={clip:strike||staged?clip:null,age,key:clip,distance:start.distanceTo(landing),crouch:stanceCast&&/isshin/.test(clip.id)}
     if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose,staged&&contactPoint)
     if(trip.actor)pose.castAction=attack&&clip.source==='player'?{id:clip.artId||clip.id,move:clip.move,magic,age,span,hits:clip.hits,lands:clip.lands}:null
+    // Brief planted back/side steps, still in the family's guard. No high
+    // leap or label. The checked route owns all horizontal root travel.
+    if(exit){pose.retreatFeet=exit.boots;pose.retreatWeight=exit.weight;pose.retreatBend=exit.bend;pose.guard=.21*exit.weight}
     hero.combat(clock,pose)
     if(trip.actor?.combat){
       if(locked||!trip.actor.previewGesture?.(clock,dt))trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
@@ -1857,6 +1945,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       // when camera motion is off. Keep every pre-existing (non-transfer) hop term intact.
       const cameraHop=drift?hop:(feet?.air||0)
       pos.y=1.477+.011*sin(clock*2.72)*drift+.042*cameraHop-.083*wind-.096*dodge+.033*recoil+.046*intro
+      if(exit)pos.y+=exit.lift*drift
       target.set(home+shift,.781+.208*narrow+.108*intro+((actor?.height||1.76)*.655-.624)*punch,
         heading?.z??-1.35)
       if(bowHold&&!enemy&&heading){
@@ -1954,9 +2043,19 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
     }
     if(!ally)target.y+=pov?(actor?.hoverY||0)*.87:highestLift*.52
-    const realRearShot=!!thunderRest&&strike&&!pov&&!detail&&!cutIn&&!landingCut&&!riseCut&&!ending
+    const safeActionLens=strike&&!pov&&!detail&&!cutIn&&!landingCut&&!riseCut&&!ending
+    const realRearShot=!!planted&&safeActionLens
+    // The first true ground transfer has not planted its mark yet, but its
+    // authored camera may already follow the foe. The same can happen in a
+    // conventional staged attack whose local pose moves the head (e.g. 星弓).
+    // Keep the original shot unless the actual head nears its framing edge.
+    // Dedicated boss, story, guest and close-up cameras retain their lens.
+    const firstGroundShot=!planted&&!!clip.ground&&safeActionLens
+    const ordinaryStageLens=!planted&&!!staged&&!!drift&&safeActionLens&&
+      !ally&&!cover&&!bridge&&!foe?.frameArena&&!foe?.frameGiant&&!clip.preview&&!hero.guest
     const rearWideFov=camera.fov
-    if(realRearShot){rearWidePos.copy(pos);rearWideTarget.copy(target)}
+    const exitLens=k==='turn-home'&&!pov&&!ally&&!bridge&&!giant&&!hero.guest
+    if(realRearShot||firstGroundShot||ordinaryStageLens||exitLens){rearWidePos.copy(pos);rearWideTarget.copy(target)}
     if(detail){
       const macro=age>=closing.detail
       focus.lerpVectors(blade.start,blade.joint,drawTimes?.16:.5)
@@ -2119,7 +2218,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(clip.preview?.draw(age,camera,shadow,contactPoint,motion.checked)&&foe)foe.recoil=clock+.311
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
-    if(realRearShot&&rearFrame(rearWideFov,flankWeight)){
+    const earlyFrame=firstGroundShot||ordinaryStageLens&&!!shot
+    if((realRearShot||earlyFrame||exitLens)&&rearFrame(rearWideFov,flankWeight,(earlyFrame||exitLens) ? .875 : undefined,exitLens)){
       lensAt.pos.copy(camera.position);lensAt.target.copy(target);lensAt.fov=camera.fov
     }
     // Sample the same clock as the pose, including hit stop, pause and battle speed.

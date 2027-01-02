@@ -1051,6 +1051,13 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
   // Reject whole bays first. Fill only the visible prefix of each shared instance buffer.
   const sectors=Array.from(cells.values())
   rows.finish(sectors)
+  const stablePrefix=region===1||region===10||region===11
+  // A finished row has one immutable matrix/tint for this castle's lifetime.
+  // IDs are local to this build; 0 means the slot has never been filled.
+  if(stablePrefix){
+    let offset=1
+    for(const cell of sectors){cell.instanceBase=offset;offset+=cell.count}
+  }
   tintIds.clear();cells.clear()
   for(const group of batches){
     const {g,mat}=group
@@ -1072,6 +1079,11 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
     const {obj,total}=group,n=Math.min(total,Math.max(32,obj.count*2))
     // Three removes the old instance attributes, not the shared geometry/material.
     obj.dispose()
+    if(stablePrefix){
+      const previous=group.instanceIds
+      group.instanceIds=new Uint32Array(n)
+      if(previous)group.instanceIds.set(previous)
+    }
     for(const [key,width] of [['instanceMatrix',16],['instanceColor',3]]){
       const attr=new T.InstancedBufferAttribute(new Float32Array(n*width),width)
       if(obj.count)attr.array.set(obj[key].array)
@@ -1245,8 +1257,10 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
     const onBridge=inApse&&plane>=85&&pos.y>=85.12&&abs(pos.x)<10&&abs(pos.z+684)<70
     const split=layout.vintage&&view
     const sight=split&&!stage.value&&throughDoor(pos,plane)
-    for(const {obj,layers} of batches){
+    for(const group of batches){
+      const {obj,layers}=group
       obj.count=0
+      if(stablePrefix){group.dirtyFirst=Infinity;group.dirtyLast=-1}
       if(layout.chapel||layout.vintage)obj.layers.mask=layout.chapel||split?0:layers
     }
     for(const cell of near){
@@ -1319,6 +1333,13 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
           }else if(!visible(plane))continue
         }else if(layout.chapel)obj.layers.mask=group.layers
         if(obj.count===obj.instanceMatrix.count)grow(group)
+        if(stablePrefix){
+          const id=cell.instanceBase+n
+          if(group.instanceIds[obj.count]===id){obj.count++;continue}
+          group.instanceIds[obj.count]=id
+          if(group.dirtyFirst===Infinity)group.dirtyFirst=obj.count
+          group.dirtyLast=obj.count
+        }
         const dst=obj.instanceMatrix.array,start=obj.count*16
         const row=refs[ref+1],src=matrixPages[row>>>10],i=(row&1023)*9
         dst[start]=src[i];dst[start+1]=src[i+1];dst[start+2]=src[i+2];dst[start+3]=0
@@ -1328,12 +1349,20 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
         obj.setColorAt(obj.count++,tints[refs[ref+2]])
       }
     }
-    for(const {obj} of batches){
+    for(const group of batches){
+      const {obj}=group
       obj.visible=obj.count>0
-      if(!obj.visible)continue
+      if(!obj.visible||(stablePrefix&&group.dirtyFirst===Infinity))continue
       for(const a of [obj.instanceMatrix,obj.instanceColor]){
+        let start=0,end=obj.count*a.itemSize
+        if(stablePrefix){
+          start=group.dirtyFirst*a.itemSize;end=(group.dirtyLast+1)*a.itemSize
+          // Undrawn batches can retain writes from earlier frames. Never discard
+          // that pending range, even when the visible prefix has since shrunk.
+          for(const range of a.updateRanges){start=min(start,range.start);end=max(end,range.start+range.count)}
+        }
         a.clearUpdateRanges()
-        a.addUpdateRange(0,obj.count*a.itemSize)
+        a.addUpdateRange(start,end-start)
         a.needsUpdate=true
       }
     }

@@ -118,6 +118,8 @@ for(const file of ['Yinling-Field','Yinling']){
  }
  const {verifyThinWing}=await import('./check-thin-wing.mjs')
  await verifyThinWing({G,createJourney,world,map,scene,duel,file})
+ const {verifySunMoon}=await import('./check-sun-moon.mjs')
+ await verifySunMoon({G,createJourney,world,map,scene,duel,file,camera})
  const {verifyOrdinaryShadows}=await import('./check-shadow-ordinary.mjs')
  verifyOrdinaryShadows({G,createJourney,world,map,scene,duel,file})
 }

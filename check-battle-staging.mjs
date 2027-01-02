@@ -46,7 +46,7 @@ if(process.argv.includes('--footing')){
   process.exit(0)
 }
 // `as`: the rules play one card and the stage shows another. Some finishers only follow others.
-function play(family,school,card,air,as,opts={}){
+async function play(family,school,card,air,as,opts={}){
   const trip=createJourney(world,buildMap(area),null,221,'all-cards')
   trip.begin();const s=trip.state;G.awardXP(s,1e7)
   assert(G.dispatch(s,{type:'armWeapon',family}).ok)
@@ -119,6 +119,10 @@ function play(family,school,card,air,as,opts={}){
   const low=each(9),early=each(9),from=roots.map(o=>o.position.clone());let first=null
   hurt.clear();hurtAt=Infinity
   for(let i=0;duel.locked&&i<2400;i++){
+    if(clip?.loadingFilm){
+      await clip.loadingFilm
+      assert(clip.film,card+' loads its cinematic')
+    }
     const watching=probe&&clip?.kind==='strike'&&clip.id===probe.id
     step();opts.each?.(scene,roots)
     if(watching){
@@ -165,7 +169,7 @@ function play(family,school,card,air,as,opts={}){
 // Sample after duel.update because the HUD reports damage before the frame's final pose.
 for(const air of [true,false]){
   const hits=[],heights=[],times=air?[440,740,1000,1300,1680]:[440,820]
-  const r=play('katana','oboro','katana_combo',air,null,{
+  const r=await play('katana','oboro','katana_combo',air,null,{
     monsters:['court_thread'],probe:{id:'katana_combo',last:times.length},
     seen(h){if(h.type==='damage')hits.push({frame:heights.length,at:Math.round(h.at*1000)})},
     each(){heights.push(theatre.hero.root.position.y)}
@@ -185,7 +189,7 @@ for(const air of [true,false]){
 // Observe the first visible frame: a three-slot ring would overwrite an earlier target before drawing.
 for(const motion of [true,false]){
   let cracks,coverage
-  const r=play('special','elixir','arts_elixir_8',false,null,{motion,fullBrew:true,
+  const r=await play('special','elixir','arts_elixir_8',false,null,{motion,fullBrew:true,
     monsters:['mob_0_0','mob_0_1','mob_0_2','mob_0_0'],probe:{id:'arts_elixir_8',last:1},
     each(scene,roots){
       if(coverage)return
@@ -199,13 +203,17 @@ for(const motion of [true,false]){
   await yieldBetweenCases()
 }
 
+// Read the real cinematic buffers, skipping only browser image decoding.
+const savedFetch=globalThis.fetch,savedTexture=T.TextureLoader.prototype.loadAsync
+globalThis.fetch=async(url,opts)=>String(url).endsWith('.bin')?new Response(readFileSync(url)):savedFetch(url,opts)
+T.TextureLoader.prototype.loadAsync=async()=>new T.Texture()
 const cards=[['katana','oboro','katana_swallow'],['katana','lotus','katana_lotus_pluck','katana_lotus_crown'],['katana','lotus','katana_lotus_pluck','katana_mirror_shatter'],['katana','lotus','katana_lotus_pluck','katana_mirror_thousand'],
   ['greatsword','oath','arts_oath_9'],['greatsword','zenith','arts_zenith_9'],['greatsword','zenith','arts_zenith_7'],['greatsword','lastlight','arts_lastlight_9'],
-  ['hammer','bells','arts_bells_9'],['spear','banner','arts_banner_9'],['daggers','twilight','arts_twilight_9'],['bow','focus','arts_focus_9'],['whip','coil','arts_coil_9'],['special','clock','arts_clock_9']]
+  ['hammer','bells','arts_bells_9'],['spear','banner','arts_banner_9'],['daggers','twilight','arts_twilight_9'],['daggers','sleight','arts_sleight_9'],['bow','focus','arts_focus_9'],['whip','coil','arts_coil_9'],['special','clock','arts_clock_9']]
 let bystanders=0,slams=0,played=0
 for(const [family,school,rule,as] of cards)for(const air of [true,false]){
   if(!air&&/zenith_[67]/.test(rule))continue
-  const card=as||rule,r=play(family,school,rule,air,as)
+  const card=as||rule,r=await play(family,school,rule,air,as)
   played++
   const row=x=>x.map(v=>+v.toFixed(3))
   if(report)console.log(card,air?'floating':'standing','hit',r.hit.join(),'start',row(r.start).join(),'before the first hit',row(r.early).join(),'lowest',row(r.low).join(),'end',row(r.end).join(),'rules',r.floats.join())
@@ -222,6 +230,8 @@ for(const [family,school,rule,as] of cards)for(const air of [true,false]){
   }
   await yieldBetweenCases()
 }
+globalThis.fetch=savedFetch
+T.TextureLoader.prototype.loadAsync=savedTexture
 assert(bystanders>3,'some cards hit one of the two')
 assert(slams>0,'a real slam lands')
 console.log(`Staged cards: ${played} plays, ${bystanders} floating bystanders untouched, ${slams} slammed to the floor by the rules.`)
@@ -229,7 +239,7 @@ console.log(`Staged cards: ${played} plays, ${bystanders} floating bystanders un
 // Two real launches, then three AoE passes. No part of any evaded pass may drive B
 // down; A's last, successful contact still has its own dip (never in the wind-up).
 for(const options of [{},{motion:false},{firstPerson:true}]){
-  const r=play('greatsword','zenith','arts_zenith_8',false,null,
+  const r=await play('greatsword','zenith','arts_zenith_8',false,null,
     {launchBoth:true,evade:1,probe:{id:'arts_zenith_8',last:3},...options})
   const [a,b]=r.ids
   assert.deepEqual(r.observed.map(h=>h.slice(0,3)),[1,2,3].flatMap(i=>[['damage',a,i],['evade',b,i]]))
@@ -246,7 +256,7 @@ for(const options of [{},{motion:false},{firstPerson:true}]){
 // This finisher cannot be played from hand. Have 焚苑 actually discard 天华 at
 // nonlethal HP and with heat room, instead of substituting its ID on another card.
 for(const evade of [0,null]){
-  const r=play('katana','lotus','katana_lotus_blaze',true,null,
+  const r=await play('katana','lotus','katana_lotus_blaze',true,null,
     {extra:['katana_lotus_crown'],evade,motion:false,probe:{id:'katana_lotus_crown',last:1}})
   const [a]=r.ids
   assert.deepEqual(r.observed.map(h=>h.slice(0,3)),[[evade==null?'damage':'evade',a,1]])
@@ -264,7 +274,7 @@ const wave=['mob_0_0','mob_0_1','mob_0_2','mob_0_0']
 for(const [monsters,evade,air] of [[null,[0,1],true],[null,0,true],[null,1,true],[null,null,true],[wave,null,false],[wave,[1,2],false],[wave,[0],true]]){
   // Pieces round each enemy in the frame its bell breaks, how high they are, and the bells just before.
   let near=null,height=[],bells=[],stood=[]
-  const r=play('hammer','bells','arts_bells_9',air,null,{monsters,evade,each(scene,roots){
+  const r=await play('hammer','bells','arts_bells_9',air,null,{monsters,evade,each(scene,roots){
     if(near)return
     const now=roots.map(()=>0),tall=roots.map(()=>0),here=roots.map(()=>null)
     const closest=(x,z)=>roots.map((e,k)=>[Math.hypot(e.position.x-x,e.position.z-z),k]).sort((a,b)=>a[0]-b[0])[0][1]
@@ -342,7 +352,7 @@ function closestGapSq(bow,body,bestSq){
 }
 for(const air of [false,true])for(const pick of [0,1]){
   let frame=0,gapSq=9*9
-  play('bow','falcon','arts_falcon_3',air,null,{pick,each(scene,roots){
+  await play('bow','falcon','arts_falcon_3',air,null,{pick,each(scene,roots){
     // The first hit lands 0.46 s in.
     if(++frame<54||frame>56)return
     scene.updateMatrixWorld(true)
@@ -364,7 +374,7 @@ const touches=[['hammer','forge','arts_forge_9'],['hammer','bells','arts_bells_9
   ['special','prism','arts_prism_9'],['greatsword','oath','arts_oath_9'],['katana','oboro','katana_swallow']]
 let dodges=0
 for(const [family,school,card] of touches)for(const [air,evade] of [[true,[0,1]],[true,0],[false,null]]){
-  const r=play(family,school,card,air,null,{evade})
+  const r=await play(family,school,card,air,null,{evade})
   for(const k of [0,1]){
     const name=card+(air?' floating':' standing')+' enemy '+k+(r.hit[k]?'':', not hurt')
     if(report)console.log(name,'pushed',r.pushed[k].toFixed(4),'lifted',r.lifted[k].toFixed(3),'tilted',r.tilted[k].toFixed(4))
@@ -376,7 +386,7 @@ for(const [family,school,card] of touches)for(const [air,evade] of [[true,[0,1]]
   await yieldBetweenCases()
 }
 for(const [family,school,card] of [['hammer','forge','arts_forge_9'],['hammer','geode','arts_geode_9']]){
-  const r=play(family,school,card,true,null,{dodgeAfter:3})
+  const r=await play(family,school,card,true,null,{dodgeAfter:3})
   if(report)console.log(card,'hit three times, then dodges: moved later',r.aftermath)
   assert(r.hit[0]&&r.aftermath<.005,card+' pushes an enemy that dodges after three hits: '+r.aftermath)
   await yieldBetweenCases()
@@ -387,7 +397,7 @@ console.log(`Touches between blows: ${touches.length} cards, ${dodges} enemies w
 // The whip may lie on the floor but never sinks into it, however wildly the line jumps.
 for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false]){
   let deepest=9,drawn=0
-  play('whip',card.split('_')[1],card,true,null,{evade:1,motion,each(scene){
+  await play('whip',card.split('_')[1],card,true,null,{evade:1,motion,each(scene){
     scene.traverse(o=>{
       if(o.name!=='whip line'||!o.visible)return
       drawn++
@@ -403,7 +413,7 @@ for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false
 // 深渊 hauls its mark up just before the last blow. Dodging the blow before that is enough to stay out of it.
 {
   let now=0,dodged=0,again=0,top=0,dive=0
-  play('whip','coil','arts_coil_9',true,null,{turn:(h,k)=>k===0&&h.hit===11,
+  await play('whip','coil','arts_coil_9',true,null,{turn:(h,k)=>k===0&&h.hit===11,
     seen(h,k){if(k)return;if(h.type==='evade')dodged=now;else if(dodged&&h.type==='damage')again||=now},
     each(scene,roots){
       now+=1/120

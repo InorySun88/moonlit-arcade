@@ -333,7 +333,7 @@ export function cues(events,action,lord,actors,guest,staged=true){
     }
     if(strike&&!clip.magic){
       score(clip)
-      if(!guest&&!((staged||clip.effect==='arts_swarm_10'||clip.counter&&clip.effect==='arts_swarm_3')&&direct(clip)))compose(clip)
+      if(!guest&&!direct(clip,staged))compose(clip)
     }
     else{
       clip.impact=kind==='status'?.047:(contractId(id)||summonedBy(id)) ? .566:clip.stance||id==='katana_sheathe'?.382:strike?.258:.522
@@ -757,14 +757,18 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     start.copy(anchor)
     retreat=.379
   }
-  // Share a download within one battle. Only a successful counter queues it.
-  let wingAsset
-  function prepareWing(){
-    return wingAsset??=import('./thin-wing.js').then(m=>m.loadThinWing()).catch(error=>{
-      wingAsset=null
-      console.warn('薄翼演出载入失败',error)
-      return null
-    })
+  // Share only the films actually queued in this battle.
+  const films=new Map()
+  function prepareFilm(name){
+    if(!films.has(name)){
+      const source=import('./dagger-clips.js').then(m=>m.loadDaggerClip(name)).catch(error=>{
+        if(films.get(name)===source)films.delete(name)
+        console.warn('双刀演出载入失败',name,error)
+        return null
+      })
+      films.set(name,source)
+    }
+    return films.get(name)
   }
   function first(){
     clearPoseBlend()
@@ -816,7 +820,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     // A late choice may arrive while the idle recovery is still settling.
     // Freeze that recovery at its *current* anchor before a new manual cue.
-    const wing=clip.stage?.routine.thinWing,film=wing||clip.stage?.routine.burial
+    const name=clip.stage?.routine.film,film=name||clip.stage?.routine.burial
     if(enterPose&&clip.kind==='strike'&&clip.source==='player'&&!film)retreat=0
     if(clip.switchTo)stageBowSwap(clip)
     if(clip.kind==='strike')prepareStrike(clip)
@@ -828,10 +832,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const foe=actors.get(clip.hits[0]?.target)
       if(rig&&foe){
         const take=clip
-        const source=wing?prepareWing():prepareBurial()
+        const source=name?prepareFilm(name):prepareBurial()
         take.loadingFilm=Promise.all([source,import('./dagger-film.js')]).then(([asset,{stageFilm}])=>{
           if(clip!==take||!asset)return
-          const shot=wing?asset(rig,foe):asset.createBattleBurial(rig,take)
+          const shot=name?asset(rig,foe,take):asset.createBattleBurial(rig,take)
+          // Keep the original field animation and its clock intact on a failed load.
+          if(shot.routine){
+            direct(take,true,shot.routine)
+            if(take.shadows)mirrorBeats(take)
+            prepareStrike(take)
+          }
           take.film=stageFilm(scene,shot,foe,home,home===world.stages[2])
         }).catch(error=>console.warn('演出不可用，使用双刀基础动作',error)).finally(()=>{take.loadingFilm=null})
       }
@@ -1024,7 +1034,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     waveHandoff=arrivals.size>0
     if(waveHandoff)ui.wave?.(0)
     queue=cues(events,action,lord,actors,trip.actor,shoulder&&!s().battle?.morph&&!s().battle?.summon)
-    if(queue.some(c=>c.stage?.routine.thinWing))prepareWing()
+    for(const c of queue)if(c.stage?.routine.film)prepareFilm(c.stage.routine.film)
     // Load the garden actor during the card that opens her slot. This never
     // spends the charge, queues a cast or changes the action clock.
     const b=s().battle,A=G.partyAssists
@@ -1167,7 +1177,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     hero.stopFlourish?.()
     stopRescue()
     clip.film?.dispose()
-    wingAsset=null
+    films.clear()
     clip.preview?.dispose()
     const again=trip.style&&nextOpponent
     bridge?.release();bridge=null
@@ -1484,7 +1494,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(rewardFrames&&!--rewardFrames)retireRewardModels()
     let delta=clip.loadingFilm?0:dt*speed
     const staged=clip.kind==='strike'&&clip.stage||null
-    const film=staged?.routine.burial||staged?.routine.thinWing
+    const film=staged?.routine.burial||staged?.routine.film
     if(staged&&motion.checked)delta*=tempo(clip,age)
     // Shield impacts must not pause a continuous shot.
     if(film)freeze=0
@@ -1864,7 +1874,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         if(h.shadow||h.refund){
           point.y+=.29
           if(!clip.film||h.refund)fx.flourish(point,'mirror',color,-1,true,h.angle,.8)
-        }else if(!miss&&!(clip.film&&staged?.routine.thinWing)){
+        }else if(!miss&&!(clip.film&&staged?.routine.film)){
           fx.bang(point,beat?.b.tint??color,heavy,heal?'floor':parry||h.shield?'ward':false)
           if(!parry&&!heal&&!clip.pierce&&!finish&&k!=='status'&&!blocked&&!beat){
             const draw=!clip.ranged&&!(enemy&&(source?.style?.ranged??spell.test(source?.id)))&&!!h.hp

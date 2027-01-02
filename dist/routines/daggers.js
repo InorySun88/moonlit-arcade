@@ -105,7 +105,7 @@ const twilight={
       cam:shot([-.62,{w:0,yaw:.8,pitch:.05,dist:3.3,fov:46,at:.3,roll:0}],[-.2,{w:1,yaw:1.1,pitch:-.28,dist:2.7,fov:56,at:.15,up:.1,roll:.08}],[0,{yaw:1.25,pitch:.06,dist:2.7,fov:56,at:.6,roll:-.06,up:0},'in'],[.35,{dist:3.2,fov:44,roll:0}])},
     {gap:.24,s:both(1,.35,{wind:{y:36},out:{y:26}}),stop:.03,knock:{push:.25,tilt:.25},arc:{size:1.6},fx:[O(.35,{size:1.6}),[0,'scatter',{shape:'shard',n:16,flat:true,speed:4,fall:3}]],go:{lift:[[-.1,0],[0,0]]}}]},
   // One long red ribbon of cuts that never crosses the same air twice.
-  arts_twilight_9:{family,tail:.56,most:1.77,beats:[
+  arts_twilight_9:{family,film:'Chilian',tail:.56,most:1.77,beats:[
     {gap:.3,s:both(-1,-.8),arc:{size:1.5},fx:[X(-.8)],stop:.03,
       cam:shot([-.3,{w:0,yaw:.75,pitch:.06,dist:3.1,fov:46,at:.4,roll:0}],[0,{w:.95,yaw:1.05,pitch:.02,dist:2.7,fov:52,at:.5}])},
     // Two quick ones and a wide one: from the floor, off the floor, out of the air.
@@ -213,7 +213,7 @@ const swarm={
   arts_swarm_3:gesture(.44,.4,[[-.24,{...tuck,y:8,ax:14,ay:30,az:22,bx:-14,by:34,bz:20}],[-.06,{...leap,...spread,y:0}],[.1,{...feet('l',16,26),...spread,y:20,bow:-.08,az:4,bz:4}]],
     {go:{turn:[[-.36,0],[-.04,turn,'out']],lift:[[-.34,0],[-.16,.5,'out'],[.06,0,'in']],side:[[-.34,0],[-.1,.3],[.1,.3],[.38,0]]},trace:[[-.3,.05]],fx:[[-.2,'scatter',{on:'hero',n:24,speed:1.8,swirl:4}]]}),
   // Only the forced answer owns the film. Six existing impacts, in 60 Hz ticks.
-  'arts_swarm_3.counter':{family,thinWing:true,aerial:true,tail:.6,
+  'arts_swarm_3.counter':{family,film:'ThinWing',aerial:true,tail:.6,
     beats:[66,79,132,183,309,384].map(t=>({frame:t/2,gap:0,stop:0,shake:0,plain:true,arc:null,knock:null,
       s:both(1,.2,{hit:leap})}))},
   'arts_swarm_3.answer':{family,tail:.52,beats:[{gap:.42,s:both(1,.2,{hit:leap}),stop:.04,arc:{size:1.8},go:{turn:[[-.32,0],[-.03,turn,'lin']],...hop(-.32,.16,.6)},fx:[O(.2,{size:1.8,tilt:.7}),[0,...petals(26,{flat:true})]],cam:above(.42)}]},
@@ -272,7 +272,7 @@ const sleight={
       slow:[[-.2,-.06,.5],[.02,.14,.45]],fx:[gone(-.33),gone(-.22),[-.18,'ring',{z:.5,size:1.5,life:.55}],[0,'ring',{size:1.2}],[.02,'scatter',{n:22,along:[0,1,0],speed:4.4}],gone(.36)],
       cam:shot([-.56,{w:0,yaw:.8,pitch:.05,dist:3.2,fov:44,at:.4,roll:0}],[-.24,{w:1,yaw:1.3,pitch:.02,dist:2.8,fov:42,at:.7}],[-.05,{yaw:1.75,pitch:-.16,at:.8}],[.02,{fov:50,dist:3,up:.1},'in'],[.36,{up:0,pitch:.02,yaw:1.4}])}]},
   // One drop falls. Before it lands she is already on the other side, and the cuts open one by one.
-  arts_sleight_9:{family,tail:.78,most:.78,beats:[
+  arts_sleight_9:{family,film:'Yidi',tail:.78,most:.78,beats:[
     {mute:true,gap:.72,body:[[-.42,calm],[0,{...calm,nod:.16}]],slow:[[-.2,-.02,.55]],fx:[[-.58,'scatter',{on:'hero',z:.5,y:1.9,n:4,from:.01,speed:.01,size:.13,fall:4.4,drag:0,life:1,bright:2.4}],[-.03,'ring',{on:'feet',z:.5,flat:true,size:1,life:.6}],[.02,'ring',{on:'feet',z:.5,flat:true,size:2,life:.7}]],
       cam:shot([-.72,{w:0,yaw:.9,pitch:.05,dist:3,fov:42,at:.2,roll:0}],[-.34,{w:1,yaw:1.3,pitch:-.03,dist:3.1,fov:46,at:.42}],[0,{yaw:1.4,dist:2.9}])},
     {gap:.13,s:cut(-1.14,.06),strike:.04,wait:.03,stop:.05,go:{f:[[-.09,0],[-.02,1,'lin']],z:[[0,.1],[.05,2.12,'lin']],side:[[-.02,0],[0,.2],[.05,.12]]},arc:{...thin,size:2.4,wide:1.2},fx:[gone(-.1),[.05,'dust',{on:'feet',size:1.4}]],cam:shot([.1,{yaw:1.95,pitch:-.02,dist:2.7,fov:50,at:.5},'out'])},

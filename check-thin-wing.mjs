@@ -83,8 +83,8 @@ export async function verifyThinWing({G,createJourney,world,map,scene,duel,file}
       const tick=()=>duel.update(0,1/60,mode==='lethal'||mode==='503-second'?2:1)
       for(let i=0;duel.locked&&!beats.at(-1)?.counter&&i<500;i++)tick()
       const [guard,answer]=beats.filter(c=>c.id==='arts_swarm_3'&&c.kind==='strike')
-      assert(guard.magic&&!guard.film&&!guard.stage?.routine.thinWing)
-      assert(answer.counter&&answer.stage.routine.thinWing)
+      assert(guard.magic&&!guard.film&&!guard.stage?.routine.film)
+      assert(answer.counter&&answer.stage.routine.film==='ThinWing')
       assert.equal(answer.span,7)
       assert.deepEqual(answer.hits.map(h=>Math.round(h.at*60)),[66,79,132,183,309,384])
       await answer.loadingFilm

@@ -76,9 +76,8 @@ function lineup(beats,count){
   while(out.length<count-!alone)out.push(middle[(out.length-1)%middle.length])
   return alone?out:[...out,usual.at(-1)]
 }
-export function direct(c){
-  const r=routineOf(c)
-  if(!r)return false
+export function direct(c,staged=true,r=routineOf(c)){
+  if(!r||!staged&&!r.burial&&!r.film)return false
   const {family}=c,base=stances.guard[family],form=make[family]
   const contacts=[]
   if(c.ranged&&r.travel)c.travel=r.travel

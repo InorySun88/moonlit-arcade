@@ -380,6 +380,9 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
     return s
   }
   const tints=[],tintIds=new Map(),clips=[]
+  // Walls and floors of the first district hide most of the view behind them. They are drawn
+  // twice, depth first, so each pixel runs the long colour shader about once instead of 3 to 5 times.
+  const broad=region?null:new Set([m.stone,m.floor]),unders=[]
   function put(g,mat,x,y,z,w=1,h=w,d=w,color=pale,rot=0,rx=0,rz=0,range=39){
     const a=Math.floor(x/cellSize),b=Math.floor(z/cellSize)
     const key=avenue?(a*1024+b)*256+Math.floor(y/22)+(arena?1e8:city?2e8:0):a*1024+b
@@ -436,6 +439,12 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
     const clip=linear.clip,cy=clip?y+clip.dy:y
     const full=batch(g,mat)
     if(proxy)full.far=batch(proxy,mat)
+    if(broad?.has(mat)){
+      // The middle extent: a wall or a floor has a broad side, a shaft or a rail has none.
+      const a=hi.x-lo.x,b=hi.y-lo.y,c=hi.z-lo.z,side=a+b+c-max(a,b,c)-min(a,b,c)
+      full.side=max(full.side||0,side)
+      if(proxy)full.far.side=max(full.far.side||0,side)
+    }
     const radius=avenue?sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-cy,cy-lo.y)**2+max(hi.z-z,z-lo.z)**2):0
     let tintId=tintIds.get(tint)
     if(tintId===undefined)tintIds.set(tint,tintId=tints.push(tint)-1)
@@ -1072,6 +1081,14 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
     else if(!region)registerGroundBatch(obj)
     group.layers=obj.layers.mask
     scene.add(obj)
+    if(group.side>9){
+      const {depth,colour}=lights.early.get(mat),under=new T.InstancedMesh(g,depth,0)
+      obj.material=colour
+      under.name='Castle depth'
+      under.matrixAutoUpdate=under.matrixWorldAutoUpdate=under.frustumCulled=false
+      under.renderOrder=-20 // before the sky
+      scene.add(under);unders.push({under,obj})
+    }
   }
   // Only the visible prefix is submitted. Keep all authoritative placements and
   // their original order, but don't allocate a GPU slot for every distant LOD.
@@ -1212,6 +1229,13 @@ export function buildCastle(scene,layout,kit,lights,workshopFittings){
     }
   }
   function update(pos,dt=0,camera,plane=0){
+    prefixes(pos,dt,camera,plane)
+    for(const {under,obj} of unders){
+      under.visible=obj.visible;under.layers.mask=obj.layers.mask&~2
+      under.count=obj.count;under.instanceMatrix=obj.instanceMatrix;under.instanceColor=obj.instanceColor
+    }
+  }
+  function prefixes(pos,dt,camera,plane){
     const refilled=refill(pos,dt,camera,plane)
     if(!eyes.length)return
     if(camera)trim(camera,plane,refilled)

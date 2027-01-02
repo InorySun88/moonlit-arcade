@@ -3,6 +3,8 @@ import {seesStair,frameForge,forgeEye,seesRelease} from './dist/royal-breach.js'
 import {worldPoint} from './dist/workshop-ruins-paths.js'
 import {operateWall} from './dist/outer-wall-plan.js'
 const read=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8');loadTestRules(read)
+// Broad masonry is drawn in two steps, depth first; either step stands for its plain surface.
+const shown=o=>o.material.userData.plain||o.material
 const map=buildMap({...JSON.parse(read('area.json')),ruinedWorkshops:true}),scene=new T.Scene(),lights=lighting(scene,{}),model=buildCastle(scene,map,solidKit(JSON.parse(read('sculta.json'))),lights)
 function walkTo(t,eye){
  const foot={x:t.x,y:map.floor(t.x,t.z,false,t.h),z:t.z}
@@ -39,10 +41,10 @@ for(const [high,low] of [[508,509],[502,501]]){
  const hit=q=>new T.Raycaster(eye,q.clone().sub(eye).normalize(),.035,eye.distanceTo(q)+.25).intersectObjects(opaque,false)
  for(const lane of [-2.5,-.73,2.3]){
    const q=target(lane),hits=hit(q),p=hits[0]
-   assert(p&&p.object.material===lights.surfaces.floor&&Math.abs(p.point.y-t.h)<.002,'no visible paving at '+high+'/'+lane)
+   assert(p&&shown(p.object)===lights.surfaces.floor&&Math.abs(p.point.y-t.h)<.002,'no visible paving at '+high+'/'+lane)
    const m=new T.Matrix4()
    const back=hits.find(h=>{
-     if(h.object.material!==lights.surfaces.stone||h.object.geometry.type!=='BoxGeometry')return false
+     if(shown(h.object)!==lights.surfaces.stone||h.object.geometry.type!=='BoxGeometry')return false
      h.object.getMatrixAt(h.instanceId,m)
      return Math.abs(m.elements[12]-t.x)<.02&&Math.abs(m.elements[14]-t.z-3.51)<.02&&m.elements[5]>8
    })
@@ -396,7 +398,7 @@ for(const [id,x,z,u,y,d] of [
  walkTo(s,near)
  const parts=[],solids=[],backings=[],physical=viewFrom(s,near,focus).objs
  for(const o of physical){
-   if(!o.isInstancedMesh||o.name!=='Castle masonry'||o.material.transparent||!o.material.depthWrite)continue
+   if(!o.isInstancedMesh||o.name!=='Castle masonry'||o.material.transparent||!shown(o).depthWrite)continue
    const g=o.geometry;g.computeBoundingBox()
    for(let i=0;i<o.count;i++){
      const mat=new T.Matrix4();o.getMatrixAt(i,mat);mat.premultiply(o.matrixWorld)

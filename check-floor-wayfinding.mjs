@@ -7,12 +7,14 @@ import {wallFittings} from './dist/outer-fittings.js'
 // already built by the legacy and current-workshop geometry checks.
 export function checkFloorWayfinding(map,scene,castle,lights,kit){
   const {floor,carpet,bronze,glow,plain}=lights.surfaces,down=new T.Vector3(0,-1,0)
+  const shown=o=>o.material.userData.plain||o.material // broad paving is drawn in two steps
   function surface(x,h,z){
     const foot=new T.Vector3(x,h+.18,z)
     castle.update(foot);scene.updateMatrixWorld(true)
-    const meshes=scene.children.filter(o=>o.visible&&o.isInstancedMesh&&o.count&&[floor,carpet,bronze,glow,plain].includes(o.material))
+    const meshes=scene.children.filter(o=>o.visible&&o.isInstancedMesh&&o.count&&[floor,carpet,bronze,glow,plain].includes(shown(o)))
     for(const o of meshes)o.computeBoundingSphere()
-    return new T.Raycaster(foot,down,0,.181).intersectObjects(meshes,false)[0]?.object.material
+    const hit=new T.Raycaster(foot,down,0,.181).intersectObjects(meshes,false)[0]
+    return hit&&shown(hit.object)
   }
   const route=wallDirections(map,map.zones.get(43).cells[1],false)
   let cells=0

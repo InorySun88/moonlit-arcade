@@ -30,6 +30,20 @@ const motion={checked:true},theatre=(()=>{
     lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})}
 })()
 
+const {checkDuelTravel,checkGroundRoutes,checkBorrowedFooting,checkBowTransfer,checkThunderRetargetClearance,checkLiveSettlementFooting,checkOpeningActionLens}=await import('./check-duel-footing.mjs')
+checkGroundRoutes()
+const footingOpts={G,createJourney,world,map:buildMap(area),...theatre,motion}
+if(process.argv.includes('--footing')){
+  // One mode/card argument also allows a complete matrix in small isolated processes.
+  const key=process.argv[process.argv.indexOf('--footing')+1]
+  if(key?.includes('/mirror-'))checkBorrowedFooting(footingOpts,key)
+  else if(key?.includes('/bow-from-'))checkBowTransfer(footingOpts,key)
+  else if(key?.includes('/retarget-clear-'))checkThunderRetargetClearance(footingOpts,key)
+  else if(key?.includes('/settlement-'))checkLiveSettlementFooting(footingOpts,key)
+  else if(key?.startsWith('camera/'))checkOpeningActionLens(footingOpts,(await import('./dist/practice.js')).practice,key)
+  else checkDuelTravel(footingOpts,key)
+  process.exit(0)
+}
 // `as`: the rules play one card and the stage shows another. Some finishers only follow others.
 function play(family,school,card,air,as,opts={}){
   const trip=createJourney(world,buildMap(area),null,221,'all-cards')
@@ -391,3 +405,20 @@ for(const card of ['arts_storm_9','arts_coil_9'])for(const motion of [true,false
 checkThunderFooting({G,createJourney,world,map:buildMap(area),...theatre,practice:(await import('./dist/practice.js')).practice})
 
 checkThunderBowContinuation({G,createJourney,world,map:buildMap(area),...theatre,motion})
+
+// Outside the katana suite, exercise a physical flank and a through-cut in the default gate.
+checkDuelTravel(footingOpts,'all-cards/arts_lastlight_3')
+checkDuelTravel(footingOpts,'challenge/arts_bells_3')
+
+// Effective borrowed attacks and rejected copies have different physical semantics.
+checkBorrowedFooting(footingOpts,'challenge/mirror-swallow')
+checkBorrowedFooting(footingOpts,'all-cards/mirror-fizzle')
+
+checkThunderRetargetClearance(footingOpts,'all-cards/retarget-clear-3')
+checkThunderRetargetClearance(footingOpts,'challenge/retarget-clear-2/narrow')
+
+checkLiveSettlementFooting(footingOpts,'all-cards/settlement-win')
+checkLiveSettlementFooting(footingOpts,'challenge/settlement-loss')
+
+checkOpeningActionLens(footingOpts,(await import('./dist/practice.js')).practice,'camera/30/wide')
+checkOpeningActionLens(footingOpts,(await import('./dist/practice.js')).practice,'camera/120/narrow')

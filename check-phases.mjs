@@ -1,5 +1,15 @@
 import assert from 'node:assert/strict'
 
+// A forecast is read-only. Freeze only our private clone, never the live fight;
+// immutable nested state may be shared by independent heat/summon views.
+function freezeFixture(o){
+  if(!o||typeof o!=='object'||Object.isFrozen(o))return o
+  assert(Array.isArray(o)||Object.getPrototypeOf(o)===Object.prototype,'expected plain battle snapshot data')
+  Object.freeze(o)
+  for(const v of Object.values(o))freezeFixture(v)
+  return o
+}
+
 export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAnswer){
   const {monsters}=G.getContent()
   for(const defs of [monsters,G.MONSTERS]){
@@ -49,8 +59,10 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
       cross(s,line)
       const t=e.stage
       const rng=s.rng
+      const quote=freezeFixture(structuredClone(s))
       const conditional=(heat,summon=null)=>{
-        const sample=structuredClone(s),eb=sample.battle;eb.heat=heat;eb.summon=summon
+        const eb=Object.freeze({...quote.battle,heat,summon:freezeFixture(summon)})
+        const sample=Object.freeze({...quote,battle:eb})
         return G.nextBlow(sample,eb.enemies[0]).description
       }
       assert.match(conditional(0),/不附带追击/)

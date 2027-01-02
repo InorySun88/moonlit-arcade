@@ -888,6 +888,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
             manualBatch=null
             // Lend only the earned, participating images. The native lead stays hidden.
             shot.bindEchoes?.(party)
+            ui.channelView?.()
           }
         }).catch(error=>console.warn('演出不可用，使用双刀基础动作',error)).finally(()=>{
           take.loadingFilm=null
@@ -2414,7 +2415,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(clip.preview?.draw(age,camera,shadow,contactPoint,motion.checked)&&foe)foe.recoil=clock+.311
     // first() restores the normal actors before this frame reaches the renderer.
-    if(clip.film&&age<span)depth=clip.film.draw(age,camera,motion.checked)
+    if(clip.film&&age<span)depth=clip.film.draw(age,camera,motion.checked,pending)
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     const earlyFrame=firstGroundShot||ordinaryStageLens&&!!shot
     if(!clip.film&&(realRearShot||earlyFrame||exitLens)&&rearFrame(rearWideFov,flankWeight,(earlyFrame||exitLens) ? .875 : undefined,exitLens)){

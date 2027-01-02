@@ -39,6 +39,7 @@ export function sunMoon({root,body,cam,focus,data,pose,grips,steel,effects},clip
     wings.frustumCulled=false
     root.add(wings)
   }
+  const echoes=echoCast(root,data,clip,cam,target)
   const accents=impacts(root,day,clip),tilt=new T.Quaternion(),right=V(1,0,0)
   let frame,age,finish
   function place(f){
@@ -51,7 +52,7 @@ export function sunMoon({root,body,cam,focus,data,pose,grips,steel,effects},clip
     target.z+=(day?1:-1)*reaction*(finish?.14:.047)
     fixedFacing.fromArray(path,3).normalize().premultiply(tilt.setFromAxisAngle(right,-reaction*.052))
   }
-  function draw(f,motion){
+  function draw(f,motion,gallery){
     pose(frame)
     const [,,,,hands,,enchanted,metal,morph]=frame
     for(const [values,index,i] of faces)values[index]=morph[i]
@@ -67,32 +68,49 @@ export function sunMoon({root,body,cam,focus,data,pose,grips,steel,effects},clip
       wings.instanceMatrix.array.set(metal)
       wings.instanceMatrix.needsUpdate=true
     }
-    fx(frame,motion)
+    let zoom=1
     if(motion){
+      // Make room for the flanks around a paid contact without speeding up the shot.
+      if(echoes.count){
+        const weight=fade(closest(f,clip.impacts),22,8),crowd=echoes.count>2
+        zoom+=weight*Math.max(0,(crowd?5.35:4.35)/cam.position.distanceTo(focus)-1)
+        cam.position.lerp(focus,1-zoom)
+        if(crowd){cam.position.y+=weight*.42;focus.y+=weight*.42}
+        cam.position.y=Math.max(.32,cam.position.y)
+      }
+      // The lunar pullback also crosses the opposite row of gallery banners.
+      if(gallery&&cam.position.x< -5.55){
+        const k=(focus.x+5.55)/(focus.x-cam.position.x)
+        cam.position.lerp(focus,1-k)
+        cam.fov=360/PI*Math.atan(Math.tan(cam.fov*PI/360)/k)
+      }
       const kick=(finish?.053:.015)*Math.exp(-age*.42)
       cam.position.x+=kick*sin(age*2.25)
       cam.position.y+=kick*cos(age*2.46)
       cam.lookAt(focus)
     }
+    fx(frame,motion,cam.position,zoom)
   }
-  // The ordinary gallery has pillars at x=±4.55. Keep a fixed portrait
-  // camera *inside* that arcade, not behind the side arch looking through it.
-  // The open court and the authored moving and landscape lenses are untouched.
-  const portraitStill=day?[[4.5,3.0,-4.5],[0,.95,-.55],43]:[[4.55,4.05,-5.25],[0,1.55,-.35],49]
-  return {routine,draw,place,target,fixedFacing,still,portraitStill,height:3.63*.391,
-    ...echoCast(root,data,clip),accents:(f,cam)=>accents(f,cam,target,age)}
+  // Both fixed aspect ratios need an eye inside the gallery pillars at ±4.55.
+  // The open court retains the original wide view.
+  const galleryStill=day?[[5.55,2.57,.69],[0,1.07,-.20],49]:[[5.65,2.12,.68],[0,1.53,0],83,1]
+  return {routine,draw,place,target,fixedFacing,still,galleryStill,height:3.63*.391,
+    ...echoes,accents:(f,cam)=>accents(f,cam,target,age)}
 }
+
+const closest=(f,hits)=>hits.reduce((d,h)=>Math.min(d,Math.abs(f-30*h.at)),Infinity)
 
 // Use the same source frame as each delayed contact. The existing mirror owns
 // its body, bones, purple materials and two swords; no second rig, particle
-// pack, attack receipt or GPU geometry is created. Restore the borrowed
+// pack or attack receipt is created. Restore the borrowed
 // nodes on a normal finish, skip and battle exit alike.
-function echoCast(stage,data,clip){
-  const active=[],turn=new T.Quaternion(),up=V(0,1,0),pivot=V(),offset=V()
+function echoCast(stage,data,clip,cam,target){
+  const active=[],turn=new T.Quaternion(),up=V(0,1,0),hip=V(),offset=V(),side=V()
   function bindEchoes(party){
     const ids=clip.sync||[],actors=ids.length?party.filmCast(ids):[]
     for(const [i,a] of actors.entries()){
-      if(!a||!clip.impacts?.some(h=>h.shadow===ids[i]&&!h.refund))continue
+      const contacts=clip.impacts.filter(h=>h.shadow===ids[i]&&!h.refund)
+      if(!a||!contacts.length)continue
       const owner=a.root,rig=owner.getObjectByName('YinlingRig'),body=rig?.parent
       if(!body)continue
       const bones=data.names.map(n=>rig.getObjectByName(n))
@@ -109,36 +127,54 @@ function echoCast(stage,data,clip){
       rig.position.set(0,0,0);rig.quaternion.identity()
       const skeleton=body.children.find(o=>o.isSkinnedMesh)?.skeleton
       skeleton?.pose()
-      const first=clip.impacts.find(h=>h.shadow===ids[i]).at
-      active.push({i,a,owner,body,bones,hands,borrowed,restore,first,phase:clip.shadowPhases[i]})
+      // Stretch a unit diagonal from this image's blade to the moving mark.
+      const thread=new T.Line(new T.BufferGeometry().setFromPoints([V(),V(1,1,1)]),
+        new T.LineBasicMaterial({color:0xb699ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+      thread.visible=false
+      stage.add(thread)
+      active.push({i,a,owner,body,bones,hands,borrowed,restore,contacts,thread,phase:clip.shadowPhases[i]})
     }
   }
-  function drawEchoes(age){
-    for(const {i,owner,body,bones,hands,first,phase} of active){
+  function drawEchoes(age,pending){
+    if(!active.length)return
+    side.set(1,0,0).applyQuaternion(cam.quaternion).setY(0).normalize()
+    for(const {i,owner,body,bones,hands,contacts,thread,phase} of active){
+      thread.visible=false
       if(!owner.parent)continue
-      const valid=age>=Math.min(first,.07+.27*phase)
-      const sample=data.frames[Math.min(data.frames.length-1,Math.max(0,Math.round((age-phase)*60)))]
-      const joints=sample[0]
-      owner.visible=valid&&!!joints
+      // A tick can cross both the throw and 一滴's disappearance. Display
+      // the consumed contact's authored pose once, then resume the phase clock.
+      const landed=pending?.findLast(([h])=>h.shadow===owner.name&&!h.refund)?.[0]
+      const at=landed?.at??age,gap=closest(at*30,contacts)
+      const sample=data.frames[Math.max(0,Math.round((at-phase)*60))],joints=sample[0]
+      owner.visible=gap<10&&!!joints
       if(!owner.visible)continue
-      // Fan around the actual moving target, not a fixed world origin.
-      // Small sideways lanes keep two silhouettes legible even at contact.
-      const side=i%2===0?-1:1,lane=Math.floor(i/2)+1
-      turn.setFromAxisAngle(up,side*(.20+.15*lane))
-      pivot.fromArray(sample[5]);pivot.y=0
-      offset.copy(pivot).applyQuaternion(turn)
-      owner.position.copy(pivot).sub(offset)
-      owner.position.x+=side*.36*lane
-      owner.position.z+=(i%3-1)*.17
-      stage.localToWorld(owner.position)
+      // Fan out on either side of the framed target. Keep the leading pair
+      // clear of the hero and stagger up to three more in the second row.
+      const scale=(i<2?.8:.69)*fade(gap,10,6),sign=i%2?1:-1
+      hip.fromArray(joints).multiplyScalar(1/data.scale).setY(0)
+      offset.fromArray(sample[5]).sub(hip)
+      const along=Math.max(0,-sign*offset.dot(side))
+      turn.setFromAxisAngle(up,Math.atan2(-sign*side.x,-sign*side.z)-Math.atan2(offset.x,offset.z))
+      const height=i===4?1.29:i>=2?.86:.52*fade(along,.3,1.3)
+      const flank=i===4?.19:sign*((i<2?1.1:.86)+along*.74)
+      owner.position.copy(target).setY(height).addScaledVector(side,flank).addScaledVector(hip.applyQuaternion(turn),-scale)
       owner.quaternion.copy(stage.quaternion).multiply(turn)
-      owner.scale.copy(stage.scale)
+      owner.scale.copy(stage.scale).multiplyScalar(scale)
       body.visible=true;bones[0].position.fromArray(joints)
       for(const [k,b] of bones.entries())b.quaternion.fromArray(joints,3+k*4).normalize()
       for(const [k,g] of hands.entries())if(g){
         const hand=sample[4][k];g.visible=!!hand
         if(hand){g.position.fromArray(hand);g.quaternion.fromArray(hand,3).normalize();g.scale.setScalar(.00494)}
       }
+      const hit=landed||contacts.findLast(h=>h.at<=age),blade=hit&&hands[hit.step%2]
+      if(blade?.visible&&(at-hit.at)*30<5){
+        thread.visible=true
+        thread.position.copy(blade.position).multiplyScalar(scale).applyQuaternion(turn).add(owner.position)
+        thread.scale.subVectors(target,thread.position)
+        thread.scale.y+=.73
+        thread.material.opacity=.85*fade((at-hit.at)*30,5,0)
+      }
+      stage.localToWorld(owner.position)
       owner.updateMatrixWorld(true)
     }
   }
@@ -151,7 +187,7 @@ function echoCast(stage,data,clip){
     }
     active.length=0
   }
-  return {bindEchoes,drawEchoes,releaseEchoes}
+  return {bindEchoes,drawEchoes,releaseEchoes,get count(){return active.length}}
 }
 
 // Only the hits the combat system delivered can light a new slash.

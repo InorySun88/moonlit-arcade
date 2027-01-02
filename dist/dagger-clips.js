@@ -21,7 +21,7 @@ export async function loadDaggerClip(name){
 // A trail cell stores four corners, two U coordinates and two endpoint alphas
 // in the same 20 half-floats as a regular instance.
 function effects(root,data,hits=[],flight=[]){
-  const clock={value:new T.Vector4()},zero=V(),cuts=[]
+  const clock={value:new T.Vector4()},zero=V(),cuts=new Set()
   const draw=particles(root,data,b=>{
     const [program,maps,values,depthTest,cull,src,dst]=data.params[b.m]
     const [premultiply,fragmentShader]=data.shaders[program]
@@ -58,11 +58,20 @@ function effects(root,data,hits=[],flight=[]){
       transparent:true,depthWrite:false,depthTest,side:cull&&!b.trail?T.FrontSide:T.DoubleSide,forceSinglePass:true,
       blending:T.CustomBlending,blendSrc:src===5?T.SrcAlphaFactor:src===2?T.DstColorFactor:T.OneFactor,
       blendDst:dst===1?T.OneFactor:dst===0?T.ZeroFactor:T.OneMinusSrcAlphaFactor})
-    if(b.cut)cuts.push(material)
+    // Full-screen washes are planes facing the moving lens, like the speed lines.
+    if(b.cut||b.order>=999900000)cuts.add(material)
     return material
   })
-  return (frame,motion=true)=>{
-    for(const m of cuts)m.visible=motion
+  const backdrop=new T.Group()
+  for(const mesh of root.children.slice())if(cuts.has(mesh.material))backdrop.add(mesh)
+  root.add(backdrop)
+  return (frame,motion=true,eye,zoom=1)=>{
+    // Pull the entire matte back with the camera so it cannot cross a performer.
+    backdrop.visible=motion
+    if(eye&&motion){
+      backdrop.position.fromArray(frame[1]).multiplyScalar(-zoom).add(eye)
+      backdrop.scale.setScalar(zoom)
+    }
     const t=frame[3]/30
     clock.value.set(t/20,t,2*t,3*t)
     draw(frame)

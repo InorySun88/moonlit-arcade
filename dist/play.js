@@ -1555,7 +1555,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     opening=true
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
-    duel.begin({beat,wave,artFrame,hit,numberFrame:floats.frame,boost,complete,cooling,channel,assistChanged,canBuffer:canLink,partnerHit:h=>hit(h,null,false),partnerView:on=>hud.classList.toggle('partnerFilm',on),rescueHit,rescueView:on=>{hud.hidden=on;$('allyTurn').hidden=true},
+    duel.begin({beat,wave,artFrame,hit,numberFrame:floats.frame,boost,complete,cooling,channel,channelView:()=>skill.classList.add('channelFilm'),assistChanged,canBuffer:canLink,partnerHit:h=>hit(h,null,false),partnerView:on=>hud.classList.toggle('partnerFilm',on),rescueHit,rescueView:on=>{hud.hidden=on;$('allyTurn').hidden=true},
       insert:on=>hud.classList.toggle('insert',on)},trip,prepared)
   }
   function end(switching=false,retryActor=null){

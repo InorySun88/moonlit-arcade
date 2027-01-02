@@ -1249,6 +1249,14 @@ body.flurry #touch{opacity:0}
 .postAssist button.assistFull{outline:2px solid #ffcf72;outline-offset:2px}
 .postAssistPortrait{height:clamp(40px,13dvh,110px);width:auto;object-fit:contain;vertical-align:middle}
 
+/* Keep the next hand playable below the landing and both follow-up blades. */
+#battle:not(.training):has(>#skill.channelFilm){--ch:min(16dvh,var(--cw))}
+#battle:not(.training):has(>#skill.channelFilm) #hand :is(.cardType,.cardLabel small){display:none}
+@media (orientation:portrait){
+  #battle:not(.training):has(>#skill.channelFilm) #remedies{visibility:hidden}
+  #battle:not(.training):has(>#skill.channelFilm) .heatGauge>:not(.shadowGauges){display:none}
+  #battle:not(.training):has(>#skill.channelFilm) .shadowGauges{margin:0}
+}
 /* A real battle cut keeps damage captions and the familiar Skip control. */
 #battle.partnerFilm>:not(#numbers,#skip){display:none!important}
 #battle.partnerFilm #skip{bottom:var(--gutter)}

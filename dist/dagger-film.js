@@ -70,7 +70,7 @@ export function stageFilm(scene,shot,foe,x,court,gallery=false){
   frame(foe)
   return {
     mark,frame,
-    draw(age,camera,motion){
+    draw(age,camera,motion,pending){
       // Cancel the combat driver's transform only on the temporary parent.
       // 薄翼 holds the opening pose. 赤练 and 一滴 move the mark with the shot.
       shot.place?.(age*30)
@@ -80,18 +80,20 @@ export function stageFilm(scene,shot,foe,x,court,gallery=false){
         if(target)mark.position.addScaledVector(offset.copy(target).applyQuaternion(root.quaternion),size)
         mark.updateMatrixWorld(true)
       }
-      shot.draw(age*30,motion)
+      shot.draw(age*30,motion,gallery)
+      let aspect=cam.aspect
       if(!motion){
-        const [eye,aim,fov]=(gallery&&camera.aspect<1&&shot.portraitStill)||shot.still||[[-5.2,3.4,-1.4],[0,1,-1.25],80]
+        const [eye,aim,fov,width]=(gallery&&shot.galleryStill)||shot.still||[[-5.2,3.4,-1.4],[0,1,-1.25],80]
+        aspect=width??aspect
         cam.position.fromArray(eye)
         focus.fromArray(aim)
         cam.up.set(0,1,0);cam.lookAt(focus);cam.fov=fov
       }
-      shot.drawEchoes?.(age)
+      shot.drawEchoes?.(age,pending)
       shot.accents?.(age*30,cam)
       camera.position.copy(cam.position).applyMatrix4(root.matrixWorld)
       camera.quaternion.copy(root.quaternion).multiply(cam.quaternion)
-      const widen=clamp(cam.aspect/camera.aspect,1,shot.maxWiden??1.6)
+      const widen=clamp(aspect/camera.aspect,1,shot.maxWiden??1.6)
       camera.fov=360/PI*Math.atan(Math.tan(cam.fov*PI/360)*widen)
       return size*cam.position.distanceTo(focus)
     },

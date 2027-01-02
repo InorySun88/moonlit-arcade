@@ -13,7 +13,7 @@ import {sightForge} from './test-royal-forge.mjs'
 import {fujinoAdvice} from './dist/awakening.js'
 import {storyCourtPoints} from './dist/workshop-story-route.js'
 import {workshopScenes,workshopBeforeCue} from './dist/workshop-story-scenes.js'
-import {workshopBeastLocked,readWorkshopStory,plazaMeet,nearPlazaMeet} from './dist/workshop-story-state.js'
+import {workshopBeastLocked,royalGateShut,royalSigns,readWorkshopStory,plazaMeet,nearPlazaMeet} from './dist/workshop-story-state.js'
 import {dodge} from './dist/workshop-story-terrain.js'
 import * as T from './dist/vendor/three.js'
 import {solidKit} from './dist/geometry.js'
@@ -147,6 +147,18 @@ assert.equal(wallTarget(j.map,j.state,tile(752)),j.map.curtain.ruins.forge.watch
 // #590's actual 773 switch must remain available with both story routes.
 // Only the first alternative uses the optional gallery view.
 assert(j.save(p,0));const afterQuake=db.get(saveSlot(mode))
+// A player who reaches the front gate before the release meets a shut grille:
+// no "we can still get through", and the room signs keep leading to the release.
+{
+ const gate=j.map.curtain.royal
+ p=at(gate.edge.x-1.8,gate.edge.z+1.6);j.enter(p,0);j.enter(p,0)
+ assert(!gate.open&&!j.workshopPending&&j.workshopStory.phase===1,'the way-through scene waits for an open grille')
+ const q={...p};for(let i=0;i<60;i++)j.map.walk(q,.05,0,.29)
+ assert.equal(j.map.at(q.x,q.z,q.y).id,750);assert.match(j.interact().event.text,/铁门关着/)
+ assert(royalGateShut(j.state)&&royalSigns(j.state));assert(!royalSigns({...j.state,node:637}));assert.match(fujinoAdvice((_,zh)=>zh,j)[1],/铁栅还锁着.*机关/)
+ assert.match(wallGuide(j.map.curtain,750,true,true),/铜梯/);assert.match(wallGuide(j.map.curtain,791,true,true),/断口/)
+ db.set(saveSlot(mode),afterQuake);j=boot();mount();assert(j.checkArrival(mountMap));p=j.begin();j.enter(p,0)
+}
 function releaseForge(withGallery){
  const d=drive(j,p),c=j.map.curtain.ruins.forge
  assert(!c.open&&!c.release.open&&!c.seen)
@@ -157,7 +169,7 @@ function releaseForge(withGallery){
  assert.equal(c.seen,withGallery);assert(j.map.clear(c.x,c.z,.29,0,0))
  assert.notEqual(j.prompt(),'扳动机关');assert(j.save(p,0));continueAt()
  const ret=j.map.curtain.ruins.forge;assert(ret.open&&ret.release.open&&ret.seen===withGallery&&!ret.rolling)
- assert.equal(j.workshopStory.phase,1)
+ assert.equal(j.workshopStory.phase,1);assert(!royalGateShut(j.state))
 }
 releaseForge(true);db.set(saveSlot(mode),afterQuake);j=boot();mount();assert(j.checkArrival(mountMap));p=j.begin();j.enter(p,0)
 releaseForge(false)
@@ -320,6 +332,8 @@ let d=drive(j,p),w2=j.map.curtain
 assert.equal(wallTarget(j.map,j.state,d.at()),w2.jump.to)
 d.reach(w2.jump.to);assert.equal(d.at(),w2.jump.to)
 assert(!w2.clock.open&&!w2.tree.open)
+// The roof door is still blocked: no talk of the lord before the way down.
+d.reach(w2.jump.to);assert.match(fujinoAdvice((_,zh)=>zh,j)[1],/星图车.*断桥/);assert.doesNotMatch(fujinoAdvice((_,zh)=>zh,j).join(),/裂城兽|领主前厅/)
 clearChartCart(j,d.reach)
 assert(w2.ruins.cart.open&&j.state.roomExploration.starBridgeSeen)
 assert.equal(wallTarget(j.map,j.state,d.at()),w2.clock.trigger)

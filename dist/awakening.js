@@ -1,4 +1,4 @@
-import {workshopGuide} from './workshop-story-state.js'
+import {workshopGuide,royalGateShut} from './workshop-story-state.js'
 import {workshopScenes,workshopBeforeCue} from './workshop-story-scenes.js'
 import {storyActions} from './story-actions.js'
 import {partyRouteGuide} from './chapter-two-route.js'
@@ -47,6 +47,11 @@ export function fujinoAdvice(t,trip){
     return [t('Pray at the statue','向圣像祈祷'),t(en,zh)]
   }
   const {state}=trip,storyHint=workshopGuide(state,t)
+  if(royalGateShut(state))return [t('Royal Workshop','王家工坊'),state.roomExploration.forgeStairSeen?
+    t('We have to meet Juzo in the forecourt, but the front gate is still locked. Remember the mechanism by the well? Let’s go down and try it.',
+      '得去广场和重藏会合，可正门的铁栅还锁着。方才在楼上瞧见井栏旁有个机关，咱们下去扳扳看。'):
+    t('We have to meet Juzo in the forecourt, but the front gate is still locked. Its mechanism must be somewhere in the workshop.',
+      '得去广场和重藏会合，可正门的铁栅还锁着。开门的机关应该就在工坊里，咱们四处找找。')]
   if(storyHint)return [t('The workshops','两座工坊'),storyHint]
   const route=partyRouteGuide(state)
   if(route)return [t(trip.map.area.en,trip.map.area.name),t(...(trip.windGuide||trip.needleGuide||route))]
@@ -75,7 +80,7 @@ export function fujinoAdvice(t,trip){
   if(target===w.winch.exit.other||target===w.outer.back)return [t('Meet at the outer gate','去外城门见藤乃'),
     t('Go east to the lodge. Get past the guard and meet me at the outer gate.','往东回军营门房。过了守门的那家伙，我在外城门等你。')]
   if(target===w.jump.to)return [t('Cross the wall','登上外城墙'),
-    t('Climb to the Royal Workshop roof. Take the rubble slope east onto the wall. At the gap, jump down to the astrologers’ roof.',
+    t('Climb to the Royal Workshop roof. Take the rubble slope east onto the wall. At the gap, jump down to the Observatory roof.',
       '从王家工坊上天台，沿东边的碎石坡登上城墙。一直往东走，到断口再跳，底下就是占星工坊的天台。')]
   if(state.bosses['0:26']&&w.storyEntrance&&target===w.storyEntrance.cell)return [t('Reach the Observatory','前往占星工坊门厅'),
     t('Follow the winding rubble path into the intact Observatory entrance, then open the court-side gate.','沿曲折的废墟小路绕进尚未坍塌的占星工坊入口，再开中庭侧门。')]
@@ -83,11 +88,16 @@ export function fujinoAdvice(t,trip){
     t('The road is cut off. Open the Observatory court-side gate, then continue to the inner gate.','石路已经断了。打开占星工坊的中庭侧门，再往内城门走。')]
   if(state.bosses['0:26']&&target?.id===840)return [t('The rooftop guard','屋顶守卫'),
     t('Get past the guard and continue along the outer wall.','先击退守卫，再沿外城墙绕行。')]
+  const cart=w.ruins?.cart
+  if(cart&&!cart.open&&(target===cart.watch||target===cart.trigger))return [t('Into the Observatory','进入占星工坊'),target===cart.watch?
+    t('A chart cart blocks the way in from the roof. Follow the battlements east to the broken bridge, and we’ll take a look at the other side.',
+      '天台的门口堵着一辆星图车。先沿城垛往东，走到断桥边，看看对岸。'):
+    t('The mark on that cart matches the crescent over there. Go back to the Observatory roof and push it aside.','车上的记号和对岸那道新月对上了。回占星工坊天台，把星图车推开就能进去。')]
   if(target===w.clock.trigger&&w.story)return [t('Open the court-side gate','打开占星工坊中庭侧门'),
     t('Go down from the Observatory roof. Turn west on the ground floor, then north to the vestibule. The court-side gate is still standing. Lift its bar to reach the beast in Crescent Court.',
       '从占星工坊的天台下到一楼，往西转、再向北进门厅。通往月弧中庭的侧门还没塌，把它的横闩卸下来就能去找那头巨兽。')]
   if(target===w.clock.trigger)return [t('Unbar the workshop','打开占星工坊正门'),
-    t('Go down through the astrologers’ workshop. Turn west on the ground floor, then north into the entry hall. Lift the bar off the front door.',
+    t('Go down through the Observatory. Turn west on the ground floor, then north into the entry hall. Lift the bar off the front door.',
       '从占星工坊的天台下到一楼，往西转，再向北进门厅。把正门的横闩卸下来，就能见到广场上那头巨兽。')]
   if(target===w.gate.trigger)return [t('Enter the inner gate','穿过内城门'),
     t('Go north past the throne and through the inner gate. That’s the Avenue of Triumph on the other side.',
@@ -202,7 +212,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(shot==='gate'&&voice==='akari')picture('.gateGuest',face)
       if(upcoming&&globalThis.Image)new Image().src=art+upcoming+'.webp'
     }
-    q('.sceneName small').textContent=shot==='workshop'?txt('OUTER WALL','外城墙'):shot==='forge'?txt('ROYAL WORKS','王家工坊'):shot==='post'||shot==='grille'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
+    q('.sceneName small').textContent=shot==='workshop'?txt('OUTER WALL','外城墙'):shot==='forge'?txt('ROYAL WORKSHOP','王家工坊'):shot==='post'||shot==='grille'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
@@ -325,9 +335,9 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     const titles={
       'royal-fall':txt('Royal Workshop · Collapse','王家工坊 · 坍塌'),
       'royal-exit':txt('Royal Workshop · Fallen Gate','王家工坊 · 门前废墟'),
-      'plaza-sighting':txt('The Barbican · Reunion','瓮城 · 广场会合'),
-      'direct-road-strike':txt('The Barbican · Severed Road','瓮城 · 断路'),
-      'party-strike':txt('The Barbican · Separation','瓮城 · 分离'),
+      'plaza-sighting':txt('Broken Forecourt · Reunion','裂谷前院 · 广场会合'),
+      'direct-road-strike':txt('Broken Forecourt · Severed Road','裂谷前院 · 断路'),
+      'party-strike':txt('Broken Forecourt · Separation','裂谷前院 · 分离'),
       'astrology-front-strike':txt('Observatory · Ruined Entrance','占星工坊 · 毁坏的入口'),
       'wall-guard-before':txt('The Battlement · Guard','外城墙 · 守卫'),
       'wall-guard-dialogue':txt('The Battlement · Above the Ruins','外城墙 · 登墙'),

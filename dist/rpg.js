@@ -1204,7 +1204,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards',onSaveNo
     const p=st.phase,near=(x,z,r)=>Math.hypot(pos.x-x,pos.z-z)<r
     let id,approach,victory
     if(p===phases.intact&&tile.id===754&&tile.cell===1)id='royal-fall'
-    if(p===phases.royalFall&&tile.id===750&&near(wall.royal.edge.x,wall.royal.edge.z,3.0)){
+    if(p===phases.royalFall&&wall.royal.open&&tile.id===750&&near(wall.royal.edge.x,wall.royal.edge.z,3.0)){
       id='royal-exit';approach='royal-gate'
     }
     if((p===phases.royalFall||p===phases.royalExit)&&nearPlazaMeet(tile.id,pos)){

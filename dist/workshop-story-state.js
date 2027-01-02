@@ -141,14 +141,23 @@ export function nextWorkshopBeat(story){
   return story?.pending??transitions.find(t=>t.from===story?.phase)?.id??null
 }
 
+// The grille behind the fallen gate still needs the release at the Rain Curb.
+export function royalGateShut(state){
+  const log=state?.roomExploration,s=log?.outerWorkshopStory
+  return !!s&&!retiredWorkshopStory(state)&&(s.phase===phases.royalFall||s.phase===phases.royalExit)&&!log.wallDoors?.['750-85']
+}
+// Inside the Royal Workshop these two stretches are a search for the way on:
+// the room's own sign says more than the chapter's objective.
+export const royalSigns=state=>state.zone===0&&(state.node>=750&&state.node<870||state.node>=86&&state.node<=88)&&(royalGateShut(state)||
+  !retiredWorkshopStory(state)&&state.roomExploration?.outerWorkshopStory?.phase===phases.frontLost)
 export function workshopGuide(state,t=(_,zh)=>zh){
   const s=state?.roomExploration?.outerWorkshopStory
   if(!s||retiredWorkshopStory(state)||!state.worldState?.flags?.field_post_juzo_departed||state.zone!==0)return null
   const guide=[
     ['Follow Juzo through the Royal Workshop.','跟着重藏进入王家工坊。'],
-    ['Get through the Royal Workshop and meet Juzo in the courtyard.','穿过王家工坊，到瓮城广场和重藏会合。'],
+    ['Get through the Royal Workshop and meet Juzo in the Broken Forecourt.','穿过王家工坊，到裂谷前院的广场和重藏会合。'],
     null, // retired v1 rescue; never an active objective
-    ['Meet Juzo in the middle of the courtyard.','到瓮城广场中央和重藏会合。'],
+    ['Meet Juzo in the middle of the Broken Forecourt.','到裂谷前院中央和重藏会合。'],
     ['Look towards the distant duel.','望向远处的战斗。'],
     ['Stay back from the severed road.','小心断裂的道路。'],
     ['Follow the winding rubble path towards the Observatory.','沿曲折的废墟道路前往占星工坊。'],

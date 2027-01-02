@@ -68,8 +68,24 @@ export async function checkTerminalRetry(browser,url,run,saveSlot,mode,kind,{ser
     await p.locator('#play').click()
     if(kind==='lose')await p.locator('#journey [data-act=interact]').click()
     const retry=p.locator('#resolution [data-act=retrySettlement]')
-    await retry.waitFor()
     const values=()=>p.evaluate(()=>({attempt:qaTerminal.attempt,ok:qaTerminal.ok,shown:qaTerminal.shown}))
+    if(kind==='win'){
+      // Settlement must still be attempted within the original startup budget.
+      // The final earned attack continues presenting every hit on the defeated
+      // foe; software rendering makes this separate presentation stage longer.
+      const started=performance.now()
+      await p.waitForFunction(()=>qaTerminal.attempt.length>0)
+      const refused=await values(),settled=performance.now()
+      assert.equal(refused.attempt.length,1);assert.equal(refused.ok,0)
+      assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),initial)
+      // Wait for the same actual Retry control after the full presentation, not
+      // an early receipt alone. Keep this stage bounded without timing startup
+      // and all post-KO visual choreography against a single deadline.
+      p.setDefaultTimeout(180000)
+      try{await retry.waitFor()}
+      finally{p.setDefaultTimeout(120000)}
+      console.log(mode+' '+kind+': first terminal write '+Math.round(settled-started)+'ms; Retry control after presentation '+Math.round(performance.now()-settled)+'ms')
+    }else await retry.waitFor()
     const stopped=await values()
     assert.equal(stopped.attempt.length,1);assert.equal(stopped.ok,0)
     assert.equal(stopped.shown,kind==='win'?1:0)

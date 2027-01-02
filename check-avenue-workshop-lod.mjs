@@ -173,6 +173,63 @@ function checkMovingSurfaces(){
 }
 checkMovingSurfaces()
 
+// Model only Three's attribute transport: first use creates the whole buffer;
+// dirty ranges are consumed on a later draw, not when world.update returns.
+// An eye-only pass can miss several refills, including hide/reappear sequences.
+function checkMasonryUploads(id,world,batches,points,light){
+  const camera=new T.PerspectiveCamera(64,1.6,.05,800)
+  let gpu=new WeakMap(),short=0,delayed=0,returns=0
+  const omitted=new Set(),seen=new Set()
+  const bytes=(a,n)=>Buffer.from(a.buffer,a.byteOffset,n*a.BYTES_PER_ELEMENT)
+  function draw(attr,count){
+    let copy=gpu.get(attr)
+    if(!copy){
+      copy={version:attr.version,array:attr.array.slice()}
+      gpu.set(attr,copy)
+    }else if(copy.version!==attr.version){
+      if(attr.version>copy.version+1)delayed++
+      const n=count*attr.itemSize
+      if(attr.updateRanges.length){
+        for(const {start,count:size} of attr.updateRanges){
+          assert(start>=0&&size>0&&start+size<=attr.array.length,'invalid GPU upload range')
+          if(start>0||start+size<n)short++
+          copy.array.set(attr.array.subarray(start,start+size),start)
+        }
+        attr.clearUpdateRanges()
+      }else copy.array.set(attr.array)
+      copy.version=attr.version
+    }
+    assert(bytes(copy.array,count*attr.itemSize).equals(bytes(attr.array,count*attr.itemSize)),
+      'delayed draw lost a matrix or colour in district '+id)
+  }
+  // A battle room shares the same batches as the exploration district.
+  const arena={x:world.stages[0],z:0,h:0},stage=light.sky.material.uniforms.stage
+  const oldStage=stage.value,oldWet=light.U.wet.value
+  const route=[points[0],points.at(-1),arena,points[0]]
+  let frame=0
+  for(const p of route)for(let i=0;i<24;i++,frame++){
+    const h=i*Math.PI/12
+    camera.position.set(p.x+.16*Math.sin(h),p.h+1.67,p.z)
+    camera.rotation.set(.04*Math.cos(h),h,0,'YXZ');camera.updateMatrixWorld()
+    stage.value=p===arena?1:0;light.U.wet.value=i<12?1:0
+    world.update(camera.position,.016,camera,p.h)
+    // A fresh context has no GPU buffers, even for previously untouched rows.
+    if(frame===32)gpu=new WeakMap()
+    for(const [j,mesh] of batches.entries()){
+      if(!mesh.visible||!(mesh.layers.mask&1)){
+        if(seen.has(mesh))omitted.add(mesh)
+        continue
+      }
+      if((frame+j)%5<2)continue
+      if(omitted.delete(mesh))returns++
+      seen.add(mesh)
+      draw(mesh.instanceMatrix,mesh.count);draw(mesh.instanceColor,mesh.count)
+    }
+  }
+  stage.value=oldStage;light.U.wet.value=oldWet
+  assert(short&&delayed&&returns,'incomplete dirty/undrawn/reappearing coverage for '+id)
+}
+
 // Chapter II exact eye-frustum omission is an additional *colour* filter.
 // Inspect the real district geometry and its currently filled instance prefix;
 // Three's eight-corner transform is an independent reference for the fast
@@ -245,6 +302,7 @@ function checkChapterEye(id,m,layer,world,light){
     }
   }
   assert(hidden>0&&visible>0&&protectedGroups>0&&restored>0&&reused>0,`incomplete colour cases in ${id}`)
+  if(id===1||id===11)checkMasonryUploads(id,world,batches,points,light)
   layer.clear()
   console.log(`Chapter II ${id}: ${views} doorway/room views, ${hidden} safe omissions, ${restored} restores, ${protectedGroups} protected dense or unapproved groups.`)
 }

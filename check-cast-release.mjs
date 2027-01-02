@@ -386,3 +386,4 @@ for(const id of Object.keys(standingGuests)){
 globalThis.fetch=native.fetch;globalThis.createImageBitmap=native.bitmap;T.ObjectLoader.prototype.parseImagesAsync=native.images
 assert(!faults.length,'A model outlives its visit:\n'+faults.join('\n'))
 console.log('PASS: the whole cast leaves memory on hide and on a change of quality, and walks again on return')
+await import('./check-sakuya-film-retirement.mjs')

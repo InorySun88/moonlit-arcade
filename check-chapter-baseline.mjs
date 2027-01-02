@@ -21,6 +21,16 @@ const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.par
 // Current builds must enroll the first victory. An explicitly supplied archive
 // from before the altar story still compares its unmodified save fingerprints.
 const expectAltar=!root||fs.existsSync(resolve(dir,'altar-story.js'))
+const checkpointContract=!root||'encounterReady' in j
+const partnerChoice=!root||typeof G.partyAssists?.available==='function'
+const partnerReserve=!root||typeof G.partyAssists?.reserve==='function'
+const paidSequence=!root||typeof G.attackSequence==='function'
+// Keep both sides of #657: durable entrance bytes and the full, ephemeral first
+// battle. The former is #554's pre-startBattle save + its exact entrance marker;
+// the latter matches pre-#657, except the 36 approved bow/whip card faces in #661.
+const entranceHash='3c31c6f40f9a974a6590d9c5e13457d197e5f7051c89c291b3926535a20f5b6f'
+const liveFirstHash=paidSequence?'b223b4fee9648c817a4dd7b8cc6075eec2cc0dadafe38e55e71120aa42063520':
+  'db6927315f2df7e1f48a6857ff31083e9ae1f1116726dfdc3464b4da1e7b1053'
 const grab=stage=>{
   const saved=JSON.parse(storage.getItem(slot))
   // Check the district revisions separately. Everything else in these
@@ -52,10 +62,30 @@ const grab=stage=>{
   }
   if(catalog.monsters.secret_9_0)for(const s of [saved.state,saved.state.checkpoint])
     assert.equal(s.roomExploration.cellarRevision,4)
+  // Checkpoints contain the encounter entrance, never a serialized live fight.
+  // Keep support for deliberately supplied, older archived rules/fixtures.
+  if(checkpointContract){
+    assert.equal(saved.state.battle,null,stage+': no durable live battle')
+    if(stage==='first'){
+      assert.deepEqual(saved.encounterStart,{kind:'fixed',zone:0,node:1,cell:1})
+      assert.equal(j.state.battle.worldEventId,'encounter_early_flow_guard')
+      assert.equal(hash(j.state.battle),liveFirstHash,'first dealt hand, opponents and frozen definitions')
+    }else assert.equal(saved.encounterStart,undefined,stage+': no stale fight marker')
+  }
   if(print||!expectAltar)return hash(saved)
   const {receipt,state}=saved
+  // #640 default skill / #655 shared reserve are the only new fields in the
+  // legacy start, loot, receipt and cache snapshots. Verify before normalizing.
+  for(const at of [state,state.checkpoint]){
+    if(partnerChoice){assert.equal(at.assistChoice,'partner_tsubaki');delete at.assistChoice}
+    if(partnerReserve){assert.equal(at.assistReserve,0);delete at.assistReserve}
+  }
+  if(partnerReserve&&stage==='first'&&!checkpointContract){
+    assert.equal(state.battle.assistCharge,0)
+    delete state.battle.assistCharge
+  }
   const victory=stage==='loot',afterLeave=stage==='receipt'||stage==='cache'
-  if(stage==='first')assert.equal(state.battle.worldEventId,'encounter_early_flow_guard')
+  if(stage==='first'&&!checkpointContract)assert.equal(state.battle.worldEventId,'encounter_early_flow_guard')
   assert(!Object.hasOwn(state.checkpoint,'altarPromise'),stage+': checkpoint must not enroll yet')
   if(victory){
     assert.equal(receipt?.outcome,'win')
@@ -97,7 +127,11 @@ const snapshots={start:grab('start'),catalog:hash([catalog.cards,catalog.monster
   owned:hash([j.state.souls,j.state.loadouts,j.state.items,j.state.weaponTypesOwned])}
 j.enter(j.map.zones.get(1).cells.find(c=>c.cell===1),0);assert(j.state.battle)
 snapshots.first=grab('first')
-while(j.state.battle)assert(j.dispatch({type:'auto'}).ok)
+const entry=storage.getItem(slot)
+while(j.state.battle){
+  assert(j.dispatch({type:'auto'}).ok)
+  if(checkpointContract&&j.state.battle)assert.equal(storage.getItem(slot),entry,'an unfinished fight must retain the exact entrance')
+}
 assert.equal(j.receipt.outcome,'win');snapshots.loot=grab('loot')
 j.leave();snapshots.receipt=grab('receipt')
 j.enter(j.map.zones.get(2).cells.find(c=>c.cell===1),0);snapshots.cache=grab('cache')
@@ -172,6 +206,9 @@ else{
   // and new lord differ from main. Keep the 52 formations on their original pin.
   if(lord.id===26)Object.assign(expected,JSON.parse(fs.readFileSync(
     new URL('./design/qa/chapter-one-moonbreaker.json',import.meta.url),'utf8')))
+  if(checkpointContract)expected.first=entranceHash
+  // #661 corrected only the printed bow/whip target rules, not their values.
+  if(paidSequence)expected.catalog='6908e366f58bc55050435a61d1b9b02992f36b4f9cccb4d12ca8ca8b00170ecd'
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

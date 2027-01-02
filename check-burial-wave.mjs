@@ -23,7 +23,7 @@ for(const file of ['Yinling-Field','Yinling']){
  const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})
  const duel=createDuel({scene,hero,tex,camera,motion:{checked:true},trip:createJourney(world,map,null,221,'all-cards'),
    distance:{valueAsNumber:16/9},world:{stages:[172,268]},lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:noop}})
- for(const mirrors of [0,1,5])for(const how of ['complete','skip','arrivalSkip','immediateSkip','same','early','final']){
+ for(const mirrors of [0,1,2,3,4,5])for(const how of (mirrors>=2&&mirrors<=4?['same']:['complete','skip','arrivalSkip','immediateSkip','same','early','final'])){
   const label=file+'/'+mirrors+'/'+how,transition=['complete','skip','arrivalSkip','immediateSkip'].includes(how)
   let writes=0
   const disk=new Map(),storage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>{writes++;disk.set(k,v)},removeItem:k=>disk.delete(k)}
@@ -57,13 +57,14 @@ for(const file of ['Yinling-Field','Yinling']){
     assert.equal(bodies.length,incoming.length);assert.equal(shades.length,incoming.length)
     incoming.forEach((u,i)=>roster.set(u.instanceId,[bodies[i],shades[i]]))
    },
-   hit(h,p){
+   hit(h,p,pov,burial,head){
     if(h.type!=='damage')return
     shown.push(signature(h))
     frames.push(h.at)
     const pair=roster.get(h.target)
     assert(pair&&pair.every(o=>o.parent===mark),label+' frame and hit the actor actually named by the rules: '+h.target)
-    const center=pair[0].getWorldPosition(new T.Vector3())
+    const center=pair[0].getWorldPosition(new T.Vector3()),crown=head(h.target,new T.Vector3())
+    assert(crown&&[crown.x,crown.y,crown.z].every(Number.isFinite)&&crown.y>center.y,label+' targets the framed monster crown, not the selected index '+h.at+' center='+center.toArray()+' crown='+crown?.toArray()+' visible='+pair[0].visible)
     assert(Math.hypot(p.x-center.x,p.z-center.z)<1.5,label+' spark belongs to the framed opponent')
    }
   },{get:(o,k)=>o[k]??noop})
@@ -85,6 +86,10 @@ for(const file of ['Yinling-Field','Yinling']){
   const stateAfter=JSON.stringify(s),receiptAfter=JSON.stringify(j.receipt)
   duel.run(result.events,action);assert(cut);await cut.loadingBurial
   assert(cut.burial,label+' loaded the real cinematic');mark=cut.burial.mark
+  if(how==='same'&&mirrors===5){
+   const {verifyBattleClock}=await import('./check-shadow-authored.mjs')
+   verifyBattleClock(hero.root.getObjectByName('YinlingRig').parent,cut)
+  }
   ;[oldBody,oldShade]=mark.children;assert(oldBody&&oldShade)
   roster.set(oldId,[oldBody,oldShade]);baseline=new Set(scene.children)
   if(how==='immediateSkip'){duel.skip();skipped=true}

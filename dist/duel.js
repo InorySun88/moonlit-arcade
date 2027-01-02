@@ -5,6 +5,7 @@ import {inCombo} from './combos.js'
 import {emblems} from './rules/resonance.js'
 import {createFoe} from './foes.js'
 import {reflection,mirrorParty} from './mirror-actors.js'
+import {shadowPhases} from './shadow-clock.js'
 import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,formName,choreography,closing,drawLength,gesture} from './strikes.js'
 import {compose,steps,K,stances} from './kata.js'
@@ -86,7 +87,8 @@ function stageArrival(a,center){
   if(a.lift>0||a.style?.flying)a.root.position.y+=.28*back
   else if(a.id==='mob_0_0')a.root.position.x+=side*.085*Math.sin(3*Math.PI*q)*Math.sin(Math.PI*q)
 }
-// A clone volley runs alongside the body, without adding extra swings to its animation.
+// Score each already-committed presentation event separately. Never reroll a
+// hit or apply damage here, including zero-HP visual follow-through.
 function mirrorBeats(c){
   const echo=c.repeat
   if(echo){
@@ -97,44 +99,42 @@ function mirrorBeats(c){
     else echo.span=c.span
   }
   const burial=c.stage?.routine.burial&&c.sync
-  if(c.sync)c.label=(burial?'追击':'同步出手')+' · 分身 ×'+c.sync.length
+  if(c.sync)c.label='追击 · 分身 ×'+c.sync.length
   if(!c.shadows)return
-  const grouped=new Map()
-  for(const hit of c.shadows){
-    const wave=(c.sync?c:echo)?.hits.find(h=>h.target===hit.target&&h.hit===hit.hit)
-    const at=hit.refund?c.last:wave?wave.at*(c.sync?1:c.span/echo.span):c.impact
-    // Each participating image has its own blade and damage number in 蝶葬.
-    if(burial&&hit.shadow&&wave){
-      const shadowIndex=c.sync.indexOf(hit.shadow)+1
-      const {echoStart,echoGap}=c.stage.marks[wave.step].b
-      const frame=echoStart+(shadowIndex-1)*echoGap
-      grouped.set(hit,{...hit,at:frame/30,step:wave.step,shadowIndex})
-      continue
-    }
-    const key=hit.target+'/'+at+'/'+!!hit.refund
-    const prior=grouped.get(key)
-    if(!prior)grouped.set(key,{...hit,at,voices:1})
-    else{
-      prior.voices++
-      for(const k of ['hp','shield','final','violet'])prior[k]=(prior[k]||0)+(hit[k]||0)
-      Object.assign(prior,{combo:hit.combo,violetLeft:hit.violetLeft,oboroMarks:hit.oboroMarks})
-    }
+  const scoreHits=(c.sync?c:echo)?.hits||[],ids=c.sync||echo?.clones||[]
+  const scale=!c.sync&&echo?.span?c.span/echo.span:1
+  const phases=c.shadowPhases=shadowPhases(scoreHits.map(h=>({at:h.at*scale})),c.span)
+  const byHit=new Map()
+  for(const h of scoreHits){
+    const key=h.target+'/'+h.hit
+    if(!byHit.has(key))byHit.set(key,[])
+    byHit.get(key).push(h)
   }
-  c.impacts=[...c.hits.map(h=>({...h,volley:true})),...grouped.values()].sort((a,b)=>a.at-b.at||a.combo-b.combo)
-  if(burial){
-    // The two closing cuts now precede their echoes. Advance the visible
-    // counters in playback order without changing the rules' event log.
-    let combo
-    const wards=new Map()
-    for(const h of c.impacts){
-      if(h.combo!=null){
-        combo??=h.combo
-        h.combo=combo++
-      }
-      if(h.violet){
-        h.violetLeft=(wards.get(h.target)??h.violetLeft+h.violet)-h.violet
-        wards.set(h.target,h.violetLeft)
-      }
+  const ordinals=new Map()
+  const shadows=c.shadows.map(hit=>{
+    const key=hit.target+'/'+hit.hit,sourceKey=key+'/'+hit.shadow
+    const n=ordinals.get(sourceKey)||0
+    if(hit.shadow)ordinals.set(sourceKey,n+1)
+    const row=byHit.get(key),wave=row&&row[Math.min(n,row.length-1)]
+    const index=ids.indexOf(hit.shadow),shadowIndex=index+1
+    let at=hit.refund?c.last:wave?wave.at*scale:c.impact
+    if(burial&&wave&&shadowIndex){
+      const {echoStart,echoGap}=c.stage.marks[wave.step].b
+      at=(echoStart+index*echoGap)/30
+    }else if(shadowIndex)at=Math.min(c.span,at+phases[index])
+    return {...hit,at,step:wave?.step,shadowIndex,sourceFrame:burial&&wave?Math.round(wave.at*30):undefined}
+  })
+  c.impacts=[...c.hits.map(h=>({...h,volley:true})),...shadows].sort((a,b)=>a.at-b.at)
+  // Only these counters are presentation-ordered; HP/shield/target remain the
+  // values in each original event. A real simultaneous multi-target contact
+  // stays on the same timestamp.
+  let combo
+  const wards=new Map()
+  for(const h of c.impacts){
+    if(h.combo!=null){combo??=h.combo;h.combo=combo++}
+    if(h.violet){
+      h.violetLeft=(wards.get(h.target)??h.violetLeft+h.violet)-h.violet
+      wards.set(h.target,h.violetLeft)
     }
   }
 }
@@ -1409,6 +1409,25 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
     }
   }
+  // Resolve in the current actor roster, never from the selected enemy index
+  // or from the attack VFX point. localToWorld includes the cinematic mark,
+  // actor scale, recoil and elevation (including for non-humanoid enemies).
+  const headScale=V()
+  function damageHead(id,out){
+    const a=actors.get(id)
+    if(!a||a.gone||!a.root.visible||!a.root.parent)return null
+    // A rig exposing a true head marker follows the animated head. The
+    // authored height is the corresponding crown for procedural creatures.
+    if(typeof a.eyes==='function'||a.face?.isObject3D){
+      // Some imported rigs put their face origin at the mesh's feet. Use the
+      // actual eye/face coordinate shared with their authored camera shot.
+      if(typeof a.eyes==='function')a.eyes(out)
+      else a.face.localToWorld(out.set(0,163,3))
+      out.y+=.19*a.root.getWorldScale(headScale).y
+      return out
+    }
+    return a.root.localToWorld(out.set(0,a.height+.07,0))
+  }
   function update(t,dt,speed=1){
     // Present the reward first. An immediate Continue uses close() as usual.
     if(rewardFrames&&!--rewardFrames)retireRewardModels()
@@ -2303,7 +2322,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       point.project(camera)
       rift.set((point.x+1)*.5,(point.y+1)*.5,detail?age-closing.click:t0,detail?-1:drift?1:.24)
     }
-    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov,!!clip.burial)
+    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov,!!clip.burial,damageHead,clock)
+    ui.numberFrame?.(damageHead,clock)
     if(clip.family==='special'&&motionPose&&foe){
       // A staged beat may tint its comet, throw it higher (loft) or do without one.
       const comet=staged?.marks.find(m=>m.hit===motionPose.step)?.b.comet

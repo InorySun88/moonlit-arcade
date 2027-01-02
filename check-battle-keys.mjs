@@ -2,6 +2,7 @@
 // Runs the real key handler and the real rules; only the page and the stage are stand-ins.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {createHash} from 'node:crypto'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 
@@ -33,22 +34,22 @@ const kept={}
 for(const k in globals){kept[k]=Object.getOwnPropertyDescriptor(globalThis,k);Object.defineProperty(globalThis,k,{value:globals[k],configurable:true,writable:true})}
 try{
   const {createPlay}=await import('./dist/play.js')
-  function fight(prepare,{seed=221,mode='challenge',start,english=false}={}){
+  function fight(prepare,{seed=221,mode='challenge',start,english=false,storage=null,entered=null}={}){
     ids.clear()
-    const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,seed,mode)
-    trip.begin({newGame:true});const s=trip.state
-    if(start)start(s)
-    else assert(G.startBattle(s,{zone:0,node:16,encounterIndex:0,type:'战斗',monsters:['court_ember','court_ember']}).ok)
+    const trip=entered||createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,seed,mode)
+    if(!entered)trip.begin({newGame:true});const s=trip.state
+    if(start)start(s,trip)
+    else if(!entered)assert(G.startBattle(s,{zone:0,node:16,encounterIndex:0,type:'战斗',monsters:['court_ember','court_ember']}).ok)
     prepare?.(s)
     let ui,left=0
-    const duel={active:false,locked:false,nextForm:'壹式',
-      begin(x){ui=x;this.active=this.locked=true},run(){this.locked=true},skip(){if(this.locked)this.finish()},
+    const duel={active:false,locked:false,nextForm:'壹式',manual:null,
+      begin(x){ui=x;this.active=this.locked=true},run(events,action,manual){this.manual=manual;this.locked=true},skip(){if(this.locked)this.finish()},
       finish(){this.locked=false;ui.complete()},close(){this.active=this.locked=false}}
     const leave=trip.leave.bind(trip);trip.leave=()=>{left++;return leave()}
     const play=createPlay({trip,duel,roster:{},release(){},reset(){},hint(){},coach:{altar(){}},viewFromRampart(){},effect(){},translate:(en,zh)=>english?en:zh})
     play.begin()
     const button=name=>Object.assign(element(name),{tagName:'BUTTON'})
-    return {s,duel,button,left:()=>left,wait:ms=>{now+=ms},turn:()=>s.battle.turn,auto:()=>byId('arenaTools').querySelector('[data-act=auto]').textContent==='停止托管',
+    return {s,trip,play,duel,button,left:()=>left,wait:ms=>{now+=ms},turn:()=>s.battle.turn,auto:()=>byId('arenaTools').querySelector('[data-act=auto]').textContent==='停止托管',
       said:()=>byId('combatMessage').hidden?'':byId('combatMessage').textContent,
       focus(target,byKeyboard){target.matches=sel=>byKeyboard&&(target.id!=='turnEnd'||!sel.includes(':not(#turnEnd)'));for(const f of byId('battle').heard.focusin||[])f({target})},
       point(target){for(const g of byId('battle').heard.pointerdown||[])g({target})},
@@ -160,5 +161,149 @@ try{
     f.wait(150);f.press('Space');f.wait(150);f.press('Enter');assert.equal(f.left(),0,(lose?'defeat':'victory')+' closed before it could be read')
     f.wait(700);f.press('Space');assert.equal(f.left(),1)
   }
+  // One-slot intent survives a reordered hand, not an invalid target or turn.
+  const snapshot=f=>createHash('sha256').update(JSON.stringify(f.s)).digest('hex'),eventCards=f=>f.s.battle.events.filter(e=>e.type==='card-start')
+  const tap=(f,i)=>f.press('Digit'+((i+1)%10)),plain=(f,power=false)=>f.s.battle.hand.flatMap((id,i)=>{
+    const c=G.definition(f.s,id)
+    return i<10&&!G.cardReason(f.s,i)&&(!power||c.move?.power)&&!G.combos.great.chooses(c.move)&&!G.mirror.needs(c.move)&&!G.book.chooses(c.move)&&!c.move?.sleeve?[i]:[]
+  })
+  const startLink=(mode,lead)=>{
+    const f=fight(s=>{for(const e of s.battle.enemies)e.hp=e.maxhp=1e5;G.loadEnemy(s,0)},{seed:221,mode})
+    f.duel.finish();tap(f,lead)
+    assert(f.duel.locked&&byId('battle').classList.contains('linking'),'preselect after '+mode+' lead '+lead)
+    assert.equal(f.duel.manual.battle,f.s.battle,'manual presentation link only')
+    return f
+  }
+  for(const [mode,lead] of [['challenge',2],['all-cards',0]]){
+    f=startLink(mode,lead)
+    const choices=plain(f).slice(-2),id=f.s.battle.hand[choices[1]],before=snapshot(f),n=eventCards(f).length
+    assert(choices.length>=2)
+    for(const i of choices)tap(f,i)
+    assert.equal(snapshot(f),before,'queue must not pay, draw, hit, or roll RNG')
+    f.s.battle.hand.unshift(f.s.battle.hand.pop())
+    f.duel.finish();assert.equal(eventCards(f).length,n+1)
+    assert.equal(eventCards(f).at(-1).instanceId,id,'not the old slot')
+    f.duel.finish();const result=snapshot(f)
+    const manual=startLink(mode,lead);manual.duel.finish();manual.s.battle.hand.unshift(manual.s.battle.hand.pop())
+    tap(manual,manual.s.battle.hand.indexOf(id));manual.duel.finish()
+    assert.equal(snapshot(manual),result,'same seed, actual card, whole state and RNG')
+    f=startLink(mode,lead);const i=plain(f).at(-1),saved=snapshot(f)
+    tap(f,i);tap(f,i);f.duel.finish();assert.equal(snapshot(f),saved,'repeat cancels')
+    f=startLink(mode,lead);const j=plain(f).at(-1),snap=snapshot(f)
+    tap(f,j);f.press('Escape');f.duel.finish();assert.equal(snapshot(f),snap,'Escape cancels')
+    f=startLink(mode,lead);const k=plain(f).at(-1),early=snapshot(f)
+    f.wait(120000);assert.equal(snapshot(f),early,'no timer-driven dispatch')
+    f.duel.finish();f.wait(120000);tap(f,k);assert(f.duel.locked,'late choice stays playable')
+  }
+  for(const cause of ['turn','wave','new-battle','card','duplicate','heat','target']){
+    f=startLink('challenge',2)
+    // Ordinary selected single target, not a randomly targeted or self card.
+    const b=f.s.battle,i=plain(f,true).find(i=>{const c=G.definition(f.s,b.hand[i]);return c.targetSide==='enemy'&&c.targetMode==='single'&&!c.move?.scatter}),id=b.hand[i]
+    assert(i>=0,cause);tap(f,i)
+    if(cause==='turn')b.turn++
+    if(cause==='wave')b.wave++
+    if(cause==='new-battle')f.s.battle={...b}
+    if(cause==='card')b.discard.push(...b.hand.splice(i,1))
+    if(cause==='duplicate')b.hand.push(id)
+    if(cause==='heat'){b.heat=b.heatCap;b.heatUsed=b.heatCap;assert(G.cardReason(f.s,i))}
+    if(cause==='target'){f.press('Tab');assert.equal(b.enemyIndex,1)}
+    const before=snapshot(f);f.duel.finish()
+    assert.equal(snapshot(f),before,'stale '+cause+' cannot run a card or spend RNG')
+    assert(!f.duel.locked);assert(f.said(),'visible cancellation for '+cause)
+  }
+  // Skipping one cue releases exactly one accepted next card. The same key
+  // burst cannot pay for the hand or end the round through that new cue.
+  f=startLink('challenge',2);const next=plain(f).at(-1),n=eventCards(f).length;tap(f,next)
+  f.press('Space');assert(f.duel.locked&&eventCards(f).length===n+1);f.press('Space');assert(!f.duel.locked)
+  f.wait(120);f.press('Space');assert.equal(f.turn(),1);assert.equal(eventCards(f).length,n+1)
+  // A true wave change can stay in the same rule turn; the entrance animation
+  // must still own input. Do not use comboHits or the turn alone to decide.
+  const arrivalFight=()=>fight(s=>{const b=s.battle;b.enemies[0].hp=1;G.loadEnemy(s,0)},{seed:221,start(s){
+    assert(G.startBattle(s,{zone:0,node:16,encounterIndex:0,type:'战斗',monsters:['court_ember'],waves:[['court_ember','court_ember']]}).ok)
+  }})
+  f=arrivalFight();f.duel.finish();f.strike();assert.equal(f.s.battle.wave,2);assert.equal(f.turn(),1)
+  assert(!byId('battle').classList.contains('linking'),'arrival does not buffer')
+  const beforeArrival=snapshot(f),afterIndex=plain(f).at(-1);assert(afterIndex!==undefined);tap(f,afterIndex);assert.equal(snapshot(f),beforeArrival)
+  f.duel.finish();const arrivalResult=snapshot(f),arrivalControl=arrivalFight();arrivalControl.duel.finish();arrivalControl.strike();arrivalControl.duel.finish();assert.equal(snapshot(arrivalControl),arrivalResult)
+  // A real hand-choice card queued after a normal move. The dialog captures
+  // the physical UID; the selected discard is paid only on an accepted replay.
+  function choiceFight(){
+    return fight(null,{mode:'all-cards',seed:221,start(s){
+      assert(G.dispatch(s,{type:'armWeapon',family:'katana'}).ok)
+      assert(G.dispatch(s,{type:'katanaPreset',family:'katana',key:'oboro'}).ok)
+      assert(G.startBattle(s,{zone:0,node:16,encounterIndex:0,type:'战斗',monsters:['court_bull','court_ember']}).ok)
+      const b=s.battle;b.draw.push(...b.hand.splice(0));b.heat=0
+      for(const key of ['basic','zanshin','combo','retreat','thunder'])assert(G.arsenal.seek(s,c=>c.origin==='katana_'+key),key)
+      for(const e of b.enemies)e.hp=e.maxhp=1e5;G.loadEnemy(s,0)
+    }})
+  }
+  for(const stale of [false,true]){
+    f=choiceFight();f.duel.finish();tap(f,0);const b=f.s.battle
+    const i=b.hand.findIndex(id=>G.katana.origin(f.s,id)==='katana_zanshin'),card=G.definition(f.s,b.hand[i]),pick=G.book.selection(f.s,card),discard=pick.options.find(id=>b.hand.includes(id)),choice=pick.options.indexOf(discard)
+    assert(choice>=0);const before=snapshot(f);tap(f,i)
+    assert(byId('mirrorChoice').open);assert.equal(snapshot(f),before)
+    const option={dataset:{choice:String(choice)}}
+    byId('mirrorOptions').onclick({target:{closest:()=>option},detail:0})
+    assert(!byId('mirrorChoice').open);assert.equal(snapshot(f),before,'choice does not pay until cue ends')
+    if(stale){b.excluded.push(...b.hand.splice(b.hand.indexOf(discard),1));const saved=snapshot(f);f.duel.finish();assert.equal(snapshot(f),saved);assert(f.said())}
+    else{
+      f.duel.finish();assert(f.duel.locked);f.duel.finish();const result=snapshot(f)
+      const manual=choiceFight();manual.duel.finish();tap(manual,0);manual.duel.finish();tap(manual,i)
+      byId('mirrorOptions').onclick({target:{closest:()=>option},detail:0});manual.duel.finish()
+      assert.equal(snapshot(manual),result,'same choice, same real result and RNG')
+    }
+  }
+  // Actual #657 field entry and reserved checkpoint. The UI's one-slot
+  // intent must not survive refreshing/closing the encounter or a terminal retry.
+  for(const mode of ['challenge','all-cards']){
+    const store=new Map(),track={writes:0,attempts:0,refuse:false}
+    const storage={getItem:k=>store.get(k)??null,setItem(k,v){track.attempts++;if(track.refuse)throw new DOMException('test quota','QuotaExceededError');track.writes++;store.set(k,v)}}
+    let opening
+    const opened=j=>{
+      const b=j.state.battle
+      return JSON.stringify([j.state.rng,j.state.hp,j.state.potions,j.state.gold,j.state.assistReserve,b.turn,b.wave,b.heat,b.hand,b.draw,b.enemies.map(e=>[e.instanceId,e.hp])])
+    }
+    const fieldStart=(s,j)=>{
+      const p={...j.place};j.enter(p,0)
+      for(let n=0;n<350&&!s.battle;n++){
+        j.map.walk(p,0,-.055,.29,(x,z,from)=>j.guardBoundary(x,z,from));j.enter(p,0);j.fieldContact(p,0,n*.02)
+      }
+      assert(s.battle,'real first encounter');opening=opened(j)
+      for(const e of s.battle.enemies)e.hp=e.maxhp=1e5;G.loadEnemy(s,0)
+    }
+    f=fight(null,{mode,storage,start:fieldStart});f.duel.finish()
+    const disk=[...store.values()],writes=track.writes,attempts=track.attempts
+    assert(disk.length===1&&JSON.parse(disk[0]).encounterStart&&!JSON.parse(disk[0]).state.battle)
+    const lead=plain(f,true)[0];assert(lead!==undefined,'physical playable first attack '+mode);tap(f,lead);assert(f.duel.locked&&byId('battle').classList.contains('linking'),JSON.stringify({mode,locked:f.duel.locked,phase:f.s.openingLesson?.phase,turn:f.s.battle?.turn,events:f.s.battle?.events.slice(-12).map(e=>e.type),pending:f.trip.pendingSettlement,assist:G.partyAssists.pending(f.s),said:f.said()}))
+    const next=plain(f,true).at(-1);assert(next!==undefined);tap(f,next)
+    assert.equal(track.attempts,attempts);assert.deepEqual([...store.values()],disk)
+    f.play.end();f.trip.suspend()
+    const reload=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221,mode)
+    reload.begin();assert(reload.encounterReady&&!reload.state.battle)
+    assert(reload.interact().ok);assert.equal(opened(reload),opening,'same original combat, no buffered input persisted')
+    assert.equal(track.attempts,attempts);assert.equal(track.writes,writes)
+    // New UI after a cold Continue. Even if the same physical IDs are dealt,
+    // there is no pending old-session action to release at its intro boundary.
+    f=fight(null,{mode,entered:reload});const fresh=snapshot(f);f.duel.finish();assert.equal(snapshot(f),fresh)
+    const b=f.s.battle;for(const e of b.enemies)e.hp=e.maxhp=1e5;G.loadEnemy(f.s,0)
+    tap(f,lead);assert(f.duel.locked)
+    const second=plain(f,true).at(-1);assert(second!==undefined)
+    for(const e of b.enemies)e.hp=1;G.loadEnemy(f.s,b.enemyIndex)
+    const before=snapshot(f);tap(f,second);assert.equal(snapshot(f),before)
+    // Only the next eligible manual action is dispatched. It wins, and the
+    // failed terminal write must retain the result without rerunning the card.
+    track.refuse=true;f.duel.finish();assert(f.duel.locked);assert(f.trip.pendingSettlement&&f.trip.receipt.outcome==='win')
+    f.duel.finish();assert(!f.duel.locked);assert.match(byId('resolution').innerHTML,/战果尚未保存/)
+    const terminal=snapshot(f),result=JSON.stringify(f.trip.receipt),terminalAttempts=track.attempts
+    for(const k of ['Digit1','Space','KeyA','Digit2'])f.press(k)
+    assert.equal(snapshot(f),terminal);assert.equal(track.attempts,terminalAttempts)
+    const retry=()=>byId('battle').onclick({target:{closest:sel=>sel==='[data-act]'?{dataset:{act:'retrySettlement'}}:null}})
+    retry();assert(f.trip.pendingSettlement);assert.equal(snapshot(f),terminal);assert.equal(track.attempts,terminalAttempts+1)
+    track.refuse=false;retry();assert(!f.trip.pendingSettlement);assert.equal(snapshot(f),terminal);assert.equal(JSON.stringify(f.trip.receipt),result)
+    const done=track.attempts;retry();assert.equal(track.attempts,done);assert.equal(track.writes,writes+1)
+    const saved=JSON.parse([...store.values()][0]);assert(saved.receipt.outcome==='win'&&!saved.state.battle&&!saved.encounterStart)
+    f.play.end();f.trip.suspend()
+  }
+  console.log('Next-card intent: no time limit; swap and attack, replace/cancel, physical copies, seven stale cases, explicit discard and parity passed.')
   console.log('Battle keys: steering into a fight, tapping through a scene and Tab focus no longer act for the player.')
 }finally{for(const k in kept)kept[k]?Object.defineProperty(globalThis,k,kept[k]):delete globalThis[k]}

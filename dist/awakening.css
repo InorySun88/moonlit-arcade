@@ -51,7 +51,7 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
   --if-painted-left:y 180deg;--if-painted-right:none
 }
 .storyArt :is(.fujino,.gateGuest),
-:is([data-shot=post]:not([data-post-away]),[data-shot=grille]) .storyArt .yinling{
+:is([data-shot=post]:not([data-post-away]),[data-shot=grille],[data-shot=workshop]) .storyArt .yinling{
   --if-painted-left:none;--if-painted-right:y 180deg
 }
 .storyArt :is([data-pose=yinling],[data-pose=yinling-pain]){rotate:var(--if-painted-right,none)}

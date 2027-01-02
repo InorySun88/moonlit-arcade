@@ -2,7 +2,7 @@ import {G,shadow} from './katana-schools.js'
 import {venting} from './lotus.js'
 
 export const finishTypes={
-  lanterns:{name:'绯蝶·万灯',cost:'零热量，结算后双槽各−100',badge:'双满'},
+  lanterns:{name:'绯蝶·万灯',cost:'无费用',badge:'双满'},
   sunSea:{name:'日海',cost:'升温20%',badge:'+20'},
   fixed:{name:'升温终结',cost:'升温100%',badge:'+100'},
   shatter:{name:'终结技',cost:'排热50%',badge:'排50'},
@@ -13,6 +13,16 @@ export const finishTypes={
 export const hasShadowGauges=b=>b?.arm==='daggers'
 export const sunlit=b=>b?.sunTurn!=null&&b.sunTurn===b.turn
 export const moonlit=b=>b?.moonTurn!=null&&b.moonTurn===b.turn
+// Only a successfully played, physical butterfly starts or maintains a chain.
+export const butterfly=m=>m?.school==='swarm'&&!m.shadowDouble
+export const endsShadowBuffs=m=>!!(m?.finish||m?.counter)
+const emptyChain={butterflyChain:false,sun:0,moon:0,sunTurn:null,moonTurn:null}
+export function breakButterfly(b){if(b.butterflyChain)Object.assign(b,emptyChain)}
+export function shadowView(b,d){return b?.butterflyChain&&!butterfly(d?.move)?{...b,...emptyChain}:b}
+export function commitShadow(b,d){
+  if(butterfly(d?.move))b.butterflyChain=true
+  else breakButterfly(b)
+}
 export function gaugeLock(b,m){
   if(!m)return ''
   const equipped=hasShadowGauges(b)
@@ -22,10 +32,9 @@ export function gaugeLock(b,m){
   if(!equipped&&(m.fence||m.shadowDouble||m.offering))return '需要装备双刀的武器槽'
   if((m.sunStrike||m.chilian)&&(!equipped||!b.sun))return '日影槽为空'
   if(m.drop&&(!equipped||!b.moon))return '月影槽为空'
-  if(m.spendBoth){
+  if(butterfly(m)){
     if(!sunlit(b)||!moonlit(b))return '需要日炎和月华同时生效'
-    const [day,moon]=m.spendBoth
-    if(!equipped||!Number.isFinite(b.sun)||!Number.isFinite(b.moon)||b.sun<day||b.moon<moon)return '双槽点数不足：需日影'+day+'、月影'+moon
+    if(!equipped||b.sun!==100||b.moon!==100)return '双槽点数不足：需日影100、月影100'
   }
   return ''
 }
@@ -34,10 +43,8 @@ const gauges=b=>({sun:b.sun,moon:b.moon,sunTurn:b.sunTurn,moonTurn:b.moonTurn})
 function setGauge(p,key,value,charge=false){
   if(!hasShadowGauges(p))return
   const next=Math.max(0,Math.min(100,value)),previous=p[key]
-  // A native spend off a full bar still ends its effect. A carried stamp
-  // does not expire just because an already-empty bar gains partial charge.
-  if(previous===100&&next<100)p[key+'Turn']=null
-  else if(next===100&&(previous<100||charge))p[key+'Turn']=p.turn
+  // A carried stamp survives an ordinary weapon change or a partial recharge.
+  if(next===100&&(previous<100||charge))p[key+'Turn']=p.turn
   p[key]=next
 }
 // Printed direction does not change when 月华 cools. Neither buff affects another weapon.
@@ -83,30 +90,31 @@ function shadowPlan(b,m,p,amount,pick,attack){
     setGauge(p,'sun',p.sun+n,n>0)
     p.note='消耗护盾 '+p.shieldSpend+' · 日影 '+p.sun+' · 回复'+p.healPercent+'%生命'
   }
-  if(m.sunStrike){p.storeAttack=p.sun;setGauge(p,'sun',0);p.note='耗尽日影 · 攻击力 +'+p.storeAttack+'%（3回合）'}
+  if(m.sunStrike){p.storeAttack=p.sun;p.note='按当前日影 · 攻击力 +'+p.storeAttack+'%（3回合）'}
   if(m.obsidian){p.attackGain=Math.min(50,Math.max(0,p.heat-b.heat));p.detail='攻击力 +'+p.attackGain+'% 至回合结束'}
   if(m.eclipse&&bright)p.sunPower=150
   if(m.sunwheel&&bright)p.forceCrit=true
   if(m.counter){
     if(!day)p.moonCap=p.moon
     p.heat=p.heatUsed=0
-    setGauge(p,key,0)
     if(day){p.hits=bright?2:1;p.forceCrit=bright}
     else p.heatCap=Math.min(500+100*(b.greatCharges||0),b.heatCap-(b.lotusCap||0)-(b.bladeCap||0)-(b.moonCap||0)+p.moonCap)
   }
   if(m.lunarEclipse&&b.enemies[b.enemyIndex].airborne){
     const total=p.sun+p.moon
     p.sunPower=m.power+10*Math.max(0,total-100)
-    setGauge(p,'sun',total);setGauge(p,'moon',0);p.slam=true
+    p.slam=true
   }
   const powers=[],frames=[frame(p)]
-  // A doubled attack repeats only damage at the settled frame, not the transfer/fee/trigger.
+  // Repeat damage, not fees or auxiliary effects; recorded frames contain only actual meter balances.
   const hit=n=>{for(let i=0;i<(bright?2:1);i++){powers.push(n);frames.push(frame(p))}}
   if(m.chilian||m.drop){
-    const other=day?'moon':'sun'
-    while(p[key]>0){
-      const take=Math.min(10,p[key]),sum=p[other]+take,excess=Math.max(0,sum-100)
-      setGauge(p,key,p[key]-take);setGauge(p,other,sum)
+    // Snapshot the number of strikes and remaining opposite capacity. The old
+    // overflow bonuses still scale identically; no strike transfers a point.
+    let left=p[key],space=100-p[day?'moon':'sun']
+    while(left>0){
+      const take=Math.min(10,left),excess=Math.max(0,take-space)
+      left-=take;space=Math.max(0,space-take)
       if(m.chilian){p.heatUsed=Math.max(0,p.heatUsed-excess);p.heat=Math.max(0,p.heat-excess)}
       hit(m.power*(m.drop?1+excess/10:1))
     }
@@ -120,7 +128,13 @@ function shadowPlan(b,m,p,amount,pick,attack){
   }else if(m.flood&&cold){
     hit(m.power);while(p.heat>p.heatUsed){pay(p,'cool',m.use);hit(m.power/4)}
   }
-  if(powers.length){p.channel={frames,powers,full:true};p.hits=powers.length}
+  if(powers.length){
+    p.channel={frames,powers,full:true}
+    // Paid 10-point slice repetition is explicit: unchanged gauge-frame values
+    // can no longer distinguish an ordinary 赤练 from a doubled 日炎 strike.
+    if(m.chilian||m.drop)p.channel.copies=bright?2:1
+    p.hits=powers.length
+  }
   else if(m.power&&bright)p.sunHits=2*(p.sunHits||m.hits||1)
   return p
 }
@@ -136,9 +150,8 @@ export function planHeat(b,m,price,amount,pick,attack,heatLimit=b.heatCap){
     }else{
       p.hits=m.chase?Math.min(12,b.lastHits?.[b.enemies[b.enemyIndex].instanceId]||0):m.hits||1
       if(m.drain)p.lifesteal=m.drain
-      p.forceCrit=!!(m.drain||m.counter)
+      p.forceCrit=!!(m.drain||m.thinWing||m.counter)
       if(m.finish){p.lanterns=['hot','cold'];p.note='热切5张 · 冷切5张'}
-      setGauge(p,'sun',p.sun-m.spendBoth[0]);setGauge(p,'moon',p.moon-m.spendBoth[1])
     }
     return p
   }

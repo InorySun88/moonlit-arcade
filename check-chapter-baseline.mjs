@@ -29,7 +29,11 @@ const paidSequence=!root||typeof G.attackSequence==='function'
 // battle. The former is #554's pre-startBattle save + its exact entrance marker;
 // the latter matches pre-#657, except the 36 approved bow/whip card faces in #661.
 const entranceHash='3c31c6f40f9a974a6590d9c5e13457d197e5f7051c89c291b3926535a20f5b6f'
-const liveFirstHash=paidSequence?'b223b4fee9648c817a4dd7b8cc6075eec2cc0dadafe38e55e71120aa42063520':
+const butterflyRules=typeof G.combos.commitShadow==='function'
+// Only the printed arts_swarm_3 face changed between these two versions:
+// cardData and catalogue diffs are empty outside that ID. Keep both exact pins.
+const activeThinWing=catalog.cards.arts_swarm_3?.move?.thinWing===true
+const liveFirstHash=activeThinWing?'729ec0c10121ae760bdafcc31fb357be25d073d992bc0af2acc6f273fc47390a':butterflyRules?'0c8269708641835b0c95d4d005691291fe80a9e514bbc468faf1406de455448d':paidSequence?'b223b4fee9648c817a4dd7b8cc6075eec2cc0dadafe38e55e71120aa42063520':
   'db6927315f2df7e1f48a6857ff31083e9ae1f1116726dfdc3464b4da1e7b1053'
 const grab=stage=>{
   const saved=JSON.parse(storage.getItem(slot))
@@ -162,7 +166,7 @@ else{
     new URL('./design/qa/active-weapon-gauges.json',import.meta.url),'utf8')))
   // The dual-blade rework changes the card catalogue, frozen card definitions
   // and heat help, not existing save progression, formations or boss behaviour.
-  if(catalog.cards.arts_swarm_1?.move?.spendBoth){
+  if(butterflyRules||catalog.cards.arts_swarm_1?.move?.spendBoth){
     const blades=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-dual-blades.json',import.meta.url),'utf8'))
     for(const k of ['catalog','first','loot','receipt','cache'])expected[k]=blades[k]
   }
@@ -208,7 +212,9 @@ else{
     new URL('./design/qa/chapter-one-moonbreaker.json',import.meta.url),'utf8')))
   if(checkpointContract)expected.first=entranceHash
   // #661 corrected only the printed bow/whip target rules, not their values.
-  if(paidSequence)expected.catalog='6908e366f58bc55050435a61d1b9b02992f36b4f9cccb4d12ca8ca8b00170ecd'
+  if(activeThinWing)expected.catalog='9ddef27977431eb2abf6c3a6fa0e0ccf6c32c28e2175258581cc34e1cd1019ec'
+  else if(butterflyRules)expected.catalog='c4291e55250c66a1a66cefb273c681e58b7696c8188e746f44484954b86359aa'
+  else if(paidSequence)expected.catalog='6908e366f58bc55050435a61d1b9b02992f36b4f9cccb4d12ca8ca8b00170ecd'
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

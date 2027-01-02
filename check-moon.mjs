@@ -33,11 +33,11 @@ export function checkMoon(ctx){
     const q=arena(['闻潮','月蚀'],{moon:85,heat:80,used:10,sun:25}),[t,e]=q.hand
     const a=q.cast(t);assert.equal(a.hits.length,12);assert(q.b.enemies.every(v=>v.airborne))
     const z=q.cast(e);assert.equal(z.hits.length,1);assert(z.hits[0].slamDamage>0);assert(!q.b.enemies[0].airborne&&q.b.enemies[1].airborne)
-    assert.deepEqual([q.b.sun,q.b.moon,q.b.heat,q.b.heatUsed],[100,0,30,25])
+    assert.deepEqual([q.b.sun,q.b.moon,q.b.heat,q.b.heatUsed],[25,100,30,25])
   }
   {
     const q=arena(['月影·一滴'],{heat:60,used:10,sun:95,moon:25}),{p,hits}=q.cast(q.hand[0])
-    assert.deepEqual(p.channel.powers,[90,120,120,90]);assert.equal(hits.length,4);assert.deepEqual([q.b.sun,q.b.moon,q.b.heatUsed],[100,0,20])
+    assert.equal(p.channel.copies,1);assert.deepEqual(p.channel.powers,[90,120,120,90]);assert.equal(hits.length,4);assert.deepEqual([q.b.sun,q.b.moon,q.b.heatUsed],[95,35,20])
   }
   {
     const q=arena(['祭暮','双曙'],{heat:30});q.cast(q.hand[0],[q.hand[1]]);assert.deepEqual([q.b.heatUsed,q.b.moon,q.b.sun],[10,35,0])
@@ -47,12 +47,12 @@ export function checkMoon(ctx){
     const prompt=G.combos.plan(q.s,G.definition(q.s,s),0,[]).prompt;assert.deepEqual([...prompt.options],[c,g])
     assert(!G.playCard(q.s,0,[c,c]).ok);assert.equal(JSON.stringify(q.s),raw)
     const {events}=q.cast(s,[c,g]);assert(events.some(e=>e.fizzle));assert.equal(events.filter(e=>e.type==='damage').length,1)
-    assert.deepEqual([q.b.moon,q.b.heat,q.b.heatUsed,q.b.block],[0,40,40,0])
+    assert.deepEqual([q.b.moon,q.b.heat,q.b.heatUsed,q.b.block],[40,40,40,0])
   }
   {
     const q=arena(['盈袖','月牙','月门'],{heat:20,used:20,moon:100}),[s,c,g]=q.hand
     const {events}=q.cast(s,[g,c]);assert(!events.some(e=>e.fizzle));assert.equal(events.filter(e=>e.type==='damage').length,2)
-    assert.deepEqual([q.b.moon,q.b.heat,q.b.heatUsed,q.b.block],[0,20,20,100])
+    assert.deepEqual([q.b.moon,q.b.heat,q.b.heatUsed,q.b.block],[100,20,20,100])
   }
   // Nested sleeves still ask for each real batch separately. A bad order must not reroll any cards.
   for(const nestedFirst of [true,false]){
@@ -66,7 +66,7 @@ export function checkMoon(ctx){
     assert(!G.playCard(q.s,0,[...prefix,gate,gate]).ok);assert.equal(JSON.stringify(q.s),before)
     const {events}=q.cast(outer,[...prefix,gate,tide])
     assert.deepEqual(events.filter(e=>e.type==='sleeve-end').map(e=>[...e.order]),[[gate,tide],prefix])
-    assert.equal(q.b.moon,0)
+    assert.equal(q.b.moon,100)
   }
   {
     // 已开刃的通用上限仍在本回合生效，不能算进反弦的下回合上限。
@@ -75,5 +75,5 @@ export function checkMoon(ctx){
     q.b.bladeCap=100;q.b.heatCap+=100
     assert.equal(G.combos.plan(q.s,d,0).heatCap,next)
   }
-  console.log('月影：十张收费方向、预报价与入场强化、护盾、蓄力砸落、逐段转槽、盈袖可支付性通过')
+  console.log('月影：十张收费方向、预报价与入场强化、护盾、蓄力砸落、逐段溢出不转槽、盈袖可支付性通过')
 }

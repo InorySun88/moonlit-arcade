@@ -99,17 +99,32 @@ for(const phase of [1,2,3]){
   assert(events.some(x=>x.type==='enemy-windup'&&x.charged&&x.skillId==='phase_'+phase))
   assert(m.state.hp<player.maxhp&&!e.violet)
 }
-// Same real deck and seed. Holding heat for a combo can break all three charges.
+// Same real deck and seed. For the complete interrupt run, deliberately
+// withhold a lethal finisher: a single paid attack can now kill through the
+// second shield thanks to the player's retained school resources. To witness
+// all three phases, spend smaller legal attacks and let a queued phase rise.
+function allPhases(m,preferred){
+  const s=m.state,b=s.battle,e=b.enemies[0],move=G.definition(s,b.hand[preferred])
+  if(e.stage?.id!=='phase_2')return preferred
+  if(e.thresholdDone.includes('phase_3'))return -1 // give the queued third phase its actual window
+  const alternative=move?.name==='天坠·启明'?'焰环':!e.violet&&move?.name==='回环·深渊'?'走电':null
+  if(!alternative)return preferred
+  const exact=b.hand.findIndex((uid,i)=>G.definition(s,uid)?.name===alternative&&!G.cardReason(s,i))
+  if(exact>=0)return exact
+  const other=b.hand.findIndex((uid,i)=>i!==preferred&&G.definition(s,uid)?.move?.power&&!G.cardReason(s,i))
+  return other>=0?other:-1
+}
 for(const cap of [100,1000]){
-  const m=practice(player),breaks=[]
+  const m=practice(player),breaks=[],phases=[]
   m.match(id,'raid',0)
   for(let i=0;i<135&&!m.receipt;i++){
-    const events=dispatch(m,m.state.battle.heat>=cap?-1:G.combos.hint(m.state))
-    for(const e of events)if(e.type==='shield-break')breaks.push(e.skill)
+    const preferred=m.state.battle.heat>=cap?-1:G.combos.hint(m.state)
+    const events=dispatch(m,cap===1000?allPhases(m,preferred):preferred)
+    for(const e of events){if(e.type==='shield-break')breaks.push(e.skill);if(e.type==='boss-phase')phases.push(e.id)}
   }
   assert.equal(m.receipt?.outcome,cap===100?'lose':'win')
   assert(!m.dispatch({type:'endTurn'}).ok)
-  if(cap===1000)assert.deepEqual(breaks,['phase_1','phase_2','phase_3'])
+  if(cap===1000){assert.deepEqual(phases,['phase_1','phase_2','phase_3']);assert.deepEqual(breaks,phases)}
   m.match()
   assert(!m.receipt&&m.state.hp===player.maxhp&&m.state.battle.hp===m.state.battle.maxhp)
   m.match('lord_3','repeat',0)

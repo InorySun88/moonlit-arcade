@@ -22,14 +22,22 @@ export function checkSun(ctx){
   }
   {
     const q=arena(['日影·赤练'],{heat:60,used:15,sun:90,moon:90}),{p,hits}=q.cast(q.hand[0])
-    assert.equal(hits.length,20);assert.equal(p.channel.frames.length,21)
-    assert.deepEqual([q.b.sun,q.b.moon,q.b.heat,q.b.heatUsed],[0,100,0,0])
-    assert(!G.combos.sunlit(q.b)&&G.combos.moonlit(q.b))
+    assert.equal(hits.length,20);assert.equal(p.channel.frames.length,21);assert.equal(p.channel.copies,2)
+    assert.deepEqual([q.b.sun,q.b.moon,q.b.heat,q.b.heatUsed],[100,90,0,0])
+    assert(G.combos.sunlit(q.b)&&!G.combos.moonlit(q.b))
+  }
+  for(const bright of [false,true]){
+    const q=arena(['日影·赤练'],{sun:25,moon:50})
+    if(bright)q.b.sunTurn=q.b.turn // same-turn perk retained after an earlier weapon switch
+    const {p,hits,events}=q.cast(q.hand[0]),copies=bright?2:1
+    assert.deepEqual([p.hits,hits.length,p.channel.copies],[4*copies,4*copies,copies])
+    assert(p.channel.frames.every(f=>f.sun===35&&f.moon===50))
+    assert.equal(events.find(e=>e.type==='school-combo').channel.copies,copies)
   }
   {
     const q=arena(['金篱','蓄阳'],{sun:75,heat:15});q.b.block=25
     const {p}=q.cast(q.hand[0]);assert.deepEqual([q.b.block,q.b.sun,p.healPercent,q.s.hp],[0,100,10,700])
-    q.cast(q.hand[1]);assert.equal(q.b.sun,0);assert.equal(G.combos.sunAttack(q.b),100)
+    q.cast(q.hand[1]);assert.equal(q.b.sun,100);assert.equal(G.combos.sunAttack(q.b),100)
   }
   {
     const q=arena(['祭晨','月牙'],{heat:0}),[o,c]=q.hand
@@ -46,7 +54,7 @@ export function checkSun(ctx){
     const q=arena(['反刃'],{sun:90,heat:100});for(const e of q.b.enemies){
       const d=q.b.monsterData[e.monsterId];(d.demoStats||d).randomSkills=[{id:'attack',name:'试招',power:1}];e.atb=1000;delete e.plannedIntent
     }q.b.atb=1000;delete q.b.plannedIntent
-    const {hits,events}=q.cast(q.hand[0]);assert(events.some(e=>e.type==='parry'));assert.equal(hits.length,4);assert(hits.every(e=>e.critical));assert.equal(q.b.sun,0)
+    const {hits,events}=q.cast(q.hand[0]);assert(events.some(e=>e.type==='parry'));assert.equal(hits.length,4);assert(hits.every(e=>e.critical));assert.equal(q.b.sun,100);assert(!G.combos.sunlit(q.b)&&!G.combos.moonlit(q.b))
   }
   {
     const q=arena(['映轮','link_random_hot'],{sun:100,moon:100,heat:0})
@@ -86,7 +94,7 @@ export function checkSun(ctx){
     const raw=JSON.stringify(snap),live=G.migrate(JSON.parse(raw)),again=G.migrate(JSON.parse(JSON.stringify(live)))
     assert.equal(JSON.stringify(snap),raw);assert.deepEqual([...live.battle.hand],hand);assert.deepEqual([...live.loadouts.daggers],deck)
     assert.equal(JSON.stringify(live.souls.red),owned);assert.equal(G.definition(live,c).move.heat,25);assert(!live.battle.dawnFees[c]);assert.equal(JSON.stringify(live.battle.wingGuard),JSON.stringify(b.wingGuard))
-    assert.deepEqual([again.battle.sun,again.battle.moon,again.battle.daggerCycle],[75,75,2])
+    assert.deepEqual([again.battle.sun,again.battle.moon,again.battle.daggerCycle],[75,75,3])
   }
   {
     const q=arena(['双曙','月牙']),old=JSON.parse(JSON.stringify(q.s)),b=old.battle
@@ -96,7 +104,7 @@ export function checkSun(ctx){
     const live=G.migrate(old);assert.deepEqual([...live.battle.hand],hand);assert(!('phase' in live.battle))
     assert.equal(G.definition(live,c).name,'月牙');assert.equal(G.definition(live,d).name,'双曙');ctx.verifyPiles(live)
   }
-  console.log('日影：费用、双倍实击、反击、单次转槽、双槽到期与换武通过')
+  console.log('日影：费用、双倍实击、反击、计段不转槽、双槽到期与换武通过')
 }
 
 // Real seed-2 decks and save envelopes: pay from native meters, carry earned

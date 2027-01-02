@@ -189,7 +189,17 @@ for(const [school,c] of clips)if(!only||c.family===only)for(const distance of [r
       assert.deepEqual(c.hits.map(h=>[h.type,h.target,h.hit]),plain.hits.map(h=>[h.type,h.target,h.hit]),name+' keeps the rules\' hits')
       assert(c.hits.every((h,i)=>h.at>0&&(!i||h.at>=c.hits[i-1].at)),name+' hits land in order')
       assert(c.impact===c.hits[0].at&&c.last===c.hits.at(-1).at&&c.span>c.last,name+' ends after its last hit')
-      assert(c.span<=(c.stage.routine.burial?10:c.ultimate?5.2:c.stage.marks.length>1?3.2:1.75),name+' takes too long '+c.span)
+      // 薄翼 now plays the already-authored seven-second #666 cut as an
+      // ordinary active card. Pin that exact duration and all six authored
+      // contact ticks, rather than loosening the normal motion time budget.
+      if(c.id==='arts_swarm_3'){
+        assert(c.stage.routine.thinWing&&!c.counter,name+' active ThinWing film')
+        assert.equal(c.span,7,name+' retains original film duration')
+        assert.deepEqual(c.hits.map(h=>Math.round(h.at*60)),[66,79,132,183,309,384],name+' retains exact six contacts')
+      }else{
+        assert(!c.stage.routine.thinWing,name+' only ThinWing owns the dedicated cut')
+        assert(c.span<=(c.stage.routine.burial?10:c.ultimate?5.2:c.stage.marks.length>1?3.2:1.75),name+' takes too long '+c.span)
+      }
       for(const [k,rows] of [...Object.entries(c.stage.go),...Object.entries(c.stage.cam)])
         assert(rows.every(([t,v],i)=>Number.isFinite(t+v)&&(!i||t>=rows[i-1][0])),name+' channel '+k)
       for(const t of [0,c.span]){

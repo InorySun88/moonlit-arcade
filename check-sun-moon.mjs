@@ -11,10 +11,16 @@ export async function verifySunMoon({G,createJourney,world,map,scene,duel,file,c
   try{
     T.TextureLoader.prototype.loadAsync=async()=>new T.Texture()
     const cases=['full','partial','echo','lethal','skip','fallback','fixedPortrait','fixedLandscape','five','fallbackChain','fallbackPov','lateCancel'].map(mode=>({mode}))
+    cases.push({mode:'empty',charge:0})
     const lunar=[[1,1],[10,2],[25,2],[75,2],[25,1,true],[99,2,true]]
       .map(([charge,speed,uneven])=>({mode:'fixedPortrait',charge,speed,uneven}))
+    // A partial sun slot can legally retain 日炎 this turn after swapping.
+    // Its receipt doubles segments even when the two-slot bars never move.
+    const solar=[[1,false,2],[15,false,3],[25,false,2],[25,true,2],[35,true,3],[55,true,2],[75,true,1],[99,false,2]]
+      .map(([charge,retained,speed])=>({mode:'fixedLandscape',charge,retained,speed,uneven:speed===3}))
+    solar.push({mode:'five',charge:25,retained:true,speed:2})
     let throwPose
-    for(const day of [true,false])for(const {mode,charge,speed,uneven} of day?cases:cases.concat(lunar)){
+    for(const day of [true,false])for(const {mode,charge,speed,uneven,retained} of cases.concat(day?solar:lunar)){
       const name=day?'Chilian':'Yidi',key=day?'twilight':'sleight',id='arts_'+key+'_9'
       const partial=mode==='partial',failed=mode==='fallback'||mode==='fallbackChain'||mode==='fallbackPov',pack=new URL('./dist/art/yinling/'+name+'.bin',import.meta.url)
       if(duel.shoulder!==partial)duel.switchView()
@@ -42,7 +48,7 @@ export async function verifySunMoon({G,createJourney,world,map,scene,duel,file,c
       s.node=637
       assert(G.startBattle(s,{zone:0,node:637,type:'战斗',roaming:true,monsters:[{id:'mob_0_0'},{id:'mob_0_1'}]}).ok)
       const b=s.battle,value=charge??(partial?25:100)
-      Object.assign(b,{heat:60,heatUsed:10,sun:day?value:50,moon:day?50:value,sunTurn:day&&value===100?b.turn:null,moonTurn:!day&&value===100?b.turn:null})
+      Object.assign(b,{heat:60,heatUsed:10,sun:day?value:50,moon:day?50:value,sunTurn:day&&(value===100||retained)?b.turn:null,moonTurn:!day&&value===100?b.turn:null})
       b.draw.push(...b.hand.splice(0))
       const at=b.draw.findIndex(k=>G.katana.origin(s,k)===id)
       assert(at>=0)
@@ -77,7 +83,7 @@ export async function verifySunMoon({G,createJourney,world,map,scene,duel,file,c
             assert(head.toArray().every(x=>Math.abs(x)<=1),name+' '+mode+' '+h.shadow+' outside shot at '+h.at+' '+head.toArray())
             const peer=scene.getObjectByName(h.shadow==='mirror_1'?'mirror_2':'mirror_1')
             if(peer?.visible)assert(a.position.distanceTo(peer.position)>.1,'distinct earned shadow lanes')
-            if(charge&&h.hit===1)assert(rig.getObjectByName('RightForeArm').quaternion.angleTo(throwPose)<1e-5,'real throw on the paid tick')
+            if(!day&&charge&&h.hit===1)assert(rig.getObjectByName('RightForeArm').quaternion.angleTo(throwPose)<1e-5,'real throw on the paid tick')
             paidEchoes++
           }
           shown.push(signature(h))
@@ -99,7 +105,13 @@ export async function verifySunMoon({G,createJourney,world,map,scene,duel,file,c
         assert(!duel.locked)
       }
       watching=true;const entryPose=sample()
+      const beforeSlot=day?b.sun:b.moon,opposite=day?b.moon:b.sun,lit=day&&b.sunTurn===b.turn
       const action={type:'play',index:0},result=j.dispatch(action)
+      if(mode==='empty'){
+        assert(!result.ok,'an empty own slot cannot buy a cinematic')
+        assert.equal(loads,0);assert(!cut);duel.close()
+        continue
+      }
       assert(result.ok,result.reason)
       const after=JSON.stringify(s),expected=result.events.filter(e=>e.type==='damage').map(signature)
       assert(expected.every(([id])=>id===enemy.instanceId))
@@ -117,15 +129,26 @@ export async function verifySunMoon({G,createJourney,world,map,scene,duel,file,c
       assert.equal(loads,1)
       assert.equal(!!cut.film,!failed)
       const mark=cut.film?.mark,actors=mark?.children.slice()
+      const snapshot=Math.min(100,beforeSlot+10),copiesPerSegment=day&&(lit||snapshot===100)?2:1
+      assert.equal(cut.channel.copies,copiesPerSegment,'settled receipt identifies copies, not identical meter frames')
+      assert.equal(cut.hits.length,Math.ceil(snapshot/10)*copiesPerSegment,'charge first, then count the snapshot')
+      assert.equal(day?b.sun:b.moon,snapshot,'own slot is not consumed')
+      assert.equal(day?b.moon:b.sun,opposite,'other slot is not credited')
+      assert(cut.channel.frames.every(f=>f.sun===b.sun&&f.moon===b.moon),'no fake per-contact gauge transfers')
       if(!failed){
         const times=day?partial?[114,156,181,294]:[114,117,121,124,147,150,156,159,171,174,181,184,194,197,254,257,260,263,291,294]
           :partial?[61,157,294,314]:[61,101,115,129,157,282,285,294,305,314]
-        if(charge)assert.equal(Math.round(cut.hits[0].at*30),61)
-        if(!charge||charge===25)assert.deepEqual(cut.hits.map(h=>Math.round(30*h.at)),charge?[61,157,294,314]:times)
+        const actualTimes=cut.hits.map(h=>Math.round(30*h.at))
+        if(!day&&charge)assert.equal(actualTimes[0],61)
+        if(!charge||!day&&charge===25)assert.deepEqual(actualTimes,charge?[61,157,294,314]:times)
+        if(day&&charge===25)assert.deepEqual(actualTimes,retained?[114,117,156,159,181,184,291,294]:[114,156,181,294])
+        if(day&&charge===1)assert.deepEqual(actualTimes,[114,294])
+        assert(actualTimes.every((n,i)=>!i||n>actualTimes[i-1]),'strict chronological paid contacts')
+        assert.equal(actualTimes.at(-1),day?294:314,'retain the authored closing contact')
         assert.equal(Math.round(cut.span*30),day?311:345)
       }
       for(let i=0;duel.locked&&i<1500;i++){
-        const resume=charge===25&&!uneven&&paidEchoes===1
+        const resume=!day&&charge===25&&!uneven&&paidEchoes===1
         const {x}=tick()
         if(resume)assert(!scene.getObjectByName(cut.sync[0]).visible,'resume the authored vanish after the contact')
         // A projected caption is still on screen if a foreground pillar blocks both bodies.

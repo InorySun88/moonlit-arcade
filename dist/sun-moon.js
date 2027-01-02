@@ -1,11 +1,14 @@
 import * as T from './vendor/three.js'
 import {V,PI,sin,cos,fade} from './geometry.js'
 
-// Pick contacts from the actual receipt. Each 日炎 pair shares one gauge transfer.
+// Pick contacts from the actual paid plan. 日炎 can double a snapshot
+// segment even at a partial gauge after switching weapons. Equal gauge
+// frames no longer identify a pair: neither attack spends or transfers slots.
 // Shorter plays keep the closing hit. Neither the motion nor the tail speeds up.
 function channelRoutine(film,clip,day){
-  const count=clip.track.beats.length,frames=clip.channel?.frames
-  const paired=day&&(count>10||frames?.[2]&&frames[1].sun===frames[2].sun)
+  const count=clip.track.beats.length,copies=clip.channel?.copies
+  const paired=day&&copies===2
+  if(copies!==1&&!paired||paired&&count%2)throw Error('双刀付费段数不符')
   const priority=day?[294,114,181,156,260,147,194,254,171,121]:[314,61,157,294,115,282,129,305,101,285]
   const chosen=priority.slice(0,paired?Math.ceil(count/2):count).sort((a,b)=>a-b)
   const end=chosen.at(-1),times=paired?chosen.flatMap(f=>f===end?[f-3,f]:[f,f+3]).slice(-count):chosen

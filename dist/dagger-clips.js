@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {V,PI,clamp} from './geometry.js'
+import {V} from './geometry.js'
 import {armory} from './armory.js'
 import {copyRig,disposeFilm} from './dagger-film.js'
 import {readParticles,particles} from './fujino/particles.js'
@@ -8,11 +8,11 @@ import {sunMoon} from './sun-moon.js'
 // 60 Hz. All frames start with [body, lens, particle draws, 30 Hz time, blades].
 // 赤练 and 一滴 also carry the target transform, enchant, feather matrices and face.
 export async function loadDaggerClip(name){
-  const length={ThinWing:421,Chilian:623,Yidi:691}[name]
+  const length={Chilian:623,Yidi:691}[name]
   const data=await readParticles(new URL('./art/yinling/'+name+'.bin',import.meta.url),length,AbortSignal.timeout(12000))
   return (rig,foe,clip)=>{
     const actor=performer(data,rig)
-    const shot=name==='ThinWing'?thinWing(actor,foe):sunMoon(actor,clip,name)
+    const shot=sunMoon(actor,clip,name)
     return {...actor,...shot}
   }
 }
@@ -110,35 +110,3 @@ function performer(data,rig){
   return {root,body,cam,focus,grips,steel,data,pose,dispose,maxWiden:3.2,effects:(hits,flight)=>effects(root,data,hits,flight)}
 }
 
-function thinWing({root,data,grips,steel,pose,effects},foe){
-  root.name='银绫 · 薄翼反击'
-  const tint=steel.color.clone()
-  const beast=foe.id==='lord_0',height=beast?3.63*.422:1.4
-  const fixedFacing=new T.Quaternion().setFromAxisAngle(V(0,1,0),-25*PI/180)
-  // Shorten only the contact offsets on a narrower opponent. The last knife,
-  // its hit and both detonations share the same chest anchor.
-  const targets=data.targets.map(p=>V().fromArray(p))
-  const hits=targets.map(p=>beast?V():V(-.68*p.x,0,-.68*p.z))
-  const flight=hits.map(()=>V()),fx=effects(hits,flight)
-  function draw(f){
-    const frame=data.frames[Math.min(420,Math.round(2*f))]
-    const [,,,source,blades]=frame
-    pose(frame)
-    const seal=beast&&foe.root.getObjectByName('Seal')
-    if(seal)root.worldToLocal(seal.getWorldPosition(hits[4])).sub(targets[4])
-    for(const [i,[start,end]] of data.flight.entries())flight[i].copy(hits[i]).multiplyScalar(clamp((source-start)/(end-start)))
-    for(const [i,g] of grips.entries()){
-      const a=blades[i]
-      g.visible=!!a
-      if(!a)continue
-      g.position.fromArray(a,1).add(flight[a[0]])
-      g.quaternion.fromArray(a,4).normalize()
-      g.scale.setScalar(a[8]*.312/54)
-      steel.color.fromArray(a,9).multiply(tint)
-    }
-    fx(frame)
-    root.updateMatrixWorld(true)
-  }
-  const still=[[-6.8,3.4,4.8],[-.5,1,1],43]
-  return {draw,fixedFacing,height,still}
-}

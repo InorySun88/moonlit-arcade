@@ -1099,7 +1099,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const other=G.definition(s,id),p=!pick.sword&&!pick.title&&!pick.book&&!sleeve&&G.combos.plan(s,c,i,[...path,id])
       const preview=pick.sword?'加入手牌':pick.title?pick.zone:pick.book?'送入墓地':sleeve?pick.target?'送墓 · 月影 +25':
         other.move.counter?'格挡反击全体100%，连锁结束后交回合。':
-        other.move.drop?'每击60% · 转槽至月影耗尽，本击每溢出1点日影增伤10%。':
+        other.move.drop?'依当前月影每10点一击60%，双槽合计超过100的部分逐段增伤；不转槽。':
         other.move.sleeve?'将新手牌中的月影牌送墓，抽等量牌，另选发动顺序。':
         description(other).split('③ ').at(-1).split('。').slice(0,2).join('。'):
         p.choosing?'继续选择手牌':p.invalid|| (offering||pick.copy?p.note||category(other.move):cardRule(other)?.label)
@@ -1593,9 +1593,9 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(trip.actor?.freeOnly)return touch?'左下切换流派 · 轻触看牌 · 再点或上滑出招':'1–'+s.battle.hand.length+' 试招 · 左下切换流派 · Esc 返回场地'
     if(s.battle.sparring==='raid')return '讨伐中不自动回血　·　终结技削紫盾 ×3　·　破盾打断蓄力'
     if(trip.trial)return '热量试战　·　空格结束回合'
-    if(trip.actor&&trip.style==='twilight')return '双曙升温 · 点月门获得护盾 · 金篱将护盾转为日影'
+    if(trip.actor&&trip.style==='twilight')return '双曙升温蓄日影 · 曦轮在日炎下六连击'
     if(['oboro','lotus'].includes(trip.style))return '每回合固定起手。送墓和追击会移动实际卡牌；选「流派试战」按普通规则抽牌。'
-    if(trip.style==='twilight')return '1–9、0 固定手牌　·　回合结束双槽保留，日炎／月华到期'
+    if(trip.style==='twilight')return '1–9、0 固定手牌　·　日影满100获得日炎，日影攻击段数翻倍'
     if(trip.style==='sleight')return '1–9、0 固定手牌　·　演示每回合起始热量75%，先排热蓄月；试战从零开始'
     if(trip.style==='swarm')return '1–9、0 或点击手牌　·　演示每回合重置为日炎＋月华；试战不会自动刷新'
     return '1–'+s.battle.hand.length+' 固定手牌　·　抽牌与取牌请用流派试战'

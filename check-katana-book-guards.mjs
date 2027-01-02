@@ -205,6 +205,9 @@ export function checkBookGuards({G,journey,battle}){
   // Physical, phantom, and normal legacy evasion use their old priorities.
   // Drive one real physical boss charge, keeping unused effects for next turn.
   const cards=G.getContent().cards
+  // Only an already-paid legacy checkpoint can contain this guard. New 薄翼
+  // is an active attack and must not be used to fabricate a current counter.
+  const thin={...cards.arts_swarm_3,move:{school:'swarm',metric:'dodge',counter:115,hits:6}}
   const boss=Object.values(G.getContent().monsters).find(d=>d.bossRules&&d.thresholds.some(t=>G.katana.physical(t.element)&&t.hits>1))
   assert(boss)
   for(const step of [0,1])for(const guard of ['physicalBlocks','phantomEvades','evades','wingGuard','isshin']){
@@ -212,8 +215,6 @@ export function checkBookGuards({G,journey,battle}){
     s.maxhp=s.hp=1000;s.dodge=s.block=0;b.heat=55;b.extraTurns=1;b.bookEvades=step
     if(guard==='physicalBlocks'){b.phantomEvades=1;b.evades=1}
     if(guard==='phantomEvades')b.evades=1
-    const thin=Object.values(cards).find(d=>d.family==='daggers'&&d.move?.metric==='dodge')
-    assert(thin)
     if(['wingGuard','isshin'].includes(guard))b[guard]={card:thin,mult:1,hits:1,boost:0}
     else b[guard]=1
     charge(s,u,cfg(b,u).thresholds.find(t=>G.katana.physical(t.element)&&t.hits>1))
@@ -230,7 +231,7 @@ export function checkBookGuards({G,journey,battle}){
   // wing takes the full charge it may react once, without paying refinement.
   for(const wing of [false,true]){
     const q=encounter(false,false),{s,b}=q,u=b.enemies[0]
-    const thin=Object.values(cards).find(d=>d.family==='daggers'&&d.move?.metric==='dodge'),one=cards.katana_isshin
+    const one=cards.katana_isshin
     if(wing)b.wingGuard={card:thin,mult:1,hits:1,boost:0}
     b.isshin={book:true,firstAction:true,card:one,mult:2.35};b.refined=2;b.bookGauge=25;b.extraTurns=1
     charge(s,u,cfg(b,u).thresholds.find(x=>x.hits===2))

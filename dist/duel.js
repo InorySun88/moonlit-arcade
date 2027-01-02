@@ -179,8 +179,9 @@ export function cues(events,action,lord,actors,guest,staged=true){
       c.pursuit=e.pursuit
       c.air=e.air>0
       c.hot=e.heat>=50
-      c.counter=e.forced&&catalog.cards[e.id]?.move?.counter
-      if(c.counter)c.label=(catalog.cards[e.id].move.metric==='dodge'?'闪避反击':catalog.cards[e.id].move.metric==='heat'?'反击':'防反')+(e.bonus?' +'+e.bonus+'%':'')+' · 抢回合'
+      const legacyWing=e.forced&&e.id==='arts_swarm_3'&&e.name.endsWith('反击')
+      c.counter=e.forced&&(catalog.cards[e.id]?.move?.counter||legacyWing&&115)
+      if(c.counter)c.label=(legacyWing||catalog.cards[e.id].move.metric==='dodge'?'闪避反击':catalog.cards[e.id].move.metric==='heat'?'反击':'防反')+(e.bonus?' +'+e.bonus+'%':'')+' · 抢回合'
       else if(c.pursuit)c.label='自动追击 · 不升温'
       else if(c.launch&&!c.self)c.label='挑空'
       else if(e.slam){
@@ -794,7 +795,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   const films=new Map()
   function prepareFilm(name){
     if(!films.has(name)){
-      const source=import('./dagger-clips.js').then(m=>m.loadDaggerClip(name)).catch(error=>{
+      const source=(name==='ThinWing'?import('./thin-wing.js').then(m=>m.loadThinWing()):import('./dagger-clips.js').then(m=>m.loadDaggerClip(name))).catch(error=>{
         if(films.get(name)===source)films.delete(name)
         console.warn('双刀演出载入失败',name,error)
         return null
@@ -859,8 +860,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     // A late choice may arrive while the idle recovery is still settling.
     // Freeze that recovery at its *current* anchor before a new manual cue.
-    const name=clip.paidFilm||clip.stage?.routine.film,film=name||clip.stage?.routine.burial
-    const paidCut=!!clip.paidFilm
+    const wing=clip.stage?.routine.thinWing,name=clip.paidFilm||(wing?'ThinWing':null),film=name||clip.stage?.routine.burial
+    const paidCut=!!clip.paidFilm||!!wing
     if(enterPose&&clip.kind==='strike'&&clip.source==='player'&&(!film||paidCut))retreat=0
     if(clip.switchTo)stageBowSwap(clip)
     if(clip.kind==='strike')prepareStrike(clip)
@@ -888,7 +889,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
             manualBatch=null
             // Lend only the earned, participating images. The native lead stays hidden.
             shot.bindEchoes?.(party)
-            ui.channelView?.()
+            if(take.paidFilm)ui.channelView?.()
           }
         }).catch(error=>console.warn('演出不可用，使用双刀基础动作',error)).finally(()=>{
           take.loadingFilm=null
@@ -1077,7 +1078,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     waveHandoff=arrivals.size>0
     if(waveHandoff)ui.wave?.(0)
     queue=cues(events,action,lord,actors,trip.actor,shoulder&&!s().battle?.morph&&!s().battle?.summon)
-    for(const c of queue){const name=c.paidFilm||c.stage?.routine.film;if(name)prepareFilm(name)}
+    for(const c of queue){const name=c.paidFilm||(c.stage?.routine.thinWing?'ThinWing':null);if(name)prepareFilm(name)}
     // Load the garden actor during the card that opens her slot. This never
     // spends the charge, queues a cast or changes the action clock.
     const b=s().battle,A=G.partyAssists
@@ -1541,7 +1542,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(rewardFrames&&!--rewardFrames)retireRewardModels()
     let delta=clip.loadingFilm?0:dt*speed
     const staged=clip.kind==='strike'&&clip.stage||null
-    const film=clip.paidFilm?clip.film:staged?.routine.burial||staged?.routine.film
+    const film=clip.paidFilm?clip.film:staged?.routine.burial||staged?.routine.thinWing
     if(staged&&motion.checked)delta*=tempo(clip,age)
     // Shield impacts must not pause a continuous shot.
     if(film)freeze=0
@@ -1920,8 +1921,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         if(k==='status'&&buffs[h.target]?.[h.skillId])boost(h.target,h.skillId,h.hp,true)
         if(h.shadow||h.refund){
           point.y+=.29
-          if(!clip.film||h.refund)fx.flourish(point,'mirror',color,-1,true,h.angle,.8)
-        }else if(!miss&&!(clip.film&&staged?.routine.film)){
+          if(!clip.film||h.refund||staged?.routine.thinWing)fx.flourish(point,'mirror',color,-1,true,h.angle,.8)
+        }else if(!miss&&!(clip.film&&(staged?.routine.film||staged?.routine.thinWing))){
           fx.bang(point,beat?.b.tint??color,heavy,heal?'floor':parry||h.shield?'ward':false)
           if(!parry&&!heal&&!clip.pierce&&!finish&&k!=='status'&&!blocked&&!beat){
             const draw=!clip.ranged&&!(enemy&&(source?.style?.ranged??spell.test(source?.id)))&&!!h.hp

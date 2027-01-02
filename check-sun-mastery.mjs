@@ -203,7 +203,19 @@ for(let round=0;round<12&&!played;round++){
   roam(j)
   for(let n=0;n<15&&s.battle;n++){
     const b=s.battle,i=b.hand.findIndex(uid=>G.definition(s,uid).move?.sunStrike&&!G.cardReason(s,b.hand.indexOf(uid)))
-    if(i>=0){act(j,{type:'play',index:i});played=true;assert(b.sun===0);break}
+    if(i>=0){
+      const sun=b.sun,moon=b.moon,turn=b.turn,bright=b.sunTurn
+      const d=G.definition(s,b.hand[i])
+      assert(sun>0&&d.move.heat>0)
+      const charged=Math.min(100,sun+d.move.heat*(b.shadowDouble?2:1))
+      act(j,{type:'play',index:i});played=true
+      // Earned 蓄阳 first adds its printed heat to Sunshadow, then derives
+      // the proportional three-turn attack bonus without spending that slot.
+      assert.deepEqual([b.sun,b.moon,b.sunTurn],[charged,moon,charged===100?turn:bright])
+      assert.deepEqual(b.sunAttack,{percent:charged,until:turn+2})
+      assert.equal(G.combos.sunAttack(b),charged)
+      break
+    }
     act(j,{type:'auto'})
   }
   if(s.battle)finish(j);else {assert.equal(j.receipt.outcome,'win');j.leave()}

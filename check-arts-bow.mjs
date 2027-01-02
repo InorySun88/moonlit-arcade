@@ -12,11 +12,11 @@ export default function({G,battle,cast,cards,quote,initialState}){
   cast(s,'arts_falcon_1',{heat:0})
   r=cast(s,'arts_falcon_4',{heat:20})
   assert(r.follow.every(h=>h.critical));assert(Math.abs(r.p.art.strikes[0].hunted-r.p.art.strikes[0].power*2.5)<1e-6)
-  // The volley turns to the next enemy instead of beating a corpse.
+  // Complete the committed volley on the corpse; only one hit is real.
   const chase=battle('bow'),c=chase.battle
   c.arrows=Array(4).fill({id:'arts_falcon_2',power:84});c.enemies[0].hp=c.hp=1
   r=cast(chase,'arts_falcon_4',{heat:20})
-  assert.deepEqual(r.follow.map(h=>h.target===c.enemies[0].instanceId),[true,false,false,false])
+  assert(r.follow.every(h=>h.target===c.enemies[0].instanceId));assert(r.follow.slice(1).every(h=>h.overkill&&!h.hp&&!h.final))
   // 逐星: a ready star rains on everyone and leaves the arrows in the sky.
   const star=battle('bow'),t=star.battle
   t.star=0;t.arrows=[{id:'weapon_bow',power:78}]
@@ -79,16 +79,18 @@ export default function({G,battle,cast,cards,quote,initialState}){
       assert.equal(run.rng,step===4?416263417:3916389846)
     }
   }
-  // The volley is judged arrow by arrow when it turns: from the tracked enemy, and onto it.
+  // A real first arrow retains its target-specific critical. The rest are zero-cost contacts.
+  const firstRaw=[]
   for(const tracked of [0,1]){
     const turn=battle('bow',{style:'falcon'}),x=turn.battle
     turn.crit=0;x.hunt=x.enemies[tracked].instanceId
     x.arrows=Array(3).fill({id:'arts_falcon_2',power:84});x.enemies[0].hp=x.hp=1
     r=cast(turn,'arts_falcon_4',{heat:20})
-    assert.deepEqual(r.follow.map(h=>[h.target===x.hunt,h.critical]),tracked?[[false,false],[true,true],[true,true]]:[[true,true],[false,false],[false,false]])
-    const [first,...rest]=r.follow.map(h=>h.raw)
-    assert(rest.every(v=>Math.abs(v/first-(tracked?2.5:1/2.5))<1e-6),'2.5 times follows the target too')
+    assert.equal(!!r.follow[0].critical,!tracked)
+    assert(r.follow.every(h=>h.target===x.enemies[0].instanceId));assert(r.follow.slice(1).every(h=>h.overkill&&!h.hp&&!h.final&&!h.raw))
+    firstRaw.push(r.follow[0].raw)
   }
+  assert(Math.abs(firstRaw[0]/firstRaw[1]-2.5)<1e-6)
   // 逐星 fires by the state of the star, not by the label on the move.
   for(const [id,lit] of [['weapon_bow',true],['weapon_bow',false],['arts_stars_6',true],['arts_stars_6',false]]){
     const t=battle('bow',{style:'stars'}),x=t.battle
@@ -101,21 +103,21 @@ export default function({G,battle,cast,cards,quote,initialState}){
   // One arrow a card, however many of its hits land, with the whole move's base power.
   const three=battle('bow',{foes:1}),y=three.battle
   cast(three,'arts_stars_6',{heat:0});assert.deepEqual(y.arrows.map(a=>a.power),[111])
-  // The face quotes the arrow for the enemy that is selected, and says what a turn changes.
-  for(const [pick,face,turn] of [[0,336,'转向他人时按普通箭'],[1,134,'转向追踪目标时2.5倍必暴']]){
+  // The face quotes the selected enemy and makes the single-target lock explicit.
+  for(const [pick,face,turn] of [[0,336,'本次悬箭锁定当前目标'],[1,134,'本次悬箭锁定当前目标']]){
     const aim=battle('bow',{style:'falcon'}),x=aim.battle
     aim.crit=0;x.hunt=x.enemies[0].instanceId;x.enemyIndex=pick;x.arrows=Array(3).fill({id:'arts_falcon_2',power:84})
     r=cast(aim,'arts_falcon_4',{heat:20})
     assert.match(r.p.note,new RegExp('追击 单体'+face+'%×3'+(pick?'$':'必暴$')));assert(r.p.detail.includes(turn))
     assert(r.follow.every(h=>Math.round(h.raw/aim.atk*100)===face&&h.critical===!pick))
   }
-  // A critical that belongs to the finisher stays with it. Arrows that turn to an untracked enemy are plain.
+  // A critical that belongs to the finisher stays with it. Its follow-up arrows cannot turn to an untracked enemy.
   const lent=battle('bow',{style:'falcon'}),l=lent.battle
   lent.crit=0;l.hunt=l.enemies[0].instanceId;l.enemies[0].hp=l.hp=1;l.arrows=Array(3).fill({id:'arts_falcon_2',power:84})
   l.cadence=[{k:'falcon',name:'a',uid:'a',n:1},{k:'falcon',name:'b',uid:'b',n:2}]
   r=cast(lent,'arts_falcon_9',{heat:70})
   assert(r.main.some(h=>h.target!==l.hunt&&h.critical),'the finisher itself keeps its critical')
-  assert.equal(r.follow.length,3);assert(r.follow.every(h=>h.target!==l.hunt&&!h.critical))
+  assert.equal(r.follow.length,3);assert(r.follow.every(h=>h.target===l.hunt&&h.overkill&&!h.critical&&!h.hp))
   // A dodged finisher still lets the arrows fall, for all three schools. They leave the sky because they were shot.
   for(const [id,style] of [['arts_stars_9','stars'],['arts_falcon_9','falcon'],['arts_focus_9','focus']])for(const dodging of [1,2]){
     const gone=battle('bow',{style}),x=gone.battle

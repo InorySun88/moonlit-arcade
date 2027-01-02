@@ -55,7 +55,7 @@ export function cast(s,id,{heat}={}){
   const hp=r.main[0].final+1
   b.enemies[0].hp=b.hp=hp
   r=cast(s,id,{heat:0})
-  assert.equal(new Set(r.hits.map(h=>h.target)).size,2,'the volley must turn to the living enemy')
+  assert.equal(new Set(r.hits.map(h=>h.target)).size,1,'the committed volley finishes on its original target');assert(r.follow.some(h=>h.overkill&&!h.hp&&!h.final))
   assert(G.endTurn(s).ok);assert.equal(b.probe,undefined)
   delete arts.books.greatsword
 }

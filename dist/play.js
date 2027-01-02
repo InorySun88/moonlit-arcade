@@ -547,8 +547,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       images.map((e,i)=>chip(e,'<b>倒影 '+(i+1)+'</b>　'+e.hp+' HP　余 '+e.turnsLeft+' 次'+airTag(e)+lotusTag(e))).join('')+'</div>')
     restoreImageTarget($('adversaries').lastElementChild,previousTop)
   }
-  // During a handoff rules already know the *final* enemies (a single card can
-  // clear two waves). Never interpret a dying enemy button's numeric index in
+  // During a handoff rules already know the settled enemies (an automatic
+  // turn can contain several complete cards). Never interpret a dying enemy button's numeric index in
   // that new roster. Show only the staged wave, without peeking at its HP.
   function wave(n){
     const list=$('adversaries')

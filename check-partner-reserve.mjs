@@ -104,8 +104,8 @@ for(const c of makeFujinoAssistCases()){
   // cards after spending. This replay isolates the rule state machine from
   // geography; the full actual story/title route is tested separately.
   const mob={id:'mob_0_0',kind:'normal',level:1}
-  // The corrected same-wave single-target rule changes earlier seeded
-  // encounters. Two ordinary opponents in Challenge and one in All Cards
+  // The completed-card target lock changes the seeded route's actual
+  // card count. Two ordinary opponents in Challenge and one in All Cards
   // give seven real qualifying attacks after the first legacy cast.
   const context={zone:0,node:17,type:'战斗',monsters:mode==='challenge'?[mob,mob]:[mob],fieldLevel:1,waves:[]}
   const thaw=s=>G.migrate(JSON.parse(json(s)))
@@ -123,7 +123,7 @@ for(const c of makeFujinoAssistCases()){
     }
     assert(cast);assert.equal(s.lastBattle?.outcome,'win');return s
   }
-  let probe=replay(mode==='challenge'?11:22);assert.equal(A.reserve(probe),35)
+  let probe=replay(mode==='challenge'?11:30);assert.equal(A.reserve(probe),35)
   const ambush=raw(c.trial).battle.encounterContext
   assert(G.startBattle(probe,ambush).ok);assert(A.beginPost(probe))
   assert.equal(A.value(probe.battle),100);assert.equal(A.reserve(probe),35)
@@ -136,7 +136,7 @@ for(const c of makeFujinoAssistCases()){
   probe=thaw(probe);assert(G.startBattle(probe,context).ok);assert.equal(A.reserve(probe),35)
   // Spending on the actual last action never leaves a second copy in the
   // persistent bank; the next regular fight inherits zero.
-  probe=replay(mode==='challenge'?20:34,true);assert.equal(A.reserve(probe),0)
+  probe=replay(mode==='challenge'?20:40,true);assert.equal(A.reserve(probe),0)
   probe=thaw(probe);assert(G.startBattle(probe,context).ok);assert.equal(A.reserve(probe),0)
   const choose=id=>{assert(j.dispatch({type:'assistConfig',id}).ok);assert.equal(A.reserve(j.state),bank)}
   choose('partner_fujino');choose('partner_tsubaki');choose('fujino')

@@ -1427,9 +1427,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     // Time already spent after contact counts towards hit stop.
     const impacts=clip.impacts||clip.hits
     const nextImpact=impacts?.[clip.cursor]
-    // A single card may strike several different waves. Start the approach
-    // as soon as the outgoing hits have played; its next contact waits only
-    // if the new party has not reached its marks. Never replay the card.
+    // An automatic turn may contain separate cards on different waves. Start
+    // the approach after the outgoing card and keep the defensive wait until
+    // the recipient has reached its mark. Never replay a paid action.
     if(arrivals.size&&nextImpact)showArrival(nextImpact.target)
     const wait=entry?max(0,entry.span-entry.time):0
     const contactAt=clip.kind==='strike'&&!clip.magic||clip.kind==='assist'||clip.kind==='enemy'?nextImpact?.at:0
@@ -1453,8 +1453,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const intro=k==='intro'?1-fade(q,.18,1):0
     // The guest switches off a selected mirror even on her untargeted opener.
     if((!locked||clip.ally)&&s().battle)selected=s().battle.enemyIndex
-    // Keep the physical strike path, but frame the actual recipient as a
-    // paid multi-hit crosses into a new wave, including its arrival.
+    // Keep the physical strike path and frame the actual cinematic recipient.
+    // A completed card owns this actor even after its health has reached zero.
     const burialTarget=clip.burial&&(nextImpact?.target||impacts?.at(-1)?.target)
     const targetId=burialTarget||clip.groundTarget||clip.hits?.[0]?.target||clip.hopMark||clip.target
     const foe=actors.get(targetId)||actors.get(s().battle?.enemies?.[selected]?.instanceId)||actors.values().next().value
@@ -1735,8 +1735,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         }
       }
       while(!entry&&clip.cursor<impacts.length&&impacts[clip.cursor].at<=age){
-        // Equal-time AoE impacts may straddle a wave boundary. Leave the
-        // cursor intact; the next frame stages that roster before its hit.
+        // Never display a contact before its recipient has actually arrived.
+        // Keep this defensive guard even for older or scripted event streams.
         if(arrivals.has(impacts[clip.cursor].target))break
         const h=impacts[clip.cursor++]
         const a=actors.get(h.target)
@@ -1770,10 +1770,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           }
         }
         const beat=staged&&!friendly&&!h.shadow&&!h.refund?staged.marks.find(m=>m.hit===h.step):null
-        if(beat&&!h.follow&&(miss||h.type==='damage'))(staged.reeling??=new Map()).set(a.key,!miss&&(h.hp>0||h.shield>0||h.violet>0))
+        if(beat&&!h.follow&&(miss||h.type==='damage'))(staged.reeling??=new Map()).set(a.key,!miss&&(h.hp>0||h.shield>0||h.violet>0||h.overkill))
         // Start the dip on the delivered hit only. A real slam already grounded this
         // actor above; misses, healing, zero effect and follow-up echoes cannot drive it.
-        if(beat&&!h.follow&&h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0)){
+        if(beat&&!h.follow&&h.type==='damage'&&(h.hp>0||h.shield>0||h.violet>0||h.overkill)){
           if(beat.drives&&a.airborne)(staged.driven??=new Map()).set(a.key,age)
           staged.landed=[...staged.landed||[],{key:a.key,hit:beat.hit}]
           strikeMark(a,beat,point,facing,staged)
@@ -1797,7 +1797,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
             else if(!beat)fx.shock(point,tone,clip.ultimate)
           }
         }
-        if(!heal&&!miss&&h.hp){
+        if(!heal&&!miss&&(h.hp||h.overkill)){
           if(friendly)readyAt=clock+.32
           else{
             a.recoil=clock+.311

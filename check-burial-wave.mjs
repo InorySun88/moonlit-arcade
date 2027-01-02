@@ -66,6 +66,10 @@ for(const file of ['Yinling-Field','Yinling']){
     const center=pair[0].getWorldPosition(new T.Vector3()),crown=head(h.target,new T.Vector3())
     assert(crown&&[crown.x,crown.y,crown.z].every(Number.isFinite)&&crown.y>center.y,label+' targets the framed monster crown, not the selected index '+h.at+' center='+center.toArray()+' crown='+crown?.toArray()+' visible='+pair[0].visible)
     assert(Math.hypot(p.x-center.x,p.z-center.z)<1.5,label+' spark belongs to the framed opponent')
+    if(how==='same'&&mirrors===5){
+     const z=crown.clone().project(camera).z
+     assert(z>=-1&&z<=1,label+' struck head remains in front even across an authored cut at '+h.at+'; z='+z)
+    }
    }
   },{get:(o,k)=>o[k]??noop})
   duel.begin(hud,j);duel.skip()
@@ -94,7 +98,8 @@ for(const file of ['Yinling-Field','Yinling']){
   roster.set(oldId,[oldBody,oldShade]);baseline=new Set(scene.children)
   if(how==='immediateSkip'){duel.skip();skipped=true}
   for(let f=0;duel.locked&&f<1600;f++){
-   duel.update(f/60,1/60)
+   const dt=how==='same'&&mirrors===5?.085:1/60
+   duel.update(f*dt,dt)
    if(how==='skip'&&shown.length>=5||how==='arrivalSkip'&&entered){duel.skip();skipped=true;break}
   }
   assert(!duel.locked,label+' releases the hand')

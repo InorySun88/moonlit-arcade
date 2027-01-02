@@ -44,7 +44,7 @@ const rose=[1,.145,.275], ice=[.16,.77,1], gold=[1,.65,.25]
 // Raw authoring sampler: without a performance score, frame N is the original
 // source frame N. Battle staging supplies explicit clocks for every earned image.
 const authoredFrame=f=>f
-export function createBurial(source,display=()=>{},capacity=1,contacts=[],clocks=[]){
+export function createBurial(source,display=()=>{},capacity=1,contacts=[],clocks=[],shotFrame=authoredFrame){
   const scene=new T.Group(),cam=new T.PerspectiveCamera(38,16/9,.012,120)
   scene.name='银绫 · 蝶葬'
   let effects=true,free=false,yaw=0,tilt=0,range=1
@@ -694,7 +694,7 @@ export function createBurial(source,display=()=>{},capacity=1,contacts=[],clocks
       g.weight=(other?Number(!effects||!D.visible.findLast(([n])=>n<=local)?.[1]):sample(alpha,1,0,local))*opacity
       g.draw(local,g.weight,other?lead:twin)
     }
-    cameraPose(f)
+    cameraPose(shotFrame(f))
     for(let i=0;i<2*(n+1);i++)readVec(feet[i],i<2?leadTrace:ghosts[(i>>1)-1].trace,18,12+i%2*3,i<2?f:ghosts[(i>>1)-1].localFrame)
     fx.visible=effects
     if(effects){lights(f,mainWeight);blossom(f);falling(f)}
@@ -721,7 +721,20 @@ export function createBattleBurial(rig,clip){
   const capacity=clip.sync?.length||0
   const contacts=(clip.impacts||[]).filter(h=>h.shadowIndex).map(h=>({frame:Math.round(h.at*30),shadowIndex:h.shadowIndex,step:h.step,sourceFrame:h.sourceFrame}))
   const clocks=Array.from({length:capacity},(_,i)=>burialClock(i,contacts))
-  return createBurial(rig,undefined,capacity,contacts,clocks)
+  // A low-render-rate tick can deliver frame 197 after the original close-up
+  // starts at 198, putting the struck actor behind the lens on that exact
+  // tick. Keep the preceding genuine view for the end of a contact cluster;
+  // only the cut moves, never the body, contact, numbers or next action.
+  const holds=[]
+  for(const [cut] of D.cuts){
+    const last=contacts.reduce((prev,h)=>h.frame<cut?Math.max(prev,h.frame):prev,-Infinity)
+    if(last>=cut-5)holds.push([cut,last+8])
+  }
+  const shotFrame=f=>{
+    for(const [cut,end] of holds)if(f>=cut&&f<end)return cut-1
+    return f
+  }
+  return createBurial(rig,undefined,capacity,contacts,clocks,shotFrame)
 }
 export function stageBurial(scene,rig,foe,x,court,clip){
   const shot=createBattleBurial(rig,clip),{root,cam,focus}=shot

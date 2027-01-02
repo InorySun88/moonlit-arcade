@@ -1179,6 +1179,12 @@ export function createYinling(tex,kit){
         step.yaw*=1-dash
       }
     }
+    if(p.retreatFeet){
+      for(const [i,boot] of p.retreatFeet.entries())Object.assign(steps[i],boot)
+      // Weight drops into each short recovery step, not a forward sprint.
+      hips.position.y-=p.retreatWeight*(3+4*p.retreatBend)
+      hips.rotation.x-=.055*p.retreatWeight
+    }
     hips.updateMatrix()
     // Sink the pelvis until both supporting legs can reach their boots.
     let room=hips.position.y
@@ -1291,7 +1297,7 @@ export function createYinling(tex,kit){
     else sharedCombat(t,p)
   }
   // The pose that guests copy onto their own skeletons.
-  function sharedCombat(t,{family='katana',motionPose:g=null,ward=false,wind=0,cut=0,swing=0,follow=0,guard=0,rise=0,dodge=0,hit=0,fall=0,win=0,cast=0,draw=0,hop=0,charge=0,eyeView=false,narrow=0,multi=false,arc=null,sheath=null,feet=null,thrust=false,ready=null,hold=0}){
+  function sharedCombat(t,{family='katana',motionPose:g=null,ward=false,wind=0,cut=0,swing=0,follow=0,guard=0,rise=0,dodge=0,hit=0,fall=0,win=0,cast=0,draw=0,hop=0,charge=0,eyeView=false,narrow=0,multi=false,arc=null,sheath=null,feet=null,thrust=false,ready=null,hold=0,retreatFeet=null,retreatWeight=0,retreatBend=0}){
     const idle=sin(t*2.72),flow=sin(t*1.57),air=wind+follow*.66+hop+.42*dodge
     rig.rotation.set(0,0,0);rig.position.set(0,0,0)
     grade=stride=lean=sweeping=sweepRate=recovery=trailing=run=pace=bob=sink=0
@@ -1331,6 +1337,7 @@ export function createYinling(tex,kit){
     hips.position.set(.71*idle-6.2*k+3.79*twist-3*settle-4*cross,93.2+.49*idle-crouch-38.3*k+4.12*win+2*pivot,
       10.4*charge-12*wind-4.7*spring+4*swing+(lance||thrust?12:5)*brace-4*pull)
     hips.rotation.set(.041+.218*leanIn,-.19+.34*twist+.154*follow+.42*drive,-.012+.078*twist+.041*k+.16*spring-.107*airflow)
+    if(retreatFeet){hips.position.y-=retreatWeight*(3+4*retreatBend);hips.rotation.x-=.055*retreatWeight}
     inverseHip.copy(hips.quaternion).invert()
     spine.rotation.set(.055+.493*leanIn+.135*dodge-.273*hit+.38*bow-.049*win,-.11+.376*twist+.102*follow,.012+.122*twist-.17*follow-.19*hit+.11*bow+.13*cross)
     chest.rotation.set(-.012*idle+.096*bow+.26*leanIn,-.04+.017*flow+.28*twist+.4*cast-.18*drive,.01+.1*dodge+.082*high-.119*cross+.17*airflow)
@@ -1381,7 +1388,9 @@ export function createYinling(tex,kit){
           }
         }
       }
-      positionLeg({s,thigh,shin,foot},...f,s*(.213+.047*s))
+      const retreatBoot=retreatFeet?.[back]
+      if(retreatBoot)positionLeg({s,thigh,shin,foot},retreatBoot.x,retreatBoot.z,retreatBoot.lift,retreatBoot.pitch,retreatBoot.yaw)
+      else positionLeg({s,thigh,shin,foot},...f,s*(.213+.047*s))
       if(main&&eyeView){
         // The same wrist bones stay in frame at a phone's narrower horizontal field of view.
         arm.rotation.set(-.954+.019*idle-.21*wind-.403*swing-.083*guard+.227*follow+.631*draw+.29*hit+.162*cast,
